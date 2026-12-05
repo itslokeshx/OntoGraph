@@ -20,7 +20,7 @@ from indexer.graph_store import GraphStore, SCHEMA_VERSION
 from indexer.languages import CONFIG_VERSION, language_for_path
 from indexer.merkle_sync import MAX_FILE_BYTES, compute_merkle, diff
 from indexer.providers import TypeScriptProvider, refresh_provider
-from indexer.inventory import discover
+from indexer.inventory import discover, physical_path
 from indexer.parsing import installed_versions
 from indexer.snapshots import manifest_id
 from indexer.models import (
@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
 
 def _parse_worker(work: tuple[str, bytes]) -> tuple[str, FileExtraction]:
     path, content = work
-    return path, extract_file(path, content, language_for_path(path), canonical=True)
+    return path, extract_file(path, content, language_for_path(physical_path(path)), canonical=True)
 
 
 def _extract_batch(store: GraphStore, paths: list[str], entries: dict[str, ScanEntry], jobs: int):
@@ -141,7 +141,7 @@ def index_repo(
             stats.sources_preserved = sum(e.source and e.digest is not None for e in inventory)
             stats.files_skipped = sum(e.digest is None or e.size > MAX_FILE_BYTES for e in inventory)
             entries = {e.path: ScanEntry(e.path, e.size, 0, e.digest, e.language,
-                                         language_for_path(e.path).tier if language_for_path(e.path) else "file")
+                                         language_for_path(physical_path(e.path)).tier if language_for_path(physical_path(e.path)) else "file")
                        for e in inventory if e.digest}
             stored = store.files_by_path()
             projection = {p: e for p, e in entries.items() if e.size_bytes <= MAX_FILE_BYTES}

@@ -716,11 +716,9 @@ def _resolve_typed_class_method(
     pkg_fids: list[int],
     imp_fids: list[int],
     by_file_class_name: dict[tuple[int, str, str], list[int]],
-    by_class_and_name: dict[tuple[str, str], list[tuple[int, int]]],
     same_file_tier: tuple[str, float],
     same_pkg_tier: tuple[str, float],
     imported_tier: tuple[str, float],
-    repo_tier: tuple[str, float] | None,
 ) -> tuple[tuple[int, str, float] | None, bool]:
     local = [
         nid
@@ -755,17 +753,6 @@ def _resolve_typed_class_method(
         if len(imp_cands) == 1:
             return (imp_cands[0], imported_tier[0], imported_tier[1]), False
         if len(imp_cands) > 1:
-            return None, True
-
-    if repo_tier is not None:
-        repo_cands = [
-            nid
-            for nid, _fid in by_class_and_name.get((class_name, callee_name), [])
-            if nid != caller_node_id
-        ]
-        if len(repo_cands) == 1:
-            return (repo_cands[0], repo_tier[0], repo_tier[1]), False
-        if len(repo_cands) > 1:
             return None, True
 
     return None, False
@@ -853,7 +840,6 @@ def _resolve_calls_with_per_file(
     by_file_qname: dict[tuple[int, str], list[tuple[int, str]]] = defaultdict(list)
     by_file_qname_line: dict[tuple[int, str, int], int] = {}
     by_file_class_name: dict[tuple[int, str, str], list[int]] = defaultdict(list)
-    by_class_and_name: dict[tuple[str, str], list[tuple[int, int]]] = defaultdict(list)
     by_global_name: dict[str, list[tuple[int, int, str, str]]] = defaultdict(list)
 
     for nid, fid, name, qname, kind, start_line in all_fns:
@@ -868,7 +854,6 @@ def _resolve_calls_with_per_file(
             cls_name, _cls_prefix = _enclosing_class_prefix(qname)
             if cls_name:
                 by_file_class_name[(fid, cls_name, name)].append(nid)
-                by_class_and_name[(cls_name, name)].append((nid, fid))
 
     imp_target_cache: dict[tuple[int, str], tuple[list[int], bool]] = {}
 
@@ -986,11 +971,9 @@ def _resolve_calls_with_per_file(
                             pkg_fids=pkg_fids,
                             imp_fids=tfids,
                             by_file_class_name=by_file_class_name,
-                            by_class_and_name=by_class_and_name,
                             same_file_tier=("typed_member", 0.9),
                             same_pkg_tier=("typed_member", 0.9),
                             imported_tier=("typed_member", 0.9),
-                            repo_tier=("typed_member", 0.9),
                         )
                     else:
                         if q_tail and q_tail[0].isupper() and q_tail.isidentifier():
@@ -1002,11 +985,9 @@ def _resolve_calls_with_per_file(
                                 pkg_fids=pkg_fids,
                                 imp_fids=tfids,
                                 by_file_class_name=by_file_class_name,
-                                by_class_and_name=by_class_and_name,
                                 same_file_tier=("same_file", 1.0),
                                 same_pkg_tier=("same_package", 0.9),
                                 imported_tier=("imported", 0.8),
-                                repo_tier=None,
                             )
                         if resolved is None and not was_ambiguous:
                             mod_cands = [
@@ -1064,11 +1045,9 @@ def _resolve_calls_with_per_file(
                         pkg_fids=pkg_fids,
                         imp_fids=imp_fids,
                         by_file_class_name=by_file_class_name,
-                        by_class_and_name=by_class_and_name,
                         same_file_tier=("typed_member", 0.9),
                         same_pkg_tier=("typed_member", 0.9),
                         imported_tier=("typed_member", 0.9),
-                        repo_tier=("typed_member", 0.9),
                     )
 
                 else:
@@ -1083,11 +1062,9 @@ def _resolve_calls_with_per_file(
                             pkg_fids=pkg_fids,
                             imp_fids=imp_fids,
                             by_file_class_name=by_file_class_name,
-                            by_class_and_name=by_class_and_name,
                             same_file_tier=("same_file", 1.0),
                             same_pkg_tier=("same_package", 0.9),
                             imported_tier=("imported", 0.8),
-                            repo_tier=("typed_member", 0.9),
                         )
                         if resolved is None and not was_ambiguous and matched_imp_fids:
                             mod_cands = [

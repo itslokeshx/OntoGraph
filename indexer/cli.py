@@ -15,7 +15,7 @@ import sqlite3
 from indexer.audit import audit, file_view
 from indexer.inventory import discover
 from indexer.graph_store import GraphStore
-from indexer.handcheck import read_source_lines, run_handcheck
+from indexer.handcheck import archived_lines, run_handcheck
 from indexer.indexer import index_repo
 from indexer.languages import LANGUAGE_CONFIGS
 from indexer.models import GrammarUnavailable, OntoGraphError, TRUSTED_EDGE_CONFIDENCE
@@ -283,7 +283,7 @@ def _cmd_sample_edges(args: argparse.Namespace) -> int:
                 tier=row["tier"],
             )
             focus = call_line if call_line is not None else int(row["caller_start"])
-            lines = read_source_lines(repo, row["caller_path"])
+            lines = archived_lines(store, row["caller_path"])
             snippet = (
                 lines[focus - 1].strip()
                 if (lines is not None and 1 <= focus <= len(lines))

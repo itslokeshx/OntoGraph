@@ -69,6 +69,11 @@ def facts(rows: list, data: bytes, cfg: LanguageConfig) -> Iterator[dict]:
         elif grammar in TYPES or grammar in cfg.class_types:
             kind = "type" if grammar not in {"mod_item", "namespace_definition"} else "namespace"
             name = base_name(field(i, "name", "type"))
+        elif cfg.name == "go" and grammar == "parameter_declaration" and field(i,"name") is not None:
+            continue
+        elif cfg.name == "go" and grammar == "identifier" and field_name == "name" and parent_type == "parameter_declaration":
+            kind = "parameter"
+            name = name_of(i)
         elif grammar in PARAMETERS or grammar == "identifier" and parent_type in {"parameters", "formal_parameters", "lambda_parameters"}:
             kind = "parameter"
             name = base_name(i) if grammar == "identifier" else base_name(field(i, "name", "pattern", "declarator"))

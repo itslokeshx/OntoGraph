@@ -966,40 +966,12 @@ class GraphStore:
         callee_qname: str | None = None,
         tier: str | None = None,
     ) -> int | None:
-        owner: str | None = None
-        if callee_qname:
-            base = callee_qname.split("#", 1)[0]
-            if "::" in base:
-                owner = base.rsplit("::", 1)[0].rsplit("::", 1)[-1]
-            elif "." in base:
-                owner = base.rsplit(".", 1)[0].rsplit(".", 1)[-1]
-        if tier == "same_file" and owner:
-            row = self._conn.execute(
-                "SELECT line FROM raw_calls WHERE caller_node_id = ? "
-                "AND (callee_name = ? OR lexical_symbol = ?) "
-                "AND (receiver_is_self = 1 OR qualifier = ? OR receiver_type = ?) "
-                "ORDER BY line LIMIT 1",
-                (caller_node_id, callee_name, callee_name, owner, owner),
-            ).fetchone()
-            if row is not None:
-                return int(row["line"])
-        if tier == "typed_member" and owner:
-            row = self._conn.execute(
-                "SELECT line FROM raw_calls WHERE caller_node_id = ? "
-                "AND (callee_name = ? OR lexical_symbol = ?) "
-                "AND (receiver_type = ? OR qualifier = ?) "
-                "ORDER BY line LIMIT 1",
-                (caller_node_id, callee_name, callee_name, owner, owner),
-            ).fetchone()
-            if row is not None:
-                return int(row["line"])
         row = self._conn.execute(
-            "SELECT line FROM raw_calls WHERE caller_node_id = ? "
-            "AND (callee_name = ? OR lexical_symbol = ?) "
-            "ORDER BY line LIMIT 1",
-            (caller_node_id, callee_name, callee_name),
+            "SELECT MIN(c.line) FROM raw_calls c JOIN nodes n ON c.target=n.id "
+            "WHERE c.caller_node_id=? AND n.name=? AND (? IS NULL OR n.qualified_name=?) "
+            "AND (? IS NULL OR c.rule=?)", (caller_node_id,callee_name,callee_qname,callee_qname,tier,tier)
         ).fetchone()
-        return int(row["line"]) if row is not None else None
+        return row[0] if row else None
 
     def edge_counts(self) -> dict[str, int]:
         rows = self._conn.execute(
