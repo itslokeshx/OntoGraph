@@ -103,102 +103,50 @@ class RepoPathIndex:
                 self.header_paths.append(path)
 
 
-def load_ts_config(repo_root: Path | None) -> tuple[str | None, dict[str, list[str]]]:
-    if repo_root is None:
-        return None, {}
-    for name in ("tsconfig.json", "jsconfig.json"):
-        cfg_path = repo_root / name
-        if not cfg_path.is_file():
-            continue
+def _build_repo_index(all_paths: set[str], store: GraphStore) -> RepoPathIndex:
+    # Read only immutable manifest members. Project-supplied paths can never trigger host reads.
+    snapshot = store.get_meta("snapshot")
+    def content(path: str) -> str:
+        if path not in all_paths or not snapshot:
+            return ""
+        return store.archive.source(snapshot, path).decode("utf8", "replace")
+
+    ts_base = None
+    ts_paths = {}
+    for path in ("tsconfig.json", "jsconfig.json"):
         try:
-            data = json.loads(cfg_path.read_text(encoding="utf-8", errors="replace"))
-        except (OSError, json.JSONDecodeError) as exc:
-            logger.debug("could not parse %s: %s", cfg_path, exc)
+            cfg = json.loads(content(path))
+        except (ValueError, RecursionError):
             continue
-        if not isinstance(data, dict):
-            continue
-        opts = data.get("compilerOptions")
-        if not isinstance(opts, dict):
-            continue
-        base_url = opts.get("baseUrl")
-        base_str = str(base_url).strip("./") if isinstance(base_url, str) else None
-        raw_paths = opts.get("paths")
-        parsed_paths: dict[str, list[str]] = {}
-        if isinstance(raw_paths, dict):
-            for key, val in raw_paths.items():
-                if isinstance(key, str) and isinstance(val, list):
-                    targets = [str(v) for v in val if isinstance(v, str)]
-                    if targets:
-                        parsed_paths[key] = targets
-        return base_str, parsed_paths
-    return None, {}
-
-
-def load_go_module(repo_root: Path | None) -> str | None:
-    if repo_root is None:
-        return None
-    gomod = repo_root / "go.mod"
-    if not gomod.is_file():
-        return None
-    try:
-        text = gomod.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return None
-    for line in text.splitlines():
-        stripped = line.split("//", 1)[0].strip()
-        if not stripped:
-            continue
-        m = re.match(r"^module\s+(.+)$", stripped)
-        if m:
-            mod = m.group(1).strip().strip("\"`")
-            return mod or None
-    return None
-
-
-def load_rust_package_names(repo_root: Path | None) -> set[str]:
-    if repo_root is None:
-        return set()
-    root_toml = repo_root / "Cargo.toml"
-    if not root_toml.is_file():
-        return set()
-    names: set[str] = set()
-
-    def _read_cargo(path: Path) -> dict:
+        opts = cfg.get("compilerOptions") if isinstance(cfg, dict) else None
+        if isinstance(opts, dict):
+            base = opts.get("baseUrl")
+            ts_base = posixpath.normpath(base) if isinstance(base, str) else None
+            mapping = opts.get("paths")
+            if isinstance(mapping, dict):
+                ts_paths = {k:[v for v in vs if isinstance(v,str)] for k,vs in mapping.items()
+                            if isinstance(vs,list)}
+            break
+    match = re.search(r"(?m)^\s*module\s+([^\s/]+(?:/[^\s]+)*)", content("go.mod"))
+    go_module = match.group(1).strip('"') if match else None
+    rust_pkgs = set()
+    def cargo(path):
         try:
-            with path.open("rb") as fh:
-                data = tomllib.load(fh)
-            return data if isinstance(data, dict) else {}
-        except (OSError, tomllib.TOMLDecodeError):
+            return tomllib.loads(content(path))
+        except (ValueError, RecursionError):
             return {}
-
-    data = _read_cargo(root_toml)
-    pkg = data.get("package")
-    if isinstance(pkg, dict) and isinstance(pkg.get("name"), str):
-        raw_name = pkg["name"].strip()
-        if raw_name:
-            names.add(raw_name.replace("-", "_"))
-            names.add(raw_name)
-    ws = data.get("workspace")
-    if isinstance(ws, dict):
-        members = ws.get("members")
-        if isinstance(members, list):
-            for member in members:
-                if not isinstance(member, str) or "*" in member or "?" in member:
-                    continue
-                sub = _read_cargo(repo_root / member / "Cargo.toml")
-                spkg = sub.get("package")
-                if isinstance(spkg, dict) and isinstance(spkg.get("name"), str):
-                    sname = spkg["name"].strip()
-                    if sname:
-                        names.add(sname.replace("-", "_"))
-                        names.add(sname)
-    return names
-
-
-def _build_repo_index(all_paths: set[str], repo_root: Path | None) -> RepoPathIndex:
-    ts_base, ts_paths = load_ts_config(repo_root)
-    go_module = load_go_module(repo_root)
-    rust_pkgs = load_rust_package_names(repo_root)
+    manifest = cargo("Cargo.toml")
+    workspace = manifest.get("workspace", {})
+    members = workspace.get("members", []) if isinstance(workspace, dict) else []
+    manifests = [manifest]
+    if isinstance(members, list):
+        manifests.extend(cargo(posixpath.normpath(member + "/Cargo.toml")) for member in members
+                         if isinstance(member, str))
+    for m in manifests:
+        pkg = m.get("package")
+        name = pkg.get("name") if isinstance(pkg, dict) else None
+        if isinstance(name, str):
+            rust_pkgs.update((name,name.replace("-", "_")))
     return RepoPathIndex(
         all_paths,
         ts_base_url=ts_base,
@@ -572,7 +520,7 @@ def resolve_imports(
 ) -> tuple[list[ResolvedEdge], int, int]:
     files_map = store.files_by_path()
     file_node_map = store.file_node_ids_by_path()
-    index = _build_repo_index(set(files_map.keys()), repo_root)
+    index = _build_repo_index(set(files_map.keys()), store)
 
     id_to_file: dict[int, FileRow] = {f.id: f for f in files_map.values()}
     target_ids = sorted({files_map[p].id for p in target_paths if p in files_map})
@@ -856,7 +804,7 @@ def _resolve_calls_with_per_file(
     if not target_ids:
         return [], 0, {}, 0, 0, {}
 
-    index = _build_repo_index(set(files_map.keys()), repo_root)
+    index = _build_repo_index(set(files_map.keys()), store)
     id_to_file: dict[int, FileRow] = {f.id: f for f in files_map.values()}
     same_pkg_files: dict[tuple[str, str], list[int]] = defaultdict(list)
     file_pkg_key: dict[int, tuple[str, str] | None] = {}
@@ -1351,7 +1299,7 @@ def affected_files(
 
     structural = (added or set()) | removed
     if structural:
-        index = _build_repo_index(current_paths, repo_root)
+        index = _build_repo_index(current_paths, store)
         structural_stems = {PurePosixPath(p).stem for p in structural}
         structural_bases = {p.rsplit("/", 1)[-1] for p in structural}
         other_ids = [f.id for p, f in files_map.items() if p not in affected]

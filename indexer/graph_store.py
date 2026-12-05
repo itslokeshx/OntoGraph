@@ -130,6 +130,7 @@ CREATE TABLE IF NOT EXISTS raw_calls (
   outcome TEXT NOT NULL DEFAULT 'unresolved', rule TEXT,
   target INTEGER REFERENCES nodes(id) ON DELETE SET NULL
 );
+CREATE INDEX IF NOT EXISTS idx_call_evidence ON raw_calls(caller_node_id,target,rule);
 CREATE INDEX IF NOT EXISTS idx_raw_calls_file ON raw_calls(file_id);
 CREATE INDEX IF NOT EXISTS idx_raw_calls_callee ON raw_calls(callee_name);
 """
