@@ -19,6 +19,7 @@ from indexer.git_cochange import (
 from indexer.graph_store import GraphStore, SCHEMA_VERSION
 from indexer.languages import CONFIG_VERSION, language_for_path
 from indexer.merkle_sync import MAX_FILE_BYTES, compute_merkle, diff
+from indexer.providers import TypeScriptProvider, refresh_provider
 from indexer.inventory import discover
 from indexer.parsing import installed_versions
 from indexer.snapshots import manifest_id
@@ -96,6 +97,7 @@ def index_repo(
     jobs: int = 1,
     mine_cochange: bool = True,
     refresh_cochange: bool = False,
+    typescript_compiler: Path | None = None,
 ) -> IndexStats:
     root = Path(repo_root).resolve()
     if not root.is_dir():
@@ -118,8 +120,9 @@ def index_repo(
             previous_root = store.get_meta("repo_root")
             if previous_root and previous_root != str(root):
                 raise StageError("open", "database belongs to a different repository")
+            provider = TypeScriptProvider(typescript_compiler, root) if typescript_compiler else None
             config = json.dumps({"rules": CONFIG_VERSION, "schema": SCHEMA_VERSION,
-                                 "parsers": installed_versions()}, sort_keys=True)
+                                 "provider": provider.identity() if provider else None, "parsers": installed_versions()}, sort_keys=True)
             if store.get_meta("migration_backup"):
                 stats.warnings.append("rebuilt schema with backup " + store.get_meta("migration_backup"))
             force = force or store.get_meta("analysis_configuration") != config
@@ -152,6 +155,7 @@ def index_repo(
                 changed = added | set(sync.modified)
                 removed = set(sync.deleted)
                 stats.files_added, stats.files_modified, stats.files_deleted = len(added), len(sync.modified), len(removed)
+                store.set_meta("snapshot", snapshot)
                 old_names = store.function_names_in_paths(changed | removed)
                 importers = store.files_importing_paths(changed | removed)
                 for path in removed:
@@ -194,6 +198,8 @@ def index_repo(
                 store.set_meta("config_version", CONFIG_VERSION)
                 store.set_meta("analysis_configuration", config)
                 store.set_meta("snapshot", snapshot)
+                if provider:
+                    refresh_provider(store, snapshot, provider)
                 store.set_meta("indexed_at", datetime.now(timezone.utc).isoformat())
             if manifest_id(root, config, history, discover(root, target_db)) != snapshot or (
                     head and current_head(root) != head):

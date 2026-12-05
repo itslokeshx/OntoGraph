@@ -225,7 +225,7 @@ class GraphStore:
                                                  suffix=".sqlite", delete=False) as backup:
                     with sqlite3.connect(path) as reader, sqlite3.connect(backup.name) as dest:
                         reader.backup(dest)
-                for table in ("call_evidence", "syntax_trees", "inventory", "snapshots", "source_objects",
+                for table in ("compiler_sites", "call_evidence", "syntax_trees", "inventory", "snapshots", "source_objects",
                               "edges", "raw_calls", "raw_imports", "nodes", "files", "merkle_nodes", "meta"):
                     conn.execute(f"DROP TABLE IF EXISTS {table}")
             for statement in (SCHEMA_DDL + ARCHIVE_DDL).split(";"):

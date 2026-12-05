@@ -18,6 +18,10 @@ CREATE TABLE IF NOT EXISTS source_objects(
 CREATE TABLE IF NOT EXISTS snapshots(
  id TEXT PRIMARY KEY, repository TEXT NOT NULL, configuration TEXT NOT NULL, git_base TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS compiler_sites(
+ snapshot TEXT REFERENCES snapshots(id), path TEXT, start INTEGER, end INTEGER, declaration TEXT NOT NULL,
+ PRIMARY KEY(snapshot,path,start,end)
+);
 CREATE TABLE IF NOT EXISTS inventory(
  snapshot TEXT REFERENCES snapshots(id), path TEXT, classification TEXT NOT NULL,
  language TEXT NOT NULL, status TEXT NOT NULL, reason TEXT NOT NULL,

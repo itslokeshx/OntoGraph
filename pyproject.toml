@@ -27,3 +27,6 @@ include = ["indexer*", "engine*", "mcp_server*", "eval*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.setuptools.package-data]
+indexer = ["*.cjs"]

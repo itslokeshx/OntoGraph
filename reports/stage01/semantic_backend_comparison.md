@@ -1,0 +1,7 @@
+# Declaration evidence
+
+The opt-in TypeScript provider uses the Compiler API Program and getResolvedSignature for JS, TS and TSX. It supplies an in-memory CompilerHost containing only archived UTF-8 sources. It does not load dependencies, standard libraries, project plugins or emit files. The result is a declaration span. Interface and overload signatures can point to declarations without implementations. The compact resolver keeps its own evidence so disagreements can be measured. Missing dependencies and compiler recovery can affect decisions.
+
+The tested Node module is versioned and identified in the analysis configuration by its SHA-256. The caller supplies a trusted compiler installed outside the repository. A subprocess has a 90-second timeout and 1 GiB V8 heap limit, with no inherited Node options. A provider failure rolls back the publication. Each changed snapshot currently requires a new Program. Scope is Linux with an available trusted Node installation. The base indexer requires no Node package. The official API documentation describes the host and program interfaces and version boundaries. [Compiler API guide](https://github.com/microsoft/TypeScript/wiki/Using-the-Compiler-API) · [Apache 2.0 license](https://github.com/microsoft/TypeScript/blob/main/LICENSE.txt)
+
+Python, Java, Go, C++ and Rust retain the existing structural resolver. A language service for each has not been validated or selected. Receiver-dependent dispatch and cross-package imports in those languages require independent evidence.

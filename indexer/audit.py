@@ -49,6 +49,9 @@ def file_view(store, entry, *, syntax=False, identifiers=False):
         result.update(nodes=rows, gaps=gaps)
     result["diagnostic"] = tree["diagnostic"]
     evidence = site_evidence(store, entry.path)
+    declarations = {(r[0], r[1]):json.loads(r[2]) for r in store._conn.execute(
+        "SELECT start,end,declaration FROM compiler_sites WHERE snapshot=? AND path=?",
+        (store.get_meta("snapshot"),entry.path))}
     records = []
     for fact in facts(rows, data, LANGUAGE_CONFIGS[entry.language]):
         if fact["kind"] == "identifier" and not identifiers:
@@ -56,6 +59,9 @@ def file_view(store, entry, *, syntax=False, identifiers=False):
         if fact["kind"] == "call":
             decision = evidence.get((fact["start"], fact["end"]))
             fact["evidence"] = decision or {"outcome": "unresolved", "rule": "no_semantic_binding"}
+            span = (fact["start"],fact["end"])
+            if span in declarations:
+                fact["compiler_declaration"] = declarations[span]
             fact["backend"] = "structural-resolver" if decision else "tree-sitter"
         records.append(fact)
     result["facts"] = records
