@@ -109,12 +109,16 @@ def test_git_inventory_boundary_and_path_bytes(tmp_path):
     outside=tmp_path/"private";outside.mkdir();(outside/"Cargo.toml").write_text("secret")
     (root/"Cargo.toml").write_text('[workspace]\nmembers=["../private", "linked"]')
     (root/"linked").symlink_to(outside)
-    key=os.fsdecode(b"x\xff.py");(root/key).write_bytes(b"f()\n")
+    key=os.fsdecode(b"x\xff.py")
+    (root/"pkg").mkdir()
+    (root/"pkg"/key).write_bytes(b"f()\n")
+    (root/"pkg"/"~bytes~78ff2e7079").write_bytes(b"literal")
     db=tmp_path/"db";index_repo(root,db,mine_cochange=False)
     with GraphStore.open(db) as s:
         entries=s.archive.manifest(s.get_meta("snapshot"))
         assert {e.reason for e in entries}>={"gitignore","tracked_missing","symlink"}
-        encoded=next(e for e in entries if e.path.startswith("//bytes/"))
+        encoded=next(e for e in entries if e.path=="pkg/~bytes~78ff2e7079")
+        assert len({e.path for e in entries if e.path.startswith("pkg/")})==2
         assert s.archive.source(s.get_meta("snapshot"),encoded.path)==b"f()\n"
         assert s._conn.execute("SELECT COUNT(*) FROM source_objects WHERE content=?",(b"secret",)).fetchone()[0]==0
 

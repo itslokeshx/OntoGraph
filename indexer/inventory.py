@@ -31,16 +31,24 @@ class Entry:
         return self.classification in {"source", "test_source"}
 
 
+# Encode components individually to preserve directory topology in SQLite TEXT keys.
+_BYTE_PREFIX = "~bytes~"
+
+
 def path_key(path: str) -> str:
-    try:
-        path.encode("utf8")
-        return path
-    except UnicodeEncodeError:
-        return "//bytes/" + os.fsencode(path).hex()
+    components = []
+    for part in path.split("/"):
+        raw = os.fsencode(part)
+        if part.startswith(_BYTE_PREFIX) or not raw.isascii() and raw.decode("utf8", "replace").encode("utf8") != raw:
+            components.append(_BYTE_PREFIX + raw.hex())
+        else:
+            components.append(part)
+    return "/".join(components)
 
 
 def physical_path(key: str) -> str:
-    return os.fsdecode(bytes.fromhex(key[8:])) if key.startswith("//bytes/") else key
+    return "/".join(os.fsdecode(bytes.fromhex(part[len(_BYTE_PREFIX):]))
+                    if part.startswith(_BYTE_PREFIX) else part for part in key.split("/"))
 
 
 def git_files(root: Path) -> tuple[dict[str, str], set[str]]:

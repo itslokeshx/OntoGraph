@@ -4,6 +4,8 @@ from collections import defaultdict
 import logging
 import math
 import os
+
+from indexer.inventory import path_key
 from pathlib import Path
 import subprocess
 
@@ -48,7 +50,7 @@ def _parse_git_log(output: bytes) -> list[tuple[str, list[str]]]:
             continue
         sha, _, body = entry.lstrip(b"\x00").partition(b"\x00")
         paths = body.removeprefix(b"\n").rstrip(b"\x00").split(b"\x00")
-        commits.append((sha.decode("ascii"), [os.fsdecode(p) for p in paths if p]))
+        commits.append((sha.decode("ascii"), [path_key(os.fsdecode(p)) for p in paths if p]))
     return commits
 
 
