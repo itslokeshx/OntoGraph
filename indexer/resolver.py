@@ -458,43 +458,201 @@ def resolve_imports(
     return edges, len(raw_imports), resolved_raw_count
 
 
+SAME_PACKAGE_LANGUAGES: frozenset[str] = frozenset({"go", "java", "kotlin", "csharp"})
+
+TIER_PRIORITY: dict[str, int] = {
+    "same_file": 6,
+    "typed_member": 5,
+    "same_package": 4,
+    "imported": 3,
+    "unique_global": 2,
+    "member_guess": 1,
+}
+
+
 def _enclosing_class_prefix(qualified_name: str) -> tuple[str | None, str | None]:
-    if "::" in qualified_name:
-        cls = qualified_name.rsplit("::", 1)[0]
-        return cls, f"{cls}::"
-    if "." in qualified_name:
-        cls = qualified_name.rsplit(".", 1)[0]
+    base = qualified_name.split("#", 1)[0]
+    if "::" in base:
+        cls = base.rsplit("::", 1)[0]
+        return cls.rsplit("::", 1)[-1], f"{cls}::"
+    if "." in base:
+        cls = base.rsplit(".", 1)[0]
         return cls.rsplit(".", 1)[-1], f"{cls}."
     return None, None
 
 
-def resolve_calls(
+def _file_package_key(f: FileRow) -> tuple[str, str] | None:
+    if f.language not in SAME_PACKAGE_LANGUAGES:
+        return None
+    parent = f.path.rsplit("/", 1)[0] if "/" in f.path else ""
+    if f.language == "go":
+        return ("go", f"{parent}:{f.package_name or ''}")
+    if f.package_name:
+        return (f.language, f.package_name)
+    return (f.language, f"dir:{parent}")
+
+
+def _file_module_qualifiers(f: FileRow) -> list[str]:
+    names: list[str] = []
+    if f.language == "go":
+        if f.package_name:
+            names.append(f.package_name)
+        if "/" in f.path:
+            parent_base = f.path.rsplit("/", 1)[0].rsplit("/", 1)[-1]
+            if parent_base and parent_base not in names:
+                names.append(parent_base)
+        return names
+    p = PurePosixPath(f.path)
+    stem = p.stem
+    if stem in ("__init__", "index", "mod") and p.parent.name:
+        names.append(p.parent.name)
+    elif stem:
+        names.append(stem)
+    return names
+
+
+def _raw_import_qualifier(imp: RawImportRow, language: str) -> str | None:
+    raw = imp.raw.strip().strip("/")
+    if not raw or raw.endswith("*"):
+        return None
+    if language == "go":
+        return raw.rsplit("/", 1)[-1] or None
+    if language == "python":
+        cleaned = raw.lstrip(".")
+        return cleaned.rsplit(".", 1)[-1] if cleaned else None
+    if language in ("javascript", "typescript", "tsx"):
+        tail = raw.rsplit("/", 1)[-1]
+        if "." in tail:
+            tail = tail.rsplit(".", 1)[0]
+        return tail or None
+    if language == "rust":
+        return raw.rsplit("::", 1)[-1] or None
+    if language in ("java", "kotlin", "csharp"):
+        return raw.rsplit(".", 1)[-1] or None
+    return None
+
+
+def _resolve_typed_class_method(
+    class_name: str,
+    callee_name: str,
+    caller_node_id: int,
+    file_id: int,
+    pkg_fids: list[int],
+    imp_fids: list[int],
+    by_file_class_name: dict[tuple[int, str, str], list[int]],
+    by_class_and_name: dict[tuple[str, str], list[tuple[int, int]]],
+    same_file_tier: tuple[str, float],
+    same_pkg_tier: tuple[str, float],
+    imported_tier: tuple[str, float],
+    repo_tier: tuple[str, float],
+) -> tuple[tuple[int, str, float] | None, bool]:
+    local = [
+        nid
+        for nid in by_file_class_name.get((file_id, class_name, callee_name), [])
+        if nid != caller_node_id
+    ]
+    if len(local) == 1:
+        return (local[0], same_file_tier[0], same_file_tier[1]), False
+    if len(local) > 1:
+        return None, True
+
+    if pkg_fids:
+        pkg_cands = [
+            nid
+            for fid in pkg_fids
+            if fid != file_id
+            for nid in by_file_class_name.get((fid, class_name, callee_name), [])
+            if nid != caller_node_id
+        ]
+        if len(pkg_cands) == 1:
+            return (pkg_cands[0], same_pkg_tier[0], same_pkg_tier[1]), False
+        if len(pkg_cands) > 1:
+            return None, True
+
+    if imp_fids:
+        imp_cands = [
+            nid
+            for fid in imp_fids
+            for nid in by_file_class_name.get((fid, class_name, callee_name), [])
+            if nid != caller_node_id
+        ]
+        if len(imp_cands) == 1:
+            return (imp_cands[0], imported_tier[0], imported_tier[1]), False
+        if len(imp_cands) > 1:
+            return None, True
+
+    repo_cands = [
+        nid
+        for nid, _fid in by_class_and_name.get((class_name, callee_name), [])
+        if nid != caller_node_id
+    ]
+    if len(repo_cands) == 1:
+        return (repo_cands[0], repo_tier[0], repo_tier[1]), False
+    if len(repo_cands) > 1:
+        return None, True
+
+    return None, False
+
+
+def _resolve_calls_with_per_file(
     store: GraphStore,
     target_paths: Sequence[str],
-) -> tuple[list[ResolvedEdge], int, dict[str, int], int, int]:
+) -> tuple[list[ResolvedEdge], int, dict[str, int], int, int, dict[int, tuple[int, int]]]:
     files_map = store.files_by_path()
     target_ids = sorted({files_map[p].id for p in target_paths if p in files_map})
     if not target_ids:
-        return [], 0, {}, 0, 0
+        return [], 0, {}, 0, 0, {}
+
+    id_to_file: dict[int, FileRow] = {f.id: f for f in files_map.values()}
+    same_pkg_files: dict[tuple[str, str], list[int]] = defaultdict(list)
+    file_pkg_key: dict[int, tuple[str, str] | None] = {}
+    for f in files_map.values():
+        pkey = _file_package_key(f)
+        file_pkg_key[f.id] = pkey
+        if pkey is not None:
+            same_pkg_files[pkey].append(f.id)
 
     imported_map = store.imported_file_ids_map(target_ids)
-    all_fns = store.all_functions_index()
+    imp_by_qual: dict[int, dict[str, list[int]]] = {}
+    for fid in target_ids:
+        qmap: dict[str, list[int]] = defaultdict(list)
+        for dst_fid in imported_map.get(fid, []):
+            df = id_to_file.get(dst_fid)
+            if df is None:
+                continue
+            for qname in _file_module_qualifiers(df):
+                if dst_fid not in qmap[qname]:
+                    qmap[qname].append(dst_fid)
+        imp_by_qual[fid] = qmap
 
+    unresolved_imp_quals: dict[int, set[str]] = defaultdict(set)
+    for imp in store.raw_imports_for_files(target_ids):
+        sf = id_to_file.get(imp.file_id)
+        if sf is None:
+            continue
+        q = _raw_import_qualifier(imp, sf.language)
+        if q and q not in imp_by_qual.get(imp.file_id, {}):
+            unresolved_imp_quals[imp.file_id].add(q)
+
+    all_fns = store.all_functions_index()
     fn_qname: dict[int, str] = {}
     by_file_name: dict[tuple[int, str], list[tuple[int, str]]] = defaultdict(list)
+    by_file_class_name: dict[tuple[int, str, str], list[int]] = defaultdict(list)
+    by_class_and_name: dict[tuple[str, str], list[tuple[int, int]]] = defaultdict(list)
     by_global_name: dict[str, list[int]] = defaultdict(list)
 
     for nid, fid, name, qname in all_fns:
         fn_qname[nid] = qname
         by_file_name[(fid, name)].append((nid, qname))
         by_global_name[name].append(nid)
+        cls_name, _cls_prefix = _enclosing_class_prefix(qname)
+        if cls_name:
+            by_file_class_name[(fid, cls_name, name)].append(nid)
+            by_class_and_name[(cls_name, name)].append((nid, fid))
 
     raw_calls = store.raw_calls_for_files(target_ids)
-    seen_pairs: set[tuple[int, int]] = set()
-    edges: list[ResolvedEdge] = []
-    by_tier: dict[str, int] = defaultdict(int)
-    ambiguous = 0
-    unresolved = 0
+    best_edges: dict[tuple[int, int], ResolvedEdge] = {}
+    per_file_counts: dict[int, list[int]] = {fid: [0, 0] for fid in target_ids}
     caller_calls = 0
 
     for call in raw_calls:
@@ -505,61 +663,195 @@ def resolve_calls(
         resolved: tuple[int, str, float] | None = None
         was_ambiguous = False
 
-        local = by_file_name.get((call.file_id, cname), [])
-        if local:
-            if call.is_member and call.qualifier:
+        pkey = file_pkg_key.get(call.file_id)
+        pkg_fids = same_pkg_files.get(pkey, []) if pkey is not None else []
+        imp_fids = imported_map.get(call.file_id, [])
+
+        if call.is_member:
+            qual = (call.qualifier or "").strip()
+            if call.receiver_is_self:
+                is_super = qual == "super" or (qual.startswith("super(") and qual.endswith(")"))
                 caller_q = fn_qname.get(call.caller_node_id, "")
                 cls_name, cls_prefix = _enclosing_class_prefix(caller_q)
-                if cls_prefix and call.qualifier in ("self", "this", cls_name):
-                    same_cls = [item for item in local if item[1].startswith(cls_prefix)]
-                    if same_cls:
-                        local = same_cls
-            if len(local) == 1:
-                resolved = (local[0][0], "same_file", 1.0)
-            else:
-                was_ambiguous = True
-
-        if resolved is None and not was_ambiguous:
-            imp_cands: list[int] = []
-            for imp_fid in imported_map.get(call.file_id, []):
-                for nid, _qn in by_file_name.get((imp_fid, cname), []):
-                    imp_cands.append(nid)
-            if len(imp_cands) == 1:
-                resolved = (imp_cands[0], "imported", 0.8)
-            elif len(imp_cands) > 1:
-                was_ambiguous = True
-
-        if resolved is None and not was_ambiguous:
-            if len(cname) >= 4 and cname not in GLOBAL_CALL_BLOCKLIST:
-                glob = by_global_name.get(cname, [])
-                if len(glob) == 1:
-                    resolved = (glob[0], "unique_global", 0.4)
-                elif len(glob) > 1:
+                local = by_file_name.get((call.file_id, cname), [])
+                if is_super:
+                    other_cls = [
+                        nid
+                        for nid, qn in local
+                        if nid != call.caller_node_id and (not cls_prefix or not qn.startswith(cls_prefix))
+                    ]
+                    local_ids = other_cls
+                elif cls_prefix:
+                    local_ids = [nid for nid, qn in local if qn.startswith(cls_prefix)]
+                else:
+                    local_ids = [nid for nid, _qn in local]
+                if len(local_ids) == 1:
+                    resolved = (local_ids[0], "same_file", 1.0)
+                elif len(local_ids) > 1:
                     was_ambiguous = True
+                elif not is_super and cls_name and pkg_fids:
+                    pkg_ids = [
+                        nid
+                        for fid in pkg_fids
+                        if fid != call.file_id
+                        for nid in by_file_class_name.get((fid, cls_name, cname), [])
+                    ]
+                    if len(pkg_ids) == 1:
+                        resolved = (pkg_ids[0], "same_package", 0.9)
+                    elif len(pkg_ids) > 1:
+                        was_ambiguous = True
+
+            elif call.receiver_type is not None:
+                resolved, was_ambiguous = _resolve_typed_class_method(
+                    class_name=call.receiver_type,
+                    callee_name=cname,
+                    caller_node_id=call.caller_node_id,
+                    file_id=call.file_id,
+                    pkg_fids=pkg_fids,
+                    imp_fids=imp_fids,
+                    by_file_class_name=by_file_class_name,
+                    by_class_and_name=by_class_and_name,
+                    same_file_tier=("typed_member", 0.9),
+                    same_pkg_tier=("typed_member", 0.9),
+                    imported_tier=("typed_member", 0.9),
+                    repo_tier=("typed_member", 0.9),
+                )
+
+            else:
+                q_tail = qual.rsplit("::", 1)[-1].rsplit(".", 1)[-1].strip()
+                matched_imp_fids = imp_by_qual.get(call.file_id, {}).get(qual, [])
+                if q_tail and q_tail[0].isupper() and q_tail.isidentifier():
+                    resolved, was_ambiguous = _resolve_typed_class_method(
+                        class_name=q_tail,
+                        callee_name=cname,
+                        caller_node_id=call.caller_node_id,
+                        file_id=call.file_id,
+                        pkg_fids=pkg_fids,
+                        imp_fids=imp_fids,
+                        by_file_class_name=by_file_class_name,
+                        by_class_and_name=by_class_and_name,
+                        same_file_tier=("same_file", 1.0),
+                        same_pkg_tier=("same_package", 0.9),
+                        imported_tier=("imported", 0.8),
+                        repo_tier=("typed_member", 0.9),
+                    )
+                    if resolved is None and not was_ambiguous and matched_imp_fids:
+                        mod_cands = [
+                            nid
+                            for fid in matched_imp_fids
+                            for nid, _qn in by_file_name.get((fid, cname), [])
+                            if nid != call.caller_node_id
+                        ]
+                        if len(mod_cands) == 1:
+                            resolved = (mod_cands[0], "imported", 0.8)
+                        elif len(mod_cands) > 1:
+                            was_ambiguous = True
+                elif matched_imp_fids:
+                    mod_cands = [
+                        nid
+                        for fid in matched_imp_fids
+                        for nid, _qn in by_file_name.get((fid, cname), [])
+                        if nid != call.caller_node_id
+                    ]
+                    if len(mod_cands) == 1:
+                        resolved = (mod_cands[0], "imported", 0.8)
+                    elif len(mod_cands) > 1:
+                        was_ambiguous = True
+                elif qual in unresolved_imp_quals.get(call.file_id, ()):
+                    pass
+                else:
+                    all_cands = by_global_name.get(cname, [])
+                    if len(all_cands) > 1:
+                        was_ambiguous = True
+                    elif len(all_cands) == 1:
+                        if all_cands[0] != call.caller_node_id:
+                            resolved = (all_cands[0], "member_guess", 0.2)
+
+        else:
+            local = by_file_name.get((call.file_id, cname), [])
+            if local:
+                if len(local) > 1:
+                    caller_q = fn_qname.get(call.caller_node_id, "")
+                    _cls_name, cls_prefix = _enclosing_class_prefix(caller_q)
+                    if cls_prefix:
+                        same_cls = [item for item in local if item[1].startswith(cls_prefix)]
+                        if same_cls:
+                            local = same_cls
+                if len(local) == 1:
+                    resolved = (local[0][0], "same_file", 1.0)
+                else:
+                    was_ambiguous = True
+
+            if resolved is None and not was_ambiguous and pkg_fids:
+                pkg_cands: list[int] = []
+                for fid in pkg_fids:
+                    if fid == call.file_id:
+                        continue
+                    for nid, _qn in by_file_name.get((fid, cname), []):
+                        pkg_cands.append(nid)
+                if len(pkg_cands) == 1:
+                    resolved = (pkg_cands[0], "same_package", 0.9)
+                elif len(pkg_cands) > 1:
+                    was_ambiguous = True
+
+            if resolved is None and not was_ambiguous:
+                imp_cands: list[int] = []
+                for imp_fid in imp_fids:
+                    for nid, _qn in by_file_name.get((imp_fid, cname), []):
+                        imp_cands.append(nid)
+                if len(imp_cands) == 1:
+                    resolved = (imp_cands[0], "imported", 0.8)
+                elif len(imp_cands) > 1:
+                    was_ambiguous = True
+
+            if resolved is None and not was_ambiguous:
+                if len(cname) >= 4 and cname not in GLOBAL_CALL_BLOCKLIST:
+                    glob = by_global_name.get(cname, [])
+                    if len(glob) == 1:
+                        resolved = (glob[0], "unique_global", 0.4)
+                    elif len(glob) > 1:
+                        was_ambiguous = True
 
         if resolved is not None:
             dst_nid, tier, conf = resolved
             pair = (call.caller_node_id, dst_nid)
-            if pair not in seen_pairs:
-                seen_pairs.add(pair)
-                edges.append(
-                    ResolvedEdge(
-                        src=call.caller_node_id,
-                        dst=dst_nid,
-                        type="CALLS",
-                        weight=1.0,
-                        confidence=conf,
-                        tier=tier,
-                    )
-                )
-            by_tier[tier] += 1
+            new_edge = ResolvedEdge(
+                src=call.caller_node_id,
+                dst=dst_nid,
+                type="CALLS",
+                weight=1.0,
+                confidence=conf,
+                tier=tier,
+            )
+            prev = best_edges.get(pair)
+            if prev is None or (conf, TIER_PRIORITY.get(tier, 0)) > (
+                prev.confidence,
+                TIER_PRIORITY.get(prev.tier or "", 0),
+            ):
+                best_edges[pair] = new_edge
         elif was_ambiguous:
-            ambiguous += 1
+            per_file_counts[call.file_id][0] += 1
         else:
-            unresolved += 1
+            per_file_counts[call.file_id][1] += 1
 
-    edges.sort(key=lambda e: (e.src, e.dst))
-    return edges, caller_calls, dict(sorted(by_tier.items())), ambiguous, unresolved
+    edges = sorted(best_edges.values(), key=lambda e: (e.src, e.dst))
+    by_tier: dict[str, int] = defaultdict(int)
+    for e in edges:
+        by_tier[e.tier or "unknown"] += 1
+    ambiguous = sum(v[0] for v in per_file_counts.values())
+    unresolved = sum(v[1] for v in per_file_counts.values())
+    per_file_tuples = {fid: (v[0], v[1]) for fid, v in per_file_counts.items()}
+    return edges, caller_calls, dict(sorted(by_tier.items())), ambiguous, unresolved, per_file_tuples
+
+
+def resolve_calls(
+    store: GraphStore,
+    target_paths: Sequence[str],
+) -> tuple[list[ResolvedEdge], int, dict[str, int], int, int]:
+    edges, caller_calls, by_tier, ambiguous, unresolved, _per_file = _resolve_calls_with_per_file(
+        store, target_paths
+    )
+    return edges, caller_calls, by_tier, ambiguous, unresolved
 
 
 def affected_files(
@@ -619,19 +911,20 @@ def resolve_scope(
     if not target_ids:
         return ResolutionStats()
 
-    import_edges, imports_raw, imports_resolved = resolve_imports(
+    import_edges, imports_raw, _imports_resolved_raw = resolve_imports(
         store, sorted_targets, repo_root=repo_root
     )
     store.replace_resolved_edges(target_ids, import_edges, edge_families=("IMPORTS",))
 
-    call_edges, calls_raw, by_tier, ambiguous, unresolved = resolve_calls(
+    call_edges, calls_raw, by_tier, ambiguous, unresolved, per_file = _resolve_calls_with_per_file(
         store, sorted_targets
     )
     store.replace_resolved_edges(target_ids, call_edges, edge_families=("CALLS",))
+    store.update_file_call_stats(per_file)
 
     return ResolutionStats(
         imports_raw=imports_raw,
-        imports_resolved=imports_resolved,
+        imports_resolved=len(import_edges),
         calls_raw=calls_raw,
         calls_resolved_by_tier=by_tier,
         ambiguous_calls=ambiguous,

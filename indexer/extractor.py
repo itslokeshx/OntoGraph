@@ -680,26 +680,915 @@ def _extract_call(
     )
 
 
+PRIMITIVE_OR_PLACEHOLDER_TYPES = frozenset(
+    {
+        "var",
+        "auto",
+        "val",
+        "let",
+        "const",
+        "any",
+        "unknown",
+        "never",
+        "void",
+        "null",
+        "nil",
+        "None",
+        "undefined",
+        "object",
+        "int",
+        "long",
+        "short",
+        "byte",
+        "float",
+        "double",
+        "boolean",
+        "bool",
+        "char",
+        "string",
+        "str",
+        "bytes",
+        "number",
+        "bigint",
+        "symbol",
+        "int8",
+        "int16",
+        "int32",
+        "int64",
+        "uint",
+        "uint8",
+        "uint16",
+        "uint32",
+        "uint64",
+        "uintptr",
+        "float32",
+        "float64",
+        "complex64",
+        "complex128",
+        "rune",
+        "error",
+        "i8",
+        "i16",
+        "i32",
+        "i64",
+        "i128",
+        "isize",
+        "u8",
+        "u16",
+        "u32",
+        "u64",
+        "u128",
+        "usize",
+        "f32",
+        "f64",
+        "Self",
+        "self",
+        "cls",
+        "super",
+        "this",
+    }
+)
+
+TYPE_LEADING_MODIFIERS = (
+    "const ",
+    "volatile ",
+    "mut ",
+    "ref ",
+    "final ",
+    "readonly ",
+    "static ",
+    "public ",
+    "private ",
+    "protected ",
+    "struct ",
+    "class ",
+    "enum ",
+    "typename ",
+    "unsigned ",
+    "signed ",
+    "in ",
+    "out ",
+    "chan ",
+)
+
+SELF_RECEIVER_NAMES = frozenset({"self", "this", "cls", "super"})
+
+
+def _normalize_type_text(raw: str) -> str | None:
+    text = raw.strip()
+    if not text or any(ch in text for ch in ("\n", ";", "{", "}", "(")):
+        return None
+    if text.startswith(":"):
+        text = text[1:].strip()
+    if "|" in text:
+        parts = [p.strip() for p in text.split("|")]
+        non_null = [p for p in parts if p and p not in ("None", "null", "undefined", "nil")]
+        if not non_null:
+            return None
+        text = non_null[0]
+    changed = True
+    while changed:
+        changed = False
+        text = text.strip()
+        for mod in TYPE_LEADING_MODIFIERS:
+            if text.startswith(mod):
+                text = text[len(mod) :].strip()
+                changed = True
+        while text.startswith(("*", "&", "[]", "...")):
+            if text.startswith("..."):
+                text = text[3:].strip()
+            elif text.startswith("[]"):
+                text = text[2:].strip()
+            else:
+                text = text[1:].strip()
+            changed = True
+        while text.endswith(("*", "&", "?", "!", "[]")):
+            if text.endswith("[]"):
+                text = text[:-2].strip()
+            else:
+                text = text[:-1].strip()
+            changed = True
+    if text.startswith(("Optional[", "Annotated[")) and text.endswith("]"):
+        inner = text.split("[", 1)[1][:-1].split(",", 1)[0].strip()
+        return _normalize_type_text(inner)
+    if "<" in text:
+        text = text.split("<", 1)[0].strip()
+    if "[" in text:
+        text = text.split("[", 1)[0].strip()
+    text = text.rstrip("*&?!").strip()
+    if not text:
+        return None
+    short = text.rsplit("::", 1)[-1].rsplit(".", 1)[-1].rsplit("\\", 1)[-1].strip()
+    if not short or short in PRIMITIVE_OR_PLACEHOLDER_TYPES:
+        return None
+    if not short.isidentifier():
+        return None
+    return short
+
+
+def _extract_new_type(node: Any, data: bytes, lang: str) -> str | None:
+    cur = node
+    steps = 0
+    while cur is not None and steps < 8:
+        steps += 1
+        ctype = cur.type
+        if ctype in ("parenthesized_expression", "expression"):
+            named = cur.named_children
+            cur = named[0] if named else None
+            continue
+        if ctype == "unary_expression" and lang == "go":
+            operand = cur.child_by_field_name("operand")
+            cur = operand if operand is not None else (cur.named_children[0] if cur.named_children else None)
+            continue
+        if ctype == "object_creation_expression":
+            tnode = cur.child_by_field_name("type")
+            if tnode is None and cur.named_children:
+                tnode = cur.named_children[0]
+            return _normalize_type_text(_node_text(tnode, data)) if tnode is not None else None
+        if ctype == "new_expression":
+            tnode = cur.child_by_field_name("constructor") or cur.child_by_field_name("type")
+            return _normalize_type_text(_node_text(tnode, data)) if tnode is not None else None
+        if ctype == "composite_literal" and lang == "go":
+            tnode = cur.child_by_field_name("type")
+            return _normalize_type_text(_node_text(tnode, data)) if tnode is not None else None
+        if ctype == "call_expression" and lang == "go":
+            fn = cur.child_by_field_name("function")
+            args = cur.child_by_field_name("arguments")
+            if fn is not None and _node_text(fn, data).strip() == "new" and args is not None:
+                if args.named_children:
+                    return _normalize_type_text(_node_text(args.named_children[0], data))
+            return None
+        if ctype == "call" and lang == "python":
+            fn = cur.child_by_field_name("function")
+            if fn is not None:
+                raw = _node_text(fn, data).strip()
+                leaf = raw.rsplit(".", 1)[-1].strip()
+                if leaf and leaf[0].isupper():
+                    return _normalize_type_text(leaf)
+            return None
+        if ctype == "struct_expression" and lang == "rust":
+            nnode = cur.child_by_field_name("name")
+            return _normalize_type_text(_node_text(nnode, data)) if nnode is not None else None
+        if ctype == "identifier" and lang == "rust":
+            raw = _node_text(cur, data).strip()
+            if raw and raw[0].isupper():
+                return _normalize_type_text(raw)
+            return None
+        if ctype == "call_expression" and lang == "rust":
+            fn = cur.child_by_field_name("function")
+            if fn is not None and fn.type == "scoped_identifier":
+                pnode = fn.child_by_field_name("path")
+                if pnode is not None:
+                    raw = _node_text(pnode, data).strip()
+                    short = raw.rsplit("::", 1)[-1].strip()
+                    if short and short[0].isupper():
+                        return _normalize_type_text(short)
+            return None
+        if ctype == "call_expression" and lang == "kotlin":
+            if cur.named_children:
+                head = _node_text(cur.named_children[0], data).strip().rsplit(".", 1)[-1]
+                if head and head[0].isupper():
+                    return _normalize_type_text(head)
+            return None
+        if ctype in ("cast_expression", "as_expression"):
+            tnode = cur.child_by_field_name("type")
+            return _normalize_type_text(_node_text(tnode, data)) if tnode is not None else None
+        return None
+    return None
+
+
+def _go_receiver_info(node: Any, data: bytes) -> tuple[str | None, str | None]:
+    recv = node.child_by_field_name("receiver")
+    if recv is None:
+        return None, None
+    var_name: str | None = None
+    type_name: str | None = None
+    for child in recv.named_children:
+        if child.type == "parameter_declaration":
+            nnode = child.child_by_field_name("name")
+            if nnode is not None:
+                var_name = _node_text(nnode, data).strip() or None
+            tnode = child.child_by_field_name("type")
+            if tnode is not None:
+                type_name = _normalize_type_text(_node_text(tnode, data))
+            break
+    if type_name is None:
+        type_name = _go_receiver_type(node, data)
+    return var_name, type_name
+
+
+def _extract_package_name(root: Any, data: bytes, config: LanguageConfig) -> str | None:
+    lang = config.name
+    if lang not in ("go", "java", "kotlin", "csharp"):
+        return None
+    for child in root.named_children:
+        ctype = child.type
+        if lang == "go" and ctype == "package_clause":
+            for sub in child.named_children:
+                if sub.type == "package_identifier":
+                    text = _node_text(sub, data).strip()
+                    return text or None
+        elif lang == "java" and ctype == "package_declaration":
+            for sub in child.named_children:
+                if sub.type in ("scoped_identifier", "identifier"):
+                    text = _collapse_ws(_node_text(sub, data), MAX_SIGNATURE_CHARS).replace(" ", "")
+                    return text or None
+        elif lang == "kotlin" and ctype == "package_header":
+            for sub in child.named_children:
+                if sub.type in ("identifier", "simple_identifier"):
+                    text = _collapse_ws(_node_text(sub, data), MAX_SIGNATURE_CHARS).replace(" ", "")
+                    return text or None
+        elif lang == "csharp" and ctype in ("namespace_declaration", "file_scoped_namespace_declaration"):
+            nnode = child.child_by_field_name("name")
+            if nnode is not None:
+                text = _collapse_ws(_node_text(nnode, data), MAX_SIGNATURE_CHARS).replace(" ", "")
+                return text or None
+    return None
+
+
+def _cpp_var_name(decl: Any, data: bytes) -> str | None:
+    cur = decl
+    steps = 0
+    while cur is not None and steps < 16:
+        steps += 1
+        ctype = cur.type
+        if ctype in ("identifier", "field_identifier"):
+            return _node_text(cur, data).strip() or None
+        inner = cur.child_by_field_name("declarator")
+        if inner is not None:
+            cur = inner
+            continue
+        found = None
+        for ch in cur.named_children:
+            if ch.type in ("identifier", "field_identifier") or "declarator" in ch.type:
+                found = ch
+                break
+        cur = found
+    return None
+
+
+def _extract_binding_from_node(
+    node: Any,
+    data: bytes,
+    lang: str,
+    target: dict[str, str],
+) -> None:
+    ntype = node.type
+
+    if lang == "java":
+        if ntype in ("formal_parameter", "spread_parameter", "catch_formal_parameter", "enhanced_for_statement"):
+            tnode = node.child_by_field_name("type")
+            nnode = node.child_by_field_name("name")
+            if tnode is not None and nnode is not None:
+                tname = _normalize_type_text(_node_text(tnode, data))
+                vname = _node_text(nnode, data).strip()
+                if tname and vname:
+                    target[vname] = tname
+            return
+        if ntype in ("local_variable_declaration", "field_declaration"):
+            tnode = node.child_by_field_name("type")
+            decl_type = _normalize_type_text(_node_text(tnode, data)) if tnode is not None else None
+            for child in node.named_children:
+                if child.type == "variable_declarator":
+                    nnode = child.child_by_field_name("name")
+                    if nnode is None:
+                        continue
+                    vname = _node_text(nnode, data).strip()
+                    if not vname:
+                        continue
+                    vtype = decl_type
+                    if vtype is None:
+                        vnode = child.child_by_field_name("value")
+                        if vnode is not None:
+                            vtype = _extract_new_type(vnode, data, lang)
+                    if vtype:
+                        target[vname] = vtype
+            return
+        if ntype == "assignment_expression":
+            left = node.child_by_field_name("left")
+            right = node.child_by_field_name("right")
+            if left is not None and right is not None:
+                vtype = _extract_new_type(right, data, lang)
+                if vtype:
+                    if left.type == "identifier":
+                        target[_node_text(left, data).strip()] = vtype
+                    elif left.type == "field_access":
+                        obj = left.child_by_field_name("object")
+                        fld = left.child_by_field_name("field")
+                        if obj is not None and fld is not None and _node_text(obj, data).strip() == "this":
+                            target[_node_text(fld, data).strip()] = vtype
+            return
+
+    elif lang == "go":
+        if ntype in ("parameter_declaration", "variadic_parameter_declaration", "field_declaration"):
+            tnode = node.child_by_field_name("type")
+            tname = _normalize_type_text(_node_text(tnode, data)) if tnode is not None else None
+            if tname:
+                for idx, child in enumerate(node.children):
+                    if node.field_name_for_child(idx) == "name":
+                        vname = _node_text(child, data).strip()
+                        if vname:
+                            target[vname] = tname
+            return
+        if ntype == "var_spec":
+            tnode = node.child_by_field_name("type")
+            tname = _normalize_type_text(_node_text(tnode, data)) if tnode is not None else None
+            names: list[str] = []
+            val_node: Any = None
+            for idx, child in enumerate(node.children):
+                fname = node.field_name_for_child(idx)
+                if fname == "name":
+                    names.append(_node_text(child, data).strip())
+                elif fname == "value":
+                    val_node = child
+            if tname:
+                for vname in names:
+                    if vname:
+                        target[vname] = tname
+            elif val_node is not None:
+                vals = val_node.named_children if val_node.type == "expression_list" else [val_node]
+                for vname, rhs in zip(names, vals):
+                    vtype = _extract_new_type(rhs, data, lang)
+                    if vname and vtype:
+                        target[vname] = vtype
+            return
+        if ntype in ("short_var_declaration", "assignment_statement"):
+            left = node.child_by_field_name("left")
+            right = node.child_by_field_name("right")
+            if left is not None and right is not None:
+                litems = left.named_children if left.type == "expression_list" else [left]
+                ritems = right.named_children if right.type == "expression_list" else [right]
+                for lhs, rhs in zip(litems, ritems):
+                    if lhs.type == "identifier":
+                        vtype = _extract_new_type(rhs, data, lang)
+                        if vtype:
+                            target[_node_text(lhs, data).strip()] = vtype
+            return
+
+    elif lang == "python":
+        if ntype in ("typed_parameter", "typed_default_parameter"):
+            tnode = node.child_by_field_name("type")
+            nnode = node.child_by_field_name("name")
+            if nnode is None:
+                for ch in node.named_children:
+                    if ch.type == "identifier":
+                        nnode = ch
+                        break
+            if tnode is not None and nnode is not None:
+                tname = _normalize_type_text(_node_text(tnode, data))
+                vname = _node_text(nnode, data).strip()
+                if tname and vname:
+                    target[vname] = tname
+            return
+        if ntype == "assignment":
+            left = node.child_by_field_name("left")
+            tnode = node.child_by_field_name("type")
+            right = node.child_by_field_name("right")
+            if left is None or left.type != "identifier":
+                return
+            vname = _node_text(left, data).strip()
+            if not vname:
+                return
+            vtype = _normalize_type_text(_node_text(tnode, data)) if tnode is not None else None
+            if vtype is None and right is not None:
+                vtype = _extract_new_type(right, data, lang)
+            if vtype:
+                target[vname] = vtype
+            return
+
+    elif lang in ("javascript", "typescript", "tsx"):
+        if ntype in ("required_parameter", "optional_parameter"):
+            pnode = node.child_by_field_name("pattern")
+            tnode = node.child_by_field_name("type")
+            if pnode is not None and pnode.type == "identifier" and tnode is not None:
+                tname = _normalize_type_text(_node_text(tnode, data))
+                vname = _node_text(pnode, data).strip()
+                if tname and vname:
+                    target[vname] = tname
+            return
+        if ntype in ("variable_declarator", "public_field_definition", "field_definition"):
+            nnode = node.child_by_field_name("name")
+            tnode = node.child_by_field_name("type")
+            vnode = node.child_by_field_name("value")
+            if nnode is None or nnode.type not in ("identifier", "property_identifier", "private_property_identifier"):
+                return
+            vname = _node_text(nnode, data).strip()
+            if not vname:
+                return
+            vtype = _normalize_type_text(_node_text(tnode, data)) if tnode is not None else None
+            if vtype is None and vnode is not None:
+                vtype = _extract_new_type(vnode, data, lang)
+            if vtype:
+                target[vname] = vtype
+            return
+        if ntype == "assignment_expression":
+            left = node.child_by_field_name("left")
+            right = node.child_by_field_name("right")
+            if left is not None and right is not None and left.type == "identifier":
+                vtype = _extract_new_type(right, data, lang)
+                if vtype:
+                    target[_node_text(left, data).strip()] = vtype
+            return
+
+    elif lang in ("cpp", "c"):
+        if ntype in ("parameter_declaration", "declaration", "field_declaration"):
+            tnode = node.child_by_field_name("type")
+            decl_type = _normalize_type_text(_node_text(tnode, data)) if tnode is not None else None
+            for idx, child in enumerate(node.children):
+                if node.field_name_for_child(idx) != "declarator":
+                    continue
+                vname = _cpp_var_name(child, data)
+                if not vname:
+                    continue
+                vtype = decl_type
+                if vtype is None and child.type == "init_declarator":
+                    val = child.child_by_field_name("value")
+                    if val is not None:
+                        vtype = _extract_new_type(val, data, lang)
+                if vtype:
+                    target[vname] = vtype
+            return
+
+    elif lang == "rust":
+        if ntype == "parameter":
+            pnode = node.child_by_field_name("pattern")
+            tnode = node.child_by_field_name("type")
+            if pnode is not None and pnode.type == "identifier" and tnode is not None:
+                tname = _normalize_type_text(_node_text(tnode, data))
+                vname = _node_text(pnode, data).strip()
+                if tname and vname:
+                    target[vname] = tname
+            return
+        if ntype == "field_declaration":
+            nnode = node.child_by_field_name("name")
+            tnode = node.child_by_field_name("type")
+            if nnode is not None and tnode is not None:
+                tname = _normalize_type_text(_node_text(tnode, data))
+                vname = _node_text(nnode, data).strip()
+                if tname and vname:
+                    target[vname] = tname
+            return
+        if ntype == "let_declaration":
+            pnode = node.child_by_field_name("pattern")
+            tnode = node.child_by_field_name("type")
+            vnode = node.child_by_field_name("value")
+            if pnode is None or pnode.type != "identifier":
+                return
+            vname = _node_text(pnode, data).strip()
+            vtype = _normalize_type_text(_node_text(tnode, data)) if tnode is not None else None
+            if vtype is None and vnode is not None:
+                vtype = _extract_new_type(vnode, data, lang)
+            if vname and vtype:
+                target[vname] = vtype
+            return
+
+    elif lang == "kotlin":
+        if ntype in ("parameter", "class_parameter", "variable_declaration"):
+            vname: str | None = None
+            tname: str | None = None
+            for ch in node.named_children:
+                if ch.type in ("simple_identifier", "identifier") and vname is None:
+                    vname = _node_text(ch, data).strip()
+                elif ch.type in ("user_type", "nullable_type"):
+                    tname = _normalize_type_text(_node_text(ch, data))
+            if vname and tname:
+                target[vname] = tname
+            return
+        if ntype == "property_declaration":
+            vdecl = None
+            rhs = None
+            for ch in node.named_children:
+                if ch.type == "variable_declaration":
+                    vdecl = ch
+                elif ch.type == "call_expression":
+                    rhs = ch
+            if vdecl is not None:
+                before = len(target)
+                _extract_binding_from_node(vdecl, data, lang, target)
+                if len(target) == before and rhs is not None:
+                    for ch in vdecl.named_children:
+                        if ch.type in ("simple_identifier", "identifier"):
+                            vtype = _extract_new_type(rhs, data, lang)
+                            if vtype:
+                                target[_node_text(ch, data).strip()] = vtype
+                            break
+            return
+
+    elif lang == "csharp":
+        if ntype == "parameter":
+            tnode = node.child_by_field_name("type")
+            nnode = node.child_by_field_name("name")
+            if tnode is not None and nnode is not None:
+                tname = _normalize_type_text(_node_text(tnode, data))
+                vname = _node_text(nnode, data).strip()
+                if tname and vname:
+                    target[vname] = tname
+            return
+        if ntype == "variable_declaration":
+            tnode = node.child_by_field_name("type")
+            decl_type = _normalize_type_text(_node_text(tnode, data)) if tnode is not None else None
+            for ch in node.named_children:
+                if ch.type == "variable_declarator":
+                    nnode = ch.child_by_field_name("name")
+                    if nnode is None:
+                        for sub in ch.named_children:
+                            if sub.type == "identifier":
+                                nnode = sub
+                                break
+                    if nnode is None:
+                        continue
+                    vname = _node_text(nnode, data).strip()
+                    vtype = decl_type
+                    if vtype is None:
+                        for sub in ch.named_children:
+                            if sub.type == "equals_value_clause" and sub.named_children:
+                                vtype = _extract_new_type(sub.named_children[0], data, lang)
+                            elif sub.type == "object_creation_expression":
+                                vtype = _extract_new_type(sub, data, lang)
+                    if vname and vtype:
+                        target[vname] = vtype
+            return
+        if ntype == "property_declaration":
+            tnode = node.child_by_field_name("type")
+            nnode = node.child_by_field_name("name")
+            if tnode is not None and nnode is not None:
+                tname = _normalize_type_text(_node_text(tnode, data))
+                vname = _node_text(nnode, data).strip()
+                if tname and vname:
+                    target[vname] = tname
+            return
+        if ntype == "assignment_expression":
+            left = node.child_by_field_name("left")
+            right = node.child_by_field_name("right")
+            if left is not None and right is not None and left.type == "identifier":
+                vtype = _extract_new_type(right, data, lang)
+                if vtype:
+                    target[_node_text(left, data).strip()] = vtype
+            return
+
+    elif lang == "php":
+        if ntype == "simple_parameter":
+            tnode = node.child_by_field_name("type")
+            nnode = node.child_by_field_name("name")
+            if tnode is not None and nnode is not None:
+                tname = _normalize_type_text(_node_text(tnode, data))
+                vname = _node_text(nnode, data).strip()
+                if tname and vname:
+                    target[vname] = tname
+            return
+        if ntype == "assignment_expression":
+            left = node.child_by_field_name("left")
+            right = node.child_by_field_name("right")
+            if left is not None and right is not None and left.type == "variable_name":
+                vtype = _extract_new_type(right, data, lang)
+                if vtype:
+                    target[_node_text(left, data).strip()] = vtype
+            return
+
+
+def _collect_file_class_fields(
+    root: Any,
+    data: bytes,
+    config: LanguageConfig,
+) -> dict[str, dict[str, str]]:
+    lang = config.name
+    fields_by_class: dict[str, dict[str, str]] = {}
+    cls_types = set(config.class_types)
+    fn_types = set(config.function_types)
+
+    stack: list[tuple[Any, str | None, bool]] = [(root, None, False)]
+    while stack:
+        node, cur_cls, in_fn = stack.pop()
+        ntype = node.type
+
+        if lang == "go" and ntype == "type_spec":
+            nnode = node.child_by_field_name("name")
+            tnode = node.child_by_field_name("type")
+            if nnode is not None and tnode is not None and tnode.type == "struct_type":
+                sname = _node_text(nnode, data).strip()
+                if sname:
+                    fmap = fields_by_class.setdefault(sname, {})
+                    flist = tnode.child_by_field_name("field_declaration_list")
+                    if flist is None:
+                        for ch in tnode.named_children:
+                            if ch.type == "field_declaration_list":
+                                flist = ch
+                                break
+                    if flist is not None:
+                        for fnode in flist.named_children:
+                            if fnode.type == "field_declaration":
+                                _extract_binding_from_node(fnode, data, lang, fmap)
+            continue
+
+        if lang == "rust" and ntype == "struct_item":
+            nnode = node.child_by_field_name("name")
+            bnode = node.child_by_field_name("body")
+            if nnode is not None and bnode is not None:
+                sname = _node_text(nnode, data).strip()
+                if sname:
+                    fmap = fields_by_class.setdefault(sname, {})
+                    for fnode in bnode.named_children:
+                        if fnode.type == "field_declaration":
+                            _extract_binding_from_node(fnode, data, lang, fmap)
+            continue
+
+        if ntype in cls_types:
+            cname = _container_name(node, data)
+            next_cls = cname if cname else cur_cls
+            if next_cls:
+                fmap = fields_by_class.setdefault(next_cls, {})
+                if lang == "java" and ntype == "record_declaration":
+                    params = node.child_by_field_name("parameters")
+                    if params is not None:
+                        for ch in params.named_children:
+                            _extract_binding_from_node(ch, data, lang, fmap)
+                elif lang == "kotlin":
+                    for ch in node.named_children:
+                        if ch.type == "primary_constructor":
+                            for cp in ch.named_children:
+                                _extract_binding_from_node(cp, data, lang, fmap)
+            children = node.named_children
+            for idx in range(len(children) - 1, -1, -1):
+                stack.append((children[idx], next_cls, False))
+            continue
+
+        if ntype in fn_types:
+            if cur_cls and lang == "python":
+                nnode = node.child_by_field_name("name")
+                if nnode is not None and _node_text(nnode, data).strip() == "__init__":
+                    init_params: dict[str, str] = {}
+                    pnode = node.child_by_field_name("parameters")
+                    if pnode is not None:
+                        for ch in pnode.named_children:
+                            _extract_binding_from_node(ch, data, lang, init_params)
+                    fmap = fields_by_class.setdefault(cur_cls, {})
+                    bnode = node.child_by_field_name("body")
+                    if bnode is not None:
+                        bstack = [bnode]
+                        while bstack:
+                            bn = bstack.pop()
+                            if bn.type in fn_types or bn.type in cls_types:
+                                continue
+                            if bn.type == "assignment":
+                                left = bn.child_by_field_name("left")
+                                right = bn.child_by_field_name("right")
+                                tnode = bn.child_by_field_name("type")
+                                if left is not None and left.type == "attribute":
+                                    obj = left.child_by_field_name("object")
+                                    attr = left.child_by_field_name("attribute")
+                                    if obj is not None and attr is not None and _node_text(obj, data).strip() == "self":
+                                        aname = _node_text(attr, data).strip()
+                                        atype = _normalize_type_text(_node_text(tnode, data)) if tnode is not None else None
+                                        if atype is None and right is not None:
+                                            if right.type == "identifier":
+                                                atype = init_params.get(_node_text(right, data).strip())
+                                            else:
+                                                atype = _extract_new_type(right, data, lang)
+                                        if aname and atype:
+                                            fmap[aname] = atype
+                            bch = bn.named_children
+                            for bi in range(len(bch) - 1, -1, -1):
+                                bstack.append(bch[bi])
+            elif cur_cls and lang in ("javascript", "typescript", "tsx"):
+                nnode = node.child_by_field_name("name")
+                if nnode is not None and _node_text(nnode, data).strip() == "constructor":
+                    ctor_params: dict[str, str] = {}
+                    pnode = node.child_by_field_name("parameters")
+                    if pnode is not None:
+                        for ch in pnode.named_children:
+                            _extract_binding_from_node(ch, data, lang, ctor_params)
+                    fmap = fields_by_class.setdefault(cur_cls, {})
+                    bnode = node.child_by_field_name("body")
+                    if bnode is not None:
+                        bstack = [bnode]
+                        while bstack:
+                            bn = bstack.pop()
+                            if bn.type in fn_types or bn.type in cls_types:
+                                continue
+                            if bn.type == "assignment_expression":
+                                left = bn.child_by_field_name("left")
+                                right = bn.child_by_field_name("right")
+                                if left is not None and right is not None and left.type == "member_expression":
+                                    obj = left.child_by_field_name("object")
+                                    prop = left.child_by_field_name("property")
+                                    if obj is not None and prop is not None and _node_text(obj, data).strip() == "this":
+                                        aname = _node_text(prop, data).strip()
+                                        atype = (
+                                            ctor_params.get(_node_text(right, data).strip())
+                                            if right.type == "identifier"
+                                            else _extract_new_type(right, data, lang)
+                                        )
+                                        if aname and atype:
+                                            fmap[aname] = atype
+                            bch = bn.named_children
+                            for bi in range(len(bch) - 1, -1, -1):
+                                bstack.append(bch[bi])
+            continue
+
+        if cur_cls and not in_fn:
+            fmap = fields_by_class.setdefault(cur_cls, {})
+            if lang == "java" and ntype == "field_declaration":
+                _extract_binding_from_node(node, data, lang, fmap)
+                continue
+            if lang == "python" and ntype == "assignment":
+                _extract_binding_from_node(node, data, lang, fmap)
+                continue
+            if lang in ("javascript", "typescript", "tsx") and ntype in ("public_field_definition", "field_definition"):
+                _extract_binding_from_node(node, data, lang, fmap)
+                continue
+            if lang in ("cpp", "c") and ntype == "field_declaration":
+                _extract_binding_from_node(node, data, lang, fmap)
+                continue
+            if lang == "kotlin" and ntype == "property_declaration":
+                _extract_binding_from_node(node, data, lang, fmap)
+                continue
+            if lang == "csharp" and ntype in ("field_declaration", "property_declaration"):
+                if ntype == "field_declaration":
+                    for ch in node.named_children:
+                        if ch.type == "variable_declaration":
+                            _extract_binding_from_node(ch, data, lang, fmap)
+                else:
+                    _extract_binding_from_node(node, data, lang, fmap)
+                continue
+
+        children = node.named_children
+        for idx in range(len(children) - 1, -1, -1):
+            stack.append((children[idx], cur_cls, in_fn))
+
+    return fields_by_class
+
+
+def _collect_function_var_types(
+    fn_node: Any,
+    data: bytes,
+    config: LanguageConfig,
+) -> dict[str, str]:
+    lang = config.name
+    fn_types = set(config.function_types)
+    cls_types = set(config.class_types)
+    var_types: dict[str, str] = {}
+
+    if lang == "cpp" or lang == "c":
+        decl = fn_node.child_by_field_name("declarator")
+        if decl is not None:
+            pstack = [decl]
+            while pstack:
+                cur = pstack.pop()
+                if cur.type == "parameter_declaration":
+                    _extract_binding_from_node(cur, data, lang, var_types)
+                    continue
+                ch = cur.named_children
+                for i in range(len(ch) - 1, -1, -1):
+                    pstack.append(ch[i])
+    else:
+        params = fn_node.child_by_field_name("parameters")
+        if params is None and lang == "kotlin":
+            for ch in fn_node.named_children:
+                if ch.type == "function_value_parameters":
+                    params = ch
+                    break
+        if params is not None:
+            pstack = [params]
+            while pstack:
+                cur = pstack.pop()
+                _extract_binding_from_node(cur, data, lang, var_types)
+                ch = cur.named_children
+                for i in range(len(ch) - 1, -1, -1):
+                    pstack.append(ch[i])
+
+    body = fn_node.child_by_field_name(config.body_field)
+    if body is None and lang == "kotlin":
+        for ch in fn_node.named_children:
+            if ch.type == "function_body":
+                body = ch
+                break
+    if body is None:
+        return var_types
+
+    bstack: list[Any] = [body]
+    while bstack:
+        cur = bstack.pop()
+        ctype = cur.type
+        if cur is not body and (ctype in fn_types or ctype in cls_types):
+            continue
+        _extract_binding_from_node(cur, data, lang, var_types)
+        ch = cur.named_children
+        for i in range(len(ch) - 1, -1, -1):
+            bstack.append(ch[i])
+
+    return var_types
+
+
+def _classify_member_receiver(
+    qualifier: str | None,
+    enclosing_class: str | None,
+    go_recv_var: str | None,
+    var_types: dict[str, str],
+    class_fields: dict[str, dict[str, str]],
+) -> tuple[str | None, bool]:
+    if not qualifier:
+        return None, False
+    q = qualifier.strip()
+    while q.startswith("(") and q.endswith(")") and len(q) > 2:
+        q = q[1:-1].strip()
+    if q.startswith(("*", "&")) and len(q) > 1:
+        q = q[1:].strip()
+
+    if q in SELF_RECEIVER_NAMES or (q.startswith("super(") and q.endswith(")")):
+        return None, True
+    if go_recv_var and q == go_recv_var:
+        return None, True
+    if enclosing_class and q == enclosing_class:
+        return None, True
+
+    own_fields = class_fields.get(enclosing_class, {}) if enclosing_class else {}
+    for prefix in ("this.", "self.", "this->"):
+        if q.startswith(prefix):
+            rest = q[len(prefix) :]
+            if rest.isidentifier():
+                return own_fields.get(rest), False
+            return None, False
+    if go_recv_var and q.startswith(f"{go_recv_var}."):
+        rest = q[len(go_recv_var) + 1 :]
+        if rest.isidentifier():
+            return own_fields.get(rest), False
+        return None, False
+
+    if q.isidentifier() or (q.startswith("$") and q[1:].isidentifier()):
+        if q in var_types:
+            return var_types[q], False
+        if q in own_fields:
+            return own_fields[q], False
+
+    return None, False
+
+
 def _push_children(
-    stack: list[tuple[Any, int | None, tuple[str, ...]]],
+    stack: list[tuple[Any, int | None, tuple[str, ...], str | None, str | None, dict[str, str]]],
     node: Any,
     caller_index: int | None,
     containers: tuple[str, ...],
+    enclosing_class: str | None,
+    go_recv_var: str | None,
+    var_types: dict[str, str],
 ) -> None:
     children = node.named_children
     for idx in range(len(children) - 1, -1, -1):
-        stack.append((children[idx], caller_index, containers))
+        stack.append((children[idx], caller_index, containers, enclosing_class, go_recv_var, var_types))
 
 
 def _walk_tree(
     root: Any,
     data: bytes,
     config: LanguageConfig,
-) -> tuple[list[FunctionRecord], list[ImportRecord], list[CallRecord], bool]:
+) -> tuple[list[FunctionRecord], list[ImportRecord], list[CallRecord], bool, str | None]:
     functions: list[FunctionRecord] = []
     imports: list[ImportRecord] = []
     calls: list[CallRecord] = []
     capped = False
+
+    package_name = _extract_package_name(root, data, config)
+    class_fields = _collect_file_class_fields(root, data, config)
 
     fn_types = set(config.function_types)
     bind_types = set(config.binding_function_types)
@@ -708,13 +1597,29 @@ def _walk_tree(
     call_types = set(config.call_types)
     import_fn = IMPORT_STRATEGIES.get(config.import_strategy, _generic_imports)
 
-    stack: list[tuple[Any, int | None, tuple[str, ...]]] = [(root, None, ())]
+    stack: list[tuple[Any, int | None, tuple[str, ...], str | None, str | None, dict[str, str]]] = [
+        (root, None, (), None, None, {})
+    ]
     while stack:
-        node, caller_index, containers = stack.pop()
+        node, caller_index, containers, enclosing_class, go_recv_var, var_types = stack.pop()
         ntype = node.type
 
         if ntype in fn_types:
             next_caller = caller_index
+            next_enclosing = enclosing_class
+            next_go_recv = go_recv_var
+            if config.name == "go" and ntype == "method_declaration":
+                rvar, rtype = _go_receiver_info(node, data)
+                next_go_recv = rvar
+                if rtype:
+                    next_enclosing = rtype
+            elif config.function_name_strategy == "cpp_declarator":
+                _short, full_q = _cpp_declarator_name(node, data)
+                if full_q and "::" in full_q:
+                    next_enclosing = full_q.rsplit("::", 1)[0].rsplit("::", 1)[-1]
+            fn_vars = _collect_function_var_types(node, data, config)
+            next_vars = {**var_types, **fn_vars} if var_types else fn_vars
+
             if len(functions) < MAX_FUNCTIONS_PER_FILE:
                 name, kind, qname = _resolve_function_name(
                     node, data, config.function_name_strategy, containers, caller_index, functions
@@ -737,7 +1642,7 @@ def _walk_tree(
                 )
             else:
                 capped = True
-            _push_children(stack, node, next_caller, containers)
+            _push_children(stack, node, next_caller, containers, next_enclosing, next_go_recv, next_vars)
             continue
 
         if ntype in bind_types:
@@ -746,13 +1651,15 @@ def _walk_tree(
             )
             if bound is not None:
                 record, value_node = bound
+                fn_vars = _collect_function_var_types(value_node, data, config)
+                next_vars = {**var_types, **fn_vars} if var_types else fn_vars
                 next_caller = caller_index
                 if len(functions) < MAX_FUNCTIONS_PER_FILE:
                     next_caller = len(functions)
                     functions.append(record)
                 else:
                     capped = True
-                _push_children(stack, value_node, next_caller, containers)
+                _push_children(stack, value_node, next_caller, containers, enclosing_class, go_recv_var, next_vars)
                 continue
 
         if ntype in cls_types:
@@ -766,13 +1673,14 @@ def _walk_tree(
                     continue
             cname = _container_name(node, data)
             next_containers = (*containers, cname) if cname else containers
-            _push_children(stack, node, caller_index, next_containers)
+            next_enclosing = cname if cname else enclosing_class
+            _push_children(stack, node, caller_index, next_containers, next_enclosing, go_recv_var, var_types)
             continue
 
         if ntype in imp_types:
             imports.extend(import_fn(node, data))
             if ntype == "export_statement":
-                _push_children(stack, node, caller_index, containers)
+                _push_children(stack, node, caller_index, containers, enclosing_class, go_recv_var, var_types)
             continue
 
         if ntype in call_types:
@@ -786,16 +1694,26 @@ def _walk_tree(
                     imports.append(rb_imp)
             call_rec = _extract_call(node, data, config, caller_index)
             if call_rec is not None:
+                if call_rec.is_member:
+                    rtype, is_self = _classify_member_receiver(
+                        call_rec.qualifier,
+                        enclosing_class,
+                        go_recv_var,
+                        var_types,
+                        class_fields,
+                    )
+                    call_rec.receiver_type = rtype
+                    call_rec.receiver_is_self = is_self
                 if len(calls) < MAX_CALLS_PER_FILE:
                     calls.append(call_rec)
                 else:
                     capped = True
-            _push_children(stack, node, caller_index, containers)
+            _push_children(stack, node, caller_index, containers, enclosing_class, go_recv_var, var_types)
             continue
 
-        _push_children(stack, node, caller_index, containers)
+        _push_children(stack, node, caller_index, containers, enclosing_class, go_recv_var, var_types)
 
-    return functions, imports, calls, capped
+    return functions, imports, calls, capped, package_name
 
 
 def _count_text_metrics(data: bytes) -> tuple[int, int]:
@@ -861,7 +1779,7 @@ def extract_file(
         )
 
     try:
-        functions, imports, calls, capped = _walk_tree(tree.root_node, data, cfg)
+        functions, imports, calls, capped, package_name = _walk_tree(tree.root_node, data, cfg)
         parse_error = "extraction capped" if capped else None
         return FileExtraction(
             path=rel_path,
@@ -874,6 +1792,7 @@ def extract_file(
             parse_error=parse_error,
             line_count=line_count,
             token_estimate=token_estimate,
+            package_name=package_name,
         )
     except Exception as exc:
         logger.warning("extraction error for %s: %s", rel_path, exc)

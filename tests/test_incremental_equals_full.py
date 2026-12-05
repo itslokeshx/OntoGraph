@@ -206,3 +206,40 @@ def test_larger_synthetic_incremental_equals_full(tmp_path: Path) -> None:
     index_repo(repo, db_path=inc_db, mine_cochange=False)
     _assert_equal_to_full(repo, inc_db, full_db, "synth:add")
     assert len(FULL_LANGUAGES) == 8
+
+
+def test_precision_fixtures_incremental_equals_full(copy_fixture, tmp_path: Path) -> None:
+    go_repo = copy_fixture("precision_go")
+    go_inc = tmp_path / "pgo_inc.db"
+    go_full = tmp_path / "pgo_full.db"
+    index_repo(go_repo, db_path=go_inc, mine_cochange=False)
+    _assert_equal_to_full(go_repo, go_inc, go_full, "precision_go:initial")
+
+    _bump_write(
+        go_repo / "other" / "unrelated2.go",
+        "package other\ntype UnrelatedTwo struct{}\nfunc (u *UnrelatedTwo) OnlyUniqueMethod() string { return \"dup\" }\n",
+    )
+    index_repo(go_repo, db_path=go_inc, mine_cochange=False)
+    _assert_equal_to_full(go_repo, go_inc, go_full, "precision_go:ambiguity-shift")
+
+    (go_repo / "cmd" / "extra.go").unlink()
+    index_repo(go_repo, db_path=go_inc, mine_cochange=False)
+    _assert_equal_to_full(go_repo, go_inc, go_full, "precision_go:delete-same-pkg")
+
+    java_repo = copy_fixture("precision_java")
+    java_inc = tmp_path / "pjava_inc.db"
+    java_full = tmp_path / "pjava_full.db"
+    index_repo(java_repo, db_path=java_inc, mine_cochange=False)
+    _assert_equal_to_full(java_repo, java_inc, java_full, "precision_java:initial")
+
+    _bump_write(
+        java_repo / "src" / "demo" / "Value.java",
+        "package demo;\npublic class Value { public static Value newBuilder() { return new Value(); } }\n",
+    )
+    index_repo(java_repo, db_path=java_inc, mine_cochange=False)
+    _assert_equal_to_full(java_repo, java_inc, java_full, "precision_java:add-value-class")
+
+    (java_repo / "src" / "demo" / "Value.java").unlink()
+    index_repo(java_repo, db_path=java_inc, mine_cochange=False)
+    _assert_equal_to_full(java_repo, java_inc, java_full, "precision_java:delete-value-class")
+

@@ -69,12 +69,13 @@ def _select_sample(
     language: str | None,
     seed: int,
     already_seen: set[tuple[str, str, int, str, str, int]],
+    include_guesses: bool = False,
 ) -> list[dict[str, Any]]:
     rng = random.Random(seed)
     if language is not None:
         pool = [
             r
-            for r in store.sample_call_rows(language=language)
+            for r in store.sample_call_rows(language=language, include_guesses=include_guesses)
             if edge_identity_key(r) not in already_seen
         ]
         if len(pool) <= n:
@@ -86,7 +87,7 @@ def _select_sample(
     for lang in full_langs:
         pool = [
             r
-            for r in store.sample_call_rows(language=lang)
+            for r in store.sample_call_rows(language=lang, include_guesses=include_guesses)
             if edge_identity_key(r) not in already_seen
         ]
         if not pool:
@@ -162,6 +163,7 @@ def run_handcheck(
     out_path: Path = Path("handcheck_results.json"),
     input_fn: Callable[[str], str] = input,
     out_stream: TextIO | None = None,
+    include_guesses: bool = False,
 ) -> list[dict[str, Any]]:
     stream = out_stream if out_stream is not None else sys.stdout
     records = _load_existing_results(out_path)
@@ -181,7 +183,14 @@ def run_handcheck(
         )
     }
 
-    sample = _select_sample(store, n=n, language=language, seed=seed, already_seen=already_seen)
+    sample = _select_sample(
+        store,
+        n=n,
+        language=language,
+        seed=seed,
+        already_seen=already_seen,
+        include_guesses=include_guesses,
+    )
     if not sample:
         print("no unjudged CALLS edges matched the selection.", file=stream)
         print(summarize_verdicts(records), file=stream)

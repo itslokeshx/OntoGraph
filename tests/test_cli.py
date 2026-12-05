@@ -162,3 +162,72 @@ def test_missing_repo_returns_exit_code_1(tmp_path: Path, capsys) -> None:
     rc = main(["index", str(tmp_path / "does_not_exist")])
     assert rc == 1
     assert "error:" in capsys.readouterr().err
+
+
+def test_index_stats_parity_and_noop_output(copy_fixture, tmp_path: Path, capsys) -> None:
+    repo = copy_fixture("precision_go")
+    db = tmp_path / "parity.db"
+
+    assert main(["index", str(repo), "--db", str(db), "--no-cochange", "--json"]) == 0
+    idx_json = json.loads(capsys.readouterr().out)
+
+    assert main(["stats", str(repo), "--db", str(db), "--json"]) == 0
+    st_json = json.loads(capsys.readouterr().out)
+    res = st_json["resolution"]
+
+    assert idx_json["imports_raw"] == res["imports_raw"]
+    assert idx_json["imports_resolved"] == res["imports_resolved"]
+    assert idx_json["calls_raw"] == res["calls_raw"]
+    assert idx_json["calls_resolved_by_tier"] == res["calls_resolved_by_tier"]
+    assert idx_json["calls_precision_by_tier"] == res["calls_precision_by_tier"]
+    assert idx_json["ambiguous_calls"] == res["ambiguous_calls"]
+    assert idx_json["unresolved_calls"] == res["unresolved_calls"]
+    assert sum(res["calls_resolved_by_tier"].values()) == st_json["edges_by_type"]["CALLS"]
+    assert "member_guess" in res["calls_resolved_by_tier"]
+    assert "member_guess" not in res["calls_precision_by_tier"]
+    assert res["calls_precision_resolved"] < res["calls_resolved"]
+
+    assert main(["stats", str(repo), "--db", str(db)]) == 0
+    stats_text = capsys.readouterr().out
+    assert "calls_precision (conf>=0.5):" in stats_text
+
+    assert main(["index", str(repo), "--db", str(db), "--no-cochange"]) == 0
+    noop_text = capsys.readouterr().out
+    assert "status: noop" in noop_text
+    assert "ambiguous=0" not in noop_text
+    assert "unresolved=0" not in noop_text
+    assert "ambiguous=" not in noop_text
+    assert "unresolved=" not in noop_text
+
+
+def test_sample_edges_and_handcheck_include_guesses(copy_fixture, tmp_path: Path, monkeypatch, capsys) -> None:
+    repo = copy_fixture("precision_go")
+    db = tmp_path / "guesses.db"
+    assert main(["index", str(repo), "--db", str(db), "--no-cochange"]) == 0
+    capsys.readouterr()
+
+    assert main(["sample-edges", str(repo), "--db", str(db), "--n", "50", "--seed", "1"]) == 0
+    default_out = capsys.readouterr().out
+    assert "tier=typed_member" in default_out
+    assert "tier=member_guess" not in default_out
+
+    assert main(["sample-edges", str(repo), "--db", str(db), "--n", "50", "--seed", "1", "--include-guesses"]) == 0
+    with_guesses_out = capsys.readouterr().out
+    assert "tier=member_guess" in with_guesses_out
+
+    out_default = tmp_path / "hc_default.json"
+    monkeypatch.setattr("sys.stdin", io.StringIO("y\n" * 20))
+    assert main(["handcheck", str(repo), "--db", str(db), "--language", "go", "--n", "50", "--out", str(out_default)]) == 0
+    capsys.readouterr()
+    recs_default = json.loads(out_default.read_text(encoding="utf-8"))
+    assert len(recs_default) > 0
+    assert all(r["tier"] != "member_guess" for r in recs_default)
+
+    out_inc = tmp_path / "hc_inc.json"
+    monkeypatch.setattr("sys.stdin", io.StringIO("y\n" * 20))
+    assert main(["handcheck", str(repo), "--db", str(db), "--language", "go", "--n", "50", "--out", str(out_inc), "--include-guesses"]) == 0
+    capsys.readouterr()
+    recs_inc = json.loads(out_inc.read_text(encoding="utf-8"))
+    assert any(r["tier"] == "member_guess" for r in recs_inc)
+    assert len(recs_inc) == len(recs_default) + 1
+

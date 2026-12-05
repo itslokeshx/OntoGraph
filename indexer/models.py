@@ -12,7 +12,7 @@ class SchemaVersionError(OntoGraphError):
     pass
 
 
-class IndexingStageError(OntoGraphError, IndexError):
+class StageError(OntoGraphError):
     def __init__(self, stage: str, message: str) -> None:
         super().__init__(f"[{stage}] {message}")
         self.stage = stage
@@ -50,6 +50,8 @@ class CallRecord:
     is_member: bool
     line: int
     caller_index: int | None
+    receiver_type: str | None = None
+    receiver_is_self: bool = False
 
 
 @dataclass(slots=True)
@@ -64,6 +66,7 @@ class FileExtraction:
     parse_error: str | None = None
     line_count: int = 0
     token_estimate: int = 0
+    package_name: str | None = None
 
 
 @dataclass(slots=True)
@@ -90,6 +93,7 @@ class StoredFile:
     parse_ok: bool
     parse_error: str | None
     indexed_at: str
+    package_name: str | None = None
 
 
 FileRow = StoredFile
@@ -148,6 +152,8 @@ class RawCallRow:
     qualifier: str | None
     is_member: bool
     line: int
+    receiver_type: str | None = None
+    receiver_is_self: bool = False
 
 
 @dataclass(slots=True)
@@ -194,6 +200,7 @@ class IndexStats:
     imports_resolved: int = 0
     calls_raw: int = 0
     calls_resolved_by_tier: dict[str, int] = field(default_factory=dict)
+    calls_precision_by_tier: dict[str, int] = field(default_factory=dict)
     ambiguous_calls: int = 0
     unresolved_calls: int = 0
     edges_by_type: dict[str, int] = field(default_factory=dict)
@@ -207,6 +214,13 @@ class IndexStats:
         return asdict(self)
 
     def format(self) -> str:
+        calls_line = (
+            f"calls: raw={self.calls_raw} "
+            f"resolved={sum(self.calls_resolved_by_tier.values())} "
+            f"by_tier={dict(sorted(self.calls_resolved_by_tier.items()))}"
+        )
+        if not self.noop:
+            calls_line += f" ambiguous={self.ambiguous_calls} unresolved={self.unresolved_calls}"
         lines = [
             f"status: {'noop' if self.noop else 'indexed'}",
             (
@@ -216,11 +230,11 @@ class IndexStats:
             ),
             f"functions: {self.functions}",
             f"imports: {self.imports_resolved}/{self.imports_raw} resolved",
+            calls_line,
             (
-                f"calls: raw={self.calls_raw} "
-                f"resolved={sum(self.calls_resolved_by_tier.values())} "
-                f"by_tier={dict(sorted(self.calls_resolved_by_tier.items()))} "
-                f"ambiguous={self.ambiguous_calls} unresolved={self.unresolved_calls}"
+                f"calls_precision (conf>=0.5): "
+                f"resolved={sum(self.calls_precision_by_tier.values())}/{self.calls_raw} "
+                f"by_tier={dict(sorted(self.calls_precision_by_tier.items()))}"
             ),
             f"files_resolved: {self.files_resolved}",
             f"cochange_edges: {self.cochange_edges}",

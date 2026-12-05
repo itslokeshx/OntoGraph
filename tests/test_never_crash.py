@@ -11,7 +11,7 @@ from indexer.extractor import MAX_FUNCTIONS_PER_FILE, extract_file
 from indexer.graph_store import GraphStore
 from indexer.indexer import index_repo
 from indexer.languages import LANGUAGE_CONFIGS
-from indexer.models import IndexingStageError
+from indexer.models import StageError
 from tests.conftest import git_env
 
 
@@ -163,5 +163,6 @@ def test_shallow_clone_and_leftover_wal_and_bad_db_path(tmp_path: Path) -> None:
 
     bad_db = tmp_path / "db_is_a_dir"
     bad_db.mkdir()
-    with pytest.raises(IndexingStageError):
+    assert not issubclass(StageError, IndexError)
+    with pytest.raises(StageError):
         index_repo(shallow, db_path=bad_db, mine_cochange=False)

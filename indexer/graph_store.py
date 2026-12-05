@@ -23,7 +23,7 @@ from indexer.models import (
 
 logger = logging.getLogger(__name__)
 
-SCHEMA_VERSION = "1"
+SCHEMA_VERSION = "2"
 DEFAULT_DB_NAME = ".cache.db"
 
 REVERSE_EDGE_TYPE: dict[str, str] = {
@@ -51,7 +51,10 @@ CREATE TABLE IF NOT EXISTS files (
   token_estimate INTEGER NOT NULL,
   parse_ok INTEGER NOT NULL,
   parse_error TEXT,
-  indexed_at TEXT NOT NULL
+  indexed_at TEXT NOT NULL,
+  package_name TEXT,
+  ambiguous_calls INTEGER NOT NULL DEFAULT 0,
+  unresolved_calls INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS merkle_nodes (
@@ -107,7 +110,9 @@ CREATE TABLE IF NOT EXISTS raw_calls (
   callee_name TEXT NOT NULL,
   qualifier TEXT,
   is_member INTEGER NOT NULL,
-  line INTEGER NOT NULL
+  line INTEGER NOT NULL,
+  receiver_type TEXT,
+  receiver_is_self INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_raw_calls_file ON raw_calls(file_id);
 CREATE INDEX IF NOT EXISTS idx_raw_calls_callee ON raw_calls(callee_name);
@@ -132,6 +137,7 @@ def _row_to_file(row: sqlite3.Row) -> FileRow:
         parse_ok=bool(row["parse_ok"]),
         parse_error=row["parse_error"],
         indexed_at=str(row["indexed_at"]),
+        package_name=row["package_name"],
     )
 
 
@@ -293,8 +299,8 @@ class GraphStore:
             cur = self._conn.execute(
                 "INSERT INTO files "
                 "(path, language, tier, sha256, size_bytes, mtime_ns, line_count, "
-                "token_estimate, parse_ok, parse_error, indexed_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "token_estimate, parse_ok, parse_error, indexed_at, package_name) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     entry.path,
                     extraction.language,
@@ -307,6 +313,7 @@ class GraphStore:
                     1 if extraction.parse_ok else 0,
                     extraction.parse_error,
                     ts,
+                    extraction.package_name,
                 ),
             )
             file_id = int(cur.lastrowid)
@@ -374,13 +381,16 @@ class GraphStore:
                         call.qualifier,
                         1 if call.is_member else 0,
                         call.line,
+                        call.receiver_type,
+                        1 if call.receiver_is_self else 0,
                     )
                     for call in extraction.calls
                 ]
                 self._conn.executemany(
                     "INSERT INTO raw_calls "
-                    "(file_id, caller_node_id, callee_name, qualifier, is_member, line) "
-                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    "(file_id, caller_node_id, callee_name, qualifier, is_member, line, "
+                    "receiver_type, receiver_is_self) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                     call_rows,
                 )
 
@@ -665,6 +675,8 @@ class GraphStore:
                     qualifier=r["qualifier"],
                     is_member=bool(r["is_member"]),
                     line=int(r["line"]),
+                    receiver_type=r["receiver_type"],
+                    receiver_is_self=bool(r["receiver_is_self"]),
                 )
                 for r in rows
             )
@@ -672,8 +684,31 @@ class GraphStore:
 
     def raw_counts(self) -> tuple[int, int]:
         imp = int(self._conn.execute("SELECT COUNT(*) FROM raw_imports").fetchone()[0])
-        cal = int(self._conn.execute("SELECT COUNT(*) FROM raw_calls").fetchone()[0])
+        cal = int(
+            self._conn.execute(
+                "SELECT COUNT(*) FROM raw_calls WHERE caller_node_id IS NOT NULL"
+            ).fetchone()[0]
+        )
         return imp, cal
+
+    def update_file_call_stats(self, per_file: Mapping[int, tuple[int, int]]) -> None:
+        if not per_file:
+            return
+        rows = [(amb, unres, fid) for fid, (amb, unres) in sorted(per_file.items())]
+        with self.transaction():
+            self._conn.executemany(
+                "UPDATE files SET ambiguous_calls = ?, unresolved_calls = ? WHERE id = ?",
+                rows,
+            )
+
+    def call_resolution_totals(self) -> tuple[int, int]:
+        row = self._conn.execute(
+            "SELECT COALESCE(SUM(ambiguous_calls), 0) AS amb, "
+            "COALESCE(SUM(unresolved_calls), 0) AS unres FROM files"
+        ).fetchone()
+        if row is None:
+            return 0, 0
+        return int(row["amb"]), int(row["unres"])
 
     def files_calling_names(self, names: set[str]) -> set[str]:
         if not names:
@@ -755,11 +790,18 @@ class GraphStore:
             for r in rows
         ]
 
-    def call_edges_by_tier(self) -> dict[str, int]:
-        rows = self._conn.execute(
-            "SELECT COALESCE(tier, 'unknown') AS t, COUNT(*) AS cnt "
-            "FROM edges WHERE type = 'CALLS' GROUP BY t ORDER BY t"
-        ).fetchall()
+    def call_edges_by_tier(self, min_confidence: float | None = None) -> dict[str, int]:
+        if min_confidence is None:
+            rows = self._conn.execute(
+                "SELECT COALESCE(tier, 'unknown') AS t, COUNT(*) AS cnt "
+                "FROM edges WHERE type = 'CALLS' GROUP BY t ORDER BY t"
+            ).fetchall()
+        else:
+            rows = self._conn.execute(
+                "SELECT COALESCE(tier, 'unknown') AS t, COUNT(*) AS cnt "
+                "FROM edges WHERE type = 'CALLS' AND confidence >= ? GROUP BY t ORDER BY t",
+                (min_confidence,),
+            ).fetchall()
         return {str(r["t"]): int(r["cnt"]) for r in rows}
 
     def find_call_line(self, caller_node_id: int, callee_name: str) -> int | None:
@@ -787,6 +829,7 @@ class GraphStore:
         language: str | None = None,
         tier: str | None = None,
         min_confidence: float | None = None,
+        include_guesses: bool = False,
     ) -> list[dict[str, Any]]:
         clauses = ["e.type = 'CALLS'"]
         params: list[Any] = []
@@ -796,6 +839,8 @@ class GraphStore:
         if tier is not None:
             clauses.append("e.tier = ?")
             params.append(tier)
+        elif not include_guesses:
+            clauses.append("(e.tier IS NULL OR e.tier != 'member_guess')")
         if min_confidence is not None:
             clauses.append("e.confidence >= ?")
             params.append(min_confidence)

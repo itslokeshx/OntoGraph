@@ -22,7 +22,6 @@ from indexer.parsing import (
     node_kind_exists,
     prefetch_grammars,
 )
-from indexer.resolver import resolve_calls, resolve_imports
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +56,6 @@ def _cmd_index(args: argparse.Namespace) -> int:
 
 def _compute_repo_stats(repo: Path, store: GraphStore) -> dict[str, Any]:
     files = store.files_by_path()
-    all_paths = sorted(files.keys())
     by_lang: Counter[str] = Counter()
     by_tier: Counter[str] = Counter()
     parse_failures: list[dict[str, str | None]] = []
@@ -67,15 +65,26 @@ def _compute_repo_stats(repo: Path, store: GraphStore) -> dict[str, Any]:
         if not f.parse_ok:
             parse_failures.append({"path": f.path, "error": f.parse_error})
 
-    _imp_edges, imp_raw, imp_resolved = resolve_imports(store, all_paths, repo_root=repo.resolve())
-    _call_edges, call_raw, call_by_tier, ambiguous, unresolved = resolve_calls(store, all_paths)
+    ecounts = store.edge_counts()
+    imp_raw, call_raw = store.raw_counts()
+    imp_resolved = ecounts.get("IMPORTS", 0)
+    call_by_tier = store.call_edges_by_tier()
+    call_prec_by_tier = store.call_edges_by_tier(min_confidence=0.5)
+    ambiguous, unresolved = store.call_resolution_totals()
+
     call_resolved_total = sum(call_by_tier.values())
+    call_prec_total = sum(call_prec_by_tier.values())
 
     imp_pct = (imp_resolved / imp_raw * 100.0) if imp_raw else 0.0
     call_pct = (call_resolved_total / call_raw * 100.0) if call_raw else 0.0
+    call_prec_pct = (call_prec_total / call_raw * 100.0) if call_raw else 0.0
     tier_pcts = {
         tier: round((cnt / call_raw * 100.0), 2) if call_raw else 0.0
         for tier, cnt in sorted(call_by_tier.items())
+    }
+    prec_tier_pcts = {
+        tier: round((cnt / call_raw * 100.0), 2) if call_raw else 0.0
+        for tier, cnt in sorted(call_prec_by_tier.items())
     }
 
     return {
@@ -90,7 +99,7 @@ def _compute_repo_stats(repo: Path, store: GraphStore) -> dict[str, Any]:
         "parse_failures": len(parse_failures),
         "parse_failure_details": parse_failures[:20],
         "nodes_by_type": store.node_counts(),
-        "edges_by_type": store.edge_counts(),
+        "edges_by_type": ecounts,
         "resolution": {
             "imports_raw": imp_raw,
             "imports_resolved": imp_resolved,
@@ -100,7 +109,11 @@ def _compute_repo_stats(repo: Path, store: GraphStore) -> dict[str, Any]:
             "calls_resolved_pct": round(call_pct, 2),
             "calls_resolved_by_tier": call_by_tier,
             "calls_resolved_pct_by_tier": tier_pcts,
-            "calls_edges_by_tier": store.call_edges_by_tier(),
+            "calls_edges_by_tier": call_by_tier,
+            "calls_precision_resolved": call_prec_total,
+            "calls_precision_resolved_pct": round(call_prec_pct, 2),
+            "calls_precision_by_tier": call_prec_by_tier,
+            "calls_precision_pct_by_tier": prec_tier_pcts,
             "ambiguous_calls": ambiguous,
             "unresolved_calls": unresolved,
         },
@@ -132,6 +145,12 @@ def _cmd_stats(args: argparse.Namespace) -> int:
         f"by_tier={res['calls_resolved_by_tier']} "
         f"pct_by_tier={res['calls_resolved_pct_by_tier']} "
         f"ambiguous={res['ambiguous_calls']} unresolved={res['unresolved_calls']}"
+    )
+    print(
+        f"calls_precision (conf>=0.5): {res['calls_precision_resolved']}/{res['calls_raw']} "
+        f"({res['calls_precision_resolved_pct']:.1f}%) "
+        f"by_tier={res['calls_precision_by_tier']} "
+        f"pct_by_tier={res['calls_precision_pct_by_tier']}"
     )
     if data["parse_failure_details"]:
         print("parse_failure_samples:")
@@ -214,6 +233,7 @@ def _cmd_sample_edges(args: argparse.Namespace) -> int:
             language=args.language,
             tier=args.tier,
             min_confidence=args.min_confidence,
+            include_guesses=args.include_guesses,
         )
         if not rows:
             print("no CALLS edges matched the filter.")
@@ -246,6 +266,7 @@ def _cmd_handcheck(args: argparse.Namespace) -> int:
             language=args.language,
             seed=args.seed,
             out_path=args.out,
+            include_guesses=args.include_guesses,
         )
     return 0
 
@@ -345,6 +366,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_sample.add_argument("--tier", default=None)
     p_sample.add_argument("--seed", type=int, default=1)
     p_sample.add_argument("--min-confidence", type=float, default=None)
+    p_sample.add_argument("--include-guesses", action="store_true")
     p_sample.set_defaults(handler=_cmd_sample_edges)
 
     p_hc = sub.add_parser("handcheck", help="Interactively verify sampled CALLS edges")
@@ -354,6 +376,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_hc.add_argument("--language", default=None)
     p_hc.add_argument("--seed", type=int, default=1)
     p_hc.add_argument("--out", type=Path, default=Path("handcheck_results.json"))
+    p_hc.add_argument("--include-guesses", action="store_true")
     p_hc.set_defaults(handler=_cmd_handcheck)
 
     p_doc = sub.add_parser("doctor", help="Check environment, grammars, and configured node types")

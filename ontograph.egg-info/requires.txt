@@ -1,5 +1,0 @@
-tree-sitter
-tree-sitter-language-pack
-
-[dev]
-pytest

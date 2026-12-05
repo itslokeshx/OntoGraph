@@ -21,9 +21,9 @@ from indexer.models import (
     CoChangeEdge,
     FileExtraction,
     IndexStats,
-    IndexingStageError,
     OntoGraphError,
     ScanEntry,
+    StageError,
 )
 from indexer.resolver import affected_files, resolve_scope
 
@@ -137,6 +137,10 @@ def _populate_summary(store: GraphStore, stats: IndexStats) -> None:
     stats.calls_raw = cal_raw
     stats.imports_resolved = ecounts.get("IMPORTS", 0)
     stats.calls_resolved_by_tier = store.call_edges_by_tier()
+    stats.calls_precision_by_tier = store.call_edges_by_tier(min_confidence=0.5)
+    amb, unres = store.call_resolution_totals()
+    stats.ambiguous_calls = amb
+    stats.unresolved_calls = unres
 
 
 def index_repo(
@@ -150,9 +154,9 @@ def index_repo(
 ) -> IndexStats:
     root = Path(repo_root).resolve()
     if not root.is_dir():
-        raise IndexingStageError("init", f"repository path is not a directory: {root}")
+        raise StageError("init", f"repository path is not a directory: {root}")
     if jobs < 1:
-        raise IndexingStageError("init", f"jobs must be >= 1, got {jobs}")
+        raise StageError("init", f"jobs must be >= 1, got {jobs}")
 
     target_db = Path(db_path).resolve() if db_path is not None else GraphStore.default_path(root)
     stats = IndexStats()
@@ -162,7 +166,7 @@ def index_repo(
     try:
         store = GraphStore.open(target_db)
     except OntoGraphError as exc:
-        raise IndexingStageError("open", str(exc)) from exc
+        raise StageError("open", str(exc)) from exc
 
     try:
         if force:
@@ -176,7 +180,7 @@ def index_repo(
             outcome = scan_with_stats(root, stored_before, db_path=target_db, force_hash=force)
             sync = diff(outcome.entries, stored_before)
         except Exception as exc:
-            raise IndexingStageError("scan", str(exc)) from exc
+            raise StageError("scan", str(exc)) from exc
         timings["scan"] = time.perf_counter() - t0
         stats.files_skipped = outcome.skipped
         stats.warnings.extend(outcome.warnings)
@@ -213,7 +217,7 @@ def index_repo(
         try:
             extractions = _extract_batch(root, changed_paths, jobs=jobs)
         except Exception as exc:
-            raise IndexingStageError("parse", str(exc)) from exc
+            raise StageError("parse", str(exc)) from exc
         timings["parse"] = time.perf_counter() - t0
 
         for rel in changed_paths:
@@ -250,7 +254,7 @@ def index_repo(
             if saved_cochange:
                 _restore_cochange_edges(store, saved_cochange)
         except sqlite3.Error as exc:
-            raise IndexingStageError("store", str(exc)) from exc
+            raise StageError("store", str(exc)) from exc
         timings["store"] = time.perf_counter() - t0
 
         t0 = time.perf_counter()
@@ -270,11 +274,9 @@ def index_repo(
                     )
                 )
             res = resolve_scope(store, scope, repo_root=root)
-            stats.ambiguous_calls = res.ambiguous_calls
-            stats.unresolved_calls = res.unresolved_calls
             stats.files_resolved = res.files_resolved
         except sqlite3.Error as exc:
-            raise IndexingStageError("resolve", str(exc)) from exc
+            raise StageError("resolve", str(exc)) from exc
         timings["resolve"] = time.perf_counter() - t0
 
         t0 = time.perf_counter()
@@ -301,13 +303,9 @@ def index_repo(
                 store.set_meta("root_hash", merkle[""][1])
                 store.set_meta("indexed_at", datetime.now(timezone.utc).isoformat())
                 store.set_meta("config_version", CONFIG_VERSION)
-                if is_first_index:
-                    store.set_meta("last_imports_resolved_raw", str(res.imports_resolved))
-                    store.set_meta("last_ambiguous_calls", str(res.ambiguous_calls))
-                    store.set_meta("last_unresolved_calls", str(res.unresolved_calls))
             store.optimize()
         except sqlite3.Error as exc:
-            raise IndexingStageError("finalize", str(exc)) from exc
+            raise StageError("finalize", str(exc)) from exc
         timings["finalize"] = time.perf_counter() - t0
 
         _populate_summary(store, stats)
