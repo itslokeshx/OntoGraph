@@ -1,8 +1,10 @@
 # OntoGraph — Phase 1 (Config-Driven Multi-Language Indexer)
 
-Phase 1 of OntoGraph indexes source repositories into a deterministic SQLite code graph containing `File` and `Function` nodes, bidirectional typed edges (`DEFINES`/`DEFINED_BY`, `IMPORTS`/`IMPORTED_BY`, `CALLS`/`CALLED_BY`, `GIT_CO_CHANGE`), raw extraction facts (`raw_imports`, `raw_calls`) for incremental re-resolution, and directory-level Merkle hashes.
+> **Status:** **Stage 01 / Phase 1 Completed — Practical Green Gate Passed** (milestone tag `v0.1.0-indexer` on `35869e6`; **89/89** human + AI-assisted sample verdicts across **8/8** full-tier language configurations, **95/95** automated tests passing). **Next:** Stage 02 — Baseline & Data.
 
-Downstream phases (`engine/`, `mcp_server/`, `eval/`) are intentionally empty placeholders in Phase 1.
+Phase 1 of OntoGraph indexes source repositories into a deterministic SQLite code graph (`schema_version = 3`) containing `File` and `Function` nodes, bidirectional typed edges (`DEFINES`/`DEFINED_BY`, `IMPORTS`/`IMPORTED_BY`, `CALLS`/`CALLED_BY`, `GIT_CO_CHANGE`), raw extraction facts (`raw_imports`, `raw_calls`) for incremental re-resolution, and directory-level Merkle hashes.
+
+Downstream phases (`engine/`, `mcp_server/`, `eval/`) remain placeholder directories until Stage 02+ begins.
 
 ## Environment and Installation
 
@@ -210,7 +212,8 @@ Stage breakdown (median ms):
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `python` | `pallets/click` | 177 | 1,915 | 165/685 (24.1%) | 5,310 | 996 (855 / 141) | 729 | 681 / 2,904 | 775 (648 / 127) |
 | `javascript` | `expressjs/express` | 216 | 234 | 58/405 (14.3%) | 704 | 169 (75 / 94) | 83 | 19 / 433 | 122 (58 / 64) |
-| `typescript` / `tsx` | `pmndrs/zustand` | 89 | 242 | 38/170 (22.4%) | 1,053 | 77 (76 / 1) | 240 | 22 / 714 | 53 (52 / 1) |
+| `typescript` | `pmndrs/zustand` | 89 | 242 | 38/170 (22.4%) | 1,053 | 77 (76 / 1) | 240 | 22 / 714 | 53 (52 / 1) |
+| `tsx` | `pacocoursey/cmdk` | 70 | 119 | 11/75 (14.7%) | 248 | 33 (32 / 1) | 57 | 0 / 158 | 30 (29 / 1) |
 | `java` | `google/gson` | 319 | 3,642 | 1,085/2,830 (38.3%) | 24,242 | 6,503 (5,864 / 639) | 6,962 | 5,217 / 5,560 | 4,828 (4,323 / 505) |
 | `go` | `spf13/cobra` | 65 | 595 | 159/190 (83.7%) | 4,125 | 2,298 (2,000 / 298) | 1,461 | 2 / 364 | 1,604 (1,414 / 190) |
 | `cpp` | `fmtlib/fmt` | 148 | 4,942 | 172/799 (21.5%) | 19,078 | 4,106 (3,207 / 899) | 1,409 | 4,246 / 9,317 | 2,960 (2,323 / 637) |
@@ -222,6 +225,25 @@ Stage breakdown (median ms):
 pytest
 ```
 
-## Phase 1 Green Gate (Human Verification Required)
+## Stage 01 Status — Practical Green Gate Passed
 
-Automated tests verify grammar node kinds, extraction tables, resolution determinism, incremental-equals-full equivalence, git co-change leak safety, and hostile-input survival. Before advancing to Phase 2, a human should independently run `ontograph handcheck` on representative repositories for **10 sampled `CALLS` edges per `full`-tier language** and record the judged precision.
+Stage 01 (Tasks 01–05, `schema_version = 3`) is closed for feature development and frozen at `v0.1.0-indexer` (`35869e6`):
+
+- **Automated verification:** `95 / 95` tests passing (`pytest -q`), `0` SQLite integrity violations across indexed benchmark repositories, and verified incremental-equals-full canonical equivalence.
+- **Language sample precision (`89 / 89` recorded verdicts across `8 / 8` configs; threshold `>= 85%`):**
+  - `python` (`pallets/click`): `10 / 10`
+  - `javascript` (`expressjs/express`): `19 / 19`
+  - `typescript` (`pmndrs/zustand`): `10 / 10`
+  - `tsx` (`pacocoursey/cmdk`): `10 / 10`
+  - `java` (`google/gson`): `10 / 10`
+  - `go` (`spf13/cobra`): `10 / 10`
+  - `cpp` (`fmtlib/fmt`): `10 / 10`
+  - `rust` (`dtolnay/anyhow`): `10 / 10`
+- **Documented limitations carried forward into Stage 02:**
+  - Dynamic dispatch and complex type inference remain limited.
+  - JavaScript and TypeScript call-graph coverage remains relatively low.
+  - Speculative edges (`confidence < 0.5`) must stay excluded from default GNN inputs (`trusted_only=True`).
+  - Small sampled sets demonstrate practical engineering readiness rather than repository-wide 100% precision.
+  - Sample verification combined human review and AI-assisted source inspection rather than fully independent evaluation.
+  - Pre-`base_commit` Git co-change leakage prevention must be explicitly verified before constructing Stage 02 training datasets.
+- **Next stage:** Stage 02 — Baseline & Data (dataset construction and retrieval baselines).
