@@ -53,7 +53,7 @@ ontograph index /path/to/repo --no-cochange
 
 ### `ontograph stats`
 
-Show node/edge counts, file breakdown by language and tier, parse failures, and import/call resolution percentages.
+Show node/edge counts, file breakdown by language and tier, parse failures, and consistently defined import/call-site and distinct-edge metrics (without dividing distinct directed `CALLS` edges by raw call-site counts).
 
 ```bash
 ontograph stats /path/to/repo
@@ -62,11 +62,12 @@ ontograph stats /path/to/repo --db /tmp/repo.db --json
 
 ### `ontograph query`
 
-Inspect graph relationships with `path:line` locations. When a function name is ambiguous, all matches are listed with 1-based indices for `--pick N`.
+Inspect graph relationships with `path:line` locations. By default, `callers` and `callees` return the **trusted graph** (`confidence >= 0.5`). Pass `--include-speculative` to include lower-confidence candidates (`unique_global`, `member_guess`). When a function name is ambiguous, all matches are listed with 1-based indices for `--pick N`.
 
 ```bash
 ontograph query /path/to/repo callers clean
 ontograph query /path/to/repo callees process --pick 1
+ontograph query /path/to/repo callees process --include-speculative
 ontograph query /path/to/repo functions-in app.py
 ontograph query /path/to/repo imports-of app.py
 ontograph query /path/to/repo importers-of utils.py
@@ -75,16 +76,17 @@ ontograph query /path/to/repo cochange app.py
 
 ### `ontograph sample-edges`
 
-Print deterministic random `CALLS` edges for spot-checking.
+Print deterministic random `CALLS` edges for spot-checking. Defaults to trusted edges (`confidence >= 0.5`); pass `--include-guesses` (or `--experimental`) to include speculative candidates (`< 0.5`).
 
 ```bash
 ontograph sample-edges /path/to/repo --n 10 --seed 1
 ontograph sample-edges /path/to/repo --language python --tier imported --min-confidence 0.8
+ontograph sample-edges /path/to/repo --include-guesses --n 10 --seed 3
 ```
 
 ### `ontograph handcheck`
 
-Interactive verifier displaying 6 lines of source context around the call site and the start of the callee, appending verdicts (`yes` / `no` / `skip`) to a resumable JSON file and printing per-language and per-tier accuracy on quit or completion.
+Interactive verifier displaying source context around the call site and the start of the callee, appending verdicts (`yes` / `no` / `skip`) to a resumable JSON file and printing per-language and per-tier accuracy on quit or completion. Defaults to trusted edges (`confidence >= 0.5`); pass `--include-guesses` (or `--experimental`) to inspect speculative candidates as well.
 
 ```bash
 ontograph handcheck /path/to/repo --n 10 --seed 1 --out handcheck_results.json
@@ -111,25 +113,40 @@ python -m indexer.inspect_trees path/to/file.rs --summary
 
 ## SQLite Schema
 
-Every connection sets `PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL`, and `PRAGMA synchronous = NORMAL`. Schema version mismatch raises `SchemaVersionError` (delete the database file and re-index; no silent migrations in v1).
+Every connection sets `PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL`, and `PRAGMA synchronous = NORMAL`. Schema version mismatch raises `SchemaVersionError` without deleting data; pass `ontograph index --force` to explicitly rebuild an outdated database file from scratch.
 
 | Table | Purpose |
 | --- | --- |
-| `meta` | `schema_version` (`1`), `repo_root`, `root_hash`, `indexed_at`, `cochange_base_commit`, `cochange_head_seen`, `config_version` |
-| `files` | Indexed repo-relative POSIX paths, `language`, `tier`, `sha256`, `size_bytes`, `mtime_ns`, `line_count`, `token_estimate`, `parse_ok`, `parse_error`, `indexed_at` |
+| `meta` | `schema_version` (`3`), `repo_root`, `root_hash`, `indexed_at`, `cochange_base_commit`, `cochange_head_seen`, `config_version` |
+| `files` | Indexed repo-relative POSIX paths, `language`, `tier`, `package_name`, `sha256`, `size_bytes`, `mtime_ns`, `line_count`, `token_estimate`, `parse_ok`, `parse_error`, `indexed_at`, per-file call-site outcome counts |
 | `merkle_nodes` | File and directory SHA-256 Merkle hashes (`""` is the repo root) |
 | `nodes` | `File` nodes (1 per file, empty `body_text`) and `Function` nodes (`body_text` capped at 30,000 chars with `body_truncated=1` when cut) |
-| `edges` | Bidirectional typed edges with `weight`, `confidence`, and `tier` |
+| `edges` | Bidirectional typed edges with `weight`, heuristic `confidence`, and `tier` |
 | `raw_imports` | Unresolved import strings extracted per file |
-| `raw_calls` | Unresolved call sites extracted per file (nullable `caller_node_id` for module-level calls) |
+| `raw_calls` | Unresolved call sites extracted per file (nullable `caller_node_id` for module-level calls, receiver type/package hints, call kind, and lexical binding metadata) |
 
-### Edge types and confidence
+### Edge types, trusted vs. speculative views, and confidence weights
 
-| Forward Edge | Reverse Edge | Endpoints | Confidence | Tier |
+`confidence` on `CALLS`/`CALLED_BY` edges is a **heuristic resolution weight (not a calibrated probability)**:
+
+- **Trusted graph (`confidence >= 0.5`, default for queries and downstream GNN consumption):** `same_file` (`1.0`), `same_package` (`0.9`), `typed_member` (`0.9`), `imported` (`0.8`). Use `store.trusted_neighbors(...)`, `store.trusted_edges(...)`, or `store.graph_edges(trusted_only=True)` in Python, and default `ontograph query` / `ontograph sample-edges` / `ontograph handcheck`.
+- **Experimental / speculative graph (includes `confidence < 0.5`):** adds `unique_global` (`0.4`) and `member_guess` (`0.2`). Known external calls are excluded from both trusted and speculative internal edges, and low-confidence candidates are never silently promoted to trusted edges.
+
+### Call Metric Definitions
+
+OntoGraph reports call-site and edge metrics separately:
+
+- **Raw call-site count (`calls_raw`):** Extracted call sites in `raw_calls`.
+- **Resolved call-site count (`resolved_call_sites`):** Call sites inside functions that resolved to an internal target (`trusted_call_sites + speculative_call_sites`).
+- **External call-site count (`external_call_sites`):** Call sites with positive lexical/import evidence pointing outside the repository (stdlib, third-party packages, `::`/prelude external paths).
+- **Ambiguous / Unresolved call-site counts:** Internal/unattributed call sites that hit multiple candidates (`ambiguous_calls`) or found no valid binding (`unresolved_calls`).
+- **Distinct directed `CALLS` edge counts (`distinct_calls_edges`):** Deduplicated `(caller_id, callee_id)` edges in `edges`, partitioned into `trusted_calls_edges` (`conf >= 0.5`) and `speculative_calls_edges` (`conf < 0.5`).
+
+| Forward Edge | Reverse Edge | Endpoints | Heuristic Weight | Tier |
 | --- | --- | --- | --- | --- |
 | `DEFINES` | `DEFINED_BY` | `File -> Function` | `1.0` | `NULL` |
 | `IMPORTS` | `IMPORTED_BY` | `File -> File` | `1.0` | `NULL` |
-| `CALLS` | `CALLED_BY` | `Function -> Function` | `1.0` / `0.8` / `0.4` | `same_file` / `imported` / `unique_global` |
+| `CALLS` | `CALLED_BY` | `Function -> Function` | `1.0` / `0.9` / `0.9` / `0.8` / `0.4` / `0.2` | `same_file` / `same_package` / `typed_member` / `imported` / `unique_global` / `member_guess` |
 | `GIT_CO_CHANGE` | `GIT_CO_CHANGE` | `File <-> File` | `1.0` | `NULL` |
 
 ## Language Tier Table
@@ -160,46 +177,44 @@ All languages use one config-driven iterative tree-sitter extractor (`indexer/ex
 
 ## Heuristics and Known Weaknesses
 
-1. **Import resolution:** Purely syntactic path matching against indexed files (plus basic `tsconfig.json`/`jsconfig.json` `baseUrl` and `paths`). Dynamic imports with computed expressions, Python `from pkg import submod` when `pkg/__init__.py` exists, re-export barrel chains, Go single-package sibling files (which share symbols without `import`), and Java same-package classes (no explicit `import`) are not expanded.
-2. **Call resolution:** Strictly name-based in three tiers (`same_file` -> `imported` -> `unique_global` for names >= 4 chars not in the 25-word blocklist). Ambiguity at any tier stops resolution rather than guessing.
-   - No type inference, receiver class lookup beyond `self`/`this`/enclosing-class in the same file, or method arity matching; overloaded methods in Java and C++ therefore produce high ambiguity counts.
-   - Alias imports (`import foo as bar` or `from x import f as g`) are recorded without local alias tables, so aliased calls will not resolve to the original name.
-   - Anonymous callback functions in JS/TS (e.g., `app.get('/', (req, res) => ...)`) are not extracted as standalone `Function` nodes.
-   - Chained/subscript/returned callables (e.g., `get_fn()(x)`) are skipped.
-3. **Scoped incremental re-resolution:** Re-resolves changed files, prior importers of changed/removed files, files calling any old or new function name in changed/removed files, and (when files are added/removed) files with raw imports matching added/removed paths. When a modified file defines a very common method name (e.g., `finalize`), every file calling `finalize` is conservatively re-resolved so incremental output stays bit-for-bit canonically identical to a forced full re-index.
+1. **Import resolution:** Syntactic path matching against indexed files using `tsconfig.json`/`jsconfig.json` (`baseUrl` / `paths`), `go.mod` module paths (`Go`), `Cargo.toml` package names (`Rust`), Java packages/wildcards, and C/C++ `#include` paths. Dynamic imports with computed expressions, transitive re-export barrels beyond direct module bindings, and external library headers remain unexpanded.
+2. **Call resolution & lexical ownership:**
+   - Lexical bindings (local parameters, local variables/destructured bindings, named function expressions, local imports/aliases) are resolved before same-file, same-package, wildcard-import, or global fallback heuristics. Known external imports/stdlibs (`bytes`, `os`, `require('send')`, `std::*`, `java.util.*`, etc.) stop resolution cleanly without generating internal or speculative edges.
+   - Plain calls (`call_kind == "call"`) obey language callable ownership rules and do not fall back to unrelated methods (`Go` receiver methods, `Rust` trait/inherent methods, unrelated C++ namespaces).
+   - Method/member calls use enclosing `self`/`this`/`cls`/`super`, shallow parameter/local/new/field receiver types (`typed_member`), or fall back to speculative `member_guess` (`0.2`) only when unambiguous and not a `nested`/`operator` definition.
+3. **Scoped incremental re-resolution:** Re-resolves changed files, prior importers of changed/removed files, files calling any old or new function name (or aliased `lexical_symbol`) in changed/removed files, and (when files are added/removed) files with raw imports matching added/removed paths so incremental updates match forced full indexing bit-for-bit.
 4. **Git co-change:** Uses `git log <base_commit or HEAD> --no-merges --name-only` strictly before `base_commit` (when `base_commit` is given, that commit itself is dropped). Bulk commits touching more than `max_files_per_commit` (default `30`) files are ignored. Normalized weight is `co_count / sqrt(count_a * count_b)`, symmetrized across the union of per-file top-`10` partners.
 
 ## Benchmark Results (500-File Synthetic Python Repo)
 
-Generated with `python scripts/make_synthetic_repo.py /tmp/ontograph_synth_500 --files 500 --seed 1` and measured with `python scripts/bench_index.py /tmp/ontograph_synth_500 --runs 3` (Linux container, Python 3.11.2, single-threaded `jobs=1`).
+Generated with `python scripts/make_synthetic_repo.py /tmp/ontograph_synth_500 --files 500 --seed 1` and measured with `python scripts/bench_index.py /tmp/ontograph_synth_500 --runs 3` (Linux, Python 3.12, single-threaded `jobs=1`).
 
 Graph size: **500 files**, **1,500 functions**, **8,936 total directed edges** (`1,500 DEFINES`, `1,500 DEFINED_BY`, `1,070 IMPORTS`, `1,070 IMPORTED_BY`, `1,883 CALLS`, `1,883 CALLED_BY`, `30 GIT_CO_CHANGE`).
 
 | Scenario | Target | Measured Median (ms) | Files Resolved |
 | --- | --- | ---: | ---: |
-| 1. Full index (`--force`) | < 15,000 ms | **570.55 ms** | 500 |
-| 2. No-op re-index | < 500 ms | **62.79 ms** | 0 |
-| 3. Single-file body edit | < 1,000 ms (stretch 100 ms) | **164.08 ms** | 163 |
-| 4. Widely-called fn rename | — | **151.34 ms** | 99 |
+| 1. Full index (`--force`) | < 15,000 ms | **781.19 ms** | 500 |
+| 2. No-op re-index | < 500 ms | **44.90 ms** | 0 |
+| 3. Single-file body edit | < 1,000 ms | **174.72 ms** | 163 |
+| 4. Widely-called fn rename | — | **135.62 ms** | 99 |
 
 Stage breakdown (median ms):
 
-- **Full index:** `scan=73.0`, `parse=166.0`, `store=57.7`, `resolve=173.7`, `cochange=38.0`, `finalize=4.1`
-- **Single-file body edit:** `scan=47.1`, `parse=0.7`, `store=4.7`, `resolve=89.1`, `finalize=4.6` (the edited leaf file contained a class defining `finalize`, shared by 163 generated classes, so conservative name-based `affected_files` re-resolved all 163 callers)
-- **Widely-called fn rename:** `scan=51.3`, `parse=0.4`, `store=11.2`, `resolve=68.4`, `finalize=5.0`
+- **Full index:** `scan=41.68`, `parse=441.48`, `store=55.45`, `resolve=153.79`, `cochange=17.15`, `finalize=3.61`
+- **Single-file body edit:** `scan=38.19`, `parse=1.60`, `store=5.90`, `resolve=91.05`, `finalize=5.30`
+- **Widely-called fn rename:** `scan=25.29`, `parse=0.46`, `store=6.49`, `resolve=65.88`, `finalize=3.32`
 
-## Resolution Statistics (Real Public Repositories, `--depth=1`)
+## Resolution Statistics (Pinned Public Repositories)
 
-| Language | Repository | Files | Functions | Parse Failures | Imports Resolved | Calls Resolved | `same_file` | `imported` | `unique_global` | Ambiguous | Unresolved |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `python` | `pallets/click` | 177 | 1,915 | 0 | 332/685 (48.5%) | 1,819/5,310 (34.3%) | 678 | 592 | 549 | 1,303 | 2,188 |
-| `javascript` | `expressjs/express` | 216 | 234 | 0 | 64/405 (15.8%) | 139/704 (19.7%) | 99 | 12 | 28 | 17 | 548 |
-| `typescript` | `pmndrs/zustand` | 89 | 242 | 0 | 40/170 (23.5%) | 291/1,053 (27.6%) | 81 | 18 | 192 | 42 | 720 |
-| `tsx` | `pacocoursey/cmdk` | 70 | 119 | 0 | 11/75 (14.7%) | 38/248 (15.3%) | 34 | 1 | 3 | 0 | 210 |
-| `java` | `google/gson` | 319 | 3,642 | 0 | 1,148/2,830 (40.6%) | 5,691/24,245 (23.5%) | 2,139 | 2,454 | 1,098 | 7,004 | 11,550 |
-| `go` | `spf13/cobra` | 65 | 595 | 0 | 1/190 (0.5%) | 2,267/4,125 (55.0%) | 800 | 2 | 1,465 | 155 | 1,703 |
-| `cpp` | `fmtlib/fmt` | 148 | 5,055 | 0 | 173/799 (21.6%) | 5,788/19,636 (29.5%) | 3,373 | 1,823 | 592 | 5,747 | 8,101 |
-| `rust` | `dtolnay/anyhow` | 54 | 262 | 0 | 50/221 (22.6%) | 289/736 (39.3%) | 219 | 48 | 22 | 128 | 319 |
+| Language | Repository | Files | Functions | Imports Resolved | Raw Call Sites | Resolved Sites (`Trusted` / `Spec`) | External Sites | Ambig / Unres Sites | Distinct `CALLS` (`Trusted` / `Spec`) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `python` | `pallets/click` | 177 | 1,915 | 165/685 (24.1%) | 5,310 | 996 (855 / 141) | 729 | 681 / 2,904 | 775 (648 / 127) |
+| `javascript` | `expressjs/express` | 216 | 234 | 58/405 (14.3%) | 704 | 169 (75 / 94) | 83 | 19 / 433 | 122 (58 / 64) |
+| `typescript` / `tsx` | `pmndrs/zustand` | 89 | 242 | 38/170 (22.4%) | 1,053 | 77 (76 / 1) | 240 | 22 / 714 | 53 (52 / 1) |
+| `java` | `google/gson` | 319 | 3,642 | 1,085/2,830 (38.3%) | 24,242 | 6,503 (5,864 / 639) | 6,962 | 5,217 / 5,560 | 4,828 (4,323 / 505) |
+| `go` | `spf13/cobra` | 65 | 595 | 159/190 (83.7%) | 4,125 | 2,298 (2,000 / 298) | 1,461 | 2 / 364 | 1,604 (1,414 / 190) |
+| `cpp` | `fmtlib/fmt` | 148 | 4,942 | 172/799 (21.5%) | 19,078 | 4,106 (3,207 / 899) | 1,409 | 4,246 / 9,317 | 2,960 (2,323 / 637) |
+| `rust` | `dtolnay/anyhow` | 54 | 262 | 55/221 (24.9%) | 736 | 267 (239 / 28) | 126 | 68 / 275 | 157 (136 / 21) |
 
 ## Running Tests
 
@@ -209,4 +224,4 @@ pytest
 
 ## Phase 1 Green Gate (Human Verification Required)
 
-Automated tests verify grammar node kinds, extraction tables, resolution determinism, incremental-equals-full equivalence, git co-change leak safety, and hostile-input survival. Before advancing to Phase 2, a human must run `ontograph handcheck` on representative repositories for **10 sampled `CALLS` edges per `full`-tier language** and record the judged precision.
+Automated tests verify grammar node kinds, extraction tables, resolution determinism, incremental-equals-full equivalence, git co-change leak safety, and hostile-input survival. Before advancing to Phase 2, a human should independently run `ontograph handcheck` on representative repositories for **10 sampled `CALLS` edges per `full`-tier language** and record the judged precision.

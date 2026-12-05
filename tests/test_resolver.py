@@ -344,3 +344,252 @@ def test_same_package_tier_for_kotlin_and_csharp(tmp_path: Path) -> None:
         assert ("Helper.Compute", "same_package", 0.9) in out
         assert ("Reader.NextNull", "typed_member", 0.9) in out
 
+
+def test_rust_free_vs_trait_method_and_drop_isolation(tmp_path: Path) -> None:
+    (tmp_path / "Cargo.toml").write_text('[package]\nname = "demo_crate"\nversion = "0.1.0"\n', encoding="utf-8")
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "lib.rs").write_text(
+        "pub struct DetectDrop;\n"
+        "impl Drop for DetectDrop {\n"
+        "    fn drop(&mut self) {}\n"
+        "}\n"
+        "pub struct Worker;\n"
+        "impl Worker {\n"
+        "    pub fn new() -> Self { Worker }\n"
+        "    pub fn run(&self) {}\n"
+        "    pub fn helper(&self) { self.run(); }\n"
+        "}\n"
+        "pub fn compute_local(x: i32) -> i32 { x + 1 }\n"
+        "pub fn caller_fn() -> i32 {\n"
+        "    let boxed = DetectDrop;\n"
+        "    drop(boxed);\n"
+        "    std::mem::drop(DetectDrop);\n"
+        "    let w = Worker::new();\n"
+        "    w.helper();\n"
+        "    compute_local(1)\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "src" / "other.rs").write_text(
+        "use std::fs::File;\n"
+        "pub trait CustomTrait { fn trait_only(&self); }\n"
+        "pub struct Other;\n"
+        "impl CustomTrait for Other {\n"
+        "    fn trait_only(&self) {}\n"
+        "}\n"
+        "pub fn use_prelude(x: Other) {\n"
+        "    drop(x);\n"
+        "    trait_only();\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    db = tmp_path / "rust_own.db"
+    stats = index_repo(tmp_path, db_path=db, mine_cochange=False)
+    assert stats.external_call_sites >= 1
+    with GraphStore.open(db) as store:
+        caller = store.find_functions("caller_fn")[0]
+        callees = {(n.qualified_name, e.tier) for n, e in store.neighbors(caller.id, ["CALLS"])}
+        assert ("DetectDrop.drop", "same_file") not in callees
+        assert all(n.name != "drop" for n, _ in store.neighbors(caller.id, ["CALLS"]))
+        assert ("Worker.new", "same_file") in callees
+        assert ("Worker.helper", "typed_member") in callees
+        assert ("compute_local", "same_file") in callees
+
+        use_prelude = store.find_functions("use_prelude")[0]
+        assert store.neighbors(use_prelude.id, ["CALLS"]) == []
+
+
+def test_rust_named_import_does_not_leak_prelude_ok(tmp_path: Path) -> None:
+    (tmp_path / "Cargo.toml").write_text('[package]\nname = "demo_anyhow"\nversion = "0.1.0"\n', encoding="utf-8")
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "lib.rs").write_text(
+        "pub struct Error;\n"
+        "pub type Result<T> = std::result::Result<T, Error>;\n"
+        "pub fn Ok<T>(value: T) -> Result<T> { std::result::Result::Ok(value) }\n"
+        "pub fn custom_result_fn() -> i32 { 1 }\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "check.rs").write_text(
+        "use demo_anyhow::{Result, custom_result_fn};\n"
+        "fn test_ok() -> Result<i32> {\n"
+        "    let x = custom_result_fn();\n"
+        "    Ok(x)\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    db = tmp_path / "rust_imp.db"
+    index_repo(tmp_path, db_path=db, mine_cochange=False)
+    with GraphStore.open(db) as store:
+        tfn = store.find_functions("test_ok")[0]
+        out = [(n.name, e.tier) for n, e in store.neighbors(tfn.id, ["CALLS"])]
+        assert out == [("custom_result_fn", "imported")]
+
+
+def test_go_free_vs_receiver_method_ownership(tmp_path: Path) -> None:
+    (tmp_path / "go.mod").write_text("module example.com/mycli\n\ngo 1.22\n", encoding="utf-8")
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "helper.go").write_text(
+        "package sub\nfunc PackageHelper() int { return 7 }\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "cmd.go").write_text(
+        "package mycli\n"
+        "import (\n"
+        '    "bytes"\n'
+        '    "example.com/mycli/sub"\n'
+        ")\n"
+        "type Command struct{}\n"
+        "func (c *Command) Flags() int { return 1 }\n"
+        "func (c *Command) MarkFlagFilename(name string) int {\n"
+        "    return MarkFlagFilename(c.Flags(), name)\n"
+        "}\n"
+        "func (c *Command) OtherMethod(name string) int {\n"
+        "    return sub.PackageHelper()\n"
+        "}\n"
+        "func MarkFlagFilename(flags int, name string) int {\n"
+        "    var buf bytes.Buffer\n"
+        "    _ = buf.String()\n"
+        "    return flags\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "other.go").write_text(
+        "package other\n"
+        "type Printer struct{}\n"
+        "func (p *Printer) String() string { return \"p\" }\n",
+        encoding="utf-8",
+    )
+    db = tmp_path / "go_own.db"
+    index_repo(tmp_path, db_path=db, mine_cochange=False)
+    with GraphStore.open(db) as store:
+        methods = [f for f in store.find_functions("MarkFlagFilename") if f.qualified_name == "Command.MarkFlagFilename"]
+        assert len(methods) == 1
+        out = {(n.qualified_name, n.kind, e.tier) for n, e in store.neighbors(methods[0].id, ["CALLS"])}
+        assert ("Command.Flags", "method", "same_file") in out
+        assert ("MarkFlagFilename", "function", "same_file") in out
+        assert ("Command.MarkFlagFilename", "method", "same_file") not in out
+
+        other_m = store.find_functions("OtherMethod")[0]
+        assert [(n.qualified_name, e.tier) for n, e in store.neighbors(other_m.id, ["CALLS"])] == [
+            ("PackageHelper", "imported")
+        ]
+
+        free_m = [f for f in store.find_functions("MarkFlagFilename") if f.qualified_name == "MarkFlagFilename"][0]
+        assert store.neighbors(free_m.id, ["CALLS"]) == []
+
+
+def test_javascript_require_and_named_fn_shadowing(tmp_path: Path) -> None:
+    (tmp_path / "response.js").write_text(
+        "var send = require('send');\n"
+        "var res = {};\n"
+        "res.send = function send(body) {\n"
+        "    return body;\n"
+        "};\n"
+        "res.sendFile = function sendFile(pathname, opts) {\n"
+        "    return send(pathname, opts);\n"
+        "};\n"
+        "res.json = function json(obj) {\n"
+        "    return this.send(obj);\n"
+        "};\n"
+        "var runner = function innerStep(n) {\n"
+        "    if (n <= 0) return 0;\n"
+        "    return innerStep(n - 1);\n"
+        "};\n"
+        "function innerStep(n) {\n"
+        "    return 99;\n"
+        "}\n"
+        "function outerCaller() {\n"
+        "    return innerStep(1);\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    db = tmp_path / "js_lex.db"
+    stats = index_repo(tmp_path, db_path=db, mine_cochange=False)
+    assert stats.external_call_sites >= 1
+    with GraphStore.open(db) as store:
+        send_file = store.find_functions("sendFile")[0]
+        assert store.neighbors(send_file.id, ["CALLS"]) == []
+
+        json_fn = store.find_functions("json")[0]
+        assert [(n.qualified_name, e.tier) for n, e in store.neighbors(json_fn.id, ["CALLS"])] == [
+            ("res.send", "same_file")
+        ]
+
+        runner_fn = store.find_functions("runner")[0]
+        assert [(n.qualified_name, e.tier) for n, e in store.neighbors(runner_fn.id, ["CALLS"])] == [
+            ("runner", "same_file")
+        ]
+
+        outer_fn = store.find_functions("outerCaller")[0]
+        assert [(n.qualified_name, e.tier) for n, e in store.neighbors(outer_fn.id, ["CALLS"])] == [
+            ("innerStep", "same_file")
+        ]
+
+
+def test_tsx_destructuring_shadowing_and_callback_isolation(tmp_path: Path) -> None:
+    (tmp_path / "store.ts").write_text(
+        "export function useBoundStore() {\n"
+        "    return { count: 0, inc: () => {} };\n"
+        "}\n"
+        "export function formatCount(n: number) {\n"
+        "    return String(n);\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "App.test.tsx").write_text(
+        "import { useBoundStore, formatCount } from './store';\n"
+        "export function Counter() {\n"
+        "    const { count, inc } = useBoundStore();\n"
+        "    inc();\n"
+        "    return <div>{formatCount(count)}</div>;\n"
+        "}\n"
+        "it('updates store', () => {\n"
+        "    const inc = () => 42;\n"
+        "    return inc();\n"
+        "});\n",
+        encoding="utf-8",
+    )
+    db = tmp_path / "tsx_lex.db"
+    index_repo(tmp_path, db_path=db, mine_cochange=False)
+    with GraphStore.open(db) as store:
+        counter = store.find_functions("Counter")[0]
+        callees = {(n.qualified_name, e.tier) for n, e in store.neighbors(counter.id, ["CALLS"])}
+        assert ("useBoundStore", "imported") in callees
+        assert ("formatCount", "imported") in callees
+        assert all(qn != "inc" for qn, _ in callees)
+
+
+def test_cpp_external_fclose_and_same_namespace_preserved(tmp_path: Path) -> None:
+    (tmp_path / "util.hpp").write_text(
+        "namespace myns {\n"
+        "inline int ns_helper(int x) { return x + 1; }\n"
+        "}\n"
+        "namespace test {\n"
+        "inline int fclose(void* f) { return 0; }\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "app.cpp").write_text(
+        "#include <stdio.h>\n"
+        '#include "util.hpp"\n'
+        "namespace myns {\n"
+        "int caller(int x) {\n"
+        "    fclose(nullptr);\n"
+        "    std::fclose(nullptr);\n"
+        "    return ns_helper(x);\n"
+        "}\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    db = tmp_path / "cpp_ext.db"
+    stats = index_repo(tmp_path, db_path=db, mine_cochange=False)
+    assert stats.external_call_sites >= 1
+    with GraphStore.open(db) as store:
+        caller = store.find_functions("caller")[0]
+        trusted = [(n.qualified_name, e.tier) for n, e in store.trusted_neighbors(caller.id, ["CALLS"])]
+        all_edges = [(n.qualified_name, e.tier) for n, e in store.neighbors(caller.id, ["CALLS"])]
+        assert trusted == [("myns::ns_helper", "imported")]
+        assert all_edges == [("myns::ns_helper", "imported")]
+
+

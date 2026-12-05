@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+TRUSTED_EDGE_CONFIDENCE = 0.5
+
 
 class OntoGraphError(Exception):
     pass
@@ -52,6 +54,11 @@ class CallRecord:
     caller_index: int | None
     receiver_type: str | None = None
     receiver_is_self: bool = False
+    call_kind: str = "call"
+    lexical_kind: str | None = None
+    lexical_target: str | None = None
+    lexical_symbol: str | None = None
+    receiver_pkg: str | None = None
 
 
 @dataclass(slots=True)
@@ -154,6 +161,11 @@ class RawCallRow:
     line: int
     receiver_type: str | None = None
     receiver_is_self: bool = False
+    call_kind: str = "call"
+    lexical_kind: str | None = None
+    lexical_target: str | None = None
+    lexical_symbol: str | None = None
+    receiver_pkg: str | None = None
 
 
 @dataclass(slots=True)
@@ -179,7 +191,13 @@ class ResolutionStats:
     imports_raw: int = 0
     imports_resolved: int = 0
     calls_raw: int = 0
+    resolved_call_sites: int = 0
+    trusted_call_sites: int = 0
+    speculative_call_sites: int = 0
+    external_call_sites: int = 0
     calls_resolved_by_tier: dict[str, int] = field(default_factory=dict)
+    calls_edges_trusted: int = 0
+    calls_edges_speculative: int = 0
     ambiguous_calls: int = 0
     unresolved_calls: int = 0
     files_resolved: int = 0
@@ -199,6 +217,13 @@ class IndexStats:
     imports_raw: int = 0
     imports_resolved: int = 0
     calls_raw: int = 0
+    resolved_call_sites: int = 0
+    trusted_call_sites: int = 0
+    speculative_call_sites: int = 0
+    external_call_sites: int = 0
+    distinct_calls_edges: int = 0
+    trusted_calls_edges: int = 0
+    speculative_calls_edges: int = 0
     calls_resolved_by_tier: dict[str, int] = field(default_factory=dict)
     calls_precision_by_tier: dict[str, int] = field(default_factory=dict)
     ambiguous_calls: int = 0
@@ -215,12 +240,18 @@ class IndexStats:
 
     def format(self) -> str:
         calls_line = (
-            f"calls: raw={self.calls_raw} "
-            f"resolved={sum(self.calls_resolved_by_tier.values())} "
-            f"by_tier={dict(sorted(self.calls_resolved_by_tier.items()))}"
+            f"call_sites: raw={self.calls_raw} "
+            f"resolved={self.resolved_call_sites} "
+            f"(trusted={self.trusted_call_sites} speculative={self.speculative_call_sites}) "
+            f"external={self.external_call_sites}"
         )
         if not self.noop:
             calls_line += f" ambiguous={self.ambiguous_calls} unresolved={self.unresolved_calls}"
+        edges_line = (
+            f"calls_edges: distinct={self.distinct_calls_edges} "
+            f"trusted={self.trusted_calls_edges} speculative={self.speculative_calls_edges} "
+            f"by_tier={dict(sorted(self.calls_resolved_by_tier.items()))}"
+        )
         lines = [
             f"status: {'noop' if self.noop else 'indexed'}",
             (
@@ -231,9 +262,10 @@ class IndexStats:
             f"functions: {self.functions}",
             f"imports: {self.imports_resolved}/{self.imports_raw} resolved",
             calls_line,
+            edges_line,
             (
-                f"calls_precision (conf>=0.5): "
-                f"resolved={sum(self.calls_precision_by_tier.values())}/{self.calls_raw} "
+                f"calls_precision (conf>={TRUSTED_EDGE_CONFIDENCE:.1f}): "
+                f"trusted_edges={self.trusted_calls_edges} "
                 f"by_tier={dict(sorted(self.calls_precision_by_tier.items()))}"
             ),
             f"files_resolved: {self.files_resolved}",

@@ -23,7 +23,9 @@ from indexer.models import (
     IndexStats,
     OntoGraphError,
     ScanEntry,
+    SchemaVersionError,
     StageError,
+    TRUSTED_EDGE_CONFIDENCE,
 )
 from indexer.resolver import affected_files, resolve_scope
 
@@ -137,10 +139,26 @@ def _populate_summary(store: GraphStore, stats: IndexStats) -> None:
     stats.calls_raw = cal_raw
     stats.imports_resolved = ecounts.get("IMPORTS", 0)
     stats.calls_resolved_by_tier = store.call_edges_by_tier()
-    stats.calls_precision_by_tier = store.call_edges_by_tier(min_confidence=0.5)
-    amb, unres = store.call_resolution_totals()
-    stats.ambiguous_calls = amb
-    stats.unresolved_calls = unres
+    stats.calls_precision_by_tier = store.call_edges_by_tier(min_confidence=TRUSTED_EDGE_CONFIDENCE)
+    distinct_calls = sum(stats.calls_resolved_by_tier.values())
+    trusted_calls = sum(stats.calls_precision_by_tier.values())
+    site_totals = store.call_site_totals()
+    stats.resolved_call_sites = site_totals["resolved"]
+    stats.trusted_call_sites = site_totals["trusted"]
+    stats.speculative_call_sites = site_totals["speculative"]
+    stats.external_call_sites = site_totals["external"]
+    stats.distinct_calls_edges = distinct_calls
+    stats.trusted_calls_edges = trusted_calls
+    stats.speculative_calls_edges = distinct_calls - trusted_calls
+    stats.ambiguous_calls = site_totals["ambiguous"]
+    stats.unresolved_calls = site_totals["unresolved"]
+
+
+def _remove_sqlite_artifacts(db_path: Path) -> None:
+    for suffix in ("", "-wal", "-shm"):
+        cand = Path(f"{db_path}{suffix}")
+        if cand.exists():
+            cand.unlink()
 
 
 def index_repo(
@@ -165,6 +183,15 @@ def index_repo(
 
     try:
         store = GraphStore.open(target_db)
+    except SchemaVersionError as exc:
+        if not force:
+            raise StageError("open", str(exc)) from exc
+        _remove_sqlite_artifacts(target_db)
+        stats.warnings.append(f"rebuilt {target_db} after schema version mismatch ({exc})")
+        try:
+            store = GraphStore.open(target_db)
+        except OntoGraphError as inner_exc:
+            raise StageError("open", str(inner_exc)) from inner_exc
     except OntoGraphError as exc:
         raise StageError("open", str(exc)) from exc
 

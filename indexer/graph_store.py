@@ -8,6 +8,7 @@ import sqlite3
 from typing import Any, Iterator, Mapping, Sequence
 
 from indexer.models import (
+    TRUSTED_EDGE_CONFIDENCE,
     CoChangeEdge,
     EdgeRow,
     FileExtraction,
@@ -23,7 +24,7 @@ from indexer.models import (
 
 logger = logging.getLogger(__name__)
 
-SCHEMA_VERSION = "2"
+SCHEMA_VERSION = "3"
 DEFAULT_DB_NAME = ".cache.db"
 
 REVERSE_EDGE_TYPE: dict[str, str] = {
@@ -53,6 +54,10 @@ CREATE TABLE IF NOT EXISTS files (
   parse_error TEXT,
   indexed_at TEXT NOT NULL,
   package_name TEXT,
+  resolved_calls INTEGER NOT NULL DEFAULT 0,
+  trusted_calls INTEGER NOT NULL DEFAULT 0,
+  speculative_calls INTEGER NOT NULL DEFAULT 0,
+  external_calls INTEGER NOT NULL DEFAULT 0,
   ambiguous_calls INTEGER NOT NULL DEFAULT 0,
   unresolved_calls INTEGER NOT NULL DEFAULT 0
 );
@@ -112,7 +117,12 @@ CREATE TABLE IF NOT EXISTS raw_calls (
   is_member INTEGER NOT NULL,
   line INTEGER NOT NULL,
   receiver_type TEXT,
-  receiver_is_self INTEGER NOT NULL DEFAULT 0
+  receiver_is_self INTEGER NOT NULL DEFAULT 0,
+  call_kind TEXT NOT NULL DEFAULT 'call',
+  lexical_kind TEXT,
+  lexical_target TEXT,
+  lexical_symbol TEXT,
+  receiver_pkg TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_raw_calls_file ON raw_calls(file_id);
 CREATE INDEX IF NOT EXISTS idx_raw_calls_callee ON raw_calls(callee_name);
@@ -208,7 +218,7 @@ class GraphStore:
             conn.close()
             raise SchemaVersionError(
                 f"database {path} has schema_version={existing}, expected {SCHEMA_VERSION}; "
-                f"delete {path} and re-index"
+                f"run 'ontograph index <repo> --force' to rebuild or delete {path} and re-index"
             )
         return store
 
@@ -383,14 +393,20 @@ class GraphStore:
                         call.line,
                         call.receiver_type,
                         1 if call.receiver_is_self else 0,
+                        call.call_kind,
+                        call.lexical_kind,
+                        call.lexical_target,
+                        call.lexical_symbol,
+                        call.receiver_pkg,
                     )
                     for call in extraction.calls
                 ]
                 self._conn.executemany(
                     "INSERT INTO raw_calls "
                     "(file_id, caller_node_id, callee_name, qualifier, is_member, line, "
-                    "receiver_type, receiver_is_self) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    "receiver_type, receiver_is_self, call_kind, lexical_kind, "
+                    "lexical_target, lexical_symbol, receiver_pkg) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     call_rows,
                 )
 
@@ -556,10 +572,13 @@ class GraphStore:
         node_id: int,
         edge_types: Sequence[str],
         direction: str = "out",
+        min_confidence: float | None = None,
     ) -> list[tuple[NodeRow, EdgeRow]]:
         if not edge_types:
             return []
         marks = ",".join("?" for _ in edge_types)
+        conf_clause = " AND e.confidence >= ?" if min_confidence is not None else ""
+        conf_args: tuple[Any, ...] = (min_confidence,) if min_confidence is not None else ()
         results: list[tuple[NodeRow, EdgeRow]] = []
         if direction in ("out", "both"):
             rows = self._conn.execute(
@@ -568,9 +587,9 @@ class GraphStore:
                 f"FROM edges e "
                 f"JOIN nodes n ON n.id = e.dst "
                 f"JOIN files f ON f.id = n.file_id "
-                f"WHERE e.src = ? AND e.type IN ({marks}) "
+                f"WHERE e.src = ? AND e.type IN ({marks}){conf_clause} "
                 f"ORDER BY f.path, n.start_line, n.qualified_name, e.type",
-                (node_id, *edge_types),
+                (node_id, *edge_types, *conf_args),
             ).fetchall()
             results.extend(self._unpack_neighbor_rows(rows))
         if direction in ("in", "both"):
@@ -580,14 +599,23 @@ class GraphStore:
                 f"FROM edges e "
                 f"JOIN nodes n ON n.id = e.src "
                 f"JOIN files f ON f.id = n.file_id "
-                f"WHERE e.dst = ? AND e.type IN ({marks}) "
+                f"WHERE e.dst = ? AND e.type IN ({marks}){conf_clause} "
                 f"ORDER BY f.path, n.start_line, n.qualified_name, e.type",
-                (node_id, *edge_types),
+                (node_id, *edge_types, *conf_args),
             ).fetchall()
             results.extend(self._unpack_neighbor_rows(rows))
         if direction not in ("out", "in", "both"):
             raise ValueError(f"invalid direction: {direction}")
         return results
+
+    def trusted_neighbors(
+        self,
+        node_id: int,
+        edge_types: Sequence[str],
+        direction: str = "out",
+        min_confidence: float = TRUSTED_EDGE_CONFIDENCE,
+    ) -> list[tuple[NodeRow, EdgeRow]]:
+        return self.neighbors(node_id, edge_types, direction=direction, min_confidence=min_confidence)
 
     @staticmethod
     def _unpack_neighbor_rows(rows: Sequence[sqlite3.Row]) -> list[tuple[NodeRow, EdgeRow]]:
@@ -624,19 +652,41 @@ class GraphStore:
         for row in cur:
             yield _row_to_node(row)
 
-    def iter_edges(self, edge_types: Sequence[str] | None = None) -> Iterator[EdgeRow]:
-        if edge_types is None:
-            cur = self._conn.execute("SELECT * FROM edges ORDER BY id")
-        elif not edge_types:
-            return
-        else:
+    def iter_edges(
+        self,
+        edge_types: Sequence[str] | None = None,
+        min_confidence: float | None = None,
+    ) -> Iterator[EdgeRow]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if edge_types is not None:
+            if not edge_types:
+                return
             marks = ",".join("?" for _ in edge_types)
-            cur = self._conn.execute(
-                f"SELECT * FROM edges WHERE type IN ({marks}) ORDER BY id",
-                tuple(edge_types),
-            )
+            clauses.append(f"type IN ({marks})")
+            params.extend(edge_types)
+        if min_confidence is not None:
+            clauses.append("confidence >= ?")
+            params.append(min_confidence)
+        where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+        cur = self._conn.execute(f"SELECT * FROM edges{where} ORDER BY id", tuple(params))
         for row in cur:
             yield _row_to_edge(row)
+
+    def trusted_edges(
+        self,
+        edge_types: Sequence[str] | None = None,
+        min_confidence: float = TRUSTED_EDGE_CONFIDENCE,
+    ) -> Iterator[EdgeRow]:
+        return self.iter_edges(edge_types=edge_types, min_confidence=min_confidence)
+
+    def graph_edges(
+        self,
+        trusted_only: bool = True,
+        edge_types: Sequence[str] | None = None,
+    ) -> list[EdgeRow]:
+        min_conf = TRUSTED_EDGE_CONFIDENCE if trusted_only else None
+        return list(self.iter_edges(edge_types=edge_types, min_confidence=min_conf))
 
     def raw_imports_for_files(self, file_ids: Sequence[int]) -> list[RawImportRow]:
         out: list[RawImportRow] = []
@@ -677,6 +727,11 @@ class GraphStore:
                     line=int(r["line"]),
                     receiver_type=r["receiver_type"],
                     receiver_is_self=bool(r["receiver_is_self"]),
+                    call_kind=str(r["call_kind"] or "call"),
+                    lexical_kind=r["lexical_kind"],
+                    lexical_target=r["lexical_target"],
+                    lexical_symbol=r["lexical_symbol"],
+                    receiver_pkg=r["receiver_pkg"],
                 )
                 for r in rows
             )
@@ -691,13 +746,22 @@ class GraphStore:
         )
         return imp, cal
 
-    def update_file_call_stats(self, per_file: Mapping[int, tuple[int, int]]) -> None:
+    def update_file_call_stats(self, per_file: Mapping[int, tuple[int, ...]]) -> None:
         if not per_file:
             return
-        rows = [(amb, unres, fid) for fid, (amb, unres) in sorted(per_file.items())]
+        rows: list[tuple[int, int, int, int, int, int, int]] = []
+        for fid, vals in sorted(per_file.items()):
+            if len(vals) == 2:
+                amb, unres = vals
+                rows.append((0, 0, 0, 0, amb, unres, fid))
+            else:
+                res, tr, sp, ext, amb, unres = vals
+                rows.append((res, tr, sp, ext, amb, unres, fid))
         with self.transaction():
             self._conn.executemany(
-                "UPDATE files SET ambiguous_calls = ?, unresolved_calls = ? WHERE id = ?",
+                "UPDATE files SET resolved_calls = ?, trusted_calls = ?, "
+                "speculative_calls = ?, external_calls = ?, "
+                "ambiguous_calls = ?, unresolved_calls = ? WHERE id = ?",
                 rows,
             )
 
@@ -710,6 +774,33 @@ class GraphStore:
             return 0, 0
         return int(row["amb"]), int(row["unres"])
 
+    def call_site_totals(self) -> dict[str, int]:
+        row = self._conn.execute(
+            "SELECT COALESCE(SUM(resolved_calls), 0) AS res, "
+            "COALESCE(SUM(trusted_calls), 0) AS tr, "
+            "COALESCE(SUM(speculative_calls), 0) AS sp, "
+            "COALESCE(SUM(external_calls), 0) AS ext, "
+            "COALESCE(SUM(ambiguous_calls), 0) AS amb, "
+            "COALESCE(SUM(unresolved_calls), 0) AS unres FROM files"
+        ).fetchone()
+        if row is None:
+            return {
+                "resolved": 0,
+                "trusted": 0,
+                "speculative": 0,
+                "external": 0,
+                "ambiguous": 0,
+                "unresolved": 0,
+            }
+        return {
+            "resolved": int(row["res"]),
+            "trusted": int(row["tr"]),
+            "speculative": int(row["sp"]),
+            "external": int(row["ext"]),
+            "ambiguous": int(row["amb"]),
+            "unresolved": int(row["unres"]),
+        }
+
     def files_calling_names(self, names: set[str]) -> set[str]:
         if not names:
             return set()
@@ -721,8 +812,8 @@ class GraphStore:
             rows = self._conn.execute(
                 f"SELECT DISTINCT f.path FROM raw_calls rc "
                 f"JOIN files f ON f.id = rc.file_id "
-                f"WHERE rc.callee_name IN ({marks})",
-                batch,
+                f"WHERE rc.callee_name IN ({marks}) OR rc.lexical_symbol IN ({marks})",
+                [*batch, *batch],
             ).fetchall()
             found.update(str(r["path"]) for r in rows)
         return found
@@ -781,14 +872,52 @@ class GraphStore:
                 mapping[int(r["src_fid"])].append(int(r["dst_fid"]))
         return mapping
 
-    def all_functions_index(self) -> list[tuple[int, int, str, str]]:
+    def all_functions_index(self) -> list[tuple[int, int, str, str, str, int]]:
         rows = self._conn.execute(
-            "SELECT id, file_id, name, qualified_name FROM nodes WHERE type = 'Function'"
+            "SELECT id, file_id, name, qualified_name, kind, start_line FROM nodes WHERE type = 'Function'"
         ).fetchall()
         return [
-            (int(r["id"]), int(r["file_id"]), str(r["name"]), str(r["qualified_name"]))
+            (
+                int(r["id"]),
+                int(r["file_id"]),
+                str(r["name"]),
+                str(r["qualified_name"]),
+                str(r["kind"]),
+                int(r["start_line"]),
+            )
             for r in rows
         ]
+
+    def integrity_check(self) -> dict[str, Any]:
+        fk_violations = len(self._conn.execute("PRAGMA foreign_key_check").fetchall())
+        dangling_edges = int(
+            self._conn.execute(
+                "SELECT COUNT(*) FROM edges e "
+                "LEFT JOIN nodes sn ON sn.id = e.src "
+                "LEFT JOIN nodes dn ON dn.id = e.dst "
+                "WHERE sn.id IS NULL OR dn.id IS NULL"
+            ).fetchone()[0]
+        )
+        asym_calls = int(
+            self._conn.execute(
+                "SELECT ("
+                "  SELECT COUNT(*) FROM edges c "
+                "  WHERE c.type = 'CALLS' AND NOT EXISTS ("
+                "    SELECT 1 FROM edges r WHERE r.type = 'CALLED_BY' AND r.src = c.dst AND r.dst = c.src"
+                "  )"
+                ") + ("
+                "  SELECT COUNT(*) FROM edges r "
+                "  WHERE r.type = 'CALLED_BY' AND NOT EXISTS ("
+                "    SELECT 1 FROM edges c WHERE c.type = 'CALLS' AND c.src = r.dst AND c.dst = r.src"
+                "  )"
+                ")"
+            ).fetchone()[0]
+        )
+        return {
+            "foreign_key_violations": fk_violations,
+            "dangling_edges": dangling_edges,
+            "calls_called_by_asymmetry": asym_calls,
+        }
 
     def call_edges_by_tier(self, min_confidence: float | None = None) -> dict[str, int]:
         if min_confidence is None:
@@ -804,11 +933,45 @@ class GraphStore:
             ).fetchall()
         return {str(r["t"]): int(r["cnt"]) for r in rows}
 
-    def find_call_line(self, caller_node_id: int, callee_name: str) -> int | None:
+    def find_call_line(
+        self,
+        caller_node_id: int,
+        callee_name: str,
+        callee_qname: str | None = None,
+        tier: str | None = None,
+    ) -> int | None:
+        owner: str | None = None
+        if callee_qname:
+            base = callee_qname.split("#", 1)[0]
+            if "::" in base:
+                owner = base.rsplit("::", 1)[0].rsplit("::", 1)[-1]
+            elif "." in base:
+                owner = base.rsplit(".", 1)[0].rsplit(".", 1)[-1]
+        if tier == "same_file" and owner:
+            row = self._conn.execute(
+                "SELECT line FROM raw_calls WHERE caller_node_id = ? "
+                "AND (callee_name = ? OR lexical_symbol = ?) "
+                "AND (receiver_is_self = 1 OR qualifier = ? OR receiver_type = ?) "
+                "ORDER BY line LIMIT 1",
+                (caller_node_id, callee_name, callee_name, owner, owner),
+            ).fetchone()
+            if row is not None:
+                return int(row["line"])
+        if tier == "typed_member" and owner:
+            row = self._conn.execute(
+                "SELECT line FROM raw_calls WHERE caller_node_id = ? "
+                "AND (callee_name = ? OR lexical_symbol = ?) "
+                "AND (receiver_type = ? OR qualifier = ?) "
+                "ORDER BY line LIMIT 1",
+                (caller_node_id, callee_name, callee_name, owner, owner),
+            ).fetchone()
+            if row is not None:
+                return int(row["line"])
         row = self._conn.execute(
-            "SELECT line FROM raw_calls WHERE caller_node_id = ? AND callee_name = ? "
+            "SELECT line FROM raw_calls WHERE caller_node_id = ? "
+            "AND (callee_name = ? OR lexical_symbol = ?) "
             "ORDER BY line LIMIT 1",
-            (caller_node_id, callee_name),
+            (caller_node_id, callee_name, callee_name),
         ).fetchone()
         return int(row["line"]) if row is not None else None
 
@@ -839,8 +1002,9 @@ class GraphStore:
         if tier is not None:
             clauses.append("e.tier = ?")
             params.append(tier)
-        elif not include_guesses:
-            clauses.append("(e.tier IS NULL OR e.tier != 'member_guess')")
+        elif min_confidence is None and not include_guesses:
+            clauses.append("e.confidence >= ?")
+            params.append(TRUSTED_EDGE_CONFIDENCE)
         if min_confidence is not None:
             clauses.append("e.confidence >= ?")
             params.append(min_confidence)

@@ -14,7 +14,7 @@ from indexer.graph_store import GraphStore
 from indexer.handcheck import read_source_lines, run_handcheck
 from indexer.indexer import index_repo
 from indexer.languages import LANGUAGE_CONFIGS
-from indexer.models import GrammarUnavailable, OntoGraphError
+from indexer.models import GrammarUnavailable, OntoGraphError, TRUSTED_EDGE_CONFIDENCE
 from indexer.parsing import (
     get_parser,
     grammar_cache_info,
@@ -69,21 +69,29 @@ def _compute_repo_stats(repo: Path, store: GraphStore) -> dict[str, Any]:
     imp_raw, call_raw = store.raw_counts()
     imp_resolved = ecounts.get("IMPORTS", 0)
     call_by_tier = store.call_edges_by_tier()
-    call_prec_by_tier = store.call_edges_by_tier(min_confidence=0.5)
-    ambiguous, unresolved = store.call_resolution_totals()
+    call_prec_by_tier = store.call_edges_by_tier(min_confidence=TRUSTED_EDGE_CONFIDENCE)
+    site_totals = store.call_site_totals()
 
-    call_resolved_total = sum(call_by_tier.values())
-    call_prec_total = sum(call_prec_by_tier.values())
+    resolved_sites = site_totals["resolved"]
+    trusted_sites = site_totals["trusted"]
+    speculative_sites = site_totals["speculative"]
+    external_sites = site_totals["external"]
+    ambiguous = site_totals["ambiguous"]
+    unresolved = site_totals["unresolved"]
+
+    call_edges_total = sum(call_by_tier.values())
+    call_edges_trusted = sum(call_prec_by_tier.values())
+    call_edges_speculative = call_edges_total - call_edges_trusted
 
     imp_pct = (imp_resolved / imp_raw * 100.0) if imp_raw else 0.0
-    call_pct = (call_resolved_total / call_raw * 100.0) if call_raw else 0.0
-    call_prec_pct = (call_prec_total / call_raw * 100.0) if call_raw else 0.0
-    tier_pcts = {
-        tier: round((cnt / call_raw * 100.0), 2) if call_raw else 0.0
+    resolved_site_pct = (resolved_sites / call_raw * 100.0) if call_raw else 0.0
+    trusted_site_pct = (trusted_sites / call_raw * 100.0) if call_raw else 0.0
+    edge_share_pcts = {
+        tier: round((cnt / call_edges_total * 100.0), 2) if call_edges_total else 0.0
         for tier, cnt in sorted(call_by_tier.items())
     }
-    prec_tier_pcts = {
-        tier: round((cnt / call_raw * 100.0), 2) if call_raw else 0.0
+    trusted_edge_share_pcts = {
+        tier: round((cnt / call_edges_trusted * 100.0), 2) if call_edges_trusted else 0.0
         for tier, cnt in sorted(call_prec_by_tier.items())
     }
 
@@ -105,15 +113,22 @@ def _compute_repo_stats(repo: Path, store: GraphStore) -> dict[str, Any]:
             "imports_resolved": imp_resolved,
             "imports_resolved_pct": round(imp_pct, 2),
             "calls_raw": call_raw,
-            "calls_resolved": call_resolved_total,
-            "calls_resolved_pct": round(call_pct, 2),
+            "resolved_call_sites": resolved_sites,
+            "trusted_call_sites": trusted_sites,
+            "speculative_call_sites": speculative_sites,
+            "external_call_sites": external_sites,
+            "resolved_call_sites_pct": round(resolved_site_pct, 2),
+            "trusted_call_sites_pct": round(trusted_site_pct, 2),
+            "distinct_calls_edges": call_edges_total,
+            "trusted_calls_edges": call_edges_trusted,
+            "speculative_calls_edges": call_edges_speculative,
+            "calls_resolved": call_edges_total,
             "calls_resolved_by_tier": call_by_tier,
-            "calls_resolved_pct_by_tier": tier_pcts,
             "calls_edges_by_tier": call_by_tier,
-            "calls_precision_resolved": call_prec_total,
-            "calls_precision_resolved_pct": round(call_prec_pct, 2),
+            "calls_edges_share_pct_by_tier": edge_share_pcts,
+            "calls_precision_resolved": call_edges_trusted,
             "calls_precision_by_tier": call_prec_by_tier,
-            "calls_precision_pct_by_tier": prec_tier_pcts,
+            "calls_precision_share_pct_by_tier": trusted_edge_share_pcts,
             "ambiguous_calls": ambiguous,
             "unresolved_calls": unresolved,
         },
@@ -140,17 +155,24 @@ def _cmd_stats(args: argparse.Namespace) -> int:
         f"({res['imports_resolved_pct']:.1f}%)"
     )
     print(
-        f"calls_resolution: {res['calls_resolved']}/{res['calls_raw']} "
-        f"({res['calls_resolved_pct']:.1f}%) "
-        f"by_tier={res['calls_resolved_by_tier']} "
-        f"pct_by_tier={res['calls_resolved_pct_by_tier']} "
+        f"call_sites: resolved={res['resolved_call_sites']}/{res['calls_raw']} "
+        f"({res['resolved_call_sites_pct']:.1f}%) "
+        f"(trusted={res['trusted_call_sites']} [{res['trusted_call_sites_pct']:.1f}%] "
+        f"speculative={res['speculative_call_sites']}) "
+        f"external={res['external_call_sites']} "
         f"ambiguous={res['ambiguous_calls']} unresolved={res['unresolved_calls']}"
     )
     print(
-        f"calls_precision (conf>=0.5): {res['calls_precision_resolved']}/{res['calls_raw']} "
-        f"({res['calls_precision_resolved_pct']:.1f}%) "
+        f"calls_edges (distinct): total={res['distinct_calls_edges']} "
+        f"trusted={res['trusted_calls_edges']} speculative={res['speculative_calls_edges']} "
+        f"by_tier={res['calls_resolved_by_tier']} "
+        f"share_pct={res['calls_edges_share_pct_by_tier']}"
+    )
+    print(
+        f"calls_precision (conf>={TRUSTED_EDGE_CONFIDENCE:.1f}): "
+        f"trusted_edges={res['calls_precision_resolved']} "
         f"by_tier={res['calls_precision_by_tier']} "
-        f"pct_by_tier={res['calls_precision_pct_by_tier']}"
+        f"share_pct={res['calls_precision_share_pct_by_tier']}"
     )
     if data["parse_failure_details"]:
         print("parse_failure_samples:")
@@ -184,7 +206,10 @@ def _cmd_query(args: argparse.Namespace) -> int:
             if fn is None:
                 return 0
             edge_type = "CALLED_BY" if kind == "callers" else "CALLS"
-            nbrs = store.neighbors(fn.id, [edge_type], direction="out")
+            if args.include_speculative:
+                nbrs = store.neighbors(fn.id, [edge_type], direction="out")
+            else:
+                nbrs = store.trusted_neighbors(fn.id, [edge_type], direction="out")
             print(f"{kind} of {fn.path}:{fn.start_line} {fn.qualified_name} ({len(nbrs)}):")
             for node, edge in nbrs:
                 print(
@@ -241,7 +266,12 @@ def _cmd_sample_edges(args: argparse.Namespace) -> int:
         rng = random.Random(args.seed)
         chosen = rows if len(rows) <= args.n else rng.sample(rows, args.n)
         for idx, row in enumerate(chosen, start=1):
-            call_line = store.find_call_line(int(row["caller_id"]), str(row["callee_name"]))
+            call_line = store.find_call_line(
+                int(row["caller_id"]),
+                str(row["callee_name"]),
+                callee_qname=str(row["callee_qname"]),
+                tier=row["tier"],
+            )
             focus = call_line if call_line is not None else int(row["caller_start"])
             lines = read_source_lines(repo, row["caller_path"])
             snippet = (
@@ -356,6 +386,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_query.add_argument("target")
     p_query.add_argument("--db", type=Path, default=None)
     p_query.add_argument("--pick", type=int, default=None)
+    p_query.add_argument("--include-speculative", action="store_true")
     p_query.set_defaults(handler=_cmd_query)
 
     p_sample = sub.add_parser("sample-edges", help="Sample CALLS edges for manual inspection")
@@ -366,7 +397,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_sample.add_argument("--tier", default=None)
     p_sample.add_argument("--seed", type=int, default=1)
     p_sample.add_argument("--min-confidence", type=float, default=None)
-    p_sample.add_argument("--include-guesses", action="store_true")
+    p_sample.add_argument("--include-guesses", "--experimental", dest="include_guesses", action="store_true")
     p_sample.set_defaults(handler=_cmd_sample_edges)
 
     p_hc = sub.add_parser("handcheck", help="Interactively verify sampled CALLS edges")
@@ -376,7 +407,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_hc.add_argument("--language", default=None)
     p_hc.add_argument("--seed", type=int, default=1)
     p_hc.add_argument("--out", type=Path, default=Path("handcheck_results.json"))
-    p_hc.add_argument("--include-guesses", action="store_true")
+    p_hc.add_argument("--include-guesses", "--experimental", dest="include_guesses", action="store_true")
     p_hc.set_defaults(handler=_cmd_handcheck)
 
     p_doc = sub.add_parser("doctor", help="Check environment, grammars, and configured node types")

@@ -243,3 +243,34 @@ def test_precision_fixtures_incremental_equals_full(copy_fixture, tmp_path: Path
     index_repo(java_repo, db_path=java_inc, mine_cochange=False)
     _assert_equal_to_full(java_repo, java_inc, java_full, "precision_java:delete-value-class")
 
+
+def test_lexical_shadowing_incremental_equals_full(tmp_path: Path) -> None:
+    repo = tmp_path / "lex_inc"
+    repo.mkdir()
+    _bump_write(
+        repo / "store.ts",
+        "export function helper() { return 1; }\nexport function useStore() { return { helper: () => 2 }; }\n",
+    )
+    _bump_write(
+        repo / "app.tsx",
+        "import { helper, useStore } from './store';\nexport function Widget() { return helper(); }\n",
+    )
+    inc_db = tmp_path / "inc.db"
+    full_db = tmp_path / "full.db"
+    index_repo(repo, db_path=inc_db, mine_cochange=False)
+    _assert_equal_to_full(repo, inc_db, full_db, "lex:initial")
+
+    _bump_write(
+        repo / "app.tsx",
+        "import { helper, useStore } from './store';\nexport function Widget() { const { helper } = useStore(); return helper(); }\n",
+    )
+    index_repo(repo, db_path=inc_db, mine_cochange=False)
+    _assert_equal_to_full(repo, inc_db, full_db, "lex:add-shadow")
+
+    _bump_write(
+        repo / "app.tsx",
+        "import { helper as h, useStore } from './store';\nexport function Widget() { return h(); }\n",
+    )
+    index_repo(repo, db_path=inc_db, mine_cochange=False)
+    _assert_equal_to_full(repo, inc_db, full_db, "lex:alias-import")
+

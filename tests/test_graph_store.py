@@ -8,7 +8,7 @@ import pytest
 from indexer.extractor import extract_file
 from indexer.graph_store import GraphStore
 from indexer.languages import LANGUAGE_CONFIGS
-from indexer.models import CoChangeEdge, ResolvedEdge, ScanEntry, SchemaVersionError
+from indexer.models import CoChangeEdge, ResolvedEdge, ScanEntry, SchemaVersionError, TRUSTED_EDGE_CONFIDENCE
 
 
 def _entry(path: str, sha: str, size: int = 10) -> ScanEntry:
@@ -117,3 +117,45 @@ def test_pragmas_enabled(tmp_path: Path) -> None:
     mode = conn.execute("PRAGMA journal_mode").fetchone()[0]
     conn.close()
     assert str(mode).lower() == "wal"
+
+
+def test_trusted_vs_speculative_views_and_integrity_check(tmp_path: Path) -> None:
+    db = tmp_path / "views.db"
+    src_a = b"def caller():\n    helper()\n    guess()\n"
+    src_b = b"def helper():\n    return 1\n\ndef guess():\n    return 2\n"
+    ex_a = extract_file("a.py", src_a, LANGUAGE_CONFIGS["python"])
+    ex_b = extract_file("b.py", src_b, LANGUAGE_CONFIGS["python"])
+
+    with GraphStore.open(db) as store:
+        fid_a = store.upsert_file(_entry("a.py", "sha_a", len(src_a)), ex_a)
+        store.upsert_file(_entry("b.py", "sha_b", len(src_b)), ex_b)
+        fn_caller = store.find_functions("caller")[0]
+        fn_helper = store.find_functions("helper")[0]
+        fn_guess = store.find_functions("guess")[0]
+        store.replace_resolved_edges(
+            [fid_a],
+            [
+                ResolvedEdge(fn_caller.id, fn_helper.id, "CALLS", 1.0, 0.8, "imported"),
+                ResolvedEdge(fn_caller.id, fn_guess.id, "CALLS", 1.0, 0.2, "member_guess"),
+            ],
+            edge_families=("CALLS",),
+        )
+
+        trusted_nbrs = store.trusted_neighbors(fn_caller.id, ["CALLS"], direction="out")
+        assert [(n.name, e.tier) for n, e in trusted_nbrs] == [("helper", "imported")]
+
+        all_nbrs = store.neighbors(fn_caller.id, ["CALLS"], direction="out")
+        assert {(n.name, e.tier) for n, e in all_nbrs} == {("helper", "imported"), ("guess", "member_guess")}
+
+        trusted_graph = store.graph_edges(trusted_only=True, edge_types=["CALLS"])
+        exp_graph = store.graph_edges(trusted_only=False, edge_types=["CALLS"])
+        assert all(e.confidence >= TRUSTED_EDGE_CONFIDENCE for e in trusted_graph)
+        assert len(trusted_graph) == 1
+        assert len(exp_graph) == 2
+
+        ic = store.integrity_check()
+        assert ic == {
+            "foreign_key_violations": 0,
+            "dangling_edges": 0,
+            "calls_called_by_asymmetry": 0,
+        }

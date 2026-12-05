@@ -188,3 +188,81 @@ def test_unknown_grammar_downgrades_gracefully() -> None:
     assert ex.tier == "file"
     assert ex.parse_error is not None
     assert Path(ex.path).name == "a.brk"
+
+
+def test_cpp_macro_class_boundaries_and_initializer_calls() -> None:
+    code = (
+        "#define GTEST_API_\n"
+        "class GTEST_API_ AssertionException : public internal::GoogleTestFailureException {\n"
+        " public:\n"
+        "  void bad_class_body_call() { inside_macro_class(); }\n"
+        "};\n"
+        "class CleanBox {\n"
+        " public:\n"
+        "  explicit CleanBox(int x) : Base(make_msg(x)) {\n"
+        "    record_err();\n"
+        "  }\n"
+        "};\n"
+        "template <typename T>\n"
+        "struct size_padding {\n"
+        "  static int helper_ignored_outside;\n"
+        "};\n"
+        "int outside_decl = top_level_ignored();\n"
+        "int real_func(int x) {\n"
+        "  return compute_real(x);\n"
+        "}\n"
+    ).encode("utf-8")
+    ex = extract_file("sample.hpp", code, LANGUAGE_CONFIGS["cpp"])
+    assert ex.parse_ok
+    qnames = [f.qualified_name for f in ex.functions]
+    assert "GTEST_API_" not in qnames
+    assert "AssertionException" not in qnames
+    assert all("GoogleTestFailureException" not in q for q in qnames)
+    assert "size_padding" not in qnames
+    assert "CleanBox::CleanBox" in qnames
+    assert "real_func" in qnames
+
+    ctor_idx = qnames.index("CleanBox::CleanBox")
+    real_idx = qnames.index("real_func")
+    ctor_calls = {c.callee_name for c in ex.calls if c.caller_index == ctor_idx}
+    real_calls = {c.callee_name for c in ex.calls if c.caller_index == real_idx}
+    assert {"make_msg", "record_err"} <= ctor_calls
+    assert "compute_real" in real_calls
+    assert "compute_real" not in ctor_calls
+    for c in ex.calls:
+        if c.callee_name in ("top_level_ignored", "inside_macro_class"):
+            assert c.caller_index is None
+
+
+def test_js_callback_and_tsx_lexical_extraction() -> None:
+    js = (
+        "var send = require('send');\n"
+        "res.send = function send(body) { return body; };\n"
+        "res.sendFile = function sendFile(p, opts) { return send(p, opts); };\n"
+    ).encode("utf-8")
+    js_ex = extract_file("response.js", js, LANGUAGE_CONFIGS["javascript"])
+    assert [(f.name, f.qualified_name, f.kind) for f in js_ex.functions] == [
+        ("send", "res.send", "method"),
+        ("sendFile", "res.sendFile", "method"),
+    ]
+    send_call = [c for c in js_ex.calls if c.callee_name == "send"][0]
+    assert send_call.lexical_kind == "import"
+    assert send_call.lexical_target == "send"
+
+    tsx = (
+        "export function Counter() {\n"
+        "  const { count, inc } = useStore();\n"
+        "  inc();\n"
+        "  return count;\n"
+        "}\n"
+        "it('case', () => {\n"
+        "  const inc = () => 1;\n"
+        "  return inc();\n"
+        "});\n"
+    ).encode("utf-8")
+    tsx_ex = extract_file("counter.test.tsx", tsx, LANGUAGE_CONFIGS["tsx"])
+    inc_fns = [f for f in tsx_ex.functions if f.name == "inc"]
+    assert len(inc_fns) == 1
+    assert inc_fns[0].kind == "nested"
+    counter_inc = [c for c in tsx_ex.calls if c.callee_name == "inc" and c.caller_index == 0][0]
+    assert counter_inc.lexical_kind == "local_shadow"

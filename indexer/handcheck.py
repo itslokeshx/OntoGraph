@@ -207,7 +207,12 @@ def run_handcheck(
             )
             continue
 
-        call_line = store.find_call_line(int(row["caller_id"]), str(row["callee_name"]))
+        call_line = store.find_call_line(
+            int(row["caller_id"]),
+            str(row["callee_name"]),
+            callee_qname=str(row["callee_qname"]),
+            tier=row["tier"],
+        )
         focus_line = call_line if call_line is not None else int(row["caller_start"])
         if focus_line > len(caller_lines) or int(row["callee_start"]) > len(callee_lines):
             print(

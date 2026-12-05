@@ -7,6 +7,7 @@ import subprocess
 import sys
 
 from indexer.cli import main
+from indexer.graph_store import GraphStore
 from indexer.inspect_trees import main as inspect_main
 
 
@@ -230,4 +231,37 @@ def test_sample_edges_and_handcheck_include_guesses(copy_fixture, tmp_path: Path
     recs_inc = json.loads(out_inc.read_text(encoding="utf-8"))
     assert any(r["tier"] == "member_guess" for r in recs_inc)
     assert len(recs_inc) == len(recs_default) + 1
+
+
+def test_query_trusted_default_vs_include_speculative_and_schema_force(copy_fixture, tmp_path: Path, capsys) -> None:
+    repo = copy_fixture("precision_go")
+    db = tmp_path / "q.db"
+    assert main(["index", str(repo), "--db", str(db), "--no-cochange"]) == 0
+    capsys.readouterr()
+
+    assert main(["query", str(repo), "callees", "UseUntyped", "--db", str(db)]) == 0
+    trusted_out = capsys.readouterr().out
+    assert "OnlyUniqueMethod" not in trusted_out
+
+    assert main(["query", str(repo), "callees", "UseUntyped", "--db", str(db), "--include-speculative"]) == 0
+    exp_out = capsys.readouterr().out
+    assert "OnlyUniqueMethod" in exp_out
+
+    assert main(["stats", str(repo), "--db", str(db), "--json"]) == 0
+    st = json.loads(capsys.readouterr().out)
+    res = st["resolution"]
+    assert res["resolved_call_sites"] == res["trusted_call_sites"] + res["speculative_call_sites"]
+    assert res["distinct_calls_edges"] == res["trusted_calls_edges"] + res["speculative_calls_edges"]
+
+    with GraphStore.open(db) as store:
+        store.set_meta("schema_version", "2")
+
+    assert main(["index", str(repo), "--db", str(db), "--no-cochange"]) == 1
+    err = capsys.readouterr().err
+    assert "schema_version=2" in err
+
+    assert main(["index", str(repo), "--db", str(db), "--no-cochange", "--force", "--json"]) == 0
+    rebuilt = json.loads(capsys.readouterr().out)
+    assert any("rebuilt" in w for w in rebuilt["warnings"])
+    assert rebuilt["distinct_calls_edges"] > 0
 
