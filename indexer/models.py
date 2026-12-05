@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from indexer.syntax import Syntax
+
 TRUSTED_EDGE_CONFIDENCE = 0.5
 
 
@@ -74,6 +76,7 @@ class FileExtraction:
     line_count: int = 0
     token_estimate: int = 0
     package_name: str | None = None
+    syntax: Syntax | None = None
 
 
 @dataclass(slots=True)
@@ -205,6 +208,11 @@ class ResolutionStats:
 
 @dataclass(slots=True)
 class IndexStats:
+    snapshot: str = ""
+    inventory_entries: int = 0
+    sources_preserved: int = 0
+    read_errors: int = 0
+    syntax_errors: int = 0
     files_total: int = 0
     files_added: int = 0
     files_modified: int = 0

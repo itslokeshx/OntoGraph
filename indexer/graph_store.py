@@ -5,6 +5,9 @@ from datetime import datetime, timezone
 import logging
 from pathlib import Path
 import sqlite3
+import tempfile
+
+from indexer.snapshots import Archive, DDL as ARCHIVE_DDL
 from typing import Any, Iterator, Mapping, Sequence
 
 from indexer.models import (
@@ -24,7 +27,7 @@ from indexer.models import (
 
 logger = logging.getLogger(__name__)
 
-SCHEMA_VERSION = "3"
+SCHEMA_VERSION = "4"
 DEFAULT_DB_NAME = ".cache.db"
 
 REVERSE_EDGE_TYPE: dict[str, str] = {
@@ -190,37 +193,52 @@ class GraphStore:
         self._conn = conn
         self.db_path = db_path
         self._in_tx = False
+        self.archive = Archive(conn)
 
     @classmethod
-    def open(cls, db_path: str | Path) -> GraphStore:
+    def open(cls, db_path: str | Path, *, rebuild: bool = False) -> GraphStore:
         path = Path(db_path)
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            conn = sqlite3.connect(str(path), isolation_level=None, timeout=30.0)
+            conn = sqlite3.connect(str(path), isolation_level=None, timeout=30)
         except (OSError, sqlite3.Error) as exc:
             raise OntoGraphError(f"cannot open database {path}: {exc}") from exc
-
         conn.row_factory = sqlite3.Row
-        try:
-            conn.execute("PRAGMA foreign_keys = ON")
-            conn.execute("PRAGMA journal_mode = WAL")
-            conn.execute("PRAGMA synchronous = NORMAL")
-            conn.executescript(SCHEMA_DDL)
-        except sqlite3.Error as exc:
-            conn.close()
-            raise OntoGraphError(f"cannot initialize database {path}: {exc}") from exc
-
         store = cls(conn, path)
-        existing = store.get_meta("schema_version")
-        if existing is None:
+        try:
+            conn.execute("PRAGMA foreign_keys=ON")
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA synchronous=FULL")
+            tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            existing = store.get_meta("schema_version") if "meta" in tables else None
+            if existing == SCHEMA_VERSION:
+                return store
+            if existing is not None and not (rebuild and existing in {"2", "3"}):
+                raise SchemaVersionError(f"database {path} has schema_version={existing}, expected {SCHEMA_VERSION}")
+            # Keep the rebuild transaction open until index_repo publishes the replacement.
+            conn.execute("BEGIN IMMEDIATE")
+            if existing is not None:
+                with tempfile.NamedTemporaryFile(prefix=path.name + ".backup-", dir=path.parent,
+                                                 suffix=".sqlite", delete=False) as backup:
+                    with sqlite3.connect(path) as reader, sqlite3.connect(backup.name) as dest:
+                        reader.backup(dest)
+                for table in ("call_evidence", "syntax_trees", "inventory", "snapshots", "source_objects",
+                              "edges", "raw_calls", "raw_imports", "nodes", "files", "merkle_nodes", "meta"):
+                    conn.execute(f"DROP TABLE IF EXISTS {table}")
+            for statement in (SCHEMA_DDL + ARCHIVE_DDL).split(";"):
+                if statement.strip():
+                    conn.execute(statement)
             store.set_meta("schema_version", SCHEMA_VERSION)
-        elif existing != SCHEMA_VERSION:
+            if existing is None:
+                conn.execute("COMMIT")
+            else:
+                store.set_meta("migration_backup", backup.name)
+            return store
+        except BaseException as exc:
             conn.close()
-            raise SchemaVersionError(
-                f"database {path} has schema_version={existing}, expected {SCHEMA_VERSION}; "
-                f"run 'ontograph index <repo> --force' to rebuild or delete {path} and re-index"
-            )
-        return store
+            if isinstance(exc, sqlite3.Error):
+                raise OntoGraphError(f"cannot initialize database {path}: {exc}") from exc
+            raise
 
     @staticmethod
     def default_path(repo_root: str | Path) -> Path:
@@ -240,12 +258,13 @@ class GraphStore:
         if self._in_tx:
             yield
             return
-        self._conn.execute("BEGIN")
+        if not self._conn.in_transaction:
+            self._conn.execute("BEGIN IMMEDIATE")
         self._in_tx = True
         try:
             yield
             self._conn.execute("COMMIT")
-        except Exception:
+        except BaseException:
             self._conn.execute("ROLLBACK")
             raise
         finally:

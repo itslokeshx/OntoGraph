@@ -107,14 +107,15 @@ def test_unreadable_file_skipped_without_crash(tmp_path: Path, monkeypatch) -> N
     good.write_text("def ok():\n    return 1\n", encoding="utf-8")
     bad.write_text("def nope():\n    return 2\n", encoding="utf-8")
 
-    orig_open = Path.open
+    from indexer import inventory
+    read = inventory.read_bytes
 
-    def guarded_open(self: Path, *args, **kwargs):
-        if self.name == "secret.py":
+    def guarded_read(root, rel):
+        if rel == "secret.py":
             raise PermissionError("permission denied")
-        return orig_open(self, *args, **kwargs)
+        return read(root, rel)
 
-    monkeypatch.setattr(Path, "open", guarded_open)
+    monkeypatch.setattr(inventory, "read_bytes", guarded_read)
     stats = index_repo(repo, db_path=tmp_path / "p.db", mine_cochange=False)
     assert stats.files_total == 1
     assert stats.files_skipped >= 1

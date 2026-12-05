@@ -14,6 +14,8 @@ from indexer.models import (
 )
 from indexer.parsing import parse_bytes
 
+from indexer.syntax import encode_tree
+
 logger = logging.getLogger(__name__)
 
 MAX_BODY_CHARS = 30_000
@@ -2978,6 +2980,7 @@ def extract_file(
     rel_path: str,
     data: bytes,
     config: LanguageConfig | None,
+    *, canonical: bool = False,
 ) -> FileExtraction:
     cfg = config if config is not None else TEXT_LANGUAGE
     try:
@@ -2992,7 +2995,7 @@ def extract_file(
             parse_error=f"{type(exc).__name__}: {exc}",
         )
 
-    if cfg.tier == "file" or not cfg.grammar:
+    if (cfg.tier == "file" and not canonical) or not cfg.grammar:
         return FileExtraction(
             path=rel_path,
             language=cfg.name,
@@ -3027,9 +3030,15 @@ def extract_file(
             token_estimate=token_estimate,
         )
 
+    syntax = encode_tree(tree.root_node, len(data)) if canonical else None
+    if cfg.tier == "file":
+        return FileExtraction(path=rel_path, language=cfg.name, tier=cfg.tier, syntax=syntax,
+                              line_count=line_count, token_estimate=token_estimate,
+                              parse_ok=not tree.root_node.has_error,
+                              parse_error="syntax error" if tree.root_node.has_error else None)
     try:
         functions, imports, calls, capped, package_name = _walk_tree(tree.root_node, data, cfg)
-        parse_error = "extraction capped" if capped else None
+        parse_error = "extraction capped" if capped else ("syntax error" if tree.root_node.has_error else None)
         return FileExtraction(
             path=rel_path,
             language=cfg.name,
@@ -3037,8 +3046,9 @@ def extract_file(
             functions=functions,
             imports=imports,
             calls=calls,
-            parse_ok=True,
+            parse_ok=not canonical or not tree.root_node.has_error,
             parse_error=parse_error,
+            syntax=syntax,
             line_count=line_count,
             token_estimate=token_estimate,
             package_name=package_name,
@@ -3049,6 +3059,7 @@ def extract_file(
             path=rel_path,
             language=cfg.name,
             tier=cfg.tier,
+            syntax=syntax,
             parse_ok=False,
             parse_error=f"{type(exc).__name__}: {exc}",
             line_count=line_count,
