@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS inventory(
 );
 CREATE TABLE IF NOT EXISTS syntax_trees(
  digest TEXT REFERENCES source_objects(digest), language TEXT, configuration TEXT, packed BLOB,
- nodes INTEGER NOT NULL, gaps INTEGER NOT NULL, errors INTEGER NOT NULL, diagnostic TEXT,
+ nodes INTEGER NOT NULL, gaps INTEGER NOT NULL, errors INTEGER NOT NULL, calls INTEGER NOT NULL, diagnostic TEXT,
  PRIMARY KEY(digest,language,configuration)
 );
 """

@@ -21,7 +21,7 @@ from indexer.languages import CONFIG_VERSION, language_for_path
 from indexer.merkle_sync import MAX_FILE_BYTES, compute_merkle, diff
 from indexer.providers import TypeScriptProvider, refresh_provider
 from indexer.inventory import discover, physical_path
-from indexer.parsing import installed_versions
+from indexer.parsing import analysis_fingerprint, installed_versions
 from indexer.snapshots import manifest_id
 from indexer.models import (
     FileExtraction,
@@ -111,7 +111,7 @@ def index_repo(
     t_total = time.perf_counter()
 
     try:
-        store = GraphStore.open(target_db, rebuild=force)
+        store = GraphStore.open(target_db, rebuild=force, repository=root)
     except OntoGraphError as exc:
         raise StageError("open", str(exc)) from exc
 
@@ -121,7 +121,7 @@ def index_repo(
             if previous_root and previous_root != str(root):
                 raise StageError("open", "database belongs to a different repository")
             provider = TypeScriptProvider(typescript_compiler, root) if typescript_compiler else None
-            config = json.dumps({"rules": CONFIG_VERSION, "schema": SCHEMA_VERSION,
+            config = json.dumps({"rules": CONFIG_VERSION, "analysis_digest": analysis_fingerprint(), "schema": SCHEMA_VERSION,
                                  "provider": provider.identity() if provider else None, "parsers": installed_versions()}, sort_keys=True)
             if store.get_meta("migration_backup"):
                 stats.warnings.append("rebuilt schema with backup " + store.get_meta("migration_backup"))
@@ -168,10 +168,10 @@ def index_repo(
                     entry = entries[path]
                     syntax = result.syntax
                     if entry.language != "text":
-                        store._conn.execute("INSERT OR REPLACE INTO syntax_trees VALUES (?,?,?,?,?,?,?,?)",
+                        store._conn.execute("INSERT OR REPLACE INTO syntax_trees VALUES (?,?,?,?,?,?,?,?,?)",
                                             (entry.sha256, entry.language, config, syntax.packed if syntax else None,
                                              syntax.nodes if syntax else 0, syntax.gaps if syntax else 0,
-                                             syntax.errors if syntax else 0, result.parse_error))
+                                             syntax.errors if syntax else 0, syntax.calls if syntax else 0, result.parse_error))
                     if path in projection:
                         store.upsert_file(entry, result)
                     if result.parse_error:
@@ -204,9 +204,16 @@ def index_repo(
             if manifest_id(root, config, history, discover(root, target_db)) != snapshot or (
                     head and current_head(root) != head):
                 raise StageError("publish", "working tree changed during indexing; retry")
-            stats.syntax_errors = store._conn.execute(
-                "SELECT coalesce(sum(t.errors),0) FROM inventory i JOIN syntax_trees t USING(digest,language) "
-                "WHERE i.snapshot=? AND t.configuration=?", (snapshot, config)).fetchone()[0]
+            stats.syntax_errors, stats.canonical_call_sites, stats.analysis_limitations = store._conn.execute(
+                "SELECT coalesce(sum(t.errors),0),coalesce(sum(t.calls),0),coalesce(sum(t.diagnostic IS NOT NULL),0) FROM inventory i JOIN syntax_trees t USING(digest,language) "
+                "WHERE i.snapshot=? AND t.configuration=?", (snapshot, config)).fetchone()
+            outcomes = dict(store._conn.execute("SELECT outcome,count(*) FROM raw_calls GROUP BY outcome"))
+            structural_only = stats.canonical_call_sites - sum(outcomes.values())
+            if structural_only < 0:
+                raise StageError("publish", "more raw calls than canonical syntax sites")
+            if structural_only:
+                outcomes["unresolved"] = outcomes.get("unresolved",0) + structural_only
+            stats.canonical_call_outcomes = outcomes
             _populate_summary(store, stats)
             stats.timings = {**timings, "total": time.perf_counter() - t_total}
             return stats

@@ -15,7 +15,8 @@ from indexer.languages import LANGUAGE_CONFIGS
 from indexer.models import StageError
 from indexer.snapshots import manifest_id
 from indexer.structure import facts
-from indexer.syntax import unpack, validate
+from indexer.syntax import replay, unpack, validate
+from indexer.parsing import parse_bytes
 
 
 def _tree(store, entry):
@@ -34,7 +35,13 @@ def site_evidence(store, path):
         LEFT JOIN nodes n ON c.target=n.id LEFT JOIN files tf ON tf.id=n.file_id
         WHERE f.path=? ORDER BY c.start_byte,c.end_byte
     """
-    return {(r[0], r[1]): dict(r) for r in store._conn.execute(query, (path,))}
+    evidence = {(r[0], r[1]): dict(r) for r in store._conn.execute(query, (path,))}
+    for start,end,dest,name,line in store._conn.execute(
+            "SELECT c.start_byte,c.end_byte,t.path,n.qualified_name,n.start_line FROM call_candidates a "
+            "JOIN raw_calls c ON a.site=c.id JOIN files f ON f.id=c.file_id JOIN nodes n ON a.target=n.id "
+            "JOIN files t ON n.file_id=t.id WHERE f.path=? ORDER BY c.id,t.path,n.qualified_name,n.start_line",(path,)):
+        evidence[(start,end)].setdefault("candidates",[]).append([dest,name,line])
+    return evidence
 
 
 def file_view(store, entry, *, syntax=False, identifiers=False):
@@ -52,6 +59,12 @@ def file_view(store, entry, *, syntax=False, identifiers=False):
     declarations = {(r[0], r[1]):json.loads(r[2]) for r in store._conn.execute(
         "SELECT start,end,declaration FROM compiler_sites WHERE snapshot=? AND path=?",
         (store.get_meta("snapshot"),entry.path))}
+    imports = [dict(r) for r in store._conn.execute(
+        "SELECT i.raw,i.kind,i.line,i.start_byte,i.end_byte,i.outcome,i.targets FROM raw_imports i "
+        "JOIN files f ON f.id=i.file_id WHERE f.path=? ORDER BY i.start_byte,i.raw,i.kind",(entry.path,))]
+    for imp in imports:
+        imp["targets"] = json.loads(imp["targets"])
+    result["imports"] = imports
     records = []
     for fact in facts(rows, data, LANGUAGE_CONFIGS[entry.language]):
         if fact["kind"] == "identifier" and not identifiers:
@@ -68,7 +81,7 @@ def file_view(store, entry, *, syntax=False, identifiers=False):
     return result
 
 
-def audit(store: GraphStore, root: Path, *, disk: bool = True, syntax: bool = True) -> dict:
+def audit(store: GraphStore, root: Path, *, disk: bool = True, syntax: bool = True, reparse: bool = False) -> dict:
     conn = store._conn
     current = store.get_meta("snapshot")
     snap = conn.execute("SELECT * FROM snapshots WHERE id=?", (current,)).fetchone()
@@ -125,6 +138,9 @@ def audit(store: GraphStore, root: Path, *, disk: bool = True, syntax: bool = Tr
             try:
                 rows, gaps = unpack(t["packed"])
                 validate(rows, gaps, len(data))
+                if reparse:
+                    replay(rows, parse_bytes(LANGUAGE_CONFIGS[e.language].grammar,data))
+                    counts["replayed_nodes"] += len(rows)
                 if (len(rows), len(gaps), sum(bool(r[5] & 6) for r in rows)) != (t["nodes"],t["gaps"],t["errors"]):
                     fail(e.path, "syntax receipt mismatch")
                 evidence = site_evidence(store, e.path)
@@ -147,6 +163,12 @@ def audit(store: GraphStore, root: Path, *, disk: bool = True, syntax: bool = Tr
                              (edge,reverse)).fetchone()[0]
         if count:
             fail("", f"{edge}: {count} missing or inconsistent inverses")
+    bad_ranges = conn.execute(
+        "SELECT count(*) FROM nodes n JOIN files f ON n.file_id=f.id WHERE n.type='Function' "
+        "AND (n.start_byte IS NULL OR n.end_byte IS NULL OR n.start_byte<0 "
+        "OR n.end_byte<n.start_byte OR n.end_byte>f.size_bytes)").fetchone()[0]
+    if bad_ranges:
+        fail("", f"{bad_ranges} invalid function byte ranges")
     mismatch = conn.execute("SELECT count(*) FROM files f LEFT JOIN inventory i ON i.snapshot=? AND i.path=f.path "
                             "WHERE i.digest IS NOT f.sha256", (current,)).fetchone()[0]
     if mismatch:

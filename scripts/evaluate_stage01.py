@@ -35,7 +35,7 @@ def evaluate(spec, root, output, compiler):
     full = time.perf_counter()-t
     with GraphStore.open(db) as store:
         t = time.perf_counter()
-        result = audit(store,path)
+        result = audit(store,path,reparse=True)
         audit_sec = time.perf_counter()-t
         entries = store.archive.manifest(stats.snapshot)
         target = [e for e in entries if e.language==spec["language"] and e.source and e.digest]

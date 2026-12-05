@@ -48,8 +48,16 @@ for (const source of program.getSourceFiles()) {
       let target = null;
       if (d && d.pos >= 0 && docs.has(d.getSourceFile().fileName)) {
         const file = d.getSourceFile();
+        const symbol = d.name && checker.getSymbolAtLocation(d.name);
+        const bodies = (symbol?.declarations || []).filter(item => item.body && ts.isFunctionLike(item));
+        const implementation = d.body ? d : bodies.length === 1 ? bodies[0] : undefined;
+        const implSource = implementation?.getSourceFile();
+        const impl = implementation && docs.has(implSource.fileName) ? [
+          implSource.fileName.slice(1), byteOffset(implSource, implementation.getStart(implSource)),
+          byteOffset(implSource, implementation.end)
+        ] : null;
         target = [file.fileName.slice(1), byteOffset(file, d.getStart(file)), byteOffset(file, d.end),
-                  file.getLineAndCharacterOfPosition(d.getStart(file)).line + 1, ts.SyntaxKind[d.kind]];
+                  file.getLineAndCharacterOfPosition(d.getStart(file)).line + 1, ts.SyntaxKind[d.kind], impl];
       }
       results.push([source.fileName.slice(1), byteOffset(source, n.getStart(source)), byteOffset(source, n.end), target]);
     }

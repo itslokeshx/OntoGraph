@@ -1,0 +1,221 @@
+{
+ "audit": {
+  "counts": {
+   "entries": 130,
+   "files_with_diagnostics": 0,
+   "gaps": 55382,
+   "in_scope_source": 99,
+   "parser_error_nodes": 0,
+   "preserved": 130,
+   "source_exact": 99,
+   "source_preserved": 99,
+   "syntax_nodes": 245608
+  },
+  "failures": [],
+  "groups": {
+   "classification": {
+    "build": {
+     "preserved": 1
+    },
+    "configuration": {
+     "preserved": 12
+    },
+    "documentation": {
+     "preserved": 11
+    },
+    "manifest": {
+     "preserved": 1
+    },
+    "source": {
+     "preserved": 58
+    },
+    "test_source": {
+     "preserved": 41
+    },
+    "unsupported": {
+     "preserved": 6
+    }
+   },
+   "directory": {
+    ".": {
+     "preserved": 53
+    },
+    ".github": {
+     "preserved": 2
+    },
+    ".github/ISSUE_TEMPLATE": {
+     "preserved": 3
+    },
+    ".github/workflows": {
+     "preserved": 4
+    },
+    "binding": {
+     "preserved": 30
+    },
+    "codec/json": {
+     "preserved": 5
+    },
+    "docs": {
+     "preserved": 1
+    },
+    "examples": {
+     "preserved": 1
+    },
+    "ginS": {
+     "preserved": 3
+    },
+    "internal/bytesconv": {
+     "preserved": 2
+    },
+    "internal/fs": {
+     "preserved": 2
+    },
+    "render": {
+     "preserved": 17
+    },
+    "testdata": {
+     "preserved": 1
+    },
+    "testdata/certificate": {
+     "preserved": 2
+    },
+    "testdata/protoexample": {
+     "preserved": 2
+    },
+    "testdata/template": {
+     "preserved": 2
+    }
+   },
+   "language": {
+    "go": {
+     "preserved": 99
+    },
+    "text": {
+     "preserved": 31
+    }
+   }
+  },
+  "integrity": {
+   "calls_called_by_asymmetry": 0,
+   "dangling_edges": 0,
+   "foreign_key_violations": 0,
+   "sqlite": [
+    "ok"
+   ]
+  },
+  "outcomes": {
+   "ambiguous": 1118,
+   "candidate": 581,
+   "dynamic": 67,
+   "external": 4012,
+   "internal": 2255,
+   "unresolved": 1420
+  },
+  "snapshot": "239ee3cb74d22cc2b27c71f45c29fbda878afd2c2953941348b48d5ee27e7afd",
+  "valid": true,
+  "version": 1
+ },
+ "audit_seconds": 0.8286546500003169,
+ "commit": "eb4d4b52e5a0cf794e915ac2a62f0b0e3c631fa8",
+ "compiler": null,
+ "db_bytes": 7114752,
+ "environment": {
+  "command": [
+   "/home/loki/College/Final year project/OntoGraph/scripts/evaluate_stage01.py",
+   "/tmp/ontograph-stage01-vuEsMk/real",
+   "--typescript-compiler",
+   "/usr/lib/node_modules/eas-cli/node_modules/typescript/lib/typescript.js",
+   "--name",
+   "gin"
+  ],
+  "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+  "indexer": "5743994b7fed6ae3cde2c7e2bcb43162d68ad77c",
+  "parsers": {
+   "tree-sitter": "0.27.0",
+   "tree-sitter-language-pack": "1.29.0"
+  },
+  "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+  "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+  "schema": "5",
+  "seed": 1,
+  "workers": 1
+ },
+ "excluded": 0,
+ "full_seconds": 2.2846371860000545,
+ "index": {
+  "ambiguous_calls": 1118,
+  "calls_precision_by_tier": {
+   "imported": 13,
+   "same_file": 584,
+   "same_package": 684,
+   "typed_member": 301
+  },
+  "calls_raw": 8938,
+  "calls_resolved_by_tier": {
+   "imported": 13,
+   "member_guess": 364,
+   "same_file": 584,
+   "same_package": 684,
+   "typed_member": 301
+  },
+  "cochange_edges": 0,
+  "distinct_calls_edges": 1946,
+  "edges_by_type": {
+   "CALLED_BY": 1946,
+   "CALLS": 1946,
+   "DEFINED_BY": 1342,
+   "DEFINES": 1342,
+   "IMPORTED_BY": 230,
+   "IMPORTS": 230
+  },
+  "external_call_sites": 4012,
+  "files_added": 130,
+  "files_by_language": {
+   "go": 99,
+   "text": 31
+  },
+  "files_by_tier": {
+   "file": 31,
+   "full": 99
+  },
+  "files_deleted": 0,
+  "files_modified": 0,
+  "files_parse_failed": 0,
+  "files_resolved": 130,
+  "files_skipped": 0,
+  "files_total": 130,
+  "functions": 1342,
+  "imports_raw": 521,
+  "imports_resolved": 230,
+  "inventory_entries": 130,
+  "noop": false,
+  "read_errors": 0,
+  "resolved_call_sites": 2836,
+  "snapshot": "239ee3cb74d22cc2b27c71f45c29fbda878afd2c2953941348b48d5ee27e7afd",
+  "sources_preserved": 99,
+  "speculative_call_sites": 581,
+  "speculative_calls_edges": 364,
+  "syntax_errors": 0,
+  "timings": {
+   "parse_and_store": 1.9003073489998314,
+   "resolve": 0.2387969090000297,
+   "scan": 0.04744691799987777,
+   "total": 2.239514386999872
+  },
+  "trusted_call_sites": 2255,
+  "trusted_calls_edges": 1582,
+  "unresolved_calls": 972,
+  "warnings": []
+ },
+ "language": "go",
+ "name": "gin",
+ "peak_rss_kib": 60400,
+ "storage_bytes": {
+  "source": 886786,
+  "syntax": 2766085
+ },
+ "target_sources": 99,
+ "unique_target_after_filters": 98,
+ "unsupported": 6,
+ "url": "https://github.com/gin-gonic/gin"
+}

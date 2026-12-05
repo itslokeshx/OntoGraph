@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from functools import lru_cache
 import importlib.metadata
+from hashlib import sha256
+from pathlib import Path
 import logging
 from typing import Any, Iterable
 
@@ -24,9 +26,26 @@ def installed_versions() -> dict[str, str]:
     return versions
 
 
+@lru_cache(maxsize=128)
+def _trusted_digest(path: Path, size: int, modified: int) -> str:
+    return sha256(path.read_bytes()).hexdigest()
+
+
+def analysis_fingerprint() -> str:
+    # Raw source is always hashed. Metadata caching here concerns trusted installation files only.
+    root = Path(__file__).parent
+    libraries = Path(tslp.cache_dir())
+    inputs = sorted((*root.glob("*.py"), *root.glob("*.cjs"), *libraries.glob("*.so")))
+    h = sha256()
+    for path in inputs:
+        st = path.stat()
+        h.update(path.name.encode() + b"\0" + _trusted_digest(path, st.st_size, st.st_mtime_ns).encode())
+    return h.hexdigest()
+
+
 def grammar_cache_info() -> dict[str, Any]:
     return {
-        "mode": "on-demand-download",
+        "mode": "cache-only (doctor --prefetch installs grammars)",
         "cache_dir": str(tslp.cache_dir()),
         "downloaded": sorted(tslp.downloaded_languages()),
     }
@@ -43,7 +62,7 @@ def has_grammar(grammar: str) -> bool:
 @lru_cache(maxsize=64)
 def get_language(grammar: str) -> tree_sitter.Language:
     try:
-        return tslp.get_language(grammar)
+        return tslp.get_language_cache_only(grammar)
     except Exception as exc:
         logger.warning("failed loading language %s: %s", grammar, exc)
         raise GrammarUnavailable(f"{grammar}: {exc}") from exc
@@ -52,7 +71,7 @@ def get_language(grammar: str) -> tree_sitter.Language:
 @lru_cache(maxsize=64)
 def get_parser(grammar: str) -> tree_sitter.Parser:
     try:
-        return tslp.get_parser(grammar)
+        return tree_sitter.Parser(get_language(grammar))
     except Exception as exc:
         logger.warning("failed loading parser %s: %s", grammar, exc)
         raise GrammarUnavailable(f"{grammar}: {exc}") from exc

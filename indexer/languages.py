@@ -377,25 +377,25 @@ LANGUAGE_CONFIGS: dict[str, LanguageConfig] = {
         name="r",
         grammar="r",
         extensions=(".r", ".R"),
-        tier="file",
+        tier="file", identifier_types=(),
     ),
     "sql": LanguageConfig(
         name="sql",
         grammar="sql",
         extensions=(".sql",),
-        tier="file",
+        tier="file", identifier_types=(),
     ),
     "html": LanguageConfig(
         name="html",
         grammar="html",
         extensions=(".html", ".htm"),
-        tier="file",
+        tier="file", identifier_types=(),
     ),
     "css": LanguageConfig(
         name="css",
         grammar="css",
         extensions=(".css",),
-        tier="file",
+        tier="file", identifier_types=(),
     ),
 }
 

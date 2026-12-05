@@ -1,0 +1,408 @@
+{
+ "audit": {
+  "counts": {
+   "entries": 666,
+   "excluded": 10,
+   "files_with_diagnostics": 0,
+   "gaps": 199816,
+   "in_scope_source": 284,
+   "parser_error_nodes": 0,
+   "preserved": 656,
+   "source_exact": 284,
+   "source_preserved": 284,
+   "syntax_nodes": 761080
+  },
+  "failures": [],
+  "groups": {
+   "classification": {
+    "binary": {
+     "excluded": 9
+    },
+    "build": {
+     "preserved": 1
+    },
+    "configuration": {
+     "preserved": 36
+    },
+    "documentation": {
+     "excluded": 1,
+     "preserved": 314
+    },
+    "manifest": {
+     "preserved": 1
+    },
+    "source": {
+     "preserved": 106
+    },
+    "test_source": {
+     "preserved": 178
+    },
+    "unsupported": {
+     "preserved": 20
+    }
+   },
+   "directory": {
+    ".": {
+     "preserved": 23
+    },
+    ".github": {
+     "preserved": 7
+    },
+    ".github/ISSUE_TEMPLATE": {
+     "preserved": 4
+    },
+    ".github/actions/setup-tox": {
+     "preserved": 1
+    },
+    ".github/workflows": {
+     "preserved": 6
+    },
+    "bench": {
+     "preserved": 7
+    },
+    "changelog": {
+     "preserved": 32
+    },
+    "doc/en": {
+     "preserved": 28
+    },
+    "doc/en/_static": {
+     "excluded": 1,
+     "preserved": 1
+    },
+    "doc/en/_templates": {
+     "preserved": 1
+    },
+    "doc/en/announce": {
+     "preserved": 189
+    },
+    "doc/en/example": {
+     "preserved": 14
+    },
+    "doc/en/example/assertion": {
+     "preserved": 3
+    },
+    "doc/en/example/assertion/global_testmodule_config": {
+     "preserved": 2
+    },
+    "doc/en/example/customdirectory": {
+     "preserved": 2
+    },
+    "doc/en/example/customdirectory/tests": {
+     "preserved": 4
+    },
+    "doc/en/example/fixtures": {
+     "preserved": 17
+    },
+    "doc/en/example/nonpython": {
+     "preserved": 3
+    },
+    "doc/en/explanation": {
+     "preserved": 8
+    },
+    "doc/en/how-to": {
+     "preserved": 24
+    },
+    "doc/en/img": {
+     "excluded": 8,
+     "preserved": 1
+    },
+    "doc/en/proposals": {
+     "preserved": 1
+    },
+    "doc/en/reference": {
+     "excluded": 1,
+     "preserved": 5
+    },
+    "extra": {
+     "preserved": 1
+    },
+    "scripts": {
+     "preserved": 10
+    },
+    "src": {
+     "preserved": 1
+    },
+    "src/_pytest": {
+     "preserved": 49
+    },
+    "src/_pytest/_code": {
+     "preserved": 3
+    },
+    "src/_pytest/_io": {
+     "preserved": 5
+    },
+    "src/_pytest/_py": {
+     "preserved": 3
+    },
+    "src/_pytest/assertion": {
+     "preserved": 12
+    },
+    "src/_pytest/config": {
+     "preserved": 4
+    },
+    "src/_pytest/mark": {
+     "preserved": 3
+    },
+    "src/pytest": {
+     "preserved": 3
+    },
+    "testing": {
+     "preserved": 58
+    },
+    "testing/_py": {
+     "preserved": 1
+    },
+    "testing/code": {
+     "preserved": 3
+    },
+    "testing/example_scripts": {
+     "preserved": 5
+    },
+    "testing/example_scripts/acceptance": {
+     "preserved": 1
+    },
+    "testing/example_scripts/collect/collect_init_tests": {
+     "preserved": 1
+    },
+    "testing/example_scripts/collect/collect_init_tests/tests": {
+     "preserved": 2
+    },
+    "testing/example_scripts/collect/package_infinite_recursion": {
+     "preserved": 2
+    },
+    "testing/example_scripts/collect/package_infinite_recursion/tests": {
+     "preserved": 2
+    },
+    "testing/example_scripts/collect/package_init_given_as_arg/pkg": {
+     "preserved": 2
+    },
+    "testing/example_scripts/config/collect_pytest_prefix": {
+     "preserved": 3
+    },
+    "testing/example_scripts/conftest_usageerror": {
+     "preserved": 2
+    },
+    "testing/example_scripts/customdirectory": {
+     "preserved": 2
+    },
+    "testing/example_scripts/customdirectory/tests": {
+     "preserved": 4
+    },
+    "testing/example_scripts/dataclasses": {
+     "preserved": 7
+    },
+    "testing/example_scripts/doctest/main_py": {
+     "preserved": 2
+    },
+    "testing/example_scripts/fixtures": {
+     "preserved": 2
+    },
+    "testing/example_scripts/fixtures/custom_item": {
+     "preserved": 2
+    },
+    "testing/example_scripts/fixtures/custom_item/foo": {
+     "preserved": 2
+    },
+    "testing/example_scripts/fixtures/fill_fixtures": {
+     "preserved": 6
+    },
+    "testing/example_scripts/fixtures/fill_fixtures/test_conftest_funcargs_only_available_in_subdir/sub1": {
+     "preserved": 3
+    },
+    "testing/example_scripts/fixtures/fill_fixtures/test_conftest_funcargs_only_available_in_subdir/sub2": {
+     "preserved": 3
+    },
+    "testing/example_scripts/fixtures/fill_fixtures/test_extend_fixture_conftest_conftest": {
+     "preserved": 2
+    },
+    "testing/example_scripts/fixtures/fill_fixtures/test_extend_fixture_conftest_conftest/pkg": {
+     "preserved": 3
+    },
+    "testing/example_scripts/fixtures/fill_fixtures/test_extend_fixture_conftest_module": {
+     "preserved": 3
+    },
+    "testing/example_scripts/issue88_initial_file_multinodes": {
+     "preserved": 3
+    },
+    "testing/example_scripts/marks/marks_considered_keywords": {
+     "preserved": 3
+    },
+    "testing/example_scripts/perf_examples/collect_stats": {
+     "preserved": 3
+    },
+    "testing/example_scripts/tmpdir": {
+     "preserved": 1
+    },
+    "testing/example_scripts/unittest": {
+     "preserved": 7
+    },
+    "testing/example_scripts/warnings": {
+     "preserved": 1
+    },
+    "testing/example_scripts/warnings/test_group_warnings_by_message_summary": {
+     "preserved": 2
+    },
+    "testing/examples": {
+     "preserved": 1
+    },
+    "testing/freeze": {
+     "preserved": 4
+    },
+    "testing/freeze/tests": {
+     "preserved": 2
+    },
+    "testing/io": {
+     "preserved": 4
+    },
+    "testing/logging": {
+     "preserved": 3
+    },
+    "testing/plugins_integration": {
+     "preserved": 14
+    },
+    "testing/python": {
+     "preserved": 8
+    }
+   },
+   "language": {
+    "css": {
+     "preserved": 1
+    },
+    "html": {
+     "preserved": 1
+    },
+    "python": {
+     "preserved": 282
+    },
+    "text": {
+     "excluded": 10,
+     "preserved": 372
+    }
+   }
+  },
+  "integrity": {
+   "calls_called_by_asymmetry": 0,
+   "dangling_edges": 0,
+   "foreign_key_violations": 0,
+   "sqlite": [
+    "ok"
+   ]
+  },
+  "outcomes": {
+   "ambiguous": 1970,
+   "candidate": 3530,
+   "dynamic": 277,
+   "external": 2612,
+   "internal": 9044,
+   "unresolved": 10989
+  },
+  "snapshot": "936e8ee642a3636c53bc23314073a9d48c3a1ff2057ee1a74c0a8a2c3e963c1a",
+  "valid": true,
+  "version": 1
+ },
+ "audit_seconds": 3.137917149000259,
+ "commit": "02ecfece773b697ba448ba6be0b762428e066f4b",
+ "compiler": null,
+ "db_bytes": 30384128,
+ "environment": {
+  "command": [
+   "/home/loki/College/Final year project/OntoGraph/scripts/evaluate_stage01.py",
+   "/tmp/ontograph-stage01-vuEsMk/real",
+   "--typescript-compiler",
+   "/usr/lib/node_modules/eas-cli/node_modules/typescript/lib/typescript.js",
+   "--name",
+   "pytest"
+  ],
+  "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+  "indexer": "f665033fd6aab78606b0dde5cee417d8e8f315ce",
+  "parsers": {
+   "tree-sitter": "0.27.0",
+   "tree-sitter-language-pack": "1.29.0"
+  },
+  "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+  "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+  "schema": "5",
+  "seed": 1,
+  "workers": 1
+ },
+ "excluded": 10,
+ "full_seconds": 7.213755251000293,
+ "index": {
+  "ambiguous_calls": 1970,
+  "calls_precision_by_tier": {
+   "imported": 836,
+   "same_file": 1783,
+   "typed_member": 5009
+  },
+  "calls_raw": 23385,
+  "calls_resolved_by_tier": {
+   "imported": 836,
+   "member_guess": 2670,
+   "same_file": 1783,
+   "typed_member": 5009,
+   "unique_global": 1
+  },
+  "cochange_edges": 0,
+  "distinct_calls_edges": 10299,
+  "edges_by_type": {
+   "CALLED_BY": 10299,
+   "CALLS": 10299,
+   "DEFINED_BY": 6673,
+   "DEFINES": 6673,
+   "IMPORTED_BY": 852,
+   "IMPORTS": 852
+  },
+  "external_call_sites": 2612,
+  "files_added": 656,
+  "files_by_language": {
+   "css": 1,
+   "html": 1,
+   "python": 282,
+   "text": 372
+  },
+  "files_by_tier": {
+   "file": 374,
+   "full": 282
+  },
+  "files_deleted": 0,
+  "files_modified": 0,
+  "files_parse_failed": 0,
+  "files_resolved": 656,
+  "files_skipped": 10,
+  "files_total": 656,
+  "functions": 6673,
+  "imports_raw": 3047,
+  "imports_resolved": 852,
+  "inventory_entries": 666,
+  "noop": false,
+  "read_errors": 0,
+  "resolved_call_sites": 12574,
+  "snapshot": "936e8ee642a3636c53bc23314073a9d48c3a1ff2057ee1a74c0a8a2c3e963c1a",
+  "sources_preserved": 284,
+  "speculative_call_sites": 3530,
+  "speculative_calls_edges": 2671,
+  "syntax_errors": 0,
+  "timings": {
+   "parse_and_store": 5.946066510000037,
+   "resolve": 0.7739085289999821,
+   "scan": 0.1933013790003315,
+   "total": 7.078290441999798
+  },
+  "trusted_call_sites": 9044,
+  "trusted_calls_edges": 7628,
+  "unresolved_calls": 6229,
+  "warnings": []
+ },
+ "language": "python",
+ "name": "pytest",
+ "peak_rss_kib": 69508,
+ "storage_bytes": {
+  "source": 5847357,
+  "syntax": 8925369
+ },
+ "target_sources": 282,
+ "unique_target_after_filters": 261,
+ "unsupported": 20,
+ "url": "https://github.com/pytest-dev/pytest"
+}

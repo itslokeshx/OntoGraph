@@ -1,0 +1,195 @@
+{
+ "audit": {
+  "counts": {
+   "entries": 54,
+   "files_with_diagnostics": 0,
+   "gaps": 14559,
+   "in_scope_source": 37,
+   "parser_error_nodes": 0,
+   "preserved": 54,
+   "source_exact": 37,
+   "source_preserved": 37,
+   "syntax_nodes": 66853
+  },
+  "failures": [],
+  "groups": {
+   "classification": {
+    "configuration": {
+     "preserved": 5
+    },
+    "documentation": {
+     "preserved": 3
+    },
+    "manifest": {
+     "preserved": 2
+    },
+    "source": {
+     "preserved": 13
+    },
+    "test_source": {
+     "preserved": 24
+    },
+    "unsupported": {
+     "preserved": 7
+    }
+   },
+   "directory": {
+    ".": {
+     "preserved": 7
+    },
+    ".github": {
+     "preserved": 1
+    },
+    ".github/workflows": {
+     "preserved": 1
+    },
+    "src": {
+     "preserved": 12
+    },
+    "tests": {
+     "preserved": 14
+    },
+    "tests/common": {
+     "preserved": 1
+    },
+    "tests/crate": {
+     "preserved": 3
+    },
+    "tests/drop": {
+     "preserved": 1
+    },
+    "tests/ui": {
+     "preserved": 14
+    }
+   },
+   "language": {
+    "rust": {
+     "preserved": 37
+    },
+    "text": {
+     "preserved": 17
+    }
+   }
+  },
+  "integrity": {
+   "calls_called_by_asymmetry": 0,
+   "dangling_edges": 0,
+   "foreign_key_violations": 0,
+   "sqlite": [
+    "ok"
+   ]
+  },
+  "outcomes": {
+   "ambiguous": 68,
+   "candidate": 28,
+   "dynamic": 4,
+   "external": 126,
+   "internal": 239,
+   "unresolved": 655
+  },
+  "snapshot": "ca8484e6e15fd7241a6a615d2c10701c1adfdeb22bb6378306e7ed1dfab1a302",
+  "valid": true,
+  "version": 1
+ },
+ "audit_seconds": 0.1701643689998491,
+ "commit": "c89c9b82b155f701a20eb4a9d3609ad09df5a62f",
+ "compiler": null,
+ "db_bytes": 1601536,
+ "environment": {
+  "command": [
+   "/home/loki/College/Final year project/OntoGraph/scripts/evaluate_stage01.py",
+   "/tmp/ontograph-stage01-vuEsMk/real",
+   "--typescript-compiler",
+   "/usr/lib/node_modules/eas-cli/node_modules/typescript/lib/typescript.js",
+   "--name",
+   "anyhow"
+  ],
+  "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+  "indexer": "5743994b7fed6ae3cde2c7e2bcb43162d68ad77c",
+  "parsers": {
+   "tree-sitter": "0.27.0",
+   "tree-sitter-language-pack": "1.29.0"
+  },
+  "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+  "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+  "schema": "5",
+  "seed": 1,
+  "workers": 1
+ },
+ "excluded": 0,
+ "full_seconds": 0.4364811290001853,
+ "index": {
+  "ambiguous_calls": 68,
+  "calls_precision_by_tier": {
+   "imported": 32,
+   "same_file": 80,
+   "typed_member": 24
+  },
+  "calls_raw": 736,
+  "calls_resolved_by_tier": {
+   "imported": 32,
+   "member_guess": 21,
+   "same_file": 80,
+   "typed_member": 24
+  },
+  "cochange_edges": 0,
+  "distinct_calls_edges": 157,
+  "edges_by_type": {
+   "CALLED_BY": 157,
+   "CALLS": 157,
+   "DEFINED_BY": 262,
+   "DEFINES": 262,
+   "IMPORTED_BY": 55,
+   "IMPORTS": 55
+  },
+  "external_call_sites": 126,
+  "files_added": 54,
+  "files_by_language": {
+   "rust": 37,
+   "text": 17
+  },
+  "files_by_tier": {
+   "file": 17,
+   "full": 37
+  },
+  "files_deleted": 0,
+  "files_modified": 0,
+  "files_parse_failed": 0,
+  "files_resolved": 54,
+  "files_skipped": 0,
+  "files_total": 54,
+  "functions": 262,
+  "imports_raw": 221,
+  "imports_resolved": 55,
+  "inventory_entries": 54,
+  "noop": false,
+  "read_errors": 0,
+  "resolved_call_sites": 267,
+  "snapshot": "ca8484e6e15fd7241a6a615d2c10701c1adfdeb22bb6378306e7ed1dfab1a302",
+  "sources_preserved": 37,
+  "speculative_call_sites": 28,
+  "speculative_calls_edges": 21,
+  "syntax_errors": 0,
+  "timings": {
+   "parse_and_store": 0.3443487650001771,
+   "resolve": 0.01818401599985009,
+   "scan": 0.014757295999970665,
+   "total": 0.40314126299972486
+  },
+  "trusted_call_sites": 239,
+  "trusted_calls_edges": 136,
+  "unresolved_calls": 275,
+  "warnings": []
+ },
+ "language": "rust",
+ "name": "anyhow",
+ "peak_rss_kib": 47788,
+ "storage_bytes": {
+  "source": 223905,
+  "syntax": 735730
+ },
+ "target_sources": 37,
+ "unique_target_after_filters": 37,
+ "unsupported": 7,
+ "url": "https://github.com/dtolnay/anyhow"
+}

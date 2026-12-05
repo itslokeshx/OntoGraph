@@ -1,0 +1,40 @@
+{
+  "repository": "pytest",
+  "commit": "02ecfece773b697ba448ba6be0b762428e066f4b",
+  "snapshot": "936e8ee642a3636c53bc23314073a9d48c3a1ff2057ee1a74c0a8a2c3e963c1a",
+  "language": "python",
+  "population": "source-first positive internal declaration sites",
+  "oracle": "CPython ast unshadowed module functions",
+  "total_oracle_sites": 1017,
+  "eligible": 1017,
+  "excluded_nonunique": 0,
+  "tp": 1007,
+  "fp": 0,
+  "fn": 10,
+  "conditional_precision": 1.0,
+  "conditional_recall": 0.9901671583087512,
+  "environment": {
+    "indexer": "d00cc55e4e5074b060c35d8201ff1bc7580473ef",
+    "parsers": {
+      "tree-sitter": "0.27.0",
+      "tree-sitter-language-pack": "1.29.0"
+    },
+    "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+    "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+    "workers": 1,
+    "schema": "5",
+    "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+    "seed": 1,
+    "command": [
+      "/home/loki/College/Final year project/OntoGraph/scripts/oracle_stage01.py",
+      "/tmp/ontograph-stage01-vuEsMk",
+      "--go-oracle",
+      "/tmp/ontograph-stage01-vuEsMk/toolchains/go-oracle",
+      "--rust-oracle",
+      "/tmp/ontograph-stage01-vuEsMk/toolchains/rust-target/debug/ontograph-source-oracle",
+      "--typescript-compiler",
+      "/usr/lib/node_modules/eas-cli/node_modules/typescript/lib/typescript.js"
+    ]
+  },
+  "rows_sha256": "ad95b13885d0ece5bab56eb7930a0f05543524d26e9abab84c8d345a17a42421"
+}

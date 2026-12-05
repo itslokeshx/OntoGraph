@@ -1,0 +1,292 @@
+{
+ "audit": {
+  "counts": {
+   "entries": 148,
+   "files_with_diagnostics": 39,
+   "gaps": 175009,
+   "in_scope_source": 82,
+   "parser_error_nodes": 1731,
+   "preserved": 148,
+   "source_exact": 82,
+   "source_preserved": 82,
+   "syntax_nodes": 628224
+  },
+  "failures": [],
+  "groups": {
+   "classification": {
+    "build": {
+     "preserved": 11
+    },
+    "configuration": {
+     "preserved": 19
+    },
+    "documentation": {
+     "preserved": 18
+    },
+    "source": {
+     "preserved": 27
+    },
+    "test_source": {
+     "preserved": 55
+    },
+    "unsupported": {
+     "preserved": 18
+    }
+   },
+   "directory": {
+    ".": {
+     "preserved": 9
+    },
+    ".github": {
+     "preserved": 6
+    },
+    ".github/workflows": {
+     "preserved": 9
+    },
+    "doc": {
+     "preserved": 9
+    },
+    "include/fmt": {
+     "preserved": 16
+    },
+    "src": {
+     "preserved": 4
+    },
+    "support": {
+     "preserved": 18
+    },
+    "support/cmake": {
+     "preserved": 5
+    },
+    "support/gradle/wrapper": {
+     "preserved": 1
+    },
+    "support/python/mkdocstrings_handlers/cxx": {
+     "preserved": 1
+    },
+    "support/python/mkdocstrings_handlers/cxx/templates": {
+     "preserved": 1
+    },
+    "test": {
+     "preserved": 38
+    },
+    "test/add-subdirectory-test": {
+     "preserved": 2
+    },
+    "test/compile-error-test": {
+     "preserved": 1
+    },
+    "test/cuda-test": {
+     "preserved": 3
+    },
+    "test/find-package-test": {
+     "preserved": 2
+    },
+    "test/fuzzing": {
+     "preserved": 12
+    },
+    "test/gtest": {
+     "preserved": 3
+    },
+    "test/gtest/gmock": {
+     "preserved": 1
+    },
+    "test/gtest/gtest": {
+     "preserved": 2
+    },
+    "test/installed-module-test": {
+     "preserved": 2
+    },
+    "test/static-export-test": {
+     "preserved": 3
+    }
+   },
+   "language": {
+    "c": {
+     "preserved": 1
+    },
+    "cpp": {
+     "preserved": 74
+    },
+    "css": {
+     "preserved": 1
+    },
+    "javascript": {
+     "preserved": 1
+    },
+    "python": {
+     "preserved": 5
+    },
+    "text": {
+     "preserved": 66
+    }
+   }
+  },
+  "integrity": {
+   "calls_called_by_asymmetry": 0,
+   "dangling_edges": 0,
+   "foreign_key_violations": 0,
+   "sqlite": [
+    "ok"
+   ]
+  },
+  "outcomes": {
+   "ambiguous": 4246,
+   "candidate": 899,
+   "dynamic": 243,
+   "external": 1409,
+   "internal": 3207,
+   "unresolved": 10936
+  },
+  "snapshot": "928f78b69d88fc9d690591cedb5ecf293edf5341145d6e603c9364dad508c662",
+  "valid": true,
+  "version": 1
+ },
+ "audit_seconds": 2.6491860569999517,
+ "commit": "7914b746bb826c605291868bee77d9c53b115b4e",
+ "compiler": null,
+ "db_bytes": 18837504,
+ "environment": {
+  "command": [
+   "/home/loki/College/Final year project/OntoGraph/scripts/evaluate_stage01.py",
+   "/tmp/ontograph-stage01-vuEsMk/real",
+   "--typescript-compiler",
+   "/usr/lib/node_modules/eas-cli/node_modules/typescript/lib/typescript.js",
+   "--name",
+   "fmt"
+  ],
+  "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+  "indexer": "5743994b7fed6ae3cde2c7e2bcb43162d68ad77c",
+  "parsers": {
+   "tree-sitter": "0.27.0",
+   "tree-sitter-language-pack": "1.29.0"
+  },
+  "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+  "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+  "schema": "5",
+  "seed": 1,
+  "workers": 1
+ },
+ "excluded": 0,
+ "full_seconds": 6.021861530000024,
+ "index": {
+  "ambiguous_calls": 4246,
+  "calls_precision_by_tier": {
+   "imported": 230,
+   "same_file": 1698,
+   "typed_member": 395
+  },
+  "calls_raw": 19078,
+  "calls_resolved_by_tier": {
+   "imported": 230,
+   "member_guess": 494,
+   "same_file": 1698,
+   "typed_member": 395,
+   "unique_global": 143
+  },
+  "cochange_edges": 0,
+  "distinct_calls_edges": 2960,
+  "edges_by_type": {
+   "CALLED_BY": 2960,
+   "CALLS": 2960,
+   "DEFINED_BY": 4942,
+   "DEFINES": 4942,
+   "IMPORTED_BY": 172,
+   "IMPORTS": 172
+  },
+  "external_call_sites": 1409,
+  "files_added": 148,
+  "files_by_language": {
+   "c": 1,
+   "cpp": 74,
+   "css": 1,
+   "javascript": 1,
+   "python": 5,
+   "text": 66
+  },
+  "files_by_tier": {
+   "defs": 1,
+   "file": 67,
+   "full": 80
+  },
+  "files_deleted": 0,
+  "files_modified": 0,
+  "files_parse_failed": 39,
+  "files_resolved": 148,
+  "files_skipped": 0,
+  "files_total": 148,
+  "functions": 4942,
+  "imports_raw": 799,
+  "imports_resolved": 172,
+  "inventory_entries": 148,
+  "noop": false,
+  "read_errors": 0,
+  "resolved_call_sites": 4106,
+  "snapshot": "928f78b69d88fc9d690591cedb5ecf293edf5341145d6e603c9364dad508c662",
+  "sources_preserved": 82,
+  "speculative_call_sites": 899,
+  "speculative_calls_edges": 637,
+  "syntax_errors": 1731,
+  "timings": {
+   "parse_and_store": 5.356132010000238,
+   "resolve": 0.46992584700001316,
+   "scan": 0.04537376200005383,
+   "total": 5.94313957400027
+  },
+  "trusted_call_sites": 3207,
+  "trusted_calls_edges": 2323,
+  "unresolved_calls": 9317,
+  "warnings": [
+   "include/fmt/args.h: syntax error",
+   "include/fmt/chrono.h: syntax error",
+   "include/fmt/color.h: syntax error",
+   "include/fmt/compile.h: syntax error",
+   "include/fmt/core.h: syntax error",
+   "include/fmt/enum.h: syntax error",
+   "include/fmt/fmt-c.h: syntax error",
+   "include/fmt/format-inl.h: syntax error",
+   "include/fmt/format.h: syntax error",
+   "include/fmt/os.h: syntax error",
+   "include/fmt/ostream.h: syntax error",
+   "include/fmt/printf.h: syntax error",
+   "include/fmt/ranges.h: syntax error",
+   "include/fmt/std.h: syntax error",
+   "include/fmt/xchar.h: syntax error",
+   "src/fmt-c.cc: syntax error",
+   "src/fmt.cc: syntax error",
+   "src/format.cc: syntax error",
+   "src/os.cc: syntax error",
+   "test/args-test.cc: syntax error",
+   "test/chrono-test.cc: syntax error",
+   "test/compile-test.cc: syntax error",
+   "test/core-test.cc: syntax error",
+   "test/enum-test.cc: syntax error",
+   "test/format-impl-test.cc: syntax error",
+   "test/format-test.cc: syntax error",
+   "test/gtest-extra-test.cc: syntax error",
+   "test/gtest/gmock-gtest-all.cc: syntax error",
+   "test/gtest/gmock/gmock.h: syntax error",
+   "test/gtest/gtest/gtest-spi.h: syntax error",
+   "test/gtest/gtest/gtest.h: syntax error",
+   "test/mock-allocator.h: syntax error",
+   "test/module-test.cc: syntax error",
+   "test/ostream-test.cc: syntax error",
+   "test/printf-test.cc: syntax error",
+   "test/ranges-test.cc: syntax error",
+   "test/scan.h: syntax error",
+   "test/std-test.cc: syntax error",
+   "test/xchar-test.cc: syntax error"
+  ]
+ },
+ "language": "cpp",
+ "name": "fmt",
+ "peak_rss_kib": 114532,
+ "storage_bytes": {
+  "source": 3256359,
+  "syntax": 7781646
+ },
+ "target_sources": 74,
+ "unique_target_after_filters": 74,
+ "unsupported": 18,
+ "url": "https://github.com/fmtlib/fmt"
+}

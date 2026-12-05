@@ -1,0 +1,122 @@
+{
+ "commit": "b496c877282546a854e0738639f4ff3c678bc094",
+ "manifest_sha256": "6693e9437dd531c12cd68469d7449354a8d0996fbdec3f0ca99d3699e5fdbb12",
+ "metrics": {
+  "callables": {
+   "expected": 112,
+   "extracted": 112,
+   "tp": 112,
+   "fp": 0,
+   "fn": 0,
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0
+  },
+  "types": {
+   "expected": 0,
+   "extracted": 0,
+   "tp": 0,
+   "fp": 0,
+   "fn": 0,
+   "precision": null,
+   "recall": null,
+   "f1": null
+  },
+  "parameters": {
+   "expected": 224,
+   "extracted": 224,
+   "tp": 224,
+   "fp": 0,
+   "fn": 0,
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0
+  },
+  "sites": {
+   "expected": 192,
+   "extracted": 192,
+   "tp": 192,
+   "fp": 0,
+   "fn": 0,
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0
+  },
+  "relationships": {
+   "expected": 192,
+   "extracted": 192,
+   "tp": 192,
+   "fp": 0,
+   "fn": 0,
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0
+  }
+ },
+ "differences": [],
+ "audit": {
+  "version": 1,
+  "snapshot": "232ee72ce10a5e54c490ca9ccfda2b8acd1ed24bdd243b9ced0780301d00bba9",
+  "counts": {
+   "preserved": 112,
+   "entries": 112,
+   "in_scope_source": 112,
+   "source_exact": 112,
+   "source_preserved": 112,
+   "syntax_nodes": 8676,
+   "gaps": 3226,
+   "parser_error_nodes": 0,
+   "files_with_diagnostics": 0
+  },
+  "groups": {
+   "language": {
+    "tsx": {
+     "preserved": 112
+    }
+   },
+   "directory": {
+    "blends": {
+     "preserved": 96
+    },
+    "kernels": {
+     "preserved": 16
+    }
+   },
+   "classification": {
+    "source": {
+     "preserved": 112
+    }
+   }
+  },
+  "outcomes": {
+   "internal": 192
+  },
+  "integrity": {
+   "foreign_key_violations": 0,
+   "dangling_edges": 0,
+   "calls_called_by_asymmetry": 0,
+   "sqlite": [
+    "ok"
+   ]
+  },
+  "failures": [],
+  "valid": true
+ },
+ "environment": {
+  "indexer": "f665033fd6aab78606b0dde5cee417d8e8f315ce",
+  "parsers": {
+   "tree-sitter": "0.27.0",
+   "tree-sitter-language-pack": "1.29.0"
+  },
+  "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+  "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+  "workers": 1,
+  "schema": "5",
+  "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+  "seed": 1,
+  "command": [
+   "/home/loki/College/Final year project/OntoGraph/scripts/controlled_stage01.py",
+   "/tmp/ontograph-stage01-vuEsMk/controlled"
+  ]
+ }
+}

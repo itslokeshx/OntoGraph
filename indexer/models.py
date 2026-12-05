@@ -38,6 +38,8 @@ class FunctionRecord:
     body_text: str
     body_truncated: bool
     parent_index: int | None
+    start_byte: int | None = None
+    end_byte: int | None = None
 
 
 @dataclass(slots=True)
@@ -45,6 +47,8 @@ class ImportRecord:
     raw: str
     kind: str
     line: int
+    start_byte: int | None = None
+    end_byte: int | None = None
 
 
 @dataclass(slots=True)
@@ -217,6 +221,9 @@ class IndexStats:
     sources_preserved: int = 0
     read_errors: int = 0
     syntax_errors: int = 0
+    canonical_call_sites: int = 0
+    canonical_call_outcomes: dict[str, int] = field(default_factory=dict)
+    analysis_limitations: int = 0
     files_total: int = 0
     files_added: int = 0
     files_modified: int = 0

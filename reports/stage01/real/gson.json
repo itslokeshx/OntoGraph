@@ -1,0 +1,340 @@
+{
+ "audit": {
+  "counts": {
+   "entries": 320,
+   "excluded": 1,
+   "files_with_diagnostics": 0,
+   "gaps": 113342,
+   "in_scope_source": 271,
+   "parser_error_nodes": 0,
+   "preserved": 319,
+   "source_exact": 271,
+   "source_preserved": 271,
+   "syntax_nodes": 446850
+  },
+  "failures": [],
+  "groups": {
+   "classification": {
+    "binary": {
+     "excluded": 1
+    },
+    "configuration": {
+     "preserved": 12
+    },
+    "documentation": {
+     "preserved": 18
+    },
+    "manifest": {
+     "preserved": 8
+    },
+    "source": {
+     "preserved": 124
+    },
+    "test_source": {
+     "preserved": 147
+    },
+    "unsupported": {
+     "preserved": 10
+    }
+   },
+   "directory": {
+    ".": {
+     "preserved": 10
+    },
+    ".github": {
+     "preserved": 2
+    },
+    ".github/ISSUE_TEMPLATE": {
+     "preserved": 3
+    },
+    ".github/workflows": {
+     "preserved": 6
+    },
+    ".mvn": {
+     "preserved": 1
+    },
+    "extras": {
+     "preserved": 2
+    },
+    "extras/src/main/java/com/google/gson/extras/examples/rawcollections": {
+     "preserved": 1
+    },
+    "extras/src/main/java/com/google/gson/interceptors": {
+     "preserved": 3
+    },
+    "extras/src/main/java/com/google/gson/typeadapters": {
+     "preserved": 4
+    },
+    "extras/src/test/java/com/google/gson/interceptors": {
+     "preserved": 1
+    },
+    "extras/src/test/java/com/google/gson/typeadapters": {
+     "preserved": 4
+    },
+    "gson": {
+     "preserved": 3
+    },
+    "gson/src/main/java": {
+     "preserved": 1
+    },
+    "gson/src/main/java-templates/com/google/gson/internal": {
+     "preserved": 1
+    },
+    "gson/src/main/java/com/google/gson": {
+     "preserved": 30
+    },
+    "gson/src/main/java/com/google/gson/annotations": {
+     "preserved": 6
+    },
+    "gson/src/main/java/com/google/gson/internal": {
+     "preserved": 17
+    },
+    "gson/src/main/java/com/google/gson/internal/bind": {
+     "preserved": 19
+    },
+    "gson/src/main/java/com/google/gson/internal/bind/util": {
+     "preserved": 1
+    },
+    "gson/src/main/java/com/google/gson/internal/reflect": {
+     "preserved": 1
+    },
+    "gson/src/main/java/com/google/gson/internal/sql": {
+     "preserved": 4
+    },
+    "gson/src/main/java/com/google/gson/reflect": {
+     "preserved": 2
+    },
+    "gson/src/main/java/com/google/gson/stream": {
+     "preserved": 6
+    },
+    "gson/src/main/resources/META-INF/proguard": {
+     "preserved": 1
+    },
+    "gson/src/test/java/com/google/gson": {
+     "preserved": 35
+    },
+    "gson/src/test/java/com/google/gson/common": {
+     "preserved": 2
+    },
+    "gson/src/test/java/com/google/gson/functional": {
+     "preserved": 63
+    },
+    "gson/src/test/java/com/google/gson/integration": {
+     "preserved": 1
+    },
+    "gson/src/test/java/com/google/gson/internal": {
+     "preserved": 9
+    },
+    "gson/src/test/java/com/google/gson/internal/bind": {
+     "preserved": 7
+    },
+    "gson/src/test/java/com/google/gson/internal/bind/util": {
+     "preserved": 1
+    },
+    "gson/src/test/java/com/google/gson/internal/reflect": {
+     "preserved": 1
+    },
+    "gson/src/test/java/com/google/gson/internal/sql": {
+     "preserved": 2
+    },
+    "gson/src/test/java/com/google/gson/metrics": {
+     "preserved": 1
+    },
+    "gson/src/test/java/com/google/gson/reflect": {
+     "preserved": 1
+    },
+    "gson/src/test/java/com/google/gson/stream": {
+     "preserved": 3
+    },
+    "gson/src/test/resources": {
+     "preserved": 1
+    },
+    "metrics": {
+     "preserved": 2
+    },
+    "metrics/src/main/java/com/google/gson/metrics": {
+     "preserved": 6
+    },
+    "metrics/src/main/resources": {
+     "excluded": 1
+    },
+    "proto": {
+     "preserved": 3
+    },
+    "proto/src/main/java/com/google/gson/protobuf": {
+     "preserved": 3
+    },
+    "proto/src/test/java/com/google/gson/protobuf/functional": {
+     "preserved": 7
+    },
+    "proto/src/test/protobuf": {
+     "preserved": 4
+    },
+    "test-graal-native-image": {
+     "preserved": 2
+    },
+    "test-graal-native-image/src/test/java/com/google/gson/native_test": {
+     "preserved": 3
+    },
+    "test-graal-native-image/src/test/resources/META-INF/native-image": {
+     "preserved": 1
+    },
+    "test-jpms": {
+     "preserved": 2
+    },
+    "test-jpms/src/main/java": {
+     "preserved": 1
+    },
+    "test-jpms/src/test/java": {
+     "preserved": 1
+    },
+    "test-jpms/src/test/java/com/google/gson/jpms_test": {
+     "preserved": 3
+    },
+    "test-jpms/src/test/java/com/google/gson/jpms_test/opened": {
+     "preserved": 1
+    },
+    "test-shrinker": {
+     "preserved": 5
+    },
+    "test-shrinker/src/main/java/com/example": {
+     "preserved": 18
+    },
+    "test-shrinker/src/test/java/com/google/gson/it": {
+     "preserved": 1
+    }
+   },
+   "language": {
+    "java": {
+     "preserved": 271
+    },
+    "text": {
+     "excluded": 1,
+     "preserved": 48
+    }
+   }
+  },
+  "integrity": {
+   "calls_called_by_asymmetry": 0,
+   "dangling_edges": 0,
+   "foreign_key_violations": 0,
+   "sqlite": [
+    "ok"
+   ]
+  },
+  "outcomes": {
+   "ambiguous": 5217,
+   "candidate": 639,
+   "dynamic": 35,
+   "external": 6962,
+   "internal": 5864,
+   "unresolved": 6522
+  },
+  "snapshot": "32701cae6d8755dee7675de6b6c9ed854ab77a025455da9559068a94a8c99ab6",
+  "valid": true,
+  "version": 1
+ },
+ "audit_seconds": 1.532106585999827,
+ "commit": "33f760fa9e8de65ea0baebd017bb16074025f9b5",
+ "compiler": null,
+ "db_bytes": 17829888,
+ "environment": {
+  "command": [
+   "/home/loki/College/Final year project/OntoGraph/scripts/evaluate_stage01.py",
+   "/tmp/ontograph-stage01-vuEsMk/real",
+   "--typescript-compiler",
+   "/usr/lib/node_modules/eas-cli/node_modules/typescript/lib/typescript.js",
+   "--name",
+   "gson"
+  ],
+  "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+  "indexer": "5743994b7fed6ae3cde2c7e2bcb43162d68ad77c",
+  "parsers": {
+   "tree-sitter": "0.27.0",
+   "tree-sitter-language-pack": "1.29.0"
+  },
+  "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+  "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+  "schema": "5",
+  "seed": 1,
+  "workers": 1
+ },
+ "excluded": 1,
+ "full_seconds": 4.19924390999995,
+ "index": {
+  "ambiguous_calls": 5217,
+  "calls_precision_by_tier": {
+   "imported": 375,
+   "same_file": 1192,
+   "same_package": 432,
+   "typed_member": 2324
+  },
+  "calls_raw": 24242,
+  "calls_resolved_by_tier": {
+   "imported": 375,
+   "member_guess": 505,
+   "same_file": 1192,
+   "same_package": 432,
+   "typed_member": 2324
+  },
+  "cochange_edges": 0,
+  "distinct_calls_edges": 4828,
+  "edges_by_type": {
+   "CALLED_BY": 4828,
+   "CALLS": 4828,
+   "DEFINED_BY": 3642,
+   "DEFINES": 3642,
+   "IMPORTED_BY": 1085,
+   "IMPORTS": 1085
+  },
+  "external_call_sites": 6962,
+  "files_added": 319,
+  "files_by_language": {
+   "java": 271,
+   "text": 48
+  },
+  "files_by_tier": {
+   "file": 48,
+   "full": 271
+  },
+  "files_deleted": 0,
+  "files_modified": 0,
+  "files_parse_failed": 0,
+  "files_resolved": 319,
+  "files_skipped": 1,
+  "files_total": 319,
+  "functions": 3642,
+  "imports_raw": 2830,
+  "imports_resolved": 1085,
+  "inventory_entries": 320,
+  "noop": false,
+  "read_errors": 0,
+  "resolved_call_sites": 6503,
+  "snapshot": "32701cae6d8755dee7675de6b6c9ed854ab77a025455da9559068a94a8c99ab6",
+  "sources_preserved": 271,
+  "speculative_call_sites": 639,
+  "speculative_calls_edges": 505,
+  "syntax_errors": 0,
+  "timings": {
+   "parse_and_store": 3.0398672149999584,
+   "resolve": 0.8914522560003206,
+   "scan": 0.09223837299987281,
+   "total": 4.131432899000174
+  },
+  "trusted_call_sites": 5864,
+  "trusted_calls_edges": 4323,
+  "unresolved_calls": 5560,
+  "warnings": []
+ },
+ "language": "java",
+ "name": "gson",
+ "peak_rss_kib": 64188,
+ "storage_bytes": {
+  "source": 2414504,
+  "syntax": 5163310
+ },
+ "target_sources": 271,
+ "unique_target_after_filters": 271,
+ "unsupported": 10,
+ "url": "https://github.com/google/gson"
+}

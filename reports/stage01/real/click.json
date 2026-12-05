@@ -1,0 +1,253 @@
+{
+ "audit": {
+  "counts": {
+   "entries": 179,
+   "excluded": 2,
+   "files_with_diagnostics": 0,
+   "gaps": 58450,
+   "in_scope_source": 91,
+   "parser_error_nodes": 0,
+   "preserved": 177,
+   "source_exact": 91,
+   "source_preserved": 91,
+   "syntax_nodes": 239669
+  },
+  "failures": [],
+  "groups": {
+   "classification": {
+    "binary": {
+     "excluded": 2
+    },
+    "configuration": {
+     "preserved": 14
+    },
+    "documentation": {
+     "preserved": 55
+    },
+    "manifest": {
+     "preserved": 11
+    },
+    "source": {
+     "preserved": 32
+    },
+    "test_source": {
+     "preserved": 59
+    },
+    "unsupported": {
+     "preserved": 6
+    }
+   },
+   "directory": {
+    ".": {
+     "preserved": 9
+    },
+    ".devcontainer": {
+     "preserved": 2
+    },
+    ".github": {
+     "preserved": 1
+    },
+    ".github/ISSUE_TEMPLATE": {
+     "preserved": 3
+    },
+    ".github/workflows": {
+     "preserved": 6
+    },
+    "docs": {
+     "preserved": 39
+    },
+    "docs/_static": {
+     "preserved": 3
+    },
+    "examples": {
+     "preserved": 1
+    },
+    "examples/aliases": {
+     "preserved": 4
+    },
+    "examples/colors": {
+     "preserved": 3
+    },
+    "examples/completion": {
+     "preserved": 3
+    },
+    "examples/complex": {
+     "preserved": 2
+    },
+    "examples/complex/complex": {
+     "preserved": 2
+    },
+    "examples/complex/complex/commands": {
+     "preserved": 3
+    },
+    "examples/imagepipe": {
+     "excluded": 2,
+     "preserved": 4
+    },
+    "examples/inout": {
+     "preserved": 3
+    },
+    "examples/naval": {
+     "preserved": 3
+    },
+    "examples/repo": {
+     "preserved": 3
+    },
+    "examples/termui": {
+     "preserved": 3
+    },
+    "examples/validation": {
+     "preserved": 3
+    },
+    "src/click": {
+     "preserved": 18
+    },
+    "tests": {
+     "preserved": 22
+    },
+    "tests/test_exceptions": {
+     "preserved": 2
+    },
+    "tests/test_types": {
+     "preserved": 9
+    },
+    "tests/test_utils": {
+     "preserved": 14
+    },
+    "tests/typing": {
+     "preserved": 12
+    }
+   },
+   "language": {
+    "python": {
+     "preserved": 91
+    },
+    "text": {
+     "excluded": 2,
+     "preserved": 86
+    }
+   }
+  },
+  "integrity": {
+   "calls_called_by_asymmetry": 0,
+   "dangling_edges": 0,
+   "foreign_key_violations": 0,
+   "sqlite": [
+    "ok"
+   ]
+  },
+  "outcomes": {
+   "ambiguous": 681,
+   "candidate": 141,
+   "dynamic": 72,
+   "external": 729,
+   "internal": 855,
+   "unresolved": 4682
+  },
+  "snapshot": "a0a37551adb9573c41776635a6df8fc6cb0be312008d620bc1704462e298cc37",
+  "valid": true,
+  "version": 1
+ },
+ "audit_seconds": 1.0613785130003635,
+ "commit": "08b803cf32ceb2ae6a772c62d5da42757a897d44",
+ "compiler": null,
+ "db_bytes": 7675904,
+ "environment": {
+  "command": [
+   "/home/loki/College/Final year project/OntoGraph/scripts/evaluate_stage01.py",
+   "/tmp/ontograph-stage01-vuEsMk/real",
+   "--typescript-compiler",
+   "/usr/lib/node_modules/eas-cli/node_modules/typescript/lib/typescript.js",
+   "--name",
+   "click"
+  ],
+  "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+  "indexer": "5743994b7fed6ae3cde2c7e2bcb43162d68ad77c",
+  "parsers": {
+   "tree-sitter": "0.27.0",
+   "tree-sitter-language-pack": "1.29.0"
+  },
+  "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+  "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+  "schema": "5",
+  "seed": 1,
+  "workers": 1
+ },
+ "excluded": 2,
+ "full_seconds": 2.157748639000147,
+ "index": {
+  "ambiguous_calls": 681,
+  "calls_precision_by_tier": {
+   "imported": 123,
+   "same_file": 345,
+   "typed_member": 180
+  },
+  "calls_raw": 5310,
+  "calls_resolved_by_tier": {
+   "imported": 123,
+   "member_guess": 125,
+   "same_file": 345,
+   "typed_member": 180,
+   "unique_global": 2
+  },
+  "cochange_edges": 0,
+  "distinct_calls_edges": 775,
+  "edges_by_type": {
+   "CALLED_BY": 775,
+   "CALLS": 775,
+   "DEFINED_BY": 1915,
+   "DEFINES": 1915,
+   "IMPORTED_BY": 165,
+   "IMPORTS": 165
+  },
+  "external_call_sites": 729,
+  "files_added": 177,
+  "files_by_language": {
+   "python": 91,
+   "text": 86
+  },
+  "files_by_tier": {
+   "file": 86,
+   "full": 91
+  },
+  "files_deleted": 0,
+  "files_modified": 0,
+  "files_parse_failed": 0,
+  "files_resolved": 177,
+  "files_skipped": 2,
+  "files_total": 177,
+  "functions": 1915,
+  "imports_raw": 685,
+  "imports_resolved": 165,
+  "inventory_entries": 179,
+  "noop": false,
+  "read_errors": 0,
+  "resolved_call_sites": 996,
+  "snapshot": "a0a37551adb9573c41776635a6df8fc6cb0be312008d620bc1704462e298cc37",
+  "sources_preserved": 91,
+  "speculative_call_sites": 141,
+  "speculative_calls_edges": 127,
+  "syntax_errors": 0,
+  "timings": {
+   "parse_and_store": 1.8066550090002238,
+   "resolve": 0.15894626099998277,
+   "scan": 0.05175235300021086,
+   "total": 2.0982418089997736
+  },
+  "trusted_call_sites": 855,
+  "trusted_calls_edges": 648,
+  "unresolved_calls": 2904,
+  "warnings": []
+ },
+ "language": "python",
+ "name": "click",
+ "peak_rss_kib": 54784,
+ "storage_bytes": {
+  "source": 1563153,
+  "syntax": 2756193
+ },
+ "target_sources": 91,
+ "unique_target_after_filters": 87,
+ "unsupported": 6,
+ "url": "https://github.com/pallets/click"
+}

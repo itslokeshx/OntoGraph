@@ -13,22 +13,31 @@ class Syntax:
     nodes: int
     gaps: int
     errors: int
+    calls: int
 
 
-def encode_tree(root: Any, length: int) -> Syntax:
+def encode_tree(root: Any, length: int, call_kinds: set[str]) -> Syntax:
     rows = []
     gaps = []
-    errors = 0
+    errors = calls = count = 0
+    chunks = []
+    compressor = zlib.compressobj(1)
     cursor = root.walk()
     parents = []
     previous_end = 0
     while True:
         node = cursor.node
         start, end = node.start_byte, node.end_byte
-        idx = len(rows)
+        idx = count
+        count += 1
+        calls += int(node.type in call_kinds)
         flags = int(node.is_named) | int(node.is_error) << 1 | int(node.is_missing) << 2 | int(node.is_extra) << 3
         errors += int(node.is_missing or node.is_error)
         rows.append((parents[-1] if parents else -1, cursor.field_name, node.type, start, end, flags))
+        if len(rows) == 4096:
+            block = json.dumps(rows, separators=(",", ":")).encode()
+            chunks.append(compressor.compress((b"[[" if idx == 4095 else b",") + block[1:-1]))
+            rows.clear()
         if cursor.goto_first_child():
             parents.append(idx)
             continue
@@ -39,10 +48,14 @@ def encode_tree(root: Any, length: int) -> Syntax:
             if not cursor.goto_parent():
                 if previous_end < length:
                     gaps.append((previous_end, length))
-                if len(rows) != root.descendant_count:
+                if count != root.descendant_count:
                     raise ValueError("parser descendant count mismatch")
-                packed = zlib.compress(json.dumps([rows, gaps], separators=(",", ":")).encode(), 1)
-                return Syntax(packed, len(rows), len(gaps), errors)
+                tail = json.dumps(rows, separators=(",", ":")).encode()[1:-1]
+                prefix = b"[[" if count < 4096 else (b"," if rows else b"")
+                chunks.append(compressor.compress(prefix + tail + b"]," +
+                              json.dumps(gaps,separators=(",",":")).encode() + b"]"))
+                chunks.append(compressor.flush())
+                return Syntax(b"".join(chunks), count, len(gaps), errors, calls)
             parents.pop()
 
 
@@ -83,3 +96,20 @@ def validate(rows: list, gaps: list, length: int) -> None:
         pos = end
     if pos != length:
         raise ValueError("truncated syntax coverage")
+
+
+def replay(rows: list, tree) -> None:
+    """Independent traversal via child arrays compares every persisted parser field."""
+    stack = [(tree.root_node, -1, None)]
+    index = 0
+    while stack:
+        node, parent, field = stack.pop()
+        flags = int(node.is_named) | int(node.is_error) << 1 | int(node.is_missing) << 2 | int(node.is_extra) << 3
+        if index >= len(rows) or list(rows[index]) != [parent,field,node.type,node.start_byte,node.end_byte,flags]:
+            raise ValueError(f"parser replay differs at ordinal {index}")
+        children = node.children
+        for i in range(len(children)-1,-1,-1):
+            stack.append((children[i],index,node.field_name_for_child(i)))
+        index += 1
+    if index != len(rows):
+        raise ValueError("stored parser node count differs from replay")

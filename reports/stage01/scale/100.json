@@ -1,0 +1,46 @@
+{
+  "files": 100,
+  "initial_snapshot": "7f39a76e808a88701f7b3e4947864314f5272145eabd435e720d1ce5b4a030e0",
+  "full_ms": 167.85371200012378,
+  "noop_ms": 34.15241999982754,
+  "edit_ms": 47.65156800021941,
+  "rename_file_ms": 58.19209899982525,
+  "delete_ms": 54.97126799991747,
+  "source_verify_ms": 0.6561189998137706,
+  "symbol_lookup_ms": 0.13203600019551232,
+  "neighbors_ms": 0.10945800022454932,
+  "export_ms": 6.099239000377565,
+  "archive_bytes": 42494,
+  "syntax_bytes": 154025,
+  "database_bytes": 950272,
+  "peak_rss_kib": 32748,
+  "input_blocks": 0,
+  "output_blocks": 9248,
+  "user_cpu_s": 0.427201,
+  "system_cpu_s": 0.03784,
+  "full_stages": {
+    "scan": 0.015258375000030355,
+    "parse_and_store": 0.09639014499998666,
+    "resolve": 0.018896996999956173,
+    "total": 0.15546774799986451
+  },
+  "environment": {
+    "indexer": "d00cc55e4e5074b060c35d8201ff1bc7580473ef",
+    "parsers": {
+      "tree-sitter": "0.27.0",
+      "tree-sitter-language-pack": "1.29.0"
+    },
+    "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+    "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+    "workers": 1,
+    "schema": "5",
+    "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+    "seed": 1,
+    "command": [
+      "/home/loki/College/Final year project/OntoGraph/scripts/profile_stage01.py",
+      "/tmp/ontograph-stage01-vuEsMk/scale-retest",
+      "--size",
+      "100"
+    ]
+  }
+}

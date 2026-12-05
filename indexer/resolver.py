@@ -529,6 +529,7 @@ def resolve_imports(
     seen_pairs: set[tuple[int, int]] = set()
     edges: list[ResolvedEdge] = []
     resolved_raw_count = 0
+    import_evidence = []
 
     for imp in raw_imports:
         src_file = id_to_file.get(imp.file_id)
@@ -538,6 +539,9 @@ def resolve_imports(
         if src_nid is None:
             continue
         targets = resolve_single_import(src_file.path, src_file.language, imp, index)
+        external = _is_external_import(src_file.path,src_file.language,imp.raw,targets,index,imp.kind)
+        outcome = "internal" if targets else ("external_by_policy" if external else "unresolved")
+        import_evidence.append((outcome,json.dumps(targets),imp.id))
         if targets:
             resolved_raw_count += 1
         for tgt_path in targets:
@@ -559,6 +563,7 @@ def resolve_imports(
                 )
             )
 
+    store._conn.executemany("UPDATE raw_imports SET outcome=?,targets=? WHERE id=?", import_evidence)
     edges.sort(key=lambda e: (e.src, e.dst))
     return edges, len(raw_imports), resolved_raw_count
 
@@ -716,6 +721,7 @@ def _resolve_typed_class_method(
     pkg_fids: list[int],
     imp_fids: list[int],
     by_file_class_name: dict[tuple[int, str, str], list[int]],
+    alternatives: set[int],
     same_file_tier: tuple[str, float],
     same_pkg_tier: tuple[str, float],
     imported_tier: tuple[str, float],
@@ -728,6 +734,7 @@ def _resolve_typed_class_method(
     if len(local) == 1:
         return (local[0], same_file_tier[0], same_file_tier[1]), False
     if len(local) > 1:
+        alternatives.update(local)
         return None, True
 
     if pkg_fids:
@@ -741,6 +748,7 @@ def _resolve_typed_class_method(
         if len(pkg_cands) == 1:
             return (pkg_cands[0], same_pkg_tier[0], same_pkg_tier[1]), False
         if len(pkg_cands) > 1:
+            alternatives.update(pkg_cands)
             return None, True
 
     if imp_fids:
@@ -753,6 +761,7 @@ def _resolve_typed_class_method(
         if len(imp_cands) == 1:
             return (imp_cands[0], imported_tier[0], imported_tier[1]), False
         if len(imp_cands) > 1:
+            alternatives.update(imp_cands)
             return None, True
 
     return None, False
@@ -880,6 +889,7 @@ def _resolve_calls_with_per_file(
     per_file_counts: dict[int, list[int]] = {fid: [0, 0, 0, 0, 0, 0] for fid in target_ids}
     caller_calls = 0
     evidence = []
+    candidate_rows = []
 
     for call in raw_calls:
         if call.caller_node_id is None:
@@ -890,6 +900,7 @@ def _resolve_calls_with_per_file(
         cname = call.callee_name
         caller_q = fn_qname.get(call.caller_node_id, "")
         resolved: tuple[int, str, float] | None = None
+        alternatives: set[int] = set()
         was_ambiguous = False
         is_external = False
         handled_lexically = False
@@ -912,11 +923,13 @@ def _resolve_calls_with_per_file(
                     target_nid = by_file_qname_line.get((call.file_id, qn_str, int(line_str)))
                 except ValueError:
                     target_nid = None
-                if target_nid is None:
-                    same_q = [nid for nid, _k in by_file_qname.get((call.file_id, qn_str), [])]
-                    if len(same_q) == 1:
-                        target_nid = same_q[0]
-                if target_nid is not None:
+                same_q = [nid for nid, _k in by_file_qname.get((call.file_id, qn_str), [])]
+                if lang in {"cpp", "java", "csharp", "kotlin", "swift"} and len(same_q) > 1:
+                    alternatives.update(same_q)
+                    was_ambiguous = True
+                elif target_nid is None and len(same_q) == 1:
+                    target_nid = same_q[0]
+                if target_nid is not None and not was_ambiguous:
                     resolved = (target_nid, "same_file", 1.0)
         elif call.lexical_kind == "import" and call.lexical_target:
             tfids, is_ext = _resolve_lex_import(src_file, call.lexical_target, call.line)
@@ -947,6 +960,7 @@ def _resolve_calls_with_per_file(
                             resolved = _select_imported_target(cands, tfid_set, fn_fid, call.file_id, pkg_fid_set)
                             break
                         if len(cands) > 1:
+                            alternatives.update(cands)
                             was_ambiguous = True
                             break
                         if sym and sym not in ("*", "default") and call.call_kind == "new":
@@ -971,6 +985,7 @@ def _resolve_calls_with_per_file(
                             pkg_fids=pkg_fids,
                             imp_fids=tfids,
                             by_file_class_name=by_file_class_name,
+                            alternatives=alternatives,
                             same_file_tier=("typed_member", 0.9),
                             same_pkg_tier=("typed_member", 0.9),
                             imported_tier=("typed_member", 0.9),
@@ -985,6 +1000,7 @@ def _resolve_calls_with_per_file(
                                 pkg_fids=pkg_fids,
                                 imp_fids=tfids,
                                 by_file_class_name=by_file_class_name,
+                                alternatives=alternatives,
                                 same_file_tier=("same_file", 1.0),
                                 same_pkg_tier=("same_package", 0.9),
                                 imported_tier=("imported", 0.8),
@@ -1001,6 +1017,7 @@ def _resolve_calls_with_per_file(
                                     mod_cands, tfid_set, fn_fid, call.file_id, pkg_fid_set
                                 )
                             elif len(mod_cands) > 1:
+                                alternatives.update(mod_cands)
                                 was_ambiguous = True
 
         if not handled_lexically:
@@ -1023,6 +1040,7 @@ def _resolve_calls_with_per_file(
                     if len(local_ids) == 1:
                         resolved = (local_ids[0], "same_file", 1.0)
                     elif len(local_ids) > 1:
+                        alternatives.update(local_ids)
                         was_ambiguous = True
                     elif not is_super and cls_name and pkg_fids:
                         pkg_ids = [
@@ -1034,6 +1052,7 @@ def _resolve_calls_with_per_file(
                         if len(pkg_ids) == 1:
                             resolved = (pkg_ids[0], "same_package", 0.9)
                         elif len(pkg_ids) > 1:
+                            alternatives.update(pkg_ids)
                             was_ambiguous = True
 
                 elif call.receiver_type is not None:
@@ -1045,6 +1064,7 @@ def _resolve_calls_with_per_file(
                         pkg_fids=pkg_fids,
                         imp_fids=imp_fids,
                         by_file_class_name=by_file_class_name,
+                        alternatives=alternatives,
                         same_file_tier=("typed_member", 0.9),
                         same_pkg_tier=("typed_member", 0.9),
                         imported_tier=("typed_member", 0.9),
@@ -1062,6 +1082,7 @@ def _resolve_calls_with_per_file(
                             pkg_fids=pkg_fids,
                             imp_fids=imp_fids,
                             by_file_class_name=by_file_class_name,
+                            alternatives=alternatives,
                             same_file_tier=("same_file", 1.0),
                             same_pkg_tier=("same_package", 0.9),
                             imported_tier=("imported", 0.8),
@@ -1076,6 +1097,7 @@ def _resolve_calls_with_per_file(
                             if len(mod_cands) == 1:
                                 resolved = (mod_cands[0], "imported", 0.8)
                             elif len(mod_cands) > 1:
+                                alternatives.update(mod_cands)
                                 was_ambiguous = True
                     elif matched_imp_fids:
                         mod_cands = [
@@ -1087,6 +1109,7 @@ def _resolve_calls_with_per_file(
                         if len(mod_cands) == 1:
                             resolved = (mod_cands[0], "imported", 0.8)
                         elif len(mod_cands) > 1:
+                            alternatives.update(mod_cands)
                             was_ambiguous = True
                     elif qual in unresolved_imp_quals.get(call.file_id, ()):
                         is_external = True
@@ -1111,6 +1134,7 @@ def _resolve_calls_with_per_file(
                             else:
                                 resolved = (ns_cands[0], "typed_member", 0.9)
                         elif len(ns_cands) > 1:
+                            alternatives.update(ns_cands)
                             was_ambiguous = True
                     else:
                         guess_cands = [
@@ -1119,6 +1143,7 @@ def _resolve_calls_with_per_file(
                             if k not in ("nested", "operator")
                         ]
                         if len(guess_cands) > 1:
+                            alternatives.update(guess_cands)
                             was_ambiguous = True
                         elif len(guess_cands) == 1 and guess_cands[0] != call.caller_node_id:
                             resolved = (guess_cands[0], "member_guess", 0.2)
@@ -1138,6 +1163,7 @@ def _resolve_calls_with_per_file(
                 if len(local_allowed) == 1:
                     resolved = (local_allowed[0][0], "same_file", 1.0)
                 elif len(local_allowed) > 1:
+                    alternatives.update(nid for nid, _, _ in local_allowed)
                     was_ambiguous = True
 
                 if resolved is None and not was_ambiguous and pkg_fids:
@@ -1150,6 +1176,7 @@ def _resolve_calls_with_per_file(
                             if k != "nested"
                         ]
                         if len(raw_pkg_cands) > 1:
+                            alternatives.update(raw_pkg_cands)
                             was_ambiguous = True
                     else:
                         pkg_cands = [
@@ -1162,6 +1189,7 @@ def _resolve_calls_with_per_file(
                         if len(pkg_cands) == 1:
                             resolved = (pkg_cands[0], "same_package", 0.9)
                         elif len(pkg_cands) > 1:
+                            alternatives.update(pkg_cands)
                             was_ambiguous = True
 
                 if resolved is None and not was_ambiguous:
@@ -1175,6 +1203,7 @@ def _resolve_calls_with_per_file(
                     if len(imp_cands) == 1:
                         resolved = (imp_cands[0], "imported", 0.8)
                     elif len(imp_cands) > 1:
+                        alternatives.update(imp_cands)
                         was_ambiguous = True
 
                 if resolved is None and not was_ambiguous and call.call_kind == "call":
@@ -1187,6 +1216,7 @@ def _resolve_calls_with_per_file(
                         if len(glob_cands) == 1 and glob_cands[0] != call.caller_node_id:
                             resolved = (glob_cands[0], "unique_global", 0.4)
                         elif len(glob_cands) > 1:
+                            alternatives.update(glob_cands)
                             was_ambiguous = True
 
         if resolved:
@@ -1197,6 +1227,9 @@ def _resolve_calls_with_per_file(
             outcome = ("external" if is_external else "ambiguous" if was_ambiguous else
                        "dynamic" if call.lexical_kind == "local_shadow" else "unresolved")
             rule = call.lexical_kind or outcome
+        if outcome == "candidate":
+            alternatives.add(target)
+        candidate_rows.extend((call.id,nid) for nid in sorted(alternatives))
         evidence.append((outcome, rule, target, call.id))
         counts = per_file_counts[call.file_id]
         if resolved is not None:
@@ -1228,7 +1261,7 @@ def _resolve_calls_with_per_file(
         else:
             counts[5] += 1
 
-    store.record_call_outcomes(evidence)
+    store.record_call_outcomes(evidence,candidate_rows)
     edges = sorted(best_edges.values(), key=lambda e: (e.src, e.dst))
     by_tier: dict[str, int] = defaultdict(int)
     for e in edges:

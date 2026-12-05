@@ -1,0 +1,202 @@
+{
+ "audit": {
+  "counts": {
+   "entries": 66,
+   "excluded": 1,
+   "files_with_diagnostics": 0,
+   "gaps": 34661,
+   "in_scope_source": 36,
+   "parser_error_nodes": 0,
+   "preserved": 65,
+   "source_exact": 36,
+   "source_preserved": 36,
+   "syntax_nodes": 135467
+  },
+  "failures": [],
+  "groups": {
+   "classification": {
+    "binary": {
+     "excluded": 1
+    },
+    "build": {
+     "preserved": 1
+    },
+    "configuration": {
+     "preserved": 7
+    },
+    "documentation": {
+     "preserved": 18
+    },
+    "manifest": {
+     "preserved": 1
+    },
+    "source": {
+     "preserved": 19
+    },
+    "test_source": {
+     "preserved": 17
+    },
+    "unsupported": {
+     "preserved": 2
+    }
+   },
+   "directory": {
+    ".": {
+     "preserved": 37
+    },
+    ".github": {
+     "preserved": 2
+    },
+    ".github/workflows": {
+     "preserved": 2
+    },
+    "assets": {
+     "excluded": 1
+    },
+    "doc": {
+     "preserved": 11
+    },
+    "site/content": {
+     "preserved": 3
+    },
+    "site/content/completions": {
+     "preserved": 5
+    },
+    "site/content/docgen": {
+     "preserved": 5
+    }
+   },
+   "language": {
+    "go": {
+     "preserved": 36
+    },
+    "text": {
+     "excluded": 1,
+     "preserved": 29
+    }
+   }
+  },
+  "integrity": {
+   "calls_called_by_asymmetry": 0,
+   "dangling_edges": 0,
+   "foreign_key_violations": 0,
+   "sqlite": [
+    "ok"
+   ]
+  },
+  "outcomes": {
+   "ambiguous": 2,
+   "candidate": 298,
+   "dynamic": 42,
+   "external": 1461,
+   "internal": 2000,
+   "unresolved": 627
+  },
+  "snapshot": "3ca44a65b43bfb9960ada5b71f2cfd384999757429fafb1ae99d68553158f9fa",
+  "valid": true,
+  "version": 1
+ },
+ "audit_seconds": 0.5838017219998619,
+ "commit": "adbc8813901bba65827259daa8e22ff94ec1f30e",
+ "compiler": null,
+ "db_bytes": 4268032,
+ "environment": {
+  "command": [
+   "/home/loki/College/Final year project/OntoGraph/scripts/evaluate_stage01.py",
+   "/tmp/ontograph-stage01-vuEsMk/real",
+   "--typescript-compiler",
+   "/usr/lib/node_modules/eas-cli/node_modules/typescript/lib/typescript.js",
+   "--name",
+   "cobra"
+  ],
+  "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+  "indexer": "5743994b7fed6ae3cde2c7e2bcb43162d68ad77c",
+  "parsers": {
+   "tree-sitter": "0.27.0",
+   "tree-sitter-language-pack": "1.29.0"
+  },
+  "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+  "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+  "schema": "5",
+  "seed": 1,
+  "workers": 1
+ },
+ "excluded": 1,
+ "full_seconds": 1.0978025790000174,
+ "index": {
+  "ambiguous_calls": 2,
+  "calls_precision_by_tier": {
+   "imported": 7,
+   "same_file": 523,
+   "same_package": 362,
+   "typed_member": 522
+  },
+  "calls_raw": 4125,
+  "calls_resolved_by_tier": {
+   "imported": 7,
+   "member_guess": 190,
+   "same_file": 523,
+   "same_package": 362,
+   "typed_member": 522
+  },
+  "cochange_edges": 0,
+  "distinct_calls_edges": 1604,
+  "edges_by_type": {
+   "CALLED_BY": 1604,
+   "CALLS": 1604,
+   "DEFINED_BY": 595,
+   "DEFINES": 595,
+   "IMPORTED_BY": 159,
+   "IMPORTS": 159
+  },
+  "external_call_sites": 1461,
+  "files_added": 65,
+  "files_by_language": {
+   "go": 36,
+   "text": 29
+  },
+  "files_by_tier": {
+   "file": 29,
+   "full": 36
+  },
+  "files_deleted": 0,
+  "files_modified": 0,
+  "files_parse_failed": 0,
+  "files_resolved": 65,
+  "files_skipped": 1,
+  "files_total": 65,
+  "functions": 595,
+  "imports_raw": 190,
+  "imports_resolved": 159,
+  "inventory_entries": 66,
+  "noop": false,
+  "read_errors": 0,
+  "resolved_call_sites": 2298,
+  "snapshot": "3ca44a65b43bfb9960ada5b71f2cfd384999757429fafb1ae99d68553158f9fa",
+  "sources_preserved": 36,
+  "speculative_call_sites": 298,
+  "speculative_calls_edges": 190,
+  "syntax_errors": 0,
+  "timings": {
+   "parse_and_store": 0.8867777720001868,
+   "resolve": 0.11946054600002753,
+   "scan": 0.016812402000141446,
+   "total": 1.0648068099999364
+  },
+  "trusted_call_sites": 2000,
+  "trusted_calls_edges": 1414,
+  "unresolved_calls": 364,
+  "warnings": []
+ },
+ "language": "go",
+ "name": "cobra",
+ "peak_rss_kib": 57320,
+ "storage_bytes": {
+  "source": 631792,
+  "syntax": 1568488
+ },
+ "target_sources": 36,
+ "unique_target_after_filters": 36,
+ "unsupported": 2,
+ "url": "https://github.com/spf13/cobra"
+}

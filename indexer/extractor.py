@@ -15,6 +15,7 @@ from indexer.models import (
 from indexer.parsing import parse_bytes
 
 from indexer.syntax import encode_tree
+from indexer.structure import EXTRA_CALLS
 
 logger = logging.getLogger(__name__)
 
@@ -371,6 +372,7 @@ def _extract_binding_function(
         kind=kind,
         start_line=node.start_point[0] + 1,
         end_line=value.end_point[0] + 1,
+        start_byte=value.start_byte, end_byte=value.end_byte,
         signature=sig,
         body_text=body_text,
         body_truncated=truncated,
@@ -2234,6 +2236,9 @@ def _collect_scope_hoisted(
                         stack.append(ch[idx])
                 continue
             if ctype in fn_types:
+                if lang in JS_LANGUAGES and ctype == "method_definition":
+                    # An object property is never a lexical binding in its enclosing scope.
+                    continue
                 if lang in ("cpp", "c") and not _is_valid_cpp_function_definition(cur):
                     ch = cur.named_children
                     for idx in range(len(ch) - 1, -1, -1):
@@ -2704,6 +2709,7 @@ def _walk_tree(
                         kind=kind,
                         start_line=node.start_point[0] + 1,
                         end_line=node.end_point[0] + 1,
+                        start_byte=node.start_byte, end_byte=node.end_byte,
                         signature=sig,
                         body_text=body_text,
                         body_truncated=truncated,
@@ -2853,7 +2859,7 @@ def _walk_tree(
                     mod_name = _container_name(node, data)
                     if mod_name:
                         imports.append(
-                            ImportRecord(raw=mod_name, kind="relative", line=node.start_point[0] + 1)
+                            ImportRecord(mod_name, "relative", node.start_point[0] + 1, node.start_byte, node.end_byte)
                         )
                         state.lex_env[mod_name] = LexEntry(
                             kind="import",
@@ -2900,7 +2906,9 @@ def _walk_tree(
             continue
 
         if ntype in imp_types:
-            imports.extend(import_fn(node, data))
+            for imp in import_fn(node, data):
+                imp.start_byte, imp.end_byte = node.start_byte, node.end_byte
+                imports.append(imp)
             state.lex_env.update(_extract_import_bindings(node, data, config))
             if ntype == "export_statement":
                 _push_child_nodes(stack, list(node.named_children), state)
@@ -2910,10 +2918,12 @@ def _walk_tree(
             if config.import_strategy == "js_import":
                 req_imp = _js_call_import(node, data)
                 if req_imp is not None:
+                    req_imp.start_byte, req_imp.end_byte = node.start_byte, node.end_byte
                     imports.append(req_imp)
             elif config.name == "ruby":
                 rb_imp = _ruby_require_import(node, data)
                 if rb_imp is not None:
+                    rb_imp.start_byte, rb_imp.end_byte = node.start_byte, node.end_byte
                     imports.append(rb_imp)
             call_rec = _extract_call(node, data, config, state.caller_index)
             if call_rec is not None:
@@ -3031,7 +3041,7 @@ def extract_file(
             token_estimate=token_estimate,
         )
 
-    syntax = encode_tree(tree.root_node, len(data)) if canonical else None
+    syntax = encode_tree(tree.root_node, len(data), set(cfg.call_types) | EXTRA_CALLS) if canonical else None
     if cfg.tier == "file":
         return FileExtraction(path=rel_path, language=cfg.name, tier=cfg.tier, syntax=syntax,
                               line_count=line_count, token_estimate=token_estimate,

@@ -49,3 +49,30 @@ def test_grouped_go_parameters_are_distinct_symbols(tmp_path):
         entry, = store.archive.manifest(store.get_meta("snapshot"))
         symbols = [s for s in file_view(store,entry)["facts"] if s["kind"]=="parameter"]
         assert [(s["name"],s["start"]) for s in symbols] == [("x",25),("y",28)]
+
+
+def test_object_method_does_not_shadow_lexical_function(tmp_path):
+    root = tmp_path/"repo"
+    root.mkdir()
+    (root/"app.ts").write_text("function safeParse(x: number){return x}\n"
+                               "const ops = {safeParse() { return safeParse(1) }};\n")
+    db = tmp_path/"db"
+    index_repo(root,db,mine_cochange=False)
+    with GraphStore.open(db) as store:
+        entry,=store.archive.manifest(store.get_meta("snapshot"))
+        call,=[f for f in file_view(store,entry)["facts"] if f["kind"]=="call"]
+        assert call["evidence"]["target_line"] == 1
+
+
+def test_ambiguous_cpp_overloads_preserve_candidate_locations(tmp_path):
+    root=tmp_path/"repo"
+    root.mkdir()
+    (root/"x.cpp").write_text("int draw(int x){return x;}\nint draw(double x){return 2;}\n"
+                             "template<class T> int render(T x){return draw(x);}")
+    db=tmp_path/"db"
+    index_repo(root,db,mine_cochange=False)
+    with GraphStore.open(db) as store:
+        entry,=store.archive.manifest(store.get_meta("snapshot"))
+        call,=[f for f in file_view(store,entry)["facts"] if f["kind"]=="call"]
+        assert call["evidence"]["outcome"]=="ambiguous"
+        assert [row[2] for row in call["evidence"]["candidates"]]==[1,2]

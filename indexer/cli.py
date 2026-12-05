@@ -13,6 +13,7 @@ from typing import Any, Sequence
 from dataclasses import asdict
 import sqlite3
 from indexer.audit import audit, file_view
+from indexer.export import records, projection
 from indexer.inventory import discover
 from indexer.graph_store import GraphStore
 from indexer.handcheck import archived_lines, run_handcheck
@@ -61,7 +62,7 @@ def _cmd_index(args: argparse.Namespace) -> int:
         print(json.dumps(stats.as_dict(), indent=2, sort_keys=True))
     else:
         print(stats.format())
-    return 6 if stats.read_errors or stats.files_parse_failed or stats.syntax_errors else 0
+    return 6 if stats.read_errors or stats.files_parse_failed or stats.syntax_errors or stats.analysis_limitations else 0
 
 
 def _compute_repo_stats(repo: Path, store: GraphStore) -> dict[str, Any]:
@@ -317,7 +318,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
     cache = grammar_cache_info()
 
     if args.prefetch:
-        to_fetch = [cfg.grammar for cfg in LANGUAGE_CONFIGS.values() if cfg.tier != "file" and cfg.grammar]
+        to_fetch = [cfg.grammar for cfg in LANGUAGE_CONFIGS.values() if cfg.grammar]
         prefetch_grammars(to_fetch)
         cache = grammar_cache_info()
 
@@ -331,9 +332,6 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
     full_failed = False
     for name in sorted(LANGUAGE_CONFIGS):
         cfg = LANGUAGE_CONFIGS[name]
-        if cfg.tier == "file":
-            print(f"  {name:12s} tier={cfg.tier:4s} status=ok (file-level only)")
-            continue
         try:
             get_parser(cfg.grammar)
         except GrammarUnavailable as exc:
@@ -379,15 +377,18 @@ def _cmd_archive(args: argparse.Namespace) -> int:
             sys.stdout.buffer.write(store.archive.source(args.snapshot or current, args.path))
             return 0
         if args.command in {"audit", "verify-source", "verify-graph"}:
-            result = audit(store, root, disk=args.command != "verify-graph", syntax=args.command != "verify-source")
+            result = audit(store, root, disk=args.command != "verify-graph", syntax=args.command != "verify-source", reparse=getattr(args,"reparse",False))
             print(json.dumps(result, sort_keys=True))
             if not result["valid"]:
                 return 5
             return 6 if result["counts"].get("read_error") or result["counts"].get("unparsed_source_files") else 0
         entries = store.archive.manifest(current)
         if args.command == "export":
-            result = store.canonical_dump()
-            print(json.dumps(dict(version=1,snapshot=current,projection=result), sort_keys=True))
+            if args.canonical:
+                for record in records(store,embed=True):
+                    print(json.dumps(record,sort_keys=True))
+            else:
+                print(json.dumps(projection(store),sort_keys=True))
         else:
             entry = next((e for e in entries if e.path == args.path), None)
             if entry is None:
@@ -461,8 +462,12 @@ def build_parser() -> argparse.ArgumentParser:
         cmd.add_argument("--db", type=Path)
         if name in {"inspect", "source"}:
             cmd.add_argument("path")
+        if name in {"audit","verify-graph"}:
+            cmd.add_argument("--reparse",action="store_true")
         if name == "source":
             cmd.add_argument("--snapshot")
+        if name == "export":
+            cmd.add_argument("--canonical",action="store_true",help="Stream lossless snapshot records as JSON Lines")
         if name == "inspect":
             cmd.add_argument("--syntax", action="store_true")
             cmd.add_argument("--identifiers", action="store_true")
@@ -479,7 +484,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return int(args.handler(args))
     except OntoGraphError as exc:
         print(f"error: {exc}", file=sys.stderr)
-        return 1
+        return 7 if getattr(exc, "stage", None) == "provider" else 1
     except (sqlite3.Error, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

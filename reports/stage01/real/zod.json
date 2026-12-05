@@ -1,0 +1,456 @@
+{
+ "audit": {
+  "counts": {
+   "entries": 746,
+   "excluded": 57,
+   "files_with_diagnostics": 5,
+   "gaps": 271442,
+   "in_scope_source": 529,
+   "parser_error_nodes": 25,
+   "preserved": 689,
+   "source_exact": 529,
+   "source_preserved": 529,
+   "syntax_nodes": 1215554
+  },
+  "failures": [],
+  "groups": {
+   "classification": {
+    "binary": {
+     "excluded": 48
+    },
+    "configuration": {
+     "preserved": 53
+    },
+    "documentation": {
+     "preserved": 31
+    },
+    "generated": {
+     "excluded": 4
+    },
+    "manifest": {
+     "excluded": 1,
+     "preserved": 9
+    },
+    "source": {
+     "preserved": 324
+    },
+    "symlink": {
+     "excluded": 4
+    },
+    "test_source": {
+     "preserved": 205
+    },
+    "unsupported": {
+     "preserved": 67
+    }
+   },
+   "directory": {
+    ".": {
+     "excluded": 4,
+     "preserved": 22
+    },
+    ".claude/skills/security-advisory": {
+     "preserved": 1
+    },
+    ".claude/skills/triage": {
+     "preserved": 1
+    },
+    ".claude/skills/triage/scripts": {
+     "preserved": 1
+    },
+    ".codex": {
+     "excluded": 1
+    },
+    ".configs": {
+     "preserved": 2
+    },
+    ".devcontainer": {
+     "preserved": 1
+    },
+    ".github/scripts": {
+     "preserved": 1
+    },
+    ".github/workflows": {
+     "preserved": 8
+    },
+    ".husky": {
+     "preserved": 3
+    },
+    ".vscode": {
+     "excluded": 2
+    },
+    "logo": {
+     "excluded": 12,
+     "preserved": 4
+    },
+    "packages/bench": {
+     "preserved": 61
+    },
+    "packages/bench/memory": {
+     "preserved": 16
+    },
+    "packages/bench/typia-case": {
+     "preserved": 2
+    },
+    "packages/bench/typia-case/build": {
+     "excluded": 1
+    },
+    "packages/bench/typia-case/src": {
+     "preserved": 1
+    },
+    "packages/docs": {
+     "preserved": 12
+    },
+    "packages/docs-v3": {
+     "preserved": 14
+    },
+    "packages/docs-v3/blog": {
+     "preserved": 2
+    },
+    "packages/docs-v3/static": {
+     "excluded": 11,
+     "preserved": 5
+    },
+    "packages/docs/.vscode": {
+     "excluded": 1
+    },
+    "packages/docs/app": {
+     "excluded": 3,
+     "preserved": 6
+    },
+    "packages/docs/app/(doc)": {
+     "preserved": 2
+    },
+    "packages/docs/app/(doc)/[[...slug]]": {
+     "preserved": 1
+    },
+    "packages/docs/app/api/search": {
+     "preserved": 1
+    },
+    "packages/docs/app/blog": {
+     "preserved": 2
+    },
+    "packages/docs/app/blog/[slug]": {
+     "preserved": 1
+    },
+    "packages/docs/app/blog/rss.xml": {
+     "preserved": 1
+    },
+    "packages/docs/app/llms-full.txt": {
+     "preserved": 1
+    },
+    "packages/docs/app/llms.txt": {
+     "preserved": 1
+    },
+    "packages/docs/app/og.png": {
+     "preserved": 1
+    },
+    "packages/docs/components": {
+     "preserved": 23
+    },
+    "packages/docs/content": {
+     "preserved": 13
+    },
+    "packages/docs/content/blog": {
+     "preserved": 6
+    },
+    "packages/docs/content/packages": {
+     "preserved": 3
+    },
+    "packages/docs/content/v4": {
+     "preserved": 3
+    },
+    "packages/docs/loaders": {
+     "preserved": 3
+    },
+    "packages/docs/pages/api": {
+     "preserved": 1
+    },
+    "packages/docs/public": {
+     "excluded": 1,
+     "preserved": 1
+    },
+    "packages/docs/public/.well-known": {
+     "preserved": 1
+    },
+    "packages/docs/public/blog": {
+     "excluded": 2,
+     "preserved": 20
+    },
+    "packages/docs/public/codecs": {
+     "excluded": 3,
+     "preserved": 2
+    },
+    "packages/docs/public/logo": {
+     "excluded": 15,
+     "preserved": 5
+    },
+    "packages/docs/public/sponsors": {
+     "excluded": 1
+    },
+    "packages/docs/snippets": {
+     "preserved": 1
+    },
+    "packages/integration": {
+     "preserved": 2
+    },
+    "packages/integration/fixtures/ai-sdk": {
+     "preserved": 2
+    },
+    "packages/integration/fixtures/drizzle-zod": {
+     "preserved": 2
+    },
+    "packages/integration/fixtures/internal-types": {
+     "preserved": 7
+    },
+    "packages/mini": {
+     "preserved": 8
+    },
+    "packages/mini/src": {
+     "preserved": 1
+    },
+    "packages/mini/src/tests": {
+     "preserved": 1
+    },
+    "packages/resolution": {
+     "preserved": 8
+    },
+    "packages/resolution/src": {
+     "preserved": 3
+    },
+    "packages/treeshake": {
+     "preserved": 29
+    },
+    "packages/tsc": {
+     "preserved": 8
+    },
+    "packages/tsc/bench": {
+     "preserved": 6
+    },
+    "packages/zod": {
+     "preserved": 9
+    },
+    "packages/zod/src": {
+     "preserved": 2
+    },
+    "packages/zod/src/locales": {
+     "preserved": 1
+    },
+    "packages/zod/src/mini": {
+     "preserved": 1
+    },
+    "packages/zod/src/v3": {
+     "preserved": 6
+    },
+    "packages/zod/src/v3/benchmarks": {
+     "preserved": 9
+    },
+    "packages/zod/src/v3/helpers": {
+     "preserved": 6
+    },
+    "packages/zod/src/v3/locales": {
+     "preserved": 1
+    },
+    "packages/zod/src/v3/tests": {
+     "preserved": 61
+    },
+    "packages/zod/src/v4": {
+     "preserved": 1
+    },
+    "packages/zod/src/v4-mini": {
+     "preserved": 1
+    },
+    "packages/zod/src/v4/classic": {
+     "preserved": 12
+    },
+    "packages/zod/src/v4/classic/tests": {
+     "preserved": 91
+    },
+    "packages/zod/src/v4/core": {
+     "preserved": 21
+    },
+    "packages/zod/src/v4/core/tests": {
+     "preserved": 15
+    },
+    "packages/zod/src/v4/core/tests/locales": {
+     "preserved": 15
+    },
+    "packages/zod/src/v4/locales": {
+     "preserved": 64
+    },
+    "packages/zod/src/v4/mini": {
+     "preserved": 9
+    },
+    "packages/zod/src/v4/mini/tests": {
+     "preserved": 17
+    },
+    "rfcs": {
+     "preserved": 1
+    },
+    "scripts": {
+     "preserved": 11
+    },
+    "wiki": {
+     "preserved": 2
+    }
+   },
+   "language": {
+    "css": {
+     "preserved": 2
+    },
+    "html": {
+     "preserved": 2
+    },
+    "javascript": {
+     "excluded": 1,
+     "preserved": 8
+    },
+    "text": {
+     "excluded": 56,
+     "preserved": 160
+    },
+    "tsx": {
+     "preserved": 34
+    },
+    "typescript": {
+     "preserved": 483
+    }
+   }
+  },
+  "integrity": {
+   "calls_called_by_asymmetry": 0,
+   "dangling_edges": 0,
+   "foreign_key_violations": 0,
+   "sqlite": [
+    "ok"
+   ]
+  },
+  "outcomes": {
+   "ambiguous": 1174,
+   "candidate": 271,
+   "dynamic": 411,
+   "external": 875,
+   "internal": 2704,
+   "unresolved": 50432
+  },
+  "snapshot": "09b37a3a68d311beadc4b6d5581ffd159ad09b0214f3dfaab38be4026d0d3ca7",
+  "valid": true,
+  "version": 1
+ },
+ "audit_seconds": 3.6723175390002325,
+ "commit": "9758cb66f47e82328f80ca59974dad0707f9ed48",
+ "compiler": {
+  "files": 525,
+  "sites": 55852,
+  "skipped_encoding": [],
+  "version": "5.9.3"
+ },
+ "db_bytes": 51863552,
+ "environment": {
+  "command": [
+   "/home/loki/College/Final year project/OntoGraph/scripts/evaluate_stage01.py",
+   "/tmp/ontograph-stage01-vuEsMk/real",
+   "--typescript-compiler",
+   "/usr/lib/node_modules/eas-cli/node_modules/typescript/lib/typescript.js",
+   "--name",
+   "zod"
+  ],
+  "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+  "indexer": "f665033fd6aab78606b0dde5cee417d8e8f315ce",
+  "parsers": {
+   "tree-sitter": "0.27.0",
+   "tree-sitter-language-pack": "1.29.0"
+  },
+  "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+  "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+  "schema": "5",
+  "seed": 1,
+  "workers": 1
+ },
+ "excluded": 57,
+ "full_seconds": 18.65338117600004,
+ "index": {
+  "ambiguous_calls": 1174,
+  "calls_precision_by_tier": {
+   "imported": 667,
+   "same_file": 988,
+   "typed_member": 91
+  },
+  "calls_raw": 8200,
+  "calls_resolved_by_tier": {
+   "imported": 667,
+   "member_guess": 111,
+   "same_file": 988,
+   "typed_member": 91
+  },
+  "cochange_edges": 0,
+  "distinct_calls_edges": 1857,
+  "edges_by_type": {
+   "CALLED_BY": 1857,
+   "CALLS": 1857,
+   "DEFINED_BY": 2667,
+   "DEFINES": 2667,
+   "IMPORTED_BY": 643,
+   "IMPORTS": 643
+  },
+  "external_call_sites": 875,
+  "files_added": 689,
+  "files_by_language": {
+   "css": 2,
+   "html": 2,
+   "javascript": 8,
+   "text": 160,
+   "tsx": 34,
+   "typescript": 483
+  },
+  "files_by_tier": {
+   "file": 164,
+   "full": 525
+  },
+  "files_deleted": 0,
+  "files_modified": 0,
+  "files_parse_failed": 5,
+  "files_resolved": 689,
+  "files_skipped": 57,
+  "files_total": 689,
+  "functions": 2667,
+  "imports_raw": 1472,
+  "imports_resolved": 643,
+  "inventory_entries": 746,
+  "noop": false,
+  "read_errors": 0,
+  "resolved_call_sites": 2975,
+  "snapshot": "09b37a3a68d311beadc4b6d5581ffd159ad09b0214f3dfaab38be4026d0d3ca7",
+  "sources_preserved": 529,
+  "speculative_call_sites": 271,
+  "speculative_calls_edges": 111,
+  "syntax_errors": 25,
+  "timings": {
+   "parse_and_store": 9.019501303000197,
+   "resolve": 0.6047428950000722,
+   "scan": 0.20113214299999527,
+   "total": 18.46154312500039
+  },
+  "trusted_call_sites": 2704,
+  "trusted_calls_edges": 1746,
+  "unresolved_calls": 3176,
+  "warnings": [
+   "packages/docs/app/global.css: syntax error",
+   "packages/zod/src/v4/classic/schemas.ts: syntax error",
+   "packages/zod/src/v4/core/checks.ts: syntax error",
+   "packages/zod/src/v4/core/schemas.ts: syntax error",
+   "packages/zod/src/v4/mini/schemas.ts: syntax error"
+  ]
+ },
+ "language": "typescript",
+ "name": "zod",
+ "peak_rss_kib": 90656,
+ "storage_bytes": {
+  "source": 5920645,
+  "syntax": 13805550
+ },
+ "target_sources": 483,
+ "unique_target_after_filters": 482,
+ "unsupported": 67,
+ "url": "https://github.com/colinhacks/zod"
+}

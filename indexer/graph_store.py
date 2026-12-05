@@ -27,7 +27,7 @@ from indexer.models import (
 
 logger = logging.getLogger(__name__)
 
-SCHEMA_VERSION = "5"
+SCHEMA_VERSION = "6"
 DEFAULT_DB_NAME = ".cache.db"
 
 REVERSE_EDGE_TYPE: dict[str, str] = {
@@ -80,6 +80,7 @@ CREATE TABLE IF NOT EXISTS nodes (
   kind TEXT NOT NULL,
   start_line INTEGER NOT NULL,
   end_line INTEGER NOT NULL,
+  start_byte INTEGER, end_byte INTEGER,
   signature TEXT NOT NULL,
   body_text TEXT NOT NULL,
   body_truncated INTEGER NOT NULL DEFAULT 0,
@@ -107,7 +108,8 @@ CREATE TABLE IF NOT EXISTS raw_imports (
   file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
   raw TEXT NOT NULL,
   kind TEXT NOT NULL,
-  line INTEGER NOT NULL
+  line INTEGER NOT NULL, start_byte INTEGER, end_byte INTEGER,
+  outcome TEXT NOT NULL DEFAULT 'unresolved', targets TEXT NOT NULL DEFAULT '[]'
 );
 CREATE INDEX IF NOT EXISTS idx_raw_imports_file ON raw_imports(file_id);
 
@@ -129,6 +131,11 @@ CREATE TABLE IF NOT EXISTS raw_calls (
   start_byte INTEGER, end_byte INTEGER,
   outcome TEXT NOT NULL DEFAULT 'unresolved', rule TEXT,
   target INTEGER REFERENCES nodes(id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS call_candidates(
+  site INTEGER REFERENCES raw_calls(id) ON DELETE CASCADE,
+  target INTEGER REFERENCES nodes(id) ON DELETE CASCADE,
+  PRIMARY KEY(site,target)
 );
 CREATE INDEX IF NOT EXISTS idx_call_evidence ON raw_calls(caller_node_id,target,rule);
 CREATE INDEX IF NOT EXISTS idx_raw_calls_file ON raw_calls(file_id);
@@ -200,7 +207,7 @@ class GraphStore:
         self.archive = Archive(conn)
 
     @classmethod
-    def open(cls, db_path: str | Path, *, rebuild: bool = False) -> GraphStore:
+    def open(cls, db_path: str | Path, *, rebuild: bool = False, repository: Path | None = None) -> GraphStore:
         path = Path(db_path)
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -217,16 +224,27 @@ class GraphStore:
             existing = store.get_meta("schema_version") if "meta" in tables else None
             if existing == SCHEMA_VERSION:
                 return store
-            if existing is not None and not (rebuild and existing in {"2", "3", "4"}):
+            if existing is not None and not (rebuild and existing in {"2", "3", "4", "5"}):
                 raise SchemaVersionError(f"database {path} has schema_version={existing}, expected {SCHEMA_VERSION}")
             # Keep the rebuild transaction open until index_repo publishes the replacement.
             conn.execute("BEGIN IMMEDIATE")
+            # Another initializer may have completed while we were acquiring the write lock.
+            if conn.execute("SELECT 1 FROM sqlite_master WHERE name='meta'").fetchone():
+                existing = store.get_meta("schema_version")
+                if existing == SCHEMA_VERSION:
+                    conn.execute("COMMIT")
+                    return store
             if existing is not None:
+                if existing not in {"2","3","4","5"} or not rebuild:
+                    raise SchemaVersionError(f"unsupported schema_version={existing}")
+                previous = store.get_meta("repo_root")
+                if repository and previous and str(repository) != previous:
+                    raise OntoGraphError("database belongs to a different repository")
                 with tempfile.NamedTemporaryFile(prefix=path.name + ".backup-", dir=path.parent,
                                                  suffix=".sqlite", delete=False) as backup:
                     with sqlite3.connect(path) as reader, sqlite3.connect(backup.name) as dest:
                         reader.backup(dest)
-                for table in ("compiler_sites", "call_evidence", "syntax_trees", "inventory", "snapshots", "source_objects",
+                for table in ("compiler_sites", "call_candidates", "call_evidence", "syntax_trees", "inventory", "snapshots", "source_objects",
                               "edges", "raw_calls", "raw_imports", "nodes", "files", "merkle_nodes", "meta"):
                     conn.execute(f"DROP TABLE IF EXISTS {table}")
             for statement in (SCHEMA_DDL + ARCHIVE_DDL).split(";"):
@@ -371,8 +389,8 @@ class GraphStore:
                 ncur = self._conn.execute(
                     "INSERT INTO nodes "
                     "(type, file_id, name, qualified_name, kind, start_line, end_line, "
-                    "signature, body_text, body_truncated) "
-                    "VALUES ('Function', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "signature, body_text, body_truncated, start_byte, end_byte) "
+                    "VALUES ('Function', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (
                         file_id,
                         fn.name,
@@ -382,7 +400,7 @@ class GraphStore:
                         fn.end_line,
                         fn.signature,
                         fn.body_text,
-                        1 if fn.body_truncated else 0,
+                        1 if fn.body_truncated else 0, fn.start_byte, fn.end_byte,
                     ),
                 )
                 nid = int(ncur.lastrowid)
@@ -399,8 +417,8 @@ class GraphStore:
 
             if extraction.imports:
                 self._conn.executemany(
-                    "INSERT INTO raw_imports (file_id, raw, kind, line) VALUES (?, ?, ?, ?)",
-                    [(file_id, imp.raw, imp.kind, imp.line) for imp in extraction.imports],
+                    "INSERT INTO raw_imports (file_id, raw, kind, line,start_byte,end_byte) VALUES (?, ?, ?, ?,?,?)",
+                    [(file_id, imp.raw, imp.kind, imp.line, imp.start_byte, imp.end_byte) for imp in extraction.imports],
                 )
 
             if extraction.calls:
@@ -760,7 +778,9 @@ class GraphStore:
             )
         return out
 
-    def record_call_outcomes(self, evidence: list[tuple]) -> None:
+    def record_call_outcomes(self, evidence: list[tuple], candidates: list[tuple]) -> None:
+        self._conn.executemany("DELETE FROM call_candidates WHERE site=?", ((e[-1],) for e in evidence))
+        self._conn.executemany("INSERT INTO call_candidates VALUES (?,?)",candidates)
         self._conn.executemany("UPDATE raw_calls SET outcome=?, rule=?, target=? WHERE id=?", evidence)
 
     def raw_counts(self) -> tuple[int, int]:
