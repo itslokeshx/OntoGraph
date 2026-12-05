@@ -1,0 +1,875 @@
+from __future__ import annotations
+
+from contextlib import contextmanager
+from datetime import datetime, timezone
+import logging
+from pathlib import Path
+import sqlite3
+from typing import Any, Iterator, Mapping, Sequence
+
+from indexer.models import (
+    CoChangeEdge,
+    EdgeRow,
+    FileExtraction,
+    FileRow,
+    NodeRow,
+    OntoGraphError,
+    RawCallRow,
+    RawImportRow,
+    ResolvedEdge,
+    ScanEntry,
+    SchemaVersionError,
+)
+
+logger = logging.getLogger(__name__)
+
+SCHEMA_VERSION = "1"
+DEFAULT_DB_NAME = ".cache.db"
+
+REVERSE_EDGE_TYPE: dict[str, str] = {
+    "DEFINES": "DEFINED_BY",
+    "IMPORTS": "IMPORTED_BY",
+    "CALLS": "CALLED_BY",
+    "GIT_CO_CHANGE": "GIT_CO_CHANGE",
+}
+
+SCHEMA_DDL = """
+CREATE TABLE IF NOT EXISTS meta (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS files (
+  id INTEGER PRIMARY KEY,
+  path TEXT NOT NULL UNIQUE,
+  language TEXT NOT NULL,
+  tier TEXT NOT NULL,
+  sha256 TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL,
+  mtime_ns INTEGER NOT NULL,
+  line_count INTEGER NOT NULL,
+  token_estimate INTEGER NOT NULL,
+  parse_ok INTEGER NOT NULL,
+  parse_error TEXT,
+  indexed_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS merkle_nodes (
+  path TEXT PRIMARY KEY,
+  is_dir INTEGER NOT NULL,
+  hash TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS nodes (
+  id INTEGER PRIMARY KEY,
+  type TEXT NOT NULL CHECK (type IN ('File','Function')),
+  file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  qualified_name TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  start_line INTEGER NOT NULL,
+  end_line INTEGER NOT NULL,
+  signature TEXT NOT NULL,
+  body_text TEXT NOT NULL,
+  body_truncated INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (file_id, qualified_name, start_line, type)
+);
+CREATE INDEX IF NOT EXISTS idx_nodes_file ON nodes(file_id);
+CREATE INDEX IF NOT EXISTS idx_nodes_name ON nodes(name);
+CREATE INDEX IF NOT EXISTS idx_nodes_type ON nodes(type);
+
+CREATE TABLE IF NOT EXISTS edges (
+  id INTEGER PRIMARY KEY,
+  src INTEGER NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
+  dst INTEGER NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
+  type TEXT NOT NULL,
+  weight REAL NOT NULL DEFAULT 1.0,
+  confidence REAL NOT NULL DEFAULT 1.0,
+  tier TEXT,
+  UNIQUE (src, dst, type)
+);
+CREATE INDEX IF NOT EXISTS idx_edges_src ON edges(src, type);
+CREATE INDEX IF NOT EXISTS idx_edges_dst ON edges(dst, type);
+
+CREATE TABLE IF NOT EXISTS raw_imports (
+  id INTEGER PRIMARY KEY,
+  file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  raw TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  line INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_raw_imports_file ON raw_imports(file_id);
+
+CREATE TABLE IF NOT EXISTS raw_calls (
+  id INTEGER PRIMARY KEY,
+  file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  caller_node_id INTEGER REFERENCES nodes(id) ON DELETE CASCADE,
+  callee_name TEXT NOT NULL,
+  qualifier TEXT,
+  is_member INTEGER NOT NULL,
+  line INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_raw_calls_file ON raw_calls(file_id);
+CREATE INDEX IF NOT EXISTS idx_raw_calls_callee ON raw_calls(callee_name);
+"""
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _row_to_file(row: sqlite3.Row) -> FileRow:
+    return FileRow(
+        id=int(row["id"]),
+        path=str(row["path"]),
+        language=str(row["language"]),
+        tier=str(row["tier"]),
+        sha256=str(row["sha256"]),
+        size_bytes=int(row["size_bytes"]),
+        mtime_ns=int(row["mtime_ns"]),
+        line_count=int(row["line_count"]),
+        token_estimate=int(row["token_estimate"]),
+        parse_ok=bool(row["parse_ok"]),
+        parse_error=row["parse_error"],
+        indexed_at=str(row["indexed_at"]),
+    )
+
+
+def _row_to_node(row: sqlite3.Row) -> NodeRow:
+    return NodeRow(
+        id=int(row["id"]),
+        type=str(row["type"]),
+        file_id=int(row["file_id"]),
+        path=str(row["file_path"]),
+        name=str(row["name"]),
+        qualified_name=str(row["qualified_name"]),
+        kind=str(row["kind"]),
+        start_line=int(row["start_line"]),
+        end_line=int(row["end_line"]),
+        signature=str(row["signature"]),
+        body_text=str(row["body_text"]),
+        body_truncated=bool(row["body_truncated"]),
+    )
+
+
+def _row_to_edge(row: sqlite3.Row) -> EdgeRow:
+    return EdgeRow(
+        id=int(row["id"]),
+        src=int(row["src"]),
+        dst=int(row["dst"]),
+        type=str(row["type"]),
+        weight=float(row["weight"]),
+        confidence=float(row["confidence"]),
+        tier=row["tier"],
+    )
+
+
+def _chunks(items: Sequence[int], size: int = 500) -> Iterator[Sequence[int]]:
+    for idx in range(0, len(items), size):
+        yield items[idx : idx + size]
+
+
+class GraphStore:
+    def __init__(self, conn: sqlite3.Connection, db_path: Path) -> None:
+        self._conn = conn
+        self.db_path = db_path
+        self._in_tx = False
+
+    @classmethod
+    def open(cls, db_path: str | Path) -> GraphStore:
+        path = Path(db_path)
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            conn = sqlite3.connect(str(path), isolation_level=None, timeout=30.0)
+        except (OSError, sqlite3.Error) as exc:
+            raise OntoGraphError(f"cannot open database {path}: {exc}") from exc
+
+        conn.row_factory = sqlite3.Row
+        try:
+            conn.execute("PRAGMA foreign_keys = ON")
+            conn.execute("PRAGMA journal_mode = WAL")
+            conn.execute("PRAGMA synchronous = NORMAL")
+            conn.executescript(SCHEMA_DDL)
+        except sqlite3.Error as exc:
+            conn.close()
+            raise OntoGraphError(f"cannot initialize database {path}: {exc}") from exc
+
+        store = cls(conn, path)
+        existing = store.get_meta("schema_version")
+        if existing is None:
+            store.set_meta("schema_version", SCHEMA_VERSION)
+        elif existing != SCHEMA_VERSION:
+            conn.close()
+            raise SchemaVersionError(
+                f"database {path} has schema_version={existing}, expected {SCHEMA_VERSION}; "
+                f"delete {path} and re-index"
+            )
+        return store
+
+    @staticmethod
+    def default_path(repo_root: str | Path) -> Path:
+        return Path(repo_root) / DEFAULT_DB_NAME
+
+    def close(self) -> None:
+        self._conn.close()
+
+    def __enter__(self) -> GraphStore:
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        self.close()
+
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        if self._in_tx:
+            yield
+            return
+        self._conn.execute("BEGIN")
+        self._in_tx = True
+        try:
+            yield
+            self._conn.execute("COMMIT")
+        except Exception:
+            self._conn.execute("ROLLBACK")
+            raise
+        finally:
+            self._in_tx = False
+
+    def optimize(self) -> None:
+        self._conn.execute("PRAGMA optimize")
+
+    def wipe_data(self) -> None:
+        with self.transaction():
+            self._conn.execute("DELETE FROM edges")
+            self._conn.execute("DELETE FROM raw_calls")
+            self._conn.execute("DELETE FROM raw_imports")
+            self._conn.execute("DELETE FROM nodes")
+            self._conn.execute("DELETE FROM files")
+            self._conn.execute("DELETE FROM merkle_nodes")
+            self._conn.execute("DELETE FROM meta WHERE key != 'schema_version'")
+
+    def set_meta(self, key: str, value: str) -> None:
+        self._conn.execute(
+            "INSERT INTO meta (key, value) VALUES (?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (key, value),
+        )
+
+    def get_meta(self, key: str) -> str | None:
+        row = self._conn.execute(
+            "SELECT value FROM meta WHERE key = ?",
+            (key,),
+        ).fetchone()
+        return str(row["value"]) if row is not None else None
+
+    def save_merkle(self, nodes: Mapping[str, tuple[bool, str]]) -> None:
+        rows = [
+            (path, 1 if is_dir else 0, digest)
+            for path, (is_dir, digest) in sorted(nodes.items())
+        ]
+        with self.transaction():
+            self._conn.execute("DELETE FROM merkle_nodes")
+            self._conn.executemany(
+                "INSERT INTO merkle_nodes (path, is_dir, hash) VALUES (?, ?, ?)",
+                rows,
+            )
+
+    def load_merkle(self) -> dict[str, tuple[bool, str]]:
+        rows = self._conn.execute("SELECT path, is_dir, hash FROM merkle_nodes").fetchall()
+        return {str(r["path"]): (bool(r["is_dir"]), str(r["hash"])) for r in rows}
+
+    def delete_file(self, path: str) -> None:
+        self._conn.execute("DELETE FROM files WHERE path = ?", (path,))
+
+    def upsert_file(
+        self,
+        entry: ScanEntry,
+        extraction: FileExtraction,
+        indexed_at: str | None = None,
+    ) -> int:
+        ts = indexed_at or _now_iso()
+        with self.transaction():
+            self._conn.execute("DELETE FROM files WHERE path = ?", (entry.path,))
+            cur = self._conn.execute(
+                "INSERT INTO files "
+                "(path, language, tier, sha256, size_bytes, mtime_ns, line_count, "
+                "token_estimate, parse_ok, parse_error, indexed_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    entry.path,
+                    extraction.language,
+                    extraction.tier,
+                    entry.sha256,
+                    entry.size_bytes,
+                    entry.mtime_ns,
+                    extraction.line_count,
+                    extraction.token_estimate,
+                    1 if extraction.parse_ok else 0,
+                    extraction.parse_error,
+                    ts,
+                ),
+            )
+            file_id = int(cur.lastrowid)
+            file_name = entry.path.rsplit("/", 1)[-1]
+            fcur = self._conn.execute(
+                "INSERT INTO nodes "
+                "(type, file_id, name, qualified_name, kind, start_line, end_line, "
+                "signature, body_text, body_truncated) "
+                "VALUES ('File', ?, ?, ?, 'file', 1, ?, ?, '', 0)",
+                (file_id, file_name, entry.path, extraction.line_count, entry.path),
+            )
+            file_node_id = int(fcur.lastrowid)
+
+            fn_node_ids: list[int] = []
+            seen_keys: dict[tuple[str, int], int] = {}
+            def_edges: list[tuple[int, int, str, float, float, str | None]] = []
+            for fn in extraction.functions:
+                base_key = (fn.qualified_name, fn.start_line)
+                count = seen_keys.get(base_key, 0)
+                seen_keys[base_key] = count + 1
+                qname = fn.qualified_name if count == 0 else f"{fn.qualified_name}#{count}"
+                ncur = self._conn.execute(
+                    "INSERT INTO nodes "
+                    "(type, file_id, name, qualified_name, kind, start_line, end_line, "
+                    "signature, body_text, body_truncated) "
+                    "VALUES ('Function', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        file_id,
+                        fn.name,
+                        qname,
+                        fn.kind,
+                        fn.start_line,
+                        fn.end_line,
+                        fn.signature,
+                        fn.body_text,
+                        1 if fn.body_truncated else 0,
+                    ),
+                )
+                nid = int(ncur.lastrowid)
+                fn_node_ids.append(nid)
+                def_edges.append((file_node_id, nid, "DEFINES", 1.0, 1.0, None))
+                def_edges.append((nid, file_node_id, "DEFINED_BY", 1.0, 1.0, None))
+
+            if def_edges:
+                self._conn.executemany(
+                    "INSERT OR IGNORE INTO edges (src, dst, type, weight, confidence, tier) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    def_edges,
+                )
+
+            if extraction.imports:
+                self._conn.executemany(
+                    "INSERT INTO raw_imports (file_id, raw, kind, line) VALUES (?, ?, ?, ?)",
+                    [(file_id, imp.raw, imp.kind, imp.line) for imp in extraction.imports],
+                )
+
+            if extraction.calls:
+                call_rows = [
+                    (
+                        file_id,
+                        fn_node_ids[call.caller_index]
+                        if (call.caller_index is not None and 0 <= call.caller_index < len(fn_node_ids))
+                        else None,
+                        call.callee_name,
+                        call.qualifier,
+                        1 if call.is_member else 0,
+                        call.line,
+                    )
+                    for call in extraction.calls
+                ]
+                self._conn.executemany(
+                    "INSERT INTO raw_calls "
+                    "(file_id, caller_node_id, callee_name, qualifier, is_member, line) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    call_rows,
+                )
+
+            return file_id
+
+    def replace_resolved_edges(
+        self,
+        file_ids: Sequence[int],
+        edges: Sequence[ResolvedEdge],
+        edge_families: Sequence[str] = ("IMPORTS", "CALLS"),
+    ) -> None:
+        unique_ids = sorted(set(file_ids))
+        with self.transaction():
+            if unique_ids:
+                if "IMPORTS" in edge_families:
+                    self._delete_file_outgoing_imports(unique_ids)
+                if "CALLS" in edge_families:
+                    self._delete_file_outgoing_calls(unique_ids)
+            if edges:
+                rows: list[tuple[int, int, str, float, float, str | None]] = []
+                for edge in edges:
+                    rows.append(
+                        (edge.src, edge.dst, edge.type, edge.weight, edge.confidence, edge.tier)
+                    )
+                    rev = REVERSE_EDGE_TYPE.get(edge.type)
+                    if rev is not None:
+                        rows.append(
+                            (edge.dst, edge.src, rev, edge.weight, edge.confidence, edge.tier)
+                        )
+                self._conn.executemany(
+                    "INSERT OR IGNORE INTO edges (src, dst, type, weight, confidence, tier) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    rows,
+                )
+
+    def _delete_file_outgoing_imports(self, file_ids: Sequence[int]) -> None:
+        for batch in _chunks(file_ids):
+            marks = ",".join("?" for _ in batch)
+            fnodes = [
+                int(r["id"])
+                for r in self._conn.execute(
+                    f"SELECT id FROM nodes WHERE type = 'File' AND file_id IN ({marks})",
+                    batch,
+                ).fetchall()
+            ]
+            if not fnodes:
+                continue
+            nmarks = ",".join("?" for _ in fnodes)
+            self._conn.execute(
+                f"DELETE FROM edges WHERE type = 'IMPORTS' AND src IN ({nmarks})",
+                fnodes,
+            )
+            self._conn.execute(
+                f"DELETE FROM edges WHERE type = 'IMPORTED_BY' AND dst IN ({nmarks})",
+                fnodes,
+            )
+
+    def _delete_file_outgoing_calls(self, file_ids: Sequence[int]) -> None:
+        for batch in _chunks(file_ids):
+            marks = ",".join("?" for _ in batch)
+            fn_ids = [
+                int(r["id"])
+                for r in self._conn.execute(
+                    f"SELECT id FROM nodes WHERE type = 'Function' AND file_id IN ({marks})",
+                    batch,
+                ).fetchall()
+            ]
+            if not fn_ids:
+                continue
+            for nbatch in _chunks(fn_ids):
+                nmarks = ",".join("?" for _ in nbatch)
+                self._conn.execute(
+                    f"DELETE FROM edges WHERE type = 'CALLS' AND src IN ({nmarks})",
+                    nbatch,
+                )
+                self._conn.execute(
+                    f"DELETE FROM edges WHERE type = 'CALLED_BY' AND dst IN ({nmarks})",
+                    nbatch,
+                )
+
+    def replace_cochange_edges(self, edges: Sequence[CoChangeEdge]) -> int:
+        node_map = self.file_node_ids_by_path()
+        rows: list[tuple[int, int, str, float, float, None]] = []
+        for edge in edges:
+            src_id = node_map.get(edge.src_path)
+            dst_id = node_map.get(edge.dst_path)
+            if src_id is None or dst_id is None or src_id == dst_id:
+                continue
+            rows.append((src_id, dst_id, "GIT_CO_CHANGE", edge.weight, 1.0, None))
+            rows.append((dst_id, src_id, "GIT_CO_CHANGE", edge.weight, 1.0, None))
+        with self.transaction():
+            self._conn.execute("DELETE FROM edges WHERE type = 'GIT_CO_CHANGE'")
+            if rows:
+                self._conn.executemany(
+                    "INSERT INTO edges (src, dst, type, weight, confidence, tier) "
+                    "VALUES (?, ?, ?, ?, ?, ?) "
+                    "ON CONFLICT(src, dst, type) DO UPDATE SET weight = MAX(edges.weight, excluded.weight)",
+                    rows,
+                )
+        row = self._conn.execute(
+            "SELECT COUNT(*) AS cnt FROM edges WHERE type = 'GIT_CO_CHANGE'"
+        ).fetchone()
+        return int(row["cnt"]) if row is not None else 0
+
+    def files_by_path(self) -> dict[str, FileRow]:
+        rows = self._conn.execute("SELECT * FROM files ORDER BY path").fetchall()
+        return {str(r["path"]): _row_to_file(r) for r in rows}
+
+    def file_row(self, path: str) -> FileRow | None:
+        row = self._conn.execute("SELECT * FROM files WHERE path = ?", (path,)).fetchone()
+        return _row_to_file(row) if row is not None else None
+
+    def file_node_ids_by_path(self) -> dict[str, int]:
+        rows = self._conn.execute(
+            "SELECT f.path, n.id FROM nodes n JOIN files f ON f.id = n.file_id "
+            "WHERE n.type = 'File'"
+        ).fetchall()
+        return {str(r["path"]): int(r["id"]) for r in rows}
+
+    def file_node_id(self, path: str) -> int:
+        row = self._conn.execute(
+            "SELECT n.id FROM nodes n JOIN files f ON f.id = n.file_id "
+            "WHERE n.type = 'File' AND f.path = ?",
+            (path,),
+        ).fetchone()
+        if row is None:
+            raise KeyError(f"file node not found: {path}")
+        return int(row["id"])
+
+    def functions_in_file(self, path: str) -> list[NodeRow]:
+        rows = self._conn.execute(
+            "SELECT n.*, f.path AS file_path FROM nodes n "
+            "JOIN files f ON f.id = n.file_id "
+            "WHERE n.type = 'Function' AND f.path = ? "
+            "ORDER BY n.start_line, n.qualified_name",
+            (path,),
+        ).fetchall()
+        return [_row_to_node(r) for r in rows]
+
+    def node(self, node_id: int) -> NodeRow:
+        row = self._conn.execute(
+            "SELECT n.*, f.path AS file_path FROM nodes n "
+            "JOIN files f ON f.id = n.file_id "
+            "WHERE n.id = ?",
+            (node_id,),
+        ).fetchone()
+        if row is None:
+            raise KeyError(f"node not found: {node_id}")
+        return _row_to_node(row)
+
+    def find_functions(self, name: str) -> list[NodeRow]:
+        rows = self._conn.execute(
+            "SELECT n.*, f.path AS file_path FROM nodes n "
+            "JOIN files f ON f.id = n.file_id "
+            "WHERE n.type = 'Function' AND n.name = ? "
+            "ORDER BY f.path, n.start_line, n.qualified_name",
+            (name,),
+        ).fetchall()
+        return [_row_to_node(r) for r in rows]
+
+    def neighbors(
+        self,
+        node_id: int,
+        edge_types: Sequence[str],
+        direction: str = "out",
+    ) -> list[tuple[NodeRow, EdgeRow]]:
+        if not edge_types:
+            return []
+        marks = ",".join("?" for _ in edge_types)
+        results: list[tuple[NodeRow, EdgeRow]] = []
+        if direction in ("out", "both"):
+            rows = self._conn.execute(
+                f"SELECT e.id AS e_id, e.src, e.dst, e.type AS e_type, e.weight, e.confidence, e.tier, "
+                f"n.*, f.path AS file_path "
+                f"FROM edges e "
+                f"JOIN nodes n ON n.id = e.dst "
+                f"JOIN files f ON f.id = n.file_id "
+                f"WHERE e.src = ? AND e.type IN ({marks}) "
+                f"ORDER BY f.path, n.start_line, n.qualified_name, e.type",
+                (node_id, *edge_types),
+            ).fetchall()
+            results.extend(self._unpack_neighbor_rows(rows))
+        if direction in ("in", "both"):
+            rows = self._conn.execute(
+                f"SELECT e.id AS e_id, e.src, e.dst, e.type AS e_type, e.weight, e.confidence, e.tier, "
+                f"n.*, f.path AS file_path "
+                f"FROM edges e "
+                f"JOIN nodes n ON n.id = e.src "
+                f"JOIN files f ON f.id = n.file_id "
+                f"WHERE e.dst = ? AND e.type IN ({marks}) "
+                f"ORDER BY f.path, n.start_line, n.qualified_name, e.type",
+                (node_id, *edge_types),
+            ).fetchall()
+            results.extend(self._unpack_neighbor_rows(rows))
+        if direction not in ("out", "in", "both"):
+            raise ValueError(f"invalid direction: {direction}")
+        return results
+
+    @staticmethod
+    def _unpack_neighbor_rows(rows: Sequence[sqlite3.Row]) -> list[tuple[NodeRow, EdgeRow]]:
+        out: list[tuple[NodeRow, EdgeRow]] = []
+        for r in rows:
+            node = _row_to_node(r)
+            edge = EdgeRow(
+                id=int(r["e_id"]),
+                src=int(r["src"]),
+                dst=int(r["dst"]),
+                type=str(r["e_type"]),
+                weight=float(r["weight"]),
+                confidence=float(r["confidence"]),
+                tier=r["tier"],
+            )
+            out.append((node, edge))
+        return out
+
+    def iter_nodes(self, type: str | None = None) -> Iterator[NodeRow]:
+        if type is None:
+            cur = self._conn.execute(
+                "SELECT n.*, f.path AS file_path FROM nodes n "
+                "JOIN files f ON f.id = n.file_id "
+                "ORDER BY f.path, n.type, n.start_line, n.qualified_name"
+            )
+        else:
+            cur = self._conn.execute(
+                "SELECT n.*, f.path AS file_path FROM nodes n "
+                "JOIN files f ON f.id = n.file_id "
+                "WHERE n.type = ? "
+                "ORDER BY f.path, n.start_line, n.qualified_name",
+                (type,),
+            )
+        for row in cur:
+            yield _row_to_node(row)
+
+    def iter_edges(self, edge_types: Sequence[str] | None = None) -> Iterator[EdgeRow]:
+        if edge_types is None:
+            cur = self._conn.execute("SELECT * FROM edges ORDER BY id")
+        elif not edge_types:
+            return
+        else:
+            marks = ",".join("?" for _ in edge_types)
+            cur = self._conn.execute(
+                f"SELECT * FROM edges WHERE type IN ({marks}) ORDER BY id",
+                tuple(edge_types),
+            )
+        for row in cur:
+            yield _row_to_edge(row)
+
+    def raw_imports_for_files(self, file_ids: Sequence[int]) -> list[RawImportRow]:
+        out: list[RawImportRow] = []
+        for batch in _chunks(sorted(set(file_ids))):
+            marks = ",".join("?" for _ in batch)
+            rows = self._conn.execute(
+                f"SELECT * FROM raw_imports WHERE file_id IN ({marks}) ORDER BY file_id, line, id",
+                batch,
+            ).fetchall()
+            out.extend(
+                RawImportRow(
+                    id=int(r["id"]),
+                    file_id=int(r["file_id"]),
+                    raw=str(r["raw"]),
+                    kind=str(r["kind"]),
+                    line=int(r["line"]),
+                )
+                for r in rows
+            )
+        return out
+
+    def raw_calls_for_files(self, file_ids: Sequence[int]) -> list[RawCallRow]:
+        out: list[RawCallRow] = []
+        for batch in _chunks(sorted(set(file_ids))):
+            marks = ",".join("?" for _ in batch)
+            rows = self._conn.execute(
+                f"SELECT * FROM raw_calls WHERE file_id IN ({marks}) ORDER BY file_id, line, id",
+                batch,
+            ).fetchall()
+            out.extend(
+                RawCallRow(
+                    id=int(r["id"]),
+                    file_id=int(r["file_id"]),
+                    caller_node_id=int(r["caller_node_id"]) if r["caller_node_id"] is not None else None,
+                    callee_name=str(r["callee_name"]),
+                    qualifier=r["qualifier"],
+                    is_member=bool(r["is_member"]),
+                    line=int(r["line"]),
+                )
+                for r in rows
+            )
+        return out
+
+    def raw_counts(self) -> tuple[int, int]:
+        imp = int(self._conn.execute("SELECT COUNT(*) FROM raw_imports").fetchone()[0])
+        cal = int(self._conn.execute("SELECT COUNT(*) FROM raw_calls").fetchone()[0])
+        return imp, cal
+
+    def files_calling_names(self, names: set[str]) -> set[str]:
+        if not names:
+            return set()
+        sorted_names = sorted(names)
+        found: set[str] = set()
+        for idx in range(0, len(sorted_names), 500):
+            batch = sorted_names[idx : idx + 500]
+            marks = ",".join("?" for _ in batch)
+            rows = self._conn.execute(
+                f"SELECT DISTINCT f.path FROM raw_calls rc "
+                f"JOIN files f ON f.id = rc.file_id "
+                f"WHERE rc.callee_name IN ({marks})",
+                batch,
+            ).fetchall()
+            found.update(str(r["path"]) for r in rows)
+        return found
+
+    def files_importing_paths(self, paths: set[str]) -> set[str]:
+        if not paths:
+            return set()
+        sorted_paths = sorted(paths)
+        found: set[str] = set()
+        for idx in range(0, len(sorted_paths), 500):
+            batch = sorted_paths[idx : idx + 500]
+            marks = ",".join("?" for _ in batch)
+            rows = self._conn.execute(
+                f"SELECT DISTINCT src_f.path "
+                f"FROM edges e "
+                f"JOIN nodes dst_n ON dst_n.id = e.src "
+                f"JOIN files dst_f ON dst_f.id = dst_n.file_id "
+                f"JOIN nodes src_n ON src_n.id = e.dst "
+                f"JOIN files src_f ON src_f.id = src_n.file_id "
+                f"WHERE e.type = 'IMPORTED_BY' AND dst_f.path IN ({marks})",
+                batch,
+            ).fetchall()
+            found.update(str(r["path"]) for r in rows)
+        return found
+
+    def function_names_in_paths(self, paths: set[str]) -> set[str]:
+        if not paths:
+            return set()
+        sorted_paths = sorted(paths)
+        found: set[str] = set()
+        for idx in range(0, len(sorted_paths), 500):
+            batch = sorted_paths[idx : idx + 500]
+            marks = ",".join("?" for _ in batch)
+            rows = self._conn.execute(
+                f"SELECT DISTINCT n.name FROM nodes n "
+                f"JOIN files f ON f.id = n.file_id "
+                f"WHERE n.type = 'Function' AND f.path IN ({marks})",
+                batch,
+            ).fetchall()
+            found.update(str(r["name"]) for r in rows)
+        return found
+
+    def imported_file_ids_map(self, file_ids: Sequence[int]) -> dict[int, list[int]]:
+        mapping: dict[int, list[int]] = {fid: [] for fid in file_ids}
+        for batch in _chunks(sorted(set(file_ids))):
+            marks = ",".join("?" for _ in batch)
+            rows = self._conn.execute(
+                f"SELECT sn.file_id AS src_fid, dn.file_id AS dst_fid "
+                f"FROM edges e "
+                f"JOIN nodes sn ON sn.id = e.src "
+                f"JOIN nodes dn ON dn.id = e.dst "
+                f"WHERE e.type = 'IMPORTS' AND sn.file_id IN ({marks})",
+                batch,
+            ).fetchall()
+            for r in rows:
+                mapping[int(r["src_fid"])].append(int(r["dst_fid"]))
+        return mapping
+
+    def all_functions_index(self) -> list[tuple[int, int, str, str]]:
+        rows = self._conn.execute(
+            "SELECT id, file_id, name, qualified_name FROM nodes WHERE type = 'Function'"
+        ).fetchall()
+        return [
+            (int(r["id"]), int(r["file_id"]), str(r["name"]), str(r["qualified_name"]))
+            for r in rows
+        ]
+
+    def call_edges_by_tier(self) -> dict[str, int]:
+        rows = self._conn.execute(
+            "SELECT COALESCE(tier, 'unknown') AS t, COUNT(*) AS cnt "
+            "FROM edges WHERE type = 'CALLS' GROUP BY t ORDER BY t"
+        ).fetchall()
+        return {str(r["t"]): int(r["cnt"]) for r in rows}
+
+    def find_call_line(self, caller_node_id: int, callee_name: str) -> int | None:
+        row = self._conn.execute(
+            "SELECT line FROM raw_calls WHERE caller_node_id = ? AND callee_name = ? "
+            "ORDER BY line LIMIT 1",
+            (caller_node_id, callee_name),
+        ).fetchone()
+        return int(row["line"]) if row is not None else None
+
+    def edge_counts(self) -> dict[str, int]:
+        rows = self._conn.execute(
+            "SELECT type, COUNT(*) AS cnt FROM edges GROUP BY type ORDER BY type"
+        ).fetchall()
+        return {str(r["type"]): int(r["cnt"]) for r in rows}
+
+    def node_counts(self) -> dict[str, int]:
+        rows = self._conn.execute(
+            "SELECT type, COUNT(*) AS cnt FROM nodes GROUP BY type ORDER BY type"
+        ).fetchall()
+        return {str(r["type"]): int(r["cnt"]) for r in rows}
+
+    def sample_call_rows(
+        self,
+        language: str | None = None,
+        tier: str | None = None,
+        min_confidence: float | None = None,
+    ) -> list[dict[str, Any]]:
+        clauses = ["e.type = 'CALLS'"]
+        params: list[Any] = []
+        if language is not None:
+            clauses.append("sf.language = ?")
+            params.append(language)
+        if tier is not None:
+            clauses.append("e.tier = ?")
+            params.append(tier)
+        if min_confidence is not None:
+            clauses.append("e.confidence >= ?")
+            params.append(min_confidence)
+        where = " AND ".join(clauses)
+        rows = self._conn.execute(
+            f"SELECT "
+            f"sn.id AS caller_id, sf.path AS caller_path, sf.language AS caller_language, "
+            f"sn.name AS caller_name, sn.qualified_name AS caller_qname, "
+            f"sn.start_line AS caller_start, sn.signature AS caller_sig, "
+            f"dn.id AS callee_id, df.path AS callee_path, "
+            f"dn.name AS callee_name, dn.qualified_name AS callee_qname, "
+            f"dn.start_line AS callee_start, dn.signature AS callee_sig, "
+            f"e.tier AS tier, e.confidence AS confidence "
+            f"FROM edges e "
+            f"JOIN nodes sn ON sn.id = e.src "
+            f"JOIN files sf ON sf.id = sn.file_id "
+            f"JOIN nodes dn ON dn.id = e.dst "
+            f"JOIN files df ON df.id = dn.file_id "
+            f"WHERE {where} "
+            f"ORDER BY sf.path, sn.qualified_name, sn.start_line, df.path, dn.qualified_name, dn.start_line",
+            tuple(params),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def canonical_dump(self) -> dict[str, Any]:
+        files = [
+            (
+                str(r["path"]),
+                str(r["language"]),
+                str(r["tier"]),
+                str(r["sha256"]),
+                int(r["line_count"]),
+                int(r["token_estimate"]),
+                bool(r["parse_ok"]),
+                r["parse_error"],
+            )
+            for r in self._conn.execute(
+                "SELECT path, language, tier, sha256, line_count, token_estimate, parse_ok, parse_error "
+                "FROM files ORDER BY path"
+            ).fetchall()
+        ]
+        node_keys: dict[int, tuple[Any, ...]] = {}
+        functions: list[tuple[Any, ...]] = []
+        for r in self._conn.execute(
+            "SELECT n.id, n.type, f.path, n.qualified_name, n.start_line, n.end_line "
+            "FROM nodes n JOIN files f ON f.id = n.file_id"
+        ).fetchall():
+            nid = int(r["id"])
+            if r["type"] == "File":
+                node_keys[nid] = ("File", str(r["path"]))
+            else:
+                qname = str(r["qualified_name"])
+                sline = int(r["start_line"])
+                eline = int(r["end_line"])
+                path = str(r["path"])
+                node_keys[nid] = ("Function", path, qname, sline)
+                functions.append((path, qname, sline, eline))
+        functions.sort()
+
+        edges = sorted(
+            (
+                node_keys[int(r["src"])],
+                node_keys[int(r["dst"])],
+                str(r["type"]),
+                round(float(r["weight"]), 6),
+                round(float(r["confidence"]), 6),
+                r["tier"],
+            )
+            for r in self._conn.execute(
+                "SELECT src, dst, type, weight, confidence, tier FROM edges"
+            ).fetchall()
+        )
+        return {
+            "files": files,
+            "functions": functions,
+            "edges": edges,
+        }

@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ontograph"
+version = "0.1.0"
+description = "Config-driven multi-language code graph indexer"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "tree-sitter",
+    "tree-sitter-language-pack",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+]
+
+[project.scripts]
+ontograph = "indexer.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["indexer*", "engine*", "mcp_server*", "eval*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
