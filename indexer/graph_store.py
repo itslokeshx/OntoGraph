@@ -27,7 +27,7 @@ from indexer.models import (
 
 logger = logging.getLogger(__name__)
 
-SCHEMA_VERSION = "4"
+SCHEMA_VERSION = "5"
 DEFAULT_DB_NAME = ".cache.db"
 
 REVERSE_EDGE_TYPE: dict[str, str] = {
@@ -125,7 +125,10 @@ CREATE TABLE IF NOT EXISTS raw_calls (
   lexical_kind TEXT,
   lexical_target TEXT,
   lexical_symbol TEXT,
-  receiver_pkg TEXT
+  receiver_pkg TEXT,
+  start_byte INTEGER, end_byte INTEGER,
+  outcome TEXT NOT NULL DEFAULT 'unresolved', rule TEXT,
+  target INTEGER REFERENCES nodes(id) ON DELETE SET NULL
 );
 CREATE INDEX IF NOT EXISTS idx_raw_calls_file ON raw_calls(file_id);
 CREATE INDEX IF NOT EXISTS idx_raw_calls_callee ON raw_calls(callee_name);
@@ -213,7 +216,7 @@ class GraphStore:
             existing = store.get_meta("schema_version") if "meta" in tables else None
             if existing == SCHEMA_VERSION:
                 return store
-            if existing is not None and not (rebuild and existing in {"2", "3"}):
+            if existing is not None and not (rebuild and existing in {"2", "3", "4"}):
                 raise SchemaVersionError(f"database {path} has schema_version={existing}, expected {SCHEMA_VERSION}")
             # Keep the rebuild transaction open until index_repo publishes the replacement.
             conn.execute("BEGIN IMMEDIATE")
@@ -416,7 +419,7 @@ class GraphStore:
                         call.lexical_kind,
                         call.lexical_target,
                         call.lexical_symbol,
-                        call.receiver_pkg,
+                        call.receiver_pkg, call.start_byte, call.end_byte,
                     )
                     for call in extraction.calls
                 ]
@@ -424,8 +427,8 @@ class GraphStore:
                     "INSERT INTO raw_calls "
                     "(file_id, caller_node_id, callee_name, qualifier, is_member, line, "
                     "receiver_type, receiver_is_self, call_kind, lexical_kind, "
-                    "lexical_target, lexical_symbol, receiver_pkg) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "lexical_target, lexical_symbol, receiver_pkg, start_byte, end_byte) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     call_rows,
                 )
 
@@ -750,11 +753,14 @@ class GraphStore:
                     lexical_kind=r["lexical_kind"],
                     lexical_target=r["lexical_target"],
                     lexical_symbol=r["lexical_symbol"],
-                    receiver_pkg=r["receiver_pkg"],
+                    receiver_pkg=r["receiver_pkg"], start_byte=r["start_byte"], end_byte=r["end_byte"],
                 )
                 for r in rows
             )
         return out
+
+    def record_call_outcomes(self, evidence: list[tuple]) -> None:
+        self._conn.executemany("UPDATE raw_calls SET outcome=?, rule=?, target=? WHERE id=?", evidence)
 
     def raw_counts(self) -> tuple[int, int]:
         imp = int(self._conn.execute("SELECT COUNT(*) FROM raw_imports").fetchone()[0])

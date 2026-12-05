@@ -1,0 +1,162 @@
+"""Auditable file, syntax and relationship views of one published graph."""
+from __future__ import annotations
+
+from collections import Counter, defaultdict
+from dataclasses import asdict
+from hashlib import sha256
+import json
+from pathlib import Path
+import sqlite3
+import zlib
+
+from indexer.graph_store import GraphStore
+from indexer.inventory import discover, physical_path, read_bytes
+from indexer.languages import LANGUAGE_CONFIGS
+from indexer.models import StageError
+from indexer.snapshots import manifest_id
+from indexer.structure import facts
+from indexer.syntax import unpack, validate
+
+
+def _tree(store, entry):
+    return store._conn.execute(
+        "SELECT packed,nodes,gaps,errors,diagnostic FROM syntax_trees "
+        "WHERE digest=? AND language=? AND configuration=?",
+        (entry.digest, entry.language, store.get_meta("analysis_configuration"))).fetchone()
+
+
+def site_evidence(store, path):
+    query = """
+        SELECT c.start_byte,c.end_byte,c.outcome,c.rule,c.callee_name,c.qualifier,
+               c.receiver_type,c.lexical_kind,c.lexical_target,c.lexical_symbol,
+               tf.path target_path,n.qualified_name target_name,n.start_line target_line
+        FROM raw_calls c JOIN files f ON c.file_id=f.id
+        LEFT JOIN nodes n ON c.target=n.id LEFT JOIN files tf ON tf.id=n.file_id
+        WHERE f.path=? ORDER BY c.start_byte,c.end_byte
+    """
+    return {(r[0], r[1]): dict(r) for r in store._conn.execute(query, (path,))}
+
+
+def file_view(store, entry, *, syntax=False, identifiers=False):
+    result = asdict(entry)
+    tree = _tree(store, entry)
+    if tree is None or tree["packed"] is None:
+        result["diagnostic"] = tree["diagnostic"] if tree else "no grammar analysis"
+        return result
+    rows, gaps = unpack(tree["packed"])
+    data = store.archive.content(entry.digest)
+    if syntax:
+        result.update(nodes=rows, gaps=gaps)
+    result["diagnostic"] = tree["diagnostic"]
+    evidence = site_evidence(store, entry.path)
+    records = []
+    for fact in facts(rows, data, LANGUAGE_CONFIGS[entry.language]):
+        if fact["kind"] == "identifier" and not identifiers:
+            continue
+        if fact["kind"] == "call":
+            decision = evidence.get((fact["start"], fact["end"]))
+            fact["evidence"] = decision or {"outcome": "unresolved", "rule": "no_semantic_binding"}
+            fact["backend"] = "structural-resolver" if decision else "tree-sitter"
+        records.append(fact)
+    result["facts"] = records
+    return result
+
+
+def audit(store: GraphStore, root: Path, *, disk: bool = True, syntax: bool = True) -> dict:
+    conn = store._conn
+    current = store.get_meta("snapshot")
+    snap = conn.execute("SELECT * FROM snapshots WHERE id=?", (current,)).fetchone()
+    if snap is None:
+        raise StageError("audit", "database has no published snapshot")
+    inventory = store.archive.manifest(current)
+    failures = []
+    counts = Counter()
+    outcomes = Counter()
+    groups = {name:defaultdict(Counter) for name in ("language","directory","classification")}
+    def fail(path, reason):
+        failures.append({"path": path,"reason": reason})
+    if manifest_id(Path(snap["repository"]), snap["configuration"], snap["git_base"], inventory) != current:
+        fail("", "snapshot digest mismatch")
+    if disk:
+        observed = {e.path:e for e in discover(root, store.db_path)}
+        indexed = {e.path:e for e in inventory}
+        for path in sorted(observed.keys() | indexed.keys()):
+            if observed.get(path) != indexed.get(path):
+                fail(path,"working-tree inventory differs")
+    for e in inventory:
+        counts[e.status] += 1
+        counts["entries"] += 1
+        for group, key in (("language",e.language),("directory",str(Path(e.path).parent)),("classification",e.classification)):
+            groups[group][key][e.status] += 1
+        if e.source and e.status in {"read_error","preserved"}:
+            counts["in_scope_source"] += 1
+        if not e.digest:
+            continue
+        data = store.archive.content(e.digest)
+        if len(data) != e.size or sha256(data).hexdigest() != e.digest:
+            fail(e.path, "source object digest or length mismatch")
+        elif disk and e.source:
+            try:
+                equal = data == read_bytes(root, physical_path(e.path))
+            except OSError:
+                equal = False
+            if equal:
+                counts["source_exact"] += 1
+            else:
+                fail(e.path, "source round-trip mismatch")
+        if not e.source:
+            continue
+        counts["source_preserved"] += 1
+        t = _tree(store, e)
+        if t is None or t["packed"] is None:
+            counts["unparsed_source_files"] += 1
+            continue
+        counts["syntax_nodes"] += t["nodes"]
+        counts["gaps"] += t["gaps"]
+        counts["parser_error_nodes"] += t["errors"]
+        counts["files_with_diagnostics"] += int(bool(t["diagnostic"]))
+        if syntax:
+            try:
+                rows, gaps = unpack(t["packed"])
+                validate(rows, gaps, len(data))
+                if (len(rows), len(gaps), sum(bool(r[5] & 6) for r in rows)) != (t["nodes"],t["gaps"],t["errors"]):
+                    fail(e.path, "syntax receipt mismatch")
+                evidence = site_evidence(store, e.path)
+                for item in facts(rows, data, LANGUAGE_CONFIGS[e.language]):
+                    if item["kind"] == "call":
+                        decision = evidence.pop((item["start"], item["end"]), {})
+                        outcomes[decision.get("outcome","unresolved")] += 1
+                if evidence:
+                    fail(e.path, "raw call without canonical syntax site")
+            except (ValueError, TypeError, IndexError, zlib.error) as exc:
+                fail(e.path, str(exc))
+    integrity = store.integrity_check()
+    integrity["sqlite"] = [r[0] for r in conn.execute("PRAGMA integrity_check")]
+    inverse = {"CALLS":"CALLED_BY","IMPORTS":"IMPORTED_BY","DEFINES":"DEFINED_BY","GIT_CO_CHANGE":"GIT_CO_CHANGE"}
+    inverse.update({v:k for k,v in inverse.items()})
+    for edge, reverse in inverse.items():
+        count = conn.execute("SELECT count(*) FROM edges e WHERE type=? AND NOT EXISTS "
+                             "(SELECT 1 FROM edges r WHERE r.src=e.dst AND r.dst=e.src AND r.type=? "
+                             "AND r.weight=e.weight AND r.confidence=e.confidence AND r.tier IS e.tier)",
+                             (edge,reverse)).fetchone()[0]
+        if count:
+            fail("", f"{edge}: {count} missing or inconsistent inverses")
+    mismatch = conn.execute("SELECT count(*) FROM files f LEFT JOIN inventory i ON i.snapshot=? AND i.path=f.path "
+                            "WHERE i.digest IS NOT f.sha256", (current,)).fetchone()[0]
+    if mismatch:
+        fail("", f"{mismatch} file hashes disagree with current manifest")
+    wrong_types = conn.execute("""SELECT count(*) FROM edges e JOIN nodes s ON e.src=s.id JOIN nodes d ON e.dst=d.id
+        WHERE CASE e.type WHEN 'CALLS' THEN s.type!='Function' OR d.type!='Function'
+          WHEN 'CALLED_BY' THEN s.type!='Function' OR d.type!='Function'
+          WHEN 'DEFINES' THEN s.type!='File' OR d.type!='Function' OR s.file_id!=d.file_id
+          WHEN 'DEFINED_BY' THEN s.type!='Function' OR d.type!='File' OR s.file_id!=d.file_id
+          ELSE e.type NOT IN ('IMPORTS','IMPORTED_BY','GIT_CO_CHANGE') OR s.type!='File' OR d.type!='File' END""").fetchone()[0]
+    if wrong_types:
+        fail("", f"{wrong_types} illegal edge types or endpoints")
+    unsupported_edges = conn.execute("""SELECT count(*) FROM edges e WHERE e.type='CALLS' AND NOT EXISTS (
+        SELECT 1 FROM raw_calls c WHERE c.caller_node_id=e.src AND c.target=e.dst AND c.rule=e.tier)""").fetchone()[0]
+    if unsupported_edges:
+        fail("", f"{unsupported_edges} calls lack supporting evidence")
+    return dict(version=1, snapshot=current, counts=dict(counts), groups=groups, outcomes=outcomes,
+                integrity=integrity, failures=failures,
+                valid=not failures and integrity["sqlite"]==["ok"] and not any(v for k,v in integrity.items() if k!="sqlite"))

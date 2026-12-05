@@ -2917,6 +2917,7 @@ def _walk_tree(
                     imports.append(rb_imp)
             call_rec = _extract_call(node, data, config, state.caller_index)
             if call_rec is not None:
+                call_rec.start_byte, call_rec.end_byte = node.start_byte, node.end_byte
                 if call_rec.is_member:
                     rtype, rpkg, is_self = _classify_member_receiver(
                         call_rec.qualifier,

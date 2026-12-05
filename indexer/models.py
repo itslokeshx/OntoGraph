@@ -61,6 +61,8 @@ class CallRecord:
     lexical_target: str | None = None
     lexical_symbol: str | None = None
     receiver_pkg: str | None = None
+    start_byte: int | None = None
+    end_byte: int | None = None
 
 
 @dataclass(slots=True)
@@ -169,6 +171,8 @@ class RawCallRow:
     lexical_target: str | None = None
     lexical_symbol: str | None = None
     receiver_pkg: str | None = None
+    start_byte: int | None = None
+    end_byte: int | None = None
 
 
 @dataclass(slots=True)

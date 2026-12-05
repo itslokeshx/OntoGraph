@@ -946,6 +946,7 @@ def _resolve_calls_with_per_file(
     best_edges: dict[tuple[int, int], ResolvedEdge] = {}
     per_file_counts: dict[int, list[int]] = {fid: [0, 0, 0, 0, 0, 0] for fid in target_ids}
     caller_calls = 0
+    evidence = []
 
     for call in raw_calls:
         if call.caller_node_id is None:
@@ -1263,6 +1264,15 @@ def _resolve_calls_with_per_file(
                         elif len(glob_cands) > 1:
                             was_ambiguous = True
 
+        if resolved:
+            target, rule, confidence = resolved
+            outcome = "internal" if confidence >= TRUSTED_EDGE_CONFIDENCE else "candidate"
+        else:
+            target = None
+            outcome = ("external" if is_external else "ambiguous" if was_ambiguous else
+                       "dynamic" if call.lexical_kind == "local_shadow" else "unresolved")
+            rule = call.lexical_kind or outcome
+        evidence.append((outcome, rule, target, call.id))
         counts = per_file_counts[call.file_id]
         if resolved is not None:
             dst_nid, tier, conf = resolved
@@ -1293,6 +1303,7 @@ def _resolve_calls_with_per_file(
         else:
             counts[5] += 1
 
+    store.record_call_outcomes(evidence)
     edges = sorted(best_edges.values(), key=lambda e: (e.src, e.dst))
     by_tier: dict[str, int] = defaultdict(int)
     for e in edges:

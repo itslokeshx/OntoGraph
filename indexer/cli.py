@@ -10,6 +10,10 @@ import shutil
 import sys
 from typing import Any, Sequence
 
+from dataclasses import asdict
+import sqlite3
+from indexer.audit import audit, file_view
+from indexer.inventory import discover
 from indexer.graph_store import GraphStore
 from indexer.handcheck import read_source_lines, run_handcheck
 from indexer.indexer import index_repo
@@ -34,7 +38,12 @@ def _open_existing_store(repo: Path, db_arg: Path | None) -> GraphStore:
     db = _db_path_for(repo, db_arg)
     if not db.is_file():
         raise OntoGraphError(f"database not found: {db} (run 'ontograph index' first)")
-    return GraphStore.open(db)
+    store = GraphStore.open(db)
+    store._conn.execute("BEGIN")
+    if store.get_meta("repo_root") != str(repo.resolve()):
+        store.close()
+        raise OntoGraphError("database belongs to a different repository or has no published graph")
+    return store
 
 
 def _cmd_index(args: argparse.Namespace) -> int:
@@ -51,7 +60,7 @@ def _cmd_index(args: argparse.Namespace) -> int:
         print(json.dumps(stats.as_dict(), indent=2, sort_keys=True))
     else:
         print(stats.format())
-    return 0
+    return 6 if stats.read_errors or stats.files_parse_failed or stats.syntax_errors else 0
 
 
 def _compute_repo_stats(repo: Path, store: GraphStore) -> dict[str, Any]:
@@ -356,6 +365,36 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
     return 1 if full_failed else 0
 
 
+def _cmd_archive(args: argparse.Namespace) -> int:
+    root = args.repo.resolve()
+    if not root.is_dir():
+        raise OntoGraphError("repository does not exist")
+    if args.command == "inventory":
+        print(json.dumps([asdict(e) for e in discover(root, _db_path_for(root, args.db))], sort_keys=True))
+        return 0
+    with _open_existing_store(root, args.db) as store:
+        current = store.get_meta("snapshot")
+        if args.command == "source":
+            sys.stdout.buffer.write(store.archive.source(args.snapshot or current, args.path))
+            return 0
+        if args.command in {"audit", "verify-source", "verify-graph"}:
+            result = audit(store, root, disk=args.command != "verify-graph", syntax=args.command != "verify-source")
+            print(json.dumps(result, sort_keys=True))
+            if not result["valid"]:
+                return 5
+            return 6 if result["counts"].get("read_error") or result["counts"].get("unparsed_source_files") else 0
+        entries = store.archive.manifest(current)
+        if args.command == "export":
+            result = store.canonical_dump()
+            print(json.dumps(dict(version=1,snapshot=current,projection=result), sort_keys=True))
+        else:
+            entry = next((e for e in entries if e.path == args.path), None)
+            if entry is None:
+                raise OntoGraphError("unknown inventory path")
+            print(json.dumps(file_view(store,entry,syntax=args.syntax,identifiers=args.identifiers), sort_keys=True))
+        return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ontograph", description="OntoGraph Phase 1 code graph indexer")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -414,6 +453,19 @@ def build_parser() -> argparse.ArgumentParser:
     p_doc.add_argument("--prefetch", action="store_true")
     p_doc.set_defaults(handler=_cmd_doctor)
 
+    for name in ("inventory", "source", "inspect", "audit", "verify-source", "verify-graph", "export"):
+        cmd = sub.add_parser(name)
+        cmd.add_argument("repo", type=Path)
+        cmd.add_argument("--db", type=Path)
+        if name in {"inspect", "source"}:
+            cmd.add_argument("path")
+        if name == "source":
+            cmd.add_argument("--snapshot")
+        if name == "inspect":
+            cmd.add_argument("--syntax", action="store_true")
+            cmd.add_argument("--identifiers", action="store_true")
+        cmd.set_defaults(handler=_cmd_archive, command=name)
+
     return parser
 
 
@@ -426,6 +478,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     except OntoGraphError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-    except OSError as exc:
+    except (sqlite3.Error, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
