@@ -331,13 +331,14 @@ const T_MAP = {}; TASKS.forEach(t => T_MAP[t.id] = t);
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const pc = (a, b) => b ? Math.round(a / b * 100) : 0;
+const PHASE_ONE_CHECKED = { t01: true, t02: true, t03: true, t04: true, t05: true };
 
 function load() {
   try {
     const o = JSON.parse(localStorage.getItem(K));
-    if (o && typeof o === 'object') return { c: o.c || {}, nt: o.nt || {} };
+    if (o && typeof o === 'object') return { c: { ...(o.c || {}), ...PHASE_ONE_CHECKED }, nt: o.nt || {} };
   } catch (e) {}
-  return { c: {}, nt: {} };
+  return { c: { ...PHASE_ONE_CHECKED }, nt: {} };
 }
 function save() { try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) {} }
 
