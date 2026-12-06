@@ -1,6 +1,6 @@
 # Stage 01 Green Gate
 
-**Current status as of 2026-12-06. Phase 1 closed with project-owner approval.** The [human hand-check](../../handcheck_human.json) records 79 correct judgments across all eight full-tier languages and one skipped TypeScript item. TSX scored 10/10. The owner also confirmed 10 additional Express cross-file calls against their imported targets.
+**Current status as of 2026-12-06. Phase 1 closed with project-owner approval.** The [human hand-check](review/handcheck_human.json) records 79 correct judgments across all eight full-tier languages and one skipped TypeScript item. TSX scored 10/10. The owner also confirmed 10 additional Express cross-file calls against their imported targets.
 
 JS/TS cross-file call coverage remains sparse. In the reviewed graphs, Zustand had one imported-tier call edge and cmdk had about 30 call edges across 70 files. File-level `IMPORTS` and JSX `RENDERS` provide additional structure. The human results apply to the reviewed edges. [Current web metrics and test results](web_hardening_metrics.json)
 
