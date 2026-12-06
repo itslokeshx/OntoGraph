@@ -124,7 +124,7 @@ ontograph export /path/to/repo --db /tmp/repo.db
 ontograph export /path/to/repo --db /tmp/repo.db --canonical > /tmp/snapshot.jsonl
 ```
 
-`source --snapshot ID` recovers a file from a historical source manifest. Both export forms target the current graph. The optional `index --typescript-compiler /path/outside/repo/typescript.js` enables supplementary declaration evidence for JS, TS and TSX.
+`source --snapshot ID` recovers a file from a historical source manifest. Both export forms target the current graph. The optional `index --typescript-compiler /path/outside/repo/typescript.js` enables compiler declarations for JS, TS, TSX and JSX component references. Use `index --java-executable /path/outside/repo/java` with a JDK to record Java declarations selected by the compiler, including inherited and overloaded methods. The query command reports the compact structural graph. Inspect or export shows compiler declaration evidence.
 
 ## SQLite Schema
 

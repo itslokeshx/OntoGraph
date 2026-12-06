@@ -1,5 +1,7 @@
 # Stage 01 Green Gate
 
+This records the `ca33909` baseline. See the [semantic follow-up](semantic_followup.md) for updated recall, validation and remaining gate work.
+
 ## A. Executive verdict
 
 **BLOCKED.** SQLite schema 7 publishes an auditable, lossless source and syntax archive with a compact heuristic graph. Implementation and evaluation artifacts are pinned from engine commit `2b39f15`. The strengthened gate still requires broader controlled structural ground truth, higher real-world declaration recall and independent adjudication of trusted predictions across all language strata. Stage 02 is blocked.

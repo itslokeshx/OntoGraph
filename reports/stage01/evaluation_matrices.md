@@ -1,5 +1,7 @@
 # Stage 01 evaluation matrices
 
+This records the `ca33909` baseline. See the [semantic follow-up](semantic_followup.md) for updated recall, validation and remaining gate work.
+
 ## D. Repository evaluation
 
 The Git-tree reconciliation covered 5,580 committed entries. 3,446 of 3,446 in-scope source files matched their archived bytes.
