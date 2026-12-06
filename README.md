@@ -42,6 +42,41 @@ Grammar prefetch requires network access. Routine indexing uses the grammar cach
 | [`reports/stage01/`](reports/stage01/) | Phase 1 measurements, reproduction instructions, human review, and historical evidence |
 | `engine/`, `eval/`, `mcp_server/` | Package placeholders for later phases |
 
+## Roadmap and remaining checklist
+
+- [x] **Phase 1 — Code graph indexer.** Released as `phase1-done`.
+
+### Phase 2 — Baseline and data preparation (next)
+
+- [ ] **t06** Build the retrieval inputs using BM25, frozen MiniLM embeddings, and PageRank.
+- [ ] **t07** Implement `rank(repo, issue_text)` with lexical and embedding scores, PageRank, and traceback signals.
+- [ ] **t08** Freeze the SWE-bench Lite evaluation split and record baseline Recall@1, Recall@3, and Recall@5.
+- [ ] **t09** Build two-hop training graphs from SWE-bench and Multi-SWE-bench. Exclude SWE-bench Lite IDs from training and restrict Git history to commits before each issue's base commit.
+- [ ] **t10** Verify that at least 70% of evaluation cases include a gold file in the retrieved subgraph before starting GNN training.
+
+### Phase 3 — GNN development and training
+
+- [ ] **t11** Implement the heterogeneous GNN reranker.
+- [ ] **t12** Train the first model with multi-positive listwise loss.
+- [ ] **t13** Compare Recall@5 against the frozen baseline and measure cross-language transfer.
+- [ ] **t14** Export PyTorch and INT8 ONNX artifacts and verify the target of under 150 ms per graph on CPU.
+
+### Phase 4 — MCP integration and AST pruning
+
+- [ ] **t15** Build token-budgeted AST pruning that preserves the top-ranked target verbatim and summarizes neighboring files.
+- [ ] **t16** Add a repository context map based on Personalized PageRank.
+- [ ] **t17** Serve `localize_and_prune` and `get_repo_context` over MCP and verify the editor integration.
+- [ ] **t18** Extend the existing JSX and API-route coverage and add a file-level retrieval fallback for unsupported languages.
+
+### Phase 5 — Evaluation, demonstration, and launch
+
+- [ ] **t19** Benchmark agent runs with and without OntoGraph. Record token usage, tool calls, latency, and resolution rate.
+- [ ] **t20** Validate the offline demo across languages, including a full-stack broken-button scenario.
+- [ ] **t21** Publish the installable CLI, model artifacts, and reproducible benchmark results.
+- [ ] **t22** Finalize the technical report with comparisons, ablations, and measured limitations.
+
+[Detailed phase tracker](docs/roadmap/tracker.html)
+
 ## Validation
 
 ```bash
