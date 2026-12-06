@@ -159,6 +159,7 @@ class RawImportRow:
     raw: str
     kind: str
     line: int
+    end_byte: int | None = None
 
 
 @dataclass(slots=True)

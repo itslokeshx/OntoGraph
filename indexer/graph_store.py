@@ -744,6 +744,7 @@ class GraphStore:
                     raw=str(r["raw"]),
                     kind=str(r["kind"]),
                     line=int(r["line"]),
+                    end_byte=r["end_byte"],
                 )
                 for r in rows
             )
@@ -922,9 +923,9 @@ class GraphStore:
     def fixed_arities(self) -> dict[int, int]:
         return dict(self._conn.execute("SELECT id,fixed_arity FROM nodes WHERE fixed_arity IS NOT NULL"))
 
-    def all_functions_index(self) -> list[tuple[int, int, str, str, str, int]]:
+    def all_functions_index(self) -> list[tuple[int, int, str, str, str, int, int | None]]:
         rows = self._conn.execute(
-            "SELECT id, file_id, name, qualified_name, kind, start_line FROM nodes WHERE type = 'Function'"
+            "SELECT id, file_id, name, qualified_name, kind, start_line, end_byte FROM nodes WHERE type = 'Function'"
         ).fetchall()
         return [
             (
@@ -934,6 +935,7 @@ class GraphStore:
                 str(r["qualified_name"]),
                 str(r["kind"]),
                 int(r["start_line"]),
+                r["end_byte"],
             )
             for r in rows
         ]

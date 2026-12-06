@@ -824,12 +824,16 @@ def _resolve_calls_with_per_file(
         imp_by_qual[fid] = qmap
 
     unresolved_imp_quals: dict[int, set[str]] = defaultdict(set)
+    import_ends: dict[tuple[int, str], int] = {}
     wildcard_imp_map: dict[int, list[int]] = defaultdict(list)
     wildcard_imp_seen: dict[int, set[int]] = defaultdict(set)
     for imp in store.raw_imports_for_files(target_ids):
         sf = id_to_file.get(imp.file_id)
         if sf is None:
             continue
+        if imp.end_byte is not None:
+            key = (imp.file_id, imp.raw)
+            import_ends[key] = min(import_ends.get(key, imp.end_byte), imp.end_byte)
         q = _raw_import_qualifier(imp, sf.language)
         if q and q not in imp_by_qual.get(imp.file_id, {}):
             unresolved_imp_quals[imp.file_id].add(q)
@@ -845,16 +849,18 @@ def _resolve_calls_with_per_file(
     fn_qname: dict[int, str] = {}
     fn_kind: dict[int, str] = {}
     fn_fid: dict[int, int] = {}
+    fn_end: dict[int, int | None] = {}
     by_file_name: dict[tuple[int, str], list[tuple[int, str, str]]] = defaultdict(list)
     by_file_qname: dict[tuple[int, str], list[tuple[int, str]]] = defaultdict(list)
     by_file_qname_line: dict[tuple[int, str, int], int] = {}
     by_file_class_name: dict[tuple[int, str, str], list[int]] = defaultdict(list)
     by_global_name: dict[str, list[tuple[int, int, str, str]]] = defaultdict(list)
 
-    for nid, fid, name, qname, kind, start_line in all_fns:
+    for nid, fid, name, qname, kind, start_line, end_byte in all_fns:
         fn_qname[nid] = qname
         fn_kind[nid] = kind
         fn_fid[nid] = fid
+        fn_end[nid] = end_byte
         by_file_name[(fid, name)].append((nid, qname, kind))
         by_file_qname[(fid, qname)].append((nid, kind))
         by_file_qname_line[(fid, qname, start_line)] = nid
@@ -893,9 +899,8 @@ def _resolve_calls_with_per_file(
     candidate_rows = []
 
     for call in raw_calls:
-        if call.caller_node_id is None:
-            continue
-        caller_calls += 1
+        has_caller = call.caller_node_id is not None
+        caller_calls += has_caller
         src_file = id_to_file[call.file_id]
         lang = src_file.language
         cname = call.callee_name
@@ -910,6 +915,12 @@ def _resolve_calls_with_per_file(
         pkg_fids = same_pkg_files.get(pkey, []) if pkey is not None else []
         pkg_fid_set = set(pkg_fids)
         imp_fids = imported_map.get(call.file_id, [])
+        import_available = True
+        if not has_caller and call.lexical_kind == "import" and lang in {"python", "javascript", "typescript", "tsx"}:
+            imported_at = import_ends.get((call.file_id, call.lexical_target))
+            import_available = imported_at is not None and call.start_byte is not None and imported_at <= call.start_byte
+            if call.call_kind == "call" and call.lexical_symbol in (None, "*", "default"):
+                import_available = False
 
         if call.lexical_kind == "external":
             is_external = True
@@ -930,9 +941,14 @@ def _resolve_calls_with_per_file(
                     was_ambiguous = True
                 elif target_nid is None and len(same_q) == 1:
                     target_nid = same_q[0]
+                end = fn_end.get(target_nid)
+                if not has_caller and lang in {"python", "javascript", "typescript", "tsx"} and (
+                    end is None or call.start_byte is None or end > call.start_byte
+                ):
+                    target_nid = None
                 if target_nid is not None and not was_ambiguous:
                     resolved = (target_nid, "same_file", 1.0)
-        elif call.lexical_kind == "import" and call.lexical_target:
+        elif call.lexical_kind == "import" and call.lexical_target and import_available:
             tfids, is_ext = _resolve_lex_import(src_file, call.lexical_target, call.line)
             if is_ext:
                 is_external = True
@@ -943,7 +959,8 @@ def _resolve_calls_with_per_file(
                     handled_lexically = True
                     sym = call.lexical_symbol
                     lookup_names = [sym] if sym and sym not in ("*", "default") and sym != cname else []
-                    lookup_names.append(cname)
+                    if has_caller or not lookup_names:
+                        lookup_names.append(cname)
                     for ln in lookup_names:
                         cands: list[int] = []
                         for tfid in tfids:
@@ -1021,7 +1038,7 @@ def _resolve_calls_with_per_file(
                                 alternatives.update(mod_cands)
                                 was_ambiguous = True
 
-        if not handled_lexically:
+        if not handled_lexically and has_caller:
             if call.is_member:
                 qual = (call.qualifier or "").strip()
                 if call.receiver_is_self:
@@ -1221,6 +1238,19 @@ def _resolve_calls_with_per_file(
                             was_ambiguous = True
 
         incompatible_arity = False
+        if lang == "java" and call.call_kind == "new" and call.argument_count is not None and was_ambiguous:
+            # Constructors belong to the instantiated class. Arity can eliminate fixed
+            # signatures, while variadic or unknown signatures remain candidates.
+            viable = {nid for nid in alternatives if fixed_arities.get(nid, call.argument_count) == call.argument_count}
+            if len(viable) == 1 and not any(fn_kind[nid] != "constructor" for nid in alternatives):
+                target = next(iter(viable))
+                owners = {(fn_fid[nid], fn_qname[nid].rsplit(".", 1)[0]) for nid in alternatives}
+                if target in fixed_arities and len(owners) == 1:
+                    resolved = _select_imported_target([target], set(), fn_fid, call.file_id, pkg_fid_set)
+            alternatives = viable
+            incompatible_arity = not viable
+            was_ambiguous = bool(viable) and resolved is None
+
         if resolved is not None and call.argument_count is not None:
             expected = fixed_arities.get(resolved[0])
             if expected is not None and expected != call.argument_count:
@@ -1239,6 +1269,8 @@ def _resolve_calls_with_per_file(
             alternatives.add(target)
         candidate_rows.extend((call.id,nid) for nid in sorted(alternatives))
         evidence.append((outcome, rule, target, call.id))
+        if not has_caller:
+            continue
         counts = per_file_counts[call.file_id]
         if resolved is not None:
             dst_nid, tier, conf = resolved
