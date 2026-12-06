@@ -76,3 +76,19 @@ def test_ambiguous_cpp_overloads_preserve_candidate_locations(tmp_path):
         call,=[f for f in file_view(store,entry)["facts"] if f["kind"]=="call"]
         assert call["evidence"]["outcome"]=="ambiguous"
         assert [row[2] for row in call["evidence"]["candidates"]]==[1,2]
+
+
+def test_java_call_cannot_select_an_incompatible_method_arity(tmp_path):
+    root = tmp_path / "repo"
+    root.mkdir()
+    (root / "Base.java").write_text("class Base { int read(){ return 0; } }")
+    (root / "Child.java").write_text("class Child extends Base { int read(String key){ return 1; } }")
+    (root / "Use.java").write_text("class Use { int run(Child value){ return value.read(); } }")
+    db = tmp_path / "db"
+    index_repo(root, db, mine_cochange=False)
+    with GraphStore.open(db) as store:
+        entry = next(e for e in store.archive.manifest(store.get_meta("snapshot")) if e.path == "Use.java")
+        call, = [fact for fact in file_view(store, entry)["facts"] if fact["kind"] == "call"]
+        assert call["evidence"]["argument_count"] == 0
+        assert call["evidence"]["outcome"] == "unresolved"
+        assert call["evidence"]["rule"] == "incompatible_arity"

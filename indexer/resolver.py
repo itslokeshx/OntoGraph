@@ -885,6 +885,7 @@ def _resolve_calls_with_per_file(
         return res
 
     raw_calls = store.raw_calls_for_files(target_ids)
+    fixed_arities = store.fixed_arities() if any(f.language == "java" for f in files_map.values()) else {}
     best_edges: dict[tuple[int, int], ResolvedEdge] = {}
     per_file_counts: dict[int, list[int]] = {fid: [0, 0, 0, 0, 0, 0] for fid in target_ids}
     caller_calls = 0
@@ -1219,6 +1220,13 @@ def _resolve_calls_with_per_file(
                             alternatives.update(glob_cands)
                             was_ambiguous = True
 
+        incompatible_arity = False
+        if resolved is not None and call.argument_count is not None:
+            expected = fixed_arities.get(resolved[0])
+            if expected is not None and expected != call.argument_count:
+                resolved = None
+                incompatible_arity = True
+
         if resolved:
             target, rule, confidence = resolved
             outcome = "internal" if confidence >= TRUSTED_EDGE_CONFIDENCE else "candidate"
@@ -1226,7 +1234,7 @@ def _resolve_calls_with_per_file(
             target = None
             outcome = ("external" if is_external else "ambiguous" if was_ambiguous else
                        "dynamic" if call.lexical_kind == "local_shadow" else "unresolved")
-            rule = call.lexical_kind or outcome
+            rule = "incompatible_arity" if incompatible_arity else (call.lexical_kind or outcome)
         if outcome == "candidate":
             alternatives.add(target)
         candidate_rows.extend((call.id,nid) for nid in sorted(alternatives))

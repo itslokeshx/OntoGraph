@@ -29,7 +29,7 @@ def _tree(store, entry):
 def site_evidence(store, path):
     query = """
         SELECT c.start_byte,c.end_byte,c.outcome,c.rule,c.callee_name,c.qualifier,
-               c.receiver_type,c.lexical_kind,c.lexical_target,c.lexical_symbol,
+               c.receiver_type,c.argument_count,c.lexical_kind,c.lexical_target,c.lexical_symbol,
                tf.path target_path,n.qualified_name target_name,n.start_line target_line,
                n.start_byte target_start,n.end_byte target_end,tf.sha256 target_digest
         FROM raw_calls c JOIN files f ON c.file_id=f.id

@@ -772,6 +772,19 @@ def _first_child_call_strategy(
     return _leaf_from_callee(target, data, config)
 
 
+def _java_arity(node: Any, *, declaration: bool) -> int | None:
+    items = node.child_by_field_name("parameters" if declaration else "arguments")
+    if items is None or items.has_error:
+        return None
+    children = [child for child in items.named_children if not child.is_extra]
+    if declaration:
+        if any(child.type not in {"formal_parameter", "receiver_parameter"} for child in children):
+            # Variadic or unfamiliar constructs need richer applicability analysis.
+            return None
+        return sum(child.type == "formal_parameter" for child in children)
+    return len(children)
+
+
 def _extract_call(
     node: Any,
     data: bytes,
@@ -810,6 +823,7 @@ def _extract_call(
         line=node.start_point[0] + 1,
         caller_index=caller_index,
         call_kind=call_kind,
+        argument_count=_java_arity(node, declaration=False) if config.name == "java" else None,
     )
 
 
@@ -2710,6 +2724,7 @@ def _walk_tree(
                         start_line=node.start_point[0] + 1,
                         end_line=node.end_point[0] + 1,
                         start_byte=node.start_byte, end_byte=node.end_byte,
+                        fixed_arity=_java_arity(node, declaration=True) if config.name == "java" else None,
                         signature=sig,
                         body_text=body_text,
                         body_truncated=truncated,

@@ -40,6 +40,7 @@ class FunctionRecord:
     parent_index: int | None
     start_byte: int | None = None
     end_byte: int | None = None
+    fixed_arity: int | None = None
 
 
 @dataclass(slots=True)
@@ -67,6 +68,7 @@ class CallRecord:
     receiver_pkg: str | None = None
     start_byte: int | None = None
     end_byte: int | None = None
+    argument_count: int | None = None
 
 
 @dataclass(slots=True)
@@ -177,6 +179,7 @@ class RawCallRow:
     receiver_pkg: str | None = None
     start_byte: int | None = None
     end_byte: int | None = None
+    argument_count: int | None = None
 
 
 @dataclass(slots=True)

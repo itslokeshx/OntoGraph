@@ -27,7 +27,7 @@ from indexer.models import (
 
 logger = logging.getLogger(__name__)
 
-SCHEMA_VERSION = "6"
+SCHEMA_VERSION = "7"
 DEFAULT_DB_NAME = ".cache.db"
 
 REVERSE_EDGE_TYPE: dict[str, str] = {
@@ -80,7 +80,7 @@ CREATE TABLE IF NOT EXISTS nodes (
   kind TEXT NOT NULL,
   start_line INTEGER NOT NULL,
   end_line INTEGER NOT NULL,
-  start_byte INTEGER, end_byte INTEGER,
+  start_byte INTEGER, end_byte INTEGER, fixed_arity INTEGER,
   signature TEXT NOT NULL,
   body_text TEXT NOT NULL,
   body_truncated INTEGER NOT NULL DEFAULT 0,
@@ -128,7 +128,7 @@ CREATE TABLE IF NOT EXISTS raw_calls (
   lexical_target TEXT,
   lexical_symbol TEXT,
   receiver_pkg TEXT,
-  start_byte INTEGER, end_byte INTEGER,
+  start_byte INTEGER, end_byte INTEGER, argument_count INTEGER,
   outcome TEXT NOT NULL DEFAULT 'unresolved', rule TEXT,
   target INTEGER REFERENCES nodes(id) ON DELETE SET NULL
 );
@@ -224,7 +224,7 @@ class GraphStore:
             existing = store.get_meta("schema_version") if "meta" in tables else None
             if existing == SCHEMA_VERSION:
                 return store
-            if existing is not None and not (rebuild and existing in {"2", "3", "4", "5"}):
+            if existing is not None and not (rebuild and existing in {"2", "3", "4", "5", "6"}):
                 raise SchemaVersionError(f"database {path} has schema_version={existing}, expected {SCHEMA_VERSION}")
             # Keep the rebuild transaction open until index_repo publishes the replacement.
             conn.execute("BEGIN IMMEDIATE")
@@ -235,7 +235,7 @@ class GraphStore:
                     conn.execute("COMMIT")
                     return store
             if existing is not None:
-                if existing not in {"2","3","4","5"} or not rebuild:
+                if existing not in {"2","3","4","5","6"} or not rebuild:
                     raise SchemaVersionError(f"unsupported schema_version={existing}")
                 previous = store.get_meta("repo_root")
                 if repository and previous and str(repository) != previous:
@@ -389,8 +389,8 @@ class GraphStore:
                 ncur = self._conn.execute(
                     "INSERT INTO nodes "
                     "(type, file_id, name, qualified_name, kind, start_line, end_line, "
-                    "signature, body_text, body_truncated, start_byte, end_byte) "
-                    "VALUES ('Function', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "signature, body_text, body_truncated, start_byte, end_byte, fixed_arity) "
+                    "VALUES ('Function', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (
                         file_id,
                         fn.name,
@@ -400,7 +400,7 @@ class GraphStore:
                         fn.end_line,
                         fn.signature,
                         fn.body_text,
-                        1 if fn.body_truncated else 0, fn.start_byte, fn.end_byte,
+                        1 if fn.body_truncated else 0, fn.start_byte, fn.end_byte, fn.fixed_arity,
                     ),
                 )
                 nid = int(ncur.lastrowid)
@@ -438,7 +438,7 @@ class GraphStore:
                         call.lexical_kind,
                         call.lexical_target,
                         call.lexical_symbol,
-                        call.receiver_pkg, call.start_byte, call.end_byte,
+                        call.receiver_pkg, call.start_byte, call.end_byte, call.argument_count,
                     )
                     for call in extraction.calls
                 ]
@@ -446,8 +446,8 @@ class GraphStore:
                     "INSERT INTO raw_calls "
                     "(file_id, caller_node_id, callee_name, qualifier, is_member, line, "
                     "receiver_type, receiver_is_self, call_kind, lexical_kind, "
-                    "lexical_target, lexical_symbol, receiver_pkg, start_byte, end_byte) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "lexical_target, lexical_symbol, receiver_pkg, start_byte, end_byte, argument_count) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     call_rows,
                 )
 
@@ -773,6 +773,7 @@ class GraphStore:
                     lexical_target=r["lexical_target"],
                     lexical_symbol=r["lexical_symbol"],
                     receiver_pkg=r["receiver_pkg"], start_byte=r["start_byte"], end_byte=r["end_byte"],
+                    argument_count=r["argument_count"],
                 )
                 for r in rows
             )
@@ -917,6 +918,9 @@ class GraphStore:
             for r in rows:
                 mapping[int(r["src_fid"])].append(int(r["dst_fid"]))
         return mapping
+
+    def fixed_arities(self) -> dict[int, int]:
+        return dict(self._conn.execute("SELECT id,fixed_arity FROM nodes WHERE fixed_arity IS NOT NULL"))
 
     def all_functions_index(self) -> list[tuple[int, int, str, str, str, int]]:
         rows = self._conn.execute(
