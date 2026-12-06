@@ -13,7 +13,7 @@ TYPES = {"interface_declaration", "trait_item", "enum_item", "enum_declaration",
          "struct_specifier", "class_specifier", "class_declaration", "class_definition", "record_declaration",
          "namespace_definition", "type_spec", "type_alias", "type_alias_declaration", "type_item"}
 DECLARATIONS = {"method_signature", "abstract_method_signature", "function_signature_item",
-                "function_signature", "function_declarator"}
+                "function_signature", "function_declarator", "method_elem"}
 PARAMETERS = {"parameter_declaration", "formal_parameter", "spread_parameter", "required_parameter",
               "optional_parameter", "typed_parameter", "default_parameter", "typed_default_parameter",
               "parameter", "variadic_parameter_declaration", "self_parameter"}
@@ -74,6 +74,9 @@ def facts(rows: list, data: bytes, cfg: LanguageConfig) -> Iterator[dict]:
         elif cfg.name == "go" and grammar == "identifier" and field_name == "name" and parent_type == "parameter_declaration":
             kind = "parameter"
             name = name_of(i)
+        elif grammar == "identifier" and parent_type == "arrow_function" and field_name == "parameter":
+            kind = "parameter"
+            name = name_of(i)
         elif grammar in PARAMETERS or grammar == "identifier" and parent_type in {"parameters", "formal_parameters", "lambda_parameters"}:
             kind = "parameter"
             name = base_name(i) if grammar == "identifier" else base_name(field(i, "name", "pattern", "declarator"))
@@ -90,6 +93,12 @@ def facts(rows: list, data: bytes, cfg: LanguageConfig) -> Iterator[dict]:
                 continue
         elif grammar in cfg.call_types or grammar in EXTRA_CALLS:
             kind = "call"
+        elif cfg.name in {"javascript", "tsx"} and grammar in {"jsx_opening_element", "jsx_self_closing_element"}:
+            tag = field(i, "name")
+            name = name_of(tag) if tag is not None else ""
+            if not name or (not name[0].isupper() and "." not in name):
+                continue
+            kind = "component_site"
         elif grammar in cfg.import_types or grammar == "export_statement":
             kind = "export" if grammar == "export_statement" else "import"
         elif grammar in cfg.identifier_types:
@@ -108,4 +117,7 @@ def facts(rows: list, data: bytes, cfg: LanguageConfig) -> Iterator[dict]:
             args = field(i, "arguments")
             fact.update(callee=rows[target][3:5] if target is not None else None,
                         arguments=rows[args][3:5] if args is not None else None)
+        if kind == "component_site":
+            fact["evidence"] = {"outcome": "unresolved", "rule": "jsx_binding_unavailable"}
+            fact["callee"] = rows[tag][3:5]
         yield fact

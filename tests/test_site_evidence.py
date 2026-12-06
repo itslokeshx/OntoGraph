@@ -92,3 +92,36 @@ def test_java_call_cannot_select_an_incompatible_method_arity(tmp_path):
         assert call["evidence"]["argument_count"] == 0
         assert call["evidence"]["outcome"] == "unresolved"
         assert call["evidence"]["rule"] == "incompatible_arity"
+
+
+def test_single_arrow_parameter_and_jsx_component_have_own_facts(tmp_path):
+    root = tmp_path / "repo"
+    root.mkdir()
+    (root / "View.tsx").write_text("const View = props => <Widget text={props.text} />;")
+    db = tmp_path / "db"
+    index_repo(root, db, mine_cochange=False)
+    with GraphStore.open(db) as store:
+        entry, = store.archive.manifest(store.get_meta("snapshot"))
+        facts = file_view(store, entry)["facts"]
+        parameter, = [fact for fact in facts if fact["kind"] == "parameter"]
+        component, = [fact for fact in facts if fact["kind"] == "component_site"]
+        assert parameter["name"] == "props"
+        assert component["name"] == "Widget"
+        assert component["evidence"]["outcome"] == "unresolved"
+        assert component["owner_id"] == parameter["owner_id"]
+
+
+def test_go_interface_method_is_an_owned_callable_declaration(tmp_path):
+    root = tmp_path / "repo"
+    root.mkdir()
+    (root / "reader.go").write_text("package reader\ntype Reader interface { Read(key string) int }")
+    db = tmp_path / "db"
+    index_repo(root, db, mine_cochange=False)
+    with GraphStore.open(db) as store:
+        entry, = store.archive.manifest(store.get_meta("snapshot"))
+        facts = file_view(store, entry)["facts"]
+        declaration, = [fact for fact in facts if fact["kind"] == "callable"]
+        owner, = [fact for fact in facts if fact["kind"] == "type"]
+        assert declaration["name"] == "Read"
+        assert declaration["body"] is None
+        assert declaration["owner_id"] == owner["id"]
