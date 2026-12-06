@@ -4,11 +4,10 @@ from collections import defaultdict
 import logging
 import math
 import os
-
-from indexer.inventory import path_key
 from pathlib import Path
 import subprocess
 
+from indexer.inventory import path_key
 from indexer.models import CoChangeEdge
 
 logger = logging.getLogger(__name__)
@@ -17,9 +16,11 @@ GIT_TIMEOUT_SECONDS = 60
 
 
 def resolve_commit(repo_root: Path, ref: str) -> str | None:
+    if not (repo_root / ".git").exists():
+        return None
     try:
         proc = subprocess.run(
-            ["git", "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}"],
+            ["git", "--no-replace-objects", "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}"],
             cwd=repo_root,
             capture_output=True,
             text=True,
@@ -62,6 +63,8 @@ def mine_cochange(
     max_files_per_commit: int = 30,
     min_cooccurrence: int = 2,
     top_partners: int = 10,
+    *,
+    include_base: bool | None = None,
 ) -> list[CoChangeEdge]:
     root = Path(repo_root)
     if not known_paths or max_commits <= 0:
@@ -72,8 +75,10 @@ def mine_cochange(
     if resolved_base is None:
         return []
 
+    include_anchor = base_commit is None if include_base is None else include_base
     cmd = [
         "git",
+        "--no-replace-objects",
         "log",
         resolved_base,
         "--no-merges",
@@ -102,7 +107,7 @@ def mine_cochange(
         return []
 
     parsed = _parse_git_log(proc.stdout)
-    if base_commit is not None and parsed and parsed[0][0] == resolved_base:
+    if not include_anchor and parsed and parsed[0][0] == resolved_base:
         parsed = parsed[1:]
     parsed = parsed[:max_commits]
 

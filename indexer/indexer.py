@@ -186,7 +186,9 @@ def index_repo(
                 stats.files_resolved = resolve_scope(store, sorted(scope), repo_root=root).files_resolved
                 timings["resolve"] = time.perf_counter() - t0
                 if mine_cochange and base:
-                    store.replace_cochange_edges(run_mine_cochange(root, base if base_commit else None, set(projection)))
+                    store.replace_cochange_edges(
+                        run_mine_cochange(root, base, set(projection), include_base=not base_commit)
+                    )
                 else:
                     store.replace_cochange_edges([])
                 store.set_meta("cochange_base_commit", base_commit or "")

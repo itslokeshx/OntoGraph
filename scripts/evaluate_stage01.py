@@ -3,6 +3,7 @@ import argparse
 from collections import Counter
 from dataclasses import asdict
 import json
+import os
 from pathlib import Path
 import platform
 import resource
@@ -13,11 +14,46 @@ import time
 from indexer.audit import audit
 from indexer.graph_store import SCHEMA_VERSION, GraphStore
 from indexer.indexer import index_repo
+from indexer.inventory import path_key
+from indexer.languages import language_for_path
 from indexer.parsing import installed_versions
 
 
 def git(path, *args):
     return subprocess.check_output(["git","-c","core.fsmonitor=false",*args],cwd=path,text=True).strip()
+
+
+def committed_inventory(root, commit, entries):
+    """Compare the published inventory with the pinned Git tree independently of discovery."""
+    tree = subprocess.check_output(["git", "ls-tree", "-r", "-z", commit], cwd=root)
+    by_path = {entry.path: entry for entry in entries}
+    missing = []
+    source_totals = Counter()
+    exclusions = Counter()
+    tracked = set()
+    for row in tree.split(b"\0"):
+        if not row:
+            continue
+        info, name = row.split(b"\t", 1)
+        mode = info.split()[0]
+        path = os.fsdecode(name)
+        key = path_key(path)
+        tracked.add(key)
+        language = language_for_path(path) if mode in {b"100644", b"100755"} else None
+        if language:
+            source_totals[language.name] += 1
+        entry = by_path.get(key)
+        if entry is None or not entry.tracked or entry.status == "absent":
+            missing.append(key)
+        elif entry.status == "excluded":
+            exclusions[entry.reason] += 1
+    return {
+        "committed_entries": len(tracked),
+        "committed_source_by_language": dict(sorted(source_totals.items())),
+        "exclusions": dict(sorted(exclusions.items())),
+        "missing_or_unaccounted": sorted(missing),
+        "unexpected_manifest_entries": sorted(by_path.keys() - tracked),
+    }
 
 
 def evaluate(spec, root, output, compiler):
@@ -38,6 +74,7 @@ def evaluate(spec, root, output, compiler):
         result = audit(store,path,reparse=True)
         audit_sec = time.perf_counter()-t
         entries = store.archive.manifest(stats.snapshot)
+        independent = committed_inventory(path, spec["commit"], entries)
         target = [e for e in entries if e.language==spec["language"] and e.source and e.digest]
         # Conservative second denominator for the minimum-100 gate: remove identical contents
         # and obvious generated/vendored fixtures. Keep the full archive and report both.
@@ -53,7 +90,8 @@ def evaluate(spec, root, output, compiler):
         sums = dict(store._conn.execute("SELECT 'source',coalesce(sum(length(content)),0) FROM source_objects "
                                         "UNION ALL SELECT 'syntax',coalesce(sum(length(packed)),0) FROM syntax_trees"))
         provider = store.get_meta("provider_result")
-    res = dict(**spec, index=asdict(stats), audit=result, target_sources=len(target), unique_target_after_filters=len(distinct),
+    res = dict(**spec, index=asdict(stats), audit=result, git_inventory=independent,
+               target_sources=len(target), unique_target_after_filters=len(distinct),
                excluded=sum(e.status=="excluded" for e in entries), unsupported=sum(e.classification=="unsupported" for e in entries),
                full_seconds=full,audit_seconds=audit_sec,storage_bytes=sums, db_bytes=db.stat().st_size,
                peak_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,

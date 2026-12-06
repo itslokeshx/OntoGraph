@@ -6,13 +6,13 @@ from dataclasses import asdict
 from hashlib import sha256
 import json
 from pathlib import Path
-import sqlite3
 import zlib
 
 from indexer.graph_store import GraphStore
 from indexer.inventory import discover, physical_path, read_bytes
 from indexer.languages import LANGUAGE_CONFIGS
-from indexer.models import StageError
+from indexer.merkle_sync import MAX_FILE_BYTES
+from indexer.models import GrammarUnavailable, StageError
 from indexer.snapshots import manifest_id
 from indexer.structure import facts
 from indexer.syntax import replay, unpack, validate
@@ -30,7 +30,8 @@ def site_evidence(store, path):
     query = """
         SELECT c.start_byte,c.end_byte,c.outcome,c.rule,c.callee_name,c.qualifier,
                c.receiver_type,c.lexical_kind,c.lexical_target,c.lexical_symbol,
-               tf.path target_path,n.qualified_name target_name,n.start_line target_line
+               tf.path target_path,n.qualified_name target_name,n.start_line target_line,
+               n.start_byte target_start,n.end_byte target_end,tf.sha256 target_digest
         FROM raw_calls c JOIN files f ON c.file_id=f.id
         LEFT JOIN nodes n ON c.target=n.id LEFT JOIN files tf ON tf.id=n.file_id
         WHERE f.path=? ORDER BY c.start_byte,c.end_byte
@@ -66,9 +67,13 @@ def file_view(store, entry, *, syntax=False, identifiers=False):
         imp["targets"] = json.loads(imp["targets"])
     result["imports"] = imports
     records = []
+    identity = sha256(json.dumps([store.get_meta("repo_root"), entry.path, entry.digest,
+                                  entry.language, store.get_meta("analysis_configuration")]).encode()).hexdigest()
     for fact in facts(rows, data, LANGUAGE_CONFIGS[entry.language]):
         if fact["kind"] == "identifier" and not identifiers:
             continue
+        fact["id"] = f"{identity}:{fact['node']}"
+        fact["owner_id"] = f"{identity}:{fact['owner']}" if fact["owner"] is not None else None
         if fact["kind"] == "call":
             decision = evidence.get((fact["start"], fact["end"]))
             fact["evidence"] = decision or {"outcome": "unresolved", "rule": "no_semantic_binding"}
@@ -150,7 +155,7 @@ def audit(store: GraphStore, root: Path, *, disk: bool = True, syntax: bool = Tr
                         outcomes[decision.get("outcome","unresolved")] += 1
                 if evidence:
                     fail(e.path, "raw call without canonical syntax site")
-            except (ValueError, TypeError, IndexError, zlib.error) as exc:
+            except (GrammarUnavailable, ValueError, TypeError, IndexError, zlib.error) as exc:
                 fail(e.path, str(exc))
     integrity = store.integrity_check()
     integrity["sqlite"] = [r[0] for r in conn.execute("PRAGMA integrity_check")]
@@ -173,6 +178,21 @@ def audit(store: GraphStore, root: Path, *, disk: bool = True, syntax: bool = Tr
                             "WHERE i.digest IS NOT f.sha256", (current,)).fetchone()[0]
     if mismatch:
         fail("", f"{mismatch} file hashes disagree with current manifest")
+    missing = conn.execute(
+        "SELECT count(*) FROM inventory i LEFT JOIN files f ON i.path=f.path "
+        "WHERE i.snapshot=? AND i.digest IS NOT NULL AND i.size<=? AND f.id IS NULL",
+        (current, MAX_FILE_BYTES),
+    ).fetchone()[0]
+    if missing:
+        fail("", f"{missing} eligible inventory entries lack projection file nodes")
+    if syntax:
+        call_total = conn.execute(
+            "SELECT coalesce(sum(t.calls),0) FROM inventory i JOIN syntax_trees t USING(digest,language) "
+            "WHERE i.snapshot=? AND i.language!='text' AND t.configuration=?",
+            (current, snap["configuration"]),
+        ).fetchone()[0]
+        if sum(outcomes.values()) != call_total:
+            fail("", f"{sum(outcomes.values())} represented call outcomes for {call_total} archived sites")
     wrong_types = conn.execute("""SELECT count(*) FROM edges e JOIN nodes s ON e.src=s.id JOIN nodes d ON e.dst=d.id
         WHERE CASE e.type WHEN 'CALLS' THEN s.type!='Function' OR d.type!='Function'
           WHEN 'CALLED_BY' THEN s.type!='Function' OR d.type!='Function'
