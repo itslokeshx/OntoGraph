@@ -1,6 +1,6 @@
 # OntoGraph — Phase 1 (Config-Driven Multi-Language Indexer)
 
-**Stage 01 is blocked at the strengthened Green Gate.** The current release candidate uses SQLite schema 7. See the [Green Gate report](reports/stage01/final_green_gate.md) and the [reproduction commands](reports/stage01/reproduce.md).
+**Phase 1 is closed with project-owner approval.** The indexer uses SQLite schema 8. [Green Gate report](reports/stage01/final_green_gate.md) · [Human review evidence](handcheck_human.json) · [Reproduction commands](reports/stage01/reproduce.md)
 
 OntoGraph inventories a working tree, preserves exact source bytes, archives the available Tree-sitter concrete syntax trees, and derives a compact file/function graph. The tagged schema-3 milestone `v0.1.0-indexer` at `35869e6` is the performance and regression baseline.
 

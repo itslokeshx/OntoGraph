@@ -8,7 +8,7 @@ The resolver tracks hoisted and local bindings, import aliases, receiver types a
 
 The fixture suite exercises eight languages, lexical and receiver regression examples, CLI queries, selected mutation equivalence, Git-base exclusion, limits and fail-soft behavior. The synthetic generator and bench_index implement the four historical scenarios. The tracked HTML is a project plan, with no indexer service or live backend binding. The empty downstream package entry points supply no evidence of analysis.
 
-The verification_human_v3 files contain 89 yes records and one skip. The parallel verification_v3 set contains 80 yes records. They lack exact source hashes, reviewer identities and pinned checkout commits. Their overlapping records cannot be summed as independent observations. Historic repository counts, old DB integrity and original-site verdicts have no reproducible pinned database in this checkout.
+The archived verification_human_v3 files contain 89 yes records and one skip. The parallel verification_v3 set contains 80 yes records. They lack exact source hashes, reviewer identities and pinned checkout commits. Their overlapping records cannot be summed as independent observations. Historic repository counts, old DB integrity and original-site verdicts have no reproducible pinned database in this checkout. [Verification archive](archive/)
 
 The 500-file run reproduced 1,500 functions and 8,936 directed edges. Schema 3 DB size was 1,875,968 bytes and SQLite integrity_check returned ok. Three-run medians were 671.88 ms full, 31.53 ms no-op, 119.32 ms edit and 115.03 ms rename. Historical wall times are environment dependent.
 

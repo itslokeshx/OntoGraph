@@ -248,7 +248,7 @@ td strong{color:var(--text);font-weight:500}
 <div class="modal-bg" id="rstModal" role="dialog" aria-modal="true" aria-labelledby="rstTitle">
   <div class="modal-box">
     <div class="modal-title" id="rstTitle">Reset all OntoGraph progress?</div>
-    <div class="modal-desc">This clears all checked tasks and verification notes from local storage. Export a JSON backup first if you want to keep your log.</div>
+    <div class="modal-desc">This restores the published Phase 1 checklist and clears verification notes from local storage. Export a JSON backup first if you want to keep your log.</div>
     <div class="modal-act">
       <button class="tb-btn" id="rstCancel" type="button">Cancel</button>
       <button class="tb-btn danger" id="rstConfirm" type="button" style="border-color:var(--red);color:var(--red)">Confirm Reset</button>
@@ -333,12 +333,16 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;
 const pc = (a, b) => b ? Math.round(a / b * 100) : 0;
 const PHASE_ONE_CHECKED = { t01: true, t02: true, t03: true, t04: true, t05: true };
 
+function trackerState(stored) {
+  return { c: { ...PHASE_ONE_CHECKED, ...stored?.c }, nt: stored?.nt || {} };
+}
+
 function load() {
   try {
     const o = JSON.parse(localStorage.getItem(K));
-    if (o && typeof o === 'object') return { c: { ...(o.c || {}), ...PHASE_ONE_CHECKED }, nt: o.nt || {} };
+    if (o && typeof o === 'object') return trackerState(o);
   } catch (e) {}
-  return { c: { ...PHASE_ONE_CHECKED }, nt: {} };
+  return trackerState();
 }
 function save() { try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) {} }
 
@@ -633,7 +637,7 @@ function go(k) {
 
 function toggleTask(id) {
   const y = scrollY;
-  if (S.c[id]) delete S.c[id]; else S.c[id] = 1;
+  S.c[id] = !S.c[id];
   save();
   render();
   scrollTo(0, y);
@@ -719,7 +723,7 @@ $('#imp').addEventListener('change', e => {
     try {
       const o = JSON.parse(r.result);
       if (!o || typeof o !== 'object' || typeof o.c !== 'object') throw new Error('Invalid');
-      S = { c: o.c || {}, nt: o.nt || {} };
+      S = trackerState(o);
       save(); render(); showToast('Progress backup imported');
     } catch (err) { showToast('Invalid JSON backup file'); }
   };
@@ -730,8 +734,8 @@ $('#rst').addEventListener('click', () => $('#rstModal').classList.add('open'));
 $('#rstCancel').addEventListener('click', () => $('#rstModal').classList.remove('open'));
 $('#rstModal').addEventListener('click', e => { if (e.target === $('#rstModal')) $('#rstModal').classList.remove('open'); });
 $('#rstConfirm').addEventListener('click', () => {
-  S = { c: {}, nt: {} }; save(); $('#rstModal').classList.remove('open'); render();
-  showToast('All progress reset');
+  S = trackerState(); save(); $('#rstModal').classList.remove('open'); render();
+  showToast('Published progress restored');
 });
 
 $('#noteCancel').addEventListener('click', closeNote);
