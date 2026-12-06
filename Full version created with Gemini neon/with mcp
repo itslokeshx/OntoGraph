@@ -1,0 +1,210 @@
+localize_and_prune.json#L1
+output.txt#L1-260
+output.txt#L1-281
+output.txt#L1-251
+checkoutController.js#L1-33
+PlaceOrderButton.tsx#L1-14
+useCheckout.ts#L1-24
+checkoutApi.ts#L1-8
+pricingService.js#L1-12
+CheckoutForm.tsx#L1-21
+OrderSummary.tsx#L1-14
+app.js#L1-22
+couponController.js#L1-9
+couponApi.ts#L1-8
+useCoupon.ts#L1-9
+CouponInput.tsx#L1-19
+checkoutRoutes.js#L1-6
+Product.js#L1-3
+paymentService.js#L1-7
+notificationService.js#L1-4
+couponService.js#L1-12
+inventoryService.js#L1-14
+shippingService.js#L1-8
+Cart.js#L1-6
+Order.js#L1-11
+
+No files were modified. Below are the root causes, exact file paths and line numbers, token_accounting metrics from OntoGraph localize_and_prune, and the complete list of tool calls made.
+
+
+Analyzed localize_and_prune.json:L1
+Analyzing instructions.md
+Used MCP tool: ontograph/localize_and_prune
+Used MCP tool: ontograph/localize_and_prune
+Used MCP tool: ontograph/localize_and_prune
+Used MCP tool: ontograph/localize_and_prune
+Analyzed output.txt:L1-260
+Analyzed output.txt:L1-281
+Analyzed output.txt:L1-251
+Analyzed checkoutController.js:L1-33
+Analyzed PlaceOrderButton.tsx:L1-14
+Analyzed useCheckout.ts:L1-24
+Analyzed checkoutApi.ts:L1-8
+Analyzed pricingService.js:L1-12
+Analyzed CheckoutForm.tsx:L1-21
+Analyzed OrderSummary.tsx:L1-14
+Analyzed app.js:L1-22
+Analyzed couponController.js:L1-9
+Analyzed couponApi.ts:L1-8
+Analyzed useCoupon.ts:L1-9
+Analyzed CouponInput.tsx:L1-19
+Analyzed checkoutRoutes.js:L1-6
+Analyzed Product.js:L1-3
+Analyzed paymentService.js:L1-7
+Analyzed notificationService.js:L1-4
+Analyzed couponService.js:L1-12
+Analyzed inventoryService.js:L1-14
+Analyzed shippingService.js:L1-8
+Analyzed Cart.js:L1-6
+Analyzed Order.js:L1-11
+
+No files were modified. Below are the root causes, exact file paths and line numbers, `token_accounting` metrics from OntoGraph `localize_and_prune`, and the complete list of tool calls made.
+
+---
+
+### Bug 1: "Place Order" returns `200 OK` with no error, yet no order is created
+- **Buggy files & lines:**
+  - [useCheckout.ts](file:///home/loki/Desktop/mern_shop_buggy/client/src/hooks/useCheckout.ts#L11-L15) (line 12)
+  - [checkoutApi.ts](file:///home/loki/Desktop/mern_shop_buggy/client/src/api/checkoutApi.ts#L1-L8) (line 1)
+  - [checkoutController.js](file:///home/loki/Desktop/mern_shop_buggy/server/controllers/checkoutController.js#L8-L16) (lines 9–12)
+- **Root cause:**
+  - Key mismatch between client and server: `submitCheckoutOrder` in [useCheckout.ts](file:///home/loki/Desktop/mern_shop_buggy/client/src/hooks/useCheckout.ts#L12) (typed in [checkoutApi.ts](file:///home/loki/Desktop/mern_shop_buggy/client/src/api/checkoutApi.ts#L1)) sends `cart_id` (snake_case) in the `POST /api/checkout/complete` JSON body, whereas `completeCheckout` in [checkoutController.js](file:///home/loki/Desktop/mern_shop_buggy/server/controllers/checkoutController.js#L9) destructures `cartId` (camelCase) from `req.body`, leaving `cartId` as `undefined`.
+  - Silent `200 OK` swallow: [checkoutController.js](file:///home/loki/Desktop/mern_shop_buggy/server/controllers/checkoutController.js#L10-L12) checks `if (!cartId)` and returns `res.status(200).json({ ok: true, skipped: true, orderId: null })` instead of failing with a 4xx status, so the request succeeds with `200 OK` and creates no order.
+
+---
+
+### Bug 2: Applying a 10% promo coupon wipes out the entire order total to \$0
+- **Buggy file & lines:**
+  - [couponService.js](file:///home/loki/Desktop/mern_shop_buggy/server/services/couponService.js#L3-L10) (line 8)
+  - Downstream clamping in [pricingService.js](file:///home/loki/Desktop/mern_shop_buggy/server/services/pricingService.js#L8) (line 8) and [OrderSummary.tsx](file:///home/loki/Desktop/mern_shop_buggy/client/src/components/OrderSummary.tsx#L5) (line 5)
+- **Root cause:**
+  - In `computeCouponDiscount` ([couponService.js](file:///home/loki/Desktop/mern_shop_buggy/server/services/couponService.js#L8)), `const discount = subtotal * coupon.percent;` multiplies `subtotal` directly by `coupon.percent` instead of `coupon.percent / 100`.
+  - For a 10% coupon stored as `percent: 10` (schema in [Coupon.js](file:///home/loki/Desktop/mern_shop_buggy/server/models/Coupon.js#L2)), `discount` becomes `subtotal * 10` (1000% of subtotal), which `Math.max(0, subtotal - coupon.discount + shipping)` clamps to `0` (\$0).
+
+---
+
+### Bug 3: Product stock increases instead of decreasing and multi-item updates are unreliable
+- **Buggy file & lines:**
+  - [inventoryService.js](file:///home/loki/Desktop/mern_shop_buggy/server/services/inventoryService.js#L4-L12) (lines 5, 8, and 10)
+  - Caller expecting completion in [checkoutController.js](file:///home/loki/Desktop/mern_shop_buggy/server/controllers/checkoutController.js#L19) (line 19)
+- **Root cause:**
+  - **Inverted stock math:** Line 8 of [inventoryService.js](file:///home/loki/Desktop/mern_shop_buggy/server/services/inventoryService.js#L8) executes `product.stock = product.stock + item.quantity;` instead of subtracting `item.quantity`, and line 10 logs a positive `delta: item.quantity` in `InventoryLog.create(...)` instead of `-item.quantity`.
+  - **Unawaited `async` `forEach`:** Line 5 uses `items.forEach(async (item) => { ... })`. `Array.prototype.forEach` ignores the returned promises and returns `undefined` immediately, so `await reserveStockForOrder(cart.items)` in [checkoutController.js](file:///home/loki/Desktop/mern_shop_buggy/server/controllers/checkoutController.js#L19) resolves before any `Product.findById`, `product.save()`, or `InventoryLog.create()` completes, causing concurrent/unawaited multi-item updates that can race or finish after the response is sent.
+
+---
+
+### Bug 4: Orders over \$50 are still charged \$8 shipping
+- **Buggy files & lines:**
+  - [shippingService.js](file:///home/loki/Desktop/mern_shop_buggy/server/services/shippingService.js#L1-L6) (line 2)
+  - [CheckoutForm.tsx](file:///home/loki/Desktop/mern_shop_buggy/client/src/components/CheckoutForm.tsx#L17) (line 17)
+- **Root cause:**
+  - **Backend logic:** In `computeShippingCost(cart, subtotal)` ([shippingService.js](file:///home/loki/Desktop/mern_shop_buggy/server/services/shippingService.js#L2)), `if (cart.items.length > 50)` checks whether the cart has more than 50 line items rather than checking `subtotal > 50`. Orders over \$50 with 50 or fewer items fall through to line 5 (`return subtotal > 0 ? 8 : 0;`) and are charged \$8.
+  - **Frontend display:** [CheckoutForm.tsx](file:///home/loki/Desktop/mern_shop_buggy/client/src/components/CheckoutForm.tsx#L17) also hardcodes `shipping={8}` when rendering `<OrderSummary subtotal={subtotal} discount={discount} shipping={8} />`, so the displayed summary always shows \$8 shipping regardless of `subtotal`.
+
+---
+
+### OntoGraph `token_accounting` Results
+
+#### Bug 1 (`localize_and_prune`)
+```json
+{
+  "tokenizer_id": "tiktoken:cl100k_base",
+  "token_budget": 6000,
+  "original_repo_tokens": 5487,
+  "naive_slice_tokens": 1108,
+  "pruned_context_tokens": 881,
+  "compression_ratio_vs_repo": 6.23,
+  "compression_ratio_vs_naive_slice": 1.26,
+  "token_reduction_vs_repo_pct": 83.94,
+  "token_reduction_vs_naive_slice_pct": 20.49
+}
+```
+
+#### Bug 2 (`localize_and_prune`)
+```json
+{
+  "tokenizer_id": "tiktoken:cl100k_base",
+  "token_budget": 6000,
+  "original_repo_tokens": 5487,
+  "naive_slice_tokens": 997,
+  "pruned_context_tokens": 905,
+  "compression_ratio_vs_repo": 6.06,
+  "compression_ratio_vs_naive_slice": 1.1,
+  "token_reduction_vs_repo_pct": 83.51,
+  "token_reduction_vs_naive_slice_pct": 9.23
+}
+```
+
+#### Bug 3 (`localize_and_prune`)
+```json
+{
+  "tokenizer_id": "tiktoken:cl100k_base",
+  "token_budget": 6000,
+  "original_repo_tokens": 5487,
+  "naive_slice_tokens": 809,
+  "pruned_context_tokens": 820,
+  "compression_ratio_vs_repo": 6.69,
+  "compression_ratio_vs_naive_slice": 0.99,
+  "token_reduction_vs_repo_pct": 85.06,
+  "token_reduction_vs_naive_slice_pct": -1.36
+}
+```
+
+#### Bug 4 (`localize_and_prune`)
+```json
+{
+  "tokenizer_id": "tiktoken:cl100k_base",
+  "token_budget": 6000,
+  "original_repo_tokens": 5487,
+  "naive_slice_tokens": 922,
+  "pruned_context_tokens": 692,
+  "compression_ratio_vs_repo": 7.93,
+  "compression_ratio_vs_naive_slice": 1.33,
+  "token_reduction_vs_repo_pct": 87.39,
+  "token_reduction_vs_naive_slice_pct": 24.95
+}
+```
+
+---
+
+### Every Tool Call Made (36 calls in order)
+
+1. `update_focus` — `focus: "Reading OntoGraph MCP tool schema and instructions"`
+2. `read_file` — `Path: "/home/loki/.gemini/antigravity/mcp/ontograph/localize_and_prune.json"`
+3. `read_file` — `Path: "/home/loki/.gemini/antigravity/mcp/ontograph/instructions.md"` *(not found)*
+4. `update_focus` — `focus: "Localizing all four bugs with OntoGraph"`
+5. `call_mcp_tool` — `ServerName: "ontograph"`, `ToolName: "localize_and_prune"`, `Arguments: { repo_path: "/home/loki/Desktop/mern_shop_buggy", issue_description: "Clicking the \"Place Order\" button returns 200 OK with no error, yet no order is created." }`
+6. `call_mcp_tool` — `ServerName: "ontograph"`, `ToolName: "localize_and_prune"`, `Arguments: { repo_path: "/home/loki/Desktop/mern_shop_buggy", issue_description: "Applying a 10% promo coupon wipes out the entire order total to $0." }`
+7. `call_mcp_tool` — `ServerName: "ontograph"`, `ToolName: "localize_and_prune"`, `Arguments: { repo_path: "/home/loki/Desktop/mern_shop_buggy", issue_description: "After placing an order, product stock increases instead of decreasing and multi-item updates are unreliable." }`
+8. `call_mcp_tool` — `ServerName: "ontograph"`, `ToolName: "localize_and_prune"`, `Arguments: { repo_path: "/home/loki/Desktop/mern_shop_buggy", issue_description: "Orders over $50 are still charged $8 shipping." }`
+9. `update_focus` — `focus: "Reading OntoGraph localization outputs for bugs 1-3"`
+10. `read_file` — `Path: "/home/loki/.gemini/antigravity/brain/68a04a38-c3c0-4b43-82ae-7bbb92086b5f/.system_generated/steps/7/output.txt"`
+11. `read_file` — `Path: "/home/loki/.gemini/antigravity/brain/68a04a38-c3c0-4b43-82ae-7bbb92086b5f/.system_generated/steps/8/output.txt"`
+12. `read_file` — `Path: "/home/loki/.gemini/antigravity/brain/68a04a38-c3c0-4b43-82ae-7bbb92086b5f/.system_generated/steps/9/output.txt"`
+13. `update_focus` — `focus: "Verifying skeleton files surfaced by OntoGraph"`
+14. `read_file` — `Path: "/home/loki/Desktop/mern_shop_buggy/server/controllers/checkoutController.js"`
+15. `read_file` — `Path: "/home/loki/Desktop/mern_shop_buggy/client/src/components/PlaceOrderButton.tsx"`
+16. `read_file` — `Path: "/home/loki/Desktop/mern_shop_buggy/client/src/hooks/useCheckout.ts"`
+17. `read_file` — `Path: "/home/loki/Desktop/mern_shop_buggy/client/src/api/checkoutApi.ts"`
+18. `read_file` — `Path: "/home/loki/Desktop/mern_shop_buggy/server/services/pricingService.js"`
+19. `read_file` — `Path: "/home/loki/Desktop/mern_shop_buggy/client/src/components/CheckoutForm.tsx"`
+20. `read_file` — `Path: "/home/loki/Desktop/mern_shop_buggy/client/src/components/OrderSummary.tsx"`
+21. `read_file` — `Path: "/home/loki/Desktop/mern_shop_buggy/server/app.js"`
+22. `update_focus` — `focus: "Checking remaining referenced neighbor files for completeness"`
+23. `read_file` — `Path: "/home/loki/Desktop/mern_shop_buggy/server/controllers/couponController.js"`
+24. `read_file` — `Path: "/home/loki/Desktop/mern_shop_buggy/client/src/api/couponApi.ts"`
+25. `read_file` — `Path: "/home/loki/Desktop/mern_shop_buggy/client/src/hooks/useCoupon.ts"`
+26. `read_file` — `Path: "/home/loki/Desktop/mern_shop_buggy/client/src/components/CouponInput.tsx"`
+27. `read_file` — `Path: "/home/loki/Desktop/mern_shop_buggy/server/routes/checkoutRoutes.js"`
+28. `read_file` — `Path: "/home/loki/Desktop/mern_shop_buggy/server/models/Product.js"`
+29. `read_file` — `Path: "/home/loki/Desktop/mern_shop_buggy/server/services/paymentService.js"`
+30. `read_file` — `Path: "/home/loki/Desktop/mern_shop_buggy/server/services/notificationService.js"`
+31. `update_focus` — `focus: "Confirming exact line numbers in verbatim service files"`
+32. `read_file` — `Path: "/home/loki/Desktop/mern_shop_buggy/server/services/couponService.js"`
+33. `read_file` — `Path: "/home/loki/Desktop/mern_shop_buggy/server/services/inventoryService.js"`
+34. `read_file` — `Path: "/home/loki/Desktop/mern_shop_buggy/server/services/shippingService.js"`
+35. `read_file` — `Path: "/home/loki/Desktop/mern_shop_buggy/server/models/Cart.js"`
+36. `read_file` — `Path: "/home/loki/Desktop/mern_shop_buggy/server/models/Order.js"`
+
+
+it took 41 sec!
