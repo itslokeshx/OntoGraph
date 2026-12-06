@@ -1,0 +1,52 @@
+{
+  "files": 500,
+  "initial_snapshot": "a8e94e7d0d67278db8d216c4652a51d6d0a04618b9bca5497482979e552474a1",
+  "full_ms": 1098.325451999699,
+  "noop_ms": 158.66982900024595,
+  "edit_ms": 246.3052909997714,
+  "rename_file_ms": 326.8940150001072,
+  "delete_ms": 314.5152359993517,
+  "source_verify_ms": 3.868562000207021,
+  "symbol_lookup_ms": 0.5312299999786774,
+  "neighbors_ms": 0.24580899935244815,
+  "export_ms": 45.71097000007285,
+  "archive_bytes": 212750,
+  "syntax_bytes": 768278,
+  "database_bytes": 4472832,
+  "peak_rss_kib": 43084,
+  "input_blocks": 0,
+  "output_blocks": 36728,
+  "user_cpu_s": 2.113016,
+  "system_cpu_s": 0.129939,
+  "full_stages": {
+    "scan": 0.08813928100062185,
+    "parse_and_store": 0.685448037000242,
+    "resolve": 0.11914187499951367,
+    "verify_worktree": 0.07029579500067484,
+    "total": 1.0675528090005173
+  },
+  "environment": {
+    "indexer": "2b39f157bb4307bbf9619b0c4794ff04baa359bf",
+    "parsers": {
+      "tree-sitter": "0.27.0",
+      "tree-sitter-language-pack": "1.29.0"
+    },
+    "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+    "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+    "workers": 1,
+    "schema": "7",
+    "analysis_digest": "aedd4ffadd504002eb86579364fccf314201a38e2c64be0458ada6db0910eff1",
+    "sqlite": "3.45.1",
+    "cpu_count": 8,
+    "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+    "seed": 1,
+    "command": [
+      "/home/loki/College/Final year project/OntoGraph/scripts/profile_stage01.py",
+      "/tmp/ontograph-stage01-final/release/scale-fixtures",
+      "--output",
+      "/tmp/ontograph-stage01-final/release/scale",
+      "--size",
+      "500"
+    ]
+  }
+}

@@ -116,3 +116,18 @@ def test_fail_soft_on_non_git_invalid_ref_and_missing_git(tmp_path: Path, monkey
 
     monkeypatch.setenv("PATH", "")
     assert mine_cochange(repo, None, {"a.py", "b.py"}) == []
+
+
+def test_replaced_git_anchor_cannot_change_history(tmp_path):
+    repo = tmp_path
+    subprocess.run(["git", "init", "-q"], cwd=repo, env=git_env(), check=True)
+    known = {"old_a.py", "old_b.py", "new_a.py", "new_b.py"}
+    _commit(repo, {"old_a.py": "0", "old_b.py": "0"}, "ancestor")
+    anchor = _commit(repo, {"old_a.py": "1", "old_b.py": "1"}, "anchor")
+    _commit(repo, {"new_a.py": "0", "new_b.py": "0"}, "future 1")
+    future = _commit(repo, {"new_a.py": "1", "new_b.py": "1"}, "future 2")
+    subprocess.run(["git", "replace", anchor, future], cwd=repo, check=True)
+    edges = mine_cochange(repo, anchor, known, min_cooccurrence=1)
+    assert {(edge.src_path, edge.dst_path) for edge in edges} == {
+        ("old_a.py", "old_b.py"), ("old_b.py", "old_a.py"),
+    }

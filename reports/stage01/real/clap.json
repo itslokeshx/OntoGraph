@@ -1,0 +1,487 @@
+{
+ "audit": {
+  "counts": {
+   "entries": 645,
+   "excluded": 16,
+   "files_with_diagnostics": 13,
+   "gaps": 140784,
+   "in_scope_source": 336,
+   "parser_error_nodes": 188,
+   "preserved": 629,
+   "replayed_nodes": 678830,
+   "source_exact": 336,
+   "source_preserved": 336,
+   "syntax_nodes": 678830
+  },
+  "failures": [],
+  "groups": {
+   "classification": {
+    "binary": {
+     "excluded": 1
+    },
+    "build": {
+     "preserved": 1
+    },
+    "configuration": {
+     "preserved": 34
+    },
+    "documentation": {
+     "preserved": 77
+    },
+    "generated": {
+     "excluded": 2
+    },
+    "manifest": {
+     "excluded": 1,
+     "preserved": 8
+    },
+    "source": {
+     "preserved": 194
+    },
+    "symlink": {
+     "excluded": 12
+    },
+    "test_source": {
+     "preserved": 142
+    },
+    "unsupported": {
+     "preserved": 173
+    }
+   },
+   "directory": {
+    ".": {
+     "excluded": 1,
+     "preserved": 16
+    },
+    ".cargo": {
+     "preserved": 1
+    },
+    ".github": {
+     "preserved": 4
+    },
+    ".github/ISSUE_TEMPLATE": {
+     "preserved": 3
+    },
+    ".github/workflows": {
+     "preserved": 9
+    },
+    "assets": {
+     "excluded": 1
+    },
+    "clap_bench": {
+     "preserved": 1
+    },
+    "clap_bench/benches": {
+     "preserved": 5
+    },
+    "clap_bench/src": {
+     "preserved": 1
+    },
+    "clap_builder": {
+     "excluded": 2,
+     "preserved": 3
+    },
+    "clap_builder/src": {
+     "preserved": 4
+    },
+    "clap_builder/src/builder": {
+     "preserved": 20
+    },
+    "clap_builder/src/error": {
+     "preserved": 4
+    },
+    "clap_builder/src/output": {
+     "preserved": 5
+    },
+    "clap_builder/src/output/textwrap": {
+     "preserved": 4
+    },
+    "clap_builder/src/parser": {
+     "preserved": 5
+    },
+    "clap_builder/src/parser/features": {
+     "preserved": 2
+    },
+    "clap_builder/src/parser/matches": {
+     "preserved": 4
+    },
+    "clap_builder/src/util": {
+     "preserved": 9
+    },
+    "clap_complete": {
+     "excluded": 2,
+     "preserved": 4
+    },
+    "clap_complete/examples": {
+     "preserved": 4
+    },
+    "clap_complete/src": {
+     "preserved": 2
+    },
+    "clap_complete/src/aot": {
+     "preserved": 1
+    },
+    "clap_complete/src/aot/generator": {
+     "preserved": 2
+    },
+    "clap_complete/src/aot/shells": {
+     "preserved": 7
+    },
+    "clap_complete/src/engine": {
+     "preserved": 4
+    },
+    "clap_complete/src/env": {
+     "excluded": 2
+    },
+    "clap_complete/tests": {
+     "preserved": 1
+    },
+    "clap_complete/tests/snapshots": {
+     "preserved": 77
+    },
+    "clap_complete/tests/snapshots/home": {
+     "preserved": 1
+    },
+    "clap_complete/tests/snapshots/home/dynamic-env/exhaustive/bash": {
+     "preserved": 1
+    },
+    "clap_complete/tests/snapshots/home/dynamic-env/exhaustive/elvish/elvish": {
+     "preserved": 1
+    },
+    "clap_complete/tests/snapshots/home/dynamic-env/exhaustive/fish/fish": {
+     "preserved": 1
+    },
+    "clap_complete/tests/snapshots/home/dynamic-env/exhaustive/fish/fish/completions": {
+     "preserved": 1
+    },
+    "clap_complete/tests/snapshots/home/dynamic-env/exhaustive/zsh": {
+     "preserved": 1
+    },
+    "clap_complete/tests/snapshots/home/dynamic-env/exhaustive/zsh/zsh": {
+     "preserved": 1
+    },
+    "clap_complete/tests/snapshots/home/static/exhaustive/bash": {
+     "preserved": 2
+    },
+    "clap_complete/tests/snapshots/home/static/exhaustive/elvish/elvish": {
+     "preserved": 1
+    },
+    "clap_complete/tests/snapshots/home/static/exhaustive/fish/fish": {
+     "preserved": 1
+    },
+    "clap_complete/tests/snapshots/home/static/exhaustive/fish/fish/completions": {
+     "preserved": 1
+    },
+    "clap_complete/tests/snapshots/home/static/exhaustive/powershell/powershell": {
+     "preserved": 1
+    },
+    "clap_complete/tests/snapshots/home/static/exhaustive/zsh": {
+     "preserved": 1
+    },
+    "clap_complete/tests/snapshots/home/static/exhaustive/zsh/zsh": {
+     "preserved": 1
+    },
+    "clap_complete/tests/testsuite": {
+     "preserved": 9
+    },
+    "clap_complete_nushell": {
+     "excluded": 2,
+     "preserved": 3
+    },
+    "clap_complete_nushell/examples": {
+     "preserved": 3
+    },
+    "clap_complete_nushell/src": {
+     "preserved": 1
+    },
+    "clap_complete_nushell/tests": {
+     "preserved": 3
+    },
+    "clap_complete_nushell/tests/snapshots": {
+     "preserved": 9
+    },
+    "clap_complete_nushell/tests/snapshots/home/static/test/nu/.config/nushell": {
+     "preserved": 1
+    },
+    "clap_complete_nushell/tests/snapshots/home/static/test/nu/.config/nushell/completions": {
+     "preserved": 1
+    },
+    "clap_derive": {
+     "excluded": 2,
+     "preserved": 3
+    },
+    "clap_derive/src": {
+     "preserved": 5
+    },
+    "clap_derive/src/derives": {
+     "preserved": 6
+    },
+    "clap_derive/src/utils": {
+     "preserved": 5
+    },
+    "clap_lex": {
+     "excluded": 2,
+     "preserved": 4
+    },
+    "clap_lex/src": {
+     "preserved": 2
+    },
+    "clap_lex/tests/testsuite": {
+     "preserved": 4
+    },
+    "clap_mangen": {
+     "excluded": 2,
+     "preserved": 4
+    },
+    "clap_mangen/examples": {
+     "preserved": 1
+    },
+    "clap_mangen/src": {
+     "preserved": 2
+    },
+    "clap_mangen/tests/snapshots": {
+     "preserved": 31
+    },
+    "clap_mangen/tests/testsuite": {
+     "preserved": 3
+    },
+    "examples": {
+     "preserved": 25
+    },
+    "examples/derive_ref": {
+     "preserved": 5
+    },
+    "examples/snapshots": {
+     "preserved": 1
+    },
+    "examples/tutorial_builder": {
+     "preserved": 39
+    },
+    "examples/tutorial_derive": {
+     "preserved": 38
+    },
+    "examples/typed-derive": {
+     "preserved": 10
+    },
+    "src": {
+     "preserved": 5
+    },
+    "src/_cookbook": {
+     "preserved": 14
+    },
+    "src/_derive": {
+     "preserved": 2
+    },
+    "src/bin": {
+     "preserved": 1
+    },
+    "tests": {
+     "preserved": 4
+    },
+    "tests/builder": {
+     "preserved": 47
+    },
+    "tests/derive": {
+     "preserved": 35
+    },
+    "tests/derive/snapshots": {
+     "preserved": 7
+    },
+    "tests/derive_ui": {
+     "preserved": 72
+    },
+    "tests/ui": {
+     "preserved": 7
+    }
+   },
+   "language": {
+    "python": {
+     "preserved": 1
+    },
+    "rust": {
+     "excluded": 2,
+     "preserved": 335
+    },
+    "text": {
+     "excluded": 14,
+     "preserved": 293
+    }
+   }
+  },
+  "integrity": {
+   "calls_called_by_asymmetry": 0,
+   "dangling_edges": 0,
+   "foreign_key_violations": 0,
+   "sqlite": [
+    "ok"
+   ]
+  },
+  "outcomes": {
+   "ambiguous": 1660,
+   "candidate": 1980,
+   "dynamic": 86,
+   "external": 934,
+   "internal": 1511,
+   "unresolved": 23619
+  },
+  "snapshot": "0add6d46af663fdc70f45f083b82105213a708f2cafc5f7e8f2b3e86e4a15ef8",
+  "valid": true,
+  "version": 1
+ },
+ "audit_seconds": 4.273972125,
+ "commit": "275db34ea9ac56b0f07bba784ab77a535bb492cc",
+ "compiler": null,
+ "db_bytes": 21426176,
+ "environment": {
+  "analysis_digest": "aedd4ffadd504002eb86579364fccf314201a38e2c64be0458ada6db0910eff1",
+  "command": [
+   "/home/loki/College/Final year project/OntoGraph/scripts/evaluate_stage01.py",
+   "/tmp/ontograph-stage01-final/release/real",
+   "--output",
+   "/tmp/ontograph-stage01-final/release/real-reports",
+   "--typescript-compiler",
+   "/usr/lib/node_modules/eas-cli/node_modules/typescript/lib/typescript.js",
+   "--name",
+   "clap"
+  ],
+  "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+  "cpu_count": 8,
+  "indexer": "2b39f157bb4307bbf9619b0c4794ff04baa359bf",
+  "parsers": {
+   "tree-sitter": "0.27.0",
+   "tree-sitter-language-pack": "1.29.0"
+  },
+  "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+  "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+  "schema": "7",
+  "seed": 1,
+  "sqlite": "3.45.1",
+  "workers": 1
+ },
+ "excluded": 16,
+ "full_seconds": 5.563911055000062,
+ "git_inventory": {
+  "committed_entries": 645,
+  "committed_source_by_language": {
+   "python": 1,
+   "rust": 337
+  },
+  "exclusions": {
+   "binary_probe": 1,
+   "dependency_or_build_directory": 2,
+   "filename_policy": 1,
+   "symlink": 12
+  },
+  "missing_or_unaccounted": [],
+  "unexpected_manifest_entries": []
+ },
+ "index": {
+  "ambiguous_calls": 1660,
+  "analysis_limitations": 13,
+  "calls_precision_by_tier": {
+   "imported": 286,
+   "same_file": 984,
+   "typed_member": 35
+  },
+  "calls_raw": 21420,
+  "calls_resolved_by_tier": {
+   "imported": 286,
+   "member_guess": 1382,
+   "same_file": 984,
+   "typed_member": 35,
+   "unique_global": 42
+  },
+  "canonical_call_outcomes": {
+   "ambiguous": 1660,
+   "candidate": 1980,
+   "dynamic": 86,
+   "external": 934,
+   "internal": 1511,
+   "unresolved": 23619
+  },
+  "canonical_call_sites": 29790,
+  "cochange_edges": 0,
+  "distinct_calls_edges": 2729,
+  "edges_by_type": {
+   "CALLED_BY": 2729,
+   "CALLS": 2729,
+   "DEFINED_BY": 3557,
+   "DEFINES": 3557,
+   "IMPORTED_BY": 343,
+   "IMPORTS": 343
+  },
+  "external_call_sites": 934,
+  "files_added": 629,
+  "files_by_language": {
+   "python": 1,
+   "rust": 335,
+   "text": 293
+  },
+  "files_by_tier": {
+   "file": 293,
+   "full": 336
+  },
+  "files_deleted": 0,
+  "files_modified": 0,
+  "files_parse_failed": 13,
+  "files_resolved": 629,
+  "files_skipped": 16,
+  "files_total": 629,
+  "functions": 3557,
+  "imports_raw": 1713,
+  "imports_resolved": 343,
+  "inventory_entries": 645,
+  "noop": false,
+  "read_errors": 0,
+  "resolved_call_sites": 3491,
+  "snapshot": "0add6d46af663fdc70f45f083b82105213a708f2cafc5f7e8f2b3e86e4a15ef8",
+  "sources_preserved": 336,
+  "speculative_call_sites": 1980,
+  "speculative_calls_edges": 1424,
+  "syntax_errors": 188,
+  "timings": {
+   "parse_and_store": 4.477719657999842,
+   "resolve": 0.5848954859993682,
+   "scan": 0.13480652799989912,
+   "total": 5.455397161000292,
+   "verify_worktree": 0.11634527699970931
+  },
+  "trusted_call_sites": 1511,
+  "trusted_calls_edges": 1305,
+  "unresolved_calls": 15335,
+  "warnings": [
+   "tests/builder/cargo.rs: syntax error",
+   "tests/builder/default_vals.rs: syntax error",
+   "tests/builder/double_require.rs: syntax error",
+   "tests/builder/error.rs: syntax error",
+   "tests/builder/groups.rs: syntax error",
+   "tests/builder/help.rs: syntax error",
+   "tests/builder/ignore_errors.rs: syntax error",
+   "tests/builder/multiple_values.rs: syntax error",
+   "tests/builder/subcommands.rs: syntax error",
+   "tests/builder/version.rs: syntax error",
+   "tests/derive/doc_comments_help.rs: syntax error",
+   "tests/derive/groups.rs: syntax error",
+   "tests/derive/help.rs: syntax error"
+  ]
+ },
+ "language": "rust",
+ "name": "clap",
+ "peak_rss_kib": 64776,
+ "storage_bytes": {
+  "source": 3388423,
+  "syntax": 7492483
+ },
+ "target_outcomes": {
+  "ambiguous": 1660,
+  "candidate": 1978,
+  "dynamic": 86,
+  "external": 928,
+  "internal": 1511,
+  "unresolved": 23608
+ },
+ "target_sources": 335,
+ "unique_target_after_filters": 331,
+ "unsupported": 173,
+ "url": "https://github.com/clap-rs/clap"
+}

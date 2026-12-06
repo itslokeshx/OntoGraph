@@ -4,6 +4,8 @@ from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime, timezone
 import logging
+import json
+from contextlib import nullcontext
 from pathlib import Path
 import sqlite3
 import time
@@ -14,104 +16,38 @@ from indexer.git_cochange import (
     mine_cochange as run_mine_cochange,
     resolve_commit,
 )
-from indexer.graph_store import GraphStore
+from indexer.graph_store import GraphStore, SCHEMA_VERSION
 from indexer.languages import CONFIG_VERSION, language_for_path
-from indexer.merkle_sync import compute_merkle, diff, scan_with_stats
+from indexer.merkle_sync import MAX_FILE_BYTES, compute_merkle, diff
+from indexer.providers import JavaProvider, SemanticProvider, TypeScriptProvider, refresh_providers
+from indexer.inventory import discover, physical_path
+from indexer.parsing import analysis_fingerprint, installed_versions
+from indexer.snapshots import manifest_id
 from indexer.models import (
-    CoChangeEdge,
     FileExtraction,
     IndexStats,
     OntoGraphError,
     ScanEntry,
-    SchemaVersionError,
     StageError,
     TRUSTED_EDGE_CONFIDENCE,
 )
 from indexer.resolver import affected_files, resolve_scope
+from indexer.web import WEB_JS
 
 logger = logging.getLogger(__name__)
 
 
-def _parse_worker(args: tuple[str, str]) -> tuple[str, FileExtraction]:
-    repo_root_str, rel_path = args
-    full = Path(repo_root_str) / rel_path
-    cfg = language_for_path(rel_path)
-    try:
-        data = full.read_bytes()
-    except OSError as exc:
-        lang = cfg.name if cfg else "text"
-        return rel_path, FileExtraction(
-            path=rel_path,
-            language=lang,
-            tier="file",
-            parse_ok=False,
-            parse_error=f"OSError: {exc}",
-        )
-    return rel_path, extract_file(rel_path, data, cfg)
+def _parse_worker(work: tuple[str, bytes]) -> tuple[str, FileExtraction]:
+    path, content = work
+    return path, extract_file(path, content, language_for_path(physical_path(path)), canonical=True)
 
 
-def _extract_batch(
-    repo_root: Path,
-    paths: list[str],
-    jobs: int,
-) -> dict[str, FileExtraction]:
-    if not paths:
-        return {}
-    sorted_paths = sorted(paths)
-    results: dict[str, FileExtraction] = {}
-    if jobs > 1 and len(sorted_paths) > 1:
-        work = [(str(repo_root), p) for p in sorted_paths]
-        with ProcessPoolExecutor(max_workers=jobs) as pool:
-            for rel, extraction in pool.map(_parse_worker, work):
-                results[rel] = extraction
-        return results
-    for rel in sorted_paths:
-        _p, extraction = _parse_worker((str(repo_root), rel))
-        results[rel] = extraction
-    return results
-
-
-def _snapshot_cochange_for_paths(
-    store: GraphStore,
-    paths: set[str],
-) -> list[CoChangeEdge]:
-    if not paths:
-        return []
-    node_ids = store.file_node_ids_by_path()
-    preserved: dict[tuple[str, str], float] = {}
-    for p in sorted(paths):
-        nid = node_ids.get(p)
-        if nid is None:
-            continue
-        for nbr, edge in store.neighbors(nid, ["GIT_CO_CHANGE"], direction="out"):
-            preserved[(p, nbr.path)] = edge.weight
-    return [
-        CoChangeEdge(src_path=s, dst_path=d, weight=w, co_count=0)
-        for (s, d), w in sorted(preserved.items())
-    ]
-
-
-def _restore_cochange_edges(
-    store: GraphStore,
-    edges: list[CoChangeEdge],
-) -> None:
-    if not edges:
-        return
-    node_map = store.file_node_ids_by_path()
-    existing_all: dict[tuple[str, str], float] = {}
-    for edge in store.iter_edges(["GIT_CO_CHANGE"]):
-        sn = store.node(edge.src)
-        dn = store.node(edge.dst)
-        existing_all[(sn.path, dn.path)] = edge.weight
-    for ce in edges:
-        if ce.src_path in node_map and ce.dst_path in node_map:
-            existing_all[(ce.src_path, ce.dst_path)] = ce.weight
-            existing_all[(ce.dst_path, ce.src_path)] = ce.weight
-    merged = [
-        CoChangeEdge(src_path=s, dst_path=d, weight=w, co_count=0)
-        for (s, d), w in sorted(existing_all.items())
-    ]
-    store.replace_cochange_edges(merged)
+def _extract_batch(store: GraphStore, paths: list[str], entries: dict[str, ScanEntry], jobs: int):
+    # Bound both source materialization and completed parser results.
+    with ProcessPoolExecutor(max_workers=jobs) if jobs > 1 else nullcontext() as pool:
+        for start in range(0, len(paths), jobs * 2):
+            batch = [(p, store.archive.content(entries[p].sha256)) for p in paths[start:start + jobs * 2]]
+            yield from (pool.map(_parse_worker, batch) if pool else map(_parse_worker, batch))
 
 
 def _populate_summary(store: GraphStore, stats: IndexStats) -> None:
@@ -154,13 +90,6 @@ def _populate_summary(store: GraphStore, stats: IndexStats) -> None:
     stats.unresolved_calls = site_totals["unresolved"]
 
 
-def _remove_sqlite_artifacts(db_path: Path) -> None:
-    for suffix in ("", "-wal", "-shm"):
-        cand = Path(f"{db_path}{suffix}")
-        if cand.exists():
-            cand.unlink()
-
-
 def index_repo(
     repo_root: str | Path,
     db_path: str | Path | None = None,
@@ -169,6 +98,8 @@ def index_repo(
     jobs: int = 1,
     mine_cochange: bool = True,
     refresh_cochange: bool = False,
+    typescript_compiler: Path | None = None,
+    java_executable: Path | None = None,
 ) -> IndexStats:
     root = Path(repo_root).resolve()
     if not root.is_dir():
@@ -182,162 +113,134 @@ def index_repo(
     t_total = time.perf_counter()
 
     try:
-        store = GraphStore.open(target_db)
-    except SchemaVersionError as exc:
-        if not force:
-            raise StageError("open", str(exc)) from exc
-        _remove_sqlite_artifacts(target_db)
-        stats.warnings.append(f"rebuilt {target_db} after schema version mismatch ({exc})")
-        try:
-            store = GraphStore.open(target_db)
-        except OntoGraphError as inner_exc:
-            raise StageError("open", str(inner_exc)) from inner_exc
+        store = GraphStore.open(target_db, rebuild=force, repository=root)
     except OntoGraphError as exc:
         raise StageError("open", str(exc)) from exc
 
     try:
-        if force:
-            store.wipe_data()
-
-        stored_before = store.files_by_path()
-        is_first_index = force or len(stored_before) == 0
-
-        t0 = time.perf_counter()
-        try:
-            outcome = scan_with_stats(root, stored_before, db_path=target_db, force_hash=force)
-            sync = diff(outcome.entries, stored_before)
-        except Exception as exc:
-            raise StageError("scan", str(exc)) from exc
-        timings["scan"] = time.perf_counter() - t0
-        stats.files_skipped = outcome.skipped
-        stats.warnings.extend(outcome.warnings)
-
-        desired_base = base_commit if base_commit is not None else ""
-        prev_base = store.get_meta("cochange_base_commit")
-        need_cochange = mine_cochange and (
-            force
-            or refresh_cochange
-            or prev_base is None
-            or prev_base != desired_base
-        )
-        if not mine_cochange and (force or (prev_base is not None and refresh_cochange)):
-            store.replace_cochange_edges([])
-
-        has_changes = bool(sync.added or sync.modified or sync.deleted)
-        if not has_changes and not need_cochange and not is_first_index:
-            stats.noop = True
-            _populate_summary(store, stats)
-            timings["total"] = time.perf_counter() - t_total
-            stats.timings = timings
-            return stats
-
-        stats.files_added = len(sync.added)
-        stats.files_modified = len(sync.modified)
-        stats.files_deleted = len(sync.deleted)
-
-        changed_paths = sorted(sync.added + sync.modified)
-        changed_set = set(changed_paths)
-        added_set = set(sync.added)
-        deleted_set = set(sync.deleted)
-
-        t0 = time.perf_counter()
-        try:
-            extractions = _extract_batch(root, changed_paths, jobs=jobs)
-        except Exception as exc:
-            raise StageError("parse", str(exc)) from exc
-        timings["parse"] = time.perf_counter() - t0
-
-        for rel in changed_paths:
-            ex = extractions[rel]
-            if not ex.parse_ok and ex.parse_error:
-                stats.warnings.append(f"parse fallback {rel}: {ex.parse_error}")
-            elif ex.parse_error == "extraction capped":
-                stats.warnings.append(f"extraction capped: {rel}")
-
-        t0 = time.perf_counter()
-        try:
-            pre_importers = (
-                set()
-                if is_first_index
-                else store.files_importing_paths(changed_set | deleted_set)
-            )
-            old_fn_names = (
-                set()
-                if is_first_index
-                else store.function_names_in_paths(changed_set | deleted_set)
-            )
-            saved_cochange = (
-                []
-                if (is_first_index or need_cochange or not mine_cochange)
-                else _snapshot_cochange_for_paths(store, changed_set)
-            )
-            entry_map: dict[str, ScanEntry] = {e.path: e for e in outcome.entries}
-            now_ts = datetime.now(timezone.utc).isoformat()
-            with store.transaction():
-                for rel in sync.deleted:
-                    store.delete_file(rel)
-                for rel in changed_paths:
-                    store.upsert_file(entry_map[rel], extractions[rel], indexed_at=now_ts)
-            if saved_cochange:
-                _restore_cochange_edges(store, saved_cochange)
-        except sqlite3.Error as exc:
-            raise StageError("store", str(exc)) from exc
-        timings["store"] = time.perf_counter() - t0
-
-        t0 = time.perf_counter()
-        try:
-            if is_first_index:
-                scope = sorted(entry_map.keys())
-            else:
-                scope = sorted(
-                    affected_files(
-                        changed=changed_set,
-                        removed=deleted_set,
-                        store=store,
-                        old_function_names=old_fn_names,
-                        pre_importers=pre_importers,
-                        added=added_set,
-                        repo_root=root,
-                    )
-                )
-            res = resolve_scope(store, scope, repo_root=root)
-            stats.files_resolved = res.files_resolved
-        except sqlite3.Error as exc:
-            raise StageError("resolve", str(exc)) from exc
-        timings["resolve"] = time.perf_counter() - t0
-
-        t0 = time.perf_counter()
-        if need_cochange:
-            known = {e.path for e in outcome.entries}
-            if base_commit is not None and resolve_commit(root, base_commit) is None:
+        with store.transaction():
+            previous_root = store.get_meta("repo_root")
+            if previous_root and previous_root != str(root):
+                raise StageError("open", "database belongs to a different repository")
+            providers: list[SemanticProvider] = []
+            if typescript_compiler:
+                providers.append(TypeScriptProvider(typescript_compiler, root))
+            if java_executable:
+                providers.append(JavaProvider(java_executable, root))
+            config = json.dumps({"rules": CONFIG_VERSION, "analysis_digest": analysis_fingerprint(), "schema": SCHEMA_VERSION,
+                                 "providers": [provider.identity() for provider in providers],
+                                 "parsers": installed_versions()}, sort_keys=True)
+            if store.get_meta("migration_backup"):
+                stats.warnings.append("rebuilt schema with backup " + store.get_meta("migration_backup"))
+            force = force or store.get_meta("analysis_configuration") != config
+            if force:
+                store.wipe_data()
+            head = current_head(root) if (root / ".git").exists() else None
+            base = resolve_commit(root, base_commit) if base_commit else head
+            if base_commit and base is None:
                 stats.warnings.append(f"invalid base commit for co-change: {base_commit}")
-                store.replace_cochange_edges([])
+            history = json.dumps([head, base, bool(base_commit), mine_cochange])
+            t0 = time.perf_counter()
+            snapshot, inventory = store.archive.capture(root, target_db, config, history)
+            stats.snapshot = snapshot
+            stats.inventory_entries = len(inventory)
+            stats.read_errors = sum(e.status == "read_error" for e in inventory)
+            stats.sources_preserved = sum(e.source and e.digest is not None for e in inventory)
+            stats.files_skipped = sum(e.digest is None or e.size > MAX_FILE_BYTES for e in inventory)
+            entries = {e.path: ScanEntry(e.path, e.size, 0, e.digest, e.language,
+                                         language_for_path(physical_path(e.path)).tier if language_for_path(physical_path(e.path)) else "file")
+                       for e in inventory if e.digest}
+            stored = store.files_by_path()
+            projection = {p: e for p, e in entries.items() if e.size_bytes <= MAX_FILE_BYTES}
+            sync = diff(list(projection.values()), stored)
+            prev_snapshot = store.get_meta("snapshot")
+            timings["scan"] = time.perf_counter() - t0
+            if prev_snapshot == snapshot and not force and not refresh_cochange:
+                stats.noop = True
             else:
-                co_edges = run_mine_cochange(root, base_commit, known)
-                store.replace_cochange_edges(co_edges)
-            store.set_meta("cochange_base_commit", desired_base)
-            head_sha = current_head(root)
-            if head_sha:
-                store.set_meta("cochange_head_seen", head_sha)
-        timings["cochange"] = time.perf_counter() - t0
-
-        t0 = time.perf_counter()
-        try:
-            merkle = compute_merkle(outcome.entries)
-            store.save_merkle(merkle)
-            with store.transaction():
-                store.set_meta("repo_root", str(root))
+                added = set(sync.added)
+                changed = added | set(sync.modified)
+                removed = set(sync.deleted)
+                stats.files_added, stats.files_modified, stats.files_deleted = len(added), len(sync.modified), len(removed)
+                store.set_meta("snapshot", snapshot)
+                old_names = store.function_names_in_paths(changed | removed)
+                web_changes = any(
+                    p in changed and entries[p].language in WEB_JS or p in removed and stored[p].language in WEB_JS
+                    for p in changed | removed
+                )
+                importers = store.files_importing_paths(changed | removed, depth=4 if web_changes else 1)
+                for path in removed:
+                    store.delete_file(path)
+                extra_paths = {p for p in entries.keys() - projection.keys() if not store._conn.execute(
+                    "SELECT 1 FROM syntax_trees WHERE digest=? AND language=? AND configuration=?",
+                    (entries[p].sha256, entries[p].language, config)).fetchone()}
+                t0 = time.perf_counter()
+                for path, result in _extract_batch(store, sorted(changed | extra_paths), entries, jobs):
+                    entry = entries[path]
+                    syntax = result.syntax
+                    if entry.language != "text":
+                        store._conn.execute("INSERT OR REPLACE INTO syntax_trees VALUES (?,?,?,?,?,?,?,?,?)",
+                                            (entry.sha256, entry.language, config, syntax.packed if syntax else None,
+                                             syntax.nodes if syntax else 0, syntax.gaps if syntax else 0,
+                                             syntax.errors if syntax else 0, syntax.calls if syntax else 0, result.parse_error))
+                    if path in projection:
+                        store.upsert_file(entry, result)
+                    if result.parse_error:
+                        stats.warnings.append(f"{path}: {result.parse_error}")
+                timings["parse_and_store"] = time.perf_counter() - t0
+                t0 = time.perf_counter()
+                config_change = any(Path(p).name in {"tsconfig.json", "jsconfig.json", "Cargo.toml", "go.mod"}
+                                    for p in changed | removed)
+                scope = set(projection) if not stored or config_change or added or removed else affected_files(
+                    changed=changed, removed=removed, store=store, old_function_names=old_names,
+                    pre_importers=importers, added=added, repo_root=root)
+                rebuild_web = web_changes or config_change or any(
+                    p in changed and entries[p].language == "python" or p in removed and stored[p].language == "python"
+                    for p in changed | removed
+                )
+                stats.files_resolved = resolve_scope(
+                    store, sorted(scope), repo_root=root, rebuild_web=rebuild_web
+                ).files_resolved
+                timings["resolve"] = time.perf_counter() - t0
+                if mine_cochange and base:
+                    store.replace_cochange_edges(
+                        run_mine_cochange(root, base, set(projection), include_base=not base_commit)
+                    )
+                else:
+                    store.replace_cochange_edges([])
+                store.set_meta("cochange_base_commit", base_commit or "")
+                store.set_meta("cochange_head_seen", head or "")
+                merkle = compute_merkle(list(entries.values()))
+                store.save_merkle(merkle)
                 store.set_meta("root_hash", merkle[""][1])
-                store.set_meta("indexed_at", datetime.now(timezone.utc).isoformat())
+                store.set_meta("repo_root", str(root))
                 store.set_meta("config_version", CONFIG_VERSION)
-            store.optimize()
-        except sqlite3.Error as exc:
-            raise StageError("finalize", str(exc)) from exc
-        timings["finalize"] = time.perf_counter() - t0
-
-        _populate_summary(store, stats)
-        timings["total"] = time.perf_counter() - t_total
-        stats.timings = timings
-        return stats
+                store.set_meta("analysis_configuration", config)
+                store.set_meta("snapshot", snapshot)
+                if providers:
+                    t0 = time.perf_counter()
+                    refresh_providers(store, snapshot, providers, prev_snapshot)
+                    timings["provider"] = time.perf_counter() - t0
+                store.set_meta("indexed_at", datetime.now(timezone.utc).isoformat())
+            t0 = time.perf_counter()
+            if manifest_id(root, config, history, discover(root, target_db)) != snapshot or (
+                    head and current_head(root) != head):
+                raise StageError("publish", "working tree changed during indexing; retry")
+            timings["verify_worktree"] = time.perf_counter() - t0
+            stats.syntax_errors, stats.canonical_call_sites, stats.analysis_limitations = store._conn.execute(
+                "SELECT coalesce(sum(t.errors),0),coalesce(sum(t.calls),0),coalesce(sum(t.diagnostic IS NOT NULL),0) FROM inventory i JOIN syntax_trees t USING(digest,language) "
+                "WHERE i.snapshot=? AND t.configuration=?", (snapshot, config)).fetchone()
+            outcomes = dict(store._conn.execute("SELECT outcome,count(*) FROM raw_calls GROUP BY outcome"))
+            structural_only = stats.canonical_call_sites - sum(outcomes.values())
+            if structural_only < 0:
+                raise StageError("publish", "more raw calls than canonical syntax sites")
+            if structural_only:
+                outcomes["unresolved"] = outcomes.get("unresolved",0) + structural_only
+            stats.canonical_call_outcomes = outcomes
+            _populate_summary(store, stats)
+            stats.timings = {**timings, "total": time.perf_counter() - t_total}
+            return stats
+    except sqlite3.Error as exc:
+        raise StageError("database", str(exc)) from exc
     finally:
         store.close()

@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from indexer.syntax import Syntax
+
 TRUSTED_EDGE_CONFIDENCE = 0.5
 
 
@@ -36,6 +38,9 @@ class FunctionRecord:
     body_text: str
     body_truncated: bool
     parent_index: int | None
+    start_byte: int | None = None
+    end_byte: int | None = None
+    fixed_arity: int | None = None
 
 
 @dataclass(slots=True)
@@ -43,6 +48,8 @@ class ImportRecord:
     raw: str
     kind: str
     line: int
+    start_byte: int | None = None
+    end_byte: int | None = None
 
 
 @dataclass(slots=True)
@@ -59,6 +66,9 @@ class CallRecord:
     lexical_target: str | None = None
     lexical_symbol: str | None = None
     receiver_pkg: str | None = None
+    start_byte: int | None = None
+    end_byte: int | None = None
+    argument_count: int | None = None
 
 
 @dataclass(slots=True)
@@ -74,6 +84,8 @@ class FileExtraction:
     line_count: int = 0
     token_estimate: int = 0
     package_name: str | None = None
+    syntax: Syntax | None = None
+    web: dict | None = None
 
 
 @dataclass(slots=True)
@@ -148,6 +160,7 @@ class RawImportRow:
     raw: str
     kind: str
     line: int
+    end_byte: int | None = None
 
 
 @dataclass(slots=True)
@@ -166,6 +179,9 @@ class RawCallRow:
     lexical_target: str | None = None
     lexical_symbol: str | None = None
     receiver_pkg: str | None = None
+    start_byte: int | None = None
+    end_byte: int | None = None
+    argument_count: int | None = None
 
 
 @dataclass(slots=True)
@@ -205,6 +221,14 @@ class ResolutionStats:
 
 @dataclass(slots=True)
 class IndexStats:
+    snapshot: str = ""
+    inventory_entries: int = 0
+    sources_preserved: int = 0
+    read_errors: int = 0
+    syntax_errors: int = 0
+    canonical_call_sites: int = 0
+    canonical_call_outcomes: dict[str, int] = field(default_factory=dict)
+    analysis_limitations: int = 0
     files_total: int = 0
     files_added: int = 0
     files_modified: int = 0

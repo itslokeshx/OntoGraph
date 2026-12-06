@@ -1,0 +1,45 @@
+{
+  "repository": "clap",
+  "commit": "275db34ea9ac56b0f07bba784ab77a535bb492cc",
+  "snapshot": "0add6d46af663fdc70f45f083b82105213a708f2cafc5f7e8f2b3e86e4a15ef8",
+  "language": "rust",
+  "population": "source-first positive internal declaration sites",
+  "oracle": "syn 2.0.117 module-local free functions",
+  "total_oracle_sites": 425,
+  "eligible": 425,
+  "excluded_nonunique": 0,
+  "tp": 425,
+  "fp": 0,
+  "fn": 0,
+  "conditional_precision": 1.0,
+  "conditional_recall": 1.0,
+  "environment": {
+    "indexer": "026bb15e0a0067a4062c025ed5c8329b54314731",
+    "parsers": {
+      "tree-sitter": "0.27.0",
+      "tree-sitter-language-pack": "1.29.0"
+    },
+    "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+    "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+    "workers": 1,
+    "schema": "7",
+    "analysis_digest": "aedd4ffadd504002eb86579364fccf314201a38e2c64be0458ada6db0910eff1",
+    "sqlite": "3.45.1",
+    "cpu_count": 8,
+    "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+    "seed": 1,
+    "command": [
+      "/home/loki/College/Final year project/OntoGraph/scripts/oracle_stage01.py",
+      "/tmp/ontograph-stage01-final/release",
+      "--output",
+      "/tmp/ontograph-stage01-final/release/oracles",
+      "--typescript-compiler",
+      "/usr/lib/node_modules/eas-cli/node_modules/typescript/lib/typescript.js",
+      "--go-oracle",
+      "/tmp/ontograph-stage01-final/toolchains/go-oracle",
+      "--rust-oracle",
+      "/tmp/ontograph-stage01-final/toolchains/rust-target/debug/ontograph-source-oracle"
+    ]
+  },
+  "rows_sha256": "d903b39bde6ee1d589226fd4b5e6ce9b1348de754fdc756e159943c56f875339"
+}

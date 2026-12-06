@@ -25,6 +25,10 @@ def read_source_lines(repo_root: Path, rel_path: str) -> list[str] | None:
         return None
 
 
+def archived_lines(store: GraphStore, path: str) -> list[str]:
+    return store.archive.source(store.get_meta("snapshot"),path).decode("utf8","replace").splitlines()
+
+
 def format_context(lines: list[str], start_1: int, end_1: int, highlight_1: int | None = None) -> list[str]:
     lo = max(1, start_1)
     hi = min(len(lines), end_1)
@@ -170,7 +174,7 @@ def run_handcheck(
     already_seen = {
         edge_identity_key(r)
         for r in records
-        if all(
+        if r.get("snapshot") == store.get_meta("snapshot") and all(
             k in r
             for k in (
                 "caller_path",
@@ -197,8 +201,8 @@ def run_handcheck(
         return records
 
     for idx, row in enumerate(sample, start=1):
-        caller_lines = read_source_lines(repo_root, row["caller_path"])
-        callee_lines = read_source_lines(repo_root, row["callee_path"])
+        caller_lines = archived_lines(store, row["caller_path"])
+        callee_lines = archived_lines(store, row["callee_path"])
         if caller_lines is None or callee_lines is None:
             print(
                 f"[{idx}/{len(sample)}] skipping stale/missing source file: "
@@ -254,6 +258,8 @@ def run_handcheck(
                 "tier": row["tier"],
                 "confidence": float(row["confidence"]),
                 "verdict": verdict,
+                "snapshot": store.get_meta("snapshot"),
+                "reviewer_provenance": "unspecified_interactive",
                 "caller_path": row["caller_path"],
                 "caller_qname": row["caller_qname"],
                 "caller_start": int(row["caller_start"]),

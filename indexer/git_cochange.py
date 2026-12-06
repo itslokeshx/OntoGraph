@@ -3,9 +3,11 @@ from __future__ import annotations
 from collections import defaultdict
 import logging
 import math
+import os
 from pathlib import Path
 import subprocess
 
+from indexer.inventory import path_key
 from indexer.models import CoChangeEdge
 
 logger = logging.getLogger(__name__)
@@ -14,9 +16,11 @@ GIT_TIMEOUT_SECONDS = 60
 
 
 def resolve_commit(repo_root: Path, ref: str) -> str | None:
+    if not (repo_root / ".git").exists():
+        return None
     try:
         proc = subprocess.run(
-            ["git", "rev-parse", "--verify", f"{ref}^{{commit}}"],
+            ["git", "--no-replace-objects", "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}"],
             cwd=repo_root,
             capture_output=True,
             text=True,
@@ -40,32 +44,14 @@ def current_head(repo_root: Path) -> str | None:
     return resolve_commit(repo_root, "HEAD")
 
 
-def _parse_git_log(output: str) -> list[tuple[str, list[str]]]:
-    commits: list[tuple[str, list[str]]] = []
-    cur_sha: str | None = None
-    cur_files: list[str] = []
-    seen: set[str] = set()
-
-    for raw_line in output.splitlines():
-        line = raw_line.strip()
-        if not line:
+def _parse_git_log(output: bytes) -> list[tuple[str, list[str]]]:
+    commits = []
+    for entry in output.split(b"\x00\x00"):
+        if not entry:
             continue
-        if line.startswith("@@"):
-            if cur_sha is not None:
-                commits.append((cur_sha, cur_files))
-            cur_sha = line[2:].strip()
-            cur_files = []
-            seen = set()
-            continue
-        if cur_sha is None:
-            continue
-        path = line.replace("\\", "/")
-        if path not in seen:
-            seen.add(path)
-            cur_files.append(path)
-
-    if cur_sha is not None:
-        commits.append((cur_sha, cur_files))
+        sha, _, body = entry.lstrip(b"\x00").partition(b"\x00")
+        paths = body.removeprefix(b"\n").rstrip(b"\x00").split(b"\x00")
+        commits.append((sha.decode("ascii"), [path_key(os.fsdecode(p)) for p in paths if p]))
     return commits
 
 
@@ -77,6 +63,8 @@ def mine_cochange(
     max_files_per_commit: int = 30,
     min_cooccurrence: int = 2,
     top_partners: int = 10,
+    *,
+    include_base: bool | None = None,
 ) -> list[CoChangeEdge]:
     root = Path(repo_root)
     if not known_paths or max_commits <= 0:
@@ -87,13 +75,15 @@ def mine_cochange(
     if resolved_base is None:
         return []
 
+    include_anchor = base_commit is None if include_base is None else include_base
     cmd = [
         "git",
+        "--no-replace-objects",
         "log",
         resolved_base,
         "--no-merges",
         "--name-only",
-        "--pretty=format:@@%H",
+        "--format=%x00%H", "-z", "--no-renames", "--no-ext-diff",
         f"--max-count={max_commits + 1}",
     ]
     try:
@@ -101,8 +91,7 @@ def mine_cochange(
             cmd,
             cwd=root,
             capture_output=True,
-            text=True,
-            errors="replace",
+            text=False,
             timeout=GIT_TIMEOUT_SECONDS,
             check=False,
         )
@@ -118,7 +107,7 @@ def mine_cochange(
         return []
 
     parsed = _parse_git_log(proc.stdout)
-    if base_commit is not None and parsed and parsed[0][0] == resolved_base:
+    if not include_anchor and parsed and parsed[0][0] == resolved_base:
         parsed = parsed[1:]
     parsed = parsed[:max_commits]
 

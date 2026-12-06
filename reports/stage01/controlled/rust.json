@@ -1,0 +1,130 @@
+{
+ "commit": "4e68888a8f5dfc7d3955bb8de42f7fa9d70703c4",
+ "manifest_sha256": "31a36b2906b2262743bfba105e36c8f0a4313923c356d8d148827831fe6234a7",
+ "metrics": {
+  "callables": {
+   "expected": 112,
+   "extracted": 112,
+   "tp": 112,
+   "fp": 0,
+   "fn": 0,
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0
+  },
+  "types": {
+   "expected": 0,
+   "extracted": 0,
+   "tp": 0,
+   "fp": 0,
+   "fn": 0,
+   "precision": null,
+   "recall": null,
+   "f1": null
+  },
+  "parameters": {
+   "expected": 224,
+   "extracted": 224,
+   "tp": 224,
+   "fp": 0,
+   "fn": 0,
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0
+  },
+  "sites": {
+   "expected": 192,
+   "extracted": 192,
+   "tp": 192,
+   "fp": 0,
+   "fn": 0,
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0
+  },
+  "relationships": {
+   "expected": 192,
+   "extracted": 192,
+   "tp": 192,
+   "fp": 0,
+   "fn": 0,
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0
+  }
+ },
+ "differences": [],
+ "audit": {
+  "version": 1,
+  "snapshot": "47e6bb460086aff4e62ca51e33f85cfb9c6c4fb8ea0fb7d093e632c61eb6def7",
+  "counts": {
+   "preserved": 115,
+   "entries": 115,
+   "in_scope_source": 115,
+   "source_exact": 115,
+   "source_preserved": 115,
+   "syntax_nodes": 9171,
+   "gaps": 3024,
+   "parser_error_nodes": 0,
+   "files_with_diagnostics": 0
+  },
+  "groups": {
+   "language": {
+    "rust": {
+     "preserved": 115
+    }
+   },
+   "directory": {
+    "blends": {
+     "preserved": 97
+    },
+    "kernels": {
+     "preserved": 17
+    },
+    ".": {
+     "preserved": 1
+    }
+   },
+   "classification": {
+    "source": {
+     "preserved": 115
+    }
+   }
+  },
+  "outcomes": {
+   "internal": 192
+  },
+  "integrity": {
+   "foreign_key_violations": 0,
+   "dangling_edges": 0,
+   "calls_called_by_asymmetry": 0,
+   "sqlite": [
+    "ok"
+   ]
+  },
+  "failures": [],
+  "valid": true
+ },
+ "environment": {
+  "indexer": "2b39f157bb4307bbf9619b0c4794ff04baa359bf",
+  "parsers": {
+   "tree-sitter": "0.27.0",
+   "tree-sitter-language-pack": "1.29.0"
+  },
+  "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+  "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+  "workers": 1,
+  "schema": "7",
+  "analysis_digest": "aedd4ffadd504002eb86579364fccf314201a38e2c64be0458ada6db0910eff1",
+  "sqlite": "3.45.1",
+  "cpu_count": 8,
+  "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+  "seed": 1,
+  "command": [
+   "/home/loki/College/Final year project/OntoGraph/scripts/controlled_stage01.py",
+   "/tmp/ontograph-stage01-final/release/controlled-fixtures",
+   "--output",
+   "/tmp/ontograph-stage01-final/release/controlled"
+  ]
+ }
+}

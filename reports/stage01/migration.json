@@ -1,0 +1,130 @@
+{
+ "after": {
+  "counts": {
+   "edges": 8936,
+   "files": 500,
+   "nodes": 2000
+  },
+  "integrity": "ok",
+  "version": "7"
+ },
+ "audit": {
+  "counts": {
+   "entries": 500,
+   "files_with_diagnostics": 0,
+   "gaps": 24186,
+   "in_scope_source": 500,
+   "parser_error_nodes": 0,
+   "preserved": 500,
+   "replayed_nodes": 63124,
+   "source_exact": 500,
+   "source_preserved": 500,
+   "syntax_nodes": 63124
+  },
+  "failures": [],
+  "groups": {
+   "classification": {
+    "source": {
+     "preserved": 500
+    }
+   },
+   "directory": {
+    "pkg0": {
+     "preserved": 43
+    },
+    "pkg1": {
+     "preserved": 42
+    },
+    "pkg10": {
+     "preserved": 41
+    },
+    "pkg11": {
+     "preserved": 41
+    },
+    "pkg2": {
+     "preserved": 42
+    },
+    "pkg3": {
+     "preserved": 42
+    },
+    "pkg4": {
+     "preserved": 42
+    },
+    "pkg5": {
+     "preserved": 42
+    },
+    "pkg6": {
+     "preserved": 42
+    },
+    "pkg7": {
+     "preserved": 41
+    },
+    "pkg8": {
+     "preserved": 41
+    },
+    "pkg9": {
+     "preserved": 41
+    }
+   },
+   "language": {
+    "python": {
+     "preserved": 500
+    }
+   }
+  },
+  "integrity": {
+   "calls_called_by_asymmetry": 0,
+   "dangling_edges": 0,
+   "foreign_key_violations": 0,
+   "sqlite": [
+    "ok"
+   ]
+  },
+  "outcomes": {
+   "internal": 1883
+  },
+  "snapshot": "84b27ca02cb9e4c0a1554572eef6e8ef1857297a5e06808a3ad5703a5af19380",
+  "valid": true,
+  "version": 1
+ },
+ "backup": {
+  "counts": {
+   "edges": 8936,
+   "files": 500,
+   "nodes": 2000
+  },
+  "integrity": "ok",
+  "version": "3"
+ },
+ "before": {
+  "counts": {
+   "edges": 8936,
+   "files": 500,
+   "nodes": 2000
+  },
+  "integrity": "ok",
+  "version": "3"
+ },
+ "environment": {
+  "analysis_digest": "0b94dda189dae1c5324b13d13fdb56e921024c586910d4fec2f9cb9248f4f3a7",
+  "command": [
+   "-"
+  ],
+  "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+  "cpu_count": 8,
+  "indexer": "665f9c7a77f435ca8f9e43de090d9cc83cbf6e53",
+  "parsers": {
+   "tree-sitter": "0.27.0",
+   "tree-sitter-language-pack": "1.29.0"
+  },
+  "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+  "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+  "schema": "7",
+  "seed": 1,
+  "sqlite": "3.45.1",
+  "workers": 1
+ },
+ "warnings": [
+  "rebuilt schema with backup /tmp/ontograph-stage01-final/old-schema-v3.sqlite.backup-4g7q37q2.sqlite"
+ ]
+}

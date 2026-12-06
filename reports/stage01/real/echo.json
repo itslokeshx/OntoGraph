@@ -1,0 +1,294 @@
+{
+ "audit": {
+  "counts": {
+   "entries": 165,
+   "excluded": 15,
+   "files_with_diagnostics": 0,
+   "gaps": 106635,
+   "in_scope_source": 117,
+   "parser_error_nodes": 0,
+   "preserved": 150,
+   "replayed_nodes": 445562,
+   "source_exact": 117,
+   "source_preserved": 117,
+   "syntax_nodes": 445562
+  },
+  "failures": [],
+  "groups": {
+   "classification": {
+    "binary": {
+     "excluded": 2
+    },
+    "build": {
+     "preserved": 1
+    },
+    "configuration": {
+     "preserved": 10
+    },
+    "documentation": {
+     "preserved": 16
+    },
+    "generated": {
+     "excluded": 13
+    },
+    "manifest": {
+     "preserved": 1
+    },
+    "source": {
+     "preserved": 49
+    },
+    "test_source": {
+     "preserved": 68
+    },
+    "unsupported": {
+     "preserved": 5
+    }
+   },
+   "directory": {
+    ".": {
+     "preserved": 72
+    },
+    ".github": {
+     "preserved": 3
+    },
+    ".github/assets": {
+     "preserved": 2
+    },
+    ".github/workflows": {
+     "preserved": 2
+    },
+    "_fixture": {
+     "excluded": 1,
+     "preserved": 1
+    },
+    "_fixture/_fixture": {
+     "preserved": 1
+    },
+    "_fixture/certs": {
+     "preserved": 3
+    },
+    "_fixture/dist": {
+     "excluded": 1
+    },
+    "_fixture/dist/public": {
+     "excluded": 3
+    },
+    "_fixture/dist/public/admin": {
+     "excluded": 1
+    },
+    "_fixture/dist/public/assets": {
+     "excluded": 1
+    },
+    "_fixture/dist/public/assets/subfolder": {
+     "excluded": 1
+    },
+    "_fixture/folder": {
+     "preserved": 1
+    },
+    "_fixture/images": {
+     "excluded": 1
+    },
+    "echotest": {
+     "preserved": 6
+    },
+    "echotest/testdata": {
+     "preserved": 1
+    },
+    "middleware": {
+     "preserved": 57
+    },
+    "middleware/testdata": {
+     "preserved": 1
+    },
+    "middleware/testdata/dist": {
+     "excluded": 1
+    },
+    "middleware/testdata/dist/public": {
+     "excluded": 2
+    },
+    "middleware/testdata/dist/public/admin": {
+     "excluded": 1
+    },
+    "middleware/testdata/dist/public/assets": {
+     "excluded": 1
+    },
+    "middleware/testdata/dist/public/assets/subfolder": {
+     "excluded": 1
+    }
+   },
+   "language": {
+    "go": {
+     "preserved": 115
+    },
+    "html": {
+     "excluded": 2,
+     "preserved": 2
+    },
+    "text": {
+     "excluded": 13,
+     "preserved": 33
+    }
+   }
+  },
+  "integrity": {
+   "calls_called_by_asymmetry": 0,
+   "dangling_edges": 0,
+   "foreign_key_violations": 0,
+   "sqlite": [
+    "ok"
+   ]
+  },
+  "outcomes": {
+   "ambiguous": 1936,
+   "candidate": 864,
+   "dynamic": 377,
+   "external": 5975,
+   "internal": 2911,
+   "unresolved": 2123
+  },
+  "snapshot": "6de7b571545318496c4b35455f2cdee644c665759cdc1c2b1b60695f4a6037e7",
+  "valid": true,
+  "version": 1
+ },
+ "audit_seconds": 2.5104841279999164,
+ "commit": "59aacddc4a13904b8a80a76f1ec838c495b5feca",
+ "compiler": null,
+ "db_bytes": 12447744,
+ "environment": {
+  "analysis_digest": "aedd4ffadd504002eb86579364fccf314201a38e2c64be0458ada6db0910eff1",
+  "command": [
+   "/home/loki/College/Final year project/OntoGraph/scripts/evaluate_stage01.py",
+   "/tmp/ontograph-stage01-final/release/real",
+   "--output",
+   "/tmp/ontograph-stage01-final/release/real-reports",
+   "--typescript-compiler",
+   "/usr/lib/node_modules/eas-cli/node_modules/typescript/lib/typescript.js",
+   "--name",
+   "echo"
+  ],
+  "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+  "cpu_count": 8,
+  "indexer": "2b39f157bb4307bbf9619b0c4794ff04baa359bf",
+  "parsers": {
+   "tree-sitter": "0.27.0",
+   "tree-sitter-language-pack": "1.29.0"
+  },
+  "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+  "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+  "schema": "7",
+  "seed": 1,
+  "sqlite": "3.45.1",
+  "workers": 1
+ },
+ "excluded": 15,
+ "full_seconds": 3.8058271350000723,
+ "git_inventory": {
+  "committed_entries": 165,
+  "committed_source_by_language": {
+   "go": 115,
+   "html": 4
+  },
+  "exclusions": {
+   "binary_probe": 2,
+   "dependency_or_build_directory": 13
+  },
+  "missing_or_unaccounted": [],
+  "unexpected_manifest_entries": []
+ },
+ "index": {
+  "ambiguous_calls": 1936,
+  "analysis_limitations": 0,
+  "calls_precision_by_tier": {
+   "imported": 275,
+   "same_file": 572,
+   "same_package": 939,
+   "typed_member": 662
+  },
+  "calls_raw": 13352,
+  "calls_resolved_by_tier": {
+   "imported": 275,
+   "member_guess": 663,
+   "same_file": 572,
+   "same_package": 939,
+   "typed_member": 662
+  },
+  "canonical_call_outcomes": {
+   "ambiguous": 1936,
+   "candidate": 864,
+   "dynamic": 377,
+   "external": 5975,
+   "internal": 2911,
+   "unresolved": 2123
+  },
+  "canonical_call_sites": 14186,
+  "cochange_edges": 0,
+  "distinct_calls_edges": 3111,
+  "edges_by_type": {
+   "CALLED_BY": 3111,
+   "CALLS": 3111,
+   "DEFINED_BY": 1509,
+   "DEFINES": 1509,
+   "IMPORTED_BY": 1164,
+   "IMPORTS": 1164
+  },
+  "external_call_sites": 5975,
+  "files_added": 150,
+  "files_by_language": {
+   "go": 115,
+   "html": 2,
+   "text": 33
+  },
+  "files_by_tier": {
+   "file": 35,
+   "full": 115
+  },
+  "files_deleted": 0,
+  "files_modified": 0,
+  "files_parse_failed": 0,
+  "files_resolved": 150,
+  "files_skipped": 15,
+  "files_total": 150,
+  "functions": 1509,
+  "imports_raw": 811,
+  "imports_resolved": 1164,
+  "inventory_entries": 165,
+  "noop": false,
+  "read_errors": 0,
+  "resolved_call_sites": 3775,
+  "snapshot": "6de7b571545318496c4b35455f2cdee644c665759cdc1c2b1b60695f4a6037e7",
+  "sources_preserved": 117,
+  "speculative_call_sites": 864,
+  "speculative_calls_edges": 663,
+  "syntax_errors": 0,
+  "timings": {
+   "parse_and_store": 3.198635173999719,
+   "resolve": 0.37649006900028326,
+   "scan": 0.03643902200019511,
+   "total": 3.7410297480000736,
+   "verify_worktree": 0.03185075399960624
+  },
+  "trusted_call_sites": 2911,
+  "trusted_calls_edges": 2448,
+  "unresolved_calls": 1666,
+  "warnings": []
+ },
+ "language": "go",
+ "name": "echo",
+ "peak_rss_kib": 59284,
+ "storage_bytes": {
+  "source": 1599064,
+  "syntax": 5042829
+ },
+ "target_outcomes": {
+  "ambiguous": 1936,
+  "candidate": 864,
+  "dynamic": 377,
+  "external": 5975,
+  "internal": 2911,
+  "unresolved": 2123
+ },
+ "target_sources": 115,
+ "unique_target_after_filters": 115,
+ "unsupported": 5,
+ "url": "https://github.com/labstack/echo"
+}

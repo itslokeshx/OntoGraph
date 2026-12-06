@@ -1,0 +1,57 @@
+{
+  "ambiguous_calls": 0,
+  "calls_precision_by_tier": {
+    "imported": 1070,
+    "same_file": 813
+  },
+  "calls_raw": 1883,
+  "calls_resolved_by_tier": {
+    "imported": 1070,
+    "same_file": 813
+  },
+  "cochange_edges": 30,
+  "distinct_calls_edges": 1883,
+  "edges_by_type": {
+    "CALLED_BY": 1883,
+    "CALLS": 1883,
+    "DEFINED_BY": 1500,
+    "DEFINES": 1500,
+    "GIT_CO_CHANGE": 30,
+    "IMPORTED_BY": 1070,
+    "IMPORTS": 1070
+  },
+  "external_call_sites": 0,
+  "files_added": 500,
+  "files_by_language": {
+    "python": 500
+  },
+  "files_by_tier": {
+    "full": 500
+  },
+  "files_deleted": 0,
+  "files_modified": 0,
+  "files_parse_failed": 0,
+  "files_resolved": 500,
+  "files_skipped": 0,
+  "files_total": 500,
+  "functions": 1500,
+  "imports_raw": 1070,
+  "imports_resolved": 1070,
+  "noop": false,
+  "resolved_call_sites": 1883,
+  "speculative_call_sites": 0,
+  "speculative_calls_edges": 0,
+  "timings": {
+    "cochange": 0.016195284000332322,
+    "finalize": 0.010244522999983019,
+    "parse": 0.3258761499996581,
+    "resolve": 0.1126608260001376,
+    "scan": 0.04428997500008336,
+    "store": 0.040528361999804474,
+    "total": 0.5963090939999347
+  },
+  "trusted_call_sites": 1883,
+  "trusted_calls_edges": 1883,
+  "unresolved_calls": 0,
+  "warnings": []
+}

@@ -14,6 +14,10 @@ from indexer.models import (
 )
 from indexer.parsing import parse_bytes
 
+from indexer.syntax import encode_tree
+from indexer.structure import EXTRA_CALLS
+from indexer.web import WebFacts
+
 logger = logging.getLogger(__name__)
 
 MAX_BODY_CHARS = 30_000
@@ -107,6 +111,19 @@ def _is_valid_cpp_function_definition(node: Any) -> bool:
     return False
 
 
+def _cpp_qualified_name(node: Any, data: bytes) -> tuple[str | None, str]:
+    scopes = []
+    while node is not None and node.type == "qualified_identifier":
+        scope = node.child_by_field_name("scope")
+        scopes.append(_node_text(scope, data).strip() if scope is not None else "")
+        node = node.child_by_field_name("name")
+    if node is not None and node.type == "template_function":
+        node = node.child_by_field_name("name")
+    return (_node_text(node, data).strip() if node is not None else None, "::".join(scopes) + (
+        "::" if scopes == [""] else ""
+    ))
+
+
 def _cpp_declarator_name(node: Any, data: bytes) -> tuple[str | None, str | None]:
     current = node.child_by_field_name("declarator")
     leaf_types = {
@@ -134,10 +151,9 @@ def _cpp_declarator_name(node: Any, data: bytes) -> tuple[str | None, str | None
                 name = f"operator {name}"
             return name, name
         if ctype == "qualified_identifier":
-            full = _collapse_ws(_node_text(current, data), MAX_SIGNATURE_CHARS).replace(" ", "")
-            name_node = current.child_by_field_name("name")
-            short = _node_text(name_node, data).strip() if name_node is not None else full.split("::")[-1]
-            return short, full
+            short, scope = _cpp_qualified_name(current, data)
+            separator = "" if scope == "::" else "::"
+            return short, f"{scope}{separator}{short}" if short else None
         inner = current.child_by_field_name("declarator")
         if inner is not None:
             current = inner
@@ -246,6 +262,8 @@ def _resolve_function_name(
             return name, "nested", f"{functions[caller_index].qualified_name}.{name}"
         if explicit_qname and "::" in explicit_qname:
             prefix = "::".join(containers)
+            if explicit_qname.startswith("::"):
+                return name, kind, explicit_qname[2:]
             qname = f"{prefix}::{explicit_qname}" if (prefix and not explicit_qname.startswith(prefix + "::")) else explicit_qname
             return name, kind, qname
         if containers:
@@ -334,6 +352,21 @@ def _extract_binding_function(
             is_member_assign = not is_exp
         else:
             return None
+    elif node.type == "export_statement":
+        value = node.child_by_field_name("value")
+        if value is None or value.type not in JS_BOUND_VALUE_TYPES:
+            return None
+        name = "default"
+        is_export_assign = True
+    elif node.type == "pair":
+        value = node.child_by_field_name("value")
+        key = node.child_by_field_name("key")
+        if value is None or value.type not in JS_BOUND_VALUE_TYPES or key is None:
+            return None
+        if key.type not in {"property_identifier", "string"}:
+            return None
+        name = _strip_quotes(_node_text(key, data))
+        is_export_assign = True
     else:
         return None
 
@@ -369,6 +402,7 @@ def _extract_binding_function(
         kind=kind,
         start_line=node.start_point[0] + 1,
         end_line=value.end_point[0] + 1,
+        start_byte=value.start_byte, end_byte=value.end_byte,
         signature=sig,
         body_text=body_text,
         body_truncated=truncated,
@@ -723,13 +757,8 @@ def _cpp_call_strategy(
             return None
         callee = name_node
     if callee.type == "qualified_identifier":
-        name_node = callee.child_by_field_name("name")
-        scope_node = callee.child_by_field_name("scope")
-        if name_node is None:
-            return None
-        name = _node_text(name_node, data).strip()
-        qual = _collapse_ws(_node_text(scope_node, data), MAX_QUALIFIER_CHARS) if scope_node is not None else None
-        return (name, qual, True) if name else None
+        name, qualifier = _cpp_qualified_name(callee, data)
+        return (name, qualifier, True) if name else None
     return _leaf_from_callee(callee, data, config)
 
 
@@ -768,6 +797,19 @@ def _first_child_call_strategy(
     return _leaf_from_callee(target, data, config)
 
 
+def _java_arity(node: Any, *, declaration: bool) -> int | None:
+    items = node.child_by_field_name("parameters" if declaration else "arguments")
+    if items is None or items.has_error:
+        return None
+    children = [child for child in items.named_children if not child.is_extra]
+    if declaration:
+        if any(child.type not in {"formal_parameter", "receiver_parameter"} for child in children):
+            # Variadic or unfamiliar constructs need richer applicability analysis.
+            return None
+        return sum(child.type == "formal_parameter" for child in children)
+    return len(children)
+
+
 def _extract_call(
     node: Any,
     data: bytes,
@@ -795,6 +837,8 @@ def _extract_call(
         return None
     if node.type in ("object_creation_expression", "new_expression"):
         call_kind = "new"
+    elif strategy == "cpp_call" and node.child_by_field_name("function").type == "qualified_identifier":
+        call_kind = "qualified"
     elif is_member:
         call_kind = "member"
     else:
@@ -806,6 +850,7 @@ def _extract_call(
         line=node.start_point[0] + 1,
         caller_index=caller_index,
         call_kind=call_kind,
+        argument_count=_java_arity(node, declaration=False) if config.name == "java" else None,
     )
 
 
@@ -2232,6 +2277,9 @@ def _collect_scope_hoisted(
                         stack.append(ch[idx])
                 continue
             if ctype in fn_types:
+                if lang in JS_LANGUAGES and ctype == "method_definition":
+                    # An object property is never a lexical binding in its enclosing scope.
+                    continue
                 if lang in ("cpp", "c") and not _is_valid_cpp_function_definition(cur):
                     ch = cur.named_children
                     for idx in range(len(ch) - 1, -1, -1):
@@ -2540,6 +2588,11 @@ def _annotate_call_lexical(
     qual = (call_rec.qualifier or "").strip()
     if not qual:
         return
+    if call_rec.call_kind == "qualified":
+        if qual.removeprefix("::").split("::", 1)[0] == "std":
+            call_rec.lexical_kind = "external"
+            call_rec.lexical_target = f"std:{qual}"
+        return
     if qual.startswith(("std::", "core::", "alloc::", "::")) or qual in ("std", "core", "alloc"):
         call_rec.lexical_kind = "external"
         call_rec.lexical_target = f"std:{qual}"
@@ -2617,6 +2670,7 @@ def _walk_tree(
     root: Any,
     data: bytes,
     config: LanguageConfig,
+    web: WebFacts | None = None,
 ) -> tuple[list[FunctionRecord], list[ImportRecord], list[CallRecord], bool, str | None]:
     functions: list[FunctionRecord] = []
     imports: list[ImportRecord] = []
@@ -2657,6 +2711,9 @@ def _walk_tree(
         state = item
         node = state.node
         ntype = node.type
+        if web is not None:
+            owner = functions[state.caller_index].start_byte if state.caller_index is not None else None
+            web.collect(node, config.name, owner, state.lex_env)
 
         if ntype in fn_types:
             if config.name in ("cpp", "c") and not _is_valid_cpp_function_definition(node):
@@ -2702,6 +2759,8 @@ def _walk_tree(
                         kind=kind,
                         start_line=node.start_point[0] + 1,
                         end_line=node.end_point[0] + 1,
+                        start_byte=node.start_byte, end_byte=node.end_byte,
+                        fixed_arity=_java_arity(node, declaration=True) if config.name == "java" else None,
                         signature=sig,
                         body_text=body_text,
                         body_truncated=truncated,
@@ -2761,7 +2820,15 @@ def _walk_tree(
                 )
             continue
 
-        if ntype in bind_types:
+        object_assignment = node.parent.parent if ntype == "pair" and node.parent.type == "object" else None
+        export_target = (object_assignment.child_by_field_name("left")
+                         if object_assignment is not None and object_assignment.type == "assignment_expression"
+                         and object_assignment.child_by_field_name("right") == node.parent else None)
+        exported_value = config.name in JS_LANGUAGES and (
+            (ntype == "export_statement" and any(c.type == "default" for c in node.children))
+            or (export_target is not None and "".join(_node_text(export_target, data).split()) == "module.exports")
+        )
+        if ntype in bind_types or exported_value:
             bound = _extract_binding_function(
                 node,
                 data,
@@ -2816,6 +2883,22 @@ def _walk_tree(
                 continue
 
         if ntype in ANON_FN_TYPES:
+            next_caller = state.caller_index
+            route_name = web.inline_handlers.get(node.start_byte) if web is not None else None
+            if route_name is not None:
+                if len(functions) < MAX_FUNCTIONS_PER_FILE:
+                    next_caller = len(functions)
+                    body, truncated = _extract_body(node, data)
+                    functions.append(FunctionRecord(
+                        name=route_name, qualified_name=route_name,
+                        kind="arrow" if ntype == "arrow_function" else "function",
+                        start_line=node.start_point[0] + 1, end_line=node.end_point[0] + 1,
+                        start_byte=node.start_byte, end_byte=node.end_byte,
+                        signature=_extract_signature(node, data, config.body_field),
+                        body_text=body, body_truncated=truncated, parent_index=state.caller_index,
+                    ))
+                else:
+                    capped = True
             fn_vars, fn_pkgs = _collect_function_var_types(node, data, config)
             next_vars = {**state.var_types, **fn_vars} if state.var_types else fn_vars
             next_pkgs = {**state.var_pkgs, **fn_pkgs} if state.var_pkgs else fn_pkgs
@@ -2829,7 +2912,7 @@ def _walk_tree(
                     config,
                     anon_env,
                     state.containers,
-                    state.caller_index,
+                    next_caller,
                     functions,
                     rust_scope=None,
                     in_anon_fn=True,
@@ -2838,6 +2921,7 @@ def _walk_tree(
                 stack,
                 list(node.named_children),
                 state,
+                caller_index=next_caller,
                 var_types=next_vars,
                 var_pkgs=next_pkgs,
                 lex_env=anon_env,
@@ -2851,7 +2935,7 @@ def _walk_tree(
                     mod_name = _container_name(node, data)
                     if mod_name:
                         imports.append(
-                            ImportRecord(raw=mod_name, kind="relative", line=node.start_point[0] + 1)
+                            ImportRecord(mod_name, "relative", node.start_point[0] + 1, node.start_byte, node.end_byte)
                         )
                         state.lex_env[mod_name] = LexEntry(
                             kind="import",
@@ -2898,7 +2982,9 @@ def _walk_tree(
             continue
 
         if ntype in imp_types:
-            imports.extend(import_fn(node, data))
+            for imp in import_fn(node, data):
+                imp.start_byte, imp.end_byte = node.start_byte, node.end_byte
+                imports.append(imp)
             state.lex_env.update(_extract_import_bindings(node, data, config))
             if ntype == "export_statement":
                 _push_child_nodes(stack, list(node.named_children), state)
@@ -2908,13 +2994,16 @@ def _walk_tree(
             if config.import_strategy == "js_import":
                 req_imp = _js_call_import(node, data)
                 if req_imp is not None:
+                    req_imp.start_byte, req_imp.end_byte = node.start_byte, node.end_byte
                     imports.append(req_imp)
             elif config.name == "ruby":
                 rb_imp = _ruby_require_import(node, data)
                 if rb_imp is not None:
+                    rb_imp.start_byte, rb_imp.end_byte = node.start_byte, node.end_byte
                     imports.append(rb_imp)
             call_rec = _extract_call(node, data, config, state.caller_index)
             if call_rec is not None:
+                call_rec.start_byte, call_rec.end_byte = node.start_byte, node.end_byte
                 if call_rec.is_member:
                     rtype, rpkg, is_self = _classify_member_receiver(
                         call_rec.qualifier,
@@ -2978,6 +3067,7 @@ def extract_file(
     rel_path: str,
     data: bytes,
     config: LanguageConfig | None,
+    *, canonical: bool = False,
 ) -> FileExtraction:
     cfg = config if config is not None else TEXT_LANGUAGE
     try:
@@ -2992,7 +3082,7 @@ def extract_file(
             parse_error=f"{type(exc).__name__}: {exc}",
         )
 
-    if cfg.tier == "file" or not cfg.grammar:
+    if (cfg.tier == "file" and not canonical) or not cfg.grammar:
         return FileExtraction(
             path=rel_path,
             language=cfg.name,
@@ -3027,9 +3117,16 @@ def extract_file(
             token_estimate=token_estimate,
         )
 
+    syntax = encode_tree(tree.root_node, len(data), set(cfg.call_types) | EXTRA_CALLS) if canonical else None
+    if cfg.tier == "file":
+        return FileExtraction(path=rel_path, language=cfg.name, tier=cfg.tier, syntax=syntax,
+                              line_count=line_count, token_estimate=token_estimate,
+                              parse_ok=not tree.root_node.has_error,
+                              parse_error="syntax error" if tree.root_node.has_error else None)
     try:
-        functions, imports, calls, capped, package_name = _walk_tree(tree.root_node, data, cfg)
-        parse_error = "extraction capped" if capped else None
+        web = WebFacts.from_tree(tree.root_node, cfg.name, rel_path) if canonical else None
+        functions, imports, calls, capped, package_name = _walk_tree(tree.root_node, data, cfg, web)
+        parse_error = "extraction capped" if capped else ("syntax error" if tree.root_node.has_error else None)
         return FileExtraction(
             path=rel_path,
             language=cfg.name,
@@ -3037,11 +3134,13 @@ def extract_file(
             functions=functions,
             imports=imports,
             calls=calls,
-            parse_ok=True,
+            parse_ok=not canonical or not tree.root_node.has_error,
             parse_error=parse_error,
+            syntax=syntax,
             line_count=line_count,
             token_estimate=token_estimate,
             package_name=package_name,
+            web=web.payload() if web else None,
         )
     except Exception as exc:
         logger.warning("extraction error for %s: %s", rel_path, exc)
@@ -3049,6 +3148,7 @@ def extract_file(
             path=rel_path,
             language=cfg.name,
             tier=cfg.tier,
+            syntax=syntax,
             parse_ok=False,
             parse_error=f"{type(exc).__name__}: {exc}",
             line_count=line_count,

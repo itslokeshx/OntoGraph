@@ -1,0 +1,387 @@
+{
+  "environment": {
+    "analysis_digest": "aedd4ffadd504002eb86579364fccf314201a38e2c64be0458ada6db0910eff1",
+    "command": [
+      "/home/loki/College/Final year project/OntoGraph/scripts/audit_constructs_stage01.py",
+      "/tmp/ontograph-stage01-final/constructs-verified",
+      "--output",
+      "reports/stage01/construct_audit.json"
+    ],
+    "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+    "cpu_count": 8,
+    "indexer": "2b39f157bb4307bbf9619b0c4794ff04baa359bf",
+    "parsers": {
+      "tree-sitter": "0.27.0",
+      "tree-sitter-language-pack": "1.29.0"
+    },
+    "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+    "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+    "schema": "7",
+    "seed": 1,
+    "sqlite": "3.45.1",
+    "workers": 1
+  },
+  "languages": {
+    "cpp": {
+      "checks": [
+        {
+          "expectation": "Counter",
+          "found": true,
+          "kind": "type"
+        },
+        {
+          "expectation": "~Counter",
+          "found": true,
+          "kind": "callable"
+        },
+        {
+          "expectation": "operator()",
+          "found": true,
+          "kind": "callable"
+        },
+        {
+          "expectation": "total",
+          "found": true,
+          "kind": "binding"
+        },
+        {
+          "expectation": "apply",
+          "found": true,
+          "kind": "callable"
+        },
+        {
+          "expectation": "callback",
+          "found": true,
+          "kind": "parameter"
+        },
+        {
+          "expectation": "callback(2)",
+          "found": true,
+          "kind": "call"
+        }
+      ],
+      "diagnostics": null,
+      "expected": 7,
+      "matched": 7,
+      "path": "adapter.cpp",
+      "source_sha256": "61630343346ca9fc779afbac95c4a32d4b20eb44af1749128d24b0df5e1d5f59",
+      "syntax_valid": true
+    },
+    "go": {
+      "checks": [
+        {
+          "expectation": "Reader",
+          "found": true,
+          "kind": "type"
+        },
+        {
+          "expectation": "Read",
+          "found": true,
+          "kind": "callable"
+        },
+        {
+          "expectation": "Apply",
+          "found": true,
+          "kind": "callable"
+        },
+        {
+          "expectation": "x",
+          "found": true,
+          "kind": "parameter"
+        },
+        {
+          "expectation": "y",
+          "found": true,
+          "kind": "parameter"
+        },
+        {
+          "expectation": "step",
+          "found": true,
+          "kind": "binding"
+        },
+        {
+          "expectation": "fn(v)",
+          "found": true,
+          "kind": "call"
+        },
+        {
+          "expectation": "step(x + y)",
+          "found": true,
+          "kind": "call"
+        }
+      ],
+      "diagnostics": null,
+      "expected": 8,
+      "matched": 8,
+      "path": "adapter.go",
+      "source_sha256": "8524f1a2f9a4193b6338f585d41c774b618c7e4ab343ed36b986abe9f0a3f6b6",
+      "syntax_valid": true
+    },
+    "java": {
+      "checks": [
+        {
+          "expectation": "Reader",
+          "found": true,
+          "kind": "type"
+        },
+        {
+          "expectation": "Child",
+          "found": true,
+          "kind": "type"
+        },
+        {
+          "expectation": "Parent",
+          "found": true,
+          "kind": "callable"
+        },
+        {
+          "expectation": "Child",
+          "found": true,
+          "kind": "callable"
+        },
+        {
+          "expectation": "key",
+          "found": true,
+          "kind": "parameter"
+        },
+        {
+          "expectation": "super(1);",
+          "found": true,
+          "kind": "call"
+        },
+        {
+          "expectation": "key.length()",
+          "found": true,
+          "kind": "call"
+        }
+      ],
+      "diagnostics": null,
+      "expected": 7,
+      "matched": 7,
+      "path": "Reader.java",
+      "source_sha256": "42a56d3713c9c626dae55e283148f6dfe8ab76ffc0057b0b9df703f28dce9a05",
+      "syntax_valid": true
+    },
+    "javascript": {
+      "checks": [
+        {
+          "expectation": "sample",
+          "found": true,
+          "kind": "callable"
+        },
+        {
+          "expectation": "adapt",
+          "found": true,
+          "kind": "callable"
+        },
+        {
+          "expectation": "fn",
+          "found": true,
+          "kind": "parameter"
+        },
+        {
+          "expectation": "value",
+          "found": true,
+          "kind": "parameter"
+        },
+        {
+          "expectation": "fn(value)",
+          "found": true,
+          "kind": "call"
+        },
+        {
+          "expectation": "adapt(2)",
+          "found": true,
+          "kind": "call"
+        }
+      ],
+      "diagnostics": null,
+      "expected": 6,
+      "matched": 6,
+      "path": "adapter.js",
+      "source_sha256": "189ecd288a09447bb1d2739df1b15c07dbcf2dd3dd5f0934025c39a50118ea85",
+      "syntax_valid": true
+    },
+    "python": {
+      "checks": [
+        {
+          "expectation": "Filter",
+          "found": true,
+          "kind": "type"
+        },
+        {
+          "expectation": "apply",
+          "found": true,
+          "kind": "callable"
+        },
+        {
+          "expectation": "inner",
+          "found": true,
+          "kind": "callable"
+        },
+        {
+          "expectation": "value",
+          "found": true,
+          "kind": "parameter"
+        },
+        {
+          "expectation": "adapt",
+          "found": true,
+          "kind": "binding"
+        },
+        {
+          "expectation": "fn(value)",
+          "found": true,
+          "kind": "call"
+        },
+        {
+          "expectation": "inner(value + 1)",
+          "found": true,
+          "kind": "call"
+        },
+        {
+          "expectation": "adapt(2)",
+          "found": true,
+          "kind": "call"
+        }
+      ],
+      "diagnostics": null,
+      "expected": 8,
+      "matched": 8,
+      "path": "pipeline.py",
+      "source_sha256": "c05a352a0aeca94e1e20fc0af89c9d585ad6b58ced956ee100fb274115bcaecd",
+      "syntax_valid": true
+    },
+    "rust": {
+      "checks": [
+        {
+          "expectation": "Reader",
+          "found": true,
+          "kind": "type"
+        },
+        {
+          "expectation": "BoxReader",
+          "found": true,
+          "kind": "type"
+        },
+        {
+          "expectation": "read",
+          "found": true,
+          "kind": "callable"
+        },
+        {
+          "expectation": "apply",
+          "found": true,
+          "kind": "callable"
+        },
+        {
+          "expectation": "key",
+          "found": true,
+          "kind": "parameter"
+        },
+        {
+          "expectation": "adapt",
+          "found": true,
+          "kind": "binding"
+        },
+        {
+          "expectation": "f(key)",
+          "found": true,
+          "kind": "call"
+        },
+        {
+          "expectation": "adapt(2)",
+          "found": true,
+          "kind": "call"
+        }
+      ],
+      "diagnostics": null,
+      "expected": 8,
+      "matched": 8,
+      "path": "adapter.rs",
+      "source_sha256": "1b2220ca249aac8ad3322a0c485ad1cc507b968d5dedda2683237827e01b0d46",
+      "syntax_valid": true
+    },
+    "tsx": {
+      "checks": [
+        {
+          "expectation": "Label",
+          "found": true,
+          "kind": "callable"
+        },
+        {
+          "expectation": "Example",
+          "found": true,
+          "kind": "callable"
+        },
+        {
+          "expectation": "props",
+          "found": true,
+          "kind": "parameter"
+        },
+        {
+          "expectation": "clean(\"label\")",
+          "found": true,
+          "kind": "call"
+        },
+        {
+          "expectation": "value.trim()",
+          "found": true,
+          "kind": "call"
+        },
+        {
+          "expectation": "<Label text={clean(\"label\")} />",
+          "found": true,
+          "kind": "component_site"
+        }
+      ],
+      "diagnostics": null,
+      "expected": 6,
+      "matched": 6,
+      "path": "adapter.tsx",
+      "source_sha256": "d5a1becacc20710af081a349e041b042b0fa65b218c835bb73f4e275997e7ccc",
+      "syntax_valid": true
+    },
+    "typescript": {
+      "checks": [
+        {
+          "expectation": "Reader",
+          "found": true,
+          "kind": "type"
+        },
+        {
+          "expectation": "read",
+          "found": true,
+          "kind": "callable"
+        },
+        {
+          "expectation": "decode",
+          "found": true,
+          "kind": "callable"
+        },
+        {
+          "expectation": "apply",
+          "found": true,
+          "kind": "callable"
+        },
+        {
+          "expectation": "reader",
+          "found": true,
+          "kind": "parameter"
+        },
+        {
+          "expectation": "reader.read(\"key\")",
+          "found": true,
+          "kind": "call"
+        }
+      ],
+      "diagnostics": null,
+      "expected": 6,
+      "matched": 6,
+      "path": "adapter.ts",
+      "source_sha256": "aeaaab315587e1fd872b6b031d21cbb9056a79f30aa15c2ba9b29f7046d2d5fa",
+      "syntax_valid": true
+    }
+  },
+  "schema": 1
+}

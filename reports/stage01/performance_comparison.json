@@ -1,0 +1,164 @@
+{
+  "command": "python -m scripts.bench_index /tmp/ontograph-stage01-final/synthetic --runs 3 --json",
+  "environment": {
+    "analysis_digest": "0b94dda189dae1c5324b13d13fdb56e921024c586910d4fec2f9cb9248f4f3a7",
+    "command": [
+      "-"
+    ],
+    "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+    "cpu_count": 8,
+    "indexer": "665f9c7a77f435ca8f9e43de090d9cc83cbf6e53",
+    "parsers": {
+      "tree-sitter": "0.27.0",
+      "tree-sitter-language-pack": "1.29.0"
+    },
+    "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+    "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+    "schema": "7",
+    "seed": 1,
+    "sqlite": "3.45.1",
+    "workers": 1
+  },
+  "measurement": "Sequential runs with the same generated Git repo, one worker and co-change enabled.",
+  "profiles": {
+    "archive": {
+      "commit": "665f9c7",
+      "result": {
+        "counts": {
+          "ambiguous_calls": 0,
+          "calls_raw": 1883,
+          "calls_resolved_by_tier": {
+            "imported": 1070,
+            "same_file": 813
+          },
+          "edges_by_type": {
+            "CALLED_BY": 1883,
+            "CALLS": 1883,
+            "DEFINED_BY": 1500,
+            "DEFINES": 1500,
+            "GIT_CO_CHANGE": 30,
+            "IMPORTED_BY": 1070,
+            "IMPORTS": 1070
+          },
+          "edges_total": 8936,
+          "files": 500,
+          "functions": 1500,
+          "imports_raw": 1070,
+          "unresolved_calls": 0
+        },
+        "files_resolved_median": {
+          "single_file_body_edit": 163,
+          "widely_called_fn_rename": 99
+        },
+        "median_ms": {
+          "full_index": 1087.9,
+          "noop_reindex": 167.04,
+          "single_file_body_edit": 288.42,
+          "widely_called_fn_rename": 300.69
+        },
+        "repo": "/tmp/ontograph-stage01-final/synthetic",
+        "runs": 3,
+        "stage_breakdown_ms": {
+          "full_index": {
+            "parse_and_store": 641.27,
+            "resolve": 123.26,
+            "scan": 93.04,
+            "total": 1050.45,
+            "verify_worktree": 80.22
+          },
+          "single_file_body_edit": {
+            "parse_and_store": 3.28,
+            "resolve": 68.71,
+            "scan": 87.18,
+            "total": 260.61,
+            "verify_worktree": 71.75
+          },
+          "widely_called_fn_rename": {
+            "parse_and_store": 2.88,
+            "resolve": 53.95,
+            "scan": 96.64,
+            "total": 254.61,
+            "verify_worktree": 72.47
+          }
+        }
+      },
+      "schema": "7"
+    },
+    "baseline": {
+      "commit": "35869e6",
+      "result": {
+        "counts": {
+          "ambiguous_calls": 0,
+          "calls_raw": 1883,
+          "calls_resolved_by_tier": {
+            "imported": 1070,
+            "same_file": 813
+          },
+          "edges_by_type": {
+            "CALLED_BY": 1883,
+            "CALLS": 1883,
+            "DEFINED_BY": 1500,
+            "DEFINES": 1500,
+            "GIT_CO_CHANGE": 30,
+            "IMPORTED_BY": 1070,
+            "IMPORTS": 1070
+          },
+          "edges_total": 8936,
+          "files": 500,
+          "functions": 1500,
+          "imports_raw": 1070,
+          "unresolved_calls": 0
+        },
+        "files_resolved_median": {
+          "single_file_body_edit": 163,
+          "widely_called_fn_rename": 99
+        },
+        "median_ms": {
+          "full_index": 555.31,
+          "noop_reindex": 30.39,
+          "single_file_body_edit": 106.03,
+          "widely_called_fn_rename": 101.05
+        },
+        "repo": "/tmp/ontograph-stage01-final/synthetic",
+        "runs": 3,
+        "stage_breakdown_ms": {
+          "full_index": {
+            "cochange": 14.25,
+            "finalize": 4.15,
+            "parse": 299.23,
+            "resolve": 109.33,
+            "scan": 34.09,
+            "store": 43.63,
+            "total": 535.98
+          },
+          "single_file_body_edit": {
+            "cochange": 0.0,
+            "finalize": 3.38,
+            "parse": 0.93,
+            "resolve": 60.63,
+            "scan": 20.24,
+            "store": 3.8,
+            "total": 100.44
+          },
+          "widely_called_fn_rename": {
+            "cochange": 0.0,
+            "finalize": 3.41,
+            "parse": 0.3,
+            "resolve": 50.32,
+            "scan": 20.04,
+            "store": 6.41,
+            "total": 94.32
+          }
+        }
+      },
+      "schema": "3"
+    }
+  },
+  "ratio_current_over_baseline": {
+    "full_index": 1.9590859159748613,
+    "noop_reindex": 5.496544916090819,
+    "single_file_body_edit": 2.720173535791757,
+    "widely_called_fn_rename": 2.9756556160316676
+  },
+  "target_commit": "6d87e406ab9cbab8bd9ae0508a847ac139545b5d"
+}

@@ -1,10 +1,8 @@
 # OntoGraph — Phase 1 (Config-Driven Multi-Language Indexer)
 
-> **Status:** **Stage 01 / Phase 1 Completed — Practical Green Gate Passed** (milestone tag `v0.1.0-indexer` on `35869e6`; **89/89** human + AI-assisted sample verdicts across **8/8** full-tier language configurations, **95/95** automated tests passing). **Next:** Stage 02 — Baseline & Data.
+**Phase 1 is closed with project-owner approval.** The indexer uses SQLite schema 8. [Green Gate report](reports/stage01/final_green_gate.md) · [Human review evidence](handcheck_human.json) · [Reproduction commands](reports/stage01/reproduce.md)
 
-Phase 1 of OntoGraph indexes source repositories into a deterministic SQLite code graph (`schema_version = 3`) containing `File` and `Function` nodes, bidirectional typed edges (`DEFINES`/`DEFINED_BY`, `IMPORTS`/`IMPORTED_BY`, `CALLS`/`CALLED_BY`, `GIT_CO_CHANGE`), raw extraction facts (`raw_imports`, `raw_calls`) for incremental re-resolution, and directory-level Merkle hashes.
-
-Downstream phases (`engine/`, `mcp_server/`, `eval/`) remain placeholder directories until Stage 02+ begins.
+OntoGraph inventories a working tree, preserves exact source bytes, archives the available Tree-sitter concrete syntax trees, and derives a compact file/function graph. The tagged schema-3 milestone `v0.1.0-indexer` at `35869e6` is the performance and regression baseline.
 
 ## Environment and Installation
 
@@ -12,14 +10,14 @@ Tested versions:
 
 | Package | Installed Version |
 | --- | --- |
-| Python | `3.11.2` |
+| Python | `3.12.3` |
 | `tree-sitter` | `0.27.0` |
 | `tree-sitter-language-pack` | `1.29.0` |
 | `pytest` (dev) | `9.2.0` |
 
 ### Parser delivery (`tree-sitter-language-pack` 1.29.0)
 
-In `tree-sitter-language-pack==1.29.0`, compiled grammar shared libraries are **downloaded on first use** rather than bundled in the wheel. Cached `.so` files are stored in `~/.cache/tree-sitter-language-pack/v1.29.0/libs` (reported by `tree_sitter_language_pack.cache_dir()`).
+Default indexing uses cached grammars. `ontograph doctor --prefetch` downloads the compiled grammar shared libraries. Cached `.so` files are stored in `~/.cache/tree-sitter-language-pack/v1.29.0/libs` (reported by `tree_sitter_language_pack.cache_dir()`).
 
 To prepare for offline usage or demos, run:
 
@@ -40,7 +38,7 @@ Both `ontograph` and `python -m indexer` invoke the same CLI entrypoint.
 
 ## CLI Reference
 
-Exit codes: `0` success, `1` handled error (single line on stderr), `2` usage error.
+Exit codes are `0` for success, `1` for a handled error, `2` for incorrect CLI usage, `5` for failed audit validation, `6` for partial analysis and `7` for a handled semantic provider failure.
 
 ### `ontograph index`
 
@@ -113,19 +111,37 @@ python -m indexer.inspect_trees path/to/file.py --fields --max-depth 5
 python -m indexer.inspect_trees path/to/file.rs --summary
 ```
 
+### Archive inspection
+
+```bash
+ontograph inventory /path/to/repo --db /tmp/repo.db
+ontograph audit /path/to/repo --db /tmp/repo.db --reparse
+ontograph verify-source /path/to/repo --db /tmp/repo.db
+ontograph verify-graph /path/to/repo --db /tmp/repo.db
+ontograph inspect /path/to/repo path/to/file.py --db /tmp/repo.db --syntax
+ontograph source /path/to/repo path/to/file.py --db /tmp/repo.db > /tmp/recovered.py
+ontograph export /path/to/repo --db /tmp/repo.db
+ontograph export /path/to/repo --db /tmp/repo.db --canonical > /tmp/snapshot.jsonl
+```
+
+`source --snapshot ID` recovers a file from a historical source manifest. Both export forms target the current graph. The optional `index --typescript-compiler /path/outside/repo/typescript.js` enables compiler declarations for JS, TS, TSX and JSX component references. Use `index --java-executable /path/outside/repo/java` with a JDK to record Java declarations selected by the compiler, including inherited and overloaded methods. The query command reports the compact structural graph. Inspect or export shows compiler declaration evidence.
+
 ## SQLite Schema
 
-Every connection sets `PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL`, and `PRAGMA synchronous = NORMAL`. Schema version mismatch raises `SchemaVersionError` without deleting data; pass `ontograph index --force` to explicitly rebuild an outdated database file from scratch.
+Every connection enables foreign keys, WAL and full synchronization. To upgrade schema 2–6, run `ontograph index --force` against the original checkout. The indexer creates a SQLite backup beside the database and publishes the replacement transactionally. A failed rebuild leaves the previous database usable. See the [ontology contract](reports/stage01/ontology_contract.md).
 
 | Table | Purpose |
 | --- | --- |
-| `meta` | `schema_version` (`3`), `repo_root`, `root_hash`, `indexed_at`, `cochange_base_commit`, `cochange_head_seen`, `config_version` |
+| `meta` | `schema_version` (`7`), `repo_root`, `root_hash`, `indexed_at`, `cochange_base_commit`, `cochange_head_seen`, `config_version` |
 | `files` | Indexed repo-relative POSIX paths, `language`, `tier`, `package_name`, `sha256`, `size_bytes`, `mtime_ns`, `line_count`, `token_estimate`, `parse_ok`, `parse_error`, `indexed_at`, per-file call-site outcome counts |
 | `merkle_nodes` | File and directory SHA-256 Merkle hashes (`""` is the repo root) |
 | `nodes` | `File` nodes (1 per file, empty `body_text`) and `Function` nodes (`body_text` capped at 30,000 chars with `body_truncated=1` when cut) |
 | `edges` | Bidirectional typed edges with `weight`, heuristic `confidence`, and `tier` |
-| `raw_imports` | Unresolved import strings extracted per file |
-| `raw_calls` | Unresolved call sites extracted per file (nullable `caller_node_id` for module-level calls, receiver type/package hints, call kind, and lexical binding metadata) |
+| `raw_imports` | Import spans, extracted specifiers, outcomes and internal target paths |
+| `raw_calls`, `call_candidates` | Selected site-level spans, local/import/receiver evidence, resolution rule and alternate targets |
+| `snapshots`, `inventory`, `source_objects` | Snapshot digests, accounted paths and exact content-addressed bytes |
+| `syntax_trees` | Compressed concrete syntax plus explicit gaps and diagnostics |
+| `compiler_sites` | Optional TypeScript declaration and implementation spans |
 
 ### Edge types, trusted vs. speculative views, and confidence weights
 
@@ -153,28 +169,28 @@ OntoGraph reports call-site and edge metrics separately:
 
 ## Language Tier Table
 
-All languages use one config-driven iterative tree-sitter extractor (`indexer/extractor.py` + `indexer/languages.py`). Any grammar that fails to load at runtime downgrades that file to `tier = file` with a warning.
+Configured languages share the Tree-sitter archive and configuration-driven extractor. Files with unavailable grammars retain their source bytes and a diagnostic. The [capability matrix](reports/stage01/language_capabilities.md) lists current analysis limits.
 
 | Language | Grammar | Extensions | Tier | Status |
 | --- | --- | --- | --- | --- |
-| `python` | `python` | `.py`, `.pyi` | `full` | Verified by fixture + `pallets/click` |
-| `javascript` | `javascript` | `.js`, `.mjs`, `.cjs`, `.jsx` | `full` | Verified by fixture + `expressjs/express` |
-| `typescript` | `typescript` | `.ts`, `.mts`, `.cts` | `full` | Verified by fixture + `pmndrs/zustand` |
-| `tsx` | `tsx` | `.tsx` | `full` | Verified by fixture + `pacocoursey/cmdk` |
-| `java` | `java` | `.java` | `full` | Verified by fixture + `google/gson` |
-| `go` | `go` | `.go` | `full` | Verified by fixture + `spf13/cobra` |
-| `cpp` | `cpp` | `.cpp`, `.cc`, `.cxx`, `.hpp`, `.hh`, `.hxx`, `.h` | `full` | Verified by fixture + `fmtlib/fmt` |
-| `rust` | `rust` | `.rs` | `full` | Verified by fixture + `dtolnay/anyhow` |
+| `python` | `python` | `.py`, `.pyi` | `full` | Evaluated on controlled fixture and `pytest-dev/pytest` |
+| `javascript` | `javascript` | `.js`, `.mjs`, `.cjs`, `.jsx` | `full` | Evaluated on controlled fixture and `mochajs/mocha` |
+| `typescript` | `typescript` | `.ts`, `.mts`, `.cts` | `full` | Evaluated on controlled fixture and `colinhacks/zod` |
+| `tsx` | `tsx` | `.tsx` | `full` | Evaluated on controlled fixture and `radix-ui/primitives` |
+| `java` | `java` | `.java` | `full` | Evaluated on controlled fixture and `google/gson` |
+| `go` | `go` | `.go` | `full` | Evaluated on controlled fixture and `labstack/echo` |
+| `cpp` | `cpp` | `.cpp`, `.cc`, `.cxx`, `.hpp`, `.hh`, `.hxx`, `.h` | `full` | Evaluated on controlled fixture and `catchorg/Catch2` |
+| `rust` | `rust` | `.rs` | `full` | Evaluated on controlled fixture and `clap-rs/clap` |
 | `c` | `c` | `.c` | `defs` | Grammar + node types verified; best-effort resolution |
 | `csharp` | `csharp` | `.cs` | `defs` | Grammar + node types verified; best-effort resolution |
 | `php` | `php` | `.php` | `defs` | Grammar + node types verified; best-effort resolution |
 | `ruby` | `ruby` | `.rb` | `defs` | Grammar + node types verified; best-effort resolution |
 | `swift` | `swift` | `.swift` | `defs` | Grammar + node types verified; best-effort resolution |
 | `kotlin` | `kotlin` | `.kt`, `.kts` | `defs` | Grammar + node types verified; best-effort resolution |
-| `r` | `r` | `.r`, `.R` | `file` | File node only |
-| `sql` | `sql` | `.sql` | `file` | File node only |
-| `html` | `html` | `.html`, `.htm` | `file` | File node only |
-| `css` | `css` | `.css` | `file` | File node only |
+| `r` | `r` | `.r`, `.R` | `file` | File node and cached grammar syntax |
+| `sql` | `sql` | `.sql` | `file` | File node and cached grammar syntax |
+| `html` | `html` | `.html`, `.htm` | `file` | File node and cached grammar syntax |
+| `css` | `css` | `.css` | `file` | File node and cached grammar syntax |
 | `text` | — | all other files | `file` | Default fallback; file node only |
 
 ## Heuristics and Known Weaknesses
@@ -184,10 +200,10 @@ All languages use one config-driven iterative tree-sitter extractor (`indexer/ex
    - Lexical bindings (local parameters, local variables/destructured bindings, named function expressions, local imports/aliases) are resolved before same-file, same-package, wildcard-import, or global fallback heuristics. Known external imports/stdlibs (`bytes`, `os`, `require('send')`, `std::*`, `java.util.*`, etc.) stop resolution cleanly without generating internal or speculative edges.
    - Plain calls (`call_kind == "call"`) obey language callable ownership rules and do not fall back to unrelated methods (`Go` receiver methods, `Rust` trait/inherent methods, unrelated C++ namespaces).
    - Method/member calls use enclosing `self`/`this`/`cls`/`super`, shallow parameter/local/new/field receiver types (`typed_member`), or fall back to speculative `member_guess` (`0.2`) only when unambiguous and not a `nested`/`operator` definition.
-3. **Scoped incremental re-resolution:** Re-resolves changed files, prior importers of changed/removed files, files calling any old or new function name (or aliased `lexical_symbol`) in changed/removed files, and (when files are added/removed) files with raw imports matching added/removed paths so incremental updates match forced full indexing bit-for-bit.
+3. **Incremental re-resolution:** The indexer rehashes eligible working-tree files and reparses changed content. It re-resolves affected callers and importers. File addition, removal and supported manifest changes trigger conservative graph-wide resolution. The full and incremental equivalence tests compare canonical output under seeded mutations.
 4. **Git co-change:** Uses `git log <base_commit or HEAD> --no-merges --name-only` strictly before `base_commit` (when `base_commit` is given, that commit itself is dropped). Bulk commits touching more than `max_files_per_commit` (default `30`) files are ignored. Normalized weight is `co_count / sqrt(count_a * count_b)`, symmetrized across the union of per-file top-`10` partners.
 
-## Benchmark Results (500-File Synthetic Python Repo)
+## Historical Schema-3 Benchmark
 
 Generated with `python scripts/make_synthetic_repo.py /tmp/ontograph_synth_500 --files 500 --seed 1` and measured with `python scripts/bench_index.py /tmp/ontograph_synth_500 --runs 3` (Linux, Python 3.12, single-threaded `jobs=1`).
 
@@ -206,7 +222,7 @@ Stage breakdown (median ms):
 - **Single-file body edit:** `scan=38.19`, `parse=1.60`, `store=5.90`, `resolve=91.05`, `finalize=5.30`
 - **Widely-called fn rename:** `scan=25.29`, `parse=0.46`, `store=6.49`, `resolve=65.88`, `finalize=3.32`
 
-## Resolution Statistics (Pinned Public Repositories)
+## Historical Schema-3 Resolution Statistics
 
 | Language | Repository | Files | Functions | Imports Resolved | Raw Call Sites | Resolved Sites (`Trusted` / `Spec`) | External Sites | Ambig / Unres Sites | Distinct `CALLS` (`Trusted` / `Spec`) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -225,9 +241,9 @@ Stage breakdown (median ms):
 pytest
 ```
 
-## Stage 01 Status — Practical Green Gate Passed
+## Historical Schema-3 Milestone
 
-Stage 01 (Tasks 01–05, `schema_version = 3`) is closed for feature development and frozen at `v0.1.0-indexer` (`35869e6`):
+The original Stage 01 implementation used schema 3 and is archived at `v0.1.0-indexer` (`35869e6`):
 
 - **Automated verification:** `95 / 95` tests passing (`pytest -q`), `0` SQLite integrity violations across indexed benchmark repositories, and verified incremental-equals-full canonical equivalence.
 - **Language sample precision (`89 / 89` recorded verdicts across `8 / 8` configs; threshold `>= 85%`):**
@@ -239,11 +255,10 @@ Stage 01 (Tasks 01–05, `schema_version = 3`) is closed for feature development
   - `go` (`spf13/cobra`): `10 / 10`
   - `cpp` (`fmtlib/fmt`): `10 / 10`
   - `rust` (`dtolnay/anyhow`): `10 / 10`
-- **Documented limitations carried forward into Stage 02:**
+- **Limitations identified at that milestone:**
   - Dynamic dispatch and complex type inference remain limited.
   - JavaScript and TypeScript call-graph coverage remains relatively low.
   - Speculative edges (`confidence < 0.5`) must stay excluded from default GNN inputs (`trusted_only=True`).
   - Small sampled sets demonstrate practical engineering readiness rather than repository-wide 100% precision.
   - Sample verification combined human review and AI-assisted source inspection rather than fully independent evaluation.
   - Pre-`base_commit` Git co-change leakage prevention must be explicitly verified before constructing Stage 02 training datasets.
-- **Next stage:** Stage 02 — Baseline & Data (dataset construction and retrieval baselines).
