@@ -120,6 +120,7 @@ def run(args, name, lang):
                 continue
     with GraphStore.open(db) as store:
         c=store._conn
+        anchors = {}
         if lang=="java":
             records=list(java_oracle(sources))
         elif lang=="python":
@@ -134,12 +135,12 @@ def run(args, name, lang):
             from indexer.providers import TypeScriptProvider
             report=TypeScriptProvider(args.typescript_compiler,root).analyze(sources)
             records=[]
-            anchor={}
+            byte_sources = {path: source.encode() for path, source in sources.items()}
             for p,a,b,t in report["sites"]:
                 if t and t[5]:
                     dest,start,end=t[5]
-                    records.append((p,a,b,dest,sources[dest].encode()[:start].count(b"\n")+1,None))
-                    anchor[p,a,b]=(start,end)
+                    records.append((p,a,b,dest,byte_sources[dest].count(b"\n",0,start)+1,None))
+                    anchors[p,a,b]=(start,end)
         paths={e.path for e in entries if e.language==lang}
         gold=defaultdict(set)
         for p,a,b,t,l,n in records:
@@ -156,16 +157,22 @@ def run(args, name, lang):
                 excluded+=1;continue
             t,l,n=next(iter(targets))
             same_target=candidate[0]==t and candidate[1] is not None
+            anchor = anchors.get(site)
             if n is None:
-                start,end=anchor[site]
-                same_target = same_target and candidate[4] is not None and start >= candidate[4] and end <= candidate[5]
+                # The compiler includes export/modifier tokens that Tree-sitter can put in a wrapper.
+                # A shared end and overlapping declaration spans exclude matching another declaration.
+                start,end=anchor
+                same_target = same_target and candidate[4] is not None and (
+                    candidate[4] <= start < end <= candidate[5]
+                    or start <= candidate[4] < end == candidate[5]
+                )
             else:
                 same_target = same_target and candidate[1]<=l<=candidate[3] and n==candidate[2]
             correct=outcome=="internal" and same_target
             tp+=int(correct)
             fn+=int(not correct)
             fp+=int(outcome=="internal" and not correct)
-            results.append([*site,t,l,n,outcome,rule,*candidate,correct])
+            results.append([*site,t,l,n,outcome,rule,*candidate,anchor,correct])
         oracle_name={"go":"go/types package-local","cpp":"libclang 18.1.1, 40 sampled translation units",
                      "rust":"syn 2.0.117 module-local free functions","java":"JDK javac Trees",
                      "python":"CPython ast unshadowed module functions"}.get(lang,"TypeScript Compiler API")

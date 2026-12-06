@@ -34,7 +34,10 @@ def sample(db: Path, oracle_path: Path, language: str, limit: int, seed: int) ->
                 anonymous = owner is not None and owner["grammar"] in ANONYMOUS
                 target = evidence.get("target_path")
                 locality = "none" if target is None else ("local" if target == entry.path else "cross_file")
-                stratum = evidence["outcome"], evidence["rule"], locality, "anonymous" if anonymous else "other"
+                stratum = (
+                    evidence["outcome"], evidence["rule"] or "no_rule", locality,
+                    "anonymous" if anonymous else "other",
+                )
                 oracle = gold.get((entry.path, fact["start"], fact["end"]))
                 groups[stratum].append({
                     "path": entry.path, "source_sha256": entry.digest, "id": fact["id"],

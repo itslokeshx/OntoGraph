@@ -57,6 +57,24 @@ def committed_inventory(root, commit, entries):
     }
 
 
+def target_outcomes(store, language):
+    query = """
+        SELECT c.outcome,count(*) FROM raw_calls c
+        JOIN files f ON c.file_id=f.id WHERE f.language=? GROUP BY c.outcome
+    """
+    results = dict(store._conn.execute(query, (language,)))
+    total = store._conn.execute(
+        "SELECT coalesce(sum(t.calls),0) FROM inventory i JOIN syntax_trees t USING(digest,language) "
+        "WHERE i.snapshot=? AND i.language=? AND t.configuration=?",
+        (store.get_meta("snapshot"), language, store.get_meta("analysis_configuration")),
+    ).fetchone()[0]
+    extra = total - sum(results.values())
+    if extra < 0:
+        raise ValueError("raw outcomes exceed canonical call-site count")
+    results["unresolved"] = results.get("unresolved", 0) + extra
+    return results
+
+
 def evaluate(spec, root, output, compiler):
     path = root / spec["name"]
     if not path.exists():
@@ -91,8 +109,9 @@ def evaluate(spec, root, output, compiler):
         sums = dict(store._conn.execute("SELECT 'source',coalesce(sum(length(content)),0) FROM source_objects "
                                         "UNION ALL SELECT 'syntax',coalesce(sum(length(packed)),0) FROM syntax_trees"))
         provider = store.get_meta("provider_result")
+        outcomes = target_outcomes(store, spec["language"])
     res = dict(**spec, index=asdict(stats), audit=result, git_inventory=independent,
-               target_sources=len(target), unique_target_after_filters=len(distinct),
+               target_sources=len(target), unique_target_after_filters=len(distinct), target_outcomes=outcomes,
                excluded=sum(e.status=="excluded" for e in entries), unsupported=sum(e.classification=="unsupported" for e in entries),
                full_seconds=full,audit_seconds=audit_sec,storage_bytes=sums, db_bytes=db.stat().st_size,
                peak_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
