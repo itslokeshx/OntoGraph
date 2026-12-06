@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from datetime import datetime, timezone
+import json
 import logging
 from pathlib import Path
 import sqlite3
@@ -27,14 +28,20 @@ from indexer.models import (
 
 logger = logging.getLogger(__name__)
 
-SCHEMA_VERSION = "7"
+SCHEMA_VERSION = "8"
 DEFAULT_DB_NAME = ".cache.db"
+WEB_EDGES = {
+    "RENDERS": "RENDERED_BY",
+    "UI_BINDS_HANDLER": "HANDLER_BOUND_BY",
+    "FETCHES_API_ROUTE": "HANDLES_ROUTE",
+}
 
 REVERSE_EDGE_TYPE: dict[str, str] = {
     "DEFINES": "DEFINED_BY",
     "IMPORTS": "IMPORTED_BY",
     "CALLS": "CALLED_BY",
     "GIT_CO_CHANGE": "GIT_CO_CHANGE",
+    **WEB_EDGES,
 }
 
 SCHEMA_DDL = """
@@ -73,7 +80,7 @@ CREATE TABLE IF NOT EXISTS merkle_nodes (
 
 CREATE TABLE IF NOT EXISTS nodes (
   id INTEGER PRIMARY KEY,
-  type TEXT NOT NULL CHECK (type IN ('File','Function')),
+  type TEXT NOT NULL CHECK (type IN ('File','Function','UIElement')),
   file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
   qualified_name TEXT NOT NULL,
@@ -140,6 +147,18 @@ CREATE TABLE IF NOT EXISTS call_candidates(
 CREATE INDEX IF NOT EXISTS idx_call_evidence ON raw_calls(caller_node_id,target,rule);
 CREATE INDEX IF NOT EXISTS idx_raw_calls_file ON raw_calls(file_id);
 CREATE INDEX IF NOT EXISTS idx_raw_calls_callee ON raw_calls(callee_name);
+CREATE TABLE IF NOT EXISTS web_facts (
+  file_id INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
+  payload TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS web_edge_sites (
+  edge_id INTEGER NOT NULL REFERENCES edges(id) ON DELETE CASCADE,
+  file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+  start_byte INTEGER NOT NULL,
+  end_byte INTEGER NOT NULL,
+  details TEXT NOT NULL,
+  PRIMARY KEY (edge_id,file_id,start_byte,end_byte,details)
+);
 """
 
 
@@ -224,6 +243,9 @@ class GraphStore:
             existing = store.get_meta("schema_version") if "meta" in tables else None
             if existing == SCHEMA_VERSION:
                 return store
+            if existing == "7":
+                store._upgrade_web_schema(repository)
+                return store
             if existing is not None and not (rebuild and existing in {"2", "3", "4", "5", "6"}):
                 raise SchemaVersionError(f"database {path} has schema_version={existing}, expected {SCHEMA_VERSION}")
             # Keep the rebuild transaction open until index_repo publishes the replacement.
@@ -244,7 +266,7 @@ class GraphStore:
                                                  suffix=".sqlite", delete=False) as backup:
                     with sqlite3.connect(path) as reader, sqlite3.connect(backup.name) as dest:
                         reader.backup(dest)
-                for table in ("compiler_sites", "call_candidates", "call_evidence", "syntax_trees", "inventory", "snapshots", "source_objects",
+                for table in ("web_edge_sites", "web_facts", "compiler_sites", "call_candidates", "call_evidence", "syntax_trees", "inventory", "snapshots", "source_objects",
                               "edges", "raw_calls", "raw_imports", "nodes", "files", "merkle_nodes", "meta"):
                     conn.execute(f"DROP TABLE IF EXISTS {table}")
             for statement in (SCHEMA_DDL + ARCHIVE_DDL).split(";"):
@@ -265,6 +287,31 @@ class GraphStore:
     @staticmethod
     def default_path(repo_root: str | Path) -> Path:
         return Path(repo_root) / DEFAULT_DB_NAME
+
+    def _upgrade_web_schema(self, repository: Path | None) -> None:
+        conn = self._conn
+        conn.execute("PRAGMA foreign_keys=OFF")
+        try:
+            with self.transaction():
+                if self.get_meta("schema_version") == SCHEMA_VERSION:
+                    return
+                previous = self.get_meta("repo_root")
+                if repository and previous and str(repository) != previous:
+                    raise OntoGraphError("database belongs to a different repository")
+                statements = SCHEMA_DDL.split(";")
+                nodes = next(statement for statement in statements if "CREATE TABLE IF NOT EXISTS nodes (" in statement)
+                conn.execute(nodes.replace("nodes (", "nodes_v8 (", 1))
+                conn.execute("INSERT INTO nodes_v8 SELECT * FROM nodes")
+                conn.execute("DROP TABLE nodes")
+                conn.execute("ALTER TABLE nodes_v8 RENAME TO nodes")
+                for statement in statements:
+                    if statement.strip():
+                        conn.execute(statement)
+                if conn.execute("PRAGMA foreign_key_check").fetchone() is not None:
+                    raise OntoGraphError("foreign key violation during web schema upgrade")
+                self.set_meta("schema_version", SCHEMA_VERSION)
+        finally:
+            conn.execute("PRAGMA foreign_keys=ON")
 
     def close(self) -> None:
         self._conn.close()
@@ -368,6 +415,8 @@ class GraphStore:
                 ),
             )
             file_id = int(cur.lastrowid)
+            if extraction.web and any(extraction.web.values()):
+                self._conn.execute("INSERT INTO web_facts VALUES (?,?)", (file_id, json.dumps(extraction.web)))
             file_name = entry.path.rsplit("/", 1)[-1]
             fcur = self._conn.execute(
                 "INSERT INTO nodes "
@@ -866,7 +915,7 @@ class GraphStore:
             found.update(str(r["path"]) for r in rows)
         return found
 
-    def files_importing_paths(self, paths: set[str]) -> set[str]:
+    def files_importing_paths(self, paths: set[str], *, depth: int = 1) -> set[str]:
         if not paths:
             return set()
         sorted_paths = sorted(paths)
@@ -885,6 +934,8 @@ class GraphStore:
                 batch,
             ).fetchall()
             found.update(str(r["path"]) for r in rows)
+        if depth > 1 and found - paths:
+            return found | self.files_importing_paths(found - paths, depth=depth - 1)
         return found
 
     def function_names_in_paths(self, paths: set[str]) -> set[str]:
@@ -922,6 +973,58 @@ class GraphStore:
 
     def fixed_arities(self) -> dict[int, int]:
         return dict(self._conn.execute("SELECT id,fixed_arity FROM nodes WHERE fixed_arity IS NOT NULL"))
+
+    def web_modules(self) -> dict[str, dict]:
+        return {row[0]: json.loads(row[1]) for row in self._conn.execute(
+            "SELECT f.path,w.payload FROM web_facts w JOIN files f ON f.id=w.file_id ORDER BY f.path"
+        )}
+
+    def web_functions(self):
+        return self._conn.execute(
+            "SELECT n.id,f.path,n.name,n.qualified_name,n.kind,n.start_line,n.start_byte "
+            "FROM nodes n JOIN web_facts w ON n.file_id=w.file_id JOIN files f ON n.file_id=f.id "
+            "WHERE n.type='Function'"
+        )
+
+    def replace_web_graph(self, web) -> None:
+        types = (*WEB_EDGES, *WEB_EDGES.values())
+        marks = ",".join("?" for _ in types)
+        with self.transaction():
+            self._conn.execute(f"DELETE FROM edges WHERE type IN ({marks})", types)
+            self._conn.execute("DELETE FROM nodes WHERE type='UIElement'")
+            file_ids = {row[0]: row[1] for row in self._conn.execute("SELECT path,id FROM files")}
+
+            def add_ui(path, tag, label, location, line):
+                start, end = location
+                cursor = self._conn.execute(
+                    "INSERT INTO nodes(type,file_id,name,qualified_name,kind,start_line,end_line,"
+                    "start_byte,end_byte,signature,body_text) VALUES('UIElement',?,?,?,?,?,?,?,?,'','')",
+                    (file_ids[path], label, f"jsx:{start}", tag, line, line, start, end),
+                )
+                return int(cursor.lastrowid)
+
+            receipts = web.graph(add_ui) if web else []
+            self.replace_resolved_edges(
+                [], [ResolvedEdge(src, dst, kind, confidence=0.9, tier="web")
+                     for src, dst, kind in sorted({receipt[:3] for receipt in receipts})],
+            )
+            edge_ids = {(r[1], r[2], r[3]): r[0] for r in self._conn.execute(
+                f"SELECT id,src,dst,type FROM edges WHERE type IN ({marks})", types
+            )}
+            evidence = []
+            for src, dst, kind, path, (start, end), details in receipts:
+                value = json.dumps(details, sort_keys=True)
+                for key in ((src, dst, kind), (dst, src, WEB_EDGES[kind])):
+                    evidence.append((edge_ids[key], file_ids[path], start, end, value))
+            self._conn.executemany("INSERT OR IGNORE INTO web_edge_sites VALUES (?,?,?,?,?)", evidence)
+
+    def web_edge_evidence(self, edge_id: int) -> list[dict]:
+        return [dict(file=path, span=[start, end], **json.loads(details)) for path, start, end, details in
+                self._conn.execute(
+                    "SELECT f.path,w.start_byte,w.end_byte,w.details FROM web_edge_sites w "
+                    "JOIN files f ON w.file_id=f.id WHERE w.edge_id=? ORDER BY f.path,w.start_byte,w.end_byte,w.details",
+                    (edge_id,),
+                )]
 
     def all_functions_index(self) -> list[tuple[int, int, str, str, str, int, int | None]]:
         rows = self._conn.execute(
@@ -1072,13 +1175,17 @@ class GraphStore:
         ]
         node_keys: dict[int, tuple[Any, ...]] = {}
         functions: list[tuple[Any, ...]] = []
+        elements = []
         for r in self._conn.execute(
-            "SELECT n.id, n.type, f.path, n.qualified_name, n.start_line, n.end_line "
+            "SELECT n.id, n.type, n.name, n.kind, n.start_byte, n.end_byte, f.path, n.qualified_name, n.start_line, n.end_line "
             "FROM nodes n JOIN files f ON f.id = n.file_id"
         ).fetchall():
             nid = int(r["id"])
             if r["type"] == "File":
                 node_keys[nid] = ("File", str(r["path"]))
+            elif r["type"] == "UIElement":
+                node_keys[nid] = ("UIElement", r["path"], r["start_byte"])
+                elements.append((r["path"], r["kind"], r["name"], r["start_byte"], r["end_byte"]))
             else:
                 qname = str(r["qualified_name"])
                 sline = int(r["start_line"])
@@ -1101,8 +1208,20 @@ class GraphStore:
                 "SELECT src, dst, type, weight, confidence, tier FROM edges"
             ).fetchall()
         )
-        return {
+        result = {
             "files": files,
             "functions": functions,
             "edges": edges,
         }
+        if elements:
+            result["ui_elements"] = sorted(elements)
+        receipts = [
+            (node_keys[src], node_keys[dst], kind, path, start, end, details)
+            for src, dst, kind, path, start, end, details in self._conn.execute(
+                "SELECT e.src,e.dst,e.type,f.path,w.start_byte,w.end_byte,w.details FROM web_edge_sites w "
+                "JOIN edges e ON e.id=w.edge_id JOIN files f ON f.id=w.file_id"
+            )
+        ]
+        if receipts:
+            result["web_edge_sites"] = sorted(receipts)
+        return result

@@ -32,6 +32,7 @@ from indexer.models import (
     TRUSTED_EDGE_CONFIDENCE,
 )
 from indexer.resolver import affected_files, resolve_scope
+from indexer.web import WEB_JS
 
 logger = logging.getLogger(__name__)
 
@@ -163,7 +164,11 @@ def index_repo(
                 stats.files_added, stats.files_modified, stats.files_deleted = len(added), len(sync.modified), len(removed)
                 store.set_meta("snapshot", snapshot)
                 old_names = store.function_names_in_paths(changed | removed)
-                importers = store.files_importing_paths(changed | removed)
+                web_changes = any(
+                    p in changed and entries[p].language in WEB_JS or p in removed and stored[p].language in WEB_JS
+                    for p in changed | removed
+                )
+                importers = store.files_importing_paths(changed | removed, depth=4 if web_changes else 1)
                 for path in removed:
                     store.delete_file(path)
                 extra_paths = {p for p in entries.keys() - projection.keys() if not store._conn.execute(
@@ -189,7 +194,13 @@ def index_repo(
                 scope = set(projection) if not stored or config_change or added or removed else affected_files(
                     changed=changed, removed=removed, store=store, old_function_names=old_names,
                     pre_importers=importers, added=added, repo_root=root)
-                stats.files_resolved = resolve_scope(store, sorted(scope), repo_root=root).files_resolved
+                rebuild_web = web_changes or config_change or any(
+                    p in changed and entries[p].language == "python" or p in removed and stored[p].language == "python"
+                    for p in changed | removed
+                )
+                stats.files_resolved = resolve_scope(
+                    store, sorted(scope), repo_root=root, rebuild_web=rebuild_web
+                ).files_resolved
                 timings["resolve"] = time.perf_counter() - t0
                 if mine_cochange and base:
                     store.replace_cochange_edges(

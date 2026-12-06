@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 import zlib
 
-from indexer.graph_store import GraphStore
+from indexer.graph_store import GraphStore, REVERSE_EDGE_TYPE, WEB_EDGES
 from indexer.inventory import discover, physical_path, read_bytes
 from indexer.languages import LANGUAGE_CONFIGS
 from indexer.merkle_sync import MAX_FILE_BYTES
@@ -166,7 +166,7 @@ def audit(store: GraphStore, root: Path, *, disk: bool = True, syntax: bool = Tr
                 fail(e.path, str(exc))
     integrity = store.integrity_check()
     integrity["sqlite"] = [r[0] for r in conn.execute("PRAGMA integrity_check")]
-    inverse = {"CALLS":"CALLED_BY","IMPORTS":"IMPORTED_BY","DEFINES":"DEFINED_BY","GIT_CO_CHANGE":"GIT_CO_CHANGE"}
+    inverse = dict(REVERSE_EDGE_TYPE)
     inverse.update({v:k for k,v in inverse.items()})
     for edge, reverse in inverse.items():
         count = conn.execute("SELECT count(*) FROM edges e WHERE type=? AND NOT EXISTS "
@@ -176,11 +176,11 @@ def audit(store: GraphStore, root: Path, *, disk: bool = True, syntax: bool = Tr
         if count:
             fail("", f"{edge}: {count} missing or inconsistent inverses")
     bad_ranges = conn.execute(
-        "SELECT count(*) FROM nodes n JOIN files f ON n.file_id=f.id WHERE n.type='Function' "
+        "SELECT count(*) FROM nodes n JOIN files f ON n.file_id=f.id WHERE n.type IN ('Function','UIElement') "
         "AND (n.start_byte IS NULL OR n.end_byte IS NULL OR n.start_byte<0 "
         "OR n.end_byte<n.start_byte OR n.end_byte>f.size_bytes)").fetchone()[0]
     if bad_ranges:
-        fail("", f"{bad_ranges} invalid function byte ranges")
+        fail("", f"{bad_ranges} invalid declaration or UI byte ranges")
     mismatch = conn.execute("SELECT count(*) FROM files f LEFT JOIN inventory i ON i.snapshot=? AND i.path=f.path "
                             "WHERE i.digest IS NOT f.sha256", (current,)).fetchone()[0]
     if mismatch:
@@ -205,6 +205,12 @@ def audit(store: GraphStore, root: Path, *, disk: bool = True, syntax: bool = Tr
           WHEN 'CALLED_BY' THEN s.type!='Function' OR d.type!='Function'
           WHEN 'DEFINES' THEN s.type!='File' OR d.type!='Function' OR s.file_id!=d.file_id
           WHEN 'DEFINED_BY' THEN s.type!='Function' OR d.type!='File' OR s.file_id!=d.file_id
+          WHEN 'RENDERS' THEN s.type!='Function' OR d.type!='Function'
+          WHEN 'RENDERED_BY' THEN s.type!='Function' OR d.type!='Function'
+          WHEN 'UI_BINDS_HANDLER' THEN s.type!='UIElement' OR d.type!='Function'
+          WHEN 'HANDLER_BOUND_BY' THEN s.type!='Function' OR d.type!='UIElement'
+          WHEN 'FETCHES_API_ROUTE' THEN s.type!='Function' OR d.type!='Function'
+          WHEN 'HANDLES_ROUTE' THEN s.type!='Function' OR d.type!='Function'
           ELSE e.type NOT IN ('IMPORTS','IMPORTED_BY','GIT_CO_CHANGE') OR s.type!='File' OR d.type!='File' END""").fetchone()[0]
     if wrong_types:
         fail("", f"{wrong_types} illegal edge types or endpoints")
@@ -212,6 +218,23 @@ def audit(store: GraphStore, root: Path, *, disk: bool = True, syntax: bool = Tr
         SELECT 1 FROM raw_calls c WHERE c.caller_node_id=e.src AND c.target=e.dst AND c.rule=e.tier)""").fetchone()[0]
     if unsupported_edges:
         fail("", f"{unsupported_edges} calls lack supporting evidence")
+    web_types = (*WEB_EDGES, *WEB_EDGES.values())
+    marks = ",".join("?" for _ in web_types)
+    missing_web_sites = conn.execute(
+        f"SELECT count(*) FROM edges e WHERE e.type IN ({marks}) "
+        "AND NOT EXISTS (SELECT 1 FROM web_edge_sites w WHERE w.edge_id=e.id)", web_types,
+    ).fetchone()[0]
+    invalid_web_sites = conn.execute(
+        "SELECT count(*) FROM web_edge_sites w JOIN files f ON f.id=w.file_id "
+        "WHERE w.start_byte<0 OR w.start_byte>=w.end_byte OR w.end_byte>f.size_bytes "
+        "OR (json_extract(w.details,'$.registration_file') IS NOT NULL AND NOT EXISTS ("
+        "SELECT 1 FROM files target WHERE target.path=json_extract(w.details,'$.registration_file') "
+        "AND json_extract(w.details,'$.registration_span[0]')>=0 "
+        "AND json_extract(w.details,'$.registration_span[0]')<json_extract(w.details,'$.registration_span[1]') "
+        "AND json_extract(w.details,'$.registration_span[1]')<=target.size_bytes))"
+    ).fetchone()[0]
+    if missing_web_sites or invalid_web_sites:
+        fail("", f"{missing_web_sites} web edges without evidence, {invalid_web_sites} invalid web spans")
     invalid_compiler_sites = conn.execute("""
         SELECT count(*) FROM compiler_sites c LEFT JOIN inventory src
           ON src.snapshot=c.snapshot AND src.path=c.path

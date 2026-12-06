@@ -16,6 +16,7 @@ from indexer.parsing import parse_bytes
 
 from indexer.syntax import encode_tree
 from indexer.structure import EXTRA_CALLS
+from indexer.web import WebFacts
 
 logger = logging.getLogger(__name__)
 
@@ -351,6 +352,21 @@ def _extract_binding_function(
             is_member_assign = not is_exp
         else:
             return None
+    elif node.type == "export_statement":
+        value = node.child_by_field_name("value")
+        if value is None or value.type not in JS_BOUND_VALUE_TYPES:
+            return None
+        name = "default"
+        is_export_assign = True
+    elif node.type == "pair":
+        value = node.child_by_field_name("value")
+        key = node.child_by_field_name("key")
+        if value is None or value.type not in JS_BOUND_VALUE_TYPES or key is None:
+            return None
+        if key.type not in {"property_identifier", "string"}:
+            return None
+        name = _strip_quotes(_node_text(key, data))
+        is_export_assign = True
     else:
         return None
 
@@ -2654,6 +2670,7 @@ def _walk_tree(
     root: Any,
     data: bytes,
     config: LanguageConfig,
+    web: WebFacts | None = None,
 ) -> tuple[list[FunctionRecord], list[ImportRecord], list[CallRecord], bool, str | None]:
     functions: list[FunctionRecord] = []
     imports: list[ImportRecord] = []
@@ -2694,6 +2711,9 @@ def _walk_tree(
         state = item
         node = state.node
         ntype = node.type
+        if web is not None:
+            owner = functions[state.caller_index].start_byte if state.caller_index is not None else None
+            web.collect(node, config.name, owner, state.lex_env)
 
         if ntype in fn_types:
             if config.name in ("cpp", "c") and not _is_valid_cpp_function_definition(node):
@@ -2800,7 +2820,15 @@ def _walk_tree(
                 )
             continue
 
-        if ntype in bind_types:
+        object_assignment = node.parent.parent if ntype == "pair" and node.parent.type == "object" else None
+        export_target = (object_assignment.child_by_field_name("left")
+                         if object_assignment is not None and object_assignment.type == "assignment_expression"
+                         and object_assignment.child_by_field_name("right") == node.parent else None)
+        exported_value = config.name in JS_LANGUAGES and (
+            (ntype == "export_statement" and any(c.type == "default" for c in node.children))
+            or (export_target is not None and "".join(_node_text(export_target, data).split()) == "module.exports")
+        )
+        if ntype in bind_types or exported_value:
             bound = _extract_binding_function(
                 node,
                 data,
@@ -2855,6 +2883,22 @@ def _walk_tree(
                 continue
 
         if ntype in ANON_FN_TYPES:
+            next_caller = state.caller_index
+            route_name = web.inline_handlers.get(node.start_byte) if web is not None else None
+            if route_name is not None:
+                if len(functions) < MAX_FUNCTIONS_PER_FILE:
+                    next_caller = len(functions)
+                    body, truncated = _extract_body(node, data)
+                    functions.append(FunctionRecord(
+                        name=route_name, qualified_name=route_name,
+                        kind="arrow" if ntype == "arrow_function" else "function",
+                        start_line=node.start_point[0] + 1, end_line=node.end_point[0] + 1,
+                        start_byte=node.start_byte, end_byte=node.end_byte,
+                        signature=_extract_signature(node, data, config.body_field),
+                        body_text=body, body_truncated=truncated, parent_index=state.caller_index,
+                    ))
+                else:
+                    capped = True
             fn_vars, fn_pkgs = _collect_function_var_types(node, data, config)
             next_vars = {**state.var_types, **fn_vars} if state.var_types else fn_vars
             next_pkgs = {**state.var_pkgs, **fn_pkgs} if state.var_pkgs else fn_pkgs
@@ -2868,7 +2912,7 @@ def _walk_tree(
                     config,
                     anon_env,
                     state.containers,
-                    state.caller_index,
+                    next_caller,
                     functions,
                     rust_scope=None,
                     in_anon_fn=True,
@@ -2877,6 +2921,7 @@ def _walk_tree(
                 stack,
                 list(node.named_children),
                 state,
+                caller_index=next_caller,
                 var_types=next_vars,
                 var_pkgs=next_pkgs,
                 lex_env=anon_env,
@@ -3079,7 +3124,8 @@ def extract_file(
                               parse_ok=not tree.root_node.has_error,
                               parse_error="syntax error" if tree.root_node.has_error else None)
     try:
-        functions, imports, calls, capped, package_name = _walk_tree(tree.root_node, data, cfg)
+        web = WebFacts.from_tree(tree.root_node, cfg.name, rel_path) if canonical else None
+        functions, imports, calls, capped, package_name = _walk_tree(tree.root_node, data, cfg, web)
         parse_error = "extraction capped" if capped else ("syntax error" if tree.root_node.has_error else None)
         return FileExtraction(
             path=rel_path,
@@ -3094,6 +3140,7 @@ def extract_file(
             line_count=line_count,
             token_estimate=token_estimate,
             package_name=package_name,
+            web=web.payload() if web else None,
         )
     except Exception as exc:
         logger.warning("extraction error for %s: %s", rel_path, exc)

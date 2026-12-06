@@ -7,7 +7,7 @@ from pathlib import Path, PurePosixPath
 import posixpath
 import re
 import tomllib
-from typing import Mapping, Sequence
+from typing import Sequence
 
 from indexer.graph_store import GraphStore
 from indexer.models import (
@@ -17,6 +17,7 @@ from indexer.models import (
     ResolvedEdge,
     TRUSTED_EDGE_CONFIDENCE,
 )
+from indexer.web import WEB_JS, WebIndex, clean_jsonc
 
 logger = logging.getLogger(__name__)
 
@@ -68,15 +69,13 @@ class RepoPathIndex:
     def __init__(
         self,
         all_paths: set[str],
-        ts_base_url: str | None = None,
-        ts_paths: Mapping[str, list[str]] | None = None,
+        js_configs: dict[str, tuple[str | None, dict[str, list[str]]]] | None = None,
         go_module: str | None = None,
         rust_packages: set[str] | None = None,
     ) -> None:
         self.all_paths = all_paths
         self.sorted_paths = sorted(all_paths)
-        self.ts_base_url = ts_base_url
-        self.ts_paths = dict(ts_paths) if ts_paths else {}
+        self.js_configs = js_configs or {}
         self.go_module = go_module
         self.rust_packages = set(rust_packages) if rust_packages else set()
         self.has_src_dir = any(p.startswith("src/") for p in self.sorted_paths)
@@ -111,22 +110,24 @@ def _build_repo_index(all_paths: set[str], store: GraphStore) -> RepoPathIndex:
             return ""
         return store.archive.source(snapshot, path).decode("utf8", "replace")
 
-    ts_base = None
-    ts_paths = {}
-    for path in ("tsconfig.json", "jsconfig.json"):
+    js_configs = {}
+    config_paths = [p for p in all_paths if posixpath.basename(p) in {"tsconfig.json", "jsconfig.json"}]
+    for path in sorted(config_paths, key=lambda p: (posixpath.dirname(p), not p.endswith("tsconfig.json"))):
+        directory = posixpath.dirname(path)
+        if directory in js_configs:
+            continue
         try:
-            cfg = json.loads(content(path))
+            cfg = json.loads(clean_jsonc(content(path)))
         except (ValueError, RecursionError):
             continue
         opts = cfg.get("compilerOptions") if isinstance(cfg, dict) else None
         if isinstance(opts, dict):
             base = opts.get("baseUrl")
-            ts_base = posixpath.normpath(base) if isinstance(base, str) else None
+            base = posixpath.normpath(posixpath.join(directory, base)) if isinstance(base, str) else None
             mapping = opts.get("paths")
-            if isinstance(mapping, dict):
-                ts_paths = {k:[v for v in vs if isinstance(v,str)] for k,vs in mapping.items()
-                            if isinstance(vs,list)}
-            break
+            aliases = {key: [value for value in values if isinstance(value, str)]
+                       for key, values in mapping.items() if isinstance(values, list)} if isinstance(mapping, dict) else {}
+            js_configs[directory] = (base, aliases)
     match = re.search(r"(?m)^\s*module\s+([^\s/]+(?:/[^\s]+)*)", content("go.mod"))
     go_module = match.group(1).strip('"') if match else None
     rust_pkgs = set()
@@ -149,8 +150,7 @@ def _build_repo_index(all_paths: set[str], store: GraphStore) -> RepoPathIndex:
             rust_pkgs.update((name,name.replace("-", "_")))
     return RepoPathIndex(
         all_paths,
-        ts_base_url=ts_base,
-        ts_paths=ts_paths,
+        js_configs=js_configs,
         go_module=go_module,
         rust_packages=rust_pkgs,
     )
@@ -244,7 +244,7 @@ def _probe_js_path(base_rel: str, all_paths: set[str]) -> str | None:
         if cand in all_paths:
             return cand
     for ext in JS_EXTENSIONS:
-        cand = f"{clean}/index{ext}"
+        cand = f"index{ext}" if clean == "." else f"{clean}/index{ext}"
         if cand in all_paths:
             return cand
     return None
@@ -260,28 +260,27 @@ def _resolve_js_import(src_path: str, imp: RawImportRow, index: RepoPathIndex) -
         hit = _probe_js_path(joined, index.all_paths)
         return [hit] if hit else []
 
-    base_prefix = index.ts_base_url or ""
-    for pattern, targets in sorted(index.ts_paths.items()):
-        if "*" in pattern:
-            pre, post = pattern.split("*", 1)
-            if raw.startswith(pre) and raw.endswith(post):
-                mid = raw[len(pre) : len(raw) - len(post) if post else len(raw)]
-                for tgt in targets:
-                    mapped = tgt.replace("*", mid)
-                    full = f"{base_prefix}/{mapped}" if base_prefix else mapped
-                    hit = _probe_js_path(full, index.all_paths)
-                    if hit:
-                        return [hit]
-        elif raw == pattern:
-            for tgt in targets:
-                full = f"{base_prefix}/{tgt}" if base_prefix else tgt
-                hit = _probe_js_path(full, index.all_paths)
-                if hit:
-                    return [hit]
-
-    if index.ts_base_url is not None:
-        full = f"{base_prefix}/{raw}" if base_prefix else raw
-        hit = _probe_js_path(full, index.all_paths)
+    config_dir = src_dir
+    while config_dir and config_dir not in index.js_configs:
+        config_dir = posixpath.dirname(config_dir)
+    base, aliases = index.js_configs.get(config_dir, (None, {}))
+    targets = aliases.get(raw)
+    if targets is None:
+        matches = []
+        for pattern in aliases:
+            if pattern.count("*") == 1:
+                prefix, suffix = pattern.split("*")
+                if raw.startswith(prefix) and raw.endswith(suffix) and len(raw) >= len(prefix) + len(suffix):
+                    matches.append((len(prefix), pattern, raw[len(prefix):len(raw) - len(suffix)]))
+        if matches:
+            _, pattern, capture = max(matches)
+            targets = [target.replace("*", capture) for target in aliases[pattern]]
+    for target in targets or ():
+        hit = _probe_js_path(posixpath.join(base or config_dir, target), index.all_paths)
+        if hit:
+            return [hit]
+    if base is not None:
+        hit = _probe_js_path(posixpath.join(base, raw), index.all_paths)
         if hit:
             return [hit]
     return []
@@ -787,6 +786,8 @@ def _resolve_calls_with_per_file(
     store: GraphStore,
     target_paths: Sequence[str],
     repo_root: Path | None = None,
+    web: WebIndex | None = None,
+    index: RepoPathIndex | None = None,
 ) -> tuple[
     list[ResolvedEdge],
     int,
@@ -800,7 +801,10 @@ def _resolve_calls_with_per_file(
     if not target_ids:
         return [], 0, {}, 0, 0, {}
 
-    index = _build_repo_index(set(files_map.keys()), store)
+    if index is None:
+        index = _build_repo_index(set(files_map), store)
+    if web is None:
+        web = _web_index(store, files_map, index)
     id_to_file: dict[int, FileRow] = {f.id: f for f in files_map.values()}
     same_pkg_files: dict[tuple[str, str], list[int]] = defaultdict(list)
     file_pkg_key: dict[int, tuple[str, str] | None] = {}
@@ -916,10 +920,10 @@ def _resolve_calls_with_per_file(
         pkg_fid_set = set(pkg_fids)
         imp_fids = imported_map.get(call.file_id, [])
         import_available = True
-        if not has_caller and call.lexical_kind == "import" and lang in {"python", "javascript", "typescript", "tsx"}:
+        if not has_caller and call.lexical_kind == "import" and lang in WEB_JS | {"python"}:
             imported_at = import_ends.get((call.file_id, call.lexical_target))
             import_available = imported_at is not None and call.start_byte is not None and imported_at <= call.start_byte
-            if call.call_kind == "call" and call.lexical_symbol in (None, "*", "default"):
+            if call.call_kind == "call" and call.lexical_symbol in (None, "*"):
                 import_available = False
 
         if call.lexical_kind == "external":
@@ -955,7 +959,24 @@ def _resolve_calls_with_per_file(
                 handled_lexically = True
             elif tfids:
                 tfid_set = set(tfids)
-                if call.call_kind in ("call", "new"):
+                export_name = None
+                if lang in WEB_JS:
+                    if call.call_kind == "call" and call.lexical_symbol not in (None, "*"):
+                        export_name = call.lexical_symbol
+                    elif (call.call_kind == "member" and call.lexical_symbol == "*"
+                          and call.qualifier and call.qualifier.isidentifier() and not call.receiver_type):
+                        export_name = cname
+                export_paths = [id_to_file[fid].path for fid in tfids]
+                use_exports = export_name is not None and any(web.exposes(p, export_name) for p in export_paths)
+                if use_exports:
+                    handled_lexically = True
+                    candidates = web.functions_for(set().union(*(web.exported(p, export_name) for p in export_paths)))
+                    if len(candidates) == 1:
+                        resolved = _select_imported_target(list(candidates), tfid_set, fn_fid, call.file_id, pkg_fid_set)
+                    elif candidates:
+                        was_ambiguous = True
+                        alternatives.update(candidates)
+                elif call.call_kind in ("call", "new"):
                     handled_lexically = True
                     sym = call.lexical_symbol
                     lookup_names = [sym] if sym and sym not in ("*", "default") and sym != cname else []
@@ -1395,10 +1416,20 @@ def affected_files(
     return {p for p in affected if p in current_paths}
 
 
+def _web_index(store, files, index):
+    def find_module(path, source):
+        language = files[path].language
+        targets = resolve_single_import(path, language, RawImportRow(0, 0, source, "absolute", 0), index)
+        return targets[0] if len(targets) == 1 else None
+
+    return WebIndex(store.web_modules(), find_module, store.web_functions())
+
+
 def resolve_scope(
     store: GraphStore,
     target_paths: Sequence[str],
     repo_root: Path | None = None,
+    rebuild_web: bool = True,
 ) -> ResolutionStats:
     sorted_targets = sorted(set(target_paths))
     files_map = store.files_by_path()
@@ -1411,11 +1442,15 @@ def resolve_scope(
     )
     store.replace_resolved_edges(target_ids, import_edges, edge_families=("IMPORTS",))
 
+    index = _build_repo_index(set(files_map), store)
+    web = _web_index(store, files_map, index)
     call_edges, calls_raw, by_tier, ambiguous, unresolved, per_file = _resolve_calls_with_per_file(
-        store, sorted_targets, repo_root=repo_root
+        store, sorted_targets, repo_root=repo_root, web=web, index=index
     )
     store.replace_resolved_edges(target_ids, call_edges, edge_families=("CALLS",))
     store.update_file_call_stats(per_file)
+    if rebuild_web:
+        store.replace_web_graph(web)
 
     resolved_sites = sum(v[0] for v in per_file.values())
     trusted_sites = sum(v[1] for v in per_file.values())

@@ -85,6 +85,7 @@ class FileExtraction:
     token_estimate: int = 0
     package_name: str | None = None
     syntax: Syntax | None = None
+    web: dict | None = None
 
 
 @dataclass(slots=True)

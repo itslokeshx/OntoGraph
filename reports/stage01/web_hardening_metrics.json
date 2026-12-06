@@ -1,0 +1,148 @@
+{
+  "baseline": "fcaa17d",
+  "baseline_measurement": "Archived resolver replay for Mocha and Zod, preserved fresh index for Radix Primitives",
+  "after_measurement": "Fresh indexes of the same pinned manifests, with the existing TypeScript provider on Radix Primitives",
+  "analysis_digest": "921749310651b096009f2050f8454a6b0b00ca2cede7f041b22eee9b818eb36d",
+  "parsers": {
+    "tree-sitter": "0.27.0",
+    "tree-sitter-language-pack": "1.29.0"
+  },
+  "oracle_scope": "Frozen positive internal explicit call sites. JSX render, UI handler and HTTP route relationships are covered by fixture tests.",
+  "repositories": [
+    {
+      "repository": "mocha",
+      "language": "javascript",
+      "target_commit": "2bf2b2c2a3886264f41fca4f832ff04c17ed881d",
+      "oracle_sha256": "e9c163b31b745142895a64af3602e9ad4879b52fff0c9889c9588c33111e332e",
+      "before": {
+        "tp": 1528,
+        "fp": 0,
+        "fn": 899,
+        "eligible": 2427,
+        "conditional_precision": 1.0,
+        "conditional_recall": 0.6295838483724763,
+        "internal_predictions": 1701,
+        "internal_predictions_outside_oracle": 173,
+        "remaining_by_outcome": {
+          "unresolved": 249,
+          "ambiguous": 55,
+          "dynamic": 546,
+          "candidate": 25,
+          "no_exact_raw_span": 24
+        }
+      },
+      "after": {
+        "tp": 1557,
+        "fp": 0,
+        "fn": 870,
+        "eligible": 2427,
+        "conditional_precision": 1.0,
+        "conditional_recall": 0.6415327564894932,
+        "internal_predictions": 1730,
+        "internal_predictions_outside_oracle": 173,
+        "remaining_by_outcome": {
+          "unresolved": 220,
+          "ambiguous": 55,
+          "dynamic": 546,
+          "candidate": 25,
+          "no_exact_raw_span": 24
+        }
+      },
+      "gained": 29,
+      "lost": 0
+    },
+    {
+      "repository": "zod",
+      "language": "typescript",
+      "target_commit": "9758cb66f47e82328f80ca59974dad0707f9ed48",
+      "oracle_sha256": "43278771fa464179e31b651ba7f11c56a0e577a84ff04581dd0b73ca82900b8c",
+      "before": {
+        "tp": 5005,
+        "fp": 0,
+        "fn": 2293,
+        "eligible": 7298,
+        "conditional_precision": 1.0,
+        "conditional_recall": 0.6858043299534119,
+        "internal_predictions": 5080,
+        "internal_predictions_outside_oracle": 75,
+        "remaining_by_outcome": {
+          "dynamic": 14,
+          "no_exact_raw_span": 7,
+          "unresolved": 1629,
+          "external": 446,
+          "ambiguous": 96,
+          "candidate": 101
+        }
+      },
+      "after": {
+        "tp": 6009,
+        "fp": 0,
+        "fn": 1289,
+        "eligible": 7298,
+        "conditional_precision": 1.0,
+        "conditional_recall": 0.8233762674705398,
+        "internal_predictions": 6090,
+        "internal_predictions_outside_oracle": 81,
+        "remaining_by_outcome": {
+          "dynamic": 14,
+          "no_exact_raw_span": 7,
+          "unresolved": 626,
+          "external": 446,
+          "ambiguous": 95,
+          "candidate": 101
+        }
+      },
+      "gained": 1004,
+      "lost": 0
+    },
+    {
+      "repository": "primitives",
+      "language": "tsx",
+      "target_commit": "25b1c1f207a7b19afb78864ede88ca09a54b8552",
+      "oracle_sha256": "693c72ab770cd91d9b7fcd69d2966ed6b0a47d97514adf68915a2430569e32b0",
+      "before": {
+        "tp": 458,
+        "fp": 0,
+        "fn": 278,
+        "eligible": 736,
+        "conditional_precision": 1.0,
+        "conditional_recall": 0.6222826086956522,
+        "internal_predictions": 462,
+        "internal_predictions_outside_oracle": 4,
+        "remaining_by_outcome": {
+          "unresolved": 254,
+          "dynamic": 23,
+          "no_exact_raw_span": 1
+        }
+      },
+      "after": {
+        "tp": 458,
+        "fp": 0,
+        "fn": 278,
+        "eligible": 736,
+        "conditional_precision": 1.0,
+        "conditional_recall": 0.6222826086956522,
+        "internal_predictions": 483,
+        "internal_predictions_outside_oracle": 25,
+        "remaining_by_outcome": {
+          "unresolved": 254,
+          "dynamic": 23,
+          "no_exact_raw_span": 1
+        }
+      },
+      "gained": 0,
+      "lost": 0
+    }
+  ],
+  "archive_audit": {
+    "source_exact": 1394,
+    "syntax_nodes_replayed": 2328596,
+    "failures": 0
+  },
+  "tests": {
+    "baseline_unchanged": 120,
+    "passed": 126,
+    "failed": 0,
+    "skipped": 0
+  }
+}
