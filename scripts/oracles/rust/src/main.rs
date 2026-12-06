@@ -1,5 +1,5 @@
 // A narrow source oracle for explicit self::function calls and unshadowed local functions.
-// Macro expansions, imports, qualified methods and nested items are outside this population.
+// Macro expansions, conditional declarations, imports and nested items are outside this population.
 use serde_json::json;
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -69,6 +69,14 @@ fn inspect(file: &str, tree: File) {
     for item in &tree.items {
         if let Item::Fn(f) = item {
             let name = f.sig.ident.to_string();
+            if f.attrs
+                .iter()
+                .any(|attr| attr.path().is_ident("cfg") || attr.path().is_ident("cfg_attr"))
+            {
+                // The same name may bind to an import when a configured definition is absent.
+                duplicated.insert(name);
+                continue;
+            }
             if defs
                 .insert(name.clone(), f.sig.fn_token.span.start().line)
                 .is_some()
