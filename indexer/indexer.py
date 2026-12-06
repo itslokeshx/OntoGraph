@@ -201,11 +201,15 @@ def index_repo(
                 store.set_meta("analysis_configuration", config)
                 store.set_meta("snapshot", snapshot)
                 if provider:
+                    t0 = time.perf_counter()
                     refresh_provider(store, snapshot, provider)
+                    timings["provider"] = time.perf_counter() - t0
                 store.set_meta("indexed_at", datetime.now(timezone.utc).isoformat())
+            t0 = time.perf_counter()
             if manifest_id(root, config, history, discover(root, target_db)) != snapshot or (
                     head and current_head(root) != head):
                 raise StageError("publish", "working tree changed during indexing; retry")
+            timings["verify_worktree"] = time.perf_counter() - t0
             stats.syntax_errors, stats.canonical_call_sites, stats.analysis_limitations = store._conn.execute(
                 "SELECT coalesce(sum(t.errors),0),coalesce(sum(t.calls),0),coalesce(sum(t.diagnostic IS NOT NULL),0) FROM inventory i JOIN syntax_trees t USING(digest,language) "
                 "WHERE i.snapshot=? AND t.configuration=?", (snapshot, config)).fetchone()

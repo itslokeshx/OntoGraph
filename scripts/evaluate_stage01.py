@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import platform
 import resource
+import sqlite3
 import subprocess
 import sys
 import time
@@ -16,7 +17,7 @@ from indexer.graph_store import SCHEMA_VERSION, GraphStore
 from indexer.indexer import index_repo
 from indexer.inventory import path_key
 from indexer.languages import language_for_path
-from indexer.parsing import installed_versions
+from indexer.parsing import analysis_fingerprint, installed_versions
 
 
 def git(path, *args):
@@ -103,6 +104,8 @@ def evaluate(spec, root, output, compiler):
 def environment():
     return dict(indexer=git(Path(__file__).resolve().parents[1],"rev-parse","HEAD"), parsers=installed_versions(),
                 platform=platform.platform(),python=sys.version, workers=1,schema=SCHEMA_VERSION,
+                analysis_digest=analysis_fingerprint(), sqlite=sqlite3.sqlite_version,
+                cpu_count=os.cpu_count(),
                 cpu=next((x.split(":",1)[1].strip() for x in Path("/proc/cpuinfo").read_text().splitlines()
                           if x.startswith("model name")),platform.machine()),seed=1,command=sys.argv)
 
