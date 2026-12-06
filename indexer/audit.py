@@ -74,14 +74,21 @@ def file_view(store, entry, *, syntax=False, identifiers=False):
             continue
         fact["id"] = f"{identity}:{fact['node']}"
         fact["owner_id"] = f"{identity}:{fact['owner']}" if fact["owner"] is not None else None
+        span = (fact["start"], fact["end"])
         if fact["kind"] == "call":
-            decision = evidence.get((fact["start"], fact["end"]))
+            decision = evidence.get(span)
             fact["evidence"] = decision or {"outcome": "unresolved", "rule": "no_semantic_binding"}
-            span = (fact["start"],fact["end"])
-            if span in declarations:
-                fact["compiler_declaration"] = declarations[span]
             fact["backend"] = "structural-resolver" if decision else "tree-sitter"
+        if fact["kind"] in {"call", "component_site"} and span in declarations:
+            declaration = declarations.pop(span)
+            fact["compiler_declaration"] = declaration
+            if declaration is not None:
+                fact["compiler_backend"] = "javac" if entry.language == "java" else "typescript"
         records.append(fact)
+    if declarations:
+        result["unmatched_compiler_sites"] = [
+            {"span": list(span), "declaration": declaration} for span, declaration in sorted(declarations.items())
+        ]
     result["facts"] = records
     return result
 
@@ -205,6 +212,22 @@ def audit(store: GraphStore, root: Path, *, disk: bool = True, syntax: bool = Tr
         SELECT 1 FROM raw_calls c WHERE c.caller_node_id=e.src AND c.target=e.dst AND c.rule=e.tier)""").fetchone()[0]
     if unsupported_edges:
         fail("", f"{unsupported_edges} calls lack supporting evidence")
+    invalid_compiler_sites = conn.execute("""
+        SELECT count(*) FROM compiler_sites c LEFT JOIN inventory src
+          ON src.snapshot=c.snapshot AND src.path=c.path
+        LEFT JOIN inventory dst ON dst.snapshot=c.snapshot
+          AND dst.path=json_extract(c.declaration,'$[0]')
+        WHERE c.snapshot=? AND (
+          src.digest IS NULL OR c.start<0 OR c.start>=c.end OR c.end>src.size OR
+          (c.declaration!='null' AND (
+            dst.digest IS NULL OR json_extract(c.declaration,'$[1]') IS NULL OR
+            json_extract(c.declaration,'$[1]')<0 OR json_extract(c.declaration,'$[2]') IS NULL OR
+            json_extract(c.declaration,'$[1]')>=json_extract(c.declaration,'$[2]') OR
+            json_extract(c.declaration,'$[2]')>dst.size))
+        )
+    """, (current,)).fetchone()[0]
+    if invalid_compiler_sites:
+        fail("", f"{invalid_compiler_sites} compiler sites have invalid source or target spans")
     return dict(version=1, snapshot=current, counts=dict(counts), groups=groups, outcomes=outcomes,
                 integrity=integrity, failures=failures,
                 valid=not failures and integrity["sqlite"]==["ok"] and not any(v for k,v in integrity.items() if k!="sqlite"))

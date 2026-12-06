@@ -110,6 +110,19 @@ def _is_valid_cpp_function_definition(node: Any) -> bool:
     return False
 
 
+def _cpp_qualified_name(node: Any, data: bytes) -> tuple[str | None, str]:
+    scopes = []
+    while node is not None and node.type == "qualified_identifier":
+        scope = node.child_by_field_name("scope")
+        scopes.append(_node_text(scope, data).strip() if scope is not None else "")
+        node = node.child_by_field_name("name")
+    if node is not None and node.type == "template_function":
+        node = node.child_by_field_name("name")
+    return (_node_text(node, data).strip() if node is not None else None, "::".join(scopes) + (
+        "::" if scopes == [""] else ""
+    ))
+
+
 def _cpp_declarator_name(node: Any, data: bytes) -> tuple[str | None, str | None]:
     current = node.child_by_field_name("declarator")
     leaf_types = {
@@ -137,10 +150,9 @@ def _cpp_declarator_name(node: Any, data: bytes) -> tuple[str | None, str | None
                 name = f"operator {name}"
             return name, name
         if ctype == "qualified_identifier":
-            full = _collapse_ws(_node_text(current, data), MAX_SIGNATURE_CHARS).replace(" ", "")
-            name_node = current.child_by_field_name("name")
-            short = _node_text(name_node, data).strip() if name_node is not None else full.split("::")[-1]
-            return short, full
+            short, scope = _cpp_qualified_name(current, data)
+            separator = "" if scope == "::" else "::"
+            return short, f"{scope}{separator}{short}" if short else None
         inner = current.child_by_field_name("declarator")
         if inner is not None:
             current = inner
@@ -249,6 +261,8 @@ def _resolve_function_name(
             return name, "nested", f"{functions[caller_index].qualified_name}.{name}"
         if explicit_qname and "::" in explicit_qname:
             prefix = "::".join(containers)
+            if explicit_qname.startswith("::"):
+                return name, kind, explicit_qname[2:]
             qname = f"{prefix}::{explicit_qname}" if (prefix and not explicit_qname.startswith(prefix + "::")) else explicit_qname
             return name, kind, qname
         if containers:
@@ -727,13 +741,8 @@ def _cpp_call_strategy(
             return None
         callee = name_node
     if callee.type == "qualified_identifier":
-        name_node = callee.child_by_field_name("name")
-        scope_node = callee.child_by_field_name("scope")
-        if name_node is None:
-            return None
-        name = _node_text(name_node, data).strip()
-        qual = _collapse_ws(_node_text(scope_node, data), MAX_QUALIFIER_CHARS) if scope_node is not None else None
-        return (name, qual, True) if name else None
+        name, qualifier = _cpp_qualified_name(callee, data)
+        return (name, qualifier, True) if name else None
     return _leaf_from_callee(callee, data, config)
 
 
@@ -812,6 +821,8 @@ def _extract_call(
         return None
     if node.type in ("object_creation_expression", "new_expression"):
         call_kind = "new"
+    elif strategy == "cpp_call" and node.child_by_field_name("function").type == "qualified_identifier":
+        call_kind = "qualified"
     elif is_member:
         call_kind = "member"
     else:
@@ -2560,6 +2571,11 @@ def _annotate_call_lexical(
 
     qual = (call_rec.qualifier or "").strip()
     if not qual:
+        return
+    if call_rec.call_kind == "qualified":
+        if qual.removeprefix("::").split("::", 1)[0] == "std":
+            call_rec.lexical_kind = "external"
+            call_rec.lexical_target = f"std:{qual}"
         return
     if qual.startswith(("std::", "core::", "alloc::", "::")) or qual in ("std", "core", "alloc"):
         call_rec.lexical_kind = "external"

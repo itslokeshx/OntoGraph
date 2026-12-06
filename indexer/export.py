@@ -1,5 +1,4 @@
 """Deterministic portable snapshot records and separate, trusted compact projection."""
-from dataclasses import asdict
 from hashlib import sha256
 import base64
 import json
@@ -16,7 +15,10 @@ def projection(store):
             "SELECT path,start,end,declaration FROM compiler_sites WHERE snapshot=? AND declaration!='null' "
             "ORDER BY path,start,end",(store.get_meta("snapshot"),)):
         target = json.loads(row[3])
-        declarations.append({"site":list(row[:3]),"declaration":target[:3],"kind":target[4]})
+        edge = {"site": list(row[:3]), "declaration": target[:3], "kind": target[4]}
+        if len(target) > 6:
+            edge["site_kind"] = target[6]
+        declarations.append(edge)
     return {"compiler_declaration_edges":declarations,"version":1,"snapshot":store.get_meta("snapshot"),"policy":"structural-resolver/trusted",
             "nodes_and_edges":result}
 

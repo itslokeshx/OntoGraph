@@ -19,7 +19,7 @@ from indexer.git_cochange import (
 from indexer.graph_store import GraphStore, SCHEMA_VERSION
 from indexer.languages import CONFIG_VERSION, language_for_path
 from indexer.merkle_sync import MAX_FILE_BYTES, compute_merkle, diff
-from indexer.providers import TypeScriptProvider, refresh_provider
+from indexer.providers import JavaProvider, SemanticProvider, TypeScriptProvider, refresh_providers
 from indexer.inventory import discover, physical_path
 from indexer.parsing import analysis_fingerprint, installed_versions
 from indexer.snapshots import manifest_id
@@ -98,6 +98,7 @@ def index_repo(
     mine_cochange: bool = True,
     refresh_cochange: bool = False,
     typescript_compiler: Path | None = None,
+    java_executable: Path | None = None,
 ) -> IndexStats:
     root = Path(repo_root).resolve()
     if not root.is_dir():
@@ -120,9 +121,14 @@ def index_repo(
             previous_root = store.get_meta("repo_root")
             if previous_root and previous_root != str(root):
                 raise StageError("open", "database belongs to a different repository")
-            provider = TypeScriptProvider(typescript_compiler, root) if typescript_compiler else None
+            providers: list[SemanticProvider] = []
+            if typescript_compiler:
+                providers.append(TypeScriptProvider(typescript_compiler, root))
+            if java_executable:
+                providers.append(JavaProvider(java_executable, root))
             config = json.dumps({"rules": CONFIG_VERSION, "analysis_digest": analysis_fingerprint(), "schema": SCHEMA_VERSION,
-                                 "provider": provider.identity() if provider else None, "parsers": installed_versions()}, sort_keys=True)
+                                 "providers": [provider.identity() for provider in providers],
+                                 "parsers": installed_versions()}, sort_keys=True)
             if store.get_meta("migration_backup"):
                 stats.warnings.append("rebuilt schema with backup " + store.get_meta("migration_backup"))
             force = force or store.get_meta("analysis_configuration") != config
@@ -200,9 +206,9 @@ def index_repo(
                 store.set_meta("config_version", CONFIG_VERSION)
                 store.set_meta("analysis_configuration", config)
                 store.set_meta("snapshot", snapshot)
-                if provider:
+                if providers:
                     t0 = time.perf_counter()
-                    refresh_provider(store, snapshot, provider)
+                    refresh_providers(store, snapshot, providers, prev_snapshot)
                     timings["provider"] = time.perf_counter() - t0
                 store.set_meta("indexed_at", datetime.now(timezone.utc).isoformat())
             t0 = time.perf_counter()

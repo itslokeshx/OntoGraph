@@ -1038,14 +1038,39 @@ def _resolve_calls_with_per_file(
                                 alternatives.update(mod_cands)
                                 was_ambiguous = True
 
-        if not handled_lexically and has_caller:
+        if call.call_kind == "qualified" and not handled_lexically:
+            qual = call.qualifier or ""
+            absolute = qual.startswith("::")
+            scope_name = qual.removeprefix("::")
+            qualified = f"{scope_name}::{cname}" if scope_name else cname
+            parent_scopes = () if absolute else tuple(reversed(_cpp_scope_prefixes(caller_q)))
+            visible = {call.file_id, *imp_fids}
+            for prefix in (*parent_scopes, ""):
+                candidates = [
+                    (nid, fid) for nid, fid, qname, kind in by_global_name.get(cname, [])
+                    if fid in visible and qname.split("#", 1)[0] == prefix + qualified
+                    and kind not in {"nested", "operator"}
+                ]
+                if len(candidates) == 1:
+                    target, fid = candidates[0]
+                    resolved = (target, "same_file", 1.0) if fid == call.file_id else (target, "imported", 0.8)
+                elif candidates:
+                    was_ambiguous = True
+                    alternatives.update(nid for nid, _ in candidates)
+                if candidates:
+                    break
+        elif not handled_lexically and has_caller:
             if call.is_member:
                 qual = (call.qualifier or "").strip()
                 if call.receiver_is_self:
                     is_super = qual == "super" or (qual.startswith("super(") and qual.endswith(")"))
                     cls_name, cls_prefix = _enclosing_class_prefix(caller_q)
                     local = by_file_name.get((call.file_id, cname), [])
-                    if is_super:
+                    if is_super and lang == "java":
+                        # The spelling "super" alone does not identify a class in this file.
+                        # The opt-in javac provider records the actual inherited declaration.
+                        local_ids = []
+                    elif is_super:
                         local_ids = [
                             nid
                             for nid, qn, _k in local

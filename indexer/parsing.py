@@ -35,7 +35,7 @@ def analysis_fingerprint() -> str:
     # Raw source is always hashed. Metadata caching here concerns trusted installation files only.
     root = Path(__file__).parent
     libraries = Path(tslp.cache_dir())
-    inputs = sorted((*root.glob("*.py"), *root.glob("*.cjs"), *libraries.glob("*.so")))
+    inputs = sorted((*root.glob("*.py"), *root.glob("*.cjs"), *root.glob("*.java"), *libraries.glob("*.so")))
     h = sha256()
     for path in inputs:
         st = path.stat()

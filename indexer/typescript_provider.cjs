@@ -61,6 +61,21 @@ for (const source of program.getSourceFiles()) {
       }
       results.push([source.fileName.slice(1), byteOffset(source, n.getStart(source)), byteOffset(source, n.end), target]);
     }
+    if ((ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) &&
+        (ts.isPropertyAccessExpression(n.tagName) || /^\p{Lu}/u.test(n.tagName.getText(source)))) {
+      const tag = n.tagName;
+      let symbol = checker.getSymbolAtLocation(tag);
+      if (symbol && (symbol.flags & ts.SymbolFlags.Alias)) symbol = checker.getAliasedSymbol(symbol);
+      const decl = symbol?.valueDeclaration;
+      if (decl && decl.pos >= 0 && docs.has(decl.getSourceFile().fileName)) {
+        const target = decl.getSourceFile();
+        const start = decl.getStart(target);
+        const receipt = [target.fileName.slice(1), byteOffset(target, start), byteOffset(target, decl.end),
+                         target.getLineAndCharacterOfPosition(start).line + 1, ts.SyntaxKind[decl.kind],
+                         null, "component_site"];
+        results.push([source.fileName.slice(1), byteOffset(source, n.getStart(source)), byteOffset(source, n.end), receipt]);
+      }
+    }
     ts.forEachChild(n, child => { stack.push(child); });
   }
 }

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
-from contextlib import closing
+from contextlib import closing, nullcontext
 import gzip
 from hashlib import sha256
 import json
@@ -72,7 +72,38 @@ def metrics(gold, rows):
     }
 
 
-def replay(database, oracle_dir, language, check_archive):
+def compiler_comparison(store, language, gold):
+    rows = store._conn.execute("""
+        SELECT c.path,c.start,c.end,c.declaration FROM compiler_sites c JOIN inventory i USING(snapshot,path)
+        WHERE c.snapshot=? AND i.language=? AND c.declaration!='null'
+    """, (store.get_meta("snapshot"), language))
+    tp = fp = explicit = components = 0
+    for path, start, end, data in rows:
+        target = json.loads(data)
+        if len(target) > 6 and target[6] == "component_site":
+            components += 1
+            continue
+        explicit += 1
+        expected = gold.get((path, start, end))
+        if expected is None:
+            continue
+        anchor = expected[-2]
+        same_target = target[0] == expected[3] and target[3] == expected[4]
+        if anchor is not None:
+            # The frozen TS oracle benchmarks implementation spans. A standalone
+            # signature provides a declaration and cannot be compared on that basis.
+            if target[5] is None:
+                continue
+            dest, left, right = target[5]
+            same_target = dest == expected[3] and [left, right] == anchor
+        tp += same_target
+        fp += not same_target
+    return {"explicit_declarations": explicit, "jsx_component_declarations": components,
+            "oracle_positive_matches": tp, "oracle_positive_disagreements": fp,
+            "oracle_positive_sites": len(gold)}
+
+
+def replay(database, oracle_dir, language, check_archive, updated_database=None):
     gold_payload = gzip.decompress((oracle_dir / f"{language}.jsonl.gz").read_bytes())
     frozen = json.loads((oracle_dir / f"{language}.json").read_text())
     checksum = sha256(gold_payload).hexdigest()
@@ -91,28 +122,40 @@ def replay(database, oracle_dir, language, check_archive):
             before = metrics(gold, before_rows)
             if any(before[k] != frozen[k] for k in ("tp", "fp", "fn", "eligible")):
                 raise ValueError("archive does not reproduce the published baseline")
-            paths = [path for path, row in store.files_by_path().items() if row.language == language]
-            started = perf_counter()
-            with store.transaction():
-                resolve_scope(store, paths)
-            elapsed = perf_counter() - started
-            after_rows = site_rows(store, language)
-            after = metrics(gold, after_rows)
-            gained = sum(correct(expected, after_rows.get(site, EMPTY)) and
-                         not correct(expected, before_rows.get(site, EMPTY)) for site, expected in gold.items())
-            lost = sum(correct(expected, before_rows.get(site, EMPTY)) and
-                       not correct(expected, after_rows.get(site, EMPTY)) for site, expected in gold.items())
-            if check_archive:
-                integrity = audit(store, Path(store.get_meta("repo_root")), disk=False)
-                if not integrity["valid"]:
-                    raise ValueError(integrity["failures"][:5])
-            else:
-                integrity = store.integrity_check()
-                if any(integrity.values()):
-                    raise ValueError(integrity)
+            paths = []
+            elapsed = None
+            if updated_database is None:
+                paths = [path for path, row in store.files_by_path().items() if row.language == language]
+                started = perf_counter()
+                with store.transaction():
+                    resolve_scope(store, paths)
+                elapsed = perf_counter() - started
+            source = GraphStore.open(updated_database) if updated_database else nullcontext(store)
+            with source as updated:
+                updated_snapshot = updated.get_meta("snapshot")
+                if updated_database and updated.archive.manifest(updated_snapshot) != store.archive.manifest(snapshot):
+                    raise ValueError("fresh index was built from a different inventory")
+                after_rows = site_rows(updated, language)
+                after = metrics(gold, after_rows)
+                gained = sum(correct(expected, after_rows.get(site, EMPTY)) and
+                             not correct(expected, before_rows.get(site, EMPTY)) for site, expected in gold.items())
+                lost = sum(correct(expected, before_rows.get(site, EMPTY)) and
+                           not correct(expected, after_rows.get(site, EMPTY)) for site, expected in gold.items())
+                compiler = compiler_comparison(updated, language, gold)
+                compiler_before = compiler_comparison(store, language, gold)
+                if check_archive:
+                    integrity = audit(updated, Path(updated.get_meta("repo_root")), disk=False)
+                    if not integrity["valid"]:
+                        raise ValueError(integrity["failures"][:5])
+                else:
+                    integrity = updated.integrity_check()
+                    if any(integrity.values()):
+                        raise ValueError(integrity)
             return dict(repository=frozen["repository"], target_commit=frozen["commit"], snapshot=snapshot,
                         language=language, oracle_sha256=checksum, before=before, after=after,
                         gained=gained, lost=lost, elapsed_seconds=elapsed, re_resolved_files=len(paths),
+                        compiler_before=compiler_before, compiler_after=compiler, updated_snapshot=updated_snapshot,
+                        measurement="fresh_index" if updated_database else "archived_resolver_replay",
                         checked_archive=check_archive, environment=environment())
 
 
@@ -122,12 +165,17 @@ def main():
     parser.add_argument("--oracles", type=Path, default=Path("reports/stage01/oracles"))
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--name", choices=PRIMARY, action="append")
+    parser.add_argument("--updated-databases", type=Path, help="Use fresh indexes present in this directory")
     parser.add_argument("--check-archive", action="store_true")
     args = parser.parse_args()
     results = []
     for repository in args.name or PRIMARY:
-        result = replay(args.databases / f"{repository}.stage01.sqlite", args.oracles,
-                        PRIMARY[repository], args.check_archive)
+        name = f"{repository}.stage01.sqlite"
+        updated = args.updated_databases / name if args.updated_databases else None
+        if updated is not None and not updated.is_file():
+            updated = None
+        result = replay(args.databases / name, args.oracles,
+                        PRIMARY[repository], args.check_archive, updated)
         results.append(result)
         print(repository, result["before"]["tp"], result["after"]["tp"], result["after"]["fp"], flush=True)
     args.output.write_text(json.dumps(results, indent=2, sort_keys=True)+"\n")

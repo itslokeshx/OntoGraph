@@ -29,4 +29,4 @@ testpaths = ["tests"]
 pythonpath = ["."]
 
 [tool.setuptools.package-data]
-indexer = ["*.cjs"]
+indexer = ["*.cjs", "JavaCalls.java"]

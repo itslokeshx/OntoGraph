@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import argparse
 import ast
-import base64
 from collections import Counter, defaultdict
 import gzip
 import hashlib
@@ -11,7 +10,7 @@ import json
 import os
 from pathlib import Path
 import random
-import sqlite3
+import shutil
 import subprocess
 import tempfile
 
@@ -91,19 +90,11 @@ def native_oracle(command, sources):
 
 
 def java_oracle(sources):
-    # Real source paths never reach javac. The directory contains only the input .java files.
-    with tempfile.TemporaryDirectory() as scratch:
-        base=Path(scratch); root=base/"source"; empty=base/"empty"; empty.mkdir()
-        paths=[]
-        for path,data in sources.items():
-            dest=root/path; dest.parent.mkdir(exist_ok=True,parents=True); dest.write_bytes(data.encode())
-            paths.append(base64.b64encode(path.encode()).decode())
-        result=subprocess.run(["java","-Xmx1g","scripts/oracles/JavaCalls.java",str(root),str(empty)],
-                              input="\n".join(paths),capture_output=True,text=True,timeout=180,check=True)
-        dec=lambda v:base64.b64decode(v).decode()
-        for line in result.stdout.splitlines():
-            p,a,b,t,l,n=line.split("\t")
-            yield (dec(p),int(a),int(b),dec(t),int(l),dec(n))
+    from indexer.providers import java_declarations
+    # Preserve the frozen source-first population, including compiler recovery sites.
+    _, records = java_declarations(Path(shutil.which("java")), sources)
+    for record in records:
+        yield record[:6]
 
 
 def run(args, name, lang):
@@ -137,7 +128,7 @@ def run(args, name, lang):
             records=[]
             byte_sources = {path: source.encode() for path, source in sources.items()}
             for p,a,b,t in report["sites"]:
-                if t and t[5]:
+                if t and t[5] and (len(t) < 7 or t[6] == "call"):
                     dest,start,end=t[5]
                     records.append((p,a,b,dest,byte_sources[dest].count(b"\n",0,start)+1,None))
                     anchors[p,a,b]=(start,end)

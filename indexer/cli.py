@@ -57,6 +57,7 @@ def _cmd_index(args: argparse.Namespace) -> int:
         mine_cochange=not args.no_cochange,
         refresh_cochange=args.refresh_cochange,
         typescript_compiler=args.typescript_compiler,
+        java_executable=args.java_executable,
     )
     if args.json:
         print(json.dumps(stats.as_dict(), indent=2, sort_keys=True))
@@ -411,6 +412,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_idx.add_argument("--refresh-cochange", action="store_true")
     p_idx.add_argument("--json", action="store_true")
     p_idx.add_argument("--typescript-compiler", type=Path, help="Trusted absolute path to typescript.js")
+    p_idx.add_argument("--java-executable", type=Path, help="Trusted JDK java executable for declaration evidence")
     p_idx.set_defaults(handler=_cmd_index)
 
     p_stats = sub.add_parser("stats", help="Print graph counts and resolution statistics")
