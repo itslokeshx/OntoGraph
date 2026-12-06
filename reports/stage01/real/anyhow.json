@@ -7,6 +7,7 @@
    "in_scope_source": 37,
    "parser_error_nodes": 0,
    "preserved": 54,
+   "replayed_nodes": 66853,
    "source_exact": 37,
    "source_preserved": 37,
    "syntax_nodes": 66853
@@ -84,59 +85,83 @@
    "candidate": 28,
    "dynamic": 4,
    "external": 126,
-   "internal": 239,
-   "unresolved": 655
+   "internal": 231,
+   "unresolved": 663
   },
-  "snapshot": "ca8484e6e15fd7241a6a615d2c10701c1adfdeb22bb6378306e7ed1dfab1a302",
+  "snapshot": "f90c9f4c4e8b54e07d9708020093686ced0ff77ce311005f35fe2b4cbd3e508e",
   "valid": true,
   "version": 1
  },
- "audit_seconds": 0.1701643689998491,
+ "audit_seconds": 0.4173726280005212,
  "commit": "c89c9b82b155f701a20eb4a9d3609ad09df5a62f",
  "compiler": null,
- "db_bytes": 1601536,
+ "db_bytes": 1622016,
  "environment": {
+  "analysis_digest": "aedd4ffadd504002eb86579364fccf314201a38e2c64be0458ada6db0910eff1",
   "command": [
    "/home/loki/College/Final year project/OntoGraph/scripts/evaluate_stage01.py",
-   "/tmp/ontograph-stage01-vuEsMk/real",
+   "/tmp/ontograph-stage01-final/release/real",
+   "--output",
+   "/tmp/ontograph-stage01-final/release/real-reports",
    "--typescript-compiler",
    "/usr/lib/node_modules/eas-cli/node_modules/typescript/lib/typescript.js",
    "--name",
    "anyhow"
   ],
   "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
-  "indexer": "5743994b7fed6ae3cde2c7e2bcb43162d68ad77c",
+  "cpu_count": 8,
+  "indexer": "2b39f157bb4307bbf9619b0c4794ff04baa359bf",
   "parsers": {
    "tree-sitter": "0.27.0",
    "tree-sitter-language-pack": "1.29.0"
   },
   "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
   "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
-  "schema": "5",
+  "schema": "7",
   "seed": 1,
+  "sqlite": "3.45.1",
   "workers": 1
  },
  "excluded": 0,
- "full_seconds": 0.4364811290001853,
+ "full_seconds": 0.557401678000133,
+ "git_inventory": {
+  "committed_entries": 54,
+  "committed_source_by_language": {
+   "rust": 37
+  },
+  "exclusions": {},
+  "missing_or_unaccounted": [],
+  "unexpected_manifest_entries": []
+ },
  "index": {
   "ambiguous_calls": 68,
+  "analysis_limitations": 0,
   "calls_precision_by_tier": {
    "imported": 32,
    "same_file": 80,
-   "typed_member": 24
+   "typed_member": 17
   },
   "calls_raw": 736,
   "calls_resolved_by_tier": {
    "imported": 32,
    "member_guess": 21,
    "same_file": 80,
-   "typed_member": 24
+   "typed_member": 17
   },
+  "canonical_call_outcomes": {
+   "ambiguous": 68,
+   "candidate": 28,
+   "dynamic": 4,
+   "external": 126,
+   "internal": 231,
+   "unresolved": 663
+  },
+  "canonical_call_sites": 1120,
   "cochange_edges": 0,
-  "distinct_calls_edges": 157,
+  "distinct_calls_edges": 150,
   "edges_by_type": {
-   "CALLED_BY": 157,
-   "CALLS": 157,
+   "CALLED_BY": 150,
+   "CALLS": 150,
    "DEFINED_BY": 262,
    "DEFINES": 262,
    "IMPORTED_BY": 55,
@@ -164,29 +189,38 @@
   "inventory_entries": 54,
   "noop": false,
   "read_errors": 0,
-  "resolved_call_sites": 267,
-  "snapshot": "ca8484e6e15fd7241a6a615d2c10701c1adfdeb22bb6378306e7ed1dfab1a302",
+  "resolved_call_sites": 259,
+  "snapshot": "f90c9f4c4e8b54e07d9708020093686ced0ff77ce311005f35fe2b4cbd3e508e",
   "sources_preserved": 37,
   "speculative_call_sites": 28,
   "speculative_calls_edges": 21,
   "syntax_errors": 0,
   "timings": {
-   "parse_and_store": 0.3443487650001771,
-   "resolve": 0.01818401599985009,
-   "scan": 0.014757295999970665,
-   "total": 0.40314126299972486
+   "parse_and_store": 0.39427456700013863,
+   "resolve": 0.023529086000053212,
+   "scan": 0.019373834000361967,
+   "total": 0.5487533670002449,
+   "verify_worktree": 0.014564195000275504
   },
-  "trusted_call_sites": 239,
-  "trusted_calls_edges": 136,
-  "unresolved_calls": 275,
+  "trusted_call_sites": 231,
+  "trusted_calls_edges": 129,
+  "unresolved_calls": 283,
   "warnings": []
  },
  "language": "rust",
  "name": "anyhow",
- "peak_rss_kib": 47788,
+ "peak_rss_kib": 48428,
  "storage_bytes": {
   "source": 223905,
   "syntax": 735730
+ },
+ "target_outcomes": {
+  "ambiguous": 68,
+  "candidate": 28,
+  "dynamic": 4,
+  "external": 126,
+  "internal": 231,
+  "unresolved": 663
  },
  "target_sources": 37,
  "unique_target_after_filters": 37,

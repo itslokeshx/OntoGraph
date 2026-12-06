@@ -7,6 +7,7 @@
    "in_scope_source": 82,
    "parser_error_nodes": 1731,
    "preserved": 148,
+   "replayed_nodes": 628224,
    "source_exact": 82,
    "source_preserved": 82,
    "syntax_nodes": 628224
@@ -131,64 +132,92 @@
    ]
   },
   "outcomes": {
-   "ambiguous": 4246,
+   "ambiguous": 4527,
    "candidate": 899,
    "dynamic": 243,
    "external": 1409,
-   "internal": 3207,
-   "unresolved": 10936
+   "internal": 2824,
+   "unresolved": 11038
   },
-  "snapshot": "928f78b69d88fc9d690591cedb5ecf293edf5341145d6e603c9364dad508c662",
+  "snapshot": "a8367ec84cda3323a36450156b43123aa4fb7e5750c1d41414ab46cb6a15d582",
   "valid": true,
   "version": 1
  },
- "audit_seconds": 2.6491860569999517,
+ "audit_seconds": 4.914562720000504,
  "commit": "7914b746bb826c605291868bee77d9c53b115b4e",
  "compiler": null,
- "db_bytes": 18837504,
+ "db_bytes": 24612864,
  "environment": {
+  "analysis_digest": "aedd4ffadd504002eb86579364fccf314201a38e2c64be0458ada6db0910eff1",
   "command": [
    "/home/loki/College/Final year project/OntoGraph/scripts/evaluate_stage01.py",
-   "/tmp/ontograph-stage01-vuEsMk/real",
+   "/tmp/ontograph-stage01-final/release/real",
+   "--output",
+   "/tmp/ontograph-stage01-final/release/real-reports",
    "--typescript-compiler",
    "/usr/lib/node_modules/eas-cli/node_modules/typescript/lib/typescript.js",
    "--name",
    "fmt"
   ],
   "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
-  "indexer": "5743994b7fed6ae3cde2c7e2bcb43162d68ad77c",
+  "cpu_count": 8,
+  "indexer": "026bb15e0a0067a4062c025ed5c8329b54314731",
   "parsers": {
    "tree-sitter": "0.27.0",
    "tree-sitter-language-pack": "1.29.0"
   },
   "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
   "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
-  "schema": "5",
+  "schema": "7",
   "seed": 1,
+  "sqlite": "3.45.1",
   "workers": 1
  },
  "excluded": 0,
- "full_seconds": 6.021861530000024,
+ "full_seconds": 6.016314640999553,
+ "git_inventory": {
+  "committed_entries": 148,
+  "committed_source_by_language": {
+   "c": 1,
+   "cpp": 74,
+   "css": 1,
+   "javascript": 1,
+   "python": 5
+  },
+  "exclusions": {},
+  "missing_or_unaccounted": [],
+  "unexpected_manifest_entries": []
+ },
  "index": {
-  "ambiguous_calls": 4246,
+  "ambiguous_calls": 4527,
+  "analysis_limitations": 39,
   "calls_precision_by_tier": {
    "imported": 230,
-   "same_file": 1698,
-   "typed_member": 395
+   "same_file": 1513,
+   "typed_member": 316
   },
   "calls_raw": 19078,
   "calls_resolved_by_tier": {
    "imported": 230,
    "member_guess": 494,
-   "same_file": 1698,
-   "typed_member": 395,
+   "same_file": 1513,
+   "typed_member": 316,
    "unique_global": 143
   },
+  "canonical_call_outcomes": {
+   "ambiguous": 4527,
+   "candidate": 899,
+   "dynamic": 243,
+   "external": 1409,
+   "internal": 2824,
+   "unresolved": 11038
+  },
+  "canonical_call_sites": 20940,
   "cochange_edges": 0,
-  "distinct_calls_edges": 2960,
+  "distinct_calls_edges": 2696,
   "edges_by_type": {
-   "CALLED_BY": 2960,
-   "CALLS": 2960,
+   "CALLED_BY": 2696,
+   "CALLS": 2696,
    "DEFINED_BY": 4942,
    "DEFINES": 4942,
    "IMPORTED_BY": 172,
@@ -221,21 +250,22 @@
   "inventory_entries": 148,
   "noop": false,
   "read_errors": 0,
-  "resolved_call_sites": 4106,
-  "snapshot": "928f78b69d88fc9d690591cedb5ecf293edf5341145d6e603c9364dad508c662",
+  "resolved_call_sites": 3723,
+  "snapshot": "a8367ec84cda3323a36450156b43123aa4fb7e5750c1d41414ab46cb6a15d582",
   "sources_preserved": 82,
   "speculative_call_sites": 899,
   "speculative_calls_edges": 637,
   "syntax_errors": 1731,
   "timings": {
-   "parse_and_store": 5.356132010000238,
-   "resolve": 0.46992584700001316,
-   "scan": 0.04537376200005383,
-   "total": 5.94313957400027
+   "parse_and_store": 4.663012092000827,
+   "resolve": 1.0226161030004732,
+   "scan": 0.03728200399928028,
+   "total": 5.898437986999852,
+   "verify_worktree": 0.03132939700026327
   },
-  "trusted_call_sites": 3207,
-  "trusted_calls_edges": 2323,
-  "unresolved_calls": 9317,
+  "trusted_call_sites": 2824,
+  "trusted_calls_edges": 2059,
+  "unresolved_calls": 9419,
   "warnings": [
    "include/fmt/args.h: syntax error",
    "include/fmt/chrono.h: syntax error",
@@ -280,10 +310,18 @@
  },
  "language": "cpp",
  "name": "fmt",
- "peak_rss_kib": 114532,
+ "peak_rss_kib": 121208,
  "storage_bytes": {
   "source": 3256359,
   "syntax": 7781646
+ },
+ "target_outcomes": {
+  "ambiguous": 4420,
+  "candidate": 870,
+  "dynamic": 237,
+  "external": 1332,
+  "internal": 2707,
+  "unresolved": 10740
  },
  "target_sources": 74,
  "unique_target_after_filters": 74,

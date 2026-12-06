@@ -8,6 +8,7 @@
    "in_scope_source": 271,
    "parser_error_nodes": 0,
    "preserved": 319,
+   "replayed_nodes": 446850,
    "source_exact": 271,
    "source_preserved": 271,
    "syntax_nodes": 446850
@@ -224,64 +225,90 @@
   },
   "outcomes": {
    "ambiguous": 5217,
-   "candidate": 639,
+   "candidate": 578,
    "dynamic": 35,
    "external": 6962,
-   "internal": 5864,
-   "unresolved": 6522
+   "internal": 5857,
+   "unresolved": 6590
   },
-  "snapshot": "32701cae6d8755dee7675de6b6c9ed854ab77a025455da9559068a94a8c99ab6",
+  "snapshot": "8b9d155ff7091919c502b46a83d49da443f9ea692137f04b6aad14a1117e37e7",
   "valid": true,
   "version": 1
  },
- "audit_seconds": 1.532106585999827,
+ "audit_seconds": 2.860524957999587,
  "commit": "33f760fa9e8de65ea0baebd017bb16074025f9b5",
  "compiler": null,
- "db_bytes": 17829888,
+ "db_bytes": 19410944,
  "environment": {
+  "analysis_digest": "aedd4ffadd504002eb86579364fccf314201a38e2c64be0458ada6db0910eff1",
   "command": [
    "/home/loki/College/Final year project/OntoGraph/scripts/evaluate_stage01.py",
-   "/tmp/ontograph-stage01-vuEsMk/real",
+   "/tmp/ontograph-stage01-final/release/real",
+   "--output",
+   "/tmp/ontograph-stage01-final/release/real-reports",
    "--typescript-compiler",
    "/usr/lib/node_modules/eas-cli/node_modules/typescript/lib/typescript.js",
    "--name",
    "gson"
   ],
   "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
-  "indexer": "5743994b7fed6ae3cde2c7e2bcb43162d68ad77c",
+  "cpu_count": 8,
+  "indexer": "026bb15e0a0067a4062c025ed5c8329b54314731",
   "parsers": {
    "tree-sitter": "0.27.0",
    "tree-sitter-language-pack": "1.29.0"
   },
   "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
   "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
-  "schema": "5",
+  "schema": "7",
   "seed": 1,
+  "sqlite": "3.45.1",
   "workers": 1
  },
  "excluded": 1,
- "full_seconds": 4.19924390999995,
+ "full_seconds": 4.525591226999495,
+ "git_inventory": {
+  "committed_entries": 320,
+  "committed_source_by_language": {
+   "java": 271
+  },
+  "exclusions": {
+   "binary_probe": 1
+  },
+  "missing_or_unaccounted": [],
+  "unexpected_manifest_entries": []
+ },
  "index": {
   "ambiguous_calls": 5217,
+  "analysis_limitations": 0,
   "calls_precision_by_tier": {
-   "imported": 375,
-   "same_file": 1192,
-   "same_package": 432,
-   "typed_member": 2324
+   "imported": 374,
+   "same_file": 1191,
+   "same_package": 428,
+   "typed_member": 2323
   },
   "calls_raw": 24242,
   "calls_resolved_by_tier": {
-   "imported": 375,
-   "member_guess": 505,
-   "same_file": 1192,
-   "same_package": 432,
-   "typed_member": 2324
+   "imported": 374,
+   "member_guess": 476,
+   "same_file": 1191,
+   "same_package": 428,
+   "typed_member": 2323
   },
+  "canonical_call_outcomes": {
+   "ambiguous": 5217,
+   "candidate": 578,
+   "dynamic": 35,
+   "external": 6962,
+   "internal": 5857,
+   "unresolved": 6590
+  },
+  "canonical_call_sites": 25239,
   "cochange_edges": 0,
-  "distinct_calls_edges": 4828,
+  "distinct_calls_edges": 4792,
   "edges_by_type": {
-   "CALLED_BY": 4828,
-   "CALLS": 4828,
+   "CALLED_BY": 4792,
+   "CALLS": 4792,
    "DEFINED_BY": 3642,
    "DEFINES": 3642,
    "IMPORTED_BY": 1085,
@@ -309,29 +336,38 @@
   "inventory_entries": 320,
   "noop": false,
   "read_errors": 0,
-  "resolved_call_sites": 6503,
-  "snapshot": "32701cae6d8755dee7675de6b6c9ed854ab77a025455da9559068a94a8c99ab6",
+  "resolved_call_sites": 6435,
+  "snapshot": "8b9d155ff7091919c502b46a83d49da443f9ea692137f04b6aad14a1117e37e7",
   "sources_preserved": 271,
-  "speculative_call_sites": 639,
-  "speculative_calls_edges": 505,
+  "speculative_call_sites": 578,
+  "speculative_calls_edges": 476,
   "syntax_errors": 0,
   "timings": {
-   "parse_and_store": 3.0398672149999584,
-   "resolve": 0.8914522560003206,
-   "scan": 0.09223837299987281,
-   "total": 4.131432899000174
+   "parse_and_store": 3.0840900709999914,
+   "resolve": 1.0719622070000696,
+   "scan": 0.08850029800032644,
+   "total": 4.431115465000403,
+   "verify_worktree": 0.07781963900015398
   },
-  "trusted_call_sites": 5864,
-  "trusted_calls_edges": 4323,
-  "unresolved_calls": 5560,
+  "trusted_call_sites": 5857,
+  "trusted_calls_edges": 4316,
+  "unresolved_calls": 5628,
   "warnings": []
  },
  "language": "java",
  "name": "gson",
- "peak_rss_kib": 64188,
+ "peak_rss_kib": 64600,
  "storage_bytes": {
   "source": 2414504,
   "syntax": 5163310
+ },
+ "target_outcomes": {
+  "ambiguous": 5217,
+  "candidate": 578,
+  "dynamic": 35,
+  "external": 6962,
+  "internal": 5857,
+  "unresolved": 6590
  },
  "target_sources": 271,
  "unique_target_after_filters": 271,

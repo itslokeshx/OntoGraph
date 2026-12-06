@@ -56,7 +56,7 @@
  "differences": [],
  "audit": {
   "version": 1,
-  "snapshot": "8827c50552a3224c84de0ab8d25caa394dbe588d21ede9ba55f37f3ca5909c55",
+  "snapshot": "e90d717f0504a3555aa257a37d88016ccc0be899dbba4dacca4c1ae3703477a1",
   "counts": {
    "preserved": 112,
    "entries": 112,
@@ -103,7 +103,7 @@
   "valid": true
  },
  "environment": {
-  "indexer": "f665033fd6aab78606b0dde5cee417d8e8f315ce",
+  "indexer": "2b39f157bb4307bbf9619b0c4794ff04baa359bf",
   "parsers": {
    "tree-sitter": "0.27.0",
    "tree-sitter-language-pack": "1.29.0"
@@ -111,12 +111,17 @@
   "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
   "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
   "workers": 1,
-  "schema": "5",
+  "schema": "7",
+  "analysis_digest": "aedd4ffadd504002eb86579364fccf314201a38e2c64be0458ada6db0910eff1",
+  "sqlite": "3.45.1",
+  "cpu_count": 8,
   "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
   "seed": 1,
   "command": [
    "/home/loki/College/Final year project/OntoGraph/scripts/controlled_stage01.py",
-   "/tmp/ontograph-stage01-vuEsMk/controlled"
+   "/tmp/ontograph-stage01-final/release/controlled-fixtures",
+   "--output",
+   "/tmp/ontograph-stage01-final/release/controlled"
   ]
  }
 }

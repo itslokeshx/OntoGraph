@@ -8,6 +8,7 @@
    "in_scope_source": 91,
    "parser_error_nodes": 0,
    "preserved": 177,
+   "replayed_nodes": 239669,
    "source_exact": 91,
    "source_preserved": 91,
    "syntax_nodes": 239669
@@ -137,64 +138,90 @@
    ]
   },
   "outcomes": {
-   "ambiguous": 681,
+   "ambiguous": 671,
    "candidate": 141,
    "dynamic": 72,
    "external": 729,
-   "internal": 855,
-   "unresolved": 4682
+   "internal": 766,
+   "unresolved": 4781
   },
-  "snapshot": "a0a37551adb9573c41776635a6df8fc6cb0be312008d620bc1704462e298cc37",
+  "snapshot": "19d01800fd2fa6dceea01ee9f877ddab672a24f66db96fd66302d657bd78b372",
   "valid": true,
   "version": 1
  },
- "audit_seconds": 1.0613785130003635,
+ "audit_seconds": 1.7347003289996792,
  "commit": "08b803cf32ceb2ae6a772c62d5da42757a897d44",
  "compiler": null,
- "db_bytes": 7675904,
+ "db_bytes": 7880704,
  "environment": {
+  "analysis_digest": "aedd4ffadd504002eb86579364fccf314201a38e2c64be0458ada6db0910eff1",
   "command": [
    "/home/loki/College/Final year project/OntoGraph/scripts/evaluate_stage01.py",
-   "/tmp/ontograph-stage01-vuEsMk/real",
+   "/tmp/ontograph-stage01-final/release/real",
+   "--output",
+   "/tmp/ontograph-stage01-final/release/real-reports",
    "--typescript-compiler",
    "/usr/lib/node_modules/eas-cli/node_modules/typescript/lib/typescript.js",
    "--name",
    "click"
   ],
   "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
-  "indexer": "5743994b7fed6ae3cde2c7e2bcb43162d68ad77c",
+  "cpu_count": 8,
+  "indexer": "2b39f157bb4307bbf9619b0c4794ff04baa359bf",
   "parsers": {
    "tree-sitter": "0.27.0",
    "tree-sitter-language-pack": "1.29.0"
   },
   "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
   "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
-  "schema": "5",
+  "schema": "7",
   "seed": 1,
+  "sqlite": "3.45.1",
   "workers": 1
  },
  "excluded": 2,
- "full_seconds": 2.157748639000147,
+ "full_seconds": 2.1393501500006096,
+ "git_inventory": {
+  "committed_entries": 179,
+  "committed_source_by_language": {
+   "python": 91
+  },
+  "exclusions": {
+   "binary_probe": 2
+  },
+  "missing_or_unaccounted": [],
+  "unexpected_manifest_entries": []
+ },
  "index": {
-  "ambiguous_calls": 681,
+  "ambiguous_calls": 671,
+  "analysis_limitations": 0,
   "calls_precision_by_tier": {
    "imported": 123,
    "same_file": 345,
-   "typed_member": 180
+   "typed_member": 115
   },
   "calls_raw": 5310,
   "calls_resolved_by_tier": {
    "imported": 123,
    "member_guess": 125,
    "same_file": 345,
-   "typed_member": 180,
+   "typed_member": 115,
    "unique_global": 2
   },
+  "canonical_call_outcomes": {
+   "ambiguous": 671,
+   "candidate": 141,
+   "dynamic": 72,
+   "external": 729,
+   "internal": 766,
+   "unresolved": 4781
+  },
+  "canonical_call_sites": 7160,
   "cochange_edges": 0,
-  "distinct_calls_edges": 775,
+  "distinct_calls_edges": 710,
   "edges_by_type": {
-   "CALLED_BY": 775,
-   "CALLS": 775,
+   "CALLED_BY": 710,
+   "CALLS": 710,
    "DEFINED_BY": 1915,
    "DEFINES": 1915,
    "IMPORTED_BY": 165,
@@ -222,29 +249,38 @@
   "inventory_entries": 179,
   "noop": false,
   "read_errors": 0,
-  "resolved_call_sites": 996,
-  "snapshot": "a0a37551adb9573c41776635a6df8fc6cb0be312008d620bc1704462e298cc37",
+  "resolved_call_sites": 907,
+  "snapshot": "19d01800fd2fa6dceea01ee9f877ddab672a24f66db96fd66302d657bd78b372",
   "sources_preserved": 91,
   "speculative_call_sites": 141,
   "speculative_calls_edges": 127,
   "syntax_errors": 0,
   "timings": {
-   "parse_and_store": 1.8066550090002238,
-   "resolve": 0.15894626099998277,
-   "scan": 0.05175235300021086,
-   "total": 2.0982418089997736
+   "parse_and_store": 1.6832239190007385,
+   "resolve": 0.2087766009999541,
+   "scan": 0.04221466800026974,
+   "total": 2.1057587159994,
+   "verify_worktree": 0.04233686099996703
   },
-  "trusted_call_sites": 855,
-  "trusted_calls_edges": 648,
-  "unresolved_calls": 2904,
+  "trusted_call_sites": 766,
+  "trusted_calls_edges": 583,
+  "unresolved_calls": 3003,
   "warnings": []
  },
  "language": "python",
  "name": "click",
- "peak_rss_kib": 54784,
+ "peak_rss_kib": 56560,
  "storage_bytes": {
   "source": 1563153,
   "syntax": 2756193
+ },
+ "target_outcomes": {
+  "ambiguous": 671,
+  "candidate": 141,
+  "dynamic": 72,
+  "external": 729,
+  "internal": 766,
+  "unresolved": 4781
  },
  "target_sources": 91,
  "unique_target_after_filters": 87,

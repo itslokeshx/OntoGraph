@@ -1,0 +1,218 @@
+{
+  "case_evidence": {
+    "tests.test_archive": [
+      {
+        "status": "passed",
+        "test": "test_snapshot_roundtrip_errors_gaps_and_same_mtime",
+        "time_seconds": 0.105
+      },
+      {
+        "status": "passed",
+        "test": "test_failed_publication_preserves_old_graph",
+        "time_seconds": 0.021
+      }
+    ],
+    "tests.test_git_cochange": [
+      {
+        "status": "passed",
+        "test": "test_cochange_weights_filters_and_leak_safety",
+        "time_seconds": 0.072
+      },
+      {
+        "status": "passed",
+        "test": "test_base_commit_itself_is_excluded",
+        "time_seconds": 0.028
+      },
+      {
+        "status": "passed",
+        "test": "test_top_partners_limit",
+        "time_seconds": 0.153
+      },
+      {
+        "status": "passed",
+        "test": "test_fail_soft_on_non_git_invalid_ref_and_missing_git",
+        "time_seconds": 0.017
+      },
+      {
+        "status": "passed",
+        "test": "test_replaced_git_anchor_cannot_change_history",
+        "time_seconds": 0.043
+      }
+    ],
+    "tests.test_incremental_equals_full": [
+      {
+        "status": "passed",
+        "test": "test_python_mutation_sequence_and_scoped_resolution",
+        "time_seconds": 0.437
+      },
+      {
+        "status": "passed",
+        "test": "test_all_core_fixtures_incremental_equals_full[javascript-utils.js-added.js-import { cleanRenamed } from './utils';\\nexport function runAdded(x) { return cleanRenamed(x); }\\n-export function cleanRenamed(x) { return x.trim(); }\\n]",
+        "time_seconds": 0.135
+      },
+      {
+        "status": "passed",
+        "test": "test_all_core_fixtures_incremental_equals_full[typescript-utils/index.ts-added.ts-import { formatText } from './utils';\\nexport function runAdded(x: string) { return formatText(x); }\\n-export function formatText(v: string): string { return v + '!'; }\\n]",
+        "time_seconds": 0.128
+      },
+      {
+        "status": "passed",
+        "test": "test_all_core_fixtures_incremental_equals_full[tsx-format.tsx-Badge.tsx-import { formatLabel } from './format';\\nexport const Badge = () => <span>{formatLabel('x')}</span>;\\n-export function formatLabel(raw: string): string { return raw.toUpperCase(); }\\n]",
+        "time_seconds": 0.146
+      },
+      {
+        "status": "passed",
+        "test": "test_all_core_fixtures_incremental_equals_full[java-src/demo/Utils.java-src/demo/Extra.java-new_content3-package demo;\\npublic class Utils { public static String clean(String v) { return v; } }\\n]",
+        "time_seconds": 0.165
+      },
+      {
+        "status": "passed",
+        "test": "test_all_core_fixtures_incremental_equals_full[go-util/util.go-util/more.go-package util\\nfunc ExtraGo(s string) string { return Clean(s) }\\n-package util\\nfunc Clean(s string) string { return s + s }\\n]",
+        "time_seconds": 0.159
+      },
+      {
+        "status": "passed",
+        "test": "test_all_core_fixtures_incremental_equals_full[cpp-include/util.hpp-src/more.cpp-#include \"util.hpp\"\\nint more_fn(int x) { return clean_value(x); }\\n-inline int clean_value(int x) { return x * 3; }\\n]",
+        "time_seconds": 0.146
+      },
+      {
+        "status": "passed",
+        "test": "test_all_core_fixtures_incremental_equals_full[rust-src/util.rs-src/more.rs-use crate::util::clean_text;\\npub fn more_fn(s: &str) -> usize { clean_text(s) }\\n-pub fn clean_text(s: &str) -> usize { s.len() + 1 }\\n]",
+        "time_seconds": 0.128
+      },
+      {
+        "status": "passed",
+        "test": "test_larger_synthetic_incremental_equals_full",
+        "time_seconds": 0.713
+      },
+      {
+        "status": "passed",
+        "test": "test_precision_fixtures_incremental_equals_full",
+        "time_seconds": 0.279
+      },
+      {
+        "status": "passed",
+        "test": "test_lexical_shadowing_incremental_equals_full",
+        "time_seconds": 0.096
+      }
+    ],
+    "tests.test_publication": [
+      {
+        "status": "passed",
+        "test": "test_real_process_death_and_concurrent_writers",
+        "time_seconds": 0.15
+      },
+      {
+        "status": "passed",
+        "test": "test_seeded_mutations_equal_full_archive_at_each_step",
+        "time_seconds": 0.979
+      },
+      {
+        "status": "passed",
+        "test": "test_seeded_arbitrary_bytes_and_bom_roundtrip",
+        "time_seconds": 0.064
+      },
+      {
+        "status": "passed",
+        "test": "test_read_errors_and_changed_files_at_publication",
+        "time_seconds": 0.022
+      },
+      {
+        "status": "passed",
+        "test": "test_git_inventory_boundary_and_path_bytes",
+        "time_seconds": 0.032
+      },
+      {
+        "status": "passed",
+        "test": "test_failed_schema_upgrade_and_backup",
+        "time_seconds": 0.024
+      }
+    ],
+    "tests.test_site_evidence": [
+      {
+        "status": "passed",
+        "test": "test_repeat_calls_builtin_and_callback_have_exact_sites",
+        "time_seconds": 0.017
+      },
+      {
+        "status": "passed",
+        "test": "test_imported_receiver_type_cannot_escape_declaring_module",
+        "time_seconds": 0.018
+      },
+      {
+        "status": "passed",
+        "test": "test_grouped_go_parameters_are_distinct_symbols",
+        "time_seconds": 0.014
+      },
+      {
+        "status": "passed",
+        "test": "test_object_method_does_not_shadow_lexical_function",
+        "time_seconds": 0.016
+      },
+      {
+        "status": "passed",
+        "test": "test_ambiguous_cpp_overloads_preserve_candidate_locations",
+        "time_seconds": 0.014
+      },
+      {
+        "status": "passed",
+        "test": "test_java_call_cannot_select_an_incompatible_method_arity",
+        "time_seconds": 0.019
+      },
+      {
+        "status": "passed",
+        "test": "test_single_arrow_parameter_and_jsx_component_have_own_facts",
+        "time_seconds": 0.015
+      },
+      {
+        "status": "passed",
+        "test": "test_go_interface_method_is_an_owned_callable_declaration",
+        "time_seconds": 0.015
+      }
+    ]
+  },
+  "command": "python -m pytest -q --junitxml=stage01-junit.xml",
+  "environment": {
+    "analysis_digest": "aedd4ffadd504002eb86579364fccf314201a38e2c64be0458ada6db0910eff1",
+    "command": [
+      "-"
+    ],
+    "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+    "cpu_count": 8,
+    "indexer": "026bb15e0a0067a4062c025ed5c8329b54314731",
+    "parsers": {
+      "tree-sitter": "0.27.0",
+      "tree-sitter-language-pack": "1.29.0"
+    },
+    "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+    "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+    "schema": "7",
+    "seed": 1,
+    "sqlite": "3.45.1",
+    "workers": 1
+  },
+  "seeds": {
+    "arbitrary_bytes": 9,
+    "controlled": "deterministic generator",
+    "mutation": 148,
+    "review": 1
+  },
+  "suite": {
+    "errors": "0",
+    "failures": "0",
+    "hostname": "loki-TravelMate-P214-53",
+    "name": "pytest",
+    "skipped": "0",
+    "tests": "112",
+    "time": "27.272",
+    "timestamp": "2026-12-06T12:39:49.370637+05:30"
+  },
+  "versions": {
+    "gcc": "13.3.0",
+    "go": "go version go1.22.2 linux/amd64",
+    "javac": "javac 21.0.11",
+    "node": "v22.23.1",
+    "rustc": "rustc 1.93.0 (254b59607 2026-01-19)",
+    "typescript": "5.9.3"
+  }
+}

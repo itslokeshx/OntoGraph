@@ -1,0 +1,269 @@
+{
+  "report_version": 1,
+  "repositories": {
+    "controlled/cpp": {
+      "calls_called_by_asymmetry": 0,
+      "dangling_edges": 0,
+      "failures": [],
+      "foreign_key_violations": 0,
+      "snapshot": "249438b01b85079c3d17fd68a3b993a240d496105c25ac39b727994cd87f8c11",
+      "sqlite": [
+        "ok"
+      ],
+      "valid": true
+    },
+    "controlled/go": {
+      "calls_called_by_asymmetry": 0,
+      "dangling_edges": 0,
+      "failures": [],
+      "foreign_key_violations": 0,
+      "snapshot": "984e21fef12be69e00f85e87456d75998fc4e4d081dccb6cbd9c09d89812fdb0",
+      "sqlite": [
+        "ok"
+      ],
+      "valid": true
+    },
+    "controlled/java": {
+      "calls_called_by_asymmetry": 0,
+      "dangling_edges": 0,
+      "failures": [],
+      "foreign_key_violations": 0,
+      "snapshot": "6d19e693ad9a8e50a998515d5b7fb14c64f634849a53df8f069ab9fef6bd7751",
+      "sqlite": [
+        "ok"
+      ],
+      "valid": true
+    },
+    "controlled/javascript": {
+      "calls_called_by_asymmetry": 0,
+      "dangling_edges": 0,
+      "failures": [],
+      "foreign_key_violations": 0,
+      "snapshot": "9f4e680d4f46abbf906578b7f88f2697a116e61e13cf1a4a55460894af6e7322",
+      "sqlite": [
+        "ok"
+      ],
+      "valid": true
+    },
+    "controlled/python": {
+      "calls_called_by_asymmetry": 0,
+      "dangling_edges": 0,
+      "failures": [],
+      "foreign_key_violations": 0,
+      "snapshot": "08e596a548661e493b5c508d67b854d3c8e3b958ce557acf44e13cf558b5e95e",
+      "sqlite": [
+        "ok"
+      ],
+      "valid": true
+    },
+    "controlled/rust": {
+      "calls_called_by_asymmetry": 0,
+      "dangling_edges": 0,
+      "failures": [],
+      "foreign_key_violations": 0,
+      "snapshot": "47e6bb460086aff4e62ca51e33f85cfb9c6c4fb8ea0fb7d093e632c61eb6def7",
+      "sqlite": [
+        "ok"
+      ],
+      "valid": true
+    },
+    "controlled/tsx": {
+      "calls_called_by_asymmetry": 0,
+      "dangling_edges": 0,
+      "failures": [],
+      "foreign_key_violations": 0,
+      "snapshot": "2027fc2c647f181a586141ec1f37b1d14ee66b1ba38abc13e84e31fa5aaefc7f",
+      "sqlite": [
+        "ok"
+      ],
+      "valid": true
+    },
+    "controlled/typescript": {
+      "calls_called_by_asymmetry": 0,
+      "dangling_edges": 0,
+      "failures": [],
+      "foreign_key_violations": 0,
+      "snapshot": "e90d717f0504a3555aa257a37d88016ccc0be899dbba4dacca4c1ae3703477a1",
+      "sqlite": [
+        "ok"
+      ],
+      "valid": true
+    },
+    "real/anyhow": {
+      "calls_called_by_asymmetry": 0,
+      "dangling_edges": 0,
+      "failures": [],
+      "foreign_key_violations": 0,
+      "snapshot": "f90c9f4c4e8b54e07d9708020093686ced0ff77ce311005f35fe2b4cbd3e508e",
+      "sqlite": [
+        "ok"
+      ],
+      "valid": true
+    },
+    "real/catch2": {
+      "calls_called_by_asymmetry": 0,
+      "dangling_edges": 0,
+      "failures": [],
+      "foreign_key_violations": 0,
+      "snapshot": "76e70c701e48f4401fec536d6152d842b7d7e2feae0a29d0334c21c11ee29f21",
+      "sqlite": [
+        "ok"
+      ],
+      "valid": true
+    },
+    "real/clap": {
+      "calls_called_by_asymmetry": 0,
+      "dangling_edges": 0,
+      "failures": [],
+      "foreign_key_violations": 0,
+      "snapshot": "0add6d46af663fdc70f45f083b82105213a708f2cafc5f7e8f2b3e86e4a15ef8",
+      "sqlite": [
+        "ok"
+      ],
+      "valid": true
+    },
+    "real/click": {
+      "calls_called_by_asymmetry": 0,
+      "dangling_edges": 0,
+      "failures": [],
+      "foreign_key_violations": 0,
+      "snapshot": "19d01800fd2fa6dceea01ee9f877ddab672a24f66db96fd66302d657bd78b372",
+      "sqlite": [
+        "ok"
+      ],
+      "valid": true
+    },
+    "real/cmdk": {
+      "calls_called_by_asymmetry": 0,
+      "dangling_edges": 0,
+      "failures": [],
+      "foreign_key_violations": 0,
+      "snapshot": "18daaecf61f63aa1bab83fbdc815310a61b10625b700fa8de71b98c2dbc7f51b",
+      "sqlite": [
+        "ok"
+      ],
+      "valid": true
+    },
+    "real/cobra": {
+      "calls_called_by_asymmetry": 0,
+      "dangling_edges": 0,
+      "failures": [],
+      "foreign_key_violations": 0,
+      "snapshot": "6c245ab0881fc4336c57f12ba908ebc98cece9d99316805ef57c665cc2121cb4",
+      "sqlite": [
+        "ok"
+      ],
+      "valid": true
+    },
+    "real/echo": {
+      "calls_called_by_asymmetry": 0,
+      "dangling_edges": 0,
+      "failures": [],
+      "foreign_key_violations": 0,
+      "snapshot": "6de7b571545318496c4b35455f2cdee644c665759cdc1c2b1b60695f4a6037e7",
+      "sqlite": [
+        "ok"
+      ],
+      "valid": true
+    },
+    "real/express": {
+      "calls_called_by_asymmetry": 0,
+      "dangling_edges": 0,
+      "failures": [],
+      "foreign_key_violations": 0,
+      "snapshot": "40286600b14619709cb387e2065f4be3b77929da7296da094c3d725d68acec72",
+      "sqlite": [
+        "ok"
+      ],
+      "valid": true
+    },
+    "real/fmt": {
+      "calls_called_by_asymmetry": 0,
+      "dangling_edges": 0,
+      "failures": [],
+      "foreign_key_violations": 0,
+      "snapshot": "a8367ec84cda3323a36450156b43123aa4fb7e5750c1d41414ab46cb6a15d582",
+      "sqlite": [
+        "ok"
+      ],
+      "valid": true
+    },
+    "real/gin": {
+      "calls_called_by_asymmetry": 0,
+      "dangling_edges": 0,
+      "failures": [],
+      "foreign_key_violations": 0,
+      "snapshot": "660f0dfff57e20c73fd1d98eb6e62d2b4bb986606b080ad5ac7836f96f5c16c2",
+      "sqlite": [
+        "ok"
+      ],
+      "valid": true
+    },
+    "real/gson": {
+      "calls_called_by_asymmetry": 0,
+      "dangling_edges": 0,
+      "failures": [],
+      "foreign_key_violations": 0,
+      "snapshot": "8b9d155ff7091919c502b46a83d49da443f9ea692137f04b6aad14a1117e37e7",
+      "sqlite": [
+        "ok"
+      ],
+      "valid": true
+    },
+    "real/mocha": {
+      "calls_called_by_asymmetry": 0,
+      "dangling_edges": 0,
+      "failures": [],
+      "foreign_key_violations": 0,
+      "snapshot": "2ea28286245210508658c5f2a7844e448936947569b4c9e4530df0e4e37e3c4b",
+      "sqlite": [
+        "ok"
+      ],
+      "valid": true
+    },
+    "real/primitives": {
+      "calls_called_by_asymmetry": 0,
+      "dangling_edges": 0,
+      "failures": [],
+      "foreign_key_violations": 0,
+      "snapshot": "b3a6fdb23d406e45945761c02b1870c50f10fdcd322d1f5119326f4300908770",
+      "sqlite": [
+        "ok"
+      ],
+      "valid": true
+    },
+    "real/pytest": {
+      "calls_called_by_asymmetry": 0,
+      "dangling_edges": 0,
+      "failures": [],
+      "foreign_key_violations": 0,
+      "snapshot": "6abf23692fd4570ce9070caea477a8550056607eb382d686e0f8c1da286746e5",
+      "sqlite": [
+        "ok"
+      ],
+      "valid": true
+    },
+    "real/zod": {
+      "calls_called_by_asymmetry": 0,
+      "dangling_edges": 0,
+      "failures": [],
+      "foreign_key_violations": 0,
+      "snapshot": "a572761c5d15c1c426850eb5ea78eeb3195f3fe3a5a7d82cfe9dc7163d3b75fd",
+      "sqlite": [
+        "ok"
+      ],
+      "valid": true
+    },
+    "real/zustand": {
+      "calls_called_by_asymmetry": 0,
+      "dangling_edges": 0,
+      "failures": [],
+      "foreign_key_violations": 0,
+      "snapshot": "a6f114e405de7ff5c96b61625f05b87ca163478ee2ac9ec4de3e2aad0216b690",
+      "sqlite": [
+        "ok"
+      ],
+      "valid": true
+    }
+  }
+}

@@ -1,7 +1,7 @@
 {
   "repository": "pytest",
   "commit": "02ecfece773b697ba448ba6be0b762428e066f4b",
-  "snapshot": "936e8ee642a3636c53bc23314073a9d48c3a1ff2057ee1a74c0a8a2c3e963c1a",
+  "snapshot": "6abf23692fd4570ce9070caea477a8550056607eb382d686e0f8c1da286746e5",
   "language": "python",
   "population": "source-first positive internal declaration sites",
   "oracle": "CPython ast unshadowed module functions",
@@ -14,7 +14,7 @@
   "conditional_precision": 1.0,
   "conditional_recall": 0.9901671583087512,
   "environment": {
-    "indexer": "d00cc55e4e5074b060c35d8201ff1bc7580473ef",
+    "indexer": "026bb15e0a0067a4062c025ed5c8329b54314731",
     "parsers": {
       "tree-sitter": "0.27.0",
       "tree-sitter-language-pack": "1.29.0"
@@ -22,19 +22,24 @@
     "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
     "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
     "workers": 1,
-    "schema": "5",
+    "schema": "7",
+    "analysis_digest": "aedd4ffadd504002eb86579364fccf314201a38e2c64be0458ada6db0910eff1",
+    "sqlite": "3.45.1",
+    "cpu_count": 8,
     "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
     "seed": 1,
     "command": [
       "/home/loki/College/Final year project/OntoGraph/scripts/oracle_stage01.py",
-      "/tmp/ontograph-stage01-vuEsMk",
-      "--go-oracle",
-      "/tmp/ontograph-stage01-vuEsMk/toolchains/go-oracle",
-      "--rust-oracle",
-      "/tmp/ontograph-stage01-vuEsMk/toolchains/rust-target/debug/ontograph-source-oracle",
+      "/tmp/ontograph-stage01-final/release",
+      "--output",
+      "/tmp/ontograph-stage01-final/release/oracles",
       "--typescript-compiler",
-      "/usr/lib/node_modules/eas-cli/node_modules/typescript/lib/typescript.js"
+      "/usr/lib/node_modules/eas-cli/node_modules/typescript/lib/typescript.js",
+      "--go-oracle",
+      "/tmp/ontograph-stage01-final/toolchains/go-oracle",
+      "--rust-oracle",
+      "/tmp/ontograph-stage01-final/toolchains/rust-target/debug/ontograph-source-oracle"
     ]
   },
-  "rows_sha256": "ad95b13885d0ece5bab56eb7930a0f05543524d26e9abab84c8d345a17a42421"
+  "rows_sha256": "f8e89dc0cde9424954d9c938b691ecdbcfc7887f35b7166562a09e06bd53de2c"
 }

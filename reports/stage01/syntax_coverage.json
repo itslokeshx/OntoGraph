@@ -1,0 +1,355 @@
+{
+  "real_repository_totals": {
+    "error_nodes": 4584,
+    "gaps": 1693723,
+    "independently_replayed_nodes": 6895783,
+    "stored_nodes": 6895783,
+    "unparsed_sources": 0
+  },
+  "report_version": 1,
+  "repositories": {
+    "controlled/cpp": {
+      "call_outcomes": {
+        "internal": 192
+      },
+      "error_nodes": 0,
+      "gaps": 2682,
+      "independently_replayed_nodes": null,
+      "snapshot": "249438b01b85079c3d17fd68a3b993a240d496105c25ac39b727994cd87f8c11",
+      "stored_nodes": 6916,
+      "unparsed_sources": 0
+    },
+    "controlled/go": {
+      "call_outcomes": {
+        "internal": 192
+      },
+      "error_nodes": 0,
+      "gaps": 2378,
+      "independently_replayed_nodes": null,
+      "snapshot": "984e21fef12be69e00f85e87456d75998fc4e4d081dccb6cbd9c09d89812fdb0",
+      "stored_nodes": 6676,
+      "unparsed_sources": 0
+    },
+    "controlled/java": {
+      "call_outcomes": {
+        "internal": 192
+      },
+      "error_nodes": 0,
+      "gaps": 3354,
+      "independently_replayed_nodes": null,
+      "snapshot": "6d19e693ad9a8e50a998515d5b7fb14c64f634849a53df8f069ab9fef6bd7751",
+      "stored_nodes": 9172,
+      "unparsed_sources": 0
+    },
+    "controlled/javascript": {
+      "call_outcomes": {
+        "internal": 192
+      },
+      "error_nodes": 0,
+      "gaps": 3002,
+      "independently_replayed_nodes": null,
+      "snapshot": "9f4e680d4f46abbf906578b7f88f2697a116e61e13cf1a4a55460894af6e7322",
+      "stored_nodes": 7556,
+      "unparsed_sources": 0
+    },
+    "controlled/python": {
+      "call_outcomes": {
+        "internal": 192
+      },
+      "error_nodes": 0,
+      "gaps": 2282,
+      "independently_replayed_nodes": null,
+      "snapshot": "08e596a548661e493b5c508d67b854d3c8e3b958ce557acf44e13cf558b5e95e",
+      "stored_nodes": 6148,
+      "unparsed_sources": 0
+    },
+    "controlled/rust": {
+      "call_outcomes": {
+        "internal": 192
+      },
+      "error_nodes": 0,
+      "gaps": 3024,
+      "independently_replayed_nodes": null,
+      "snapshot": "47e6bb460086aff4e62ca51e33f85cfb9c6c4fb8ea0fb7d093e632c61eb6def7",
+      "stored_nodes": 9171,
+      "unparsed_sources": 0
+    },
+    "controlled/tsx": {
+      "call_outcomes": {
+        "internal": 192
+      },
+      "error_nodes": 0,
+      "gaps": 3226,
+      "independently_replayed_nodes": null,
+      "snapshot": "2027fc2c647f181a586141ec1f37b1d14ee66b1ba38abc13e84e31fa5aaefc7f",
+      "stored_nodes": 8676,
+      "unparsed_sources": 0
+    },
+    "controlled/typescript": {
+      "call_outcomes": {
+        "internal": 192
+      },
+      "error_nodes": 0,
+      "gaps": 3226,
+      "independently_replayed_nodes": null,
+      "snapshot": "e90d717f0504a3555aa257a37d88016ccc0be899dbba4dacca4c1ae3703477a1",
+      "stored_nodes": 8676,
+      "unparsed_sources": 0
+    },
+    "real/anyhow": {
+      "call_outcomes": {
+        "ambiguous": 68,
+        "candidate": 28,
+        "dynamic": 4,
+        "external": 126,
+        "internal": 231,
+        "unresolved": 663
+      },
+      "error_nodes": 0,
+      "gaps": 14559,
+      "independently_replayed_nodes": 66853,
+      "snapshot": "f90c9f4c4e8b54e07d9708020093686ced0ff77ce311005f35fe2b4cbd3e508e",
+      "stored_nodes": 66853,
+      "unparsed_sources": 0
+    },
+    "real/catch2": {
+      "call_outcomes": {
+        "ambiguous": 2544,
+        "candidate": 20,
+        "dynamic": 206,
+        "external": 1219,
+        "internal": 1878,
+        "unresolved": 13693
+      },
+      "error_nodes": 2585,
+      "gaps": 188137,
+      "independently_replayed_nodes": 577264,
+      "snapshot": "76e70c701e48f4401fec536d6152d842b7d7e2feae0a29d0334c21c11ee29f21",
+      "stored_nodes": 577264,
+      "unparsed_sources": 0
+    },
+    "real/clap": {
+      "call_outcomes": {
+        "ambiguous": 1660,
+        "candidate": 1980,
+        "dynamic": 86,
+        "external": 934,
+        "internal": 1511,
+        "unresolved": 23619
+      },
+      "error_nodes": 188,
+      "gaps": 140784,
+      "independently_replayed_nodes": 678830,
+      "snapshot": "0add6d46af663fdc70f45f083b82105213a708f2cafc5f7e8f2b3e86e4a15ef8",
+      "stored_nodes": 678830,
+      "unparsed_sources": 0
+    },
+    "real/click": {
+      "call_outcomes": {
+        "ambiguous": 671,
+        "candidate": 141,
+        "dynamic": 72,
+        "external": 729,
+        "internal": 766,
+        "unresolved": 4781
+      },
+      "error_nodes": 0,
+      "gaps": 58450,
+      "independently_replayed_nodes": 239669,
+      "snapshot": "19d01800fd2fa6dceea01ee9f877ddab672a24f66db96fd66302d657bd78b372",
+      "stored_nodes": 239669,
+      "unparsed_sources": 0
+    },
+    "real/cmdk": {
+      "call_outcomes": {
+        "candidate": 1,
+        "dynamic": 44,
+        "external": 57,
+        "internal": 32,
+        "unresolved": 788
+      },
+      "error_nodes": 0,
+      "gaps": 7951,
+      "independently_replayed_nodes": 33146,
+      "snapshot": "18daaecf61f63aa1bab83fbdc815310a61b10625b700fa8de71b98c2dbc7f51b",
+      "stored_nodes": 33146,
+      "unparsed_sources": 0
+    },
+    "real/cobra": {
+      "call_outcomes": {
+        "ambiguous": 2,
+        "candidate": 298,
+        "dynamic": 42,
+        "external": 1461,
+        "internal": 2000,
+        "unresolved": 627
+      },
+      "error_nodes": 0,
+      "gaps": 34661,
+      "independently_replayed_nodes": 135467,
+      "snapshot": "6c245ab0881fc4336c57f12ba908ebc98cece9d99316805ef57c665cc2121cb4",
+      "stored_nodes": 135467,
+      "unparsed_sources": 0
+    },
+    "real/echo": {
+      "call_outcomes": {
+        "ambiguous": 1936,
+        "candidate": 864,
+        "dynamic": 377,
+        "external": 5975,
+        "internal": 2911,
+        "unresolved": 2123
+      },
+      "error_nodes": 0,
+      "gaps": 106635,
+      "independently_replayed_nodes": 445562,
+      "snapshot": "6de7b571545318496c4b35455f2cdee644c665759cdc1c2b1b60695f4a6037e7",
+      "stored_nodes": 445562,
+      "unparsed_sources": 0
+    },
+    "real/express": {
+      "call_outcomes": {
+        "ambiguous": 19,
+        "candidate": 94,
+        "dynamic": 103,
+        "external": 83,
+        "internal": 75,
+        "unresolved": 11698
+      },
+      "error_nodes": 24,
+      "gaps": 40065,
+      "independently_replayed_nodes": 198889,
+      "snapshot": "40286600b14619709cb387e2065f4be3b77929da7296da094c3d725d68acec72",
+      "stored_nodes": 198889,
+      "unparsed_sources": 0
+    },
+    "real/fmt": {
+      "call_outcomes": {
+        "ambiguous": 4527,
+        "candidate": 899,
+        "dynamic": 243,
+        "external": 1409,
+        "internal": 2824,
+        "unresolved": 11038
+      },
+      "error_nodes": 1731,
+      "gaps": 175009,
+      "independently_replayed_nodes": 628224,
+      "snapshot": "a8367ec84cda3323a36450156b43123aa4fb7e5750c1d41414ab46cb6a15d582",
+      "stored_nodes": 628224,
+      "unparsed_sources": 0
+    },
+    "real/gin": {
+      "call_outcomes": {
+        "ambiguous": 1118,
+        "candidate": 581,
+        "dynamic": 67,
+        "external": 4012,
+        "internal": 2255,
+        "unresolved": 1420
+      },
+      "error_nodes": 0,
+      "gaps": 55382,
+      "independently_replayed_nodes": 245608,
+      "snapshot": "660f0dfff57e20c73fd1d98eb6e62d2b4bb986606b080ad5ac7836f96f5c16c2",
+      "stored_nodes": 245608,
+      "unparsed_sources": 0
+    },
+    "real/gson": {
+      "call_outcomes": {
+        "ambiguous": 5217,
+        "candidate": 578,
+        "dynamic": 35,
+        "external": 6962,
+        "internal": 5857,
+        "unresolved": 6590
+      },
+      "error_nodes": 0,
+      "gaps": 113342,
+      "independently_replayed_nodes": 446850,
+      "snapshot": "8b9d155ff7091919c502b46a83d49da443f9ea692137f04b6aad14a1117e37e7",
+      "stored_nodes": 446850,
+      "unparsed_sources": 0
+    },
+    "real/mocha": {
+      "call_outcomes": {
+        "ambiguous": 192,
+        "candidate": 145,
+        "dynamic": 352,
+        "external": 182,
+        "internal": 759,
+        "unresolved": 13837
+      },
+      "error_nodes": 3,
+      "gaps": 89365,
+      "independently_replayed_nodes": 351819,
+      "snapshot": "2ea28286245210508658c5f2a7844e448936947569b4c9e4530df0e4e37e3c4b",
+      "stored_nodes": 351819,
+      "unparsed_sources": 0
+    },
+    "real/primitives": {
+      "call_outcomes": {
+        "ambiguous": 2,
+        "candidate": 270,
+        "dynamic": 515,
+        "external": 935,
+        "internal": 345,
+        "unresolved": 20545
+      },
+      "error_nodes": 19,
+      "gaps": 167923,
+      "independently_replayed_nodes": 761223,
+      "snapshot": "b3a6fdb23d406e45945761c02b1870c50f10fdcd322d1f5119326f4300908770",
+      "stored_nodes": 761223,
+      "unparsed_sources": 0
+    },
+    "real/pytest": {
+      "call_outcomes": {
+        "ambiguous": 1969,
+        "candidate": 3530,
+        "dynamic": 277,
+        "external": 2612,
+        "internal": 8686,
+        "unresolved": 11348
+      },
+      "error_nodes": 0,
+      "gaps": 199816,
+      "independently_replayed_nodes": 761080,
+      "snapshot": "6abf23692fd4570ce9070caea477a8550056607eb382d686e0f8c1da286746e5",
+      "stored_nodes": 761080,
+      "unparsed_sources": 0
+    },
+    "real/zod": {
+      "call_outcomes": {
+        "ambiguous": 1174,
+        "candidate": 271,
+        "dynamic": 411,
+        "external": 875,
+        "internal": 2681,
+        "unresolved": 50455
+      },
+      "error_nodes": 25,
+      "gaps": 271442,
+      "independently_replayed_nodes": 1215554,
+      "snapshot": "a572761c5d15c1c426850eb5ea78eeb3195f3fe3a5a7d82cfe9dc7163d3b75fd",
+      "stored_nodes": 1215554,
+      "unparsed_sources": 0
+    },
+    "real/zustand": {
+      "call_outcomes": {
+        "ambiguous": 22,
+        "candidate": 1,
+        "dynamic": 215,
+        "external": 240,
+        "internal": 76,
+        "unresolved": 4410
+      },
+      "error_nodes": 9,
+      "gaps": 30202,
+      "independently_replayed_nodes": 109745,
+      "snapshot": "a6f114e405de7ff5c96b61625f05b87ca163478ee2ac9ec4de3e2aad0216b690",
+      "stored_nodes": 109745,
+      "unparsed_sources": 0
+    }
+  }
+}
