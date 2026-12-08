@@ -46,6 +46,15 @@ The development smoke contains the first 20 issues in manifest order. The runner
 
 Metrics use exact canonical paths and score existing changed source at the pre-fix checkout. Added files and test paths are excluded from eligible gold. MRR is measured through rank 300. Reported token counts use the pinned MiniLM tokenizer. The manifests, exclusion ledger, baseline, and full-stack and cache measurements are in [Phase 2 evidence](../reports/stage02/).
 
+## Validation coverage table
+
+The frozen validation summary stores post-cap graph coverage and equal-budget flat coverage side by side under the selected configuration, in `coverage["10"]`. Read both columns at the same issue count and unique-file budget.
+
+```bash
+python -m scripts.phase2_validation_table "$P2/reports/validation/summary.json" \
+  > "$P2/reports/validation/coverage.md"
+```
+
 ## React and Express demo
 
 ```bash
