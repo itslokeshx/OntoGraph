@@ -14,6 +14,7 @@ import numpy as np
 MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 REVISION = "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
 CONFIG = "bm25-fields-v1/token-ids-v1/" + REVISION
+HISTORY_BYTES = 128 * 1024 * 1024
 
 
 def terms(text):
@@ -80,6 +81,7 @@ DDL = (
     "CREATE TABLE IF NOT EXISTS docs(path TEXT PRIMARY KEY,digest TEXT,embedding BLOB,checksum TEXT)",
     "CREATE VIRTUAL TABLE IF NOT EXISTS postings USING fts5(path UNINDEXED, filename, symbols, body)",
     "CREATE TABLE IF NOT EXISTS links(src TEXT,dst TEXT,kind TEXT,weight REAL,PRIMARY KEY(src,dst,kind))",
+    "CREATE TABLE IF NOT EXISTS embedding_history(id INTEGER PRIMARY KEY, input_sha TEXT UNIQUE, embedding BLOB NOT NULL, checksum TEXT NOT NULL)",
     "CREATE TABLE IF NOT EXISTS centrality(path TEXT PRIMARY KEY,score REAL)",
 )
 
@@ -129,6 +131,14 @@ def sidecar(path):
     return Path(str(path) + ".features.db")
 
 
+def checked_embedding(row):
+    if row:
+        blob, checksum = row
+        if blob and len(blob) % 1536 == 0 and sha256(blob).hexdigest() == checksum:
+            return blob, checksum
+    return None
+
+
 def synchronize(path, encoder):
     path = Path(path).resolve()
     target = sidecar(path)
@@ -150,19 +160,20 @@ def synchronize(path, encoder):
             ]
         )
         if old.get("identity") != identity:
-            for table in ("docs", "postings", "links", "centrality", "metadata"):
+            for table in (
+                "docs",
+                "postings",
+                "links",
+                "centrality",
+                "metadata",
+                "embedding_history",
+            ):
                 cache.execute("DELETE FROM " + table)
         saved = {}
         for p, digest, blob, checksum in cache.execute(
             "SELECT path,digest,embedding,checksum FROM docs"
         ):
-            saved[p] = (
-                digest
-                if len(blob)
-                and len(blob) % 1536 == 0
-                and sha256(blob).hexdigest() == checksum
-                else None
-            )
+            saved[p] = digest if checked_embedding((blob, checksum)) else None
         paths = {}
         updated = 0
         for file_id, p, digest in graph.execute(
@@ -197,19 +208,34 @@ def synchronize(path, encoder):
             lexical = [" ".join(terms(x)) for x in (p, symbols, body)]
             cache.execute("DELETE FROM postings WHERE path=?", (p,))
             cache.execute("INSERT INTO postings VALUES(?,?,?,?)", (p, *lexical))
-            vectors = np.asarray(
-                list(encoder.encode_chunks(p, symbols + "\n" + body)), dtype="<f4"
+            text = symbols + "\n" + body
+            input_hash = sha256(p.encode("utf-8", "surrogatepass") + b"\0")
+            input_hash.update(text.encode("utf-8"))
+            input_sha = input_hash.hexdigest()
+            embedding = checked_embedding(
+                cache.execute(
+                    "SELECT embedding,checksum FROM embedding_history WHERE input_sha=?",
+                    (input_sha,),
+                ).fetchone()
             )
-            if (
-                vectors.ndim != 2
-                or vectors.shape[1] != 384
-                or not np.isfinite(vectors).all()
-            ):
-                raise ValueError("Invalid encoder output")
-            blob = vectors.tobytes()
+            if embedding is None:
+                vectors = np.asarray(list(encoder.encode_chunks(p, text)), dtype="<f4")
+                if (
+                    vectors.ndim != 2
+                    or not vectors.shape[0]
+                    or vectors.shape[1] != 384
+                    or not np.isfinite(vectors).all()
+                ):
+                    raise ValueError("Invalid encoder output")
+                blob = vectors.tobytes()
+                embedding = blob, sha256(blob).hexdigest()
+                cache.execute(
+                    "INSERT OR REPLACE INTO embedding_history(input_sha,embedding,checksum) VALUES(?,?,?)",
+                    (input_sha, *embedding),
+                )
             cache.execute(
                 "INSERT OR REPLACE INTO docs VALUES(?,?,?,?)",
-                (p, digest, blob, sha256(blob).hexdigest()),
+                (p, digest, *embedding),
             )
             updated += 1
         for p in saved.keys() - paths.keys():
@@ -236,5 +262,17 @@ def synchronize(path, encoder):
                 ("snapshot", meta["snapshot"]),
             ],
         )
+        if updated:
+            cache.execute(
+                """
+                DELETE FROM embedding_history WHERE id IN (
+                    SELECT id FROM (
+                        SELECT id, sum(length(embedding)) OVER (ORDER BY id DESC) AS bytes
+                        FROM embedding_history
+                    ) WHERE bytes > ?
+                )
+                """,
+                (HISTORY_BYTES,),
+            )
         cache.commit()
         return updated

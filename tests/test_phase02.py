@@ -92,3 +92,33 @@ def test_transaction_rollback_and_readonly_ontology(tmp_path):
         "send",
         "order",
     }
+
+
+def test_reuses_exact_embedding_after_file_version_returns(tmp_path):
+    class CountingEncoder(FixtureEncoder):
+        def __init__(self):
+            self.calls = 0
+
+        def encode_chunks(self, path, text):
+            self.calls += 1
+            yield from super().encode_chunks(path, text)
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    source = repo / "module.py"
+    db = tmp_path / "index.sqlite"
+    encoder = CountingEncoder()
+
+    def update(body):
+        source.write_text(body)
+        index_repo(repo, db, mine_cochange=False)
+        synchronize(db, encoder)
+        with sqlite3.connect(sidecar(db)) as cache:
+            return cache.execute("SELECT embedding FROM docs").fetchone()[0]
+
+    first = update("def old_name(): return 1\n")
+    second = update("def new_name(): return 2\n")
+    assert first != second
+    assert encoder.calls == 2
+    assert update("def old_name(): return 1\n") == first
+    assert encoder.calls == 2
