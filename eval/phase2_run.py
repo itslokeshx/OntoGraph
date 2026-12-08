@@ -1,11 +1,14 @@
 """Resumable baseline comparisons. Keep all generated artifacts outside checkouts."""
 
 import argparse
+from contextlib import ExitStack
 from dataclasses import replace
+from itertools import groupby
 import json
 import os
 from pathlib import Path
 import re
+import shutil
 import resource
 import sqlite3
 import subprocess
@@ -13,8 +16,9 @@ import tempfile
 import time
 
 from engine.ego import build_ego
-from engine.features import MiniLM, ontology, synchronize, sidecar
+from engine.features import MiniLM, synchronize, sidecar
 from engine.ranker import RepoContext, rank
+from eval.phase2_audit import audit_graph
 from eval.metrics import compute_instance_metrics
 from eval.phase2_manifest import canonical, digest
 from indexer.indexer import index_repo
@@ -61,7 +65,7 @@ def test_path(path):
     )
 
 
-def run_one(work, manifests, entry, encoder, configurations):
+def run_one(work, manifests, entry, encoder, configurations, scratch, retained):
     iid = entry["id"]
     inputs = verified(manifests / "inputs" / (iid + ".json"), entry["input_sha"])
     name, commit = inputs["repo"], inputs["base"]
@@ -69,7 +73,7 @@ def run_one(work, manifests, entry, encoder, configurations):
         r"[0-9a-f]{40}", commit
     ):
         raise ValueError("Invalid upstream identity")
-    project = work / "repos" / name.replace("/", "__")
+    project = scratch / "repos" / name.replace("/", "__")
     project.parent.mkdir(exist_ok=True)
     if not project.exists():
         git(
@@ -77,15 +81,21 @@ def run_one(work, manifests, entry, encoder, configurations):
             "clone",
             "--quiet",
             "--no-checkout",
+            "--filter=blob:none",
+            "--no-tags",
             "https://github.com/" + name,
             project.name,
         )
+    try:
+        git(project, "cat-file", "-e", commit + "^{commit}")
+    except subprocess.CalledProcessError:
+        git(project, "fetch", "--quiet", "--no-tags", "origin", commit)
     git(project, "checkout", "--quiet", "--detach", commit)
     if git(project, "rev-parse", "HEAD") != commit or git(
         project, "status", "--porcelain", "--ignored"
     ):
         raise ValueError("Checkout differs from the benchmark pre-fix commit")
-    db = work / (project.name + ".sqlite")
+    db = scratch / (project.name + ".sqlite")
     started = time.perf_counter()
     stats = index_repo(project, db, base_commit=commit)
     index_time = time.perf_counter() - started
@@ -106,7 +116,10 @@ def run_one(work, manifests, entry, encoder, configurations):
         graphs = {}
         for seed_k in (5, 10, 15) if entry["split"] == "development" else (10,):
             graph, coverage = build_ego(db, result, seed_k=seed_k)
-            if seed_k == 10:
+            if seed_k == 10 and (
+                retained is None or retained == "/".join((variant, fusion, pooling))
+            ):
+                audit_graph(graph)
                 graph_dir = work / "graphs" / iid
                 graph_dir.mkdir(parents=True, exist_ok=True)
                 write(
@@ -187,12 +200,24 @@ def main():
     )
     p.add_argument("--limit", type=int)
     p.add_argument("--freeze", type=Path)
+    p.add_argument(
+        "--scratch",
+        type=Path,
+        help="Keep only the current repository checkout and indexes here",
+    )
+    p.add_argument(
+        "--reserve-gib",
+        type=float,
+        default=1,
+        help="Minimum free space before starting another case",
+    )
     a = p.parse_args()
     a.work.mkdir(parents=True, exist_ok=True)
     source = (a.manifests / "manifest.jsonl").read_text()
     summary = json.loads((a.manifests / "manifest-summary.json").read_text())
     if digest(source) != summary["sha256"]:
         raise ValueError("Manifest checksum mismatch")
+    retained = None
     cfg = VARIANTS
     if a.split != "development":
         if not a.freeze:
@@ -205,9 +230,94 @@ def main():
         ):
             raise ValueError("Development configuration mismatch")
         cfg = freeze["configurations"]
+        retained = freeze["winner"]
     encoder = MiniLM()
-    entries = [r for r in map(json.loads, source.splitlines()) if r["split"] == a.split]
-    if a.split in {"train", "validation"}:
+    entries = select_entries(source, a.split, a.limit)
+    root = Path(__file__).resolve().parents[1]
+    revision = git(root, "rev-parse", "HEAD")
+    implementation = digest(
+        canonical(
+            [
+                [str(path.relative_to(root)), digest(path.read_text())]
+                for folder in ("engine", "eval", "indexer", "config")
+                for path in sorted((root / folder).rglob("*"))
+                if path.suffix in {".py", ".json", ".toml", ".cjs", ".java"}
+            ]
+        )
+    )
+    plan = dict(
+        split=a.split,
+        manifest_sha=summary["sha256"],
+        revision=revision,
+        implementation=implementation,
+        configurations=cfg,
+        ids=[row["id"] for row in entries],
+        freeze_sha=digest(a.freeze.read_text()) if a.freeze else None,
+    )
+    write(a.work / "plan.meta", plan)
+    for _, batch in groupby(
+        sorted(entries, key=lambda row: row["repo"]), lambda row: row["repo"]
+    ):
+        with ExitStack() as stack:
+            scratch = a.work
+            if a.scratch:
+                a.scratch.mkdir(parents=True, exist_ok=True)
+                scratch = Path(
+                    stack.enter_context(tempfile.TemporaryDirectory(dir=a.scratch))
+                )
+            for row in batch:
+                output = a.work / (row["id"] + ".json")
+                run_key = digest(
+                    canonical(
+                        [
+                            summary["sha256"],
+                            row["id"],
+                            cfg,
+                            encoder.config,
+                            implementation,
+                            plan["freeze_sha"],
+                        ]
+                    )
+                )
+                if (
+                    output.exists()
+                    and json.loads(output.read_text()).get("run_key") == run_key
+                ):
+                    continue
+                try:
+                    if (
+                        min(shutil.disk_usage(p).free for p in (scratch, a.work))
+                        < a.reserve_gib * 2**30
+                    ):
+                        raise SystemExit(
+                            "Insufficient free space for another case; resume with additional scratch capacity"
+                        )
+                    result = run_one(
+                        a.work, a.manifests, row, encoder, cfg, scratch, retained
+                    )
+                    result.update(
+                        status="complete",
+                        run_key=run_key,
+                        implementation=implementation,
+                        freeze_sha=plan["freeze_sha"],
+                    )
+                except (
+                    OSError,
+                    ValueError,
+                    RuntimeError,
+                    subprocess.SubprocessError,
+                    sqlite3.Error,
+                ) as exc:
+                    result = dict(
+                        id=row["id"], split=a.split, status="failed", error=str(exc)
+                    )
+                write(output, result)
+                print(row["id"], result["status"], result.get("error", ""), flush=True)
+
+
+def select_entries(source, split, limit=None):
+    entries = [r for r in map(json.loads, source.splitlines()) if r["split"] == split]
+    if split in {"train", "validation"}:
         by_repo = {}
         for row in sorted(entries, key=lambda r: digest(r["id"])):
             by_repo.setdefault(row["repo"], []).append(row)
@@ -216,36 +326,8 @@ def main():
             ordered.extend(
                 by_repo[repo][i] for repo in sorted(by_repo) if i < len(by_repo[repo])
             )
-        entries = ordered[: 1000 if a.split == "train" else 100]
-    entries = entries[: a.limit]
-    for row in entries:
-        output = a.work / (row["id"] + ".json")
-        run_key = digest(
-            canonical(
-                [
-                    summary["sha256"],
-                    row["id"],
-                    cfg,
-                    encoder.config,
-                    git(Path(__file__).resolve().parents[1], "rev-parse", "HEAD"),
-                ]
-            )
-        )
-        if output.exists() and json.loads(output.read_text()).get("run_key") == run_key:
-            continue
-        try:
-            result = run_one(a.work, a.manifests, row, encoder, cfg)
-            result.update(status="complete", run_key=run_key)
-        except (
-            OSError,
-            ValueError,
-            RuntimeError,
-            subprocess.SubprocessError,
-            sqlite3.Error,
-        ) as exc:
-            result = dict(id=row["id"], split=a.split, status="failed", error=str(exc))
-        write(output, result)
-        print(row["id"], result["status"], result.get("error", ""), flush=True)
+        entries = ordered[: 1000 if split == "train" else 100]
+    return entries[:limit]
 
 
 def encoder_config():
