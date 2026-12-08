@@ -1,0 +1,94 @@
+import hashlib
+import json
+import shutil
+import sqlite3
+
+import pytest
+
+np = pytest.importorskip("numpy")
+from engine.ego import build_ego
+from engine.features import sidecar, synchronize, terms
+from engine.ranker import RepoContext, rank
+from eval.phase2_audit import audit_graph
+from indexer.indexer import index_repo
+
+
+class FixtureEncoder:
+    config = "fixture-only"
+
+    def query(self, text):
+        vector = np.zeros(384, dtype="<f4")
+        for token in terms(text):
+            vector[hashlib.sha256(token.encode()).digest()[0]] += 1
+        return vector / max(1, np.linalg.norm(vector))
+
+    def encode_chunks(self, path, text):
+        yield self.query(path + " " + text)
+
+
+def test_rank_and_graph_incremental(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "client.py").write_text(
+        "from api import submit_order\ndef checkout(): return submit_order()\n"
+    )
+    (repo / "api.py").write_text("def submit_order(): return 'saved'\n")
+    db = tmp_path / "ontology.sqlite"
+    index_repo(repo, db, mine_cochange=False)
+    encoder = FixtureEncoder()
+    ctx = RepoContext.prepare(db, encoder)
+    assert synchronize(db, encoder) == 0
+    query = "checkout submit_order"
+    result = rank(ctx, query)
+    assert len(result["files"]) == 2
+    graph, cover = build_ego(db, result, seed_k=1, cap=3)
+    audit_graph(graph)
+    assert len(cover["seeds"]) == 1 and len(graph["nodes"]) <= 3
+    assert rank(ctx, "")["status"] == "low_evidence"
+    (repo / "api.py").rename(repo / "service.py")
+    (repo / "client.py").write_text(
+        (repo / "client.py").read_text().replace("from api", "from service")
+    )
+    index_repo(repo, db, mine_cochange=False)
+    with pytest.raises(ValueError, match="stale"):
+        rank(ctx, query)
+    assert synchronize(db, encoder) == 2
+    incremental = rank(ctx, query)
+    incremental_graph = build_ego(db, incremental)
+    fresh = tmp_path / "fresh.sqlite"
+    index_repo(repo, fresh, mine_cochange=False)
+    rebuilt = rank(RepoContext.prepare(fresh, encoder), query)
+    assert incremental == rebuilt
+    assert incremental_graph == build_ego(fresh, rebuilt)
+    with sqlite3.connect(sidecar(db)) as sql:
+        sql.execute("UPDATE docs SET embedding=x'01' WHERE path='client.py'")
+    assert synchronize(db, encoder) == 1
+    assert rank(ctx, query) == rebuilt
+
+
+def test_transaction_rollback_and_readonly_ontology(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "module.ts").write_text("export const getHTTPStatus = () => 200;")
+    db = tmp_path / "index.db"
+    index_repo(repo, db, mine_cochange=False)
+    original = db.read_bytes()
+
+    class Broken(FixtureEncoder):
+        def encode_chunks(self, path, text):
+            raise RuntimeError("forced interruption")
+
+    with pytest.raises(RuntimeError, match="forced"):
+        synchronize(db, Broken())
+    ctx = RepoContext.prepare(db, FixtureEncoder())
+    assert rank(ctx, "getHTTPStatus")["files"][0]["path"] == "module.ts"
+    assert db.read_bytes() == original
+    assert set(terms("getHTTPStatus x send_order")) >= {
+        "gethttpstatus",
+        "http",
+        "status",
+        "x",
+        "send_order",
+        "send",
+        "order",
+    }
