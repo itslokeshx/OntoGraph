@@ -35,7 +35,9 @@ Expansion recovered gold outside the seeds. Equal-budget file ranking recovered 
 
 - Development ranking p50/p95 was 73.75/94.91 ms with diagnostic output. Compact top-ten results measured 627.5/679.2 bytes and 379.0/390.2 MiniLM tokens at p50/p95. Development process peak RSS was 804,208 KiB. Cache size was 4,698,112/5,386,240 bytes at p50/p95.
 - The 13-file full-stack fixture matched a clean rebuild. Cold feature synchronization took 2.278 s, an unchanged sync 7.91 ms, and a one-file update 192.23 ms. Warm retrieval measured 48.83/93.02 ms at p50/p95 across 12 samples. [Fixture measurements](incremental-performance.json)
-- The real Chatbot UI evaluation covered 289 source files, three natural-language probes and eight static HTTP bridge receipts. The measured cold run was 111.09 s, and the unchanged sync was 37.14 ms. The demo used a pinned checkout and documented expected routes. Additional independent full-stack workflows remain open. [Full-stack evidence](fullstack-demo.json)
+- The real Chatbot UI evaluation covered 289 source files, three natural-language probes and eight static HTTP bridge receipts. The measured cold run was 111.09 s, and the unchanged sync was 37.14 ms. The demo used a pinned checkout and documented expected routes. The React and Express demo below adds a second application. [Full-stack evidence](fullstack-demo.json)
+
+- A second app, Cypress Real World App, covered 170 preserved source files. The audited ego graphs contained all seven expected path occurrences across a failed payment, failed login, and missing transaction detail. The final-payment component ranked seventh, its request machine ranked 36th, and its Express route ranked 38th. The graph recorded zero explicit HTTP bridges in that checkout, where the client uses a custom HTTP client identifier and server URLs assembled with template interpolation. The path hits show cross-stack localization and leave route linkage unverified. [React and Express evidence](realworld-app-demo.json)
 
 ## Populations and remaining work
 

@@ -45,3 +45,14 @@ done
 The development smoke contains the first 20 issues in manifest order. The runner selects 100 validation and 1,000 training issues by deterministic round-robin across repositories. It attempts every retained holdout and Lite issue. Repeating the command reuses matching completed receipts. With `--scratch`, the runner retains one repository's working tree and indexes at a time per process. Case receipts and selected candidate graphs are saved under the result directory. A run can take hours or longer depending on the corpus and CPU.
 
 Metrics use exact canonical paths and score existing changed source at the pre-fix checkout. Added files and test paths are excluded from eligible gold. MRR is measured through rank 300. Reported token counts use the pinned MiniLM tokenizer. The manifests, exclusion ledger, baseline, and full-stack and cache measurements are in [Phase 2 evidence](../reports/stage02/).
+
+## React and Express demo
+
+```bash
+P2="$HOME/.local/share/ontograph/phase02"
+mkdir -p "$P2/demos"
+git clone https://github.com/cypress-io/cypress-realworld-app "$P2/demos/realworld-app"
+git -C "$P2/demos/realworld-app" checkout --detach 0729f68ac220f7cda4ad09c5693dba11d7c532c6
+OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 HF_HUB_OFFLINE=1 python -m scripts.phase2_demo \
+  "$P2/demos/realworld-app" "$P2/demos/realworld.sqlite" "$P2/demos/realworld-report.json"
+```
