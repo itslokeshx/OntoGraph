@@ -2,7 +2,7 @@
 
 **Green Gate: BLOCKED.** The implementation and development smoke have evidence. Repository-disjoint validation, the independent cross-language holdout, SWE-bench Lite, and training graph export remain in the frozen evaluation queue.
 
-Phase 1 baseline `6bc8db0` passed 126 tests. The Phase 2 development trial ran with source commit `152ba29`, real frozen MiniLM weights, and exact benchmark base commits. The current branch preserves the Phase 1 indexer, schema, and tests. The benchmark runner now uses bounded repository scratch space and checks the frozen configuration on final reports.
+Phase 1 baseline `6bc8db0` passed 126 tests. The current full suite passed **128 tests in 31.26 seconds**, including the frozen Phase 1 tests. The Phase 2 development trial ran with source commit `152ba29`, real frozen MiniLM weights, and exact benchmark base commits. The current branch preserves the Phase 1 indexer, schema, and tests. The benchmark runner now uses bounded repository scratch space and checks the frozen configuration on final reports.
 
 ## Development results
 
