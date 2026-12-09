@@ -122,3 +122,46 @@ def test_reuses_exact_embedding_after_file_version_returns(tmp_path):
     assert encoder.calls == 2
     assert update("def old_name(): return 1\n") == first
     assert encoder.calls == 2
+
+
+def test_reuses_identical_token_batches_after_reopening_sidecar(tmp_path):
+    from engine.features import MiniLM
+
+    class BatchedFixture(MiniLM):
+        config = "batch-fixture"
+        query = FixtureEncoder.query
+
+        def __init__(self):
+            self.encoded = []
+
+        def chunk_batches(self, path, text):
+            yield [[1, 4], [2, 4]]
+            yield [[5 if "before" in text else 6]]
+
+        def encode_batch(self, inputs):
+            self.encoded.append(inputs)
+            result = np.zeros((len(inputs), 384), dtype="<f4")
+            for i, values in enumerate(inputs):
+                result[i, values[0]] = 1
+            return result
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    file = repo / "example.py"
+    db = tmp_path / "graph.sqlite"
+    file.write_text("def before(): return 1\n")
+    index_repo(repo, db, mine_cochange=False)
+    first = BatchedFixture()
+    assert synchronize(db, first) == 1
+    assert first.encoded == [[[1, 4], [2, 4]], [[5]]]
+
+    file.write_text("def after(): return 2\n")
+    index_repo(repo, db, mine_cochange=False)
+    reopened = BatchedFixture()
+    assert synchronize(db, reopened) == 1
+    assert reopened.encoded == [[[6]]]
+    with sqlite3.connect(sidecar(db)) as cache:
+        blob = cache.execute("SELECT embedding FROM docs").fetchone()[0]
+    assert np.frombuffer(blob, dtype="<f4").reshape(-1, 384).argmax(
+        axis=1
+    ).tolist() == [1, 2, 6]

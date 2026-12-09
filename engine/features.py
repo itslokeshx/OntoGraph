@@ -7,6 +7,7 @@ from pathlib import Path
 import json
 import os
 import re
+from struct import pack
 import sqlite3
 
 import numpy as np
@@ -15,6 +16,7 @@ MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 REVISION = "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
 CONFIG = "bm25-fields-v1/token-ids-v1/" + REVISION
 HISTORY_BYTES = 128 * 1024 * 1024
+BATCH_HISTORY_BYTES = 64 * 1024 * 1024
 
 
 def terms(text):
@@ -39,9 +41,7 @@ class MiniLM:
         self.model.eval()
         self.tokenizer = self.model.tokenizer
 
-    def encode_chunks(self, path, text):
-        import torch
-
+    def chunk_batches(self, path, text):
         tokenizer = self.tokenizer
         prefix = tokenizer.encode(path, add_special_tokens=False)[:48]
         size = (
@@ -54,7 +54,7 @@ class MiniLM:
         )
         starts = range(0, max(1, len(ids)), size)
         for i in range(0, len(starts), 16):
-            inputs = [
+            yield [
                 [
                     tokenizer.cls_token_id,
                     *prefix,
@@ -63,12 +63,43 @@ class MiniLM:
                 ]
                 for s in starts[i : i + 16]
             ]
-            batch = tokenizer.pad(
-                {"input_ids": inputs}, return_tensors="pt", verbose=False
+
+    def encode_batch(self, inputs):
+        import torch
+
+        batch = self.tokenizer.pad(
+            {"input_ids": inputs}, return_tensors="pt", verbose=False
+        )
+        with torch.inference_mode():
+            vectors = self.model(dict(batch))["sentence_embedding"]
+            return torch.nn.functional.normalize(vectors, dim=1).cpu().numpy()
+
+    def encode_chunks(self, path, text):
+        for inputs in self.chunk_batches(path, text):
+            yield from self.encode_batch(inputs)
+
+    def encode_cached_chunks(self, path, text, cache):
+        for inputs in self.chunk_batches(path, text):
+            key = sha256()
+            for row in inputs:
+                key.update(pack(f"<{len(row) + 1}I", len(row), *row))
+            input_sha = key.hexdigest()
+            embedding = checked_embedding(
+                cache.execute(
+                    "SELECT embedding,checksum FROM embedding_batches WHERE input_sha=?",
+                    (input_sha,),
+                ).fetchone()
             )
-            with torch.inference_mode():
-                vectors = self.model(dict(batch))["sentence_embedding"]
-                yield from torch.nn.functional.normalize(vectors, dim=1).cpu().numpy()
+            if embedding is not None and len(embedding[0]) == len(inputs) * 1536:
+                yield from np.frombuffer(embedding[0], dtype="<f4").reshape(-1, 384)
+                continue
+            batch = self.encode_batch(inputs).astype("<f4", copy=False)
+            blob = batch.tobytes()
+            cache.execute(
+                "INSERT OR REPLACE INTO embedding_batches(input_sha,embedding,checksum) VALUES(?,?,?)",
+                (input_sha, blob, sha256(blob).hexdigest()),
+            )
+            yield from batch
 
     def query(self, text):
         return self.model.encode(
@@ -82,6 +113,7 @@ DDL = (
     "CREATE VIRTUAL TABLE IF NOT EXISTS postings USING fts5(path UNINDEXED, filename, symbols, body)",
     "CREATE TABLE IF NOT EXISTS links(src TEXT,dst TEXT,kind TEXT,weight REAL,PRIMARY KEY(src,dst,kind))",
     "CREATE TABLE IF NOT EXISTS embedding_history(id INTEGER PRIMARY KEY, input_sha TEXT UNIQUE, embedding BLOB NOT NULL, checksum TEXT NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS embedding_batches(id INTEGER PRIMARY KEY, input_sha TEXT UNIQUE, embedding BLOB NOT NULL, checksum TEXT NOT NULL)",
     "CREATE TABLE IF NOT EXISTS centrality(path TEXT PRIMARY KEY,score REAL)",
 )
 
@@ -139,6 +171,20 @@ def checked_embedding(row):
     return None
 
 
+def trim_embeddings(cache, table, max_bytes):
+    cache.execute(
+        f"""
+        DELETE FROM {table} WHERE id IN (
+            SELECT id FROM (
+                SELECT id, sum(length(embedding)) OVER (ORDER BY id DESC) AS bytes
+                FROM {table}
+            ) WHERE bytes > ?
+        )
+        """,
+        (max_bytes,),
+    )
+
+
 def synchronize(path, encoder):
     path = Path(path).resolve()
     target = sidecar(path)
@@ -167,6 +213,7 @@ def synchronize(path, encoder):
                 "centrality",
                 "metadata",
                 "embedding_history",
+                "embedding_batches",
             ):
                 cache.execute("DELETE FROM " + table)
         saved = {}
@@ -176,6 +223,7 @@ def synchronize(path, encoder):
             saved[p] = digest if checked_embedding((blob, checksum)) else None
         paths = {}
         updated = 0
+        encode_cached = getattr(encoder, "encode_cached_chunks", None)
         for file_id, p, digest in graph.execute(
             """
                 SELECT f.id,i.path,i.digest FROM inventory i LEFT JOIN files f ON f.path=i.path
@@ -219,7 +267,12 @@ def synchronize(path, encoder):
                 ).fetchone()
             )
             if embedding is None:
-                vectors = np.asarray(list(encoder.encode_chunks(p, text)), dtype="<f4")
+                chunks = (
+                    encode_cached(p, text, cache)
+                    if encode_cached is not None
+                    else encoder.encode_chunks(p, text)
+                )
+                vectors = np.asarray(list(chunks), dtype="<f4")
                 if (
                     vectors.ndim != 2
                     or not vectors.shape[0]
@@ -263,16 +316,7 @@ def synchronize(path, encoder):
             ],
         )
         if updated:
-            cache.execute(
-                """
-                DELETE FROM embedding_history WHERE id IN (
-                    SELECT id FROM (
-                        SELECT id, sum(length(embedding)) OVER (ORDER BY id DESC) AS bytes
-                        FROM embedding_history
-                    ) WHERE bytes > ?
-                )
-                """,
-                (HISTORY_BYTES,),
-            )
+            trim_embeddings(cache, "embedding_history", HISTORY_BYTES)
+            trim_embeddings(cache, "embedding_batches", BATCH_HISTORY_BYTES)
         cache.commit()
         return updated
