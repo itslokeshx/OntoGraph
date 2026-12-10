@@ -40,16 +40,20 @@ Grammar prefetch requires network access. Routine indexing uses the grammar cach
 | [`scripts/`](scripts/) | Pinned repository evaluations, semantic oracles, benchmarks, and report generation |
 | [`docs/`](docs/) | [Architecture](docs/architecture.md), [CLI reference](docs/cli.md), [project roadmap](docs/roadmap/plan.md), and [phase tracker](docs/roadmap/tracker.html) |
 | [`reports/stage01/`](reports/stage01/) | Phase 1 measurements, reproduction instructions, human review, and historical evidence |
-| `engine/`, `eval/`, `mcp_server/` | Package placeholders for later phases |
+| [`engine/`](engine/) | CPU retrieval, feature sidecar and two-hop ego graphs |
+| [`eval/`](eval/) | Pinned manifests, benchmark runner and evaluation audit |
+| [`mcp_server/`](mcp_server/) | Package reserved for MCP integration |
 
 ## Roadmap and remaining checklist
 
 - [x] **Phase 1 — Code graph indexer.** Released as `phase1-done`.
 
-### Phase 2 — Baseline and data preparation (next)
+### Phase 2 — Hybrid retrieval and dataset preparation
 
-- [ ] **t06** Build the retrieval inputs using BM25, frozen MiniLM embeddings, and PageRank.
-- [ ] **t07** Implement `rank(repo, issue_text)` with lexical and embedding scores, PageRank, and traceback signals.
+[Retrieval and benchmark reproduction](docs/phase02.md)
+
+- [x] **t06** Build the retrieval inputs using BM25, frozen MiniLM embeddings, and PageRank.
+- [x] **t07** Implement `rank(repo, issue_text)` with lexical and embedding scores, PageRank, and traceback signals.
 - [ ] **t08** Freeze the SWE-bench Lite evaluation split and record baseline Recall@1, Recall@3, and Recall@5.
 - [ ] **t09** Build two-hop training graphs from SWE-bench and Multi-SWE-bench. Exclude SWE-bench Lite IDs from training and restrict Git history to commits before each issue's base commit.
 - [ ] **t10** Verify that at least 70% of evaluation cases include a gold file in the retrieved subgraph before starting GNN training.

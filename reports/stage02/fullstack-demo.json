@@ -1,0 +1,650 @@
+{
+  "repo": "mckaywrigley/chatbot-ui",
+  "base": "81328b61d2a4ab597a7a057be70e785cf756d9f8",
+  "source_files": 289,
+  "files_embedded": 307,
+  "cold_seconds": 111.08610446700004,
+  "no_change_seconds": 0.037136723999537935,
+  "no_change_updates": 0,
+  "cache_bytes": 4300800,
+  "peak_rss_kib": 755368,
+  "route_edges": [
+    [
+      "components/chat/chat-helpers/index.ts",
+      "app/api/retrieval/retrieve/route.ts"
+    ],
+    [
+      "components/chat/chat-hooks/use-chat-handler.tsx",
+      "app/api/chat/tools/route.ts"
+    ],
+    [
+      "components/setup/profile-step.tsx",
+      "app/api/username/available/route.ts"
+    ],
+    [
+      "components/utility/command-k.tsx",
+      "app/api/command/route.ts"
+    ],
+    [
+      "components/utility/profile-settings.tsx",
+      "app/api/username/available/route.ts"
+    ],
+    [
+      "db/files.ts",
+      "app/api/retrieval/process/docx/route.ts"
+    ],
+    [
+      "db/files.ts",
+      "app/api/retrieval/process/route.ts"
+    ],
+    [
+      "lib/models/fetch-models.ts",
+      "app/api/keys/route.ts"
+    ]
+  ],
+  "queries": [
+    {
+      "query": "Sending a chat message produces no response from the model",
+      "latency_seconds": 0.054341181999916444,
+      "results": {
+        "snapshot": "45b911ddb7816c4dcc8fdce4f94139210005659974b7fdc491c183576ce5ea5d",
+        "status": "ranked",
+        "files": [
+          {
+            "path": "app/api/chat/mistral/route.ts",
+            "score": 2.02650761,
+            "signals": {
+              "lexical": 14.992456,
+              "semantic": 0.473163,
+              "graph": 0.04672
+            }
+          },
+          {
+            "path": "app/api/chat/anthropic/route.ts",
+            "score": 2.01129845,
+            "signals": {
+              "lexical": 14.310823,
+              "semantic": 0.497246,
+              "graph": 0.047181
+            }
+          },
+          {
+            "path": "app/api/chat/groq/route.ts",
+            "score": 2.0018188,
+            "signals": {
+              "lexical": 14.979307,
+              "semantic": 0.453512,
+              "graph": 0.046472
+            }
+          },
+          {
+            "path": "app/api/chat/tools/route.ts",
+            "score": 1.98149472,
+            "signals": {
+              "lexical": 13.927141,
+              "semantic": 0.517915,
+              "graph": 0.043171
+            }
+          },
+          {
+            "path": "components/chat/chat-helpers/index.ts",
+            "score": 1.89490281,
+            "signals": {
+              "lexical": 12.150607,
+              "semantic": 0.556329,
+              "graph": 0.041519
+            }
+          },
+          {
+            "path": "app/api/chat/perplexity/route.ts",
+            "score": 1.75568177,
+            "signals": {
+              "lexical": 11.891094,
+              "semantic": 0.49246,
+              "graph": 0.034215
+            }
+          },
+          {
+            "path": "app/api/command/route.ts",
+            "score": 1.71125796,
+            "signals": {
+              "lexical": 11.549623,
+              "semantic": 0.417353,
+              "graph": 0.04339
+            }
+          },
+          {
+            "path": "app/api/chat/azure/route.ts",
+            "score": 1.58340184,
+            "signals": {
+              "lexical": 9.763042,
+              "semantic": 0.476036,
+              "graph": 0.032484
+            }
+          },
+          {
+            "path": "app/api/chat/custom/route.ts",
+            "score": 1.55836072,
+            "signals": {
+              "lexical": 9.974802,
+              "semantic": 0.529653,
+              "graph": 0.017961
+            }
+          },
+          {
+            "path": "supabase/seed.sql",
+            "score": 1.47263262,
+            "signals": {
+              "lexical": 11.619392,
+              "semantic": 0.375268,
+              "graph": 0.014794
+            }
+          },
+          {
+            "path": "app/api/chat/openai/route.ts",
+            "score": 1.4696305,
+            "signals": {
+              "lexical": 9.823327,
+              "semantic": 0.460744,
+              "graph": 0.017803
+            }
+          },
+          {
+            "path": "app/api/chat/openrouter/route.ts",
+            "score": 1.46793758,
+            "signals": {
+              "lexical": 9.686015,
+              "semantic": 0.467379,
+              "graph": 0.017803
+            }
+          },
+          {
+            "path": "app/api/chat/google/route.ts",
+            "score": 1.46779198,
+            "signals": {
+              "lexical": 9.737342,
+              "semantic": 0.464207,
+              "graph": 0.017803
+            }
+          },
+          {
+            "path": "components/chat/chat-hooks/use-chat-handler.tsx",
+            "score": 1.4306065,
+            "signals": {
+              "lexical": 9.302104,
+              "semantic": 0.494412,
+              "graph": 0.011651
+            }
+          },
+          {
+            "path": "components/chat/chat-hooks/use-chat-history.tsx",
+            "score": 1.3337757,
+            "signals": {
+              "lexical": 12.275674,
+              "semantic": 0.303039,
+              "graph": 0.0
+            }
+          },
+          {
+            "path": "lib/build-prompt.ts",
+            "score": 1.27472948,
+            "signals": {
+              "lexical": 7.830414,
+              "semantic": 0.476847,
+              "graph": 0.006112
+            }
+          },
+          {
+            "path": "__tests__/playwright-test/tests/login.spec.ts",
+            "score": 1.2721945,
+            "signals": {
+              "lexical": 10.772598,
+              "semantic": 0.337409,
+              "graph": 0.0
+            }
+          },
+          {
+            "path": "components/ui/chat-settings-form.tsx",
+            "score": 1.26499038,
+            "signals": {
+              "lexical": 8.289931,
+              "semantic": 0.402775,
+              "graph": 0.012383
+            }
+          },
+          {
+            "path": "components/chat/chat-ui.tsx",
+            "score": 1.2398839,
+            "signals": {
+              "lexical": 7.164885,
+              "semantic": 0.44231,
+              "graph": 0.013178
+            }
+          },
+          {
+            "path": "components/chat/chat-hooks/use-select-file-handler.tsx",
+            "score": 1.23068821,
+            "signals": {
+              "lexical": 10.194271,
+              "semantic": 0.334803,
+              "graph": 0.0
+            }
+          }
+        ]
+      },
+      "edges": [
+        "CALLED_BY",
+        "CALLS",
+        "DEFINED_BY",
+        "DEFINES",
+        "FETCHES_API_ROUTE",
+        "HANDLES_ROUTE",
+        "IMPORTED_BY",
+        "IMPORTS"
+      ],
+      "nodes": 251
+    },
+    {
+      "query": "Add a provider that can generate chat completions",
+      "latency_seconds": 0.04931970000052388,
+      "results": {
+        "snapshot": "45b911ddb7816c4dcc8fdce4f94139210005659974b7fdc491c183576ce5ea5d",
+        "status": "ranked",
+        "files": [
+          {
+            "path": "supabase/seed.sql",
+            "score": 1.88174843,
+            "signals": {
+              "lexical": 23.175474,
+              "semantic": 0.361931,
+              "graph": 0.048544
+            }
+          },
+          {
+            "path": "README.md",
+            "score": 1.54245628,
+            "signals": {
+              "lexical": 14.334171,
+              "semantic": 0.416873,
+              "graph": 0.039791
+            }
+          },
+          {
+            "path": "app/api/chat/tools/route.ts",
+            "score": 1.48689077,
+            "signals": {
+              "lexical": 10.36582,
+              "semantic": 0.449938,
+              "graph": 0.055389
+            }
+          },
+          {
+            "path": "supabase/config.toml",
+            "score": 1.3510136,
+            "signals": {
+              "lexical": 14.334463,
+              "semantic": 0.300156,
+              "graph": 0.034852
+            }
+          },
+          {
+            "path": "app/api/chat/groq/route.ts",
+            "score": 1.31343226,
+            "signals": {
+              "lexical": 7.930177,
+              "semantic": 0.420878,
+              "graph": 0.049376
+            }
+          },
+          {
+            "path": "app/api/chat/openrouter/route.ts",
+            "score": 1.30393759,
+            "signals": {
+              "lexical": 7.189472,
+              "semantic": 0.4499,
+              "graph": 0.044793
+            }
+          },
+          {
+            "path": "app/api/chat/mistral/route.ts",
+            "score": 1.27257259,
+            "signals": {
+              "lexical": 7.943366,
+              "semantic": 0.395579,
+              "graph": 0.048322
+            }
+          },
+          {
+            "path": "lib/server/server-chat-helpers.ts",
+            "score": 1.26923031,
+            "signals": {
+              "lexical": 5.500505,
+              "semantic": 0.300269,
+              "graph": 0.104022
+            }
+          },
+          {
+            "path": "app/api/chat/openai/route.ts",
+            "score": 1.26581689,
+            "signals": {
+              "lexical": 7.018619,
+              "semantic": 0.431719,
+              "graph": 0.04381
+            }
+          },
+          {
+            "path": "supabase/migrations/20240108234548_add_chats.sql",
+            "score": 1.24530904,
+            "signals": {
+              "lexical": 11.796038,
+              "semantic": 0.310876,
+              "graph": 0.032126
+            }
+          },
+          {
+            "path": "app/api/chat/custom/route.ts",
+            "score": 1.2329843,
+            "signals": {
+              "lexical": 6.938082,
+              "semantic": 0.441771,
+              "graph": 0.033637
+            }
+          },
+          {
+            "path": "app/api/chat/azure/route.ts",
+            "score": 1.10859367,
+            "signals": {
+              "lexical": 6.782176,
+              "semantic": 0.423609,
+              "graph": 0.012556
+            }
+          },
+          {
+            "path": "app/api/chat/perplexity/route.ts",
+            "score": 1.0991862,
+            "signals": {
+              "lexical": 6.07277,
+              "semantic": 0.438158,
+              "graph": 0.012556
+            }
+          },
+          {
+            "path": "app/api/retrieval/retrieve/route.ts",
+            "score": 1.05940885,
+            "signals": {
+              "lexical": 9.611291,
+              "semantic": 0.309045,
+              "graph": 0.011561
+            }
+          },
+          {
+            "path": "__tests__/playwright-test/tests/login.spec.ts",
+            "score": 1.05727627,
+            "signals": {
+              "lexical": 10.176595,
+              "semantic": 0.325163,
+              "graph": 0.0
+            }
+          },
+          {
+            "path": "components/chat/chat-helpers/index.ts",
+            "score": 1.03902508,
+            "signals": {
+              "lexical": 6.405182,
+              "semantic": 0.416708,
+              "graph": 0.00256
+            }
+          },
+          {
+            "path": "components/chat/chat-hooks/use-chat-handler.tsx",
+            "score": 1.02961447,
+            "signals": {
+              "lexical": 5.067651,
+              "semantic": 0.432225,
+              "graph": 0.008498
+            }
+          },
+          {
+            "path": "app/api/command/route.ts",
+            "score": 1.02224728,
+            "signals": {
+              "lexical": 6.098485,
+              "semantic": 0.374639,
+              "graph": 0.015912
+            }
+          },
+          {
+            "path": "app/api/chat/anthropic/route.ts",
+            "score": 1.00485719,
+            "signals": {
+              "lexical": 3.503991,
+              "semantic": 0.434993,
+              "graph": 0.017439
+            }
+          },
+          {
+            "path": "lib/models/llm/perplexity-llm-list.ts",
+            "score": 0.97987259,
+            "signals": {
+              "lexical": 7.7612,
+              "semantic": 0.339032,
+              "graph": 0.001527
+            }
+          }
+        ]
+      },
+      "edges": [
+        "CALLED_BY",
+        "CALLS",
+        "DEFINED_BY",
+        "DEFINES",
+        "FETCHES_API_ROUTE",
+        "HANDLES_ROUTE",
+        "IMPORTED_BY",
+        "IMPORTS"
+      ],
+      "nodes": 171
+    },
+    {
+      "query": "An uploaded document fails during embedding and retrieval",
+      "latency_seconds": 0.058247685999958776,
+      "results": {
+        "snapshot": "45b911ddb7816c4dcc8fdce4f94139210005659974b7fdc491c183576ce5ea5d",
+        "status": "ranked",
+        "files": [
+          {
+            "path": "app/api/retrieval/process/docx/route.ts",
+            "score": 2.142474,
+            "signals": {
+              "lexical": 13.77394,
+              "semantic": 0.485769,
+              "graph": 0.063094
+            }
+          },
+          {
+            "path": "app/api/retrieval/process/route.ts",
+            "score": 2.13053737,
+            "signals": {
+              "lexical": 13.147737,
+              "semantic": 0.432975,
+              "graph": 0.081111
+            }
+          },
+          {
+            "path": "app/api/retrieval/retrieve/route.ts",
+            "score": 1.92413983,
+            "signals": {
+              "lexical": 13.87893,
+              "semantic": 0.371249,
+              "graph": 0.048486
+            }
+          },
+          {
+            "path": "lib/retrieval/processing/pdf.ts",
+            "score": 1.63282069,
+            "signals": {
+              "lexical": 10.50426,
+              "semantic": 0.355587,
+              "graph": 0.043374
+            }
+          },
+          {
+            "path": "lib/retrieval/processing/csv.ts",
+            "score": 1.55126238,
+            "signals": {
+              "lexical": 10.477078,
+              "semantic": 0.297232,
+              "graph": 0.042331
+            }
+          },
+          {
+            "path": "lib/retrieval/processing/json.ts",
+            "score": 1.52529796,
+            "signals": {
+              "lexical": 10.41255,
+              "semantic": 0.281837,
+              "graph": 0.041999
+            }
+          },
+          {
+            "path": "components/chat/chat-hooks/use-select-file-handler.tsx",
+            "score": 1.50668865,
+            "signals": {
+              "lexical": 9.052148,
+              "semantic": 0.412011,
+              "graph": 0.026634
+            }
+          },
+          {
+            "path": "supabase/migrations/20240108234545_add_file_items.sql",
+            "score": 1.31565791,
+            "signals": {
+              "lexical": 7.789677,
+              "semantic": 0.375917,
+              "graph": 0.016826
+            }
+          },
+          {
+            "path": "supabase/seed.sql",
+            "score": 1.27032915,
+            "signals": {
+              "lexical": 8.919514,
+              "semantic": 0.278266,
+              "graph": 0.016246
+            }
+          },
+          {
+            "path": "lib/generate-local-embedding.ts",
+            "score": 1.27002437,
+            "signals": {
+              "lexical": 7.970947,
+              "semantic": 0.279732,
+              "graph": 0.028176
+            }
+          },
+          {
+            "path": "components/chat/chat-files-display.tsx",
+            "score": 1.26632634,
+            "signals": {
+              "lexical": 7.904763,
+              "semantic": 0.29908,
+              "graph": 0.023958
+            }
+          },
+          {
+            "path": "lib/retrieval/processing/index.ts",
+            "score": 1.18031799,
+            "signals": {
+              "lexical": 4.719186,
+              "semantic": 0.217064,
+              "graph": 0.068526
+            }
+          },
+          {
+            "path": "supabase/types.ts",
+            "score": 1.14403528,
+            "signals": {
+              "lexical": 5.296793,
+              "semantic": 0.358875,
+              "graph": 0.022152
+            }
+          },
+          {
+            "path": "lib/build-prompt.ts",
+            "score": 1.08023409,
+            "signals": {
+              "lexical": 6.992861,
+              "semantic": 0.295968,
+              "graph": 0.002968
+            }
+          },
+          {
+            "path": "lib/retrieval/processing/docx.ts",
+            "score": 1.03630871,
+            "signals": {
+              "lexical": 4.608813,
+              "semantic": 0.312724,
+              "graph": 0.022192
+            }
+          },
+          {
+            "path": "lib/retrieval/processing/md.ts",
+            "score": 1.01713462,
+            "signals": {
+              "lexical": 4.57316,
+              "semantic": 0.290745,
+              "graph": 0.02421
+            }
+          },
+          {
+            "path": "lib/retrieval/processing/txt.ts",
+            "score": 1.01549678,
+            "signals": {
+              "lexical": 4.576284,
+              "semantic": 0.289272,
+              "graph": 0.02421
+            }
+          },
+          {
+            "path": "components/chat/chat-hooks/use-prompt-and-command.tsx",
+            "score": 0.98432656,
+            "signals": {
+              "lexical": 6.875507,
+              "semantic": 0.225666,
+              "graph": 0.003233
+            }
+          },
+          {
+            "path": "db/files.ts",
+            "score": 0.91704483,
+            "signals": {
+              "lexical": 1.975999,
+              "semantic": 0.394223,
+              "graph": 0.016306
+            }
+          },
+          {
+            "path": "components/messages/message-codeblock.tsx",
+            "score": 0.90815502,
+            "signals": {
+              "lexical": 5.342038,
+              "semantic": 0.26652,
+              "graph": 0.000104
+            }
+          }
+        ]
+      },
+      "edges": [
+        "CALLED_BY",
+        "CALLS",
+        "DEFINED_BY",
+        "DEFINES",
+        "FETCHES_API_ROUTE",
+        "HANDLES_ROUTE",
+        "IMPORTED_BY",
+        "IMPORTS"
+      ],
+      "nodes": 208
+    }
+  ]
+}
