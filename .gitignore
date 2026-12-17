@@ -8,10 +8,12 @@ __pycache__/
 venv/
 env/
 
-# Tool caches
+# Tool caches and packaging artifacts
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+*.egg-info/
+.cache.db*
 
 # OS/editor noise
 .DS_Store
