@@ -106,3 +106,49 @@ To eliminate the `3.7–54 s` local-edit bottleneck while preserving 100% canoni
 
 > [!NOTE]
 > `eq_fresh_ok = true` was verified against an independent empty-cache clean oracle after all sequential mutations (`noop`, `literal_body_edit`, `symbol_rename`, `alias_change`, `add_file`, `delete_file`) on the 500-file Cohort A repository. Notice that remaining `~540–680 ms` on 5K edits is dominated by filesystem metadata walk (`discovery_and_hash` `100 ms`), CAS existence checks (`source_cas` `87 ms`), and deterministic topology hashing/array build (`graph_compile` `155 ms`, which will be examined alongside reader RSS/quotas in M17).
+
+---
+
+## 6. M20 Full Benchmark Matrix (Cohort A `100–50K`, Cohort B `500–5K` Packed CAS, & 8 Real Repos)
+
+- **Measurement Commit:** `56c6094281f07a548fef670bd166e68594791b7c` (pre-M20 HEAD; M20 scripts run verbatim)
+- **Raw Receipts:** [`m20_benchmarks.json`](./m20_benchmarks.json) · [`m20_real_repos.json`](./m20_real_repos.json) · [`timings.jsonl`](./timings.jsonl) (`104` JSONL rows)
+- **Harness Fix:** Replaced inherited `RUSAGE_SELF.ru_maxrss` with per-process `/proc/self/status` `VmHWM` (`read_proc_memory_bytes()`) in `benchmarks/level_a.py` and isolated subprocess reader probes in `scripts/run_m20_benchmarks.py`.
+
+### Cohort A (`seed=2026`, loose CAS, `pack_cas=False`)
+
+| Scale | Cold (ms) | No-op p50 (ms) | Body Edit p50 (ms) | Decl / Rename / Add / Del / Move (ms) | Alias (ms) | Bulk 100 (ms) | FTS p50/p95 (ms) | Reader `VmHWM` | Indexer `VmHWM` | Cache App / Alloc (files) |
+| ---: | ---: | ---: | ---: | --- | ---: | ---: | --- | ---: | ---: | --- |
+| `100` (`23,604 B`) | `286.98` | `19.796` | `82.86` | `83.56 / 77.84 / 81.44 / 79.36 / 74.31` | `90.89` | `213.15` | `0.294 / 0.612` | `37.07 MiB` | `46.38 MiB` | `1.56 / 1.96 MiB` (`115`) |
+| `500` (`125,215 B`) | `982.63` | `31.137` | `170.815` | `192.56 / 212.96 / 172.27 / 167.11 / 177.38` | `341.62` | `272.54` | `0.366 / 0.941` | `37.34 MiB` | `58.70 MiB` | `5.78 / 7.69 MiB` (`515`) |
+| `1,000` (`254,452 B`) | `1,901.15` | `53.533` | `316.665` | `346.43 / 330.13 / 328.89 / 401.74 / 335.77` | `614.85` | `524.19` | `0.490 / 1.234` | `37.77 MiB` | `72.81 MiB` | `11.07 / 14.86 MiB` (`1,015`) |
+| `5,000` (`1,294,376 B`) | `9,045.19` | `255.936` | `1,329.919` | `1,429.14 / 1,376.11 / 1,471.68 / 1,311.21 / 1,547.25` | `3,387.54` | `1,471.30` | `2.354 / 4.490` | `40.95 MiB` | `189.47 MiB` | `53.58 / 72.39 MiB` (`5,015`) |
+| `10,000` (`2,616,703 B`, `reps=2`*) | `16,756.06` | `463.830` | `2,573.996` | `2,588.24 / 2,534.37 / 2,516.46 / 2,425.97 / 2,630.81` | `6,859.21` | `2,561.22` | `4.292 / 7.137` | `44.57 MiB` | `335.82 MiB` | `108.16 / 145.76 MiB` (`10,015`) |
+| **`50,000` (`13,259,873 B`, `reps=1`)** | **`86,369.05`** | **`2,329.085`** | **`11,426.458`** | `12,003.08 / 11,611.27 / 11,627.51 / 11,464.56 / 11,607.48` | `72,415.92` | `11,387.43` | `19.547 / 29.608` | **`67.64 MiB`** (`70,922,240 B`) | `1,493.28 MiB` | `551.54 / 739.43 MiB` (`50,015`) |
+
+- **50K vs M13 Baseline (`875cea3`):** `body_edit` dropped from **`53,960.87 ms` → `11,426.46 ms` (`4.72x` speedup)**, `noop` from `2,868.82 ms` → `2,329.09 ms` (`1.23x`), and **isolated reader `VmHWM` dropped from the misattributed `1,399.66 MB` inherited `ru_maxrss` → `70,922,240 B` (`67.64 MiB`, `VmSize=450,088,960 B`)**. At 50K, `body_edit` reused the OGCSR payload (`payload_reused=1`, `graph_bytes_written=0`, `sql_nodes_deleted=0`, `sql_refs_deleted=0`, `sql_edges_deleted=0`, `sql_nodes_touched=1`, `sql_edges_touched=2`). `hop1` p50 `0.054 ms`, `hop2` p50 `0.126 ms`, `source_recover` p50 `0.053 ms`, `symbol_lookup` p50/p95 `0.048 / 22.443 ms`, `concurrent_reader_ms` `12,588.23 ms`.
+- **Why M20 5K `body_edit` (`1,329.92 ms`) > M15 (`638.99 ms`) & why 50K floor is `11.43 s`:** M17 added post-commit loose-file `cas.gc_unreferenced` + `enforce_cache_quotas` directory scans on every mutating sync (`pipeline.py:1848-1849`), which traverse all `5,015` / `50,015` loose CAS files. Proof in Cohort B below: despite `~7x` larger input bytes and `41,985` edges, packed CAS (`16` files) cuts 5K `body_edit` to **`869.75 ms`**.
+- **\*Percentile rounding note:** In `m20_benchmarks.json` (`reps=2` at `10,000`), `_pct` originally used `int(0.95 * (n - 1))`, emitting `p95 == min` for `n=2` (`noop`: `min=416.024, p50=463.83, max=511.636`; `body_edit`: `min=2570.062, p50=2573.996, max=2577.93`). Fixed to nearest-rank `math.ceil(0.95 * n) - 1` in `scripts/run_m20_benchmarks.py` without altering the raw measured JSON.
+
+### Cohort B (`seed=2027`, realistic 1.7 KiB avg files, 4 fan-in hubs, 3-hop barrels, `pack_cas=True`)
+
+| Scale | Cold (ms) | No-op p50 (ms) | Body Edit p50 (ms) | Decl / Rename / Add / Del / Move (ms) | Alias (ms) | Bulk 100 (ms) | FTS p50/p95 (ms) | hop1/hop2 p50 (ms) | Reader `VmHWM` | Cache App / Alloc (files) |
+| ---: | ---: | ---: | ---: | --- | ---: | ---: | --- | --- | ---: | --- |
+| `500` (`864,234 B`) | `1,073.38` | `33.364` | `124.067` | `133.56 / 143.17 / 131.15 / 107.04 / 105.84` | `185.88` | `197.58` | `0.439 / 1.113` | `0.161 / 0.676` | `38.03 MiB` | `9.48 / 9.52 MiB` (`16`) |
+| `5,000` (`8,783,273 B`) | `9,892.87` | `264.495` | **`869.747`** | `956.52 / 905.35 / 927.74 / 954.48 / 844.56` | `2,075.12` | `1,029.80` | `3.972 / 8.846` | `0.312 / 2.560` | `42.24 MiB` | `92.02 / 92.05 MiB` (`16`) |
+
+### Cohort C — 8 Real Open-Source Repositories (`m20_real_repos.json`)
+
+| Repository | Cloned HEAD | Manifest Match | Indexed / Partial | Cold (ms) | No-op (ms) | Body Edit (ms) | Reader `VmHWM` | Raw Sites | Trusted Sites | Distinct Trusted Edges | Reconciled |
+| --- | --- | :---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |
+| `express` | `43fca52d` | `true` | `209 / 0` | `1,900.68` | `50.55` | `161.91` | `37.97 MiB` | `9,028` | `417` | `3,984` | `true` |
+| `mocha` | `7ba3304e` | `true` | `640 / 4` | `3,602.77` | `78.72` | `303.39` | `39.15 MiB` | `14,393` | `1,692` | `8,146` | `true` |
+| `zod` | `e3309646` | `true` | `660 / 4` | `8,334.58` | `148.79` | `400.81` | `40.57 MiB` | `44,503` | `3,569` | `13,824` | `true` |
+| `zustand` | `e76346b3` | `true` | `72 / 5` | `1,047.41` | `33.68` | `83.94` | `39.39 MiB` | `4,097` | `430` | `2,165` | `true` |
+| `cmdk` | `dd2250ed` | `true` | `68 / 0` | `321.57` | `17.34` | `60.37` | `37.65 MiB` | `815` | `98` | `671` | `true` |
+| `click` | `656c391b` | `true` | `165 / 0` | `1,368.78` | `31.22` | `121.32` | `40.22 MiB` | `5,829` | `2,137` | `4,013` | `true` |
+| `fastapi` | `be154114...e45acca0` | **`false`*** | `3,075 / 0` | `10,539.01` | `250.14` | `844.01` | `41.64 MiB` | `22,825` | `6,061` | `18,845` | `true` |
+| `cypress-realworld-app` | `0729f68a` | `true` | `210 / 0` | `1,311.64` | `27.64` | `115.28` | `37.48 MiB` | `4,100` | `814` | `2,353` | `true` |
+
+> [!WARNING]
+> **\*`fastapi` legacy manifest SHA typo:** `benchmarks/manifests/real_repos.json` (committed at M12 `875cea3`) records `be154114d8e422c8be48fd489cbd4f2d6152acca0`, which does not exist on GitHub (`git fetch` fails with `couldn't find remote ref`; the middle substring `22c8be48fd489cbd4f2d6152` matches `express`'s commit `43fca52d28a422c8be48fd489cbd4f2d6152bab6`). Actual M12 `reports/phase01/real_repo_results.json` and M20 cloned HEAD both match **`be154114d8e42cb8700f6da5e674581ee45acca0`** identically, producing identical `fastapi` counts (`3,075` indexed, `22,825` raw sites, `18,845` trusted edges). The legacy M12 manifest is left untouched and `m20_real_repos.json` records `matches_pinned: false` transparently.

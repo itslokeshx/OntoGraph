@@ -6,7 +6,6 @@ import argparse
 import json
 import os
 import platform
-import resource
 import shutil
 import statistics
 import subprocess
@@ -287,7 +286,10 @@ def benchmark_workload(
         active_graph_dirs = sorted(last_cache.glob("graph_gen_*"))
         ogcsr_bytes = sum(_dir_bytes(gd) for gd in active_graph_dirs)
         total_disk = _dir_bytes(last_cache)
-        steady_rss_mb = round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0, 2)
+        from ontograph.storage.quotas import read_proc_memory_bytes
+
+        proc_mem = read_proc_memory_bytes()
+        steady_rss_mb = round(proc_mem["vm_hwm_bytes"] / (1024.0 * 1024.0), 2)
 
         return {
             "label": label,
@@ -304,6 +306,7 @@ def benchmark_workload(
             "cold_wall_summary": _percentiles(cold_walls),
             "peak_rss_mb_max": max(cold_rss),
             "steady_rss_mb": steady_rss_mb,
+            "reader_vm_size_mb": round(proc_mem["vm_size_bytes"] / (1024.0 * 1024.0), 2),
             "repeat_force_ms": repeat_force_ms,
             "noop_ms": noop_ms,
             "noop_confirmed": rep_noop.noop,
