@@ -360,6 +360,54 @@ def _cmd_handcheck(args: argparse.Namespace) -> int:
     return _cmd_sample_edges(args)
 
 
+def _cmd_storage(args: argparse.Namespace) -> int:
+    from ontograph.config import default_workspace_cache_dir
+    from ontograph.storage.database import open_database
+    from ontograph.storage.quotas import enforce_cache_quotas, purge_workspace_cache
+    from ontograph.workspace import WorkspaceJail
+
+    jail = WorkspaceJail(args.repo)
+    cdir = Path(args.cache_dir) if args.cache_dir else default_workspace_cache_dir(jail.root)
+    if args.purge:
+        res = purge_workspace_cache(cdir, dry_run=args.dry_run)
+        _emit(
+            res,
+            as_json=args.json,
+            human_text=f"Purge (dry_run={args.dry_run}): purged={res['purged']}, "
+            f"blocked={res['blocked_by_active_leases']}",
+        )
+        return 0 if not res["blocked_by_active_leases"] else 1
+
+    db_path = cdir / "index.db"
+    conn = open_database(db_path, readonly=True) if db_path.is_file() and args.dry_run else (
+        open_database(db_path) if db_path.is_file() else None
+    )
+    try:
+        if conn is None:
+            res = {"error": "not_indexed", "cache_dir": str(cdir)}
+            _emit(res, as_json=args.json, human_text=f"No index at {cdir}")
+            return 1
+        pol = IndexPolicy(
+            max_cache_bytes=args.max_bytes,
+            max_retained_generations=args.max_generations,
+        )
+        res = enforce_cache_quotas(cdir, conn, pol, dry_run=args.dry_run)
+        bd = res["breakdown"]
+        _emit(
+            res,
+            as_json=args.json,
+            human_text=(
+                f"Storage {cdir}: apparent={bd['total_apparent_bytes']} B, "
+                f"allocated={bd['total_allocated_bytes']} B, "
+                f"files={bd['total_files']}, over_quota={res['over_quota']}"
+            ),
+        )
+        return 0
+    finally:
+        if conn is not None:
+            conn.close()
+
+
 def _cmd_export(args: argparse.Namespace) -> int:
     cdir = Path(args.cache_dir) if args.cache_dir else None
     with pin_snapshot(args.repo, cache_dir=cdir) as snap:
@@ -483,6 +531,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_hc.add_argument("--cache-dir", default=None)
     p_hc.add_argument("--json", action="store_true")
     p_hc.set_defaults(func=_cmd_handcheck)
+
+    p_stor = sub.add_parser("storage", help="Inspect cache storage breakdown, quotas, or purge")
+    p_stor.add_argument("repo")
+    p_stor.add_argument("--dry-run", action="store_true")
+    p_stor.add_argument("--purge", action="store_true")
+    p_stor.add_argument("--max-bytes", type=int, default=None)
+    p_stor.add_argument("--max-generations", type=int, default=2)
+    p_stor.add_argument("--cache-dir", default=None)
+    p_stor.add_argument("--json", action="store_true")
+    p_stor.set_defaults(func=_cmd_storage)
 
     p_exp = sub.add_parser("export", help="Export canonical graph JSON")
     p_exp.add_argument("repo")

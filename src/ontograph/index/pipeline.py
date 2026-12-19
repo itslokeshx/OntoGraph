@@ -22,6 +22,7 @@ from ontograph.config import (
     default_workspace_cache_dir,
     workspace_id_for,
 )
+from ontograph.errors import StorageSpaceError
 from ontograph.extractors import ExtractionResult, parse
 from ontograph.graph.compiler import compile_ogcsr_generation
 from ontograph.graph.models import GraphEdge, GraphNode, ReferenceSite
@@ -62,6 +63,7 @@ from ontograph.snapshots import WriterLock, recover_and_cleanup_orphans
 from ontograph.storage.database import open_database, write_transaction
 from ontograph.storage.fts import delete_fts_document, upsert_fts_document
 from ontograph.storage.migrations import backup_and_reinitialize
+from ontograph.storage.quotas import check_free_disk_space, enforce_cache_quotas
 from ontograph.storage.source_store import SourceStore
 from ontograph.workspace import WorkspaceJail, ensure_private_dir
 
@@ -393,6 +395,7 @@ def sync_workspace(
     registry: LanguageRegistry = DEFAULT_REGISTRY,
     _fault_hook: Callable[[str], None] | None = None,
     _stage_barrier: Callable[[str], None] | None = None,
+    _disk_free_fn: Callable[[Path], int] | None = None,
 ) -> SyncReport:
     """Execute the atomic single-writer 18-step indexing/sync pipeline."""
     opts = options or SyncOptions()
@@ -625,7 +628,7 @@ def sync_workspace(
                 has_changes = True
 
             # Verify CAS blobs exist if --verify-hashes or recovery asked
-            cas = SourceStore(cdir / "cas")
+            cas = SourceStore(cdir / "cas", pack_conn=conn)
             if opts.verify_hashes and last_ready_gen > 0 and not has_changes:
                 for entry in inv.entries:
                     if entry.sha256 and entry.status in (
@@ -673,6 +676,22 @@ def sync_workspace(
                     },
                 )
 
+            # Enforce free-disk-space safeguard before staging CAS/SQL/graph writes
+            space_ok, avail_bytes = check_free_disk_space(
+                cdir, pol.min_free_disk_bytes, disk_free_fn=_disk_free_fn
+            )
+            if not space_ok:
+                if last_ready_gen > 0:
+                    with contextlib.suppress(sqlite3.Error), write_transaction(conn):
+                        conn.execute(
+                            "UPDATE workspaces SET degraded_reasons = ? WHERE workspace_id = ?",
+                            (json.dumps(["insufficient_disk_space"]), ws_id),
+                        )
+                raise StorageSpaceError(
+                    f"Insufficient free disk space at {cdir}: {avail_bytes} B available, "
+                    f"minimum required is {pol.min_free_disk_bytes} B"
+                )
+
             _sync_fault(_fault_hook, "before_source_blobs")
 
             # Step 4-5: Prepare & durably publish changed source blobs in CAS
@@ -684,29 +703,47 @@ def sync_workspace(
                 and e.sha256 is not None
             }
             wrote_cas = False
-            for path, entry in eligible_entries.items():
-                ck = changes.get(path)
-                if (
-                    not force_rebuild
-                    and not opts.verify_hashes
-                    and ck in (
-                        ChangeKind.UNCHANGED,
-                        ChangeKind.CONFIG_CHANGED,
-                        ChangeKind.POLICY_CHANGED,
-                    )
-                    and entry.sha256 is not None
-                    and cas.exists(entry.sha256)
-                ):
-                    continue
-                if path not in inv.contents:
-                    safe = jail.safe_open_read(
-                        path, max_bytes=pol.max_file_bytes, retries=pol.read_retries
-                    )
-                    cas.put_bytes(safe.data, expected_sha256=entry.sha256, fsync_each=False)
-                else:
-                    raw_bytes, _obs = inv.contents[path]
-                    cas.put_bytes(raw_bytes, expected_sha256=entry.sha256, fsync_each=False)
-                wrote_cas = True
+            pack_conn_tx = write_transaction(conn) if pol.pack_cas_blobs else None
+            if pack_conn_tx is not None:
+                pack_conn_tx.__enter__()
+            try:
+                for path, entry in eligible_entries.items():
+                    ck = changes.get(path)
+                    if (
+                        not force_rebuild
+                        and not opts.verify_hashes
+                        and ck in (
+                            ChangeKind.UNCHANGED,
+                            ChangeKind.CONFIG_CHANGED,
+                            ChangeKind.POLICY_CHANGED,
+                        )
+                        and entry.sha256 is not None
+                        and cas.exists(entry.sha256)
+                    ):
+                        continue
+                    if path not in inv.contents:
+                        safe = jail.safe_open_read(
+                            path, max_bytes=pol.max_file_bytes, retries=pol.read_retries
+                        )
+                        raw_to_put = safe.data
+                    else:
+                        raw_to_put, _obs = inv.contents[path]
+                    if pol.pack_cas_blobs:
+                        cas.put_packed_bytes(
+                            raw_to_put, conn, expected_sha256=entry.sha256
+                        )
+                    else:
+                        cas.put_bytes(
+                            raw_to_put, expected_sha256=entry.sha256, fsync_each=False
+                        )
+                    wrote_cas = True
+            except BaseException as exc_pack:
+                if pack_conn_tx is not None:
+                    pack_conn_tx.__exit__(type(exc_pack), exc_pack, exc_pack.__traceback__)
+                raise
+            else:
+                if pack_conn_tx is not None:
+                    pack_conn_tx.__exit__(None, None, None)
             if wrote_cas:
                 cas.flush_storage()
             timings["source_cas"] = (time.perf_counter() - t0) * 1000.0
@@ -1683,6 +1720,16 @@ def sync_workspace(
                         ).fetchall():
                             retained_hashes.add(str(r[0]))
             cas.gc_unreferenced(retained_hashes)
+            quota_res = enforce_cache_quotas(cdir, conn, pol, dry_run=False)
+            recovery_actions.extend(quota_res["evicted_actions"])
+            quota_warning = quota_res.get("warning")
+            if quota_warning and quota_warning not in degraded_final:
+                degraded_final.append(str(quota_warning))
+                with contextlib.suppress(sqlite3.Error), write_transaction(conn):
+                    conn.execute(
+                        "UPDATE workspaces SET degraded_reasons = ? WHERE workspace_id = ?",
+                        (json.dumps(degraded_final), ws_id),
+                    )
 
             wc["sql_nodes_touched"] = (
                 wc["sql_nodes_inserted"] + wc["sql_nodes_updated"] + wc["sql_nodes_deleted"]

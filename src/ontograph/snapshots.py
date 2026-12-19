@@ -425,7 +425,7 @@ def pin_snapshot(
                 snapshot_id=snap_id,
                 conn=conn,
                 graph=reader,
-                source_store=SourceStore(cdir / "cas"),
+                source_store=SourceStore(cdir / "cas", pack_conn=conn),
                 _lease_path=lpath,
                 _lease_fh=lfh,
                 lexical_ready=lex_r,

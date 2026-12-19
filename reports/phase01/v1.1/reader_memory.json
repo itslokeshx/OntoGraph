@@ -1,0 +1,52 @@
+{
+  "scale": 5000,
+  "sampler": "/proc/self/status (VmRSS, VmHWM, VmSize) per isolated subprocess",
+  "defect_explained": "Linux execve resets VmHWM (mm->hiwater_rss) per process while RUSAGE_SELF.ru_maxrss can carry parent peak across fork+exec when spawned from an indexer orchestrator.",
+  "isolated_cold_indexer_5k": {
+    "ms": 6996.65,
+    "generation": 1,
+    "mem": {
+      "pid": 70924,
+      "vm_rss_bytes": 128557056,
+      "vm_hwm_bytes": 198586368,
+      "vm_size_bytes": 497217536
+    }
+  },
+  "isolated_reader_5k": {
+    "ts": 1797683508.7458684,
+    "samples": {
+      "startup": {
+        "pid": 70916,
+        "vm_rss_bytes": 38088704,
+        "vm_hwm_bytes": 38088704,
+        "vm_size_bytes": 411545600
+      },
+      "reader_after_open": {
+        "pid": 70916,
+        "vm_rss_bytes": 42291200,
+        "vm_hwm_bytes": 42500096,
+        "vm_size_bytes": 415735808
+      },
+      "reader_after_50_queries": {
+        "pid": 70916,
+        "vm_rss_bytes": 43757568,
+        "vm_hwm_bytes": 43757568,
+        "vm_size_bytes": 417087488
+      },
+      "reader_after_close": {
+        "pid": 70916,
+        "vm_rss_bytes": 42237952,
+        "vm_hwm_bytes": 43311104,
+        "vm_size_bytes": 414523392
+      },
+      "reader_after_10_open_close_cycles": {
+        "pid": 70916,
+        "vm_rss_bytes": 49176576,
+        "vm_hwm_bytes": 49176576,
+        "vm_size_bytes": 421281792
+      }
+    },
+    "inherited_ru_maxrss_bytes_note": 203288576
+  },
+  "reader_peak_under_500mb_target": true
+}

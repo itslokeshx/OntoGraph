@@ -35,5 +35,9 @@ class StorageLockError(OntoGraphError):
     """Raised when a single-writer lock or reader lease cannot be acquired."""
 
 
+class StorageSpaceError(OntoGraphError):
+    """Raised when disk free space or configured workspace cache quota blocks publication."""
+
+
 class ParseError(OntoGraphError):
     """Raised for unrecoverable parsing failures outside normal per-file error accounting."""
