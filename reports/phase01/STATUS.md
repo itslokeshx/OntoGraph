@@ -1,11 +1,11 @@
 # Phase 1 Implementation Status
 
-- **Current milestone:** M02 Complete -> Starting M03 (SQLite schema, source preservation, FTS5)
-- **Completed milestones:** M01, M02
+- **Current milestone:** M03 Complete -> Starting M04 (Tree-sitter extractors and registry)
+- **Completed milestones:** M01, M02, M03
 - **Git branch:** `phase01/repository-intelligence-v1`
-- **Current state:** Implemented `errors.py`, `config.py`, `workspace.py` (`WorkspaceJail` with `O_NOFOLLOW`/`O_NONBLOCK` boundary checks), `index/hashing.py`, `index/languages.py` (Level A/B/C offline registry), and `index/inventory.py` (deterministic git/policy-aware inventory).
-- **Latest verified test result:** `14 passed` (`pytest -q`), `ruff check`, `mypy --strict` all passing with zero errors.
-- **Remaining requirements:** M03–M13.
+- **Current state:** Implemented `graph/ontology.py` (6 node kinds, 9 forward families, 18 directional IDs), `graph/models.py`, `storage/schema.py`, `storage/migrations.py`, `storage/source_store.py` (SHA-256 compressed CAS), `storage/fts.py` (external-content FTS5), and `storage/database.py` (WAL + durability).
+- **Latest verified test result:** `18 passed` (`pytest -q`), `ruff check`, `mypy --strict` all passing.
+- **Remaining requirements:** M04–M13.
 - **Open issues:**
-  - Disk space on `/` is 5.7 GiB free (98% used); keep temporary benchmark artifacts bounded/cleaned.
-- **Continuation instructions:** Implement `graph/ontology.py`, `graph/models.py`, `storage/schema.py`, `storage/migrations.py`, `storage/source_store.py`, `storage/fts.py`, and `storage/database.py` with tests.
+  - Disk space on `/` is ~5.7 GiB free; keep temporary benchmark workspaces cleaned up.
+- **Continuation instructions:** Inspect actual Tree-sitter AST node kinds/fields for JS, TS, TSX, Python, and implement `extractors/{base,javascript,typescript,python,web,registry}.py` + unit tests.

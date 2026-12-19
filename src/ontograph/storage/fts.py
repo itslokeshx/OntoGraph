@@ -1,0 +1,216 @@
+"""External-content SQLite FTS5 indexing, code-aware tokenization, and safe search."""
+
+from __future__ import annotations
+
+import re
+import sqlite3
+from dataclasses import dataclass
+from typing import Any
+
+_IDENT_SPLIT_RE = re.compile(r"[A-Za-z0-9_]+")
+_CAMEL_RE = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+_TOKEN_RE = re.compile(r"[A-Za-z0-9_]+")
+
+
+@dataclass(frozen=True)
+class FtsSearchHit:
+    """Ranked lexical search match tied to a pinned snapshot."""
+
+    file_id: int
+    path: str
+    score: float
+    language: str
+    sha256: str
+    snapshot_id: str
+    matched_fields: tuple[str, ...]
+
+
+def expand_identifier_tokens(text: str) -> str:
+    """Expand camelCase, PascalCase, snake_case, and dotted names into searchable tokens."""
+    out: list[str] = []
+    for raw in _IDENT_SPLIT_RE.findall(text):
+        out.append(raw)
+        camel_split = _CAMEL_RE.sub(" ", raw)
+        for part in camel_split.split():
+            for sub in part.split("_"):
+                if sub and sub != raw:
+                    out.append(sub)
+    return " ".join(out)
+
+
+def prepare_fts_fields(
+    path: str,
+    identifiers: str,
+    literals: str,
+    body: str,
+) -> tuple[str, str, str, str]:
+    """Produce normalized weighted FTS5 fields preserving raw & split tokens."""
+    path_tokens = f"{path} {expand_identifier_tokens(path)}"
+    ident_tokens = f"{identifiers} {expand_identifier_tokens(identifiers)}".strip()
+    lit_tokens = literals.strip()
+    body_tokens = body
+    return path_tokens, ident_tokens, lit_tokens, body_tokens
+
+
+def upsert_fts_document(
+    conn: sqlite3.Connection,
+    file_id: int,
+    path: str,
+    identifiers: str,
+    literals: str,
+    body: str,
+) -> None:
+    """Transactionally synchronize external-content FTS5 (delete old posting before insert)."""
+    p_tok, i_tok, l_tok, b_tok = prepare_fts_fields(path, identifiers, literals, body)
+
+    old = conn.execute(
+        "SELECT path, identifiers, literals, body FROM fts_docs WHERE file_id = ?",
+        (file_id,),
+    ).fetchone()
+    if old is not None:
+        conn.execute(
+            "INSERT INTO fts_files(fts_files, rowid, path, identifiers, literals, body) "
+            "VALUES ('delete', ?, ?, ?, ?, ?)",
+            (file_id, old[0], old[1], old[2], old[3]),
+        )
+        conn.execute(
+            "UPDATE fts_docs SET path = ?, identifiers = ?, literals = ?, body = ? "
+            "WHERE file_id = ?",
+            (p_tok, i_tok, l_tok, b_tok, file_id),
+        )
+    else:
+        conn.execute(
+            "INSERT INTO fts_docs(file_id, path, identifiers, literals, body) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (file_id, p_tok, i_tok, l_tok, b_tok),
+        )
+
+    conn.execute(
+        "INSERT INTO fts_files(rowid, path, identifiers, literals, body) VALUES (?, ?, ?, ?, ?)",
+        (file_id, p_tok, i_tok, l_tok, b_tok),
+    )
+
+
+def delete_fts_document(conn: sqlite3.Connection, file_id: int) -> None:
+    """Remove an existing FTS5 document using its stored old values first."""
+    old = conn.execute(
+        "SELECT path, identifiers, literals, body FROM fts_docs WHERE file_id = ?",
+        (file_id,),
+    ).fetchone()
+    if old is None:
+        return
+    conn.execute(
+        "INSERT INTO fts_files(fts_files, rowid, path, identifiers, literals, body) "
+        "VALUES ('delete', ?, ?, ?, ?, ?)",
+        (file_id, old[0], old[1], old[2], old[3]),
+    )
+    conn.execute("DELETE FROM fts_docs WHERE file_id = ?", (file_id,))
+
+
+def build_safe_fts_query(raw_query: str) -> str:
+    """Sanitize arbitrary user/error text into a crash-free FTS5 MATCH expression."""
+    cleaned = raw_query.strip()
+    if not cleaned:
+        return ""
+    tokens: list[str] = []
+    seen: set[str] = set()
+    for match in _TOKEN_RE.findall(cleaned):
+        # Also include camelCase / snake_case split subtokens as fallback terms
+        tok = match.strip("_")
+        if not tok:
+            continue
+        lower = tok.lower()
+        if lower in ("and", "or", "not", "near"):
+            # Quote FTS5 reserved keywords
+            quoted = f'"{tok}"'
+            if quoted not in seen:
+                seen.add(quoted)
+                tokens.append(quoted)
+            continue
+        if tok not in seen:
+            seen.add(tok)
+            tokens.append(f'"{tok}"')
+        for sub in expand_identifier_tokens(tok).split():
+            if len(sub) >= 2 and sub not in seen:
+                seen.add(sub)
+                tokens.append(f'"{sub}"')
+    if not tokens:
+        return ""
+    # Cap query terms to bound FTS work; combine with OR after top exact tokens
+    return " OR ".join(tokens[:24])
+
+
+def search_fts(
+    conn: sqlite3.Connection,
+    query: str,
+    *,
+    limit: int = 20,
+    weights: tuple[float, float, float, float] = (3.0, 2.5, 2.0, 1.0),
+    snapshot_id: str = "",
+) -> list[FtsSearchHit]:
+    """Run weighted BM25 FTS5 lexical search across all indexed text files."""
+    if limit <= 0:
+        return []
+    match_expr = build_safe_fts_query(query)
+    if not match_expr:
+        return []
+
+    w_p, w_i, w_l, w_b = weights
+    sql = (
+        "SELECT files.file_id, files.path, "
+        "bm25(fts_files, ?, ?, ?, ?) AS bm25_score, "
+        "files.language, files.sha256, "
+        "d.path, d.identifiers, d.literals, d.body "
+        "FROM fts_files "
+        "JOIN files ON files.file_id = fts_files.rowid "
+        "JOIN fts_docs d ON d.file_id = files.file_id "
+        "WHERE fts_files MATCH ? "
+        "ORDER BY bm25_score ASC, files.path ASC "
+        "LIMIT ?"
+    )
+    rows = conn.execute(sql, (w_p, w_i, w_l, w_b, match_expr, limit)).fetchall()
+    query_terms = {t.strip('"').lower() for t in match_expr.split(" OR ") if t.strip('"')}
+    hits: list[FtsSearchHit] = []
+    for row in rows:
+        matched: list[str] = []
+        for field_name, field_val in zip(
+            ("path", "identifiers", "literals", "body"),
+            row[5:9],
+            strict=True,
+        ):
+            lower_val = (field_val or "").lower()
+            if any(term in lower_val for term in query_terms):
+                matched.append(field_name)
+        hits.append(
+            FtsSearchHit(
+                file_id=int(row[0]),
+                path=str(row[1]),
+                score=float(row[2]),
+                language=str(row[3]),
+                sha256=str(row[4]),
+                snapshot_id=snapshot_id,
+                matched_fields=tuple(matched) if matched else ("body",),
+            )
+        )
+    return hits
+
+
+def verify_fts_integrity(conn: sqlite3.Connection) -> dict[str, Any]:
+    """Run FTS5 integrity-check and verify row counts match indexed text files."""
+    integrity_ok = True
+    error: str | None = None
+    try:
+        conn.execute("INSERT INTO fts_files(fts_files) VALUES ('integrity-check')")
+    except sqlite3.DatabaseError as exc:
+        integrity_ok = False
+        error = str(exc)
+
+    docs_count = int(conn.execute("SELECT COUNT(*) FROM fts_docs").fetchone()[0])
+    files_count = int(conn.execute("SELECT COUNT(*) FROM files").fetchone()[0])
+    return {
+        "integrity_ok": integrity_ok and (docs_count == files_count),
+        "fts_integrity_check": integrity_ok,
+        "fts_docs_count": docs_count,
+        "files_count": files_count,
+        "error": error,
+    }
