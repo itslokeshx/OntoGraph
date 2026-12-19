@@ -1,0 +1,305 @@
+[
+  {
+    "repository": "sqladmin",
+    "self_edges_count": 5,
+    "self_edges": [
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "sqladmin/flash.py",
+        "line": 71,
+        "symbol": "Flash.flash",
+        "symbol_key": "sym:sqladmin/flash.py:Flash.flash:method",
+        "provenance": "self_recursion"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "sqladmin/helpers.py",
+        "line": 474,
+        "symbol": "_coerce_array_items",
+        "symbol_key": "sym:sqladmin/helpers.py:_coerce_array_items:function",
+        "provenance": "self_recursion"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "EXACT_BINDING",
+        "file": "sqladmin/models.py",
+        "line": 1095,
+        "symbol": "ModelView._default_formatter",
+        "symbol_key": "sym:sqladmin/models.py:ModelView._default_formatter:method",
+        "provenance": "receiver_self"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "EXACT_BINDING",
+        "file": "sqladmin/models.py",
+        "line": 1117,
+        "symbol": "ModelView._default_formatter_detail",
+        "symbol_key": "sym:sqladmin/models.py:ModelView._default_formatter_detail:method",
+        "provenance": "receiver_self"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "EXACT_BINDING",
+        "file": "sqladmin/models.py",
+        "line": 1902,
+        "symbol": "ModelView._search_expression_any",
+        "symbol_key": "sym:sqladmin/models.py:ModelView._search_expression_any:method",
+        "provenance": "receiver_self"
+      }
+    ],
+    "suspicious_routes_count": 0,
+    "suspicious_routes": [],
+    "cross_file_handle_count": 0,
+    "cross_file_handles_sample": [],
+    "suspicious_express_handlers_count": 0,
+    "suspicious_express_handlers": [],
+    "route_namespaces_count": 0,
+    "route_namespaces_sample": [],
+    "ambiguous_http_requests_count": 0,
+    "ambiguous_http_requests": [],
+    "fe_be_bridges_count": 0,
+    "fe_be_paths": []
+  },
+  {
+    "repository": "starlette",
+    "self_edges_count": 5,
+    "self_edges": [
+      {
+        "family": "CALLS",
+        "subtype": "constructor",
+        "tier": "EXACT_BINDING",
+        "file": "starlette/datastructures.py",
+        "line": 70,
+        "symbol": "URL.__init__",
+        "symbol_key": "sym:starlette/datastructures.py:URL.__init__:constructor",
+        "provenance": "same_file_constructor"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "constructor",
+        "tier": "EXACT_BINDING",
+        "file": "starlette/datastructures.py",
+        "line": 291,
+        "symbol": "ImmutableMultiDict.__init__",
+        "symbol_key": "sym:starlette/datastructures.py:ImmutableMultiDict.__init__:constructor",
+        "provenance": "same_file_constructor"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "starlette/middleware/cors.py",
+        "line": 153,
+        "symbol": "CORSMiddleware.send",
+        "symbol_key": "sym:starlette/middleware/cors.py:CORSMiddleware.send:method",
+        "provenance": "self_recursion"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "EXACT_BINDING",
+        "file": "starlette/schemas.py",
+        "line": 67,
+        "symbol": "BaseSchemaGenerator.get_endpoints",
+        "symbol_key": "sym:starlette/schemas.py:BaseSchemaGenerator.get_endpoints:method",
+        "provenance": "receiver_self"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "constructor",
+        "tier": "LEXICAL_SCOPE",
+        "file": "starlette/schemas.py",
+        "line": 127,
+        "symbol": "BaseSchemaGenerator.OpenAPIResponse",
+        "symbol_key": "sym:starlette/schemas.py:BaseSchemaGenerator.OpenAPIResponse:method",
+        "provenance": "self_recursion"
+      }
+    ],
+    "suspicious_routes_count": 0,
+    "suspicious_routes": [],
+    "cross_file_handle_count": 0,
+    "cross_file_handles_sample": [],
+    "suspicious_express_handlers_count": 0,
+    "suspicious_express_handlers": [],
+    "route_namespaces_count": 0,
+    "route_namespaces_sample": [],
+    "ambiguous_http_requests_count": 0,
+    "ambiguous_http_requests": [],
+    "fe_be_bridges_count": 0,
+    "fe_be_paths": []
+  },
+  {
+    "repository": "fastify",
+    "self_edges_count": 7,
+    "self_edges": [
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "lib/hooks.js",
+        "line": 153,
+        "symbol": "hookRunnerApplication.next",
+        "symbol_key": "sym:lib/hooks.js:hookRunnerApplication.next:function",
+        "provenance": "self_recursion"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "lib/initial-config-validation.js",
+        "line": 29,
+        "symbol": "deepFreezeObject",
+        "symbol_key": "sym:lib/initial-config-validation.js:deepFreezeObject:function",
+        "provenance": "self_recursion"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "lib/validation.js",
+        "line": 100,
+        "symbol": "lowerCaseHeadersSchema",
+        "symbol_key": "sym:lib/validation.js:lowerCaseHeadersSchema:function",
+        "provenance": "self_recursion"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "lib/validation.js",
+        "line": 227,
+        "symbol": "findExternalHeaderRef",
+        "symbol_key": "sym:lib/validation.js:findExternalHeaderRef:function",
+        "provenance": "self_recursion"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "lib/validation.js",
+        "line": 256,
+        "symbol": "findPropertyNamesRef",
+        "symbol_key": "sym:lib/validation.js:findPropertyNamesRef:function",
+        "provenance": "self_recursion"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "scripts/validate-ecosystem-links.js",
+        "line": 78,
+        "symbol": "checkGitHubRepo",
+        "symbol_key": "sym:scripts/validate-ecosystem-links.js:checkGitHubRepo:function",
+        "provenance": "self_recursion"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "test/helper.js",
+        "line": 543,
+        "symbol": "partialDeepStrictEqual",
+        "symbol_key": "sym:test/helper.js:partialDeepStrictEqual:function",
+        "provenance": "self_recursion"
+      }
+    ],
+    "suspicious_routes_count": 0,
+    "suspicious_routes": [],
+    "cross_file_handle_count": 0,
+    "cross_file_handles_sample": [],
+    "suspicious_express_handlers_count": 0,
+    "suspicious_express_handlers": [],
+    "route_namespaces_count": 0,
+    "route_namespaces_sample": [],
+    "ambiguous_http_requests_count": 0,
+    "ambiguous_http_requests": [],
+    "fe_be_bridges_count": 0,
+    "fe_be_paths": []
+  },
+  {
+    "repository": "jotai",
+    "self_edges_count": 3,
+    "self_edges": [
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "src/vanilla/utils/freezeAtom.ts",
+        "line": 19,
+        "symbol": "deepFreeze",
+        "symbol_key": "sym:src/vanilla/utils/freezeAtom.ts:deepFreeze:function",
+        "provenance": "self_recursion"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "tests/vanilla/internals.test.tsx",
+        "line": 667,
+        "symbol": "measureMaxSyncRecursionDepth.descend",
+        "symbol_key": "sym:tests/vanilla/internals.test.tsx:measureMaxSyncRecursionDepth.descend:test",
+        "provenance": "self_recursion"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "tests/vanilla/store.test.tsx",
+        "line": 1019,
+        "symbol": "<anon@27132>.getMaxDepth.d",
+        "symbol_key": "sym:tests/vanilla/store.test.tsx:<anon@27132>.getMaxDepth.d:test",
+        "provenance": "self_recursion"
+      }
+    ],
+    "suspicious_routes_count": 0,
+    "suspicious_routes": [],
+    "cross_file_handle_count": 0,
+    "cross_file_handles_sample": [],
+    "suspicious_express_handlers_count": 0,
+    "suspicious_express_handlers": [],
+    "route_namespaces_count": 0,
+    "route_namespaces_sample": [],
+    "ambiguous_http_requests_count": 0,
+    "ambiguous_http_requests": [],
+    "fe_be_bridges_count": 0,
+    "fe_be_paths": []
+  },
+  {
+    "repository": "nextjs-subscription-payments",
+    "self_edges_count": 1,
+    "self_edges": [
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "utils/supabase/admin.ts",
+        "line": 63,
+        "symbol": "upsertPriceRecord",
+        "symbol_key": "sym:utils/supabase/admin.ts:upsertPriceRecord:function",
+        "provenance": "self_recursion"
+      }
+    ],
+    "suspicious_routes_count": 0,
+    "suspicious_routes": [],
+    "cross_file_handle_count": 0,
+    "cross_file_handles_sample": [],
+    "suspicious_express_handlers_count": 0,
+    "suspicious_express_handlers": [],
+    "route_namespaces_count": 2,
+    "route_namespaces_sample": [
+      "root:GET",
+      "root:POST"
+    ],
+    "ambiguous_http_requests_count": 0,
+    "ambiguous_http_requests": [],
+    "fe_be_bridges_count": 0,
+    "fe_be_paths": []
+  }
+]

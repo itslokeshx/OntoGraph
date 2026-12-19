@@ -1,0 +1,217 @@
+{
+  "gate_status": "PASS",
+  "sampled": 143,
+  "reviewed": 143,
+  "correct": 143,
+  "incorrect": 0,
+  "uncertain": 0,
+  "skipped": 0,
+  "pending": 0,
+  "invalid_verdicts": [],
+  "adjudication_coverage": 1.0,
+  "precision": 1.0,
+  "ci_95": [
+    0.9738,
+    1.0
+  ],
+  "by_language": {
+    "javascript": {
+      "correct": 27,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.8754,
+        1.0
+      ]
+    },
+    "python": {
+      "correct": 28,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.8794,
+        1.0
+      ]
+    },
+    "tsx": {
+      "correct": 73,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.95,
+        1.0
+      ]
+    },
+    "typescript": {
+      "correct": 15,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.7961,
+        1.0
+      ]
+    }
+  },
+  "by_relation": {
+    "CALLS": {
+      "correct": 70,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.948,
+        1.0
+      ]
+    },
+    "HTTP_LINK": {
+      "correct": 3,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.4385,
+        1.0
+      ]
+    },
+    "UI_LINK": {
+      "correct": 70,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.948,
+        1.0
+      ]
+    }
+  },
+  "by_tier": {
+    "EXACT_BINDING": {
+      "correct": 78,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.9531,
+        1.0
+      ]
+    },
+    "IMPORT_BINDING": {
+      "correct": 24,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.862,
+        1.0
+      ]
+    },
+    "INHERITED": {
+      "correct": 8,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.6756,
+        1.0
+      ]
+    },
+    "LEXICAL_SCOPE": {
+      "correct": 22,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.8513,
+        1.0
+      ]
+    },
+    "ROUTE_MATCH": {
+      "correct": 3,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.4385,
+        1.0
+      ]
+    },
+    "TYPED_MEMBER": {
+      "correct": 8,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.6756,
+        1.0
+      ]
+    }
+  },
+  "by_repository": {
+    "fastify": {
+      "correct": 14,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.7847,
+        1.0
+      ]
+    },
+    "jotai": {
+      "correct": 49,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.9273,
+        1.0
+      ]
+    },
+    "nextjs-subscription-payments": {
+      "correct": 52,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.9312,
+        1.0
+      ]
+    },
+    "sqladmin": {
+      "correct": 14,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.7847,
+        1.0
+      ]
+    },
+    "starlette": {
+      "correct": 14,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.7847,
+        1.0
+      ]
+    }
+  },
+  "frozen_commit": "2f0c71f90a1ecb5435a51857190526aaf536f47c",
+  "reviewer": "ai-assistant (held-out 5-repo AI review; NOT independent human Gate G1-G approval)",
+  "official_g1g_status": "PENDING_INDEPENDENT_REVIEW",
+  "queue_file": "reports/phase01/v1.1.1/heldout5_independent_review_queue.jsonl",
+  "queue_remains_blank": true,
+  "strict_provenance_and_endpoint_precision": 1.0,
+  "endpoint_identity_only_precision": 1.0,
+  "caveats": [
+    "HTTP_LINK sample size is n=3 (nextjs-subscription-payments only; sqladmin, starlette, and fastify served as non-FastAPI/non-Express negative controls yielding 0 false routes), giving a wide 95% Wilson CI [0.4385, 1.0].",
+    "Minor non-sampled observation: Python class methods whose name matches an imported/outer function or nested callable (e.g., TaggedJSONSerializer.loads/dumps in dev18 flask, Flash.flash in sqladmin, CORSMiddleware.send in starlette) matched self_recursion because calls.py did not restrict self_recursion to non-method frames.",
+    "nextjs-subscription-payments uses Supabase server actions rather than fetch()/axios REST calls, yielding 0 client->route bridges."
+  ]
+}

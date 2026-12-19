@@ -1,0 +1,329 @@
+{
+  "frozen_commit": "2f0c71f90a1ecb5435a51857190526aaf536f47c",
+  "dev8_sample_total": 240,
+  "dev8_outcome_counts": {
+    "UNCHANGED_CORRECT": 238,
+    "CORRECT_UPDATED_PROVENANCE": 2
+  },
+  "dev8_non_unchanged": [
+    {
+      "review_id": "fresh-mocha-0028",
+      "repo": "mocha",
+      "family": "CALLS",
+      "expected": "CORRECT",
+      "outcome": "CORRECT_UPDATED_PROVENANCE",
+      "old_prov": "nested_lexical",
+      "new_prov": "self_recursion"
+    },
+    {
+      "review_id": "fresh-zustand-0027",
+      "repo": "zustand",
+      "family": "CALLS",
+      "expected": "CORRECT",
+      "outcome": "CORRECT_UPDATED_PROVENANCE",
+      "old_prov": "same_file_lexical",
+      "new_prov": "self_recursion"
+    }
+  ],
+  "dev10_sample_total": 330,
+  "dev10_outcome_counts": {
+    "UNCHANGED_CORRECT": 306,
+    "CORRECTED_REMOVED": 8,
+    "CORRECTED_REPLACED": 15,
+    "CORRECT_MIGRATED_KEY": 1
+  },
+  "dev10_non_unchanged": [
+    {
+      "review_id": "gen-bulletproof-react-0008",
+      "repo": "bulletproof-react",
+      "family": "CALLS",
+      "expected": "INCORRECT",
+      "outcome": "CORRECTED_REMOVED",
+      "old_prov": "nested_lexical"
+    },
+    {
+      "review_id": "gen-flask-0001",
+      "repo": "flask",
+      "family": "HTTP_LINK",
+      "expected": "INCORRECT",
+      "outcome": "CORRECTED_REMOVED",
+      "old_prov": "fastapi_route"
+    },
+    {
+      "review_id": "gen-flask-0002",
+      "repo": "flask",
+      "family": "HTTP_LINK",
+      "expected": "INCORRECT",
+      "outcome": "CORRECTED_REPLACED",
+      "old_prov": "fastapi_route",
+      "replacement": [
+        {
+          "prov": "flask_route",
+          "dst": "test_robust_teardown.index"
+        }
+      ]
+    },
+    {
+      "review_id": "gen-flask-0003",
+      "repo": "flask",
+      "family": "HTTP_LINK",
+      "expected": "INCORRECT",
+      "outcome": "CORRECTED_REPLACED",
+      "old_prov": "fastapi_route",
+      "replacement": [
+        {
+          "prov": "flask_route",
+          "dst": "test_session_accessed.do_set"
+        }
+      ]
+    },
+    {
+      "review_id": "gen-flask-0004",
+      "repo": "flask",
+      "family": "HTTP_LINK",
+      "expected": "INCORRECT",
+      "outcome": "CORRECTED_REPLACED",
+      "old_prov": "fastapi_route",
+      "replacement": [
+        {
+          "prov": "flask_route",
+          "dst": "block"
+        }
+      ]
+    },
+    {
+      "review_id": "gen-flask-0005",
+      "repo": "flask",
+      "family": "HTTP_LINK",
+      "expected": "INCORRECT",
+      "outcome": "CORRECTED_REPLACED",
+      "old_prov": "fastapi_route",
+      "replacement": [
+        {
+          "prov": "flask_route",
+          "dst": "process"
+        }
+      ]
+    },
+    {
+      "review_id": "gen-flask-0006",
+      "repo": "flask",
+      "family": "HTTP_LINK",
+      "expected": "INCORRECT",
+      "outcome": "CORRECTED_REPLACED",
+      "old_prov": "fastapi_route",
+      "replacement": [
+        {
+          "prov": "flask_route",
+          "dst": "test_open_session_with_endpoint.index"
+        }
+      ]
+    },
+    {
+      "review_id": "gen-flask-0007",
+      "repo": "flask",
+      "family": "HTTP_LINK",
+      "expected": "INCORRECT",
+      "outcome": "CORRECTED_REPLACED",
+      "old_prov": "fastapi_route",
+      "replacement": [
+        {
+          "prov": "flask_route",
+          "dst": "test_max_content_length.index"
+        }
+      ]
+    },
+    {
+      "review_id": "gen-flask-0008",
+      "repo": "flask",
+      "family": "HTTP_LINK",
+      "expected": "INCORRECT",
+      "outcome": "CORRECTED_REMOVED",
+      "old_prov": "fastapi_route"
+    },
+    {
+      "review_id": "gen-flask-0009",
+      "repo": "flask",
+      "family": "HTTP_LINK",
+      "expected": "INCORRECT",
+      "outcome": "CORRECTED_REPLACED",
+      "old_prov": "fastapi_route",
+      "replacement": [
+        {
+          "prov": "flask_route",
+          "dst": "result"
+        }
+      ]
+    },
+    {
+      "review_id": "gen-flask-0010",
+      "repo": "flask",
+      "family": "HTTP_LINK",
+      "expected": "INCORRECT",
+      "outcome": "CORRECTED_REPLACED",
+      "old_prov": "fastapi_route",
+      "replacement": [
+        {
+          "prov": "flask_route",
+          "dst": "add"
+        }
+      ]
+    },
+    {
+      "review_id": "gen-flask-0011",
+      "repo": "flask",
+      "family": "HTTP_LINK",
+      "expected": "INCORRECT",
+      "outcome": "CORRECTED_REMOVED",
+      "old_prov": "fastapi_route"
+    },
+    {
+      "review_id": "gen-flask-0012",
+      "repo": "flask",
+      "family": "HTTP_LINK",
+      "expected": "INCORRECT",
+      "outcome": "CORRECTED_REPLACED",
+      "old_prov": "fastapi_route",
+      "replacement": [
+        {
+          "prov": "flask_route",
+          "dst": "test_session_accessed.do_nothing"
+        }
+      ]
+    },
+    {
+      "review_id": "gen-flask-0013",
+      "repo": "flask",
+      "family": "HTTP_LINK",
+      "expected": "INCORRECT",
+      "outcome": "CORRECTED_REMOVED",
+      "old_prov": "fastapi_route"
+    },
+    {
+      "review_id": "gen-flask-0014",
+      "repo": "flask",
+      "family": "HTTP_LINK",
+      "expected": "INCORRECT",
+      "outcome": "CORRECTED_REPLACED",
+      "old_prov": "fastapi_route",
+      "replacement": [
+        {
+          "prov": "flask_route",
+          "dst": "test_blueprint_renaming.index"
+        }
+      ]
+    },
+    {
+      "review_id": "gen-flask-0015",
+      "repo": "flask",
+      "family": "HTTP_LINK",
+      "expected": "INCORRECT",
+      "outcome": "CORRECTED_REPLACED",
+      "old_prov": "fastapi_route",
+      "replacement": [
+        {
+          "prov": "flask_route",
+          "dst": "test_session_accessed.do_get"
+        }
+      ]
+    },
+    {
+      "review_id": "gen-flask-0016",
+      "repo": "flask",
+      "family": "HTTP_LINK",
+      "expected": "INCORRECT",
+      "outcome": "CORRECTED_REMOVED",
+      "old_prov": "fastapi_route"
+    },
+    {
+      "review_id": "gen-flask-0017",
+      "repo": "flask",
+      "family": "HTTP_LINK",
+      "expected": "INCORRECT",
+      "outcome": "CORRECTED_REPLACED",
+      "old_prov": "fastapi_route",
+      "replacement": [
+        {
+          "prov": "flask_route",
+          "dst": "test_provide_automatic_options_arg_disable.index"
+        }
+      ]
+    },
+    {
+      "review_id": "gen-flask-0018",
+      "repo": "flask",
+      "family": "HTTP_LINK",
+      "expected": "INCORRECT",
+      "outcome": "CORRECTED_REPLACED",
+      "old_prov": "fastapi_route",
+      "replacement": [
+        {
+          "prov": "flask_route",
+          "dst": "test_blueprint_renaming.error"
+        }
+      ]
+    },
+    {
+      "review_id": "gen-flask-0019",
+      "repo": "flask",
+      "family": "HTTP_LINK",
+      "expected": "INCORRECT",
+      "outcome": "CORRECTED_REPLACED",
+      "old_prov": "fastapi_route",
+      "replacement": [
+        {
+          "prov": "flask_route",
+          "dst": "test_trusted_hosts_config.index"
+        }
+      ]
+    },
+    {
+      "review_id": "gen-flask-0020",
+      "repo": "flask",
+      "family": "HTTP_LINK",
+      "expected": "INCORRECT",
+      "outcome": "CORRECTED_REPLACED",
+      "old_prov": "fastapi_route",
+      "replacement": [
+        {
+          "prov": "flask_route",
+          "dst": "test_blueprint_renaming.index2"
+        }
+      ]
+    },
+    {
+      "review_id": "gen-flask-0021",
+      "repo": "flask",
+      "family": "HTTP_LINK",
+      "expected": "INCORRECT",
+      "outcome": "CORRECTED_REMOVED",
+      "old_prov": "fastapi_route"
+    },
+    {
+      "review_id": "gen-flask-0026",
+      "repo": "flask",
+      "family": "CALLS",
+      "expected": "CORRECT",
+      "outcome": "CORRECT_MIGRATED_KEY",
+      "old_prov": "import_binding",
+      "replacement": [
+        {
+          "prov": "receiver_self",
+          "dst": "TaggedJSONSerializer._untag_scan"
+        },
+        {
+          "prov": "self_recursion",
+          "dst": "TaggedJSONSerializer.loads"
+        }
+      ]
+    },
+    {
+      "review_id": "gen-flask-0028",
+      "repo": "flask",
+      "family": "CALLS",
+      "expected": "INCORRECT",
+      "outcome": "CORRECTED_REMOVED",
+      "old_prov": "namespace_member:_json"
+    }
+  ]
+}
