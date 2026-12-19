@@ -8,13 +8,27 @@ __pycache__/
 venv/
 env/
 
-# Tool caches and packaging artifacts
+# Tool caches, test reports, and packaging artifacts
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.hypothesis/
+.coverage
+htmlcov/
+build/
+dist/
 *.egg-info/
+
+# Local databases and environment secrets
 .cache.db*
+*.db-wal
+*.db-shm
+.env
+.env.*
+!.env.example
 
 # OS/editor noise
 .DS_Store
 Thumbs.db
+.vscode/
+.idea/

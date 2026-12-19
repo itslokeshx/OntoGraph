@@ -4,7 +4,7 @@
 
 OntoGraph is a local-first, read-only, model-agnostic MCP code intelligence engine designed to localize bugs across private polyglot repositories (100–50,000+ files) on ordinary 4-core / 8–16 GB laptops without cloud indexing, live per-language LSP daemons, or prompt-prefix cache invalidation.
 
-For the full 71-page research investigation, literature verification, FMEA, and acceptance proofs behind this selection, see [`docs/research/OntoGraph Research.pdf`](docs/research/OntoGraph%20Research.pdf). The superseded Phase 1–2 prototype is preserved in git history under `archive/v1/`.
+For the binding v1 engineering specification, see [`docs/blueprints/v1-final-architecture.pdf`](docs/blueprints/v1-final-architecture.pdf), and for the full 71-page research investigation, see [`docs/research/ontograph-research.pdf`](docs/research/ontograph-research.pdf). See [`docs/README.md`](docs/README.md) for the full documentation index and [`docs/plan/implementation-plan.html`](docs/plan/implementation-plan.html) for the interactive sprint tracker. The superseded Phase 1–2 prototype is preserved in git history under `archive/v1/` (prior to `c604527`).
 
 ---
 
@@ -107,10 +107,11 @@ OntoGraph/
 ├── training/                       # Offline only (excluded from runtime wheel): Git mirrors, LeakageAuditor, PyG trainer
 ├── benchmarks/                     # 100–50K cgroup systems suite, 12-stress suite, Level-1 & Level-3 harnesses
 ├── docs/
+│   ├── README.md                   # Documentation index (active spec vs. reference inputs)
 │   ├── adr/                        # Frozen ADRs (C3/C4, SQLite+CSR, Tiered Embeddings, MCP Hygiene) & threat model
-│   ├── blueprints/                 # Architecture and engineering blueprint PDFs
-│   ├── plan/                       # Interactive implementation plan tracker (HTML)
-│   └── research/                   # Foundational research PDF (evaluation protocol, stage prompts)
+│   ├── blueprints/                 # Binding v1 final architecture spec + reference blueprint PDFs
+│   ├── plan/                       # Interactive 21-day sprint tracker (implementation-plan.html)
+│   └── research/                   # Foundational research PDF (ontograph-research.pdf)
 ├── manifests/                      # SHA-256 checksummed repo scale & dataset split manifests
 ├── receipts/                       # Archived stage verification receipts (receipts/stage_<N>.json)
 └── tests/                          # 18-category QA suite + mutation & negative-control checks
