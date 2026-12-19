@@ -1,0 +1,117 @@
+{
+  "gate_status": "PENDING_INDEPENDENT_REVIEW",
+  "sampled": 240,
+  "reviewed": 0,
+  "correct": 0,
+  "incorrect": 0,
+  "uncertain": 0,
+  "skipped": 0,
+  "pending": 240,
+  "adjudication_coverage": 0.0,
+  "precision": null,
+  "ci_95": null,
+  "by_language": {
+    "javascript": {
+      "correct": 0,
+      "incorrect": 0,
+      "other": 69,
+      "precision": null,
+      "ci_95": null
+    },
+    "jsx": {
+      "correct": 0,
+      "incorrect": 0,
+      "other": 9,
+      "precision": null,
+      "ci_95": null
+    },
+    "python": {
+      "correct": 0,
+      "incorrect": 0,
+      "other": 54,
+      "precision": null,
+      "ci_95": null
+    },
+    "tsx": {
+      "correct": 0,
+      "incorrect": 0,
+      "other": 75,
+      "precision": null,
+      "ci_95": null
+    },
+    "typescript": {
+      "correct": 0,
+      "incorrect": 0,
+      "other": 33,
+      "precision": null,
+      "ci_95": null
+    }
+  },
+  "by_relation": {
+    "CALLS": {
+      "correct": 0,
+      "incorrect": 0,
+      "other": 158,
+      "precision": null,
+      "ci_95": null
+    },
+    "HTTP_LINK": {
+      "correct": 0,
+      "incorrect": 0,
+      "other": 35,
+      "precision": null,
+      "ci_95": null
+    },
+    "UI_LINK": {
+      "correct": 0,
+      "incorrect": 0,
+      "other": 47,
+      "precision": null,
+      "ci_95": null
+    }
+  },
+  "by_tier": {
+    "EXACT_BINDING": {
+      "correct": 0,
+      "incorrect": 0,
+      "other": 61,
+      "precision": null,
+      "ci_95": null
+    },
+    "IMPORT_BINDING": {
+      "correct": 0,
+      "incorrect": 0,
+      "other": 66,
+      "precision": null,
+      "ci_95": null
+    },
+    "INHERITED": {
+      "correct": 0,
+      "incorrect": 0,
+      "other": 3,
+      "precision": null,
+      "ci_95": null
+    },
+    "LEXICAL_SCOPE": {
+      "correct": 0,
+      "incorrect": 0,
+      "other": 74,
+      "precision": null,
+      "ci_95": null
+    },
+    "ROUTE_MATCH": {
+      "correct": 0,
+      "incorrect": 0,
+      "other": 35,
+      "precision": null,
+      "ci_95": null
+    },
+    "TYPED_MEMBER": {
+      "correct": 0,
+      "incorrect": 0,
+      "other": 1,
+      "precision": null,
+      "ci_95": null
+    }
+  }
+}

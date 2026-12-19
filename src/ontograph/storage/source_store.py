@@ -63,7 +63,13 @@ class SourceStore:
     def exists(self, sha256: str) -> bool:
         return self.blob_path(sha256).is_file()
 
-    def put_bytes(self, raw_bytes: bytes, expected_sha256: str | None = None) -> StoredBlobInfo:
+    def put_bytes(
+        self,
+        raw_bytes: bytes,
+        expected_sha256: str | None = None,
+        *,
+        fsync_each: bool = True,
+    ) -> StoredBlobInfo:
         """Atomically persist exact source bytes in zlib-compressed form."""
         digest = sha256_bytes(raw_bytes)
         if expected_sha256 is not None and digest != expected_sha256:
@@ -92,8 +98,9 @@ class SourceStore:
         try:
             with os.fdopen(fd, "wb") as fh:
                 fh.write(compressed)
-                fh.flush()
-                os.fsync(fh.fileno())
+                if fsync_each:
+                    fh.flush()
+                    os.fsync(fh.fileno())
             with contextlib.suppress(OSError):
                 os.chmod(tmp_path, 0o600)
             os.replace(tmp_path, dest)
@@ -108,6 +115,17 @@ class SourceStore:
             compressed_size=len(compressed),
             deduplicated=False,
         )
+
+    def flush_storage(self) -> None:
+        """Flush CAS directory/filesystem buffers once after a batch of put_bytes calls."""
+        sync_fn = getattr(os, "sync", None)
+        if callable(sync_fn):
+            with contextlib.suppress(OSError):
+                dfd = os.open(self.cas_dir, os.O_RDONLY)
+                try:
+                    os.fsync(dfd)
+                finally:
+                    os.close(dfd)
 
     def recover_bytes(self, sha256: str) -> bytes:
         """Read and decompress source bytes, verifying SHA-256 against the digest."""

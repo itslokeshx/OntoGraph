@@ -172,9 +172,31 @@ def sync_workspace(
                     prev_policy_fp = str(g_row[0]) if g_row[0] is not None else None
                     prev_base_commit = str(g_row[1]) if g_row[1] is not None else None
 
-            # Step 3: Discovery & SHA-256 inventory
+            # Step 3: Discovery & SHA-256 inventory (mtime+size hints unless verify_hashes/force)
+            known_hints: dict[str, tuple[int, int, str, str, bool, str]] | None = None
+            if not opts.verify_hashes and not force_rebuild and last_ready_gen > 0:
+                known_hints = {
+                    str(r[0]): (
+                        int(r[1]),
+                        int(r[2]),
+                        str(r[3]),
+                        str(r[4]),
+                        bool(r[5]),
+                        str(r[6]),
+                    )
+                    for r in conn.execute(
+                        "SELECT path, size, mtime_ns, sha256, encoding, encoding_reliable, "
+                        "line_ending FROM files"
+                    ).fetchall()
+                }
             t0 = time.perf_counter()
-            inv = discover_inventory(jail, policy=pol, registry=registry, cache_dir=cdir)
+            inv = discover_inventory(
+                jail,
+                policy=pol,
+                registry=registry,
+                cache_dir=cdir,
+                known_hints=known_hints,
+            )
             timings["discovery_and_hash"] = (time.perf_counter() - t0) * 1000.0
 
             changes, has_changes = classify_changes(
@@ -226,6 +248,7 @@ def sync_workspace(
                 if e.status in (InventoryStatus.INDEXED, InventoryStatus.PARTIAL)
                 and e.sha256 is not None
             }
+            wrote_cas = False
             for path, entry in eligible_entries.items():
                 if (
                     not force_rebuild
@@ -235,8 +258,18 @@ def sync_workspace(
                     and cas.exists(entry.sha256)
                 ):
                     continue
-                raw_bytes, _obs = inv.contents[path]
-                cas.put_bytes(raw_bytes, expected_sha256=entry.sha256)
+                if path not in inv.contents:
+                    # Hint skipped read earlier; read safely now if blob wasn't cached
+                    safe = jail.safe_open_read(
+                        path, max_bytes=pol.max_file_bytes, retries=pol.read_retries
+                    )
+                    cas.put_bytes(safe.data, expected_sha256=entry.sha256, fsync_each=False)
+                else:
+                    raw_bytes, _obs = inv.contents[path]
+                    cas.put_bytes(raw_bytes, expected_sha256=entry.sha256, fsync_each=False)
+                wrote_cas = True
+            if wrote_cas:
+                cas.flush_storage()
             timings["source_cas"] = (time.perf_counter() - t0) * 1000.0
 
             _sync_fault(_fault_hook, "before_parse")
@@ -265,7 +298,10 @@ def sync_workspace(
                     extractions[path] = deserialize_extraction(cached_rows[ckey])
                     reused_count += 1
                 else:
-                    raw_bytes, _obs = inv.contents[path]
+                    if path in inv.contents:
+                        raw_bytes, _obs = inv.contents[path]
+                    else:
+                        raw_bytes = cas.recover_bytes(entry.sha256)
                     ext = _parse_single_file(path, raw_bytes, lang, registry)
                     extractions[path] = ext
                     new_cache_rows.append(
@@ -281,9 +317,18 @@ def sync_workspace(
             next_gen = max(last_ready_gen, int(max_gen_row[0]) if max_gen_row else 0) + 1
             file_hashes = {p: str(e.sha256) for p, e in eligible_entries.items()}
 
+            # Ensure package/tsconfig/json config bytes are available even on mtime-hint fast paths
+            resolve_contents: dict[str, tuple[bytes, object]] = dict(inv.contents)
+            cfg_names = ("package.json", "tsconfig.json", "jsconfig.json", "pyproject.toml")
+            for path, entry in eligible_entries.items():
+                if path not in resolve_contents and entry.sha256 is not None:
+                    fname = path.rsplit("/", 1)[-1]
+                    if fname in cfg_names:
+                        resolve_contents[path] = (cas.recover_bytes(entry.sha256), None)
+
             t0 = time.perf_counter()
-            table = build_symbol_table(extractions, inv.contents, file_hashes, next_gen)
-            imp_res = resolve_all_imports(table, inv.contents, file_hashes, next_gen)
+            table = build_symbol_table(extractions, resolve_contents, file_hashes, next_gen)
+            imp_res = resolve_all_imports(table, resolve_contents, file_hashes, next_gen)
             inh_edges, supers_map = build_inheritance_edges(table, imp_res, file_hashes, next_gen)
             call_res = resolve_all_calls(table, imp_res, supers_map, file_hashes, next_gen)
             web_res = resolve_web_relationships(table, imp_res, file_hashes, next_gen)
@@ -445,7 +490,6 @@ def sync_workspace(
                     entry = eligible_entries[path]
                     ext = extractions[path]
                     assert entry.sha256 is not None
-                    raw_bytes, obs = inv.contents[path]
                     pstat_str = str(ext.parse_status)
                     comp_path = cas.blob_path(entry.sha256)
                     comp_size = comp_path.stat().st_size if comp_path.is_file() else entry.size
@@ -455,12 +499,12 @@ def sync_workspace(
                         "VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)",
                         (
                             entry.sha256,
-                            obs.size,
+                            entry.size,
                             comp_size,
-                            obs.encoding,
-                            int(obs.encoding_reliable),
-                            obs.line_ending,
-                            obs.bom,
+                            entry.encoding or "utf-8",
+                            int(entry.encoding_reliable),
+                            entry.line_ending or "none",
+                            None,
                             next_gen,
                         ),
                     )
@@ -483,19 +527,25 @@ def sync_workspace(
                                 entry.mtime_ns,
                                 pstat_str,
                                 next_gen,
-                                obs.encoding,
-                                int(obs.encoding_reliable),
-                                obs.line_ending,
+                                entry.encoding or "utf-8",
+                                int(entry.encoding_reliable),
+                                entry.line_ending or "none",
                                 fid,
                             ),
                         )
                         file_id_map[path] = fid
                         if old_sha != entry.sha256 or force_rebuild:
-                            body_txt = (
-                                obs.text
-                                if obs.text is not None
-                                else raw_bytes.decode("utf-8", "replace")
-                            )
+                            if path in inv.contents:
+                                raw_bytes, obs = inv.contents[path]
+                                body_txt = (
+                                    obs.text
+                                    if obs.text is not None
+                                    else raw_bytes.decode("utf-8", "replace")
+                                )
+                            else:
+                                body_txt = cas.recover_bytes(entry.sha256).decode(
+                                    "utf-8", "replace"
+                                )
                             upsert_fts_document(
                                 conn, fid, path, ext.identifiers_text, ext.literals_text, body_txt
                             )
@@ -512,18 +562,22 @@ def sync_workspace(
                                 entry.mtime_ns,
                                 pstat_str,
                                 next_gen,
-                                obs.encoding,
-                                int(obs.encoding_reliable),
-                                obs.line_ending,
+                                entry.encoding or "utf-8",
+                                int(entry.encoding_reliable),
+                                entry.line_ending or "none",
                             ),
                         )
                         fid = int(conn.execute("SELECT last_insert_rowid()").fetchone()[0])
                         file_id_map[path] = fid
-                        body_txt = (
-                            obs.text
-                            if obs.text is not None
-                            else raw_bytes.decode("utf-8", "replace")
-                        )
+                        if path in inv.contents:
+                            raw_bytes, obs = inv.contents[path]
+                            body_txt = (
+                                obs.text
+                                if obs.text is not None
+                                else raw_bytes.decode("utf-8", "replace")
+                            )
+                        else:
+                            body_txt = cas.recover_bytes(entry.sha256).decode("utf-8", "replace")
                         upsert_fts_document(
                             conn, fid, path, ext.identifiers_text, ext.literals_text, body_txt
                         )
@@ -687,6 +741,8 @@ def sync_workspace(
             cas.gc_unreferenced(retained_hashes)
 
             timings["total"] = (time.perf_counter() - t_start) * 1000.0
+            with contextlib.suppress(sqlite3.Error):
+                conn.execute("PRAGMA wal_checkpoint(PASSIVE)")
             return _build_report_from_db(
                 conn=conn,
                 workspace_root=jail.root,

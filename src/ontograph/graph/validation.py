@@ -163,28 +163,18 @@ def validate_graph_directory(graph_dir: Path) -> dict[str, Any]:
         if not np.isfinite(conf).all() or not np.isfinite(rev_conf).all():
             raise GraphValidationError("Non-finite confidence values in graph arrays")
 
-        # Verify exact transpose invariant: forward (u -> v, fam, c) == reverse (v -> u, fam+9, c)
+        # Verify exact transpose invariant in NumPy without huge Python tuple allocations
         fwd_src = np.repeat(np.arange(n, dtype=np.uint32), np.diff(indptr).astype(np.int64))
-        fwd_triples = sorted(
-            zip(
-                fwd_src.tolist(),
-                indices.tolist(),
-                edge_type.tolist(),
-                [round(float(x), 6) for x in conf.tolist()],
-                strict=True,
-            )
-        )
         rev_dst = np.repeat(np.arange(n, dtype=np.uint32), np.diff(rev_indptr).astype(np.int64))
-        rev_as_fwd = sorted(
-            zip(
-                rev_indices.tolist(),
-                rev_dst.tolist(),
-                [int(t) - REVERSE_OFFSET for t in rev_edge_type.tolist()],
-                [round(float(x), 6) for x in rev_conf.tolist()],
-                strict=True,
-            )
-        )
-        if fwd_triples != rev_as_fwd:
+        fwd_order = np.lexsort((edge_type, indices, fwd_src))
+        rev_fam = rev_edge_type - np.uint8(REVERSE_OFFSET)
+        rev_order = np.lexsort((rev_fam, rev_dst, rev_indices))
+        if not (
+            np.array_equal(fwd_src[fwd_order], rev_indices[rev_order])
+            and np.array_equal(indices[fwd_order], rev_dst[rev_order])
+            and np.array_equal(edge_type[fwd_order], rev_fam[rev_order])
+            and np.allclose(conf[fwd_order], rev_conf[rev_order], atol=1e-6, rtol=0.0)
+        ):
             raise GraphValidationError("Reverse CSC is not the exact transpose of forward CSR")
 
     return manifest

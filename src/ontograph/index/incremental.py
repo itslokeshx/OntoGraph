@@ -114,9 +114,17 @@ def classify_changes(
     for row in conn.execute("SELECT path, sha256, size, mtime_ns FROM files").fetchall():
         prev_files[str(row[0])] = (str(row[1]), int(row[2]), int(row[3]))
 
+    def _norm_inv(status: str, reason: str | None) -> tuple[str, str | None]:
+        # Pre-parse inventory marks eligible files INDEXED before syntax errors mark PARTIAL.
+        if status == str(InventoryStatus.PARTIAL) and reason in (None, "parse_error"):
+            return (str(InventoryStatus.INDEXED), None)
+        return (status, reason)
+
     prev_inv: dict[str, tuple[str, str | None]] = {}
     for row in conn.execute("SELECT path, status, reason FROM inventory").fetchall():
-        prev_inv[str(row[0])] = (str(row[1]), str(row[2]) if row[2] is not None else None)
+        prev_inv[str(row[0])] = _norm_inv(
+            str(row[1]), str(row[2]) if row[2] is not None else None
+        )
 
     cur_indexed: dict[str, InventoryEntry] = {
         e.path: e
@@ -124,7 +132,7 @@ def classify_changes(
         if e.status in (InventoryStatus.INDEXED, InventoryStatus.PARTIAL) and e.sha256 is not None
     }
     cur_inv_map: dict[str, tuple[str, str | None]] = {
-        e.path: (str(e.status), e.reason) for e in inv.entries
+        e.path: _norm_inv(str(e.status), e.reason) for e in inv.entries
     }
 
     changes: dict[str, ChangeKind] = {}

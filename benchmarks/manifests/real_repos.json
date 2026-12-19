@@ -1,0 +1,69 @@
+{
+  "manifest_version": 1,
+  "repositories": [
+    {
+      "name": "express",
+      "url": "https://github.com/expressjs/express.git",
+      "commit": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
+      "license": "MIT",
+      "primary_language": "javascript",
+      "checkout_type": "shallow_depth_1"
+    },
+    {
+      "name": "mocha",
+      "url": "https://github.com/mochajs/mocha.git",
+      "commit": "7ba3304e7cacc9e34ee28e820fc3c9184c630d4f",
+      "license": "MIT",
+      "primary_language": "javascript",
+      "checkout_type": "shallow_depth_1"
+    },
+    {
+      "name": "zod",
+      "url": "https://github.com/colinhacks/zod.git",
+      "commit": "e3309646b9165cffa3e0af305d9c01f6167bc2da",
+      "license": "MIT",
+      "primary_language": "typescript",
+      "checkout_type": "shallow_depth_1"
+    },
+    {
+      "name": "zustand",
+      "url": "https://github.com/pmndrs/zustand.git",
+      "commit": "e76346b36c1e29e4de747996748fda3b22cda6d9",
+      "license": "MIT",
+      "primary_language": "typescript",
+      "checkout_type": "shallow_depth_1"
+    },
+    {
+      "name": "cmdk",
+      "url": "https://github.com/pacocoursey/cmdk.git",
+      "commit": "dd2250ed608443e8f32bafc5fa2d1d07a3746aa3",
+      "license": "MIT",
+      "primary_language": "tsx",
+      "checkout_type": "shallow_depth_1"
+    },
+    {
+      "name": "click",
+      "url": "https://github.com/pallets/click.git",
+      "commit": "656c391b60c93f2cb052967f7e9c66a8d678900d",
+      "license": "BSD-3-Clause",
+      "primary_language": "python",
+      "checkout_type": "shallow_depth_1"
+    },
+    {
+      "name": "fastapi",
+      "url": "https://github.com/fastapi/fastapi.git",
+      "commit": "be154114d8e422c8be48fd489cbd4f2d6152acca0",
+      "license": "MIT",
+      "primary_language": "python",
+      "checkout_type": "shallow_depth_1"
+    },
+    {
+      "name": "cypress-realworld-app",
+      "url": "https://github.com/cypress-io/cypress-realworld-app.git",
+      "commit": "0729f68ac220f7cda4ad09c5693dba11d7c532c6",
+      "license": "MIT",
+      "primary_language": "fullstack",
+      "checkout_type": "shallow_depth_1"
+    }
+  ]
+}

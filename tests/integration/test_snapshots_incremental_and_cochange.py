@@ -116,6 +116,18 @@ def test_atomic_snapshot_concurrent_reader_lease_and_crash_recovery(tmp_path: Pa
     assert rep_noop.parsed_this_run == 0
     assert rep_noop.symbols_count == rep3.symbols_count
 
+    # Partial-parse syntax error file still converges to true no-op on subsequent sync
+    (repo / "broken.ts").write_text("export function broken( { ;;", encoding="utf-8")
+    rep4 = sync_workspace(
+        repo, SyncOptions(cache_dir=cdir, policy=IndexPolicy(cochange_enabled=False))
+    )
+    assert rep4.partial_files == 1
+    rep4_noop = sync_workspace(
+        repo, SyncOptions(cache_dir=cdir, policy=IndexPolicy(cochange_enabled=False))
+    )
+    assert rep4_noop.noop is True
+    assert rep4_noop.generation == rep4.generation
+
 
 def test_incremental_equals_fresh_across_mutations(tmp_path: Path) -> None:
     repo = tmp_path / "repo"

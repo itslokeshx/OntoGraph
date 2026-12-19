@@ -172,6 +172,7 @@ def discover_inventory(
     registry: LanguageRegistry = DEFAULT_REGISTRY,
     *,
     cache_dir: Path | None = None,
+    known_hints: dict[str, tuple[int, int, str, str, bool, str]] | None = None,
 ) -> InventoryResult:
     """Walk the workspace deterministically and account for every discovered entry."""
     pol = policy or IndexPolicy()
@@ -531,6 +532,31 @@ def discover_inventory(
                     )
                 )
                 continue
+
+            # Fast path when caller supplies verified (size, mtime_ns, sha256) hints
+            if known_hints is not None and rel_path in known_hints:
+                h_size, h_mtime, h_sha, h_enc, h_rel, h_le = known_hints[rel_path]
+                if lst.st_size == h_size and lst.st_mtime_ns == h_mtime:
+                    entries.append(
+                        InventoryEntry(
+                            path=rel_path,
+                            entry_kind=EntryKind.FILE,
+                            status=InventoryStatus.INDEXED,
+                            reason=None,
+                            language=lang_id or "text",
+                            support_level=support_lvl or "C",
+                            size=h_size,
+                            mtime_ns=h_mtime,
+                            sha256=h_sha,
+                            parse_status=ParseStatus.NOT_APPLICABLE,
+                            git_tracked=tracked,
+                            is_binary=False,
+                            encoding=h_enc,
+                            encoding_reliable=h_rel,
+                            line_ending=h_le,
+                        )
+                    )
+                    continue
 
             try:
                 safe = jail.safe_open_read(

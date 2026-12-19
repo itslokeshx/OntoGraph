@@ -1,0 +1,723 @@
+{
+  "python": "3.12.3",
+  "repositories": [
+    {
+      "name": "express",
+      "url": "https://github.com/expressjs/express.git",
+      "commit": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
+      "license": "MIT",
+      "primary_language": "javascript",
+      "checkout_type": "shallow_depth_1",
+      "tracked_files": 216,
+      "tracked_bytes": 726782,
+      "cold_wall_ms": 1655.79,
+      "cold_cpu_ms": 2474.83,
+      "peak_rss_mb": 77.16,
+      "noop_ms": 51.17,
+      "noop_confirmed": true,
+      "search_latency": {
+        "n": 100,
+        "median_ms": 0.592,
+        "p95_ms": 2.592,
+        "max_ms": 4.013
+      },
+      "stage_timings_ms": {
+        "discovery_and_hash": 39.64,
+        "source_cas": 58.84,
+        "parse_and_extract": 742.43,
+        "resolve": 259.44,
+        "cochange": 0.02,
+        "sqlite_stage": 372.54,
+        "graph_compile": 43.43,
+        "total": 1622.92
+      },
+      "inventory": {
+        "discovered_entries": 212,
+        "indexed_files": 209,
+        "partial_files": 0,
+        "failed_files": 0,
+        "excluded_entries": 3,
+        "exclusion_reasons": {
+          "git_internals": 1,
+          "hidden_dir": 1,
+          "sensitive_file": 1
+        }
+      },
+      "language_breakdown": {
+        "config": 1,
+        "css": 4,
+        "html": 8,
+        "javascript": 142,
+        "json": 1,
+        "markdown": 4,
+        "text": 48,
+        "yaml": 1
+      },
+      "graph": {
+        "packages": 1,
+        "symbols": 3110,
+        "routes": 49,
+        "data_entities": 37,
+        "unresolved_nodes": 8679,
+        "trusted_edges": 3984,
+        "directional_edges": 7968,
+        "trusted_edges_by_family": {
+          "ACCESSES_DATA": 94,
+          "CALLS": 348,
+          "CONTAINS": 3319,
+          "HTTP_LINK": 177,
+          "IMPORTS": 46
+        },
+        "refs_by_tier": {
+          "EXTERNAL": 2904,
+          "IMPORT_BINDING": 111,
+          "LEXICAL_SCOPE": 306,
+          "SPECULATIVE": 10,
+          "UNRESOLVED": 5697
+        }
+      },
+      "disk_bytes": {
+        "sqlite_db": 18227200,
+        "cas": 163428,
+        "ogcsr": 156767,
+        "total_cache": 18580163
+      },
+      "audit_valid": true,
+      "byte_recovery_pct": 100.0
+    },
+    {
+      "name": "mocha",
+      "url": "https://github.com/mochajs/mocha.git",
+      "commit": "7ba3304e7cacc9e34ee28e820fc3c9184c630d4f",
+      "license": "MIT",
+      "primary_language": "javascript",
+      "checkout_type": "shallow_depth_1",
+      "tracked_files": 699,
+      "tracked_bytes": 3266587,
+      "cold_wall_ms": 2879.77,
+      "cold_cpu_ms": 3638.89,
+      "peak_rss_mb": 102.71,
+      "noop_ms": 87.13,
+      "noop_confirmed": true,
+      "search_latency": {
+        "n": 100,
+        "median_ms": 1.216,
+        "p95_ms": 3.848,
+        "max_ms": 4.282
+      },
+      "stage_timings_ms": {
+        "discovery_and_hash": 131.03,
+        "source_cas": 174.02,
+        "parse_and_extract": 1107.32,
+        "resolve": 375.04,
+        "cochange": 0.01,
+        "sqlite_stage": 773.24,
+        "graph_compile": 85.7,
+        "total": 2817.77
+      },
+      "inventory": {
+        "discovered_entries": 669,
+        "indexed_files": 640,
+        "partial_files": 4,
+        "failed_files": 0,
+        "excluded_entries": 25,
+        "exclusion_reasons": {
+          "binary_extension": 22,
+          "git_internals": 1,
+          "hidden_dir": 1,
+          "sensitive_file": 1
+        }
+      },
+      "language_breakdown": {
+        "config": 3,
+        "css": 2,
+        "html": 2,
+        "javascript": 471,
+        "json": 20,
+        "jsonc": 5,
+        "markdown": 83,
+        "text": 39,
+        "toml": 2,
+        "typescript": 12,
+        "yaml": 5
+      },
+      "graph": {
+        "packages": 11,
+        "symbols": 5557,
+        "routes": 0,
+        "data_entities": 199,
+        "unresolved_nodes": 11200,
+        "trusted_edges": 8146,
+        "directional_edges": 16292,
+        "trusted_edges_by_family": {
+          "ACCESSES_DATA": 409,
+          "CALLS": 694,
+          "CONTAINS": 6201,
+          "IMPORTS": 324,
+          "INHERITS": 21,
+          "TESTS": 497
+        },
+        "refs_by_tier": {
+          "AMBIGUOUS": 3827,
+          "EXACT_BINDING": 47,
+          "EXTERNAL": 1864,
+          "IMPORT_BINDING": 1056,
+          "INHERITED": 14,
+          "LEXICAL_SCOPE": 558,
+          "SPECULATIVE": 589,
+          "TYPED_MEMBER": 17,
+          "UNRESOLVED": 6421
+        }
+      },
+      "disk_bytes": {
+        "sqlite_db": 36200448,
+        "cas": 680532,
+        "ogcsr": 303804,
+        "total_cache": 37217552
+      },
+      "audit_valid": true,
+      "byte_recovery_pct": 100.0
+    },
+    {
+      "name": "zod",
+      "url": "https://github.com/colinhacks/zod.git",
+      "commit": "e3309646b9165cffa3e0af305d9c01f6167bc2da",
+      "license": "MIT",
+      "primary_language": "typescript",
+      "checkout_type": "shallow_depth_1",
+      "tracked_files": 748,
+      "tracked_bytes": 15623154,
+      "cold_wall_ms": 6721.46,
+      "cold_cpu_ms": 7425.61,
+      "peak_rss_mb": 188.72,
+      "noop_ms": 95.54,
+      "noop_confirmed": true,
+      "search_latency": {
+        "n": 100,
+        "median_ms": 2.213,
+        "p95_ms": 4.221,
+        "max_ms": 4.97
+      },
+      "stage_timings_ms": {
+        "discovery_and_hash": 138.22,
+        "source_cas": 245.83,
+        "parse_and_extract": 3222.33,
+        "resolve": 890.8,
+        "cochange": 0.02,
+        "sqlite_stage": 1679.79,
+        "graph_compile": 164.77,
+        "total": 6595.48
+      },
+      "inventory": {
+        "discovered_entries": 735,
+        "indexed_files": 660,
+        "partial_files": 4,
+        "failed_files": 0,
+        "excluded_entries": 71,
+        "exclusion_reasons": {
+          "binary_content": 8,
+          "binary_extension": 48,
+          "build_dir:build": 1,
+          "git_internals": 1,
+          "hidden_dir": 9,
+          "sensitive_file": 1,
+          "symlink_not_followed": 3
+        }
+      },
+      "language_breakdown": {
+        "config": 7,
+        "css": 2,
+        "html": 2,
+        "javascript": 6,
+        "json": 25,
+        "jsonc": 13,
+        "markdown": 46,
+        "shell": 1,
+        "text": 40,
+        "tsx": 34,
+        "typescript": 485,
+        "yaml": 3
+      },
+      "graph": {
+        "packages": 12,
+        "symbols": 10195,
+        "routes": 4,
+        "data_entities": 170,
+        "unresolved_nodes": 24479,
+        "trusted_edges": 13824,
+        "directional_edges": 27648,
+        "trusted_edges_by_family": {
+          "ACCESSES_DATA": 379,
+          "CALLS": 2290,
+          "CONTAINS": 10859,
+          "HTTP_LINK": 4,
+          "IMPORTS": 38,
+          "INHERITS": 215,
+          "TESTS": 14,
+          "UI_LINK": 25
+        },
+        "refs_by_tier": {
+          "AMBIGUOUS": 13,
+          "EXACT_BINDING": 190,
+          "EXTERNAL": 29650,
+          "IMPORT_BINDING": 49,
+          "LEXICAL_SCOPE": 3325,
+          "SPECULATIVE": 64,
+          "TYPED_MEMBER": 5,
+          "UNRESOLVED": 11207
+        }
+      },
+      "disk_bytes": {
+        "sqlite_db": 61067264,
+        "cas": 1775325,
+        "ogcsr": 517248,
+        "total_cache": 63392605
+      },
+      "audit_valid": true,
+      "byte_recovery_pct": 100.0
+    },
+    {
+      "name": "zustand",
+      "url": "https://github.com/pmndrs/zustand.git",
+      "commit": "e76346b36c1e29e4de747996748fda3b22cda6d9",
+      "license": "MIT",
+      "primary_language": "typescript",
+      "checkout_type": "shallow_depth_1",
+      "tracked_files": 101,
+      "tracked_bytes": 1470728,
+      "cold_wall_ms": 879.63,
+      "cold_cpu_ms": 1627.48,
+      "peak_rss_mb": 60.3,
+      "noop_ms": 18.91,
+      "noop_confirmed": true,
+      "search_latency": {
+        "n": 100,
+        "median_ms": 0.21,
+        "p95_ms": 1.279,
+        "max_ms": 1.408
+      },
+      "stage_timings_ms": {
+        "discovery_and_hash": 22.08,
+        "source_cas": 29.37,
+        "parse_and_extract": 381.25,
+        "resolve": 110.67,
+        "cochange": 0.01,
+        "sqlite_stage": 170.73,
+        "graph_compile": 51.6,
+        "total": 865.7
+      },
+      "inventory": {
+        "discovered_entries": 90,
+        "indexed_files": 72,
+        "partial_files": 5,
+        "failed_files": 0,
+        "excluded_entries": 13,
+        "exclusion_reasons": {
+          "binary_extension": 11,
+          "git_internals": 1,
+          "hidden_dir": 1
+        }
+      },
+      "language_breakdown": {
+        "config": 2,
+        "css": 3,
+        "html": 2,
+        "javascript": 8,
+        "json": 5,
+        "jsonc": 2,
+        "jsx": 8,
+        "markdown": 4,
+        "text": 5,
+        "tsx": 13,
+        "typescript": 23,
+        "yaml": 2
+      },
+      "graph": {
+        "packages": 3,
+        "symbols": 1518,
+        "routes": 0,
+        "data_entities": 89,
+        "unresolved_nodes": 2730,
+        "trusted_edges": 2163,
+        "directional_edges": 4326,
+        "trusted_edges_by_family": {
+          "ACCESSES_DATA": 143,
+          "CALLS": 230,
+          "CONTAINS": 1595,
+          "IMPORTS": 70,
+          "TESTS": 60,
+          "UI_LINK": 65
+        },
+        "refs_by_tier": {
+          "EXTERNAL": 1865,
+          "IMPORT_BINDING": 200,
+          "LEXICAL_SCOPE": 226,
+          "SPECULATIVE": 3,
+          "UNRESOLVED": 1803
+        }
+      },
+      "disk_bytes": {
+        "sqlite_db": 7208960,
+        "cas": 150557,
+        "ogcsr": 82729,
+        "total_cache": 7475014
+      },
+      "audit_valid": true,
+      "byte_recovery_pct": 100.0
+    },
+    {
+      "name": "cmdk",
+      "url": "https://github.com/pacocoursey/cmdk.git",
+      "commit": "dd2250ed608443e8f32bafc5fa2d1d07a3746aa3",
+      "license": "MIT",
+      "primary_language": "tsx",
+      "checkout_type": "shallow_depth_1",
+      "tracked_files": 75,
+      "tracked_bytes": 786988,
+      "cold_wall_ms": 213.16,
+      "cold_cpu_ms": 1107.25,
+      "peak_rss_mb": 55.48,
+      "noop_ms": 11.26,
+      "noop_confirmed": true,
+      "search_latency": {
+        "n": 100,
+        "median_ms": 0.167,
+        "p95_ms": 0.24,
+        "max_ms": 0.346
+      },
+      "stage_timings_ms": {
+        "discovery_and_hash": 17.58,
+        "source_cas": 15.77,
+        "parse_and_extract": 63.69,
+        "resolve": 13.47,
+        "cochange": 0.01,
+        "sqlite_stage": 39.53,
+        "graph_compile": 28.18,
+        "total": 202.51
+      },
+      "inventory": {
+        "discovered_entries": 75,
+        "indexed_files": 68,
+        "partial_files": 0,
+        "failed_files": 0,
+        "excluded_entries": 7,
+        "exclusion_reasons": {
+          "binary_extension": 4,
+          "git_internals": 1,
+          "hidden_dir": 2
+        }
+      },
+      "language_breakdown": {
+        "config": 2,
+        "css": 9,
+        "javascript": 2,
+        "json": 6,
+        "jsonc": 3,
+        "markdown": 4,
+        "text": 6,
+        "tsx": 21,
+        "typescript": 13,
+        "yaml": 2
+      },
+      "graph": {
+        "packages": 4,
+        "symbols": 301,
+        "routes": 0,
+        "data_entities": 66,
+        "unresolved_nodes": 560,
+        "trusted_edges": 671,
+        "directional_edges": 1342,
+        "trusted_edges_by_family": {
+          "ACCESSES_DATA": 90,
+          "CALLS": 67,
+          "CONTAINS": 369,
+          "IMPORTS": 20,
+          "UI_LINK": 125
+        },
+        "refs_by_tier": {
+          "EXTERNAL": 322,
+          "IMPORT_BINDING": 21,
+          "LEXICAL_SCOPE": 77,
+          "UNRESOLVED": 395
+        }
+      },
+      "disk_bytes": {
+        "sqlite_db": 2101248,
+        "cas": 116835,
+        "ogcsr": 25894,
+        "total_cache": 2276745
+      },
+      "audit_valid": true,
+      "byte_recovery_pct": 100.0
+    },
+    {
+      "name": "click",
+      "url": "https://github.com/pallets/click.git",
+      "commit": "656c391b60c93f2cb052967f7e9c66a8d678900d",
+      "license": "BSD-3-Clause",
+      "primary_language": "python",
+      "checkout_type": "shallow_depth_1",
+      "tracked_files": 179,
+      "tracked_bytes": 1663555,
+      "cold_wall_ms": 1140.01,
+      "cold_cpu_ms": 1978.38,
+      "peak_rss_mb": 65.88,
+      "noop_ms": 19.66,
+      "noop_confirmed": true,
+      "search_latency": {
+        "n": 100,
+        "median_ms": 1.497,
+        "p95_ms": 3.029,
+        "max_ms": 3.1
+      },
+      "stage_timings_ms": {
+        "discovery_and_hash": 26.71,
+        "source_cas": 63.61,
+        "parse_and_extract": 482.93,
+        "resolve": 150.59,
+        "cochange": 0.01,
+        "sqlite_stage": 287.08,
+        "graph_compile": 47.42,
+        "total": 1124.38
+      },
+      "inventory": {
+        "discovered_entries": 170,
+        "indexed_files": 165,
+        "partial_files": 0,
+        "failed_files": 0,
+        "excluded_entries": 5,
+        "exclusion_reasons": {
+          "binary_extension": 2,
+          "git_internals": 1,
+          "hidden_dir": 2
+        }
+      },
+      "language_breakdown": {
+        "config": 3,
+        "markdown": 40,
+        "python": 91,
+        "text": 18,
+        "toml": 11,
+        "yaml": 2
+      },
+      "graph": {
+        "packages": 11,
+        "symbols": 2107,
+        "routes": 0,
+        "data_entities": 16,
+        "unresolved_nodes": 2776,
+        "trusted_edges": 4013,
+        "directional_edges": 8026,
+        "trusted_edges_by_family": {
+          "ACCESSES_DATA": 46,
+          "CALLS": 871,
+          "CONTAINS": 2272,
+          "IMPORTS": 165,
+          "INHERITS": 69,
+          "TESTS": 590
+        },
+        "refs_by_tier": {
+          "AMBIGUOUS": 6,
+          "EXACT_BINDING": 173,
+          "EXTERNAL": 1077,
+          "IMPORT_BINDING": 1489,
+          "INHERITED": 13,
+          "LEXICAL_SCOPE": 326,
+          "SPECULATIVE": 2,
+          "TYPED_MEMBER": 136,
+          "UNRESOLVED": 2607
+        }
+      },
+      "disk_bytes": {
+        "sqlite_db": 10387456,
+        "cas": 445176,
+        "ogcsr": 130721,
+        "total_cache": 10996121
+      },
+      "audit_valid": true,
+      "byte_recovery_pct": 100.0
+    },
+    {
+      "name": "fastapi",
+      "url": "https://github.com/fastapi/fastapi.git",
+      "commit": "be154114d8e42cb8700f6da5e674581ee45acca0",
+      "license": "MIT",
+      "primary_language": "python",
+      "checkout_type": "shallow_depth_1",
+      "tracked_files": 3305,
+      "tracked_bytes": 36007638,
+      "cold_wall_ms": 8679.91,
+      "cold_cpu_ms": 9281.17,
+      "peak_rss_mb": 218.23,
+      "noop_ms": 251.17,
+      "noop_confirmed": true,
+      "search_latency": {
+        "n": 100,
+        "median_ms": 1.469,
+        "p95_ms": 3.698,
+        "max_ms": 4.01
+      },
+      "stage_timings_ms": {
+        "discovery_and_hash": 667.11,
+        "source_cas": 1057.49,
+        "parse_and_extract": 2134.85,
+        "resolve": 1500.12,
+        "cochange": 0.01,
+        "sqlite_stage": 2678.16,
+        "graph_compile": 166.88,
+        "total": 8580.08
+      },
+      "inventory": {
+        "discovered_entries": 3269,
+        "indexed_files": 3075,
+        "partial_files": 0,
+        "failed_files": 0,
+        "excluded_entries": 194,
+        "exclusion_reasons": {
+          "binary_extension": 191,
+          "git_internals": 1,
+          "hidden_dir": 2
+        }
+      },
+      "language_breakdown": {
+        "config": 1,
+        "css": 3,
+        "html": 5,
+        "javascript": 4,
+        "markdown": 1737,
+        "python": 1244,
+        "shell": 5,
+        "text": 61,
+        "toml": 1,
+        "yaml": 14
+      },
+      "graph": {
+        "packages": 1,
+        "symbols": 7564,
+        "routes": 689,
+        "data_entities": 756,
+        "unresolved_nodes": 11683,
+        "trusted_edges": 18845,
+        "directional_edges": 37690,
+        "trusted_edges_by_family": {
+          "ACCESSES_DATA": 867,
+          "CALLS": 1920,
+          "CONTAINS": 10639,
+          "HTTP_LINK": 1831,
+          "IMPORTS": 1865,
+          "INHERITS": 119,
+          "TESTS": 1604
+        },
+        "refs_by_tier": {
+          "AMBIGUOUS": 3,
+          "EXACT_BINDING": 376,
+          "EXTERNAL": 5573,
+          "IMPORT_BINDING": 4356,
+          "INHERITED": 20,
+          "LEXICAL_SCOPE": 1011,
+          "SPECULATIVE": 4,
+          "TYPED_MEMBER": 298,
+          "UNRESOLVED": 11184
+        }
+      },
+      "disk_bytes": {
+        "sqlite_db": 80007168,
+        "cas": 9423628,
+        "ogcsr": 632586,
+        "total_cache": 90096150
+      },
+      "audit_valid": true,
+      "byte_recovery_pct": 100.0
+    },
+    {
+      "name": "cypress-realworld-app",
+      "url": "https://github.com/cypress-io/cypress-realworld-app.git",
+      "commit": "0729f68ac220f7cda4ad09c5693dba11d7c532c6",
+      "license": "MIT",
+      "primary_language": "fullstack",
+      "checkout_type": "shallow_depth_1",
+      "tracked_files": 224,
+      "tracked_bytes": 2383265,
+      "cold_wall_ms": 1017.25,
+      "cold_cpu_ms": 1850.08,
+      "peak_rss_mb": 67.1,
+      "noop_ms": 30.04,
+      "noop_confirmed": true,
+      "search_latency": {
+        "n": 100,
+        "median_ms": 0.42,
+        "p95_ms": 1.316,
+        "max_ms": 1.512
+      },
+      "stage_timings_ms": {
+        "discovery_and_hash": 39.01,
+        "source_cas": 73.71,
+        "parse_and_extract": 442.92,
+        "resolve": 94.15,
+        "cochange": 0.01,
+        "sqlite_stage": 235.92,
+        "graph_compile": 40.22,
+        "total": 1004.67
+      },
+      "inventory": {
+        "discovered_entries": 221,
+        "indexed_files": 210,
+        "partial_files": 0,
+        "failed_files": 0,
+        "excluded_entries": 11,
+        "exclusion_reasons": {
+          "binary_extension": 4,
+          "git_internals": 1,
+          "hidden_dir": 5,
+          "sensitive_file": 1
+        }
+      },
+      "language_breakdown": {
+        "config": 1,
+        "html": 2,
+        "javascript": 5,
+        "json": 11,
+        "jsonc": 3,
+        "markdown": 2,
+        "text": 22,
+        "tsx": 69,
+        "typescript": 94,
+        "yaml": 1
+      },
+      "graph": {
+        "packages": 3,
+        "symbols": 1074,
+        "routes": 14,
+        "data_entities": 130,
+        "unresolved_nodes": 3277,
+        "trusted_edges": 2353,
+        "directional_edges": 4706,
+        "trusted_edges_by_family": {
+          "ACCESSES_DATA": 171,
+          "CALLS": 242,
+          "CONTAINS": 1284,
+          "HTTP_LINK": 17,
+          "IMPORTS": 354,
+          "INHERITS": 11,
+          "TESTS": 145,
+          "UI_LINK": 129
+        },
+        "refs_by_tier": {
+          "EXTERNAL": 1196,
+          "IMPORT_BINDING": 653,
+          "LEXICAL_SCOPE": 161,
+          "SPECULATIVE": 31,
+          "UNRESOLVED": 2059
+        }
+      },
+      "disk_bytes": {
+        "sqlite_db": 11444224,
+        "cas": 534501,
+        "ogcsr": 79969,
+        "total_cache": 12091462
+      },
+      "audit_valid": true,
+      "byte_recovery_pct": 100.0
+    }
+  ]
+}
