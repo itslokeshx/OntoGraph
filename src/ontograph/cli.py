@@ -345,15 +345,23 @@ def _cmd_sample_edges(args: argparse.Namespace) -> int:
 
 
 def _cmd_handcheck(args: argparse.Namespace) -> int:
-    from eval.review_edges import score_review_queue
+    from eval.review_edges import run_interactive_handcheck, score_review_queue
 
     if args.file:
-        items = [
-            json.loads(line)
-            for line in Path(args.file).read_text(encoding="utf-8").splitlines()
-            if line.strip()
-        ]
-        summary = score_review_queue(items)
+        qpath = Path(args.file)
+        if args.interactive:
+            summary = run_interactive_handcheck(
+                qpath,
+                reviewer=args.reviewer or "independent_reviewer",
+                resume=args.resume,
+            )
+        else:
+            items = [
+                json.loads(line)
+                for line in qpath.read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+            summary = score_review_queue(items, strict_rubric=args.strict)
         _emit(
             summary,
             as_json=args.json,
@@ -535,6 +543,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_hc.add_argument("--seed", type=int, default=42)
     p_hc.add_argument("--out", default=None)
     p_hc.add_argument("--file", default=None)
+    p_hc.add_argument("--interactive", action="store_true")
+    p_hc.add_argument("--resume", action="store_true", default=True)
+    p_hc.add_argument("--reviewer", default=None)
+    p_hc.add_argument("--strict", action="store_true")
     p_hc.add_argument("--cache-dir", default=None)
     p_hc.add_argument("--json", action="store_true")
     p_hc.set_defaults(func=_cmd_handcheck)

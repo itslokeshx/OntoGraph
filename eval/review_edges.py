@@ -25,28 +25,100 @@ def wilson_ci(
     return (round(max(0.0, center - half), 4), round(min(1.0, center + half), 4))
 
 
-def score_review_queue(items: list[dict[str, Any]]) -> dict[str, Any]:
+VALID_VERDICTS: frozenset[str] = frozenset({"CORRECT", "INCORRECT", "UNCERTAIN", "SKIPPED"})
+TRUSTED_SITE_TIERS: frozenset[str] = frozenset(
+    {
+        "EXACT_BINDING",
+        "IMPORT_BINDING",
+        "TYPED_MEMBER",
+        "LEXICAL_SCOPE",
+        "INHERITED",
+        "ROUTE_MATCH",
+    }
+)
+
+
+def compute_site_counts_reconciliation(
+    refs_by_tier: dict[str, int],
+    *,
+    distinct_canonical_trusted_edges: int = 0,
+) -> dict[str, Any]:
+    """Reconcile raw reference sites into mutually exclusive v1.1 outcome buckets."""
+    trusted_internal = sum(int(refs_by_tier.get(t, 0)) for t in TRUSTED_SITE_TIERS)
+    speculative = int(refs_by_tier.get("SPECULATIVE", 0))
+    ambiguous = int(refs_by_tier.get("AMBIGUOUS", 0))
+    external = int(refs_by_tier.get("EXTERNAL", 0))
+    unresolved = int(refs_by_tier.get("UNRESOLVED", 0))
+    other_tiers = {
+        k: int(v)
+        for k, v in refs_by_tier.items()
+        if k not in TRUSTED_SITE_TIERS
+        and k not in ("SPECULATIVE", "AMBIGUOUS", "EXTERNAL", "UNRESOLVED")
+    }
+    other_sum = sum(other_tiers.values())
+    total_raw = sum(int(v) for v in refs_by_tier.values())
+    bucket_sum = trusted_internal + speculative + ambiguous + external + unresolved + other_sum
+    # Legacy conflated count for explicit comparison against M13 reports
+    legacy_resolved_non_unresolved = total_raw - unresolved
+    return {
+        "total_raw_sites": total_raw,
+        "trusted_internal_sites": trusted_internal,
+        "speculative_sites": speculative,
+        "ambiguous_sites": ambiguous,
+        "external_sites": external,
+        "unresolved_sites": unresolved,
+        "other_tier_sites": other_sum,
+        "other_tiers_detail": other_tiers,
+        "bucket_sum": bucket_sum,
+        "reconciled": total_raw == bucket_sum,
+        "legacy_non_unresolved_conflated": legacy_resolved_non_unresolved,
+        "legacy_inflation_delta": legacy_resolved_non_unresolved - trusted_internal,
+        "distinct_canonical_trusted_edges": int(distinct_canonical_trusted_edges),
+        "directional_graph_edges": 2 * int(distinct_canonical_trusted_edges),
+    }
+
+
+def score_review_queue(
+    items: list[dict[str, Any]],
+    *,
+    strict_rubric: bool = False,
+) -> dict[str, Any]:
     """Score an independent review queue without ever treating pending/uncertain as correct."""
     sampled = len(items)
     counts = {"CORRECT": 0, "INCORRECT": 0, "UNCERTAIN": 0, "SKIPPED": 0, "PENDING": 0}
+    invalid_verdicts: list[str] = []
+
     def _empty_bucket() -> dict[str, int]:
         return {"correct": 0, "incorrect": 0, "other": 0}
 
     by_lang: dict[str, dict[str, int]] = defaultdict(_empty_bucket)
     by_rel: dict[str, dict[str, int]] = defaultdict(_empty_bucket)
     by_tier: dict[str, dict[str, int]] = defaultdict(_empty_bucket)
+    by_repo: dict[str, dict[str, int]] = defaultdict(_empty_bucket)
 
     for item in items:
         verdict = item.get("verdict")
-        v = str(verdict).upper() if verdict else "PENDING"
-        if v not in counts:
-            v = "UNCERTAIN"
+        if verdict is None or str(verdict).strip() == "":
+            v = "PENDING"
+        else:
+            v_raw = str(verdict).strip().upper()
+            if v_raw not in VALID_VERDICTS:
+                if strict_rubric:
+                    raise ValueError(
+                        f"Invalid verdict {verdict!r} for {item.get('review_id')}; "
+                        f"expected one of {sorted(VALID_VERDICTS)}"
+                    )
+                invalid_verdicts.append(v_raw)
+                v = "UNCERTAIN"
+            else:
+                v = v_raw
         counts[v] += 1
 
         lang = str(item.get("language", "unknown"))
         rel = str(item.get("relation_family", "unknown"))
         tier = str(item.get("resolver_tier", "unknown"))
-        for bucket in (by_lang[lang], by_rel[rel], by_tier[tier]):
+        repo_name = str(item.get("repository_name") or item.get("repository") or "unknown")
+        for bucket in (by_lang[lang], by_rel[rel], by_tier[tier], by_repo[repo_name]):
             if v == "CORRECT":
                 bucket["correct"] += 1
             elif v == "INCORRECT":
@@ -88,13 +160,74 @@ def score_review_queue(items: list[dict[str, Any]]) -> dict[str, Any]:
         "uncertain": counts["UNCERTAIN"],
         "skipped": counts["SKIPPED"],
         "pending": counts["PENDING"],
+        "invalid_verdicts": invalid_verdicts,
         "adjudication_coverage": coverage,
         "precision": precision,
         "ci_95": ci,
         "by_language": _summarize_group(by_lang),
         "by_relation": _summarize_group(by_rel),
         "by_tier": _summarize_group(by_tier),
+        "by_repository": _summarize_group(by_repo),
     }
+
+
+def _save_queue_atomic(path: Path, items: list[dict[str, Any]]) -> None:
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(
+        "\n".join(json.dumps(it) for it in items) + ("\n" if items else ""),
+        encoding="utf-8",
+    )
+    tmp.replace(path)
+
+
+def run_interactive_handcheck(
+    queue_path: Path,
+    *,
+    reviewer: str,
+    resume: bool = True,
+    input_fn: Any = input,
+    output_fn: Any = print,
+) -> dict[str, Any]:
+    """Offline interactive adjudication loop with resume and per-item atomic persistence."""
+    items = [
+        json.loads(line)
+        for line in queue_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    key_map = {"c": "CORRECT", "i": "INCORRECT", "u": "UNCERTAIN", "s": "SKIPPED"}
+    for idx, item in enumerate(items, start=1):
+        if resume and item.get("verdict") in VALID_VERDICTS:
+            continue
+        output_fn(
+            f"\n[{idx}/{len(items)}] {item.get('review_id')} "
+            f"({item.get('repository_name') or item.get('repository')}) "
+            f"[{item.get('language')}/{item.get('relation_family')}/{item.get('resolver_tier')}]"
+        )
+        output_fn(
+            f"  {item.get('caller_symbol')} "
+            f"({item.get('caller_path')}:{item.get('caller_line_start')})"
+            f" -> {item.get('callee_symbol')} "
+            f"({item.get('callee_path')}:{item.get('callee_line_start')})"
+        )
+        if item.get("caller_context"):
+            output_fn("  CALLER:\n" + str(item["caller_context"]))
+        if item.get("callee_context"):
+            output_fn("  CALLEE:\n" + str(item["callee_context"]))
+        try:
+            prompt = "Verdict [c=CORRECT, i=INCORRECT, u=UNCERTAIN, s=SKIPPED, q=quit]: "
+            ans = str(input_fn(prompt))
+        except EOFError:
+            break
+        low = ans.strip().lower()
+        if low in ("q", "quit", ""):
+            break
+        if low not in key_map:
+            output_fn(f"  Ignored unrecognized input {ans!r}; stopping safely.")
+            break
+        item["verdict"] = key_map[low]
+        item["reviewer"] = reviewer
+        _save_queue_atomic(queue_path, items)
+    return score_review_queue(items, strict_rubric=True)
 
 
 def write_review_queue(

@@ -1,0 +1,329 @@
+{
+  "manifest_version": 2,
+  "source_queue_preserved": "reports/phase01/independent_review_queue.jsonl",
+  "queue_path": "reports/phase01/v1.1/review_queue.jsonl",
+  "challenge_queue_path": "reports/phase01/v1.1/challenge_queue.jsonl",
+  "total_primary_items": 240,
+  "total_challenge_items": 86,
+  "gate_status": "PENDING_INDEPENDENT_REVIEW",
+  "reviewed": 0,
+  "pending": 240,
+  "precision": null,
+  "adjudication_rubric": {
+    "CORRECT": "Source site truly resolves to callee owner/symbol with matching semantics.",
+    "INCORRECT": "Wrong owner, wrong receiver, fabricated bridge, or uncalled ref.",
+    "UNCERTAIN": "Insufficient static evidence or dynamic dispatch prevents certainty.",
+    "SKIPPED": "Out-of-scope, deleted, or unreadable snippet during review."
+  },
+  "strata_by_repository": [
+    {
+      "repository": "click",
+      "N_h_non_contains_trusted_edges": 1741,
+      "n_h_sampled": 30,
+      "inclusion_fraction": 0.017231
+    },
+    {
+      "repository": "cmdk",
+      "N_h_non_contains_trusted_edges": 302,
+      "n_h_sampled": 30,
+      "inclusion_fraction": 0.099338
+    },
+    {
+      "repository": "cypress-realworld-app",
+      "N_h_non_contains_trusted_edges": 1069,
+      "n_h_sampled": 30,
+      "inclusion_fraction": 0.028064
+    },
+    {
+      "repository": "express",
+      "N_h_non_contains_trusted_edges": 665,
+      "n_h_sampled": 30,
+      "inclusion_fraction": 0.045113
+    },
+    {
+      "repository": "fastapi",
+      "N_h_non_contains_trusted_edges": 8206,
+      "n_h_sampled": 30,
+      "inclusion_fraction": 0.003656
+    },
+    {
+      "repository": "mocha",
+      "N_h_non_contains_trusted_edges": 1945,
+      "n_h_sampled": 30,
+      "inclusion_fraction": 0.015424
+    },
+    {
+      "repository": "zod",
+      "N_h_non_contains_trusted_edges": 2965,
+      "n_h_sampled": 30,
+      "inclusion_fraction": 0.010118
+    },
+    {
+      "repository": "zustand",
+      "N_h_non_contains_trusted_edges": 568,
+      "n_h_sampled": 30,
+      "inclusion_fraction": 0.052817
+    }
+  ],
+  "strata_by_repository_relation": [
+    {
+      "stratum": "click:ACCESSES_DATA",
+      "N_h_trusted_edges": 46,
+      "n_h_sampled": 0,
+      "inclusion_fraction": 0.0
+    },
+    {
+      "stratum": "click:CALLS",
+      "N_h_trusted_edges": 871,
+      "n_h_sampled": 30,
+      "inclusion_fraction": 0.034443
+    },
+    {
+      "stratum": "click:IMPORTS",
+      "N_h_trusted_edges": 165,
+      "n_h_sampled": 0,
+      "inclusion_fraction": 0.0
+    },
+    {
+      "stratum": "click:INHERITS",
+      "N_h_trusted_edges": 69,
+      "n_h_sampled": 0,
+      "inclusion_fraction": 0.0
+    },
+    {
+      "stratum": "click:TESTS",
+      "N_h_trusted_edges": 590,
+      "n_h_sampled": 0,
+      "inclusion_fraction": 0.0
+    },
+    {
+      "stratum": "cmdk:ACCESSES_DATA",
+      "N_h_trusted_edges": 90,
+      "n_h_sampled": 0,
+      "inclusion_fraction": 0.0
+    },
+    {
+      "stratum": "cmdk:CALLS",
+      "N_h_trusted_edges": 67,
+      "n_h_sampled": 13,
+      "inclusion_fraction": 0.19403
+    },
+    {
+      "stratum": "cmdk:IMPORTS",
+      "N_h_trusted_edges": 20,
+      "n_h_sampled": 0,
+      "inclusion_fraction": 0.0
+    },
+    {
+      "stratum": "cmdk:UI_LINK",
+      "N_h_trusted_edges": 125,
+      "n_h_sampled": 17,
+      "inclusion_fraction": 0.136
+    },
+    {
+      "stratum": "cypress-realworld-app:ACCESSES_DATA",
+      "N_h_trusted_edges": 171,
+      "n_h_sampled": 0,
+      "inclusion_fraction": 0.0
+    },
+    {
+      "stratum": "cypress-realworld-app:CALLS",
+      "N_h_trusted_edges": 242,
+      "n_h_sampled": 18,
+      "inclusion_fraction": 0.07438
+    },
+    {
+      "stratum": "cypress-realworld-app:HTTP_LINK",
+      "N_h_trusted_edges": 17,
+      "n_h_sampled": 4,
+      "inclusion_fraction": 0.235294
+    },
+    {
+      "stratum": "cypress-realworld-app:IMPORTS",
+      "N_h_trusted_edges": 354,
+      "n_h_sampled": 0,
+      "inclusion_fraction": 0.0
+    },
+    {
+      "stratum": "cypress-realworld-app:INHERITS",
+      "N_h_trusted_edges": 11,
+      "n_h_sampled": 0,
+      "inclusion_fraction": 0.0
+    },
+    {
+      "stratum": "cypress-realworld-app:TESTS",
+      "N_h_trusted_edges": 145,
+      "n_h_sampled": 0,
+      "inclusion_fraction": 0.0
+    },
+    {
+      "stratum": "cypress-realworld-app:UI_LINK",
+      "N_h_trusted_edges": 129,
+      "n_h_sampled": 8,
+      "inclusion_fraction": 0.062016
+    },
+    {
+      "stratum": "express:ACCESSES_DATA",
+      "N_h_trusted_edges": 94,
+      "n_h_sampled": 0,
+      "inclusion_fraction": 0.0
+    },
+    {
+      "stratum": "express:CALLS",
+      "N_h_trusted_edges": 348,
+      "n_h_sampled": 15,
+      "inclusion_fraction": 0.043103
+    },
+    {
+      "stratum": "express:HTTP_LINK",
+      "N_h_trusted_edges": 177,
+      "n_h_sampled": 15,
+      "inclusion_fraction": 0.084746
+    },
+    {
+      "stratum": "express:IMPORTS",
+      "N_h_trusted_edges": 46,
+      "n_h_sampled": 0,
+      "inclusion_fraction": 0.0
+    },
+    {
+      "stratum": "fastapi:ACCESSES_DATA",
+      "N_h_trusted_edges": 867,
+      "n_h_sampled": 0,
+      "inclusion_fraction": 0.0
+    },
+    {
+      "stratum": "fastapi:CALLS",
+      "N_h_trusted_edges": 1920,
+      "n_h_sampled": 18,
+      "inclusion_fraction": 0.009375
+    },
+    {
+      "stratum": "fastapi:HTTP_LINK",
+      "N_h_trusted_edges": 1831,
+      "n_h_sampled": 12,
+      "inclusion_fraction": 0.006554
+    },
+    {
+      "stratum": "fastapi:IMPORTS",
+      "N_h_trusted_edges": 1865,
+      "n_h_sampled": 0,
+      "inclusion_fraction": 0.0
+    },
+    {
+      "stratum": "fastapi:INHERITS",
+      "N_h_trusted_edges": 119,
+      "n_h_sampled": 0,
+      "inclusion_fraction": 0.0
+    },
+    {
+      "stratum": "fastapi:TESTS",
+      "N_h_trusted_edges": 1604,
+      "n_h_sampled": 0,
+      "inclusion_fraction": 0.0
+    },
+    {
+      "stratum": "mocha:ACCESSES_DATA",
+      "N_h_trusted_edges": 409,
+      "n_h_sampled": 0,
+      "inclusion_fraction": 0.0
+    },
+    {
+      "stratum": "mocha:CALLS",
+      "N_h_trusted_edges": 694,
+      "n_h_sampled": 30,
+      "inclusion_fraction": 0.043228
+    },
+    {
+      "stratum": "mocha:IMPORTS",
+      "N_h_trusted_edges": 324,
+      "n_h_sampled": 0,
+      "inclusion_fraction": 0.0
+    },
+    {
+      "stratum": "mocha:INHERITS",
+      "N_h_trusted_edges": 21,
+      "n_h_sampled": 0,
+      "inclusion_fraction": 0.0
+    },
+    {
+      "stratum": "mocha:TESTS",
+      "N_h_trusted_edges": 497,
+      "n_h_sampled": 0,
+      "inclusion_fraction": 0.0
+    },
+    {
+      "stratum": "zod:ACCESSES_DATA",
+      "N_h_trusted_edges": 379,
+      "n_h_sampled": 0,
+      "inclusion_fraction": 0.0
+    },
+    {
+      "stratum": "zod:CALLS",
+      "N_h_trusted_edges": 2290,
+      "n_h_sampled": 17,
+      "inclusion_fraction": 0.007424
+    },
+    {
+      "stratum": "zod:HTTP_LINK",
+      "N_h_trusted_edges": 4,
+      "n_h_sampled": 4,
+      "inclusion_fraction": 1.0
+    },
+    {
+      "stratum": "zod:IMPORTS",
+      "N_h_trusted_edges": 38,
+      "n_h_sampled": 0,
+      "inclusion_fraction": 0.0
+    },
+    {
+      "stratum": "zod:INHERITS",
+      "N_h_trusted_edges": 215,
+      "n_h_sampled": 0,
+      "inclusion_fraction": 0.0
+    },
+    {
+      "stratum": "zod:TESTS",
+      "N_h_trusted_edges": 14,
+      "n_h_sampled": 0,
+      "inclusion_fraction": 0.0
+    },
+    {
+      "stratum": "zod:UI_LINK",
+      "N_h_trusted_edges": 25,
+      "n_h_sampled": 9,
+      "inclusion_fraction": 0.36
+    },
+    {
+      "stratum": "zustand:ACCESSES_DATA",
+      "N_h_trusted_edges": 143,
+      "n_h_sampled": 0,
+      "inclusion_fraction": 0.0
+    },
+    {
+      "stratum": "zustand:CALLS",
+      "N_h_trusted_edges": 230,
+      "n_h_sampled": 17,
+      "inclusion_fraction": 0.073913
+    },
+    {
+      "stratum": "zustand:IMPORTS",
+      "N_h_trusted_edges": 70,
+      "n_h_sampled": 0,
+      "inclusion_fraction": 0.0
+    },
+    {
+      "stratum": "zustand:TESTS",
+      "N_h_trusted_edges": 60,
+      "n_h_sampled": 0,
+      "inclusion_fraction": 0.0
+    },
+    {
+      "stratum": "zustand:UI_LINK",
+      "N_h_trusted_edges": 65,
+      "n_h_sampled": 13,
+      "inclusion_fraction": 0.2
+    }
+  ],
+  "note": "Primary 240-item sample remains blank (verdict=null). Gate G1-G stays PENDING_INDEPENDENT_REVIEW until human adjudication completes."
+}
