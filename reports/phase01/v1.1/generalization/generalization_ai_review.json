@@ -1,0 +1,560 @@
+{
+  "frozen_commit": "8ba1277015131006944407aa26dabe18534e4afc",
+  "reviewer": "ai-assistant (out-of-sample AI review; NOT independent human Gate G1-G adjudication)",
+  "official_g1g_status": "PENDING_INDEPENDENT_REVIEW",
+  "queue_file": "reports/phase01/v1.1/generalization/generalization_independent_review_queue.jsonl",
+  "queue_remains_blank": true,
+  "disclaimer": "AI-reviewed out-of-sample results are separated strictly from independent human adjudication. Official generalization_independent_review_queue.jsonl remains blank (verdict=null).",
+  "primary_strict_provenance_and_endpoint": {
+    "gate_status": "FAIL",
+    "sampled": 330,
+    "reviewed": 330,
+    "correct": 307,
+    "incorrect": 23,
+    "uncertain": 0,
+    "skipped": 0,
+    "pending": 0,
+    "invalid_verdicts": [],
+    "adjudication_coverage": 1.0,
+    "precision": 0.9303,
+    "ci_95": [
+      0.8976,
+      0.9531
+    ],
+    "by_language": {
+      "javascript": {
+        "correct": 11,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.7412,
+          1.0
+        ]
+      },
+      "python": {
+        "correct": 86,
+        "incorrect": 22,
+        "other": 0,
+        "precision": 0.7963,
+        "ci_95": [
+          0.7108,
+          0.8615
+        ]
+      },
+      "tsx": {
+        "correct": 134,
+        "incorrect": 1,
+        "other": 0,
+        "precision": 0.9926,
+        "ci_95": [
+          0.9592,
+          0.9987
+        ]
+      },
+      "typescript": {
+        "correct": 76,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.9519,
+          1.0
+        ]
+      }
+    },
+    "by_relation": {
+      "CALLS": {
+        "correct": 108,
+        "incorrect": 2,
+        "other": 0,
+        "precision": 0.9818,
+        "ci_95": [
+          0.9361,
+          0.995
+        ]
+      },
+      "HTTP_LINK": {
+        "correct": 89,
+        "incorrect": 21,
+        "other": 0,
+        "precision": 0.8091,
+        "ci_95": [
+          0.7257,
+          0.8716
+        ]
+      },
+      "UI_LINK": {
+        "correct": 110,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.9663,
+          1.0
+        ]
+      }
+    },
+    "by_tier": {
+      "EXACT_BINDING": {
+        "correct": 131,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.9715,
+          1.0
+        ]
+      },
+      "IMPORT_BINDING": {
+        "correct": 44,
+        "incorrect": 1,
+        "other": 0,
+        "precision": 0.9778,
+        "ci_95": [
+          0.8843,
+          0.9961
+        ]
+      },
+      "INHERITED": {
+        "correct": 4,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.5101,
+          1.0
+        ]
+      },
+      "LEXICAL_SCOPE": {
+        "correct": 26,
+        "incorrect": 1,
+        "other": 0,
+        "precision": 0.963,
+        "ci_95": [
+          0.8172,
+          0.9934
+        ]
+      },
+      "ROUTE_MATCH": {
+        "correct": 89,
+        "incorrect": 21,
+        "other": 0,
+        "precision": 0.8091,
+        "ci_95": [
+          0.7257,
+          0.8716
+        ]
+      },
+      "TYPED_MEMBER": {
+        "correct": 13,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.7719,
+          1.0
+        ]
+      }
+    },
+    "by_repository": {
+      "FastAPI-boilerplate": {
+        "correct": 34,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.8985,
+          1.0
+        ]
+      },
+      "bulletproof-react": {
+        "correct": 32,
+        "incorrect": 1,
+        "other": 0,
+        "precision": 0.9697,
+        "ci_95": [
+          0.8468,
+          0.9946
+        ]
+      },
+      "express-typescript-2024": {
+        "correct": 18,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.8241,
+          1.0
+        ]
+      },
+      "flask": {
+        "correct": 10,
+        "incorrect": 22,
+        "other": 0,
+        "precision": 0.3125,
+        "ci_95": [
+          0.1795,
+          0.4857
+        ]
+      },
+      "full-stack-fastapi-template": {
+        "correct": 56,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.9358,
+          1.0
+        ]
+      },
+      "httpx": {
+        "correct": 11,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.7412,
+          1.0
+        ]
+      },
+      "node-express-boilerplate": {
+        "correct": 11,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.7412,
+          1.0
+        ]
+      },
+      "radix-primitives": {
+        "correct": 33,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.8957,
+          1.0
+        ]
+      },
+      "taxonomy": {
+        "correct": 46,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.9229,
+          1.0
+        ]
+      },
+      "umami": {
+        "correct": 56,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.9358,
+          1.0
+        ]
+      }
+    }
+  },
+  "secondary_endpoint_identity_only": {
+    "gate_status": "PASS",
+    "sampled": 330,
+    "reviewed": 330,
+    "correct": 328,
+    "incorrect": 2,
+    "uncertain": 0,
+    "skipped": 0,
+    "pending": 0,
+    "invalid_verdicts": [],
+    "adjudication_coverage": 1.0,
+    "precision": 0.9939,
+    "ci_95": [
+      0.9782,
+      0.9983
+    ],
+    "by_language": {
+      "javascript": {
+        "correct": 11,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.7412,
+          1.0
+        ]
+      },
+      "python": {
+        "correct": 107,
+        "incorrect": 1,
+        "other": 0,
+        "precision": 0.9907,
+        "ci_95": [
+          0.9494,
+          0.9984
+        ]
+      },
+      "tsx": {
+        "correct": 134,
+        "incorrect": 1,
+        "other": 0,
+        "precision": 0.9926,
+        "ci_95": [
+          0.9592,
+          0.9987
+        ]
+      },
+      "typescript": {
+        "correct": 76,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.9519,
+          1.0
+        ]
+      }
+    },
+    "by_relation": {
+      "CALLS": {
+        "correct": 108,
+        "incorrect": 2,
+        "other": 0,
+        "precision": 0.9818,
+        "ci_95": [
+          0.9361,
+          0.995
+        ]
+      },
+      "HTTP_LINK": {
+        "correct": 110,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.9663,
+          1.0
+        ]
+      },
+      "UI_LINK": {
+        "correct": 110,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.9663,
+          1.0
+        ]
+      }
+    },
+    "by_tier": {
+      "EXACT_BINDING": {
+        "correct": 131,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.9715,
+          1.0
+        ]
+      },
+      "IMPORT_BINDING": {
+        "correct": 44,
+        "incorrect": 1,
+        "other": 0,
+        "precision": 0.9778,
+        "ci_95": [
+          0.8843,
+          0.9961
+        ]
+      },
+      "INHERITED": {
+        "correct": 4,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.5101,
+          1.0
+        ]
+      },
+      "LEXICAL_SCOPE": {
+        "correct": 26,
+        "incorrect": 1,
+        "other": 0,
+        "precision": 0.963,
+        "ci_95": [
+          0.8172,
+          0.9934
+        ]
+      },
+      "ROUTE_MATCH": {
+        "correct": 110,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.9663,
+          1.0
+        ]
+      },
+      "TYPED_MEMBER": {
+        "correct": 13,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.7719,
+          1.0
+        ]
+      }
+    },
+    "by_repository": {
+      "FastAPI-boilerplate": {
+        "correct": 34,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.8985,
+          1.0
+        ]
+      },
+      "bulletproof-react": {
+        "correct": 32,
+        "incorrect": 1,
+        "other": 0,
+        "precision": 0.9697,
+        "ci_95": [
+          0.8468,
+          0.9946
+        ]
+      },
+      "express-typescript-2024": {
+        "correct": 18,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.8241,
+          1.0
+        ]
+      },
+      "flask": {
+        "correct": 31,
+        "incorrect": 1,
+        "other": 0,
+        "precision": 0.9688,
+        "ci_95": [
+          0.8426,
+          0.9945
+        ]
+      },
+      "full-stack-fastapi-template": {
+        "correct": 56,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.9358,
+          1.0
+        ]
+      },
+      "httpx": {
+        "correct": 11,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.7412,
+          1.0
+        ]
+      },
+      "node-express-boilerplate": {
+        "correct": 11,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.7412,
+          1.0
+        ]
+      },
+      "radix-primitives": {
+        "correct": 33,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.8957,
+          1.0
+        ]
+      },
+      "taxonomy": {
+        "correct": 46,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.9229,
+          1.0
+        ]
+      },
+      "umami": {
+        "correct": 56,
+        "incorrect": 0,
+        "other": 0,
+        "precision": 1.0,
+        "ci_95": [
+          0.9358,
+          1.0
+        ]
+      }
+    }
+  },
+  "incorrect_findings_summary": {
+    "hard_wrong_edge_endpoints": [
+      "gen-bulletproof-react-0008",
+      "gen-flask-0028"
+    ],
+    "provenance_framework_mislabeled_flask": [
+      "gen-flask-0001",
+      "gen-flask-0002",
+      "gen-flask-0003",
+      "gen-flask-0004",
+      "gen-flask-0005",
+      "gen-flask-0006",
+      "gen-flask-0007",
+      "gen-flask-0008",
+      "gen-flask-0009",
+      "gen-flask-0010",
+      "gen-flask-0011",
+      "gen-flask-0012",
+      "gen-flask-0013",
+      "gen-flask-0014",
+      "gen-flask-0015",
+      "gen-flask-0016",
+      "gen-flask-0017",
+      "gen-flask-0018",
+      "gen-flask-0019",
+      "gen-flask-0020",
+      "gen-flask-0021"
+    ]
+  },
+  "non_sampled_probe_findings": {
+    "flask_json_self_edges_total": 4,
+    "parameter_shadowing_self_edges_total": 9,
+    "parameter_shadowing_repos": [
+      "full-stack-fastapi-template (4: DeleteUser/EditUser/DeleteItem/EditItem.onSuccess)",
+      "bulletproof-react (3: useLogin/useRegister/useLogout.onSuccess)",
+      "node-express-boilerplate (1: toJSON.transform)",
+      "umami (1: usePagedQuery.queryFn)"
+    ],
+    "legitimate_recursion_ui_link": [
+      "radix-primitives (DismissableBox renders <DismissableBox> recursively)"
+    ]
+  }
+}

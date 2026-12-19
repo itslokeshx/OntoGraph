@@ -1,0 +1,147 @@
+{
+  "experiment": "ontograph-v1.1-phase01-out-of-sample-generalization",
+  "frozen_ontograph_commit": "8ba1277015131006944407aa26dabe18534e4afc",
+  "registered_at_utc": "2026-12-19T13:43:38.504563+00:00",
+  "selection_criteria": [
+    "Previously unseen during OntoGraph M1-M21 and semantic repair (zero overlap with express, mocha, zod, zustand, cmdk, click, fastapi, cypress-realworld-app).",
+    "Permissive OSI-approved license (MIT or BSD-3-Clause) and non-archived public GitHub repository.",
+    "Diverse architecture coverage across React, Express, TypeScript, FastAPI, Next.js, Python OOP/inheritance, and monorepos.",
+    "Moderate repository size compatible with local shallow clone (--depth 1) under available disk budget (~5.3 GiB free).",
+    "Frozen and committed/recorded via git ls-remote BEFORE cloning or invoking OntoGraph on any repository; zero performance-based selection or exclusions."
+  ],
+  "repositories": [
+    {
+      "name": "full-stack-fastapi-template",
+      "url": "https://github.com/fastapi/full-stack-fastapi-template.git",
+      "pinned_commit": "19245037d83a87900fa78a23940a315cc98c8cc4",
+      "license": "MIT",
+      "categories": [
+        "fastapi",
+        "react",
+        "typescript",
+        "monorepo",
+        "fullstack"
+      ],
+      "previously_seen_in_ontograph": false
+    },
+    {
+      "name": "FastAPI-boilerplate",
+      "url": "https://github.com/benavlabs/FastAPI-boilerplate.git",
+      "pinned_commit": "2d0ca1a79a09f6b4ec2c23520d6d63496536489a",
+      "license": "MIT",
+      "categories": [
+        "fastapi",
+        "python",
+        "backend",
+        "sqlalchemy"
+      ],
+      "previously_seen_in_ontograph": false
+    },
+    {
+      "name": "node-express-boilerplate",
+      "url": "https://github.com/hagopj13/node-express-boilerplate.git",
+      "pinned_commit": "179ae84efec61b14206d0305d941daed6c6d07f9",
+      "license": "MIT",
+      "categories": [
+        "express",
+        "javascript",
+        "backend",
+        "mongoose"
+      ],
+      "previously_seen_in_ontograph": false
+    },
+    {
+      "name": "express-typescript-2024",
+      "url": "https://github.com/edwinhern/express-typescript-2024.git",
+      "pinned_commit": "983fa0413659cd921c5754b00f7817903eb91364",
+      "license": "MIT",
+      "categories": [
+        "express",
+        "typescript",
+        "backend"
+      ],
+      "previously_seen_in_ontograph": false
+    },
+    {
+      "name": "taxonomy",
+      "url": "https://github.com/shadcn-ui/taxonomy.git",
+      "pinned_commit": "298a8857c7128a0d121e7f699dfd729f23b3966d",
+      "license": "MIT",
+      "categories": [
+        "nextjs",
+        "react",
+        "typescript",
+        "prisma",
+        "qualified-jsx"
+      ],
+      "previously_seen_in_ontograph": false
+    },
+    {
+      "name": "umami",
+      "url": "https://github.com/umami-software/umami.git",
+      "pinned_commit": "71b7be542490e6b7b342e4cf6873af592fbc1833",
+      "license": "MIT",
+      "categories": [
+        "nextjs",
+        "react",
+        "typescript",
+        "prisma",
+        "fullstack"
+      ],
+      "previously_seen_in_ontograph": false
+    },
+    {
+      "name": "bulletproof-react",
+      "url": "https://github.com/alan2207/bulletproof-react.git",
+      "pinned_commit": "9506629ed003a561c6627735480cce4994244bb4",
+      "license": "MIT",
+      "categories": [
+        "react",
+        "typescript",
+        "nextjs",
+        "monorepo",
+        "http-client"
+      ],
+      "previously_seen_in_ontograph": false
+    },
+    {
+      "name": "radix-primitives",
+      "url": "https://github.com/radix-ui/primitives.git",
+      "pinned_commit": "72b4895e768dd6d54ba7e737413b0e48baad43a3",
+      "license": "MIT",
+      "categories": [
+        "react",
+        "typescript",
+        "monorepo",
+        "qualified-jsx"
+      ],
+      "previously_seen_in_ontograph": false
+    },
+    {
+      "name": "httpx",
+      "url": "https://github.com/encode/httpx.git",
+      "pinned_commit": "e347fb5e93b91f7cf63a575f595f33db8d90fe20",
+      "license": "BSD-3-Clause",
+      "categories": [
+        "python",
+        "oop",
+        "typed-member",
+        "inheritance"
+      ],
+      "previously_seen_in_ontograph": false
+    },
+    {
+      "name": "flask",
+      "url": "https://github.com/pallets/flask.git",
+      "pinned_commit": "49943b5a94413a530761350f04e896f76e8d620e",
+      "license": "BSD-3-Clause",
+      "categories": [
+        "python",
+        "oop",
+        "inheritance",
+        "web-framework"
+      ],
+      "previously_seen_in_ontograph": false
+    }
+  ]
+}

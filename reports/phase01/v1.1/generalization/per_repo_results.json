@@ -1,0 +1,2271 @@
+{
+  "frozen_commit": "8ba1277015131006944407aa26dabe18534e4afc",
+  "sample_seed": 20261220,
+  "sampled_counts_by_family": {
+    "HTTP_LINK": 110,
+    "CALLS": 110,
+    "UI_LINK": 110
+  },
+  "sampled_total": 330,
+  "repositories": [
+    {
+      "name": "full-stack-fastapi-template",
+      "url": "https://github.com/fastapi/full-stack-fastapi-template.git",
+      "pinned_commit": "19245037d83a87900fa78a23940a315cc98c8cc4",
+      "license": "MIT",
+      "categories": [
+        "fastapi",
+        "react",
+        "typescript",
+        "monorepo",
+        "fullstack"
+      ],
+      "cloned_head": "19245037d83a87900fa78a23940a315cc98c8cc4",
+      "matches_pinned": true,
+      "license_files_found": [
+        "LICENSE"
+      ],
+      "status": "OK",
+      "cold": {
+        "cold_wall_ms": 1072.89,
+        "cold_cpu_ms": 988.89,
+        "indexer_vm_hwm_bytes": 64798720,
+        "indexer_vm_rss_bytes": 64557056,
+        "generation": 1,
+        "snapshot_id": "gen:1:1e8b0cf09ade",
+        "discovered_entries": 228,
+        "indexed_files": 212,
+        "partial_files": 0,
+        "failed_files": 0,
+        "excluded_entries": 16,
+        "parsed_this_run": 212,
+        "parse_failures": 0,
+        "packages_count": 4,
+        "symbols_count": 737,
+        "routes_count": 23,
+        "data_entities_count": 51,
+        "unresolved_nodes_count": 1283,
+        "raw_refs_count": 2827,
+        "distinct_canonical_edges": 2103,
+        "directional_graph_edges": 4206,
+        "ref_counts_by_tier": {
+          "EXACT_BINDING": 7,
+          "EXTERNAL": 1152,
+          "IMPORT_BINDING": 669,
+          "LEXICAL_SCOPE": 108,
+          "UNRESOLVED": 891
+        },
+        "language_breakdown": {
+          "config": 4,
+          "css": 1,
+          "html": 4,
+          "json": 8,
+          "jsonc": 2,
+          "markdown": 8,
+          "python": 43,
+          "shell": 8,
+          "text": 19,
+          "toml": 2,
+          "tsx": 70,
+          "typescript": 39,
+          "yaml": 4
+        },
+        "stage_timings_ms": {
+          "discovery_and_hash": 43.08,
+          "source_cas": 94.45,
+          "parse_and_extract": 477.33,
+          "resolve": 112.59,
+          "cochange": 0.0,
+          "sqlite_stage": 161.46,
+          "graph_compile": 40.35,
+          "total": 1061.38
+        },
+        "work_counts": {
+          "files_scanned": 45,
+          "files_opened": 212,
+          "bytes_read": 1128060,
+          "bytes_hashed": 1128060,
+          "sources_parsed": 212,
+          "refs_revisited": 3238,
+          "sql_inventory_touched": 228,
+          "sql_files_touched": 212,
+          "sql_fts_touched": 212,
+          "sql_nodes_inserted": 2310,
+          "sql_nodes_updated": 0,
+          "sql_nodes_deleted": 0,
+          "sql_refs_inserted": 2827,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 2103,
+          "sql_edges_updated": 0,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 62518,
+          "payload_reused": 0,
+          "sql_nodes_touched": 2310,
+          "sql_refs_touched": 2827,
+          "sql_edges_touched": 2103
+        }
+      },
+      "reader": {
+        "reader_open_ms": 4.68,
+        "reader_fts_ms": 0.86,
+        "reader_vm_hwm_bytes": 39841792,
+        "reader_vm_rss_bytes": 39841792
+      },
+      "storage": {
+        "logical_bytes": 7175785,
+        "allocated_bytes": 7884800,
+        "file_count": 217,
+        "breakdown_logical_bytes": {
+          ".": 0,
+          "cas": 329136,
+          "graph_gen_1": 3494,
+          "graph_payloads": 64275,
+          "index.db": 6746112,
+          "index.db-shm": 32768,
+          "index.db-wal": 0
+        }
+      },
+      "incremental": {
+        "target_file": "frontend/src/components/ui/sidebar.tsx",
+        "noop_ms": 22.46,
+        "noop_flag": true,
+        "noop_parsed": 0,
+        "body_edit_ms": 153.86,
+        "body_edit_parsed": 1,
+        "body_edit_work_counts": {
+          "files_scanned": 45,
+          "files_opened": 1,
+          "bytes_read": 22083,
+          "bytes_hashed": 22083,
+          "sources_parsed": 1,
+          "refs_revisited": 94,
+          "sql_inventory_touched": 1,
+          "sql_files_touched": 1,
+          "sql_fts_touched": 1,
+          "sql_nodes_inserted": 0,
+          "sql_nodes_updated": 1,
+          "sql_nodes_deleted": 0,
+          "sql_refs_inserted": 0,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 0,
+          "sql_edges_updated": 68,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 0,
+          "payload_reused": 1,
+          "sql_nodes_touched": 1,
+          "sql_refs_touched": 0,
+          "sql_edges_touched": 68
+        },
+        "body_edit_generation": 2,
+        "body_edit_full_rebuild_reason": null
+      },
+      "index_status_summary": {
+        "freshness": "verified",
+        "lexical_ready": true,
+        "structural_ready": true
+      },
+      "audit": {
+        "valid": true,
+        "graph_valid": true,
+        "db_valid": true,
+        "files_checked": 212,
+        "source_bytes_recovered": 212,
+        "byte_recovery_pct": 100.0,
+        "dangling_edges": 0,
+        "failures": []
+      },
+      "inventory_counts": {
+        "EXCLUDED": 16,
+        "INDEXED": 212
+      },
+      "inventory_reconciled": true,
+      "partial_and_failed_sample": [],
+      "site_reconciliation": {
+        "total_raw_sites": 2827,
+        "trusted_internal_sites": 784,
+        "speculative_sites": 0,
+        "ambiguous_sites": 0,
+        "external_sites": 1152,
+        "unresolved_sites": 891,
+        "other_tier_sites": 0,
+        "other_tiers_detail": {},
+        "bucket_sum": 2827,
+        "reconciled": true,
+        "legacy_non_unresolved_conflated": 1936,
+        "legacy_inflation_delta": 1152,
+        "distinct_canonical_trusted_edges": 2103,
+        "directional_graph_edges": 4206
+      },
+      "trusted_edges_by_family": {
+        "CONTAINS": 949,
+        "IMPORTS": 370,
+        "CALLS": 265,
+        "INHERITS": 9,
+        "UI_LINK": 311,
+        "HTTP_LINK": 23,
+        "ACCESSES_DATA": 76,
+        "TESTS": 100
+      },
+      "http_link_breakdown": {
+        "handle:trusted=1": 23
+      },
+      "http_request_status": {},
+      "http_handler_status": {},
+      "heuristic_route_recall": {
+        "note": "Approximate regex count of static route declarations (NOT full runtime recall oracle).",
+        "regex_fastapi_decorators": 23,
+        "regex_express_calls": 0,
+        "regex_nextjs_route_exports": 0,
+        "regex_total_approx": 23,
+        "extracted_route_nodes": 23,
+        "extracted_routes_by_subtype": {
+          "fastapi": 23
+        }
+      }
+    },
+    {
+      "name": "FastAPI-boilerplate",
+      "url": "https://github.com/benavlabs/FastAPI-boilerplate.git",
+      "pinned_commit": "2d0ca1a79a09f6b4ec2c23520d6d63496536489a",
+      "license": "MIT",
+      "categories": [
+        "fastapi",
+        "python",
+        "backend",
+        "sqlalchemy"
+      ],
+      "cloned_head": "2d0ca1a79a09f6b4ec2c23520d6d63496536489a",
+      "matches_pinned": true,
+      "license_files_found": [
+        "LICENSE.md"
+      ],
+      "status": "OK",
+      "cold": {
+        "cold_wall_ms": 2887.35,
+        "cold_cpu_ms": 2792.95,
+        "indexer_vm_hwm_bytes": 102965248,
+        "indexer_vm_rss_bytes": 96661504,
+        "generation": 1,
+        "snapshot_id": "gen:1:da230e82c56a",
+        "discovered_entries": 506,
+        "indexed_files": 491,
+        "partial_files": 0,
+        "failed_files": 0,
+        "excluded_entries": 15,
+        "parsed_this_run": 491,
+        "parse_failures": 0,
+        "packages_count": 3,
+        "symbols_count": 3026,
+        "routes_count": 63,
+        "data_entities_count": 137,
+        "unresolved_nodes_count": 4663,
+        "raw_refs_count": 12292,
+        "distinct_canonical_edges": 7551,
+        "directional_graph_edges": 15102,
+        "ref_counts_by_tier": {
+          "AMBIGUOUS": 1,
+          "EXACT_BINDING": 163,
+          "EXTERNAL": 4023,
+          "IMPORT_BINDING": 2496,
+          "LEXICAL_SCOPE": 1283,
+          "SPECULATIVE": 1,
+          "TYPED_MEMBER": 112,
+          "UNRESOLVED": 4213
+        },
+        "language_breakdown": {
+          "config": 3,
+          "css": 1,
+          "javascript": 3,
+          "markdown": 55,
+          "python": 414,
+          "text": 10,
+          "toml": 4,
+          "yaml": 1
+        },
+        "stage_timings_ms": {
+          "discovery_and_hash": 148.64,
+          "source_cas": 207.54,
+          "parse_and_extract": 966.74,
+          "resolve": 543.57,
+          "cochange": 0.0,
+          "sqlite_stage": 640.11,
+          "graph_compile": 56.45,
+          "total": 2828.46
+        },
+        "work_counts": {
+          "files_scanned": 98,
+          "files_opened": 491,
+          "bytes_read": 3142869,
+          "bytes_hashed": 3142869,
+          "sources_parsed": 491,
+          "refs_revisited": 12752,
+          "sql_inventory_touched": 506,
+          "sql_files_touched": 491,
+          "sql_fts_touched": 491,
+          "sql_nodes_inserted": 8383,
+          "sql_nodes_updated": 0,
+          "sql_nodes_deleted": 0,
+          "sql_refs_inserted": 12292,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 7551,
+          "sql_edges_updated": 0,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 225214,
+          "payload_reused": 0,
+          "sql_nodes_touched": 8383,
+          "sql_refs_touched": 12292,
+          "sql_edges_touched": 7551
+        }
+      },
+      "reader": {
+        "reader_open_ms": 7.45,
+        "reader_fts_ms": 1.99,
+        "reader_vm_hwm_bytes": 40124416,
+        "reader_vm_rss_bytes": 40124416
+      },
+      "storage": {
+        "logical_bytes": 27622942,
+        "allocated_bytes": 28905472,
+        "file_count": 462,
+        "breakdown_logical_bytes": {
+          ".": 0,
+          "cas": 1018317,
+          "graph_gen_1": 3503,
+          "graph_payloads": 226978,
+          "index.db": 26341376,
+          "index.db-shm": 32768,
+          "index.db-wal": 0
+        }
+      },
+      "incremental": {
+        "target_file": "backend/tests/unit/modules/api_keys/test_service.py",
+        "noop_ms": 101.23,
+        "noop_flag": true,
+        "noop_parsed": 0,
+        "body_edit_ms": 326.99,
+        "body_edit_parsed": 1,
+        "body_edit_work_counts": {
+          "files_scanned": 98,
+          "files_opened": 1,
+          "bytes_read": 39533,
+          "bytes_hashed": 39533,
+          "sources_parsed": 1,
+          "refs_revisited": 310,
+          "sql_inventory_touched": 1,
+          "sql_files_touched": 1,
+          "sql_fts_touched": 1,
+          "sql_nodes_inserted": 0,
+          "sql_nodes_updated": 1,
+          "sql_nodes_deleted": 0,
+          "sql_refs_inserted": 0,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 0,
+          "sql_edges_updated": 96,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 0,
+          "payload_reused": 1,
+          "sql_nodes_touched": 1,
+          "sql_refs_touched": 0,
+          "sql_edges_touched": 96
+        },
+        "body_edit_generation": 2,
+        "body_edit_full_rebuild_reason": null
+      },
+      "index_status_summary": {
+        "freshness": "verified",
+        "lexical_ready": true,
+        "structural_ready": true
+      },
+      "audit": {
+        "valid": true,
+        "graph_valid": true,
+        "db_valid": true,
+        "files_checked": 491,
+        "source_bytes_recovered": 491,
+        "byte_recovery_pct": 100.0,
+        "dangling_edges": 0,
+        "failures": []
+      },
+      "inventory_counts": {
+        "EXCLUDED": 15,
+        "INDEXED": 491
+      },
+      "inventory_reconciled": true,
+      "partial_and_failed_sample": [],
+      "site_reconciliation": {
+        "total_raw_sites": 12292,
+        "trusted_internal_sites": 4054,
+        "speculative_sites": 1,
+        "ambiguous_sites": 1,
+        "external_sites": 4023,
+        "unresolved_sites": 4213,
+        "other_tier_sites": 0,
+        "other_tiers_detail": {},
+        "bucket_sum": 12292,
+        "reconciled": true,
+        "legacy_non_unresolved_conflated": 8079,
+        "legacy_inflation_delta": 4025,
+        "distinct_canonical_trusted_edges": 7551,
+        "directional_graph_edges": 15102
+      },
+      "trusted_edges_by_family": {
+        "CONTAINS": 3517,
+        "IMPORTS": 1045,
+        "CALLS": 1576,
+        "INHERITS": 131,
+        "HTTP_LINK": 63,
+        "ACCESSES_DATA": 151,
+        "TESTS": 1068
+      },
+      "http_link_breakdown": {
+        "handle:trusted=1": 63
+      },
+      "http_request_status": {},
+      "http_handler_status": {},
+      "heuristic_route_recall": {
+        "note": "Approximate regex count of static route declarations (NOT full runtime recall oracle).",
+        "regex_fastapi_decorators": 69,
+        "regex_express_calls": 0,
+        "regex_nextjs_route_exports": 0,
+        "regex_total_approx": 69,
+        "extracted_route_nodes": 63,
+        "extracted_routes_by_subtype": {
+          "fastapi": 63
+        }
+      }
+    },
+    {
+      "name": "node-express-boilerplate",
+      "url": "https://github.com/hagopj13/node-express-boilerplate.git",
+      "pinned_commit": "179ae84efec61b14206d0305d941daed6c6d07f9",
+      "license": "MIT",
+      "categories": [
+        "express",
+        "javascript",
+        "backend",
+        "mongoose"
+      ],
+      "cloned_head": "179ae84efec61b14206d0305d941daed6c6d07f9",
+      "matches_pinned": true,
+      "license_files_found": [
+        "LICENSE"
+      ],
+      "status": "OK",
+      "cold": {
+        "cold_wall_ms": 358.5,
+        "cold_cpu_ms": 310.15,
+        "indexer_vm_hwm_bytes": 51728384,
+        "indexer_vm_rss_bytes": 51322880,
+        "generation": 1,
+        "snapshot_id": "gen:1:80c9ca719c19",
+        "discovered_entries": 77,
+        "indexed_files": 75,
+        "partial_files": 0,
+        "failed_files": 0,
+        "excluded_entries": 2,
+        "parsed_this_run": 75,
+        "parse_failures": 0,
+        "packages_count": 1,
+        "symbols_count": 244,
+        "routes_count": 10,
+        "data_entities_count": 56,
+        "unresolved_nodes_count": 1265,
+        "raw_refs_count": 1365,
+        "distinct_canonical_edges": 648,
+        "directional_graph_edges": 1296,
+        "ref_counts_by_tier": {
+          "EXTERNAL": 390,
+          "IMPORT_BINDING": 252,
+          "LEXICAL_SCOPE": 23,
+          "UNRESOLVED": 700
+        },
+        "language_breakdown": {
+          "config": 2,
+          "javascript": 50,
+          "json": 5,
+          "markdown": 4,
+          "text": 8,
+          "yaml": 6
+        },
+        "stage_timings_ms": {
+          "discovery_and_hash": 12.55,
+          "source_cas": 23.85,
+          "parse_and_extract": 124.32,
+          "resolve": 28.54,
+          "cochange": 0.0,
+          "sqlite_stage": 67.61,
+          "graph_compile": 32.96,
+          "total": 341.02
+        },
+        "work_counts": {
+          "files_scanned": 22,
+          "files_opened": 75,
+          "bytes_read": 460776,
+          "bytes_hashed": 460776,
+          "sources_parsed": 75,
+          "refs_revisited": 1944,
+          "sql_inventory_touched": 77,
+          "sql_files_touched": 75,
+          "sql_fts_touched": 75,
+          "sql_nodes_inserted": 1651,
+          "sql_nodes_updated": 0,
+          "sql_nodes_deleted": 0,
+          "sql_refs_inserted": 1365,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 648,
+          "sql_edges_updated": 0,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 20944,
+          "payload_reused": 0,
+          "sql_nodes_touched": 1651,
+          "sql_refs_touched": 1365,
+          "sql_edges_touched": 648
+        }
+      },
+      "reader": {
+        "reader_open_ms": 3.47,
+        "reader_fts_ms": 0.4,
+        "reader_vm_hwm_bytes": 39034880,
+        "reader_vm_rss_bytes": 39034880
+      },
+      "storage": {
+        "logical_bytes": 3759708,
+        "allocated_bytes": 4050944,
+        "file_count": 90,
+        "breakdown_logical_bytes": {
+          ".": 0,
+          "cas": 165941,
+          "graph_gen_1": 3470,
+          "graph_payloads": 22681,
+          "index.db": 3534848,
+          "index.db-shm": 32768,
+          "index.db-wal": 0
+        }
+      },
+      "incremental": {
+        "target_file": "tests/integration/auth.test.js",
+        "noop_ms": 12.03,
+        "noop_flag": true,
+        "noop_parsed": 0,
+        "body_edit_ms": 104.63,
+        "body_edit_parsed": 1,
+        "body_edit_work_counts": {
+          "files_scanned": 22,
+          "files_opened": 1,
+          "bytes_read": 25243,
+          "bytes_hashed": 25243,
+          "sources_parsed": 1,
+          "refs_revisited": 527,
+          "sql_inventory_touched": 1,
+          "sql_files_touched": 1,
+          "sql_fts_touched": 1,
+          "sql_nodes_inserted": 0,
+          "sql_nodes_updated": 1,
+          "sql_nodes_deleted": 0,
+          "sql_refs_inserted": 0,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 0,
+          "sql_edges_updated": 115,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 0,
+          "payload_reused": 1,
+          "sql_nodes_touched": 1,
+          "sql_refs_touched": 0,
+          "sql_edges_touched": 115
+        },
+        "body_edit_generation": 2,
+        "body_edit_full_rebuild_reason": null
+      },
+      "index_status_summary": {
+        "freshness": "verified",
+        "lexical_ready": true,
+        "structural_ready": true
+      },
+      "audit": {
+        "valid": true,
+        "graph_valid": true,
+        "db_valid": true,
+        "files_checked": 75,
+        "source_bytes_recovered": 75,
+        "byte_recovery_pct": 100.0,
+        "dangling_edges": 0,
+        "failures": []
+      },
+      "inventory_counts": {
+        "EXCLUDED": 2,
+        "INDEXED": 75
+      },
+      "inventory_reconciled": true,
+      "partial_and_failed_sample": [],
+      "site_reconciliation": {
+        "total_raw_sites": 1365,
+        "trusted_internal_sites": 275,
+        "speculative_sites": 0,
+        "ambiguous_sites": 0,
+        "external_sites": 390,
+        "unresolved_sites": 700,
+        "other_tier_sites": 0,
+        "other_tiers_detail": {},
+        "bucket_sum": 1365,
+        "reconciled": true,
+        "legacy_non_unresolved_conflated": 665,
+        "legacy_inflation_delta": 390,
+        "distinct_canonical_trusted_edges": 648,
+        "directional_graph_edges": 1296
+      },
+      "trusted_edges_by_family": {
+        "CONTAINS": 319,
+        "IMPORTS": 96,
+        "CALLS": 55,
+        "ACCESSES_DATA": 89,
+        "TESTS": 89
+      },
+      "http_link_breakdown": {},
+      "http_request_status": {},
+      "http_handler_status": {
+        "UNRESOLVED": 10
+      },
+      "heuristic_route_recall": {
+        "note": "Approximate regex count of static route declarations (NOT full runtime recall oracle).",
+        "regex_fastapi_decorators": 0,
+        "regex_express_calls": 0,
+        "regex_nextjs_route_exports": 0,
+        "regex_total_approx": 0,
+        "extracted_route_nodes": 10,
+        "extracted_routes_by_subtype": {
+          "express": 10
+        }
+      }
+    },
+    {
+      "name": "express-typescript-2024",
+      "url": "https://github.com/edwinhern/express-typescript-2024.git",
+      "pinned_commit": "983fa0413659cd921c5754b00f7817903eb91364",
+      "license": "MIT",
+      "categories": [
+        "express",
+        "typescript",
+        "backend"
+      ],
+      "cloned_head": "983fa0413659cd921c5754b00f7817903eb91364",
+      "matches_pinned": true,
+      "license_files_found": [
+        "LICENSE"
+      ],
+      "status": "OK",
+      "cold": {
+        "cold_wall_ms": 150.99,
+        "cold_cpu_ms": 122.18,
+        "indexer_vm_hwm_bytes": 46510080,
+        "indexer_vm_rss_bytes": 46510080,
+        "generation": 1,
+        "snapshot_id": "gen:1:8f7fb81f4018",
+        "discovered_entries": 38,
+        "indexed_files": 35,
+        "partial_files": 0,
+        "failed_files": 0,
+        "excluded_entries": 3,
+        "parsed_this_run": 35,
+        "parse_failures": 0,
+        "packages_count": 1,
+        "symbols_count": 84,
+        "routes_count": 9,
+        "data_entities_count": 37,
+        "unresolved_nodes_count": 310,
+        "raw_refs_count": 395,
+        "distinct_canonical_edges": 230,
+        "directional_graph_edges": 460,
+        "ref_counts_by_tier": {
+          "EXACT_BINDING": 4,
+          "EXTERNAL": 121,
+          "IMPORT_BINDING": 52,
+          "LEXICAL_SCOPE": 3,
+          "TYPED_MEMBER": 6,
+          "UNRESOLVED": 209
+        },
+        "language_breakdown": {
+          "config": 2,
+          "json": 2,
+          "jsonc": 1,
+          "markdown": 1,
+          "text": 3,
+          "typescript": 25,
+          "yaml": 1
+        },
+        "stage_timings_ms": {
+          "discovery_and_hash": 8.82,
+          "source_cas": 11.2,
+          "parse_and_extract": 37.8,
+          "resolve": 9.22,
+          "cochange": 0.0,
+          "sqlite_stage": 19.55,
+          "graph_compile": 22.34,
+          "total": 142.22
+        },
+        "work_counts": {
+          "files_scanned": 14,
+          "files_opened": 35,
+          "bytes_read": 139298,
+          "bytes_hashed": 139298,
+          "sources_parsed": 35,
+          "refs_revisited": 498,
+          "sql_inventory_touched": 38,
+          "sql_files_touched": 35,
+          "sql_fts_touched": 35,
+          "sql_nodes_inserted": 476,
+          "sql_nodes_updated": 0,
+          "sql_nodes_deleted": 0,
+          "sql_refs_inserted": 395,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 230,
+          "sql_edges_updated": 0,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 8140,
+          "payload_reused": 0,
+          "sql_nodes_touched": 476,
+          "sql_refs_touched": 395,
+          "sql_edges_touched": 230
+        }
+      },
+      "reader": {
+        "reader_open_ms": 5.35,
+        "reader_fts_ms": 0.84,
+        "reader_vm_hwm_bytes": 39575552,
+        "reader_vm_rss_bytes": 39575552
+      },
+      "storage": {
+        "logical_bytes": 1294728,
+        "allocated_bytes": 1454080,
+        "file_count": 50,
+        "breakdown_logical_bytes": {
+          ".": 0,
+          "cas": 52591,
+          "graph_gen_1": 3464,
+          "graph_payloads": 9873,
+          "index.db": 1196032,
+          "index.db-shm": 32768,
+          "index.db-wal": 0
+        }
+      },
+      "incremental": {
+        "target_file": "src/api/user/__tests__/userService.test.ts",
+        "noop_ms": 9.09,
+        "noop_flag": true,
+        "noop_parsed": 0,
+        "body_edit_ms": 48.83,
+        "body_edit_parsed": 1,
+        "body_edit_work_counts": {
+          "files_scanned": 14,
+          "files_opened": 1,
+          "bytes_read": 3774,
+          "bytes_hashed": 3774,
+          "sources_parsed": 1,
+          "refs_revisited": 85,
+          "sql_inventory_touched": 1,
+          "sql_files_touched": 1,
+          "sql_fts_touched": 1,
+          "sql_nodes_inserted": 0,
+          "sql_nodes_updated": 1,
+          "sql_nodes_deleted": 0,
+          "sql_refs_inserted": 0,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 0,
+          "sql_edges_updated": 27,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 0,
+          "payload_reused": 1,
+          "sql_nodes_touched": 1,
+          "sql_refs_touched": 0,
+          "sql_edges_touched": 27
+        },
+        "body_edit_generation": 2,
+        "body_edit_full_rebuild_reason": null
+      },
+      "index_status_summary": {
+        "freshness": "verified",
+        "lexical_ready": true,
+        "structural_ready": true
+      },
+      "audit": {
+        "valid": true,
+        "graph_valid": true,
+        "db_valid": true,
+        "files_checked": 35,
+        "source_bytes_recovered": 35,
+        "byte_recovery_pct": 100.0,
+        "dangling_edges": 0,
+        "failures": []
+      },
+      "inventory_counts": {
+        "EXCLUDED": 3,
+        "INDEXED": 35
+      },
+      "inventory_reconciled": true,
+      "partial_and_failed_sample": [],
+      "site_reconciliation": {
+        "total_raw_sites": 395,
+        "trusted_internal_sites": 65,
+        "speculative_sites": 0,
+        "ambiguous_sites": 0,
+        "external_sites": 121,
+        "unresolved_sites": 209,
+        "other_tier_sites": 0,
+        "other_tiers_detail": {},
+        "bucket_sum": 395,
+        "reconciled": true,
+        "legacy_non_unresolved_conflated": 186,
+        "legacy_inflation_delta": 121,
+        "distinct_canonical_trusted_edges": 230,
+        "directional_graph_edges": 460
+      },
+      "trusted_edges_by_family": {
+        "CONTAINS": 119,
+        "IMPORTS": 43,
+        "CALLS": 12,
+        "HTTP_LINK": 7,
+        "ACCESSES_DATA": 40,
+        "TESTS": 9
+      },
+      "http_link_breakdown": {
+        "handle:trusted=1": 7
+      },
+      "http_request_status": {},
+      "http_handler_status": {
+        "UNRESOLVED": 2
+      },
+      "heuristic_route_recall": {
+        "note": "Approximate regex count of static route declarations (NOT full runtime recall oracle).",
+        "regex_fastapi_decorators": 0,
+        "regex_express_calls": 5,
+        "regex_nextjs_route_exports": 0,
+        "regex_total_approx": 5,
+        "extracted_route_nodes": 9,
+        "extracted_routes_by_subtype": {
+          "express": 9
+        }
+      }
+    },
+    {
+      "name": "taxonomy",
+      "url": "https://github.com/shadcn-ui/taxonomy.git",
+      "pinned_commit": "298a8857c7128a0d121e7f699dfd729f23b3966d",
+      "license": "MIT",
+      "categories": [
+        "nextjs",
+        "react",
+        "typescript",
+        "prisma",
+        "qualified-jsx"
+      ],
+      "cloned_head": "298a8857c7128a0d121e7f699dfd729f23b3966d",
+      "matches_pinned": true,
+      "license_files_found": [
+        "LICENSE.md"
+      ],
+      "status": "OK",
+      "cold": {
+        "cold_wall_ms": 393.53,
+        "cold_cpu_ms": 362.45,
+        "indexer_vm_hwm_bytes": 54505472,
+        "indexer_vm_rss_bytes": 54505472,
+        "generation": 1,
+        "snapshot_id": "gen:1:676c8bc5d0e4",
+        "discovered_entries": 188,
+        "indexed_files": 167,
+        "partial_files": 0,
+        "failed_files": 0,
+        "excluded_entries": 21,
+        "parsed_this_run": 167,
+        "parse_failures": 0,
+        "packages_count": 1,
+        "symbols_count": 389,
+        "routes_count": 8,
+        "data_entities_count": 66,
+        "unresolved_nodes_count": 261,
+        "raw_refs_count": 1069,
+        "distinct_canonical_edges": 1068,
+        "directional_graph_edges": 2136,
+        "ref_counts_by_tier": {
+          "EXTERNAL": 508,
+          "IMPORT_BINDING": 300,
+          "LEXICAL_SCOPE": 33,
+          "ROUTE_MATCH": 5,
+          "UNRESOLVED": 223
+        },
+        "language_breakdown": {
+          "config": 3,
+          "css": 3,
+          "javascript": 6,
+          "json": 3,
+          "jsonc": 1,
+          "markdown": 17,
+          "sql": 2,
+          "text": 5,
+          "toml": 1,
+          "tsx": 94,
+          "typescript": 31,
+          "yaml": 1
+        },
+        "stage_timings_ms": {
+          "discovery_and_hash": 36.09,
+          "source_cas": 38.26,
+          "parse_and_extract": 142.45,
+          "resolve": 21.86,
+          "cochange": 0.0,
+          "sqlite_stage": 59.4,
+          "graph_compile": 32.24,
+          "total": 374.73
+        },
+        "work_counts": {
+          "files_scanned": 61,
+          "files_opened": 167,
+          "bytes_read": 648212,
+          "bytes_hashed": 648212,
+          "sources_parsed": 167,
+          "refs_revisited": 1107,
+          "sql_inventory_touched": 188,
+          "sql_files_touched": 167,
+          "sql_fts_touched": 167,
+          "sql_nodes_inserted": 892,
+          "sql_nodes_updated": 0,
+          "sql_nodes_deleted": 0,
+          "sql_refs_inserted": 1069,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 1068,
+          "sql_edges_updated": 0,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 34384,
+          "payload_reused": 0,
+          "sql_nodes_touched": 892,
+          "sql_refs_touched": 1069,
+          "sql_edges_touched": 1068
+        }
+      },
+      "reader": {
+        "reader_open_ms": 3.73,
+        "reader_fts_ms": 0.37,
+        "reader_vm_hwm_bytes": 39153664,
+        "reader_vm_rss_bytes": 39153664
+      },
+      "storage": {
+        "logical_bytes": 3725316,
+        "allocated_bytes": 4345856,
+        "file_count": 182,
+        "breakdown_logical_bytes": {
+          ".": 0,
+          "cas": 228670,
+          "graph_gen_1": 3487,
+          "graph_payloads": 36135,
+          "index.db": 3424256,
+          "index.db-shm": 32768,
+          "index.db-wal": 0
+        }
+      },
+      "incremental": {
+        "target_file": "app/(marketing)/page.tsx",
+        "noop_ms": 36.19,
+        "noop_flag": true,
+        "noop_parsed": 0,
+        "body_edit_ms": 95.35,
+        "body_edit_parsed": 1,
+        "body_edit_work_counts": {
+          "files_scanned": 61,
+          "files_opened": 1,
+          "bytes_read": 14835,
+          "bytes_hashed": 14835,
+          "sources_parsed": 1,
+          "refs_revisited": 11,
+          "sql_inventory_touched": 1,
+          "sql_files_touched": 1,
+          "sql_fts_touched": 1,
+          "sql_nodes_inserted": 0,
+          "sql_nodes_updated": 1,
+          "sql_nodes_deleted": 0,
+          "sql_refs_inserted": 0,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 0,
+          "sql_edges_updated": 8,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 0,
+          "payload_reused": 1,
+          "sql_nodes_touched": 1,
+          "sql_refs_touched": 0,
+          "sql_edges_touched": 8
+        },
+        "body_edit_generation": 2,
+        "body_edit_full_rebuild_reason": null
+      },
+      "index_status_summary": {
+        "freshness": "verified",
+        "lexical_ready": true,
+        "structural_ready": true
+      },
+      "audit": {
+        "valid": true,
+        "graph_valid": true,
+        "db_valid": true,
+        "files_checked": 167,
+        "source_bytes_recovered": 167,
+        "byte_recovery_pct": 100.0,
+        "dangling_edges": 0,
+        "failures": []
+      },
+      "inventory_counts": {
+        "EXCLUDED": 21,
+        "INDEXED": 167
+      },
+      "inventory_reconciled": true,
+      "partial_and_failed_sample": [],
+      "site_reconciliation": {
+        "total_raw_sites": 1069,
+        "trusted_internal_sites": 338,
+        "speculative_sites": 0,
+        "ambiguous_sites": 0,
+        "external_sites": 508,
+        "unresolved_sites": 223,
+        "other_tier_sites": 0,
+        "other_tiers_detail": {},
+        "bucket_sum": 1069,
+        "reconciled": true,
+        "legacy_non_unresolved_conflated": 846,
+        "legacy_inflation_delta": 508,
+        "distinct_canonical_trusted_edges": 1068,
+        "directional_graph_edges": 2136
+      },
+      "trusted_edges_by_family": {
+        "CONTAINS": 556,
+        "IMPORTS": 265,
+        "CALLS": 62,
+        "INHERITS": 1,
+        "UI_LINK": 88,
+        "HTTP_LINK": 13,
+        "ACCESSES_DATA": 83
+      },
+      "http_link_breakdown": {
+        "handle:trusted=1": 8,
+        "request:trusted=1": 5
+      },
+      "http_request_status": {
+        "EXTERNAL": 1,
+        "ROUTE_MATCH": 5
+      },
+      "http_handler_status": {},
+      "heuristic_route_recall": {
+        "note": "Approximate regex count of static route declarations (NOT full runtime recall oracle).",
+        "regex_fastapi_decorators": 0,
+        "regex_express_calls": 0,
+        "regex_nextjs_route_exports": 8,
+        "regex_total_approx": 8,
+        "extracted_route_nodes": 8,
+        "extracted_routes_by_subtype": {
+          "nextjs": 8
+        }
+      }
+    },
+    {
+      "name": "umami",
+      "url": "https://github.com/umami-software/umami.git",
+      "pinned_commit": "71b7be542490e6b7b342e4cf6873af592fbc1833",
+      "license": "MIT",
+      "categories": [
+        "nextjs",
+        "react",
+        "typescript",
+        "prisma",
+        "fullstack"
+      ],
+      "cloned_head": "71b7be542490e6b7b342e4cf6873af592fbc1833",
+      "matches_pinned": true,
+      "license_files_found": [
+        "LICENSE"
+      ],
+      "status": "OK",
+      "cold": {
+        "cold_wall_ms": 14023.65,
+        "cold_cpu_ms": 13757.51,
+        "indexer_vm_hwm_bytes": 382611456,
+        "indexer_vm_rss_bytes": 199659520,
+        "generation": 1,
+        "snapshot_id": "gen:1:ec2c824f008b",
+        "discovered_entries": 2192,
+        "indexed_files": 1845,
+        "partial_files": 12,
+        "failed_files": 0,
+        "excluded_entries": 335,
+        "parsed_this_run": 1857,
+        "parse_failures": 0,
+        "packages_count": 4,
+        "symbols_count": 9039,
+        "routes_count": 216,
+        "data_entities_count": 49626,
+        "unresolved_nodes_count": 19395,
+        "raw_refs_count": 38292,
+        "distinct_canonical_edges": 76726,
+        "directional_graph_edges": 153452,
+        "ref_counts_by_tier": {
+          "AMBIGUOUS": 2,
+          "EXACT_BINDING": 18,
+          "EXTERNAL": 12097,
+          "IMPORT_BINDING": 11174,
+          "LEXICAL_SCOPE": 2276,
+          "SPECULATIVE": 12,
+          "TYPED_MEMBER": 31,
+          "UNRESOLVED": 12682
+        },
+        "language_breakdown": {
+          "config": 2,
+          "css": 16,
+          "javascript": 18,
+          "json": 173,
+          "jsonc": 4,
+          "markdown": 8,
+          "shell": 1,
+          "sql": 48,
+          "text": 47,
+          "toml": 2,
+          "tsx": 590,
+          "typescript": 943,
+          "yaml": 5
+        },
+        "stage_timings_ms": {
+          "discovery_and_hash": 339.72,
+          "source_cas": 572.56,
+          "parse_and_extract": 5997.51,
+          "resolve": 1702.2,
+          "cochange": 0.0,
+          "sqlite_stage": 3712.55,
+          "graph_compile": 506.73,
+          "total": 13753.62
+        },
+        "work_counts": {
+          "files_scanned": 377,
+          "files_opened": 1857,
+          "bytes_read": 10409906,
+          "bytes_hashed": 10409906,
+          "sources_parsed": 1857,
+          "refs_revisited": 45117,
+          "sql_inventory_touched": 2192,
+          "sql_files_touched": 1857,
+          "sql_fts_touched": 1857,
+          "sql_nodes_inserted": 80137,
+          "sql_nodes_updated": 0,
+          "sql_nodes_deleted": 0,
+          "sql_refs_inserted": 38292,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 76726,
+          "sql_edges_updated": 0,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 2838676,
+          "payload_reused": 0,
+          "sql_nodes_touched": 80137,
+          "sql_refs_touched": 38292,
+          "sql_edges_touched": 76726
+        }
+      },
+      "reader": {
+        "reader_open_ms": 17.21,
+        "reader_fts_ms": 1.14,
+        "reader_vm_hwm_bytes": 47206400,
+        "reader_vm_rss_bytes": 47206400
+      },
+      "storage": {
+        "logical_bytes": 137024474,
+        "allocated_bytes": 143007744,
+        "file_count": 1869,
+        "breakdown_logical_bytes": {
+          ".": 0,
+          "cas": 2670199,
+          "graph_gen_1": 3536,
+          "graph_payloads": 2840467,
+          "index.db": 131477504,
+          "index.db-shm": 32768,
+          "index.db-wal": 0
+        }
+      },
+      "incremental": {
+        "target_file": "src/app/api/send/route.test.ts",
+        "noop_ms": 237.79,
+        "noop_flag": true,
+        "noop_parsed": 0,
+        "body_edit_ms": 1104.56,
+        "body_edit_parsed": 1,
+        "body_edit_work_counts": {
+          "files_scanned": 377,
+          "files_opened": 1,
+          "bytes_read": 36331,
+          "bytes_hashed": 36331,
+          "sources_parsed": 1,
+          "refs_revisited": 571,
+          "sql_inventory_touched": 1,
+          "sql_files_touched": 1,
+          "sql_fts_touched": 1,
+          "sql_nodes_inserted": 0,
+          "sql_nodes_updated": 1,
+          "sql_nodes_deleted": 0,
+          "sql_refs_inserted": 0,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 0,
+          "sql_edges_updated": 203,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 0,
+          "payload_reused": 1,
+          "sql_nodes_touched": 1,
+          "sql_refs_touched": 0,
+          "sql_edges_touched": 203
+        },
+        "body_edit_generation": 2,
+        "body_edit_full_rebuild_reason": null
+      },
+      "index_status_summary": {
+        "freshness": "verified",
+        "lexical_ready": true,
+        "structural_ready": true
+      },
+      "audit": {
+        "valid": true,
+        "graph_valid": true,
+        "db_valid": true,
+        "files_checked": 1857,
+        "source_bytes_recovered": 1857,
+        "byte_recovery_pct": 100.0,
+        "dangling_edges": 0,
+        "failures": []
+      },
+      "inventory_counts": {
+        "EXCLUDED": 335,
+        "INDEXED": 1845,
+        "PARTIAL": 12
+      },
+      "inventory_reconciled": true,
+      "partial_and_failed_sample": [
+        {
+          "path": "src/app/(main)/MobileNav.test.tsx",
+          "language": "tsx",
+          "parse_status": "PARTIAL",
+          "reason": "None"
+        },
+        {
+          "path": "src/app/(main)/websites/[websiteId]/(reports)/attribution/AttributionPage.test.tsx",
+          "language": "tsx",
+          "parse_status": "PARTIAL",
+          "reason": "None"
+        },
+        {
+          "path": "src/app/(main)/websites/[websiteId]/(reports)/funnels/FunnelExpandedView.test.tsx",
+          "language": "tsx",
+          "parse_status": "PARTIAL",
+          "reason": "None"
+        },
+        {
+          "path": "src/app/(main)/websites/[websiteId]/(reports)/goals/GoalExpandedView.test.tsx",
+          "language": "tsx",
+          "parse_status": "PARTIAL",
+          "reason": "None"
+        },
+        {
+          "path": "src/app/(main)/websites/[websiteId]/(reports)/journeys/Journey.test.tsx",
+          "language": "tsx",
+          "parse_status": "PARTIAL",
+          "reason": "None"
+        },
+        {
+          "path": "src/app/(main)/websites/[websiteId]/(reports)/journeys/JourneysPage.test.tsx",
+          "language": "tsx",
+          "parse_status": "PARTIAL",
+          "reason": "None"
+        },
+        {
+          "path": "src/app/(main)/websites/[websiteId]/(reports)/retention/Retention.test.tsx",
+          "language": "tsx",
+          "parse_status": "PARTIAL",
+          "reason": "None"
+        },
+        {
+          "path": "src/app/(main)/websites/[websiteId]/WebsiteChart.test.tsx",
+          "language": "tsx",
+          "parse_status": "PARTIAL",
+          "reason": "None"
+        },
+        {
+          "path": "src/app/(main)/websites/[websiteId]/compare/CompareTables.test.tsx",
+          "language": "tsx",
+          "parse_status": "PARTIAL",
+          "reason": "None"
+        },
+        {
+          "path": "src/app/(main)/websites/[websiteId]/google-ads/GoogleAdsPage.test.tsx",
+          "language": "tsx",
+          "parse_status": "PARTIAL",
+          "reason": "None"
+        },
+        {
+          "path": "src/app/share/[slug]/[[...path]]/SharePage.test.tsx",
+          "language": "tsx",
+          "parse_status": "PARTIAL",
+          "reason": "None"
+        },
+        {
+          "path": "src/lib/flags.test.ts",
+          "language": "typescript",
+          "parse_status": "PARTIAL",
+          "reason": "None"
+        }
+      ],
+      "site_reconciliation": {
+        "total_raw_sites": 38292,
+        "trusted_internal_sites": 13499,
+        "speculative_sites": 12,
+        "ambiguous_sites": 2,
+        "external_sites": 12097,
+        "unresolved_sites": 12682,
+        "other_tier_sites": 0,
+        "other_tiers_detail": {},
+        "bucket_sum": 38292,
+        "reconciled": true,
+        "legacy_non_unresolved_conflated": 25610,
+        "legacy_inflation_delta": 12111,
+        "distinct_canonical_trusted_edges": 76726,
+        "directional_graph_edges": 153452
+      },
+      "trusted_edges_by_family": {
+        "CONTAINS": 10896,
+        "IMPORTS": 5269,
+        "CALLS": 5569,
+        "INHERITS": 23,
+        "UI_LINK": 2972,
+        "HTTP_LINK": 216,
+        "ACCESSES_DATA": 50453,
+        "TESTS": 1328
+      },
+      "http_link_breakdown": {
+        "handle:trusted=1": 216
+      },
+      "http_request_status": {
+        "EXTERNAL": 1,
+        "UNRESOLVED": 3
+      },
+      "http_handler_status": {},
+      "heuristic_route_recall": {
+        "note": "Approximate regex count of static route declarations (NOT full runtime recall oracle).",
+        "regex_fastapi_decorators": 0,
+        "regex_express_calls": 0,
+        "regex_nextjs_route_exports": 216,
+        "regex_total_approx": 216,
+        "extracted_route_nodes": 216,
+        "extracted_routes_by_subtype": {
+          "nextjs": 216
+        }
+      }
+    },
+    {
+      "name": "bulletproof-react",
+      "url": "https://github.com/alan2207/bulletproof-react.git",
+      "pinned_commit": "9506629ed003a561c6627735480cce4994244bb4",
+      "license": "MIT",
+      "categories": [
+        "react",
+        "typescript",
+        "nextjs",
+        "monorepo",
+        "http-client"
+      ],
+      "cloned_head": "9506629ed003a561c6627735480cce4994244bb4",
+      "matches_pinned": true,
+      "license_files_found": [
+        "LICENSE"
+      ],
+      "status": "OK",
+      "cold": {
+        "cold_wall_ms": 1335.21,
+        "cold_cpu_ms": 1276.2,
+        "indexer_vm_hwm_bytes": 77545472,
+        "indexer_vm_rss_bytes": 72495104,
+        "generation": 1,
+        "snapshot_id": "gen:1:454d7ef83928",
+        "discovered_entries": 528,
+        "indexed_files": 506,
+        "partial_files": 0,
+        "failed_files": 0,
+        "excluded_entries": 22,
+        "parsed_this_run": 506,
+        "parse_failures": 0,
+        "packages_count": 4,
+        "symbols_count": 1188,
+        "routes_count": 0,
+        "data_entities_count": 35,
+        "unresolved_nodes_count": 2315,
+        "raw_refs_count": 4826,
+        "distinct_canonical_edges": 3802,
+        "directional_graph_edges": 7604,
+        "ref_counts_by_tier": {
+          "AMBIGUOUS": 18,
+          "EXTERNAL": 1519,
+          "IMPORT_BINDING": 1361,
+          "LEXICAL_SCOPE": 174,
+          "SPECULATIVE": 2,
+          "UNRESOLVED": 1752
+        },
+        "language_breakdown": {
+          "config": 7,
+          "css": 3,
+          "html": 2,
+          "javascript": 25,
+          "json": 4,
+          "jsonc": 3,
+          "markdown": 17,
+          "text": 29,
+          "tsx": 241,
+          "typescript": 175
+        },
+        "stage_timings_ms": {
+          "discovery_and_hash": 109.06,
+          "source_cas": 123.62,
+          "parse_and_extract": 428.91,
+          "resolve": 108.98,
+          "cochange": 0.0,
+          "sqlite_stage": 335.72,
+          "graph_compile": 40.17,
+          "total": 1310.96
+        },
+        "work_counts": {
+          "files_scanned": 207,
+          "files_opened": 506,
+          "bytes_read": 2367167,
+          "bytes_hashed": 2367167,
+          "sources_parsed": 506,
+          "refs_revisited": 5402,
+          "sql_inventory_touched": 528,
+          "sql_files_touched": 506,
+          "sql_fts_touched": 506,
+          "sql_nodes_inserted": 4048,
+          "sql_nodes_updated": 0,
+          "sql_nodes_deleted": 0,
+          "sql_refs_inserted": 4826,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 3802,
+          "sql_edges_updated": 0,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 110044,
+          "payload_reused": 0,
+          "sql_nodes_touched": 4048,
+          "sql_refs_touched": 4826,
+          "sql_edges_touched": 3802
+        }
+      },
+      "reader": {
+        "reader_open_ms": 5.28,
+        "reader_fts_ms": 0.93,
+        "reader_vm_hwm_bytes": 39641088,
+        "reader_vm_rss_bytes": 39641088
+      },
+      "storage": {
+        "logical_bytes": 15402042,
+        "allocated_bytes": 16494592,
+        "file_count": 323,
+        "breakdown_logical_bytes": {
+          ".": 0,
+          "cas": 827852,
+          "graph_gen_1": 3502,
+          "graph_payloads": 111808,
+          "index.db": 14426112,
+          "index.db-shm": 32768,
+          "index.db-wal": 0
+        }
+      },
+      "incremental": {
+        "target_file": "apps/nextjs-pages/src/components/layouts/dashboard-layout.tsx",
+        "noop_ms": 62.96,
+        "noop_flag": true,
+        "noop_parsed": 0,
+        "body_edit_ms": 230.61,
+        "body_edit_parsed": 1,
+        "body_edit_work_counts": {
+          "files_scanned": 207,
+          "files_opened": 1,
+          "bytes_read": 8321,
+          "bytes_hashed": 8321,
+          "sources_parsed": 1,
+          "refs_revisited": 89,
+          "sql_inventory_touched": 1,
+          "sql_files_touched": 1,
+          "sql_fts_touched": 1,
+          "sql_nodes_inserted": 0,
+          "sql_nodes_updated": 1,
+          "sql_nodes_deleted": 0,
+          "sql_refs_inserted": 0,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 0,
+          "sql_edges_updated": 32,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 0,
+          "payload_reused": 1,
+          "sql_nodes_touched": 1,
+          "sql_refs_touched": 0,
+          "sql_edges_touched": 32
+        },
+        "body_edit_generation": 2,
+        "body_edit_full_rebuild_reason": null
+      },
+      "index_status_summary": {
+        "freshness": "verified",
+        "lexical_ready": true,
+        "structural_ready": true
+      },
+      "audit": {
+        "valid": true,
+        "graph_valid": true,
+        "db_valid": true,
+        "files_checked": 506,
+        "source_bytes_recovered": 506,
+        "byte_recovery_pct": 100.0,
+        "dangling_edges": 0,
+        "failures": []
+      },
+      "inventory_counts": {
+        "EXCLUDED": 22,
+        "INDEXED": 506
+      },
+      "inventory_reconciled": true,
+      "partial_and_failed_sample": [],
+      "site_reconciliation": {
+        "total_raw_sites": 4826,
+        "trusted_internal_sites": 1535,
+        "speculative_sites": 2,
+        "ambiguous_sites": 18,
+        "external_sites": 1519,
+        "unresolved_sites": 1752,
+        "other_tier_sites": 0,
+        "other_tiers_detail": {},
+        "bucket_sum": 4826,
+        "reconciled": true,
+        "legacy_non_unresolved_conflated": 3074,
+        "legacy_inflation_delta": 1539,
+        "distinct_canonical_trusted_edges": 3802,
+        "directional_graph_edges": 7604
+      },
+      "trusted_edges_by_family": {
+        "CONTAINS": 1694,
+        "IMPORTS": 975,
+        "CALLS": 498,
+        "UI_LINK": 492,
+        "ACCESSES_DATA": 117,
+        "TESTS": 26
+      },
+      "http_link_breakdown": {},
+      "http_request_status": {
+        "UNRESOLVED": 20
+      },
+      "http_handler_status": {},
+      "heuristic_route_recall": {
+        "note": "Approximate regex count of static route declarations (NOT full runtime recall oracle).",
+        "regex_fastapi_decorators": 0,
+        "regex_express_calls": 4,
+        "regex_nextjs_route_exports": 0,
+        "regex_total_approx": 4,
+        "extracted_route_nodes": 0,
+        "extracted_routes_by_subtype": {}
+      }
+    },
+    {
+      "name": "radix-primitives",
+      "url": "https://github.com/radix-ui/primitives.git",
+      "pinned_commit": "72b4895e768dd6d54ba7e737413b0e48baad43a3",
+      "license": "MIT",
+      "categories": [
+        "react",
+        "typescript",
+        "monorepo",
+        "qualified-jsx"
+      ],
+      "cloned_head": "72b4895e768dd6d54ba7e737413b0e48baad43a3",
+      "matches_pinned": true,
+      "license_files_found": [
+        "LICENSE"
+      ],
+      "status": "OK",
+      "cold": {
+        "cold_wall_ms": 6746.02,
+        "cold_cpu_ms": 6588.95,
+        "indexer_vm_hwm_bytes": 166092800,
+        "indexer_vm_rss_bytes": 133967872,
+        "generation": 1,
+        "snapshot_id": "gen:1:1ae33e624ecf",
+        "discovered_entries": 785,
+        "indexed_files": 771,
+        "partial_files": 7,
+        "failed_files": 0,
+        "excluded_entries": 7,
+        "parsed_this_run": 778,
+        "parse_failures": 0,
+        "packages_count": 72,
+        "symbols_count": 6997,
+        "routes_count": 0,
+        "data_entities_count": 279,
+        "unresolved_nodes_count": 10764,
+        "raw_refs_count": 24263,
+        "distinct_canonical_edges": 16466,
+        "directional_graph_edges": 32932,
+        "ref_counts_by_tier": {
+          "AMBIGUOUS": 3,
+          "EXACT_BINDING": 27,
+          "EXTERNAL": 16050,
+          "IMPORT_BINDING": 1041,
+          "LEXICAL_SCOPE": 1304,
+          "SPECULATIVE": 1,
+          "TYPED_MEMBER": 130,
+          "UNRESOLVED": 5707
+        },
+        "language_breakdown": {
+          "config": 3,
+          "css": 33,
+          "javascript": 7,
+          "json": 173,
+          "jsonc": 70,
+          "markdown": 134,
+          "text": 6,
+          "tsx": 200,
+          "typescript": 150,
+          "yaml": 2
+        },
+        "stage_timings_ms": {
+          "discovery_and_hash": 197.26,
+          "source_cas": 249.51,
+          "parse_and_extract": 3526.68,
+          "resolve": 907.31,
+          "cochange": 0.0,
+          "sqlite_stage": 1211.9,
+          "graph_compile": 120.49,
+          "total": 6603.07
+        },
+        "work_counts": {
+          "files_scanned": 192,
+          "files_opened": 778,
+          "bytes_read": 4053657,
+          "bytes_hashed": 4053657,
+          "sources_parsed": 778,
+          "refs_revisited": 29374,
+          "sql_inventory_touched": 785,
+          "sql_files_touched": 778,
+          "sql_fts_touched": 778,
+          "sql_nodes_inserted": 18890,
+          "sql_nodes_updated": 0,
+          "sql_nodes_deleted": 0,
+          "sql_refs_inserted": 24263,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 16466,
+          "sql_edges_updated": 0,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 491428,
+          "payload_reused": 0,
+          "sql_nodes_touched": 18890,
+          "sql_refs_touched": 24263,
+          "sql_edges_touched": 16466
+        }
+      },
+      "reader": {
+        "reader_open_ms": 8.79,
+        "reader_fts_ms": 0.34,
+        "reader_vm_hwm_bytes": 40542208,
+        "reader_vm_rss_bytes": 40542208
+      },
+      "storage": {
+        "logical_bytes": 49113964,
+        "allocated_bytes": 51191808,
+        "file_count": 635,
+        "breakdown_logical_bytes": {
+          ".": 0,
+          "cas": 825110,
+          "graph_gen_1": 3520,
+          "graph_payloads": 493206,
+          "index.db": 47759360,
+          "index.db-shm": 32768,
+          "index.db-wal": 0
+        }
+      },
+      "incremental": {
+        "target_file": "apps/storybook/stories/tooltip.stories.tsx",
+        "noop_ms": 135.93,
+        "noop_flag": true,
+        "noop_parsed": 0,
+        "body_edit_ms": 616.32,
+        "body_edit_parsed": 1,
+        "body_edit_work_counts": {
+          "files_scanned": 192,
+          "files_opened": 1,
+          "bytes_read": 38641,
+          "bytes_hashed": 38641,
+          "sources_parsed": 1,
+          "refs_revisited": 27,
+          "sql_inventory_touched": 1,
+          "sql_files_touched": 1,
+          "sql_fts_touched": 1,
+          "sql_nodes_inserted": 0,
+          "sql_nodes_updated": 1,
+          "sql_nodes_deleted": 0,
+          "sql_refs_inserted": 0,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 0,
+          "sql_edges_updated": 48,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 0,
+          "payload_reused": 1,
+          "sql_nodes_touched": 1,
+          "sql_refs_touched": 0,
+          "sql_edges_touched": 48
+        },
+        "body_edit_generation": 2,
+        "body_edit_full_rebuild_reason": null
+      },
+      "index_status_summary": {
+        "freshness": "verified",
+        "lexical_ready": true,
+        "structural_ready": true
+      },
+      "audit": {
+        "valid": true,
+        "graph_valid": true,
+        "db_valid": true,
+        "files_checked": 778,
+        "source_bytes_recovered": 778,
+        "byte_recovery_pct": 100.0,
+        "dangling_edges": 0,
+        "failures": []
+      },
+      "inventory_counts": {
+        "EXCLUDED": 7,
+        "INDEXED": 771,
+        "PARTIAL": 7
+      },
+      "inventory_reconciled": true,
+      "partial_and_failed_sample": [
+        {
+          "path": "apps/storybook/stories/aspect-ratio.stories.tsx",
+          "language": "tsx",
+          "parse_status": "PARTIAL",
+          "reason": "None"
+        },
+        {
+          "path": "apps/storybook/stories/avatar.stories.tsx",
+          "language": "tsx",
+          "parse_status": "PARTIAL",
+          "reason": "None"
+        },
+        {
+          "path": "apps/storybook/stories/dropdown-menu.stories.tsx",
+          "language": "tsx",
+          "parse_status": "PARTIAL",
+          "reason": "None"
+        },
+        {
+          "path": "apps/storybook/stories/hover-card.stories.tsx",
+          "language": "tsx",
+          "parse_status": "PARTIAL",
+          "reason": "None"
+        },
+        {
+          "path": "apps/storybook/stories/popover.stories.tsx",
+          "language": "tsx",
+          "parse_status": "PARTIAL",
+          "reason": "None"
+        },
+        {
+          "path": "apps/storybook/stories/tooltip.stories.tsx",
+          "language": "tsx",
+          "parse_status": "PARTIAL",
+          "reason": "None"
+        },
+        {
+          "path": "packages/core/primitive/src/index.ts",
+          "language": "typescript",
+          "parse_status": "PARTIAL",
+          "reason": "None"
+        }
+      ],
+      "site_reconciliation": {
+        "total_raw_sites": 24263,
+        "trusted_internal_sites": 2502,
+        "speculative_sites": 1,
+        "ambiguous_sites": 3,
+        "external_sites": 16050,
+        "unresolved_sites": 5707,
+        "other_tier_sites": 0,
+        "other_tiers_detail": {},
+        "bucket_sum": 24263,
+        "reconciled": true,
+        "legacy_non_unresolved_conflated": 18556,
+        "legacy_inflation_delta": 16054,
+        "distinct_canonical_trusted_edges": 16466,
+        "directional_graph_edges": 32932
+      },
+      "trusted_edges_by_family": {
+        "CONTAINS": 7775,
+        "IMPORTS": 537,
+        "CALLS": 1059,
+        "INHERITS": 40,
+        "UI_LINK": 4284,
+        "ACCESSES_DATA": 2379,
+        "TESTS": 392
+      },
+      "http_link_breakdown": {},
+      "http_request_status": {},
+      "http_handler_status": {},
+      "heuristic_route_recall": {
+        "note": "Approximate regex count of static route declarations (NOT full runtime recall oracle).",
+        "regex_fastapi_decorators": 0,
+        "regex_express_calls": 0,
+        "regex_nextjs_route_exports": 0,
+        "regex_total_approx": 0,
+        "extracted_route_nodes": 0,
+        "extracted_routes_by_subtype": {}
+      }
+    },
+    {
+      "name": "httpx",
+      "url": "https://github.com/encode/httpx.git",
+      "pinned_commit": "e347fb5e93b91f7cf63a575f595f33db8d90fe20",
+      "license": "BSD-3-Clause",
+      "categories": [
+        "python",
+        "oop",
+        "typed-member",
+        "inheritance"
+      ],
+      "cloned_head": "e347fb5e93b91f7cf63a575f595f33db8d90fe20",
+      "matches_pinned": true,
+      "license_files_found": [
+        "LICENSE.md"
+      ],
+      "status": "OK",
+      "cold": {
+        "cold_wall_ms": 1167.98,
+        "cold_cpu_ms": 1107.87,
+        "indexer_vm_hwm_bytes": 63684608,
+        "indexer_vm_rss_bytes": 62345216,
+        "generation": 1,
+        "snapshot_id": "gen:1:1568df2394f1",
+        "discovered_entries": 119,
+        "indexed_files": 105,
+        "partial_files": 1,
+        "failed_files": 0,
+        "excluded_entries": 13,
+        "parsed_this_run": 106,
+        "parse_failures": 0,
+        "packages_count": 1,
+        "symbols_count": 1241,
+        "routes_count": 0,
+        "data_entities_count": 17,
+        "unresolved_nodes_count": 3074,
+        "raw_refs_count": 4366,
+        "distinct_canonical_edges": 2067,
+        "directional_graph_edges": 4134,
+        "ref_counts_by_tier": {
+          "EXACT_BINDING": 180,
+          "EXTERNAL": 644,
+          "IMPORT_BINDING": 284,
+          "INHERITED": 12,
+          "LEXICAL_SCOPE": 184,
+          "TYPED_MEMBER": 46,
+          "UNRESOLVED": 3016
+        },
+        "language_breakdown": {
+          "config": 1,
+          "css": 1,
+          "html": 1,
+          "json": 1,
+          "markdown": 26,
+          "python": 60,
+          "text": 14,
+          "toml": 1,
+          "yaml": 1
+        },
+        "stage_timings_ms": {
+          "discovery_and_hash": 23.94,
+          "source_cas": 54.13,
+          "parse_and_extract": 590.7,
+          "resolve": 110.96,
+          "cochange": 0.0,
+          "sqlite_stage": 229.76,
+          "graph_compile": 52.17,
+          "total": 1151.89
+        },
+        "work_counts": {
+          "files_scanned": 14,
+          "files_opened": 106,
+          "bytes_read": 979574,
+          "bytes_hashed": 979574,
+          "sources_parsed": 106,
+          "refs_revisited": 4442,
+          "sql_inventory_touched": 119,
+          "sql_files_touched": 106,
+          "sql_fts_touched": 106,
+          "sql_nodes_inserted": 4439,
+          "sql_nodes_updated": 0,
+          "sql_nodes_deleted": 0,
+          "sql_refs_inserted": 4366,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 2067,
+          "sql_edges_updated": 0,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 69982,
+          "payload_reused": 0,
+          "sql_nodes_touched": 4439,
+          "sql_refs_touched": 4366,
+          "sql_edges_touched": 2067
+        }
+      },
+      "reader": {
+        "reader_open_ms": 4.21,
+        "reader_fts_ms": 0.4,
+        "reader_vm_hwm_bytes": 39227392,
+        "reader_vm_rss_bytes": 39227392
+      },
+      "storage": {
+        "logical_bytes": 7149814,
+        "allocated_bytes": 7471104,
+        "file_count": 118,
+        "breakdown_logical_bytes": {
+          ".": 0,
+          "cas": 205583,
+          "graph_gen_1": 3497,
+          "graph_payloads": 71742,
+          "index.db": 6836224,
+          "index.db-shm": 32768,
+          "index.db-wal": 0
+        }
+      },
+      "incremental": {
+        "target_file": "tests/models/test_responses.py",
+        "noop_ms": 25.27,
+        "noop_flag": true,
+        "noop_parsed": 0,
+        "body_edit_ms": 149.48,
+        "body_edit_parsed": 1,
+        "body_edit_work_counts": {
+          "files_scanned": 14,
+          "files_opened": 1,
+          "bytes_read": 30360,
+          "bytes_hashed": 30360,
+          "sources_parsed": 1,
+          "refs_revisited": 278,
+          "sql_inventory_touched": 1,
+          "sql_files_touched": 1,
+          "sql_fts_touched": 1,
+          "sql_nodes_inserted": 0,
+          "sql_nodes_updated": 1,
+          "sql_nodes_deleted": 0,
+          "sql_refs_inserted": 0,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 0,
+          "sql_edges_updated": 106,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 0,
+          "payload_reused": 1,
+          "sql_nodes_touched": 1,
+          "sql_refs_touched": 0,
+          "sql_edges_touched": 106
+        },
+        "body_edit_generation": 2,
+        "body_edit_full_rebuild_reason": null
+      },
+      "index_status_summary": {
+        "freshness": "verified",
+        "lexical_ready": true,
+        "structural_ready": true
+      },
+      "audit": {
+        "valid": true,
+        "graph_valid": true,
+        "db_valid": true,
+        "files_checked": 106,
+        "source_bytes_recovered": 106,
+        "byte_recovery_pct": 100.0,
+        "dangling_edges": 0,
+        "failures": []
+      },
+      "inventory_counts": {
+        "EXCLUDED": 13,
+        "INDEXED": 105,
+        "PARTIAL": 1
+      },
+      "inventory_reconciled": true,
+      "partial_and_failed_sample": [
+        {
+          "path": "tests/models/whatwg.json",
+          "language": "json",
+          "parse_status": "PARTIAL",
+          "reason": "None"
+        }
+      ],
+      "site_reconciliation": {
+        "total_raw_sites": 4366,
+        "trusted_internal_sites": 706,
+        "speculative_sites": 0,
+        "ambiguous_sites": 0,
+        "external_sites": 644,
+        "unresolved_sites": 3016,
+        "other_tier_sites": 0,
+        "other_tiers_detail": {},
+        "bucket_sum": 4366,
+        "reconciled": true,
+        "legacy_non_unresolved_conflated": 1350,
+        "legacy_inflation_delta": 644,
+        "distinct_canonical_trusted_edges": 2067,
+        "directional_graph_edges": 4134
+      },
+      "trusted_edges_by_family": {
+        "CONTAINS": 1347,
+        "IMPORTS": 123,
+        "CALLS": 400,
+        "INHERITS": 56,
+        "ACCESSES_DATA": 17,
+        "TESTS": 124
+      },
+      "http_link_breakdown": {},
+      "http_request_status": {},
+      "http_handler_status": {},
+      "heuristic_route_recall": {
+        "note": "Approximate regex count of static route declarations (NOT full runtime recall oracle).",
+        "regex_fastapi_decorators": 0,
+        "regex_express_calls": 0,
+        "regex_nextjs_route_exports": 0,
+        "regex_total_approx": 0,
+        "extracted_route_nodes": 0,
+        "extracted_routes_by_subtype": {}
+      }
+    },
+    {
+      "name": "flask",
+      "url": "https://github.com/pallets/flask.git",
+      "pinned_commit": "49943b5a94413a530761350f04e896f76e8d620e",
+      "license": "BSD-3-Clause",
+      "categories": [
+        "python",
+        "oop",
+        "inheritance",
+        "web-framework"
+      ],
+      "cloned_head": "49943b5a94413a530761350f04e896f76e8d620e",
+      "matches_pinned": true,
+      "license_files_found": [
+        "LICENSE.txt"
+      ],
+      "status": "OK",
+      "cold": {
+        "cold_wall_ms": 934.59,
+        "cold_cpu_ms": 903.35,
+        "indexer_vm_hwm_bytes": 67244032,
+        "indexer_vm_rss_bytes": 66285568,
+        "generation": 1,
+        "snapshot_id": "gen:1:9fe24a296162",
+        "discovered_entries": 228,
+        "indexed_files": 219,
+        "partial_files": 0,
+        "failed_files": 0,
+        "excluded_entries": 9,
+        "parsed_this_run": 219,
+        "parse_failures": 0,
+        "packages_count": 4,
+        "symbols_count": 1622,
+        "routes_count": 18,
+        "data_entities_count": 35,
+        "unresolved_nodes_count": 2227,
+        "raw_refs_count": 4010,
+        "distinct_canonical_edges": 2845,
+        "directional_graph_edges": 5690,
+        "ref_counts_by_tier": {
+          "AMBIGUOUS": 3,
+          "EXACT_BINDING": 100,
+          "EXTERNAL": 734,
+          "IMPORT_BINDING": 825,
+          "INHERITED": 48,
+          "LEXICAL_SCOPE": 124,
+          "SPECULATIVE": 8,
+          "TYPED_MEMBER": 29,
+          "UNRESOLVED": 2139
+        },
+        "language_breakdown": {
+          "config": 3,
+          "css": 2,
+          "html": 20,
+          "json": 1,
+          "markdown": 82,
+          "python": 83,
+          "sql": 2,
+          "text": 19,
+          "toml": 5,
+          "yaml": 2
+        },
+        "stage_timings_ms": {
+          "discovery_and_hash": 45.51,
+          "source_cas": 84.52,
+          "parse_and_extract": 329.85,
+          "resolve": 107.97,
+          "cochange": 0.0,
+          "sqlite_stage": 200.53,
+          "graph_compile": 35.71,
+          "total": 917.46
+        },
+        "work_counts": {
+          "files_scanned": 48,
+          "files_opened": 219,
+          "bytes_read": 1437688,
+          "bytes_hashed": 1437688,
+          "sources_parsed": 219,
+          "refs_revisited": 4103,
+          "sql_inventory_touched": 228,
+          "sql_files_touched": 219,
+          "sql_fts_touched": 219,
+          "sql_nodes_inserted": 4125,
+          "sql_nodes_updated": 0,
+          "sql_nodes_deleted": 0,
+          "sql_refs_inserted": 4010,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 2845,
+          "sql_edges_updated": 0,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 96778,
+          "payload_reused": 0,
+          "sql_nodes_touched": 4125,
+          "sql_refs_touched": 4010,
+          "sql_edges_touched": 2845
+        }
+      },
+      "reader": {
+        "reader_open_ms": 5.11,
+        "reader_fts_ms": 0.94,
+        "reader_vm_hwm_bytes": 39628800,
+        "reader_vm_rss_bytes": 39628800
+      },
+      "storage": {
+        "logical_bytes": 8998445,
+        "allocated_bytes": 9662464,
+        "file_count": 228,
+        "breakdown_logical_bytes": {
+          ".": 0,
+          "cas": 454546,
+          "graph_gen_1": 3501,
+          "graph_payloads": 98542,
+          "index.db": 8409088,
+          "index.db-shm": 32768,
+          "index.db-wal": 0
+        }
+      },
+      "incremental": {
+        "target_file": "src/flask/sansio/app.py",
+        "noop_ms": 58.25,
+        "noop_flag": true,
+        "noop_parsed": 0,
+        "body_edit_ms": 398.56,
+        "body_edit_parsed": 1,
+        "body_edit_work_counts": {
+          "files_scanned": 48,
+          "files_opened": 1,
+          "bytes_read": 39557,
+          "bytes_hashed": 39557,
+          "sources_parsed": 1,
+          "refs_revisited": 1846,
+          "sql_inventory_touched": 1,
+          "sql_files_touched": 1,
+          "sql_fts_touched": 1,
+          "sql_nodes_inserted": 0,
+          "sql_nodes_updated": 1,
+          "sql_nodes_deleted": 0,
+          "sql_refs_inserted": 0,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 0,
+          "sql_edges_updated": 68,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 0,
+          "payload_reused": 1,
+          "sql_nodes_touched": 1,
+          "sql_refs_touched": 0,
+          "sql_edges_touched": 68
+        },
+        "body_edit_generation": 2,
+        "body_edit_full_rebuild_reason": null
+      },
+      "index_status_summary": {
+        "freshness": "verified",
+        "lexical_ready": true,
+        "structural_ready": true
+      },
+      "audit": {
+        "valid": true,
+        "graph_valid": true,
+        "db_valid": true,
+        "files_checked": 219,
+        "source_bytes_recovered": 219,
+        "byte_recovery_pct": 100.0,
+        "dangling_edges": 0,
+        "failures": []
+      },
+      "inventory_counts": {
+        "EXCLUDED": 9,
+        "INDEXED": 219
+      },
+      "inventory_reconciled": true,
+      "partial_and_failed_sample": [],
+      "site_reconciliation": {
+        "total_raw_sites": 4010,
+        "trusted_internal_sites": 1126,
+        "speculative_sites": 8,
+        "ambiguous_sites": 3,
+        "external_sites": 734,
+        "unresolved_sites": 2139,
+        "other_tier_sites": 0,
+        "other_tiers_detail": {},
+        "bucket_sum": 4010,
+        "reconciled": true,
+        "legacy_non_unresolved_conflated": 1871,
+        "legacy_inflation_delta": 745,
+        "distinct_canonical_trusted_edges": 2845,
+        "directional_graph_edges": 5690
+      },
+      "trusted_edges_by_family": {
+        "CONTAINS": 1841,
+        "IMPORTS": 209,
+        "CALLS": 414,
+        "INHERITS": 58,
+        "HTTP_LINK": 21,
+        "ACCESSES_DATA": 61,
+        "TESTS": 241
+      },
+      "http_link_breakdown": {
+        "handle:trusted=1": 21
+      },
+      "http_request_status": {},
+      "http_handler_status": {},
+      "heuristic_route_recall": {
+        "note": "Approximate regex count of static route declarations (NOT full runtime recall oracle).",
+        "regex_fastapi_decorators": 19,
+        "regex_express_calls": 0,
+        "regex_nextjs_route_exports": 0,
+        "regex_total_approx": 19,
+        "extracted_route_nodes": 18,
+        "extracted_routes_by_subtype": {
+          "fastapi": 18
+        }
+      }
+    }
+  ]
+}
