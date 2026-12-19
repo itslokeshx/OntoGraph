@@ -1,0 +1,478 @@
+"""Evidence-driven call resolution enforcing scope, bindings, receivers, and arity."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+from ontograph.extractors.base import ExtractedCall, ExtractedSymbol
+from ontograph.graph.models import GraphEdge, GraphNode, ReferenceSite
+from ontograph.graph.ontology import (
+    TIER_HEURISTIC_CONFIDENCE,
+    TRUSTED_TIERS,
+    NodeKind,
+    RelationFamily,
+    ResolutionTier,
+)
+from ontograph.resolve.imports import ImportResolutionResult, resolve_exported_symbol
+from ontograph.resolve.receivers import (
+    enclosing_class_for_symbol,
+    lookup_class_method,
+    resolve_type_symbol,
+)
+from ontograph.resolve.symbols import SymbolTable, file_node_key, unresolved_node_key
+
+_COMMON_SHORT_NAMES: frozenset[str] = frozenset(
+    {
+        "get",
+        "set",
+        "add",
+        "remove",
+        "delete",
+        "update",
+        "save",
+        "validate",
+        "handle",
+        "run",
+        "init",
+        "start",
+        "stop",
+        "open",
+        "close",
+        "read",
+        "write",
+        "send",
+        "load",
+        "dump",
+        "parse",
+        "format",
+        "render",
+        "create",
+        "build",
+        "map",
+        "filter",
+        "reduce",
+        "find",
+        "indexOf",
+        "toString",
+        "valueOf",
+        "log",
+        "warn",
+        "error",
+        "info",
+        "debug",
+        "print",
+        "len",
+        "str",
+        "int",
+        "float",
+        "bool",
+        "list",
+        "dict",
+        "tuple",
+        "keys",
+        "values",
+        "items",
+        "join",
+        "split",
+        "strip",
+        "replace",
+        "append",
+        "extend",
+        "pop",
+        "push",
+        "shift",
+        "slice",
+        "foo",
+        "bar",
+        "baz",
+        "helper",
+        "execute",
+        "process",
+    }
+)
+
+
+@dataclass
+class CallResolutionResult:
+    """Resolved CALLS / TESTS edges and full site-level ReferenceSites."""
+
+    edges: list[GraphEdge] = field(default_factory=list)
+    refs: list[ReferenceSite] = field(default_factory=list)
+    unresolved_nodes: dict[str, GraphNode] = field(default_factory=dict)
+
+
+def _signature_arity_range(signature: str) -> tuple[int, int] | None:
+    """Compute conservative (min_args, max_args) from a parameter list when unambiguous."""
+    if not signature or not signature.startswith("("):
+        return None
+    inner = signature[1 : signature.rfind(")")] if ")" in signature else signature[1:]
+    inner = inner.strip()
+    if not inner:
+        return (0, 0)
+    if "..." in inner or "*" in inner:
+        return None  # varargs / spread / *args / **kwargs
+    parts = [p.strip() for p in inner.split(",") if p.strip()]
+    # Ignore leading Python `self` / `cls` parameter when comparing call args
+    if parts and parts[0].split(":")[0].strip() in ("self", "cls"):
+        parts = parts[1:]
+    required = 0
+    for p in parts:
+        if "=" in p or "?:" in p or p.endswith("?"):
+            continue
+        required += 1
+    return (required, len(parts))
+
+
+def _arity_compatible(call_arity: int, signature: str) -> bool:
+    rng = _signature_arity_range(signature)
+    if rng is None:
+        return True
+    lo, hi = rng
+    return lo <= call_arity <= hi
+
+
+def _scope_chain_for(
+    table: SymbolTable,
+    file_path: str,
+    owner_qualname: str,
+) -> list[ExtractedSymbol]:
+    """Return nested enclosing ExtractedSymbols from innermost to outermost (skipping classes)."""
+    chain: list[ExtractedSymbol] = []
+    cur_q: str | None = owner_qualname
+    while cur_q and cur_q != "<module>":
+        gnode = table.by_file_qualname.get((file_path, cur_q))
+        if gnode is None:
+            break
+        esym = table.extracted_sym_map.get(gnode.symbol_key)
+        if esym is None:
+            break
+        if esym.subtype not in ("class", "interface"):
+            chain.append(esym)
+        cur_q = esym.parent_qualname
+    return chain
+
+
+def _resolve_single_call(
+    call: ExtractedCall,
+    file_path: str,
+    owner_node: GraphNode,
+    table: SymbolTable,
+    imp_res: ImportResolutionResult,
+    supers_map: dict[str, list[GraphNode]],
+) -> tuple[GraphNode | None, ResolutionTier, str]:
+    owner_esym = table.extracted_sym_map.get(owner_node.symbol_key)
+    scope_chain = _scope_chain_for(table, file_path, call.owner_qualname)
+    file_imps = imp_res.local_import_bindings.get(file_path, {})
+
+    # 1. Qualified call: recv.method(...)
+    if call.receiver_expr is not None:
+        recv = call.receiver_expr.strip()
+
+        # 1a. self.m() / this.m() / cls.m() -> enclosing class + inheritance
+        if recv in ("self", "this", "cls"):
+            cls_node = enclosing_class_for_symbol(table, file_path, owner_esym)
+            if cls_node is not None:
+                target, tier = lookup_class_method(table, supers_map, cls_node, call.raw_name)
+                if target is not None and _arity_compatible(call.arity, target.signature):
+                    final_tier = (
+                        ResolutionTier.EXACT_BINDING
+                        if tier == ResolutionTier.TYPED_MEMBER
+                        else ResolutionTier.INHERITED
+                    )
+                    return target, final_tier, f"receiver_{recv}"
+            return None, ResolutionTier.UNRESOLVED, f"missing_{recv}_member"
+
+        # 1b. super.m() / super().m()
+        if recv in ("super", "super()"):
+            cls_node = enclosing_class_for_symbol(table, file_path, owner_esym)
+            if cls_node is not None:
+                for base in supers_map.get(cls_node.symbol_key, ()):
+                    target, _ = lookup_class_method(table, supers_map, base, call.raw_name)
+                    if target is not None and _arity_compatible(call.arity, target.signature):
+                        return target, ResolutionTier.INHERITED, "receiver_super"
+            return None, ResolutionTier.UNRESOLVED, "missing_super_member"
+
+        # 1c. Declared variable / parameter / constructor type in scope chain
+        recv_base = recv.split(".")[0]
+        declared_type: str | None = None
+        for frame in scope_chain:
+            if recv_base in frame.param_types:
+                declared_type = frame.param_types[recv_base]
+                break
+            if recv_base in frame.local_var_types:
+                declared_type = frame.local_var_types[recv_base]
+                break
+
+        if declared_type is not None and recv == recv_base:
+            cls_node, is_ext_type = resolve_type_symbol(table, imp_res, file_path, declared_type)
+            if is_ext_type:
+                return None, ResolutionTier.EXTERNAL, f"external_typed_receiver:{declared_type}"
+            if cls_node is not None:
+                target, tier = lookup_class_method(table, supers_map, cls_node, call.raw_name)
+                if target is not None:
+                    if not _arity_compatible(call.arity, target.signature):
+                        return None, ResolutionTier.UNRESOLVED, "incompatible_arity"
+                    return target, tier, f"typed_receiver:{declared_type}"
+                return None, ResolutionTier.UNRESOLVED, f"member_missing_on_type:{declared_type}"
+
+        # 1d. Imported namespace / module / require object: ns.fn(...) or ctrl.save(...)
+        if recv_base in file_imps and recv == recv_base:
+            tfile, orig, is_ext = file_imps[recv_base]
+            if is_ext or tfile is None:
+                return None, ResolutionTier.EXTERNAL, f"external_namespace:{recv_base}"
+            if orig in ("*", "default"):
+                target = resolve_exported_symbol(table, imp_res.specifier_map, tfile, call.raw_name)
+                if target is not None:
+                    return target, ResolutionTier.IMPORT_BINDING, f"namespace_member:{recv_base}"
+            return None, ResolutionTier.UNRESOLVED, f"missing_namespace_member:{recv_base}"
+
+        # 1e. Same-file class static call: Box.create(...)
+        for cand in table.by_file_short.get((file_path, recv), ()):
+            if cand.subtype == "class":
+                target, tier = lookup_class_method(table, supers_map, cand, call.raw_name)
+                if target is not None and _arity_compatible(call.arity, target.signature):
+                    return target, tier, f"same_file_class:{recv}"
+
+        # Builtins / globals never matched against local repo methods
+        builtins = (
+            "console",
+            "Math",
+            "JSON",
+            "Object",
+            "Array",
+            "Promise",
+            "window",
+            "document",
+            "os",
+            "sys",
+            "json",
+            "re",
+        )
+        if recv_base in builtins:
+            return None, ResolutionTier.EXTERNAL, f"builtin_receiver:{recv_base}"
+
+        # Never resolve an unknown receiver merely because one class/file defines `method`
+        return None, ResolutionTier.UNRESOLVED, "unknown_receiver"
+
+    # 2. Unqualified call: fn(...)
+    name = call.raw_name
+
+    # 2a. Explicit destructuring binding in enclosing scope (Case 5 protection!)
+    for frame in scope_chain:
+        if name in frame.destructuring_bindings:
+            src_expr, _orig_prop = frame.destructuring_bindings[name]
+            src_fn = src_expr.split("(")[0].strip()
+            if src_fn in file_imps:
+                tfile, _orig, is_ext = file_imps[src_fn]
+                if is_ext or tfile is None:
+                    return None, ResolutionTier.EXTERNAL, f"destructured_external:{src_fn}"
+            return None, ResolutionTier.UNRESOLVED, f"destructured_binding:{src_expr}"
+
+    # 2b. Explicit local var binding / require alias in scope or module (Case 4 protection!)
+    for frame in scope_chain:
+        if name in frame.var_bindings:
+            b = frame.var_bindings[name]
+            if b.startswith(("require:", "import:")):
+                parts = b.split(":", 2)
+                spec = parts[1]
+                tfile = imp_res.specifier_map.get(file_path, {}).get(spec)
+                if tfile is None:
+                    return None, ResolutionTier.EXTERNAL, f"bound_external:{spec}"
+                exp_n = parts[2] if len(parts) > 2 else "default"
+                target = resolve_exported_symbol(table, imp_res.specifier_map, tfile, exp_n)
+                if target is not None:
+                    return target, ResolutionTier.IMPORT_BINDING, "bound_require"
+            if b.startswith("alias:"):
+                alias_target = b.split(":", 1)[1]
+                for cand in table.by_file_short.get((file_path, alias_target), ()):
+                    if cand.subtype not in ("method", "constructor"):
+                        return cand, ResolutionTier.LEXICAL_SCOPE, "local_alias"
+
+    # 2c. Explicit file-level import binding (supports barrel chains >= 3 hops, Case 8!)
+    if name in file_imps:
+        tfile, orig, is_ext = file_imps[name]
+        if is_ext or tfile is None:
+            return None, ResolutionTier.EXTERNAL, f"imported_external:{name}"
+        target = resolve_exported_symbol(table, imp_res.specifier_map, tfile, orig)
+        if target is not None:
+            return target, ResolutionTier.IMPORT_BINDING, "import_binding"
+        # Fallback if imported symbol is named directly in target file
+        for cand in table.by_file_short.get((tfile, orig), ()):
+            if "." not in cand.qualname:
+                return cand, ResolutionTier.IMPORT_BINDING, "import_direct_decl"
+        return None, ResolutionTier.UNRESOLVED, "import_target_missing"
+
+    # 2d. Enclosing lexical scope & same-file non-method symbols (respects shadowing & Case 6!)
+    # Check nested local definitions inside scope chain first
+    for frame in scope_chain:
+        nested_q = f"{frame.qualname}.{name}"
+        nested_node = table.by_file_qualname.get((file_path, nested_q))
+        if nested_node is not None:
+            return nested_node, ResolutionTier.LEXICAL_SCOPE, "nested_lexical"
+
+    # Check direct recursion (call matches enclosing function itself)
+    if (
+        owner_esym is not None
+        and owner_esym.short_name == name
+        and owner_esym.subtype not in ("class", "interface")
+    ):
+        return owner_node, ResolutionTier.LEXICAL_SCOPE, "self_recursion"
+
+    # Check top-level/module-level functions or classes in same file (exclude methods)
+    same_file_free = [
+        n
+        for n in table.by_file_short.get((file_path, name), ())
+        if n.subtype not in ("method", "constructor") and "." not in n.qualname
+    ]
+    if len(same_file_free) == 1:
+        cand = same_file_free[0]
+        if call.is_constructor and cand.subtype == "class":
+            methods = table.class_methods.get(cand.symbol_key, {})
+            ctor = methods.get("constructor") or methods.get("__init__")
+            return (ctor or cand), ResolutionTier.EXACT_BINDING, "same_file_constructor"
+        return cand, ResolutionTier.LEXICAL_SCOPE, "same_file_lexical"
+    if len(same_file_free) > 1:
+        return None, ResolutionTier.AMBIGUOUS, "multiple_same_file_decls"
+
+    # 2e. Conservative unique-global plain call (NEVER trusted by default; preserved as SPECULATIVE)
+    if name not in _COMMON_SHORT_NAMES and not re.match(r"^[a-z]$", name):
+        global_free = [
+            n
+            for n in table.by_short_name.get(name, ())
+            if n.subtype not in ("method", "constructor")
+            and "." not in n.qualname
+            and _arity_compatible(call.arity, n.signature)
+        ]
+        if len(global_free) == 1:
+            return global_free[0], ResolutionTier.SPECULATIVE, "unique_global_plain"
+        if len(global_free) > 1:
+            return None, ResolutionTier.AMBIGUOUS, "ambiguous_global_plain"
+
+    return None, ResolutionTier.UNRESOLVED, "unresolved_plain_call"
+
+
+def resolve_all_calls(
+    table: SymbolTable,
+    imp_res: ImportResolutionResult,
+    supers_map: dict[str, list[GraphNode]],
+    file_hashes: dict[str, str],
+    generation: int,
+) -> CallResolutionResult:
+    """Resolve all extracted call sites into CALLS/TESTS edges and ReferenceSites."""
+    result = CallResolutionResult()
+    seen_edges: set[str] = set()
+
+    for rel_path in sorted(table.extractions):
+        ext = table.extractions[rel_path]
+        fhash = file_hashes.get(rel_path, "")
+        fkey = file_node_key(rel_path)
+        owner_fallback = table.nodes[fkey]
+
+        for call in ext.calls:
+            owner_node = (
+                owner_fallback
+                if call.owner_qualname == "<module>"
+                else table.by_file_qualname.get((rel_path, call.owner_qualname), owner_fallback)
+            )
+            target_node, tier, prov = _resolve_single_call(
+                call, rel_path, owner_node, table, imp_res, supers_map
+            )
+            trusted = tier in TRUSTED_TIERS and call.reliability == "exact"
+            conf = TIER_HEURISTIC_CONFIDENCE[tier]
+            if call.reliability != "exact":
+                conf = min(conf, 0.35)
+                trusted = False
+
+            if target_node is not None:
+                fam = (
+                    RelationFamily.TESTS
+                    if owner_node.metadata.get("is_test")
+                    and not target_node.metadata.get("is_test")
+                    and trusted
+                    else RelationFamily.CALLS
+                )
+                ekey = f"{fam.name.lower()}:{owner_node.symbol_key}->{target_node.symbol_key}"
+                if trusted and ekey not in seen_edges:
+                    seen_edges.add(ekey)
+                    result.edges.append(
+                        GraphEdge(
+                            edge_key=ekey,
+                            src_key=owner_node.symbol_key,
+                            dst_key=target_node.symbol_key,
+                            family=fam,
+                            subtype="constructor" if call.is_constructor else "call",
+                            confidence=conf,
+                            provenance=prov,
+                            resolution_tier=tier,
+                            trusted=True,
+                            source_file=rel_path,
+                            byte_start=call.byte_start,
+                            byte_end=call.byte_end,
+                            line_start=call.line_start,
+                            line_end=call.line_end,
+                            source_sha256=fhash,
+                            generation=generation,
+                        )
+                    )
+                result.refs.append(
+                    ReferenceSite(
+                        ref_key=f"ref_call:{rel_path}:{call.byte_start}",
+                        owner_key=owner_node.symbol_key,
+                        source_file=rel_path,
+                        raw_name=call.raw_expr,
+                        kind="call",
+                        byte_start=call.byte_start,
+                        byte_end=call.byte_end,
+                        line_start=call.line_start,
+                        line_end=call.line_end,
+                        receiver_expr=call.receiver_expr,
+                        arity=call.arity,
+                        resolution_status=tier,
+                        provenance=prov,
+                        target_key=target_node.symbol_key,
+                        confidence=conf,
+                        evidence={
+                            "target_file": target_node.file_path,
+                            "target_line": target_node.line_start,
+                        },
+                    )
+                )
+            else:
+                ukey = unresolved_node_key(rel_path, "call", call.raw_expr, call.byte_start)
+                if tier in (ResolutionTier.UNRESOLVED, ResolutionTier.AMBIGUOUS):
+                    result.unresolved_nodes[ukey] = GraphNode(
+                        symbol_key=ukey,
+                        kind=NodeKind.UNRESOLVED,
+                        subtype="call",
+                        qualname=call.raw_expr,
+                        short_name=call.raw_name,
+                        file_path=rel_path,
+                        byte_start=call.byte_start,
+                        byte_end=call.byte_end,
+                        line_start=call.line_start,
+                        line_end=call.line_end,
+                        metadata={"reason": prov, "receiver": call.receiver_expr},
+                    )
+                result.refs.append(
+                    ReferenceSite(
+                        ref_key=f"ref_call:{rel_path}:{call.byte_start}",
+                        owner_key=owner_node.symbol_key,
+                        source_file=rel_path,
+                        raw_name=call.raw_expr,
+                        kind="call",
+                        byte_start=call.byte_start,
+                        byte_end=call.byte_end,
+                        line_start=call.line_start,
+                        line_end=call.line_end,
+                        receiver_expr=call.receiver_expr,
+                        arity=call.arity,
+                        resolution_status=tier,
+                        provenance=prov,
+                        target_key=None if tier == ResolutionTier.EXTERNAL else ukey,
+                        confidence=conf,
+                        evidence={"receiver": call.receiver_expr},
+                    )
+                )
+
+    return result

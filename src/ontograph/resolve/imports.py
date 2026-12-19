@@ -1,0 +1,418 @@
+"""Evidence-driven import and multi-hop re-export resolution (JS/TS + Python)."""
+
+from __future__ import annotations
+
+import json
+import posixpath
+from dataclasses import dataclass, field
+
+from ontograph.extractors.base import ExtractedImport
+from ontograph.graph.models import GraphEdge, GraphNode, ReferenceSite
+from ontograph.graph.ontology import (
+    TIER_HEURISTIC_CONFIDENCE,
+    NodeKind,
+    RelationFamily,
+    ResolutionTier,
+)
+from ontograph.resolve.symbols import (
+    SymbolTable,
+    file_node_key,
+    load_tsconfig_map,
+    unresolved_node_key,
+)
+
+_JS_TS_EXTS: tuple[str, ...] = (
+    ".ts",
+    ".tsx",
+    ".d.ts",
+    ".js",
+    ".jsx",
+    ".mjs",
+    ".cjs",
+)
+
+
+@dataclass
+class ImportResolutionResult:
+    """Resolved IMPORTS edges, module-level symbol bindings, and unresolved import refs."""
+
+    edges: list[GraphEdge] = field(default_factory=list)
+    refs: list[ReferenceSite] = field(default_factory=list)
+    unresolved_nodes: dict[str, GraphNode] = field(default_factory=dict)
+    # file_path -> specifier -> target_file_path (None if external/unresolved)
+    specifier_map: dict[str, dict[str, str | None]] = field(default_factory=dict)
+    # file_path -> local_name -> (target_file, exported_name, is_external)
+    local_import_bindings: dict[str, dict[str, tuple[str | None, str, bool]]] = field(
+        default_factory=dict
+    )
+
+
+def _probe_js_ts_candidates(base_rel: str, known_files: set[str]) -> str | None:
+    norm = posixpath.normpath(base_rel)
+    if norm == "." or norm.startswith("../"):
+        return None
+    if norm in known_files:
+        return norm
+    for ext in _JS_TS_EXTS:
+        cand = norm + ext
+        if cand in known_files:
+            return cand
+    for ext in _JS_TS_EXTS:
+        cand = f"{norm}/index{ext}"
+        if cand in known_files:
+            return cand
+    return None
+
+
+def _nearest_tsconfig(
+    rel_path: str,
+    configs: dict[str, tuple[str, dict[str, list[str]]]],
+) -> tuple[str, dict[str, list[str]]] | None:
+    cur = posixpath.dirname(rel_path)
+    while True:
+        if cur in configs:
+            return configs[cur]
+        if not cur:
+            return None
+        cur = posixpath.dirname(cur)
+
+
+def _resolve_package_exports(
+    pkg_dir: str,
+    subpath: str,
+    contents: dict[str, tuple[bytes, object]],
+    known_files: set[str],
+) -> str | None:
+    pkg_json_path = f"{pkg_dir}/package.json" if pkg_dir else "package.json"
+    if pkg_json_path not in contents:
+        return None
+    try:
+        obj = json.loads(contents[pkg_json_path][0].decode("utf-8", "replace"))
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(obj, dict):
+        return None
+
+    exports = obj.get("exports")
+    entry_key = "." if not subpath else f"./{subpath}"
+    if isinstance(exports, dict):
+        target = exports.get(entry_key)
+        if isinstance(target, dict):
+            # Support simple static condition ordering without dynamic guesswork
+            for cond in ("import", "default", "require", "types"):
+                if isinstance(target.get(cond), str):
+                    target = target[cond]
+                    break
+        if isinstance(target, str):
+            joined = f"{pkg_dir}/{target.lstrip('./')}" if pkg_dir else target.lstrip("./")
+            hit = _probe_js_ts_candidates(joined, known_files)
+            if hit:
+                return hit
+
+    if not subpath and isinstance(obj.get("main"), str):
+        main = str(obj["main"]).lstrip("./")
+        joined = f"{pkg_dir}/{main}" if pkg_dir else main
+        return _probe_js_ts_candidates(joined, known_files)
+    return None
+
+
+def resolve_js_ts_specifier(
+    from_file: str,
+    spec: str,
+    known_files: set[str],
+    tsconfigs: dict[str, tuple[str, dict[str, list[str]]]],
+    pkg_by_name: dict[str, str],
+    contents: dict[str, tuple[bytes, object]],
+) -> tuple[str | None, bool, str]:
+    """Resolve JS/TS specifier -> (target_file, is_external, resolution_note)."""
+    if spec.startswith("./") or spec.startswith("../") or spec == ".":
+        base = posixpath.normpath(posixpath.join(posixpath.dirname(from_file), spec))
+        hit = _probe_js_ts_candidates(base, known_files)
+        return (hit, False, "relative") if hit else (None, False, "missing_local_module")
+
+    # tsconfig / jsconfig baseUrl & paths
+    cfg = _nearest_tsconfig(from_file, tsconfigs)
+    if cfg is not None:
+        base_dir, paths_map = cfg
+        for pat, targets in paths_map.items():
+            if "*" in pat:
+                prefix, suffix = pat.split("*", 1)
+                if spec.startswith(prefix) and spec.endswith(suffix):
+                    wild = spec[len(prefix) : len(spec) - len(suffix) if suffix else None]
+                    for tgt in targets:
+                        sub = tgt.replace("*", wild)
+                        cand = f"{base_dir}/{sub}" if base_dir else sub
+                        hit = _probe_js_ts_candidates(cand, known_files)
+                        if hit:
+                            return hit, False, "tsconfig_paths"
+            elif spec == pat:
+                for tgt in targets:
+                    cand = f"{base_dir}/{tgt}" if base_dir else tgt
+                    hit = _probe_js_ts_candidates(cand, known_files)
+                    if hit:
+                        return hit, False, "tsconfig_exact"
+        # baseUrl fallback (only for non-scoped bare paths matching a real baseUrl file)
+        if base_dir and not spec.startswith("@"):
+            cand = f"{base_dir}/{spec}"
+            hit = _probe_js_ts_candidates(cand, known_files)
+            if hit:
+                return hit, False, "tsconfig_baseurl"
+
+    # Workspace package root match (never match arbitrary external package by basename!)
+    for pkg_name, pkg_dir in sorted(pkg_by_name.items(), key=lambda kv: -len(kv[0])):
+        if spec == pkg_name or spec.startswith(pkg_name + "/"):
+            sub = spec[len(pkg_name) :].lstrip("/")
+            hit = _resolve_package_exports(pkg_dir, sub, contents, known_files)
+            if hit:
+                return hit, False, "workspace_package"
+            if sub:
+                cand = f"{pkg_dir}/{sub}" if pkg_dir else sub
+                hit2 = _probe_js_ts_candidates(cand, known_files)
+                if hit2:
+                    return hit2, False, "workspace_package"
+
+    return None, True, "external_package"
+
+
+def resolve_python_import(
+    from_file: str,
+    imp: ExtractedImport,
+    known_files: set[str],
+    pkg_roots: list[str],
+) -> tuple[str | None, bool, str]:
+    """Resolve Python absolute or relative import without executing target code."""
+    if imp.relative_level > 0:
+        cur = posixpath.dirname(from_file)
+        for _ in range(imp.relative_level - 1):
+            cur = posixpath.dirname(cur)
+        mod = imp.module_specifier.lstrip(".").replace(".", "/")
+        base = f"{cur}/{mod}" if (cur and mod) else (cur or mod)
+        for cand in (f"{base}.py", f"{base}/__init__.py", f"{base}.pyi"):
+            if cand in known_files:
+                return cand, False, "python_relative"
+        # e.g., from . import helper -> try sibling helper.py
+        if not mod and imp.imported_names:
+            first = imp.imported_names[0][0]
+            sib_base = f"{cur}/{first}" if cur else first
+            for cand in (f"{sib_base}.py", f"{sib_base}/__init__.py"):
+                if cand in known_files:
+                    return cand, False, "python_relative_item"
+        return None, False, "missing_relative_python"
+
+    mod_path = imp.module_specifier.replace(".", "/")
+    roots = ["", "src"] + [r for r in pkg_roots if r not in ("", "src")]
+    # Also allow resolving relative to package root containing from_file
+    from_dir = posixpath.dirname(from_file)
+    while from_dir:
+        if from_dir not in roots:
+            roots.append(from_dir)
+        from_dir = posixpath.dirname(from_dir)
+
+    for root_prefix in roots:
+        base = f"{root_prefix}/{mod_path}" if root_prefix else mod_path
+        for cand in (f"{base}.py", f"{base}/__init__.py", f"{base}.pyi"):
+            if cand in known_files:
+                return cand, False, "python_absolute"
+        # Handle `from pkg.sub import item` where `item` is a submodule inside `pkg/sub/`
+        for orig, _alias in imp.imported_names:
+            if orig in ("*", "__side_effect__"):
+                continue
+            sub_base = f"{base}/{orig}"
+            for cand in (f"{sub_base}.py", f"{sub_base}/__init__.py"):
+                if cand in known_files:
+                    return cand, False, "python_submodule"
+
+    return None, True, "external_python_package"
+
+
+def resolve_exported_symbol(
+    table: SymbolTable,
+    spec_map: dict[str, dict[str, str | None]],
+    target_file: str,
+    exported_name: str,
+    *,
+    max_hops: int = 8,
+) -> GraphNode | None:
+    """Follow export tables and barrel re-export chains (cycle-safe) to the declaring symbol."""
+    visited: set[tuple[str, str]] = set()
+    cur_file = target_file
+    cur_name = exported_name
+
+    for _ in range(max_hops):
+        state = (cur_file, cur_name)
+        if state in visited:
+            return None
+        visited.add(state)
+
+        exp_map = table.exports_by_file.get(cur_file, {})
+        if cur_name in exp_map:
+            local_or_orig, reexport_spec, _is_star = exp_map[cur_name]
+            if reexport_spec is not None:
+                next_file = spec_map.get(cur_file, {}).get(reexport_spec)
+                if next_file is None:
+                    return None
+                cur_file = next_file
+                cur_name = local_or_orig
+                continue
+            # Local definition in cur_file
+            node = table.by_file_qualname.get((cur_file, local_or_orig))
+            if node is not None:
+                return node
+            cands = table.by_file_short.get((cur_file, local_or_orig), [])
+            if len(cands) == 1:
+                return cands[0]
+            # Fallback to any non-method symbol with that short name in cur_file
+            for c in cands:
+                if "." not in c.qualname:
+                    return c
+
+        # Direct match by short name if file is an exports source
+        cands = [
+            n
+            for n in table.by_file_short.get((cur_file, cur_name), [])
+            if "." not in n.qualname
+        ]
+        if len(cands) == 1:
+            return cands[0]
+
+        # Try star re-exports (`export * from './sub'`)
+        found: GraphNode | None = None
+        for star_spec in table.star_reexports.get(cur_file, ()):
+            next_file = spec_map.get(cur_file, {}).get(star_spec)
+            if next_file and (next_file, cur_name) not in visited:
+                hit = resolve_exported_symbol(
+                    table,
+                    spec_map,
+                    next_file,
+                    cur_name,
+                    max_hops=max_hops - 1,
+                )
+                if hit is not None:
+                    found = hit
+                    break
+        return found
+
+    return None
+
+
+def resolve_all_imports(
+    table: SymbolTable,
+    contents: dict[str, tuple[bytes, object]],
+    file_hashes: dict[str, str],
+    generation: int,
+) -> ImportResolutionResult:
+    """Resolve all file imports and populate IMPORTS edges + local binding maps."""
+    result = ImportResolutionResult()
+    known_files = set(file_hashes)
+    tsconfigs = load_tsconfig_map(contents)
+    pkg_roots = sorted({posixpath.dirname(p) for p in known_files})
+    seen_edges: set[str] = set()
+
+    for rel_path in sorted(table.extractions):
+        ext = table.extractions[rel_path]
+        fhash = file_hashes.get(rel_path, "")
+        src_fkey = file_node_key(rel_path)
+        f_spec_map = result.specifier_map.setdefault(rel_path, {})
+        f_bindings = result.local_import_bindings.setdefault(rel_path, {})
+
+        for imp in ext.imports:
+            if ext.language == "python":
+                target_file, is_ext, note = resolve_python_import(
+                    rel_path, imp, known_files, pkg_roots
+                )
+            else:
+                target_file, is_ext, note = resolve_js_ts_specifier(
+                    rel_path,
+                    imp.module_specifier,
+                    known_files,
+                    tsconfigs,
+                    table.package_names,
+                    contents,
+                )
+
+            f_spec_map[imp.module_specifier] = target_file
+            for orig, alias in imp.imported_names:
+                if orig != "__side_effect__":
+                    f_bindings[alias] = (target_file, orig, is_ext)
+
+            if target_file is not None and target_file != rel_path:
+                dst_fkey = file_node_key(target_file)
+                ekey = f"imports:{src_fkey}->{dst_fkey}"
+                if ekey not in seen_edges:
+                    seen_edges.add(ekey)
+                    result.edges.append(
+                        GraphEdge(
+                            edge_key=ekey,
+                            src_key=src_fkey,
+                            dst_key=dst_fkey,
+                            family=RelationFamily.IMPORTS,
+                            subtype="reexport" if imp.is_reexport else "module",
+                            confidence=TIER_HEURISTIC_CONFIDENCE[ResolutionTier.IMPORT_BINDING],
+                            provenance=note,
+                            resolution_tier=ResolutionTier.IMPORT_BINDING,
+                            trusted=True,
+                            source_file=rel_path,
+                            byte_start=imp.byte_start,
+                            byte_end=imp.byte_end,
+                            line_start=imp.line_start,
+                            line_end=imp.line_end,
+                            source_sha256=fhash,
+                            generation=generation,
+                            metadata={"specifier": imp.module_specifier},
+                        )
+                    )
+                result.refs.append(
+                    ReferenceSite(
+                        ref_key=f"ref_imp:{rel_path}:{imp.byte_start}",
+                        owner_key=src_fkey,
+                        source_file=rel_path,
+                        raw_name=imp.module_specifier,
+                        kind="import",
+                        byte_start=imp.byte_start,
+                        byte_end=imp.byte_end,
+                        line_start=imp.line_start,
+                        line_end=imp.line_end,
+                        resolution_status=ResolutionTier.IMPORT_BINDING,
+                        provenance=note,
+                        target_key=dst_fkey,
+                        confidence=TIER_HEURISTIC_CONFIDENCE[ResolutionTier.IMPORT_BINDING],
+                        evidence={"specifier": imp.module_specifier, "target_file": target_file},
+                    )
+                )
+            elif target_file is None:
+                tier = ResolutionTier.EXTERNAL if is_ext else ResolutionTier.UNRESOLVED
+                ukey = unresolved_node_key(rel_path, "import", imp.module_specifier, imp.byte_start)
+                if not is_ext:
+                    result.unresolved_nodes[ukey] = GraphNode(
+                        symbol_key=ukey,
+                        kind=NodeKind.UNRESOLVED,
+                        subtype="import",
+                        qualname=imp.module_specifier,
+                        short_name=imp.module_specifier,
+                        file_path=rel_path,
+                        byte_start=imp.byte_start,
+                        byte_end=imp.byte_end,
+                        line_start=imp.line_start,
+                        line_end=imp.line_end,
+                        metadata={"reason": note},
+                    )
+                result.refs.append(
+                    ReferenceSite(
+                        ref_key=f"ref_imp:{rel_path}:{imp.byte_start}",
+                        owner_key=src_fkey,
+                        source_file=rel_path,
+                        raw_name=imp.module_specifier,
+                        kind="import",
+                        byte_start=imp.byte_start,
+                        byte_end=imp.byte_end,
+                        line_start=imp.line_start,
+                        line_end=imp.line_end,
+                        resolution_status=tier,
+                        provenance=note,
+                        target_key=None if is_ext else ukey,
+                        confidence=TIER_HEURISTIC_CONFIDENCE[tier],
+                        evidence={"specifier": imp.module_specifier},
+                    )
+                )
+
+    return result

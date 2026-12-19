@@ -370,6 +370,31 @@ def extract_python_tree(
                         callee = node_text(source_bytes, fn_n)
                         if callee[0].isupper():
                             var_types[vname] = callee
+                        if callee == "APIRouter":
+                            args_n = right.child_by_field_name("arguments")
+                            if args_n is not None:
+                                for kw in args_n.named_children:
+                                    if kw.type == "keyword_argument":
+                                        k_n = kw.child_by_field_name("name")
+                                        v_n = kw.child_by_field_name("value")
+                                        if k_n and v_n and node_text(source_bytes, k_n) == "prefix":
+                                            pref = unquote_string(node_text(source_bytes, v_n))
+                                            ls, le = node_lines(right)
+                                            res.http_facts.append(
+                                                ExtractedHttpFact(
+                                                    owner_qualname=str(sc["qualname"]),
+                                                    fact_kind="router_prefix",
+                                                    method="USE",
+                                                    raw_path=pref,
+                                                    handler_expr=None,
+                                                    framework="fastapi",
+                                                    byte_start=right.start_byte,
+                                                    byte_end=right.end_byte,
+                                                    line_start=ls,
+                                                    line_end=le,
+                                                    router_var=vname,
+                                                )
+                                            )
                 elif right.type == "string":
                     string_constants[vname] = unquote_string(node_text(source_bytes, right))
                 elif right.type == "identifier":

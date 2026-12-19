@@ -789,9 +789,20 @@ def extract_js_ts_tree(
                 if attr_val.type == "jsx_expression" and attr_val.named_child_count >= 1:
                     inner = attr_val.named_children[0]
                     if inner.type in ("arrow_function", "function_expression"):
-                        handle_function_like(
-                            inner,
-                            override_name=f"<{attr_name}@{inner.start_byte}>",
+                        inline_name = f"<{attr_name}@{inner.start_byte}>"
+                        handle_function_like(inner, override_name=inline_name)
+                        res.ui_facts.append(
+                            ExtractedUiFact(
+                                owner_qualname=owner_q,
+                                fact_kind="event_binding",
+                                component_name=comp_name or "element",
+                                handler_expr=inline_name,
+                                event_name=attr_name,
+                                byte_start=attr.start_byte,
+                                byte_end=attr.end_byte,
+                                line_start=als,
+                                line_end=ale,
+                            )
                         )
                     else:
                         expr = node_text(source_bytes, inner).strip()
