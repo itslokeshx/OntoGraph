@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from ontograph.extractors.base import ExtractedHttpFact
@@ -142,6 +143,9 @@ def resolve_web_relationships(
     imp_res: ImportResolutionResult,
     file_hashes: dict[str, str],
     generation: int,
+    *,
+    target_files: set[str] | None = None,
+    external_routes_lookup: Callable[[str, str], list[GraphNode]] | None = None,
 ) -> WebResolutionResult:
     """Resolve UI_LINK (renders/event/hook) and HTTP_LINK (client->ROUTE->handler)."""
     result = WebResolutionResult()
@@ -149,6 +153,8 @@ def resolve_web_relationships(
 
     # 1. UI_LINK
     for rel_path in sorted(table.extractions):
+        if target_files is not None and rel_path not in target_files:
+            continue
         ext = table.extractions[rel_path]
         fhash = file_hashes.get(rel_path, "")
         fkey = file_node_key(rel_path)
@@ -207,6 +213,7 @@ def resolve_web_relationships(
     file_prefixes = _compute_file_route_prefixes(table, imp_res)
     # (pkg_root, method, norm_path) -> list[(handler_node, ExtractedHttpFact, rel_path)]
     routes_index: dict[tuple[str, str, str], list[tuple[GraphNode, ExtractedHttpFact, str]]] = {}
+    routes_by_method_path: dict[tuple[str, str], list[str]] = {}
 
     for rel_path in sorted(table.extractions):
         ext = table.extractions[rel_path]
@@ -250,56 +257,63 @@ def resolve_web_relationships(
                 ]
             )
             for norm_path in effective_paths:
+                method_up = hf.method.upper()
                 rkey = route_node_key(pkg_root or "root", hf.method, norm_path)
-                if rkey not in result.route_nodes:
-                    result.route_nodes[rkey] = GraphNode(
-                        symbol_key=rkey,
-                        kind=NodeKind.ROUTE,
-                        subtype=hf.framework,
-                        qualname=f"{hf.method.upper()} {norm_path}",
-                        short_name=norm_path,
-                        file_path=rel_path,
-                        byte_start=hf.byte_start,
-                        byte_end=hf.byte_end,
-                        line_start=hf.line_start,
-                        line_end=hf.line_end,
-                        metadata={
-                            "method": hf.method.upper(),
-                            "path_template": norm_path,
-                            "service": pkg_root or "root",
-                            "framework": hf.framework,
-                        },
-                    )
-                routes_index.setdefault((pkg_root, hf.method.upper(), norm_path), []).append(
-                    (handler_node, hf, rel_path)
-                )
-                ekey = f"http_handle:{rkey}->{handler_node.symbol_key}"
-                if ekey not in seen_edges:
-                    seen_edges.add(ekey)
-                    result.edges.append(
-                        GraphEdge(
-                            edge_key=ekey,
-                            src_key=rkey,
-                            dst_key=handler_node.symbol_key,
-                            family=RelationFamily.HTTP_LINK,
-                            subtype="handle",
-                            confidence=TIER_HEURISTIC_CONFIDENCE[ResolutionTier.ROUTE_MATCH],
-                            provenance=f"{hf.framework}_route",
-                            resolution_tier=ResolutionTier.ROUTE_MATCH,
-                            trusted=True,
-                            source_file=rel_path,
+                routes_by_method_path.setdefault((method_up, norm_path), [])
+                if rkey not in routes_by_method_path[(method_up, norm_path)]:
+                    routes_by_method_path[(method_up, norm_path)].append(rkey)
+                if target_files is None or rel_path in target_files:
+                    if rkey not in result.route_nodes:
+                        result.route_nodes[rkey] = GraphNode(
+                            symbol_key=rkey,
+                            kind=NodeKind.ROUTE,
+                            subtype=hf.framework,
+                            qualname=f"{method_up} {norm_path}",
+                            short_name=norm_path,
+                            file_path=rel_path,
                             byte_start=hf.byte_start,
                             byte_end=hf.byte_end,
                             line_start=hf.line_start,
                             line_end=hf.line_end,
-                            source_sha256=fhash,
-                            generation=generation,
-                            metadata={"method": hf.method.upper(), "path": norm_path},
+                            metadata={
+                                "method": method_up,
+                                "path_template": norm_path,
+                                "service": pkg_root or "root",
+                                "framework": hf.framework,
+                            },
                         )
+                    routes_index.setdefault((pkg_root, method_up, norm_path), []).append(
+                        (handler_node, hf, rel_path)
                     )
+                    ekey = f"http_handle:{rkey}->{handler_node.symbol_key}"
+                    if ekey not in seen_edges:
+                        seen_edges.add(ekey)
+                        result.edges.append(
+                            GraphEdge(
+                                edge_key=ekey,
+                                src_key=rkey,
+                                dst_key=handler_node.symbol_key,
+                                family=RelationFamily.HTTP_LINK,
+                                subtype="handle",
+                                confidence=TIER_HEURISTIC_CONFIDENCE[ResolutionTier.ROUTE_MATCH],
+                                provenance=f"{hf.framework}_route",
+                                resolution_tier=ResolutionTier.ROUTE_MATCH,
+                                trusted=True,
+                                source_file=rel_path,
+                                byte_start=hf.byte_start,
+                                byte_end=hf.byte_end,
+                                line_start=hf.line_start,
+                                line_end=hf.line_end,
+                                source_sha256=fhash,
+                                generation=generation,
+                                metadata={"method": method_up, "path": norm_path},
+                            )
+                        )
 
     # 3. Connect client_request -> matching ROUTE nodes (same method + normalized template)
     for rel_path in sorted(table.extractions):
+        if target_files is not None and rel_path not in target_files:
+            continue
         ext = table.extractions[rel_path]
         fhash = file_hashes.get(rel_path, "")
         fkey = file_node_key(rel_path)
@@ -314,13 +328,13 @@ def resolve_web_relationships(
             norm_path = normalize_route(hf.raw_path)
             method = hf.method.upper()
 
-            # Match exact method + normalized path across services in the workspace
-            matching_rkeys = [
-                rkey
-                for rkey, rnode in result.route_nodes.items()
-                if rnode.metadata.get("method") == method
-                and rnode.metadata.get("path_template") == norm_path
-            ]
+            # Match exact method + normalized path via O(1) dictionary lookup + optional SQLite
+            matching_rkeys = list(routes_by_method_path.get((method, norm_path), ()))
+            if external_routes_lookup is not None:
+                for ext_rnode in external_routes_lookup(method, norm_path):
+                    if ext_rnode.symbol_key not in matching_rkeys:
+                        matching_rkeys.append(ext_rnode.symbol_key)
+                        result.route_nodes.setdefault(ext_rnode.symbol_key, ext_rnode)
 
             if len(matching_rkeys) == 1:
                 rkey = matching_rkeys[0]

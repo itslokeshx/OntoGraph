@@ -17,7 +17,15 @@ DDL_STATEMENTS: tuple[str, ...] = (
         canonical_root TEXT NOT NULL UNIQUE,
         schema_version INTEGER NOT NULL,
         ready_gen INTEGER NOT NULL DEFAULT 0,
-        updated_at TEXT NOT NULL
+        updated_at TEXT NOT NULL,
+        lexical_ready INTEGER NOT NULL DEFAULT 0,
+        structural_ready INTEGER NOT NULL DEFAULT 0,
+        provider_state TEXT NOT NULL DEFAULT 'disabled',
+        freshness TEXT NOT NULL DEFAULT 'verified',
+        source_scope TEXT NOT NULL DEFAULT 'saved_files',
+        dirty_count INTEGER NOT NULL DEFAULT 0,
+        last_reconcile TEXT,
+        degraded_reasons TEXT NOT NULL DEFAULT '[]'
     )
     """,
     """
@@ -31,6 +39,7 @@ DDL_STATEMENTS: tuple[str, ...] = (
         policy_fingerprint TEXT,
         base_commit TEXT,
         created_at TEXT NOT NULL,
+        capabilities_json TEXT NOT NULL DEFAULT '{"lexical":true,"structural":true,"scip":false}',
         FOREIGN KEY (workspace_id) REFERENCES workspaces(workspace_id) ON DELETE CASCADE
     )
     """,
@@ -204,6 +213,50 @@ DDL_STATEMENTS: tuple[str, ...] = (
         PRIMARY KEY (path, sha256, language, parser_version)
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS lookup_deps (
+        file_path TEXT NOT NULL,
+        dep_key TEXT NOT NULL,
+        PRIMARY KEY (file_path, dep_key)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS file_surfaces (
+        file_path TEXT PRIMARY KEY,
+        exports_digest TEXT NOT NULL,
+        decl_lines_digest TEXT NOT NULL,
+        free_names_json TEXT NOT NULL,
+        routes_json TEXT NOT NULL,
+        data_keys_json TEXT NOT NULL,
+        cfg_dir TEXT NOT NULL DEFAULT ''
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS scip_evidence (
+        evidence_id INTEGER PRIMARY KEY AUTOINCREMENT,
+        file_path TEXT NOT NULL,
+        source_sha256 TEXT NOT NULL,
+        provider_version TEXT NOT NULL,
+        ref_key TEXT NOT NULL,
+        symbol_id TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        byte_start INTEGER NOT NULL,
+        byte_end INTEGER NOT NULL,
+        target_symbol_id TEXT,
+        status TEXT NOT NULL,
+        provenance TEXT NOT NULL,
+        detail_json TEXT NOT NULL DEFAULT '{}'
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS cas_pack_entries (
+        sha256 TEXT PRIMARY KEY,
+        pack_name TEXT NOT NULL,
+        offset INTEGER NOT NULL,
+        compressed_len INTEGER NOT NULL,
+        raw_size INTEGER NOT NULL
+    )
+    """,
     # Non-redundant lookup indexes
     "CREATE INDEX IF NOT EXISTS idx_files_sha256 ON files(sha256)",
     "CREATE INDEX IF NOT EXISTS idx_inventory_status ON inventory(status)",
@@ -218,5 +271,8 @@ DDL_STATEMENTS: tuple[str, ...] = (
     "CREATE INDEX IF NOT EXISTS idx_edges_src_family ON edges(src_id, family)",
     "CREATE INDEX IF NOT EXISTS idx_edges_dst_family ON edges(dst_id, family)",
     "CREATE INDEX IF NOT EXISTS idx_edges_family_trusted ON edges(family, trusted)",
+    "CREATE INDEX IF NOT EXISTS idx_edges_source_file ON edges(source_file)",
+    "CREATE INDEX IF NOT EXISTS idx_lookup_deps_key ON lookup_deps(dep_key)",
+    "CREATE INDEX IF NOT EXISTS idx_scip_file ON scip_evidence(file_path)",
     f"PRAGMA user_version = {SCHEMA_VERSION}",
 )

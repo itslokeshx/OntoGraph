@@ -8,7 +8,7 @@ from typing import Any
 
 import numpy as np
 
-from ontograph.graph.validation import load_and_validate_manifest
+from ontograph.graph.validation import load_and_validate_manifest, resolve_array_path
 
 
 class GraphReader:
@@ -27,23 +27,36 @@ class GraphReader:
         self._files: list[Any] = []
 
         arrays = self.manifest["arrays"]
-        self.node_ids = self._map_array(graph_dir / arrays["node_ids"]["filename"], "<u8")
-        self.indptr = self._map_array(graph_dir / arrays["indptr"]["filename"], "<u8")
-        self.indices = self._map_array(graph_dir / arrays["indices"]["filename"], "<u4")
-        self.edge_type = self._map_array(graph_dir / arrays["edge_type"]["filename"], "u1")
-        self.conf = self._map_array(graph_dir / arrays["conf"]["filename"], "<f4")
+        self.node_ids = self._map_array(
+            resolve_array_path(graph_dir, self.manifest, arrays["node_ids"]["filename"]), "<u8"
+        )
+        self.indptr = self._map_array(
+            resolve_array_path(graph_dir, self.manifest, arrays["indptr"]["filename"]), "<u8"
+        )
+        self.indices = self._map_array(
+            resolve_array_path(graph_dir, self.manifest, arrays["indices"]["filename"]), "<u4"
+        )
+        self.edge_type = self._map_array(
+            resolve_array_path(graph_dir, self.manifest, arrays["edge_type"]["filename"]), "u1"
+        )
+        self.conf = self._map_array(
+            resolve_array_path(graph_dir, self.manifest, arrays["conf"]["filename"]), "<f4"
+        )
 
         self.rev_indptr = self._map_array(
-            graph_dir / arrays["reverse_indptr"]["filename"], "<u8"
+            resolve_array_path(graph_dir, self.manifest, arrays["reverse_indptr"]["filename"]),
+            "<u8",
         )
         self.rev_indices = self._map_array(
-            graph_dir / arrays["reverse_indices"]["filename"], "<u4"
+            resolve_array_path(graph_dir, self.manifest, arrays["reverse_indices"]["filename"]),
+            "<u4",
         )
         self.rev_edge_type = self._map_array(
-            graph_dir / arrays["reverse_edge_type"]["filename"], "u1"
+            resolve_array_path(graph_dir, self.manifest, arrays["reverse_edge_type"]["filename"]),
+            "u1",
         )
         self.rev_conf = self._map_array(
-            graph_dir / arrays["reverse_conf"]["filename"], "<f4"
+            resolve_array_path(graph_dir, self.manifest, arrays["reverse_conf"]["filename"]), "<f4"
         )
 
         self._db_to_dense: dict[int, int] = {

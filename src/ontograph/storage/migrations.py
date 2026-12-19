@@ -27,8 +27,53 @@ def _table_exists(conn: sqlite3.Connection, table: str) -> bool:
     return row is not None
 
 
+def _existing_columns(conn: sqlite3.Connection, table: str) -> set[str]:
+    return {str(r[1]) for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+
+
+def _migrate_v1_to_v2(conn: sqlite3.Connection) -> None:
+    """Safely upgrade a Schema v1 SQLite database to Schema v2 without data loss."""
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        ws_cols = _existing_columns(conn, "workspaces")
+        ws_alters = (
+            ("lexical_ready", "INTEGER NOT NULL DEFAULT 1"),
+            ("structural_ready", "INTEGER NOT NULL DEFAULT 1"),
+            ("provider_state", "TEXT NOT NULL DEFAULT 'disabled'"),
+            ("freshness", "TEXT NOT NULL DEFAULT 'verified'"),
+            ("source_scope", "TEXT NOT NULL DEFAULT 'saved_files'"),
+            ("dirty_count", "INTEGER NOT NULL DEFAULT 0"),
+            ("last_reconcile", "TEXT"),
+            ("degraded_reasons", "TEXT NOT NULL DEFAULT '[]'"),
+        )
+        for col, ddl in ws_alters:
+            if col not in ws_cols:
+                conn.execute(f"ALTER TABLE workspaces ADD COLUMN {col} {ddl}")
+        conn.execute("UPDATE workspaces SET schema_version = ?", (SCHEMA_VERSION,))
+
+        gen_cols = _existing_columns(conn, "generations")
+        if "capabilities_json" not in gen_cols:
+            conn.execute(
+                "ALTER TABLE generations ADD COLUMN capabilities_json TEXT "
+                "NOT NULL DEFAULT '{\"lexical\":true,\"structural\":true,\"scip\":false}'"
+            )
+
+        for stmt in DDL_STATEMENTS:
+            if "CREATE TABLE" in stmt or "CREATE INDEX" in stmt:
+                conn.execute(stmt)
+        conn.execute(
+            "INSERT OR REPLACE INTO metadata(key, value) VALUES (?, ?)",
+            ("schema_version", str(SCHEMA_VERSION)),
+        )
+        conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+        conn.execute("COMMIT")
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
+
+
 def initialize_or_verify_schema(conn: sqlite3.Connection) -> None:
-    """Create schema v1 on an empty database or verify compatibility of an existing one."""
+    """Create schema v2 on an empty database, migrate v1 -> v2, or verify compatibility."""
     user_ver = get_schema_version(conn)
     has_tables = _table_exists(conn, "workspaces") or _table_exists(conn, "metadata")
 
@@ -50,6 +95,10 @@ def initialize_or_verify_schema(conn: sqlite3.Connection) -> None:
             conn.execute("ROLLBACK")
             raise
         return
+
+    if user_ver == 1:
+        _migrate_v1_to_v2(conn)
+        user_ver = SCHEMA_VERSION
 
     if user_ver != SCHEMA_VERSION:
         raise SchemaMismatchError(

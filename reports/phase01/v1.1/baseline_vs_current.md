@@ -83,3 +83,26 @@
 ## 4. M14.3 Change Proposal (Architectural Remediation Plan)
 
 To eliminate the `3.7–54 s` local-edit bottleneck while preserving 100% canonical parity (`incremental == fresh`) and reader isolation, we will replace whole-repository SQL/resolution rebuilds in `sync_workspace` with a deterministic **`ChangePlan` & dependency-closure incremental engine (M15)**: maintain indexed reverse lookup dependencies in SQLite/memory (resolved targets, bare/unresolved import & call keys, route templates, config aliases), deserialize and resolve only the bounded dependency closure of modified/added/removed files, apply surgical batched SQL updates strictly to changed `files`, `inventory`, `nodes`, `refs`, `edges`, and `fts_docs`/`fts_files` rows (preserving untouched primary IDs), replace quadratic route matching in `routes.py` with an indexed `(method, path_template)` lookup plus compiled regex sensitive-file matching in `inventory.py`, and reuse immutable `OGCSR v1` binary payloads via manifest pinning whenever graph adjacency and node mappings remain unchanged before Layering M16 staged lexical-first readiness/watcher, M17 disk quotas + CAS pack/hard-kill recovery + isolated reader RSS tracking, M18 SCIP/full-stack/partial-file fixes, M19 exact counting/review CLI, and M20–M21 full Cohort A/B/C qualification.
+
+---
+
+## 5. M15 Delta Engine & Locality Comparison (500 & 5,000 Files)
+
+- **Raw M15 Measurement Receipt:** [`m15_profile.json`](./m15_profile.json)
+- **Changes Landed:** Schema v2 (`lookup_deps`, `file_surfaces`, `scip_evidence`, `cas_pack_entries` + `_migrate_v1_to_v2`), `index/delta.py` (`ChangePlan`, reverse dependency closure, mounted router & alias invalidation, `StagedView` lookups, surgical `_reconcile_table_rows`), key-only `extraction_cache` check, O(1) `routes_by_method_path`, compiled `_SENSITIVE_RE` in `inventory.py`, vectorized NumPy CSR/CSC compilation, and immutable `graph_payloads/` OGCSR payload reuse (`graph_bytes_written = 0` on literal edits). Also fixed nested local lexical definitions shadowing imports in `resolve/calls.py`.
+
+| Scale | Scenario | M14 Baseline (ms) | M15 Delta (ms) | Speedup | `sqlite_stage` M14 → M15 (ms) | `resolve` M14 → M15 (ms) | `max(node_id)` Before → After | `graph_bytes_written` |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 500 | No-op | `37.13` | `40.83` | `0.91x` | `0.00 → 0.00` | `0.00 → 0.00` | invariant | `0` |
+| 500 | Literal body edit | `420.38` | `83.45` | **`5.04x`** | `166.23 → 5.22` | `63.59 → 0.64` | `2631 → 2631` (**`0`** churn) | `0` (`payload_reused=1`) |
+| 500 | Symbol rename | `400.60` | `94.40` | **`4.24x`** | `179.13 → 9.38` | `52.06 → 1.12` | `4` nodes touched | `112,480` |
+| 500 | Alias change (`tsconfig.json`) | `432.15` | `237.57` | **`1.82x`** | `156.79 → 57.76` | `57.19 → 29.51` | `2` nodes touched | `0` (`payload_reused=1`) |
+| 500 | File delete | `427.64` | `83.18` | **`5.14x`** | `140.68 → 6.18` | `90.17 → 0.40` | `0` untouched churn | `112,480` |
+| 5,000 | No-op | `282.55` | `214.15` | **`1.32x`** | `0.00 → 0.00` | `0.00 → 0.00` | invariant | `0` |
+| 5,000 | Literal body edit | `4,023.52` | `638.99` | **`6.30x`** | `1,628.26 → 51.79` | `881.21 → 3.26` | `26480 → 26480` (**`0`** churn) | `0` (`payload_reused=1`) |
+| 5,000 | Symbol rename | `4,687.96` | `684.37` | **`6.85x`** | `2,068.74 → 59.37` | `1,099.17 → 10.38` | `4` nodes / `8` edges touched | `1,132,210` |
+| 5,000 | Alias change (`tsconfig.json`) | `3,892.72` | `2,065.54` | **`1.88x`** | `1,401.71 → 453.15` | `647.98 → 573.55` | `2` nodes touched | `0` (`payload_reused=1`) |
+| 5,000 | File delete | `3,526.75` | `636.07` | **`5.54x`** | `1,519.35 → 71.83` | `707.08 → 3.78` | `0` untouched churn | `1,132,210` |
+
+> [!NOTE]
+> `eq_fresh_ok = true` was verified against an independent empty-cache clean oracle after all sequential mutations (`noop`, `literal_body_edit`, `symbol_rename`, `alias_change`, `add_file`, `delete_file`) on the 500-file Cohort A repository. Notice that remaining `~540–680 ms` on 5K edits is dominated by filesystem metadata walk (`discovery_and_hash` `100 ms`), CAS existence checks (`source_cas` `87 ms`), and deterministic topology hashing/array build (`graph_compile` `155 ms`, which will be examined alongside reader RSS/quotas in M17).

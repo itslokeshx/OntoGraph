@@ -301,15 +301,21 @@ def resolve_all_imports(
     contents: Mapping[str, tuple[bytes, object]],
     file_hashes: dict[str, str],
     generation: int,
+    *,
+    known_files: set[str] | None = None,
+    target_files: set[str] | None = None,
 ) -> ImportResolutionResult:
     """Resolve all file imports and populate IMPORTS edges + local binding maps."""
     result = ImportResolutionResult()
-    known_files = set(file_hashes)
+    all_known = known_files if known_files is not None else set(file_hashes)
     tsconfigs = load_tsconfig_map(contents)
-    pkg_roots = sorted({posixpath.dirname(p) for p in known_files})
+    pkg_roots = sorted({posixpath.dirname(p) for p in all_known})
     seen_edges: set[str] = set()
+    active_set = sorted(
+        p for p in table.extractions if target_files is None or p in target_files
+    )
 
-    for rel_path in sorted(table.extractions):
+    for rel_path in active_set:
         ext = table.extractions[rel_path]
         fhash = file_hashes.get(rel_path, "")
         src_fkey = file_node_key(rel_path)
@@ -319,13 +325,13 @@ def resolve_all_imports(
         for imp in ext.imports:
             if ext.language == "python":
                 target_file, is_ext, note = resolve_python_import(
-                    rel_path, imp, known_files, pkg_roots
+                    rel_path, imp, all_known, pkg_roots
                 )
             else:
                 target_file, is_ext, note = resolve_js_ts_specifier(
                     rel_path,
                     imp.module_specifier,
-                    known_files,
+                    all_known,
                     tsconfigs,
                     table.package_names,
                     contents,

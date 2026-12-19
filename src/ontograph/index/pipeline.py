@@ -4,13 +4,17 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
+import posixpath
 import sqlite3
+import subprocess
 import time
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from ontograph.config import (
     SCHEMA_VERSION,
@@ -21,12 +25,24 @@ from ontograph.config import (
 from ontograph.extractors import ExtractionResult, parse
 from ontograph.graph.compiler import compile_ogcsr_generation
 from ontograph.graph.models import GraphEdge, GraphNode, ReferenceSite
-from ontograph.graph.ontology import NodeKind
+from ontograph.graph.ontology import NodeKind, RelationFamily
+from ontograph.index.delta import (
+    ChangePlan,
+    FileSurface,
+    _nearest_dir_from_set,
+    _reconcile_table_rows,
+    collect_file_lookup_deps,
+    compute_file_surface,
+    gather_context_paths_for_delta,
+    load_cached_extractions_for_paths,
+    make_staged_external_routes_lookup,
+    make_staged_short_name_lookup,
+    plan_and_expand_closure,
+)
 from ontograph.index.git_cochange import CoChangeAnalysis, mine_git_cochange
 from ontograph.index.incremental import (
     ChangeKind,
     classify_changes,
-    deserialize_extraction,
     serialize_extraction,
 )
 from ontograph.index.inventory import (
@@ -41,7 +57,7 @@ from ontograph.resolve.data import resolve_data_access
 from ontograph.resolve.imports import resolve_all_imports
 from ontograph.resolve.receivers import build_inheritance_edges
 from ontograph.resolve.routes import resolve_web_relationships
-from ontograph.resolve.symbols import build_symbol_table
+from ontograph.resolve.symbols import SymbolTable, build_symbol_table
 from ontograph.snapshots import WriterLock, recover_and_cleanup_orphans
 from ontograph.storage.database import open_database, write_transaction
 from ontograph.storage.fts import delete_fts_document, upsert_fts_document
@@ -95,6 +111,10 @@ class SyncReport:
     orphan_recovery_actions: list[str]
     cochange_boundary: str | None = None
     shallow_clone: bool = False
+    work_counts: dict[str, int] = field(default_factory=dict)
+    change_plan: dict[str, Any] | None = None
+    freshness: str = "verified"
+    dirty_count: int = 0
 
 
 def _now_iso() -> str:
@@ -163,14 +183,21 @@ def sync_workspace(
 
             prev_policy_fp: str | None = None
             prev_base_commit: str | None = None
+            prev_history_key: str | None = None
             if last_ready_gen > 0:
                 g_row = conn.execute(
-                    "SELECT policy_fingerprint, base_commit FROM generations WHERE gen = ?",
+                    "SELECT policy_fingerprint, base_commit, capabilities_json "
+                    "FROM generations WHERE gen = ?",
                     (last_ready_gen,),
                 ).fetchone()
                 if g_row is not None:
                     prev_policy_fp = str(g_row[0]) if g_row[0] is not None else None
                     prev_base_commit = str(g_row[1]) if g_row[1] is not None else None
+                    if g_row[2]:
+                        with contextlib.suppress(json.JSONDecodeError):
+                            caps_old = json.loads(str(g_row[2]))
+                            hk = caps_old.get("history_key")
+                            prev_history_key = str(hk) if hk is not None else None
 
             # Step 3: Discovery & SHA-256 inventory (mtime+size hints unless verify_hashes/force)
             known_hints: dict[str, tuple[int, int, str, str, bool, str]] | None = None
@@ -199,6 +226,24 @@ def sync_workspace(
             )
             timings["discovery_and_hash"] = (time.perf_counter() - t0) * 1000.0
 
+            cur_history_key = opts.base_commit or "HEAD"
+            if opts.base_commit is None and inv.git_repo and pol.cochange_enabled:
+                try:
+                    cur_history_key = subprocess.check_output(
+                        ["git", "rev-parse", "HEAD"],
+                        cwd=jail.root,
+                        stderr=subprocess.DEVNULL,
+                        text=True,
+                    ).strip()
+                except (OSError, subprocess.CalledProcessError):
+                    cur_history_key = "HEAD"
+
+            history_changed = (
+                last_ready_gen > 0
+                and prev_history_key is not None
+                and prev_history_key != cur_history_key
+            )
+
             changes, has_changes = classify_changes(
                 inv,
                 conn,
@@ -207,6 +252,8 @@ def sync_workspace(
                 new_base_commit=opts.base_commit,
                 force=force_rebuild,
             )
+            if history_changed:
+                has_changes = True
 
             # Verify CAS blobs exist if --verify-hashes or recovery asked
             cas = SourceStore(cdir / "cas")
@@ -236,6 +283,18 @@ def sync_workspace(
                     changes=changes,
                     timings=timings,
                     recovery_actions=recovery_actions,
+                    work_counts={
+                        "files_scanned": inv.directories_scanned,
+                        "files_opened": inv.files_opened,
+                        "bytes_read": inv.bytes_read,
+                        "bytes_hashed": inv.bytes_hashed,
+                        "sources_parsed": 0,
+                        "fts_docs_changed": 0,
+                        "sql_nodes_touched": 0,
+                        "sql_refs_touched": 0,
+                        "sql_edges_touched": 0,
+                        "graph_bytes_written": 0,
+                    },
                 )
 
             _sync_fault(_fault_hook, "before_source_blobs")
@@ -250,16 +309,20 @@ def sync_workspace(
             }
             wrote_cas = False
             for path, entry in eligible_entries.items():
+                ck = changes.get(path)
                 if (
                     not force_rebuild
                     and not opts.verify_hashes
-                    and changes.get(path) == ChangeKind.UNCHANGED
+                    and ck in (
+                        ChangeKind.UNCHANGED,
+                        ChangeKind.CONFIG_CHANGED,
+                        ChangeKind.POLICY_CHANGED,
+                    )
                     and entry.sha256 is not None
                     and cas.exists(entry.sha256)
                 ):
                     continue
                 if path not in inv.contents:
-                    # Hint skipped read earlier; read safely now if blob wasn't cached
                     safe = jail.safe_open_read(
                         path, max_bytes=pol.max_file_bytes, retries=pol.read_retries
                     )
@@ -274,18 +337,16 @@ def sync_workspace(
 
             _sync_fault(_fault_hook, "before_parse")
 
-            # Step 6b: Parse changed files or reuse cached ExtractionResult
+            # Step 6b: Parse ONLY changed/uncached files (avoid decompressing untouched files)
             t0 = time.perf_counter()
-            extractions: dict[str, ExtractionResult] = {}
+            newly_parsed: dict[str, ExtractionResult] = {}
             new_cache_rows: list[tuple[str, str, str, str, bytes]] = []
-            parsed_count = 0
-            reused_count = 0
-
-            cached_rows: dict[tuple[str, str, str, str], bytes] = {}
-            for r in conn.execute(
-                "SELECT path, sha256, language, parser_version, payload FROM extraction_cache"
-            ).fetchall():
-                cached_rows[(str(r[0]), str(r[1]), str(r[2]), str(r[3]))] = bytes(r[4])
+            cached_keys: set[tuple[str, str, str, str]] = {
+                (str(r[0]), str(r[1]), str(r[2]), str(r[3]))
+                for r in conn.execute(
+                    "SELECT path, sha256, language, parser_version FROM extraction_cache"
+                ).fetchall()
+            }
 
             for path in sorted(eligible_entries):
                 entry = eligible_entries[path]
@@ -294,78 +355,342 @@ def sync_workspace(
                 pver = spec.parser_version if spec else "builtin"
                 assert entry.sha256 is not None
                 ckey = (path, entry.sha256, lang, pver)
-                if not force_rebuild and ckey in cached_rows:
-                    extractions[path] = deserialize_extraction(cached_rows[ckey])
-                    reused_count += 1
+                if not force_rebuild and ckey in cached_keys:
+                    continue
+                if path in inv.contents:
+                    raw_bytes, _obs = inv.contents[path]
                 else:
-                    if path in inv.contents:
-                        raw_bytes, _obs = inv.contents[path]
-                    else:
-                        raw_bytes = cas.recover_bytes(entry.sha256)
-                    ext = _parse_single_file(path, raw_bytes, lang, registry)
-                    extractions[path] = ext
-                    new_cache_rows.append(
-                        (path, entry.sha256, lang, pver, serialize_extraction(ext))
-                    )
-                    parsed_count += 1
+                    raw_bytes = cas.recover_bytes(entry.sha256)
+                ext = _parse_single_file(path, raw_bytes, lang, registry)
+                newly_parsed[path] = ext
+                new_cache_rows.append(
+                    (path, entry.sha256, lang, pver, serialize_extraction(ext))
+                )
+            parsed_count = len(newly_parsed)
+            reused_count = len(eligible_entries) - parsed_count
             timings["parse_and_extract"] = (time.perf_counter() - t0) * 1000.0
 
             _sync_fault(_fault_hook, "before_resolve")
 
-            # Step 9: Resolve symbols, imports, inheritance, calls, UI/HTTP, data, and co-change
+            # Step 7: Build explicit ChangePlan & expand bounded dependency closure
             max_gen_row = conn.execute("SELECT COALESCE(MAX(gen), 0) FROM generations").fetchone()
             next_gen = max(last_ready_gen, int(max_gen_row[0]) if max_gen_row else 0) + 1
-            file_hashes = {p: str(e.sha256) for p, e in eligible_entries.items()}
 
-            # Ensure package/tsconfig/json config bytes are available even on mtime-hint fast paths
-            resolve_contents: dict[str, tuple[bytes, object]] = dict(inv.contents)
+            change_plan, active_affected, new_surfaces = plan_and_expand_closure(
+                ws_id=ws_id,
+                last_ready_gen=last_ready_gen,
+                inv=inv,
+                changes=changes,
+                new_base_commit=opts.base_commit,
+                prev_policy_fp=prev_policy_fp,
+                prev_base_commit=prev_base_commit,
+                force_rebuild=force_rebuild,
+                rebuild_threshold_ratio=pol.rebuild_threshold_ratio,
+                conn=conn,
+                newly_parsed=newly_parsed,
+                eligible_entries=eligible_entries,
+            )
+
+            file_hashes = {p: str(e.sha256) for p, e in eligible_entries.items()}
             cfg_names = ("package.json", "tsconfig.json", "jsconfig.json", "pyproject.toml")
-            for path, entry in eligible_entries.items():
-                if path not in resolve_contents and entry.sha256 is not None:
-                    fname = path.rsplit("/", 1)[-1]
-                    if fname in cfg_names:
+            pkg_cfg_dirs = {
+                posixpath.dirname(p)
+                for p in eligible_entries
+                if posixpath.basename(p) in cfg_names
+            }
+            pkg_cfg_dirs.add("")
+
+            only_cochange = (
+                change_plan.full_rebuild_reason is None
+                and change_plan.expected_work_counts.get("cochange_only") == 1
+            )
+
+            cochange = CoChangeAnalysis([], inv.git_repo, False, None, 0, 0)
+            extractions: dict[str, ExtractionResult] = {}
+            all_nodes: dict[str, GraphNode] = {}
+            all_edges: list[GraphEdge] = []
+            all_refs: list[ReferenceSite] = []
+            new_deps: dict[str, set[str]] = {}
+            ctx_table: SymbolTable | None = None
+
+            if only_cochange:
+                timings["resolve"] = 0.0
+                t0_co = time.perf_counter()
+                if pol.cochange_enabled:
+                    cochange = mine_git_cochange(
+                        jail.root,
+                        set(eligible_entries),
+                        base_commit=opts.base_commit,
+                        max_files_per_commit=pol.cochange_max_files_per_commit,
+                        min_cooccurrence=pol.cochange_min_cooccurrence,
+                        top_partners=pol.cochange_top_partners,
+                        generation=next_gen,
+                    )
+                timings["cochange"] = (time.perf_counter() - t0_co) * 1000.0
+            elif change_plan.full_rebuild_reason is not None:
+                # Full resolution build (cold index, >30% rewrite, policy or root config change)
+                t0_load = time.perf_counter()
+                extractions = load_cached_extractions_for_paths(
+                    conn,
+                    set(eligible_entries),
+                    eligible_entries,
+                    registry,
+                    newly_parsed,
+                    cas,
+                    _parse_single_file,
+                )
+                timings["parse_and_extract"] += (time.perf_counter() - t0_load) * 1000.0
+
+                resolve_contents: dict[str, tuple[bytes, object]] = dict(inv.contents)
+                for path, entry in eligible_entries.items():
+                    if (
+                        path not in resolve_contents
+                        and entry.sha256 is not None
+                        and posixpath.basename(path) in cfg_names
+                    ):
                         resolve_contents[path] = (cas.recover_bytes(entry.sha256), None)
 
-            t0 = time.perf_counter()
-            table = build_symbol_table(extractions, resolve_contents, file_hashes, next_gen)
-            imp_res = resolve_all_imports(table, resolve_contents, file_hashes, next_gen)
-            inh_edges, supers_map = build_inheritance_edges(table, imp_res, file_hashes, next_gen)
-            call_res = resolve_all_calls(table, imp_res, supers_map, file_hashes, next_gen)
-            web_res = resolve_web_relationships(table, imp_res, file_hashes, next_gen)
-            data_res = resolve_data_access(table, file_hashes, next_gen)
-            timings["resolve"] = (time.perf_counter() - t0) * 1000.0
-
-            t0 = time.perf_counter()
-            cochange = CoChangeAnalysis([], inv.git_repo, False, None, 0, 0)
-            if pol.cochange_enabled:
-                cochange = mine_git_cochange(
-                    jail.root,
-                    set(eligible_entries),
-                    base_commit=opts.base_commit,
-                    max_files_per_commit=pol.cochange_max_files_per_commit,
-                    min_cooccurrence=pol.cochange_min_cooccurrence,
-                    top_partners=pol.cochange_top_partners,
-                    generation=next_gen,
+                t0_res = time.perf_counter()
+                table = build_symbol_table(extractions, resolve_contents, file_hashes, next_gen)
+                imp_res = resolve_all_imports(table, resolve_contents, file_hashes, next_gen)
+                inh_edges, supers_map = build_inheritance_edges(
+                    table, imp_res, file_hashes, next_gen
                 )
-            timings["cochange"] = (time.perf_counter() - t0) * 1000.0
+                call_res = resolve_all_calls(table, imp_res, supers_map, file_hashes, next_gen)
+                web_res = resolve_web_relationships(table, imp_res, file_hashes, next_gen)
+                data_res = resolve_data_access(table, file_hashes, next_gen)
+                ctx_table = table
+                timings["resolve"] = (time.perf_counter() - t0_res) * 1000.0
 
-            all_nodes: dict[str, GraphNode] = {}
-            all_nodes.update(table.nodes)
-            all_nodes.update(imp_res.unresolved_nodes)
-            all_nodes.update(call_res.unresolved_nodes)
-            all_nodes.update(web_res.route_nodes)
-            all_nodes.update(data_res.data_nodes)
+                t0_co = time.perf_counter()
+                if pol.cochange_enabled:
+                    cochange = mine_git_cochange(
+                        jail.root,
+                        set(eligible_entries),
+                        base_commit=opts.base_commit,
+                        max_files_per_commit=pol.cochange_max_files_per_commit,
+                        min_cooccurrence=pol.cochange_min_cooccurrence,
+                        top_partners=pol.cochange_top_partners,
+                        generation=next_gen,
+                    )
+                timings["cochange"] = (time.perf_counter() - t0_co) * 1000.0
 
-            all_edges: list[GraphEdge] = (
-                table.contains_edges
-                + imp_res.edges
-                + inh_edges
-                + call_res.edges
-                + web_res.edges
-                + data_res.edges
-                + cochange.edges
-            )
-            all_refs: list[ReferenceSite] = imp_res.refs + call_res.refs + web_res.refs
+                all_nodes.update(table.nodes)
+                all_nodes.update(imp_res.unresolved_nodes)
+                all_nodes.update(call_res.unresolved_nodes)
+                all_nodes.update(web_res.route_nodes)
+                all_nodes.update(data_res.data_nodes)
+                all_edges = (
+                    table.contains_edges
+                    + imp_res.edges
+                    + inh_edges
+                    + call_res.edges
+                    + web_res.edges
+                    + data_res.edges
+                    + cochange.edges
+                )
+                all_refs = imp_res.refs + call_res.refs + web_res.refs
+                for p, ext in extractions.items():
+                    if p not in new_surfaces:
+                        new_surfaces[p] = compute_file_surface(
+                            p, ext, pkg_dir=_nearest_dir_from_set(p, pkg_cfg_dirs)
+                        )
+                eff_routes_by_file: dict[str, set[str]] = {}
+                for rn in web_res.route_nodes.values():
+                    if rn.file_path:
+                        m_s = str(rn.metadata.get("method", ""))
+                        p_s = str(rn.metadata.get("path_template", ""))
+                        if m_s and p_s:
+                            eff_routes_by_file.setdefault(rn.file_path, set()).add(f"{m_s}:{p_s}")
+                for fp, rset in eff_routes_by_file.items():
+                    if fp in new_surfaces:
+                        sf_old = new_surfaces[fp]
+                        merged_r = tuple(sorted(set(sf_old.routes) | rset))
+                        if merged_r != sf_old.routes:
+                            new_surfaces[fp] = FileSurface(
+                                file_path=sf_old.file_path,
+                                exports_digest=sf_old.exports_digest,
+                                decl_lines_digest=sf_old.decl_lines_digest,
+                                free_names=sf_old.free_names,
+                                routes=merged_r,
+                                data_keys=sf_old.data_keys,
+                                cfg_dir=sf_old.cfg_dir,
+                                mount_targets=sf_old.mount_targets,
+                            )
+                new_deps = collect_file_lookup_deps(
+                    target_paths=None,
+                    table=table,
+                    imp_res=imp_res,
+                    call_res=call_res,
+                    web_res=web_res,
+                    data_res=data_res,
+                    edges=all_edges,
+                )
+            else:
+                # Surgical bounded delta resolution over `active_affected` + outbound `ctx_paths`
+                cfg_contents: dict[str, tuple[bytes, object]] = {}
+                for path, entry in eligible_entries.items():
+                    if posixpath.basename(path) in cfg_names:
+                        if path in inv.contents:
+                            cfg_contents[path] = inv.contents[path]
+                        elif entry.sha256 is not None:
+                            cfg_contents[path] = (cas.recover_bytes(entry.sha256), None)
+
+                ctx_paths = gather_context_paths_for_delta(
+                    conn,
+                    active_affected,
+                    eligible_entries,
+                    newly_parsed=newly_parsed,
+                    cfg_contents=cfg_contents,
+                )
+                t0_load = time.perf_counter()
+                extractions = load_cached_extractions_for_paths(
+                    conn,
+                    ctx_paths,
+                    eligible_entries,
+                    registry,
+                    newly_parsed,
+                    cas,
+                    _parse_single_file,
+                )
+                timings["parse_and_extract"] += (time.perf_counter() - t0_load) * 1000.0
+
+                ctx_hashes = {p: file_hashes[p] for p in ctx_paths if p in file_hashes}
+                ctx_contents: dict[str, tuple[bytes, object]] = dict(cfg_contents)
+
+                all_known = set(eligible_entries)
+                removed_set = set(change_plan.removed_paths)
+                excluded_sql = active_affected | removed_set
+
+                t0_res = time.perf_counter()
+                table = build_symbol_table(extractions, ctx_contents, ctx_hashes, next_gen)
+                imp_res = resolve_all_imports(
+                    table,
+                    ctx_contents,
+                    ctx_hashes,
+                    next_gen,
+                    known_files=all_known,
+                    target_files=None,
+                )
+                inh_edges, supers_map = build_inheritance_edges(
+                    table, imp_res, ctx_hashes, next_gen, target_files=active_affected
+                )
+                short_lookup = make_staged_short_name_lookup(conn, table, excluded_sql)
+                route_lookup = make_staged_external_routes_lookup(conn, excluded_sql)
+                call_res = resolve_all_calls(
+                    table,
+                    imp_res,
+                    supers_map,
+                    ctx_hashes,
+                    next_gen,
+                    target_files=active_affected,
+                    global_short_lookup=short_lookup,
+                )
+                web_res = resolve_web_relationships(
+                    table,
+                    imp_res,
+                    ctx_hashes,
+                    next_gen,
+                    target_files=active_affected,
+                    external_routes_lookup=route_lookup,
+                )
+                data_res = resolve_data_access(
+                    table, ctx_hashes, next_gen, target_files=active_affected
+                )
+                ctx_table = table
+                timings["resolve"] = (time.perf_counter() - t0_res) * 1000.0
+
+                if history_changed and pol.cochange_enabled:
+                    t0_co = time.perf_counter()
+                    cochange = mine_git_cochange(
+                        jail.root,
+                        all_known,
+                        base_commit=opts.base_commit,
+                        max_files_per_commit=pol.cochange_max_files_per_commit,
+                        min_cooccurrence=pol.cochange_min_cooccurrence,
+                        top_partners=pol.cochange_top_partners,
+                        generation=next_gen,
+                    )
+                    timings["cochange"] = (time.perf_counter() - t0_co) * 1000.0
+                else:
+                    timings["cochange"] = 0.0
+
+                all_nodes.update(table.nodes)
+                all_nodes.update(
+                    {
+                        k: v
+                        for k, v in imp_res.unresolved_nodes.items()
+                        if v.file_path in active_affected
+                    }
+                )
+                all_nodes.update(call_res.unresolved_nodes)
+                all_nodes.update(web_res.route_nodes)
+                all_nodes.update(data_res.data_nodes)
+                imp_edges_filtered = [e for e in imp_res.edges if e.source_file in active_affected]
+                imp_refs_filtered = [r for r in imp_res.refs if r.source_file in active_affected]
+                contains_filtered = [
+                    e for e in table.contains_edges if e.source_file in active_affected
+                ]
+                all_edges = (
+                    contains_filtered
+                    + imp_edges_filtered
+                    + inh_edges
+                    + call_res.edges
+                    + web_res.edges
+                    + data_res.edges
+                    + cochange.edges
+                )
+                all_refs = imp_refs_filtered + call_res.refs + web_res.refs
+                for p in active_affected:
+                    if p in extractions and p not in new_surfaces:
+                        new_surfaces[p] = compute_file_surface(
+                            p, extractions[p], pkg_dir=_nearest_dir_from_set(p, pkg_cfg_dirs)
+                        )
+                eff_routes_by_file_d: dict[str, set[str]] = {}
+                for rn in web_res.route_nodes.values():
+                    if rn.file_path:
+                        m_s = str(rn.metadata.get("method", ""))
+                        p_s = str(rn.metadata.get("path_template", ""))
+                        if m_s and p_s:
+                            eff_routes_by_file_d.setdefault(rn.file_path, set()).add(
+                                f"{m_s}:{p_s}"
+                            )
+                for fp, rset in eff_routes_by_file_d.items():
+                    if fp in new_surfaces:
+                        sf_old = new_surfaces[fp]
+                        merged_r = tuple(sorted(set(sf_old.routes) | rset))
+                        if merged_r != sf_old.routes:
+                            new_surfaces[fp] = FileSurface(
+                                file_path=sf_old.file_path,
+                                exports_digest=sf_old.exports_digest,
+                                decl_lines_digest=sf_old.decl_lines_digest,
+                                free_names=sf_old.free_names,
+                                routes=merged_r,
+                                data_keys=sf_old.data_keys,
+                                cfg_dir=sf_old.cfg_dir,
+                                mount_targets=sf_old.mount_targets,
+                            )
+                new_deps = collect_file_lookup_deps(
+                    target_paths=active_affected,
+                    table=table,
+                    imp_res=imp_res,
+                    call_res=call_res,
+                    web_res=web_res,
+                    data_res=data_res,
+                    edges=all_edges,
+                )
+
+            # Detect mid-run mutations on newly parsed paths so stale bytes aren't marked verified
+            mid_run_dirty = 0
+            for path in newly_parsed:
+                entry = eligible_entries[path]
+                try:
+                    st_now = os.lstat(jail.root / path)
+                    if st_now.st_size != entry.size or st_now.st_mtime_ns != entry.mtime_ns:
+                        mid_run_dirty += 1
+                except OSError:
+                    mid_run_dirty += 1
+            freshness_str = "stale" if mid_run_dirty > 0 else "verified"
 
             # Adjust inventory statuses when Level A parse failed/partial
             final_inventory: list[InventoryEntry] = []
@@ -407,24 +732,72 @@ def sync_workspace(
             t0_db = time.perf_counter()
             graph_dir = cdir / f"graph_gen_{next_gen}"
             manifest_sha = ""
+            now_iso = _now_iso()
+            caps_json = json.dumps(
+                {
+                    "lexical": True,
+                    "structural": True,
+                    "scip": False,
+                    "history_key": cur_history_key,
+                },
+                sort_keys=True,
+            )
+            wc: dict[str, int] = {
+                "files_scanned": inv.directories_scanned,
+                "files_opened": inv.files_opened,
+                "bytes_read": inv.bytes_read,
+                "bytes_hashed": inv.bytes_hashed,
+                "sources_parsed": parsed_count,
+                "refs_revisited": len(all_refs),
+                "sql_inventory_touched": 0,
+                "sql_files_touched": 0,
+                "sql_fts_touched": 0,
+                "sql_nodes_inserted": 0,
+                "sql_nodes_updated": 0,
+                "sql_nodes_deleted": 0,
+                "sql_refs_inserted": 0,
+                "sql_refs_updated": 0,
+                "sql_refs_deleted": 0,
+                "sql_edges_inserted": 0,
+                "sql_edges_updated": 0,
+                "sql_edges_deleted": 0,
+            }
             with write_transaction(conn):
                 conn.execute(
                     "INSERT INTO workspaces(workspace_id, canonical_root, "
-                    "schema_version, ready_gen, updated_at) VALUES (?, ?, ?, ?, ?) "
+                    "schema_version, ready_gen, updated_at, lexical_ready, structural_ready, "
+                    "provider_state, freshness, source_scope, dirty_count, last_reconcile) "
+                    "VALUES (?, ?, ?, ?, ?, 1, 1, 'disabled', ?, 'saved_files', ?, ?) "
                     "ON CONFLICT(workspace_id) DO UPDATE SET "
                     "schema_version = excluded.schema_version, "
-                    "updated_at = excluded.updated_at",
-                    (ws_id, str(jail.root), SCHEMA_VERSION, last_ready_gen, _now_iso()),
+                    "updated_at = excluded.updated_at, "
+                    "lexical_ready = 1, "
+                    "structural_ready = 1, "
+                    "freshness = excluded.freshness, "
+                    "dirty_count = excluded.dirty_count, "
+                    "last_reconcile = excluded.last_reconcile",
+                    (
+                        ws_id,
+                        str(jail.root),
+                        SCHEMA_VERSION,
+                        last_ready_gen,
+                        now_iso,
+                        freshness_str,
+                        mid_run_dirty,
+                        now_iso,
+                    ),
                 )
                 conn.execute(
                     "INSERT INTO generations(gen, workspace_id, parent_gen, state, "
-                    "graph_dir, manifest_sha256, policy_fingerprint, base_commit, created_at) "
-                    "VALUES (?, ?, ?, 'STAGING', ?, '', ?, ?, ?) "
+                    "graph_dir, manifest_sha256, policy_fingerprint, base_commit, created_at, "
+                    "capabilities_json) "
+                    "VALUES (?, ?, ?, 'STAGING', ?, '', ?, ?, ?, ?) "
                     "ON CONFLICT(gen) DO UPDATE SET "
                     "parent_gen = excluded.parent_gen, state = 'STAGING', "
                     "graph_dir = excluded.graph_dir, manifest_sha256 = '', "
                     "policy_fingerprint = excluded.policy_fingerprint, "
-                    "base_commit = excluded.base_commit, created_at = excluded.created_at",
+                    "base_commit = excluded.base_commit, created_at = excluded.created_at, "
+                    "capabilities_json = excluded.capabilities_json",
                     (
                         next_gen,
                         ws_id,
@@ -432,7 +805,8 @@ def sync_workspace(
                         str(graph_dir),
                         inv.policy_fingerprint,
                         opts.base_commit,
-                        _now_iso(),
+                        now_iso,
+                        caps_json,
                     ),
                 )
 
@@ -444,131 +818,195 @@ def sync_workspace(
                         new_cache_rows,
                     )
 
-                # Replace inventory snapshot
-                conn.execute("DELETE FROM inventory")
-                conn.executemany(
-                    "INSERT INTO inventory(path, entry_kind, status, reason, language, "
-                    "support_level, size, mtime_ns, sha256, parse_status, git_tracked, is_binary, "
-                    "encoding, encoding_reliable, line_ending, generation, policy_version) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    [
-                        (
-                            e.path,
-                            str(e.entry_kind),
-                            str(e.status),
-                            e.reason,
-                            e.language,
-                            e.support_level,
-                            e.size,
-                            e.mtime_ns,
-                            e.sha256,
-                            str(e.parse_status),
-                            int(e.git_tracked),
-                            int(e.is_binary),
-                            e.encoding,
-                            int(e.encoding_reliable),
-                            e.line_ending,
-                            next_gen,
-                            pol.policy_version,
-                        )
-                        for e in final_inventory
-                    ],
-                )
-
-                # Sync files + CAS metadata + FTS5 incrementally
-                existing_file_rows: dict[str, tuple[int, str]] = {
-                    str(r[1]): (int(r[0]), str(r[2]))
-                    for r in conn.execute("SELECT file_id, path, sha256 FROM files").fetchall()
-                }
-                for old_path, (fid, _old_sha) in existing_file_rows.items():
-                    if old_path not in eligible_entries:
-                        delete_fts_document(conn, fid)
-                        conn.execute("DELETE FROM files WHERE file_id = ?", (fid,))
-
-                file_id_map: dict[str, int] = {}
-                for path in sorted(eligible_entries):
-                    entry = eligible_entries[path]
-                    ext = extractions[path]
-                    assert entry.sha256 is not None
-                    pstat_str = str(ext.parse_status)
-                    comp_path = cas.blob_path(entry.sha256)
-                    comp_size = comp_path.stat().st_size if comp_path.is_file() else entry.size
-                    conn.execute(
-                        "INSERT OR IGNORE INTO source_blobs(sha256, size, compressed_size, "
-                        "encoding, encoding_reliable, line_ending, bom, ref_count, created_gen) "
-                        "VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)",
-                        (
-                            entry.sha256,
-                            entry.size,
-                            comp_size,
-                            entry.encoding or "utf-8",
-                            int(entry.encoding_reliable),
-                            entry.line_ending or "none",
-                            None,
-                            next_gen,
-                        ),
+                if only_cochange:
+                    del_cur = conn.execute(
+                        "DELETE FROM edges WHERE family = ?",
+                        (int(RelationFamily.CO_CHANGE),),
                     )
+                    wc["sql_edges_deleted"] = int(del_cur.rowcount or 0)
+                    node_key_to_id = {
+                        str(r[1]): int(r[0])
+                        for r in conn.execute(
+                            "SELECT node_id, symbol_key FROM nodes WHERE kind = ?",
+                            (int(NodeKind.FILE),),
+                        ).fetchall()
+                    }
+                    co_rows = [
+                        (
+                            ed.edge_key,
+                            node_key_to_id[ed.src_key],
+                            node_key_to_id[ed.dst_key],
+                            int(ed.family),
+                            ed.subtype,
+                            ed.confidence,
+                            ed.provenance,
+                            str(ed.resolution_tier),
+                            int(ed.trusted),
+                            ed.source_file,
+                            ed.byte_start,
+                            ed.byte_end,
+                            ed.line_start,
+                            ed.line_end,
+                            ed.source_sha256,
+                            next_gen,
+                            json.dumps(ed.metadata, sort_keys=True),
+                        )
+                        for ed in cochange.edges
+                        if ed.src_key in node_key_to_id and ed.dst_key in node_key_to_id
+                    ]
+                    if co_rows:
+                        conn.executemany(
+                            "INSERT OR REPLACE INTO edges(edge_key, src_id, dst_id, family, "
+                            "subtype, confidence, provenance, resolution_tier, trusted, "
+                            "source_file, byte_start, byte_end, line_start, line_end, "
+                            "source_sha256, generation, metadata_json) "
+                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            co_rows,
+                        )
+                        wc["sql_edges_inserted"] = len(co_rows)
                     conn.execute(
                         "INSERT OR REPLACE INTO generation_sources(gen, path, sha256) "
-                        "VALUES (?, ?, ?)",
-                        (next_gen, path, entry.sha256),
+                        "SELECT ?, path, sha256 FROM files",
+                        (next_gen,),
                     )
+                elif change_plan.full_rebuild_reason is not None:
+                    # Full cold / threshold rebuild
+                    conn.execute("DELETE FROM inventory")
+                    conn.executemany(
+                        "INSERT INTO inventory(path, entry_kind, status, reason, language, "
+                        "support_level, size, mtime_ns, sha256, parse_status, git_tracked, "
+                        "is_binary, encoding, encoding_reliable, line_ending, generation, "
+                        "policy_version) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        [
+                            (
+                                e.path,
+                                str(e.entry_kind),
+                                str(e.status),
+                                e.reason,
+                                e.language,
+                                e.support_level,
+                                e.size,
+                                e.mtime_ns,
+                                e.sha256,
+                                str(e.parse_status),
+                                int(e.git_tracked),
+                                int(e.is_binary),
+                                e.encoding,
+                                int(e.encoding_reliable),
+                                e.line_ending,
+                                next_gen,
+                                pol.policy_version,
+                            )
+                            for e in final_inventory
+                        ],
+                    )
+                    wc["sql_inventory_touched"] = len(final_inventory)
 
-                    if path in existing_file_rows:
-                        fid, old_sha = existing_file_rows[path]
-                        conn.execute(
+                    existing_file_rows: dict[str, tuple[int, str]] = {
+                        str(r[1]): (int(r[0]), str(r[2]))
+                        for r in conn.execute("SELECT file_id, path, sha256 FROM files").fetchall()
+                    }
+                    for old_path, (fid, _old_sha) in existing_file_rows.items():
+                        if old_path not in eligible_entries:
+                            delete_fts_document(conn, fid)
+                            conn.execute("DELETE FROM files WHERE file_id = ?", (fid,))
+                            wc["sql_files_touched"] += 1
+                            wc["sql_fts_touched"] += 1
+
+                    blob_rows: list[tuple[Any, ...]] = []
+                    new_file_rows: list[tuple[Any, ...]] = []
+                    upd_file_rows: list[tuple[Any, ...]] = []
+                    file_id_map: dict[str, int] = {}
+                    fts_updates: list[tuple[int, str, ExtractionResult, InventoryEntry]] = []
+                    for path in sorted(eligible_entries):
+                        entry = eligible_entries[path]
+                        ext = extractions[path]
+                        assert entry.sha256 is not None
+                        pstat_str = str(ext.parse_status)
+                        blob_rows.append(
+                            (
+                                entry.sha256,
+                                entry.size,
+                                entry.size,
+                                entry.encoding or "utf-8",
+                                int(entry.encoding_reliable),
+                                entry.line_ending or "none",
+                                None,
+                                next_gen,
+                            )
+                        )
+                        if path in existing_file_rows:
+                            fid, old_sha = existing_file_rows[path]
+                            file_id_map[path] = fid
+                            upd_file_rows.append(
+                                (
+                                    entry.language or "text",
+                                    entry.sha256,
+                                    entry.size,
+                                    entry.mtime_ns,
+                                    pstat_str,
+                                    next_gen,
+                                    entry.encoding or "utf-8",
+                                    int(entry.encoding_reliable),
+                                    entry.line_ending or "none",
+                                    fid,
+                                )
+                            )
+                            if old_sha != entry.sha256 or force_rebuild:
+                                fts_updates.append((fid, path, ext, entry))
+                        else:
+                            new_file_rows.append(
+                                (
+                                    path,
+                                    entry.language or "text",
+                                    entry.sha256,
+                                    entry.size,
+                                    entry.mtime_ns,
+                                    pstat_str,
+                                    next_gen,
+                                    entry.encoding or "utf-8",
+                                    int(entry.encoding_reliable),
+                                    entry.line_ending or "none",
+                                )
+                            )
+
+                    if blob_rows:
+                        conn.executemany(
+                            "INSERT OR IGNORE INTO source_blobs(sha256, size, compressed_size, "
+                            "encoding, encoding_reliable, line_ending, bom, ref_count, "
+                            "created_gen) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)",
+                            blob_rows,
+                        )
+                    if upd_file_rows:
+                        conn.executemany(
                             "UPDATE files SET language=?, sha256=?, size=?, mtime_ns=?, "
                             "parse_status=?, generation=?, encoding=?, encoding_reliable=?, "
                             "line_ending=? WHERE file_id=?",
-                            (
-                                entry.language or "text",
-                                entry.sha256,
-                                entry.size,
-                                entry.mtime_ns,
-                                pstat_str,
-                                next_gen,
-                                entry.encoding or "utf-8",
-                                int(entry.encoding_reliable),
-                                entry.line_ending or "none",
-                                fid,
-                            ),
+                            upd_file_rows,
                         )
-                        file_id_map[path] = fid
-                        if old_sha != entry.sha256 or force_rebuild:
-                            if path in inv.contents:
-                                raw_bytes, obs = inv.contents[path]
-                                body_txt = (
-                                    obs.text
-                                    if obs.text is not None
-                                    else raw_bytes.decode("utf-8", "replace")
-                                )
-                            else:
-                                body_txt = cas.recover_bytes(entry.sha256).decode(
-                                    "utf-8", "replace"
-                                )
-                            upsert_fts_document(
-                                conn, fid, path, ext.identifiers_text, ext.literals_text, body_txt
-                            )
-                    else:
-                        conn.execute(
+                        wc["sql_files_touched"] += len(upd_file_rows)
+                    if new_file_rows:
+                        conn.executemany(
                             "INSERT INTO files(path, language, sha256, size, mtime_ns, "
                             "parse_status, generation, encoding, encoding_reliable, line_ending) "
                             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                            (
-                                path,
-                                entry.language or "text",
-                                entry.sha256,
-                                entry.size,
-                                entry.mtime_ns,
-                                pstat_str,
-                                next_gen,
-                                entry.encoding or "utf-8",
-                                int(entry.encoding_reliable),
-                                entry.line_ending or "none",
-                            ),
+                            new_file_rows,
                         )
-                        fid = int(conn.execute("SELECT last_insert_rowid()").fetchone()[0])
-                        file_id_map[path] = fid
+                        wc["sql_files_touched"] += len(new_file_rows)
+                        inserted_map = {
+                            str(r[1]): int(r[0])
+                            for r in conn.execute("SELECT file_id, path FROM files").fetchall()
+                        }
+                        for path in sorted(eligible_entries):
+                            if path not in file_id_map:
+                                fid_new = inserted_map[path]
+                                file_id_map[path] = fid_new
+                                fts_updates.append(
+                                    (fid_new, path, extractions[path], eligible_entries[path])
+                                )
+
+                    for fid, path, ext, entry in fts_updates:
                         if path in inv.contents:
                             raw_bytes, obs = inv.contents[path]
                             body_txt = (
@@ -577,56 +1015,57 @@ def sync_workspace(
                                 else raw_bytes.decode("utf-8", "replace")
                             )
                         else:
+                            assert entry.sha256 is not None
                             body_txt = cas.recover_bytes(entry.sha256).decode("utf-8", "replace")
                         upsert_fts_document(
                             conn, fid, path, ext.identifiers_text, ext.literals_text, body_txt
                         )
+                        wc["sql_fts_touched"] += 1
 
-                # Refresh canonical graph nodes, refs, and edges cleanly
-                conn.execute("DELETE FROM edges")
-                conn.execute("DELETE FROM refs")
-                conn.execute("DELETE FROM nodes")
+                    conn.execute(
+                        "INSERT OR REPLACE INTO generation_sources(gen, path, sha256) "
+                        "SELECT ?, path, sha256 FROM files",
+                        (next_gen,),
+                    )
 
-                sorted_nodes = sorted(
-                    all_nodes.values(), key=lambda nd: (int(nd.kind), nd.symbol_key)
-                )
-                conn.executemany(
-                    "INSERT INTO nodes(symbol_key, file_id, file_path, kind, subtype, "
-                    "qualname, short_name, signature, byte_start, byte_end, line_start, "
-                    "line_end, metadata_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    [
-                        (
-                            nd.symbol_key,
-                            file_id_map.get(nd.file_path) if nd.file_path else None,
-                            nd.file_path,
-                            int(nd.kind),
-                            nd.subtype,
-                            nd.qualname,
-                            nd.short_name,
-                            nd.signature,
-                            nd.byte_start,
-                            nd.byte_end,
-                            nd.line_start,
-                            nd.line_end,
-                            json.dumps(nd.metadata, sort_keys=True),
-                        )
-                        for nd in sorted_nodes
-                    ],
-                )
-                node_key_to_id: dict[str, int] = {
-                    str(r[1]): int(r[0])
-                    for r in conn.execute("SELECT node_id, symbol_key FROM nodes").fetchall()
-                }
+                    conn.execute("DELETE FROM edges")
+                    conn.execute("DELETE FROM refs")
+                    conn.execute("DELETE FROM nodes")
 
-                # Deduplicate refs by ref_key and insert
-                dedup_refs: dict[str, ReferenceSite] = {r.ref_key: r for r in all_refs}
-                conn.executemany(
-                    "INSERT INTO refs(ref_key, owner_node_id, owner_key, source_file_id, "
-                    "source_file, raw_name, kind, byte_start, byte_end, line_start, line_end, "
-                    "receiver_expr, arity, resolution_status, target_node_id, target_key, "
-                    "confidence, provenance, evidence_json) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    [
+                    sorted_nodes = sorted(
+                        all_nodes.values(), key=lambda nd: (int(nd.kind), nd.symbol_key)
+                    )
+                    conn.executemany(
+                        "INSERT INTO nodes(symbol_key, file_id, file_path, kind, subtype, "
+                        "qualname, short_name, signature, byte_start, byte_end, line_start, "
+                        "line_end, metadata_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        [
+                            (
+                                nd.symbol_key,
+                                file_id_map.get(nd.file_path) if nd.file_path else None,
+                                nd.file_path,
+                                int(nd.kind),
+                                nd.subtype,
+                                nd.qualname,
+                                nd.short_name,
+                                nd.signature,
+                                nd.byte_start,
+                                nd.byte_end,
+                                nd.line_start,
+                                nd.line_end,
+                                json.dumps(nd.metadata, sort_keys=True),
+                            )
+                            for nd in sorted_nodes
+                        ],
+                    )
+                    wc["sql_nodes_inserted"] = len(sorted_nodes)
+                    node_key_to_id = {
+                        str(r[1]): int(r[0])
+                        for r in conn.execute("SELECT node_id, symbol_key FROM nodes").fetchall()
+                    }
+
+                    dedup_refs: dict[str, ReferenceSite] = {r.ref_key: r for r in all_refs}
+                    ref_rows = [
                         (
                             rf.ref_key,
                             node_key_to_id.get(rf.owner_key),
@@ -650,24 +1089,27 @@ def sync_workspace(
                         )
                         for rf in dedup_refs.values()
                         if rf.source_file in file_id_map
-                    ],
-                )
+                    ]
+                    if ref_rows:
+                        conn.executemany(
+                            "INSERT INTO refs(ref_key, owner_node_id, owner_key, source_file_id, "
+                            "source_file, raw_name, kind, byte_start, byte_end, line_start, "
+                            "line_end, receiver_expr, arity, resolution_status, target_node_id, "
+                            "target_key, confidence, provenance, evidence_json) "
+                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            ref_rows,
+                        )
+                    wc["sql_refs_inserted"] = len(ref_rows)
 
-                # Deduplicate canonical edges and insert
-                dedup_edges: dict[str, GraphEdge] = {}
-                for ed in all_edges:
-                    if ed.src_key not in node_key_to_id or ed.dst_key not in node_key_to_id:
-                        continue
-                    prev = dedup_edges.get(ed.edge_key)
-                    if prev is None or ed.confidence > prev.confidence:
-                        dedup_edges[ed.edge_key] = ed
+                    dedup_edges: dict[str, GraphEdge] = {}
+                    for ed in all_edges:
+                        if ed.src_key not in node_key_to_id or ed.dst_key not in node_key_to_id:
+                            continue
+                        prev = dedup_edges.get(ed.edge_key)
+                        if prev is None or ed.confidence > prev.confidence:
+                            dedup_edges[ed.edge_key] = ed
 
-                conn.executemany(
-                    "INSERT INTO edges(edge_key, src_id, dst_id, family, subtype, confidence, "
-                    "provenance, resolution_tier, trusted, source_file, byte_start, byte_end, "
-                    "line_start, line_end, source_sha256, generation, metadata_json) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    [
+                    edge_rows = [
                         (
                             ed.edge_key,
                             node_key_to_id[ed.src_key],
@@ -688,21 +1130,129 @@ def sync_workspace(
                             json.dumps(ed.metadata, sort_keys=True),
                         )
                         for ed in dedup_edges.values()
-                    ],
-                )
+                    ]
+                    if edge_rows:
+                        conn.executemany(
+                            "INSERT INTO edges(edge_key, src_id, dst_id, family, subtype, "
+                            "confidence, provenance, resolution_tier, trusted, source_file, "
+                            "byte_start, byte_end, line_start, line_end, source_sha256, "
+                            "generation, metadata_json) "
+                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            edge_rows,
+                        )
+                    wc["sql_edges_inserted"] = len(edge_rows)
+
+                    # Store file_surfaces and lookup_deps cleanly for subsequent delta runs
+                    conn.execute("DELETE FROM file_surfaces")
+                    conn.executemany(
+                        "INSERT INTO file_surfaces(file_path, exports_digest, decl_lines_digest, "
+                        "free_names_json, routes_json, data_keys_json, cfg_dir) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        [
+                            (
+                                sf.file_path,
+                                sf.exports_digest,
+                                sf.decl_lines_digest,
+                                json.dumps(list(sf.free_names)),
+                                json.dumps(list(sf.routes)),
+                                json.dumps(list(sf.data_keys)),
+                                sf.cfg_dir,
+                            )
+                            for sf in new_surfaces.values()
+                        ],
+                    )
+                    conn.execute("DELETE FROM lookup_deps")
+                    dep_rows = [
+                        (fp, dk)
+                        for fp, dset in new_deps.items()
+                        for dk in dset
+                    ]
+                    if dep_rows:
+                        conn.executemany(
+                            "INSERT OR IGNORE INTO lookup_deps(file_path, dep_key) VALUES (?, ?)",
+                            dep_rows,
+                        )
+                else:
+                    # Surgical delta reconciliation
+                    assert ctx_table is not None
+                    delta_wc = _reconcile_table_rows(
+                        conn,
+                        active_affected=active_affected,
+                        removed_paths=set(change_plan.removed_paths),
+                        inv=inv,
+                        final_inventory=final_inventory,
+                        eligible_entries=eligible_entries,
+                        extractions=extractions,
+                        table=ctx_table,
+                        all_refs=all_refs,
+                        all_edges=all_edges,
+                        all_nodes=all_nodes,
+                        new_surfaces=new_surfaces,
+                        new_deps=new_deps,
+                        cas=cas,
+                        next_gen=next_gen,
+                    )
+                    wc.update(delta_wc)
+                    if history_changed and pol.cochange_enabled:
+                        conn.execute(
+                            "DELETE FROM edges WHERE family = ?",
+                            (int(RelationFamily.CO_CHANGE),),
+                        )
+                        node_key_to_id_co = {
+                            str(r[1]): int(r[0])
+                            for r in conn.execute(
+                                "SELECT node_id, symbol_key FROM nodes WHERE kind = ?",
+                                (int(NodeKind.FILE),),
+                            ).fetchall()
+                        }
+                        co_rows = [
+                            (
+                                ed.edge_key,
+                                node_key_to_id_co[ed.src_key],
+                                node_key_to_id_co[ed.dst_key],
+                                int(ed.family),
+                                ed.subtype,
+                                ed.confidence,
+                                ed.provenance,
+                                str(ed.resolution_tier),
+                                int(ed.trusted),
+                                ed.source_file,
+                                ed.byte_start,
+                                ed.byte_end,
+                                ed.line_start,
+                                ed.line_end,
+                                ed.source_sha256,
+                                next_gen,
+                                json.dumps(ed.metadata, sort_keys=True),
+                            )
+                            for ed in cochange.edges
+                            if ed.src_key in node_key_to_id_co and ed.dst_key in node_key_to_id_co
+                        ]
+                        if co_rows:
+                            conn.executemany(
+                                "INSERT OR REPLACE INTO edges(edge_key, src_id, dst_id, family, "
+                                "subtype, confidence, provenance, resolution_tier, trusted, "
+                                "source_file, byte_start, byte_end, line_start, line_end, "
+                                "source_sha256, generation, metadata_json) "
+                                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                co_rows,
+                            )
 
                 timings["sqlite_stage"] = (time.perf_counter() - t0_db) * 1000.0
                 _sync_fault(_fault_hook, "before_graph_compile")
 
-                # Steps 10–14: Compile & validate OGCSR v1 binary generation before SQL commit
+                # Steps 10–14: Compile & validate OGCSR v1 (reusing unchanged payload)
                 t0_g = time.perf_counter()
                 manifest = compile_ogcsr_generation(
                     conn,
                     graph_dir,
                     generation=next_gen,
                     build_config_id=inv.policy_fingerprint,
+                    payload_root=cdir / "graph_payloads",
                 )
                 manifest_sha = str(manifest["manifest_sha256"])
+                wc["graph_bytes_written"] = int(manifest.get("arrays_bytes_written", 0))
+                wc["payload_reused"] = 1 if manifest.get("payload_reused") else 0
                 timings["graph_compile"] = (time.perf_counter() - t0_g) * 1000.0
 
                 _sync_fault(_fault_hook, "after_graph_publish_before_sql_commit")
@@ -740,6 +1290,16 @@ def sync_workspace(
                             retained_hashes.add(str(r[0]))
             cas.gc_unreferenced(retained_hashes)
 
+            wc["sql_nodes_touched"] = (
+                wc["sql_nodes_inserted"] + wc["sql_nodes_updated"] + wc["sql_nodes_deleted"]
+            )
+            wc["sql_refs_touched"] = (
+                wc["sql_refs_inserted"] + wc["sql_refs_updated"] + wc["sql_refs_deleted"]
+            )
+            wc["sql_edges_touched"] = (
+                wc["sql_edges_inserted"] + wc["sql_edges_updated"] + wc["sql_edges_deleted"]
+            )
+
             timings["total"] = (time.perf_counter() - t_start) * 1000.0
             with contextlib.suppress(sqlite3.Error):
                 conn.execute("PRAGMA wal_checkpoint(PASSIVE)")
@@ -756,6 +1316,10 @@ def sync_workspace(
                 recovery_actions=recovery_actions,
                 cochange_boundary=cochange.history_boundary,
                 shallow_clone=cochange.shallow_clone,
+                work_counts=wc,
+                change_plan=change_plan,
+                freshness=freshness_str,
+                dirty_count=mid_run_dirty,
             )
         finally:
             conn.close()
@@ -775,7 +1339,12 @@ def _build_report_from_db(
     recovery_actions: list[str],
     cochange_boundary: str | None = None,
     shallow_clone: bool = False,
+    work_counts: dict[str, int] | None = None,
+    change_plan: ChangePlan | None = None,
+    freshness: str = "verified",
+    dirty_count: int = 0,
 ) -> SyncReport:
+    from dataclasses import asdict as _asdict
     inv_counts = Counter(
         str(r[0]) for r in conn.execute("SELECT status FROM inventory").fetchall()
     )
@@ -833,4 +1402,8 @@ def _build_report_from_db(
         orphan_recovery_actions=recovery_actions,
         cochange_boundary=cochange_boundary,
         shallow_clone=shallow_clone,
+        work_counts=work_counts or {},
+        change_plan=_asdict(change_plan) if change_plan is not None else None,
+        freshness=freshness,
+        dirty_count=dirty_count,
     )

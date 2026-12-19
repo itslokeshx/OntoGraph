@@ -7,7 +7,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 OGCSR_FORMAT_VERSION = 1
 POLICY_VERSION = "1.0.0"
 
@@ -185,6 +185,12 @@ class IndexPolicy:
     rebuild_threshold_ratio: float = 0.30
     read_retries: int = 3
     parse_workers: int = 1
+    max_cache_bytes: int | None = None
+    max_retained_generations: int = 2
+    min_free_disk_bytes: int = 32 * 1024 * 1024
+    pack_cas_blobs: bool = False
+    scip_index_path: str | None = None
+    enable_scip_provider: bool = False
     extra: dict[str, str] = field(default_factory=dict)
 
     def policy_fingerprint(self) -> str:

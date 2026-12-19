@@ -26,12 +26,16 @@ def resolve_data_access(
     table: SymbolTable,
     file_hashes: dict[str, str],
     generation: int,
+    *,
+    target_files: set[str] | None = None,
 ) -> DataResolutionResult:
     """Materialize DATA_ENTITY nodes and emit ACCESSES_DATA edges (without storing secrets)."""
     result = DataResolutionResult()
     seen_edges: set[str] = set()
 
     for rel_path in sorted(table.extractions):
+        if target_files is not None and rel_path not in target_files:
+            continue
         ext = table.extractions[rel_path]
         fhash = file_hashes.get(rel_path, "")
         fkey = file_node_key(rel_path)

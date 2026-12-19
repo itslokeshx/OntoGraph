@@ -51,6 +51,8 @@ def build_inheritance_edges(
     imp_res: ImportResolutionResult,
     file_hashes: dict[str, str],
     generation: int,
+    *,
+    target_files: set[str] | None = None,
 ) -> tuple[list[GraphEdge], dict[str, list[GraphNode]]]:
     """Resolve class/interface inheritance chains and emit INHERITS edges."""
     edges: list[GraphEdge] = []
@@ -59,6 +61,7 @@ def build_inheritance_edges(
 
     for rel_path in sorted(table.extractions):
         fhash = file_hashes.get(rel_path, "")
+        emit_for_file = target_files is None or rel_path in target_files
         for sym in table.extractions[rel_path].symbols:
             if not sym.superclasses:
                 continue
@@ -70,6 +73,8 @@ def build_inheritance_edges(
                 if base_node is None or base_node.symbol_key == cls_node.symbol_key:
                     continue
                 supers_map.setdefault(cls_node.symbol_key, []).append(base_node)
+                if not emit_for_file:
+                    continue
                 ekey = f"inherits:{cls_node.symbol_key}->{base_node.symbol_key}"
                 if ekey not in seen:
                     seen.add(ekey)

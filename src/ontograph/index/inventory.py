@@ -6,6 +6,7 @@ import errno
 import fnmatch
 import os
 import posixpath
+import re
 import stat
 import subprocess
 from dataclasses import dataclass, field
@@ -82,16 +83,24 @@ class InventoryResult:
     contents: dict[str, tuple[bytes, SourceObservation]] = field(default_factory=dict)
     git_repo: bool = False
     git_tracked_count: int = 0
+    directories_scanned: int = 0
+    files_opened: int = 0
+    bytes_read: int = 0
+    bytes_hashed: int = 0
+
+
+_SENSITIVE_RE = re.compile(
+    "(?:" + "|".join(fnmatch.translate(p) for p in DEFAULT_SENSITIVE_GLOBS) + ")"
+)
 
 
 def _matches_sensitive(rel_path: str, name: str) -> bool:
     lower_name = name.lower()
     if lower_name in DEFAULT_SENSITIVE_ALLOWLIST:
         return False
-    for pat in DEFAULT_SENSITIVE_GLOBS:
-        if fnmatch.fnmatch(lower_name, pat) or fnmatch.fnmatch(rel_path.lower(), pat):
-            return True
-    return False
+    if _SENSITIVE_RE.match(lower_name) is not None:
+        return True
+    return _SENSITIVE_RE.match(rel_path.lower()) is not None
 
 
 def _matches_generated(name: str, policy: IndexPolicy) -> bool:
@@ -190,12 +199,18 @@ def discover_inventory(
     entries: list[InventoryEntry] = []
     contents: dict[str, tuple[bytes, SourceObservation]] = {}
     seen_paths: set[str] = set()
+    dirs_scanned = 0
+    files_opened = 0
+    bytes_read = 0
+    bytes_hashed = 0
 
     def walk_dir(
         abs_dir: Path,
         rel_dir: str,
         ignore_stack: list[tuple[str, pathspec.GitIgnoreSpec]],
     ) -> None:
+        nonlocal dirs_scanned, files_opened, bytes_read, bytes_hashed
+        dirs_scanned += 1
         local_stack = ignore_stack
         if pol.respect_gitignore:
             spec = _load_dir_gitignore(abs_dir)
@@ -564,6 +579,8 @@ def discover_inventory(
                     max_bytes=pol.max_file_bytes,
                     retries=pol.read_retries,
                 )
+                files_opened += 1
+                bytes_read += len(safe.data)
             except ValueError as exc:
                 if str(exc).startswith("oversized_file"):
                     entries.append(
@@ -644,6 +661,7 @@ def discover_inventory(
                 continue
 
             obs = observe_source_bytes(safe.data)
+            bytes_hashed += len(safe.data)
             if obs.is_binary:
                 entries.append(
                     InventoryEntry(
@@ -713,6 +731,10 @@ def discover_inventory(
         contents=contents,
         git_repo=is_git_repo,
         git_tracked_count=len(git_tracked),
+        directories_scanned=dirs_scanned,
+        files_opened=files_opened,
+        bytes_read=bytes_read,
+        bytes_hashed=bytes_hashed,
     )
 
 

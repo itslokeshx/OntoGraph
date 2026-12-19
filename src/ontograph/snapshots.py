@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import fcntl
+import json
 import os
 import shutil
 import sqlite3
@@ -154,6 +155,9 @@ def recover_and_cleanup_orphans(cache_dir: Path, conn: sqlite3.Connection) -> li
                 actions.append(f"corrupt_active_gen:{ready_gen}")
 
     # 2. Clean up incomplete temp dirs and unleased non-active graph generations
+    kept_gens: set[int] = {ready_gen} if ready_gen > 0 else set()
+    kept_payload_dirs: set[Path] = set()
+
     for item in sorted(cache_dir.iterdir()):
         if item.name.startswith(".tmp_graph_gen_") and item.is_dir():
             shutil.rmtree(item, ignore_errors=True)
@@ -165,12 +169,46 @@ def recover_and_cleanup_orphans(cache_dir: Path, conn: sqlite3.Connection) -> li
                 gen = int(item.name.removeprefix("graph_gen_"))
             except ValueError:
                 continue
-            if gen == ready_gen:
-                continue
-            if has_active_leases(cache_dir, gen):
+            if gen == ready_gen or has_active_leases(cache_dir, gen):
+                kept_gens.add(gen)
+                mpath = item / "manifest.json"
+                if mpath.is_file():
+                    with contextlib.suppress(OSError, json.JSONDecodeError):
+                        mf = json.loads(mpath.read_text(encoding="utf-8"))
+                        prel = mf.get("payload_dir")
+                        if isinstance(prel, str) and prel:
+                            kept_payload_dirs.add((item / prel).resolve())
                 continue
             shutil.rmtree(item, ignore_errors=True)
             actions.append(f"gc_old_graph:{item.name}")
+
+    # 3. Clean up unreferenced shared immutable payload directories
+    payloads_root = cache_dir / "graph_payloads"
+    if payloads_root.is_dir():
+        for pdir in sorted(payloads_root.iterdir()):
+            if pdir.name.startswith(".tmp_") and pdir.is_dir():
+                for ch in pdir.iterdir():
+                    with contextlib.suppress(OSError):
+                        os.chmod(ch, 0o600)
+                shutil.rmtree(pdir, ignore_errors=True)
+                actions.append(f"removed_temp_payload:{pdir.name}")
+                continue
+            if pdir.is_dir() and pdir.resolve() not in kept_payload_dirs:
+                for ch in pdir.iterdir():
+                    with contextlib.suppress(OSError):
+                        os.chmod(ch, 0o600)
+                shutil.rmtree(pdir, ignore_errors=True)
+                actions.append(f"gc_old_payload:{pdir.name}")
+
+    # 4. Prune generation_sources rows belonging to dropped generations (bounded table growth)
+    if kept_gens:
+        placeholders = ",".join("?" for _ in kept_gens)
+        cur = conn.execute(
+            f"DELETE FROM generation_sources WHERE gen NOT IN ({placeholders})",
+            sorted(kept_gens),
+        )
+        if cur.rowcount and cur.rowcount > 0:
+            actions.append(f"pruned_generation_sources:{cur.rowcount}")
 
     return actions
 
@@ -340,7 +378,10 @@ def pin_snapshot(
 
             lpath, lfh = _acquire_generation_lease(cdir, gen)
             # Re-verify ready_gen is still active after lease acquisition so GC couldn't race
-            ws_check = conn.execute("SELECT ready_gen FROM workspaces").fetchone()
+            ws_check = conn.execute(
+                "SELECT ready_gen FROM workspaces WHERE canonical_root = ?",
+                (str(jail.root),),
+            ).fetchone()
             gdir = Path(str(gen_row["graph_dir"]))
             rotated = ws_check is not None and int(ws_check["ready_gen"]) != gen
             if not gdir.is_dir() or (rotated and not gdir.exists()):
