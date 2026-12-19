@@ -1,0 +1,301 @@
+{
+  "status": "ok",
+  "repositories": {
+    "mocha": {
+      "pinned_commit": "7ba3304e7cacc9e34ee28e820fc3c9184c630d4f",
+      "cloned_head": "7ba3304e7cacc9e34ee28e820fc3c9184c630d4f",
+      "matches_pinned": true,
+      "partial_count": 4,
+      "files": [
+        {
+          "path": "docs/_data/blocklist.json",
+          "language": "json",
+          "parse_status": "PARTIAL",
+          "reason": null,
+          "head_preview": "[",
+          "error_spans": []
+        },
+        {
+          "path": "test/integration/fixtures/esm/syntax-error/esm-syntax-error.fixture.js",
+          "language": "javascript",
+          "parse_status": "PARTIAL",
+          "reason": null,
+          "head_preview": "// This is intentionally a syntax error",
+          "error_spans": [
+            {
+              "type": "ERROR",
+              "line": 2,
+              "col": 54,
+              "snippet": "=>"
+            }
+          ],
+          "root_cause": "intentional_syntax_error_fixture"
+        },
+        {
+          "path": "test/integration/fixtures/options/parallel/syntax-err.fixture.js",
+          "language": "javascript",
+          "parse_status": "PARTIAL",
+          "reason": null,
+          "head_preview": "var foo = ",
+          "error_spans": [
+            {
+              "type": "ERROR",
+              "line": 1,
+              "col": 0,
+              "snippet": "var foo ="
+            }
+          ],
+          "root_cause": "intentional_syntax_error_fixture"
+        },
+        {
+          "path": "test/node-unit/fixtures/broken-syntax.ts",
+          "language": "typescript",
+          "parse_status": "PARTIAL",
+          "reason": null,
+          "head_preview": "@!",
+          "error_spans": [
+            {
+              "type": "ERROR",
+              "line": 1,
+              "col": 0,
+              "snippet": "@!"
+            }
+          ],
+          "root_cause": "intentional_syntax_error_fixture"
+        }
+      ]
+    },
+    "zod": {
+      "pinned_commit": "e3309646b9165cffa3e0af305d9c01f6167bc2da",
+      "cloned_head": "e3309646b9165cffa3e0af305d9c01f6167bc2da",
+      "matches_pinned": true,
+      "partial_count": 4,
+      "files": [
+        {
+          "path": "packages/zod/src/v4/classic/schemas.ts",
+          "language": "typescript",
+          "parse_status": "PARTIAL",
+          "reason": null,
+          "head_preview": "import type { $ZodBigIntFormats } from \"../core/checks.js\";",
+          "error_spans": [
+            {
+              "type": "ERROR",
+              "line": 36,
+              "col": 2,
+              "snippet": "out"
+            },
+            {
+              "type": "ERROR",
+              "line": 37,
+              "col": 2,
+              "snippet": "out"
+            },
+            {
+              "type": "ERROR",
+              "line": 38,
+              "col": 2,
+              "snippet": "out"
+            }
+          ],
+          "root_cause": "tree_sitter_typescript_grammar_0_23_2_construct"
+        },
+        {
+          "path": "packages/zod/src/v4/core/checks.ts",
+          "language": "typescript",
+          "parse_status": "PARTIAL",
+          "reason": null,
+          "head_preview": "// import { $ZodType } from \"./schemas.js\";",
+          "error_spans": [
+            {
+              "type": "ERROR",
+              "line": 28,
+              "col": 30,
+              "snippet": "T"
+            }
+          ],
+          "root_cause": "tree_sitter_typescript_grammar_0_23_2_construct"
+        },
+        {
+          "path": "packages/zod/src/v4/core/schemas.ts",
+          "language": "typescript",
+          "parse_status": "PARTIAL",
+          "reason": null,
+          "head_preview": "import * as checks from \"./checks.js\";",
+          "error_spans": [
+            {
+              "type": "ERROR",
+              "line": 183,
+              "col": 39,
+              "snippet": "O"
+            },
+            {
+              "type": "ERROR",
+              "line": 183,
+              "col": 56,
+              "snippet": "I"
+            },
+            {
+              "type": "ERROR",
+              "line": 2080,
+              "col": 2,
+              "snippet": "out"
+            }
+          ],
+          "root_cause": "tree_sitter_typescript_grammar_0_23_2_construct"
+        },
+        {
+          "path": "packages/zod/src/v4/mini/schemas.ts",
+          "language": "typescript",
+          "parse_status": "PARTIAL",
+          "reason": null,
+          "head_preview": "import * as core from \"../core/index.js\";",
+          "error_spans": [
+            {
+              "type": "ERROR",
+              "line": 10,
+              "col": 2,
+              "snippet": "out"
+            },
+            {
+              "type": "ERROR",
+              "line": 11,
+              "col": 2,
+              "snippet": "out"
+            },
+            {
+              "type": "ERROR",
+              "line": 12,
+              "col": 2,
+              "snippet": "out"
+            }
+          ],
+          "root_cause": "tree_sitter_typescript_grammar_0_23_2_construct"
+        }
+      ]
+    },
+    "zustand": {
+      "pinned_commit": "e76346b36c1e29e4de747996748fda3b22cda6d9",
+      "cloned_head": "e76346b36c1e29e4de747996748fda3b22cda6d9",
+      "matches_pinned": true,
+      "partial_count": 5,
+      "files": [
+        {
+          "path": "src/middleware/subscribeWithSelector.ts",
+          "language": "typescript",
+          "parse_status": "PARTIAL",
+          "reason": null,
+          "head_preview": "import type { StateCreator, StoreMutatorIdentifier } from '../vanilla.ts'",
+          "error_spans": [
+            {
+              "type": "ERROR",
+              "line": 30,
+              "col": 76,
+              "snippet": "void"
+            },
+            {
+              "type": "ERROR",
+              "line": 38,
+              "col": 5,
+              "snippet": ": ()"
+            }
+          ],
+          "root_cause": "tree_sitter_typescript_grammar_0_23_2_construct"
+        },
+        {
+          "path": "src/react.ts",
+          "language": "typescript",
+          "parse_status": "PARTIAL",
+          "reason": null,
+          "head_preview": "import React from 'react'",
+          "error_spans": [
+            {
+              "type": "ERROR",
+              "line": 40,
+              "col": 6,
+              "snippet": "ExtractState<S>\\n  <U>(selector: (state: ExtractState<S>) => U):"
+            },
+            {
+              "type": "ERROR",
+              "line": 47,
+              "col": 5,
+              "snippet": "UseBoundStore<Mutate<StoreApi<T>, Mos>>\\n  <T>():"
+            }
+          ],
+          "root_cause": "tree_sitter_typescript_grammar_0_23_2_construct"
+        },
+        {
+          "path": "src/traditional.ts",
+          "language": "typescript",
+          "parse_status": "PARTIAL",
+          "reason": null,
+          "head_preview": "import React from 'react'",
+          "error_spans": [
+            {
+              "type": "ERROR",
+              "line": 48,
+              "col": 6,
+              "snippet": "ExtractState<S>\\n  <U>(\\n    selector: (state: ExtractState<S>) => U,\\n    equalityFn?: (a: U, b: U) =>"
+            },
+            {
+              "type": "ERROR",
+              "line": 59,
+              "col": 5,
+              "snippet": "UseBoundStoreWithEqualityFn<Mutate<StoreApi<T>, Mos>>\\n  <T>():"
+            }
+          ],
+          "root_cause": "tree_sitter_typescript_grammar_0_23_2_construct"
+        },
+        {
+          "path": "src/vanilla.ts",
+          "language": "typescript",
+          "parse_status": "PARTIAL",
+          "reason": null,
+          "head_preview": "type SetStateInternal<T> = {",
+          "error_spans": [
+            {
+              "type": "ERROR",
+              "line": 46,
+              "col": 5,
+              "snippet": "Mutate<StoreApi<T>, Mos>\\n\\n  <T>():"
+            }
+          ],
+          "root_cause": "tree_sitter_typescript_grammar_0_23_2_construct"
+        },
+        {
+          "path": "tests/ssr.test.tsx",
+          "language": "tsx",
+          "parse_status": "PARTIAL",
+          "reason": null,
+          "head_preview": "import React, { useEffect } from 'react'",
+          "error_spans": [
+            {
+              "type": "ERROR",
+              "line": 38,
+              "col": 26,
+              "snippet": ","
+            },
+            {
+              "type": "ERROR",
+              "line": 72,
+              "col": 26,
+              "snippet": ","
+            }
+          ],
+          "root_cause": "tree_sitter_tsx_grammar_0_23_2_construct"
+        }
+      ]
+    }
+  },
+  "cypress_http_audit": {
+    "pinned_commit": "0729f68ac220f7cda4ad09c5693dba11d7c532c6",
+    "cloned_head": "0729f68ac220f7cda4ad09c5693dba11d7c532c6",
+    "matches_pinned": true,
+    "route_definitions": 14,
+    "client_requests_by_status": {
+      "UNRESOLVED": 2
+    },
+    "trusted_client_to_route_bridges": 0,
+    "indexed_files": 210,
+    "partial_files": 0
+  }
+}

@@ -87,7 +87,12 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
 
 
 def _cmd_index(args: argparse.Namespace) -> int:
-    pol = IndexPolicy(cochange_enabled=not args.no_cochange)
+    pol = IndexPolicy(
+        cochange_enabled=not args.no_cochange,
+        enable_scip_provider=bool(args.scip_index),
+        scip_index_path=args.scip_index,
+        pack_cas_blobs=bool(args.pack_cas),
+    )
     opts = SyncOptions(
         policy=pol,
         force=args.force,
@@ -435,6 +440,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_idx.add_argument("--base-commit", default=None)
     p_idx.add_argument("--no-cochange", action="store_true")
     p_idx.add_argument("--staged", action="store_true")
+    p_idx.add_argument("--scip-index", default=None)
+    p_idx.add_argument("--pack-cas", action="store_true")
     p_idx.add_argument("--cache-dir", default=None)
     p_idx.add_argument("--json", action="store_true")
     p_idx.set_defaults(func=_cmd_index)

@@ -58,6 +58,11 @@ from ontograph.resolve.data import resolve_data_access
 from ontograph.resolve.imports import resolve_all_imports
 from ontograph.resolve.receivers import build_inheritance_edges
 from ontograph.resolve.routes import resolve_web_relationships
+from ontograph.resolve.scip import (
+    ScipImportResult,
+    import_scip_artifact,
+    persist_scip_evidence,
+)
 from ontograph.resolve.symbols import SymbolTable, build_symbol_table
 from ontograph.snapshots import WriterLock, recover_and_cleanup_orphans
 from ontograph.storage.database import open_database, write_transaction
@@ -556,6 +561,7 @@ def sync_workspace(
             prev_policy_fp: str | None = None
             prev_base_commit: str | None = None
             prev_history_key: str | None = None
+            prev_scip_sha: str | None = None
             if last_ready_gen > 0:
                 g_row = conn.execute(
                     "SELECT policy_fingerprint, base_commit, capabilities_json "
@@ -570,6 +576,8 @@ def sync_workspace(
                             caps_old = json.loads(str(g_row[2]))
                             hk = caps_old.get("history_key")
                             prev_history_key = str(hk) if hk is not None else None
+                            ss = caps_old.get("scip_sha256")
+                            prev_scip_sha = str(ss) if ss is not None else None
 
             # Step 3: Discovery & SHA-256 inventory (mtime+size hints unless verify_hashes/force)
             known_hints: dict[str, tuple[int, int, str, str, bool, str]] | None = None
@@ -629,6 +637,22 @@ def sync_workspace(
 
             # Verify CAS blobs exist if --verify-hashes or recovery asked
             cas = SourceStore(cdir / "cas", pack_conn=conn)
+            cur_scip_sha: str | None = None
+            if pol.enable_scip_provider and pol.scip_index_path:
+                sp = Path(pol.scip_index_path)
+                if sp.is_file():
+                    from ontograph.index.hashing import sha256_bytes as _sha_scip
+
+                    with contextlib.suppress(OSError):
+                        cur_scip_sha = _sha_scip(sp.read_bytes())
+                else:
+                    cur_scip_sha = "MISSING:" + str(sp)
+            scip_changed = (
+                (prev_scip_sha or None) != (cur_scip_sha or None)
+                if (pol.enable_scip_provider or prev_scip_sha is not None)
+                else False
+            )
+
             if opts.verify_hashes and last_ready_gen > 0 and not has_changes:
                 for entry in inv.entries:
                     if entry.sha256 and entry.status in (
@@ -639,6 +663,80 @@ def sync_workspace(
                             has_changes = True
                             break
                         cas.recover_bytes(entry.sha256)
+
+            if not has_changes and scip_changed and last_ready_gen > 0:
+                fhashes_scip = {
+                    str(r[0]): str(r[1])
+                    for r in conn.execute("SELECT path, sha256 FROM files").fetchall()
+                }
+                srefs_scip = {
+                    (str(r[0]), int(r[1])): (str(r[2]), str(r[3]) if r[3] else None)
+                    for r in conn.execute(
+                        "SELECT source_file, byte_start, ref_key, target_key FROM refs"
+                    ).fetchall()
+                }
+                ssyms_scip = {
+                    str(r[0]): str(r[0])
+                    for r in conn.execute("SELECT symbol_key FROM nodes").fetchall()
+                }
+                scip_res_only = (
+                    import_scip_artifact(
+                        scip_path=Path(pol.scip_index_path),
+                        workspace_root=jail.root,
+                        file_hashes=fhashes_scip,
+                        read_source_bytes=lambda rp: cas.recover_bytes(fhashes_scip[rp]),
+                        static_refs_by_span=srefs_scip,
+                        static_symbol_keys=ssyms_scip,
+                    )
+                    if pol.enable_scip_provider and pol.scip_index_path
+                    else ScipImportResult(
+                        provider_state="disabled",
+                        provider_version="none",
+                        artifact_sha256=None,
+                    )
+                )
+                with write_transaction(conn):
+                    persist_scip_evidence(conn, scip_res_only)
+                    g_cap_row = conn.execute(
+                        "SELECT capabilities_json FROM generations WHERE gen = ?",
+                        (last_ready_gen,),
+                    ).fetchone()
+                    caps_d = (
+                        json.loads(str(g_cap_row[0]))
+                        if g_cap_row and g_cap_row[0]
+                        else {}
+                    )
+                    caps_d["scip"] = scip_res_only.provider_state == "active"
+                    caps_d["scip_sha256"] = cur_scip_sha
+                    caps_d["scip_stats"] = scip_res_only.stats
+                    conn.execute(
+                        "UPDATE generations SET capabilities_json = ? WHERE gen = ?",
+                        (json.dumps(caps_d, sort_keys=True), last_ready_gen),
+                    )
+                    conn.execute(
+                        "UPDATE workspaces SET provider_state = ?, updated_at = ? "
+                        "WHERE workspace_id = ?",
+                        (scip_res_only.provider_state, _now_iso(), ws_id),
+                    )
+                timings["total"] = (time.perf_counter() - t_start) * 1000.0
+                return _build_report_from_db(
+                    conn=conn,
+                    workspace_root=jail.root,
+                    cache_dir=cdir,
+                    generation=last_ready_gen,
+                    noop=False,
+                    parsed_this_run=0,
+                    reused_this_run=len(fhashes_scip),
+                    changes=changes,
+                    timings=timings,
+                    recovery_actions=recovery_actions,
+                    work_counts={
+                        "sources_parsed": 0,
+                        "scip_admitted": scip_res_only.admitted_records,
+                        "scip_conflicts": scip_res_only.conflicts_count,
+                        "graph_bytes_written": 0,
+                    },
+                )
 
             if not has_changes and last_ready_gen > 0:
                 if prev_dirty_cnt > 0:
@@ -1152,6 +1250,29 @@ def sync_workspace(
             degraded_final = (
                 ["mid_run_mutation_detected"] if mid_run_dirty > 0 else []
             )
+            scip_res_full = (
+                import_scip_artifact(
+                    scip_path=Path(pol.scip_index_path),
+                    workspace_root=jail.root,
+                    file_hashes=file_hashes,
+                    read_source_bytes=lambda rp: (
+                        inv.contents[rp][0]
+                        if rp in inv.contents
+                        else cas.recover_bytes(file_hashes[rp])
+                    ),
+                    static_refs_by_span={
+                        (rf.source_file, rf.byte_start): (rf.ref_key, rf.target_key)
+                        for rf in all_refs
+                    },
+                    static_symbol_keys={k: k for k in all_nodes},
+                )
+                if pol.enable_scip_provider and pol.scip_index_path
+                else ScipImportResult(
+                    provider_state="disabled",
+                    provider_version="none",
+                    artifact_sha256=None,
+                )
+            )
             caps_json = json.dumps(
                 {
                     "lexical": True,
@@ -1165,7 +1286,9 @@ def sync_workspace(
                     "skipped_stages": [],
                     "degraded_reasons": degraded_final,
                     "source_scope": "saved_files",
-                    "scip": False,
+                    "scip": scip_res_full.provider_state == "active",
+                    "scip_sha256": cur_scip_sha,
+                    "scip_stats": scip_res_full.stats,
                     "history_key": cur_history_key,
                 },
                 sort_keys=True,
@@ -1191,17 +1314,19 @@ def sync_workspace(
                 "sql_edges_deleted": 0,
             }
             with write_transaction(conn):
+                persist_scip_evidence(conn, scip_res_full)
                 conn.execute(
                     "INSERT INTO workspaces(workspace_id, canonical_root, "
                     "schema_version, ready_gen, updated_at, lexical_ready, structural_ready, "
                     "provider_state, freshness, source_scope, dirty_count, last_reconcile, "
                     "degraded_reasons) "
-                    "VALUES (?, ?, ?, ?, ?, 1, 1, 'disabled', ?, 'saved_files', ?, ?, ?) "
+                    "VALUES (?, ?, ?, ?, ?, 1, 1, ?, ?, 'saved_files', ?, ?, ?) "
                     "ON CONFLICT(workspace_id) DO UPDATE SET "
                     "schema_version = excluded.schema_version, "
                     "updated_at = excluded.updated_at, "
                     "lexical_ready = 1, "
                     "structural_ready = 1, "
+                    "provider_state = excluded.provider_state, "
                     "freshness = excluded.freshness, "
                     "dirty_count = excluded.dirty_count, "
                     "last_reconcile = excluded.last_reconcile, "
@@ -1212,6 +1337,7 @@ def sync_workspace(
                         SCHEMA_VERSION,
                         last_ready_gen,
                         now_iso,
+                        scip_res_full.provider_state,
                         freshness_str,
                         mid_run_dirty,
                         now_iso,
