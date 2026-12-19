@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import random
 from collections import Counter
 from dataclasses import dataclass
@@ -297,38 +298,145 @@ def read_source(
     )
 
 
-def get_index_status(workspace: str | Path, *, cache_dir: Path | None = None) -> dict[str, Any]:
-    """Inspect active index status, counts, generation, and versions without mutating state."""
+def mark_workspace_dirty(
+    workspace: str | Path,
+    *,
+    cache_dir: Path | None = None,
+    dirty_delta: int = 1,
+    freshness: str = "pending",
+    reason: str | None = None,
+) -> bool:
+    """Record pending dirty edits on an initialized workspace without full rebuild."""
     jail = WorkspaceJail(workspace)
     cdir = cache_dir if cache_dir is not None else default_workspace_cache_dir(jail.root)
     db_path = cdir / "index.db"
     if not db_path.is_file():
+        return False
+    from ontograph.storage.database import write_transaction
+
+    conn = open_database(db_path)
+    try:
+        ws = conn.execute(
+            "SELECT workspace_id, dirty_count, degraded_reasons FROM workspaces "
+            "WHERE canonical_root = ?",
+            (str(jail.root),),
+        ).fetchone()
+        if ws is None:
+            return False
+        new_dirty = max(0, int(ws["dirty_count"]) + int(dirty_delta))
+        reasons: list[str] = []
+        if ws["degraded_reasons"]:
+            try:
+                reasons = [str(x) for x in json.loads(str(ws["degraded_reasons"]))]
+            except json.JSONDecodeError:
+                reasons = []
+        if reason and reason not in reasons:
+            reasons.append(reason)
+        with write_transaction(conn):
+            conn.execute(
+                "UPDATE workspaces SET freshness = ?, dirty_count = ?, degraded_reasons = ? "
+                "WHERE workspace_id = ?",
+                (freshness, new_dirty, json.dumps(reasons), str(ws["workspace_id"])),
+            )
+        return True
+    finally:
+        conn.close()
+
+
+def get_index_status(
+    workspace: str | Path,
+    *,
+    cache_dir: Path | None = None,
+    check_live: bool = False,
+) -> dict[str, Any]:
+    """Inspect active index status, capabilities, freshness, and generation without mutating."""
+    from ontograph.config import SCHEMA_VERSION, workspace_id_for
+
+    jail = WorkspaceJail(workspace)
+    cdir = cache_dir if cache_dir is not None else default_workspace_cache_dir(jail.root)
+    db_path = cdir / "index.db"
+    ws_id_default = workspace_id_for(jail.root)
+    if not db_path.is_file():
         return {
             "ready": False,
             "workspace_root": str(jail.root),
+            "workspace_id": ws_id_default,
             "cache_dir": str(cdir),
+            "generation": 0,
+            "parent_generation": 0,
+            "manifest_hash": "",
+            "inventory_complete": False,
+            "admitted_count": 0,
+            "searchable_count": 0,
+            "partial_count": 0,
+            "lexical_ready": False,
+            "structural_ready": False,
+            "provider_state": "disabled",
+            "freshness": "unknown",
+            "source_scope": "saved_files",
+            "dirty_count": 0,
+            "last_reconcile": None,
+            "skipped_stages": [],
+            "degraded_reasons": ["not_indexed"],
             "reason": "not_indexed",
         }
     conn = open_database(db_path, readonly=True)
     try:
         ws = conn.execute(
-            "SELECT workspace_id, schema_version, ready_gen, updated_at FROM workspaces "
-            "WHERE canonical_root = ?",
+            "SELECT workspace_id, schema_version, ready_gen, updated_at, "
+            "lexical_ready, structural_ready, provider_state, freshness, "
+            "source_scope, dirty_count, last_reconcile, degraded_reasons "
+            "FROM workspaces WHERE canonical_root = ?",
             (str(jail.root),),
         ).fetchone()
         if ws is None:
             return {
                 "ready": False,
                 "workspace_root": str(jail.root),
+                "workspace_id": ws_id_default,
                 "cache_dir": str(cdir),
+                "generation": 0,
+                "parent_generation": 0,
+                "manifest_hash": "",
+                "inventory_complete": False,
+                "admitted_count": 0,
+                "searchable_count": 0,
+                "partial_count": 0,
+                "lexical_ready": False,
+                "structural_ready": False,
+                "provider_state": "disabled",
+                "freshness": "unknown",
+                "source_scope": "saved_files",
+                "dirty_count": 0,
+                "last_reconcile": None,
+                "skipped_stages": [],
+                "degraded_reasons": ["workspace_not_registered"],
                 "reason": "workspace_not_registered",
             }
         ready_gen = int(ws["ready_gen"])
         gen_row = conn.execute(
-            "SELECT state, graph_dir, manifest_sha256, policy_fingerprint, base_commit, created_at "
-            "FROM generations WHERE gen = ?",
+            "SELECT parent_gen, state, graph_dir, manifest_sha256, policy_fingerprint, "
+            "base_commit, created_at, capabilities_json FROM generations WHERE gen = ?",
             (ready_gen,),
         ).fetchone()
+        caps_obj: dict[str, Any] = {}
+        if gen_row is not None and gen_row["capabilities_json"]:
+            try:
+                loaded = json.loads(str(gen_row["capabilities_json"]))
+                if isinstance(loaded, dict):
+                    caps_obj = loaded
+            except json.JSONDecodeError:
+                caps_obj = {}
+
+        degraded_ws: list[str] = []
+        if ws["degraded_reasons"]:
+            try:
+                parsed_dr = json.loads(str(ws["degraded_reasons"]))
+                if isinstance(parsed_dr, list):
+                    degraded_ws = [str(x) for x in parsed_dr]
+            except json.JSONDecodeError:
+                degraded_ws = []
+
         inv_counts = Counter(
             str(r[0]) for r in conn.execute("SELECT status FROM inventory").fetchall()
         )
@@ -349,22 +457,75 @@ def get_index_status(workspace: str | Path, *, cache_dir: Path | None = None) ->
             conn.execute("SELECT COUNT(*) FROM edges WHERE trusted = 1").fetchone()[0]
         )
         total_edges = int(conn.execute("SELECT COUNT(*) FROM edges").fetchone()[0])
+        searchable_count = int(conn.execute("SELECT COUNT(*) FROM fts_docs").fetchone()[0])
         msha = str(gen_row["manifest_sha256"]) if gen_row and gen_row["manifest_sha256"] else ""
+        is_ready = bool(ready_gen > 0 and gen_row is not None and gen_row["state"] == "READY")
+        lex_ready = bool(
+            is_ready and caps_obj.get("lexical_ready", bool(ws["lexical_ready"]))
+        )
+        struct_ready = bool(
+            is_ready and caps_obj.get("structural_ready", bool(ws["structural_ready"]))
+        )
+        inv_complete = bool(
+            is_ready
+            and caps_obj.get("inventory_complete", bool(sum(inv_counts.values()) > 0 or is_ready))
+        )
+        dirty_cnt = int(ws["dirty_count"])
+        freshness = str(ws["freshness"] or ("verified" if is_ready else "pending"))
+        if check_live and is_ready:
+            import os
+
+            live_drifts = 0
+            for frow in conn.execute("SELECT path, size, mtime_ns FROM files").fetchall():
+                fpath_live = jail.root / str(frow[0])
+                try:
+                    st = os.lstat(fpath_live)
+                    if st.st_size != int(frow[1]) or st.st_mtime_ns != int(frow[2]):
+                        live_drifts += 1
+                except OSError:
+                    live_drifts += 1
+            if live_drifts > 0:
+                freshness = "stale"
+                dirty_cnt = max(dirty_cnt, live_drifts)
+
+        skipped_stages = [str(x) for x in caps_obj.get("skipped_stages", [])]
+        cap_degraded = [str(x) for x in caps_obj.get("degraded_reasons", [])]
+        degraded_all = list(dict.fromkeys([*degraded_ws, *cap_degraded]))
+        indexed_cnt = inv_counts.get(str(InventoryStatus.INDEXED), 0)
+        partial_cnt = inv_counts.get(str(InventoryStatus.PARTIAL), 0)
+        failed_cnt = inv_counts.get(str(InventoryStatus.FAILED), 0)
+        admitted_cnt = indexed_cnt + partial_cnt + failed_cnt
+
         return {
-            "ready": bool(gen_row is not None and gen_row["state"] == "READY"),
+            "ready": is_ready,
             "workspace_root": str(jail.root),
             "workspace_id": str(ws["workspace_id"]),
             "cache_dir": str(cdir),
-            "schema_version": int(ws["schema_version"]),
+            "schema_version": int(ws["schema_version"] or SCHEMA_VERSION),
             "ontology_hash": ONTOLOGY_SCHEMA_HASH,
             "generation": ready_gen,
+            "parent_generation": int(gen_row["parent_gen"]) if gen_row else 0,
+            "manifest_hash": msha,
             "snapshot_id": f"gen:{ready_gen}:{msha[:12]}",
             "updated_at": str(ws["updated_at"]),
             "base_commit": gen_row["base_commit"] if gen_row else None,
+            "inventory_complete": inv_complete,
+            "admitted_count": admitted_cnt,
+            "searchable_count": searchable_count,
+            "partial_count": partial_cnt,
+            "lexical_ready": lex_ready,
+            "structural_ready": struct_ready,
+            "provider_state": str(ws["provider_state"] or "disabled"),
+            "freshness": freshness,
+            "source_scope": str(ws["source_scope"] or "saved_files"),
+            "dirty_count": dirty_cnt,
+            "last_reconcile": ws["last_reconcile"],
+            "skipped_stages": skipped_stages,
+            "degraded_reasons": degraded_all,
             "discovered_entries": sum(inv_counts.values()),
-            "indexed_files": inv_counts.get(str(InventoryStatus.INDEXED), 0),
-            "partial_files": inv_counts.get(str(InventoryStatus.PARTIAL), 0),
-            "failed_files": inv_counts.get(str(InventoryStatus.FAILED), 0),
+            "indexed_files": indexed_cnt,
+            "partial_files": partial_cnt,
+            "failed_files": failed_cnt,
             "excluded_entries": inv_counts.get(str(InventoryStatus.EXCLUDED), 0),
             "parsed_files": parse_counts.get(str(ParseStatus.PARSED), 0),
             "parse_failures": parse_counts.get(str(ParseStatus.FAILED), 0),
@@ -621,6 +782,7 @@ __all__ = [
     "find_symbol",
     "get_index_status",
     "inventory",
+    "mark_workspace_dirty",
     "neighbors",
     "parse",
     "pin_snapshot",

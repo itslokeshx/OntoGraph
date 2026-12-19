@@ -94,6 +94,7 @@ def _cmd_index(args: argparse.Namespace) -> int:
         verify_hashes=args.verify_hashes,
         base_commit=args.base_commit,
         cache_dir=Path(args.cache_dir) if args.cache_dir else None,
+        staged_publication=args.staged,
     )
     report = sync(args.repo, opts)
     payload = asdict(report)
@@ -119,7 +120,7 @@ def _cmd_index(args: argparse.Namespace) -> int:
 
 def _cmd_stats(args: argparse.Namespace) -> int:
     cdir = Path(args.cache_dir) if args.cache_dir else None
-    status = get_index_status(args.repo, cache_dir=cdir)
+    status = get_index_status(args.repo, cache_dir=cdir, check_live=args.check_live)
     if not status.get("ready"):
         _emit(status, as_json=args.json, human_text=f"Not ready: {status.get('reason')}")
         return 1
@@ -129,6 +130,9 @@ def _cmd_stats(args: argparse.Namespace) -> int:
             f"Files: indexed={status['indexed_files']}, partial={status['partial_files']}, "
             f"failed={status['failed_files']}, excluded={status['excluded_entries']} "
             f"(discovered={status['discovered_entries']})",
+            f"Capabilities: lexical_ready={status['lexical_ready']}, "
+            f"structural_ready={status['structural_ready']}, "
+            f"freshness={status['freshness']}, dirty={status['dirty_count']}",
             f"Nodes: {status['nodes']}",
             f"Edges: trusted={status['distinct_canonical_edges']}, "
             f"directional={status['directional_graph_edges']}",
@@ -137,6 +141,32 @@ def _cmd_stats(args: argparse.Namespace) -> int:
         ]
     )
     _emit(status, as_json=args.json, human_text=human)
+    return 0
+
+
+def _cmd_watch(args: argparse.Namespace) -> int:
+    from ontograph.index.watcher import WorkspaceWatcher
+
+    pol = IndexPolicy(cochange_enabled=not args.no_cochange)
+    watcher = WorkspaceWatcher(
+        args.repo,
+        policy=pol,
+        cache_dir=Path(args.cache_dir) if args.cache_dir else None,
+        base_commit=args.base_commit,
+        debounce_ms=args.debounce_ms,
+        max_wait_ms=args.max_wait_ms,
+        poll_interval_ms=args.poll_interval_ms,
+    )
+    recs = watcher.run_cycles(max_cycles=args.max_cycles, verify_on_startup=True)
+    payload = {
+        "backend": watcher.backend,
+        "flushes": [asdict(r) for r in recs],
+    }
+    _emit(
+        payload,
+        as_json=args.json,
+        human_text=f"Watcher ({watcher.backend}) completed {len(recs)} flush(es).",
+    )
     return 0
 
 
@@ -356,15 +386,29 @@ def build_parser() -> argparse.ArgumentParser:
     p_idx.add_argument("--verify-hashes", action="store_true")
     p_idx.add_argument("--base-commit", default=None)
     p_idx.add_argument("--no-cochange", action="store_true")
+    p_idx.add_argument("--staged", action="store_true")
     p_idx.add_argument("--cache-dir", default=None)
     p_idx.add_argument("--json", action="store_true")
     p_idx.set_defaults(func=_cmd_index)
 
     p_stats = sub.add_parser("stats", help="Show index statistics and inventory denominators")
     p_stats.add_argument("repo")
+    p_stats.add_argument("--check-live", action="store_true")
     p_stats.add_argument("--cache-dir", default=None)
     p_stats.add_argument("--json", action="store_true")
     p_stats.set_defaults(func=_cmd_stats)
+
+    p_watch = sub.add_parser("watch", help="Opt-in debounced workspace watcher (scan fallback)")
+    p_watch.add_argument("repo")
+    p_watch.add_argument("--debounce-ms", type=float, default=120.0)
+    p_watch.add_argument("--max-wait-ms", type=float, default=800.0)
+    p_watch.add_argument("--poll-interval-ms", type=float, default=200.0)
+    p_watch.add_argument("--max-cycles", type=int, default=1)
+    p_watch.add_argument("--base-commit", default=None)
+    p_watch.add_argument("--no-cochange", action="store_true")
+    p_watch.add_argument("--cache-dir", default=None)
+    p_watch.add_argument("--json", action="store_true")
+    p_watch.set_defaults(func=_cmd_watch)
 
     p_search = sub.add_parser("search", help="Run weighted SQLite FTS5 lexical search")
     p_search.add_argument("repo")

@@ -88,3 +88,4 @@ class SourceSlice:
     encoding: str = "utf-8"
     encoding_reliable: bool = True
     stale: bool = False
+    stale_reason: str | None = None

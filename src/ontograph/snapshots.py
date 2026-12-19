@@ -226,6 +226,11 @@ class SnapshotHandle:
     source_store: SourceStore
     _lease_path: Path
     _lease_fh: Any
+    lexical_ready: bool = True
+    structural_ready: bool = True
+    freshness: str = "verified"
+    source_scope: str = "saved_files"
+    parent_generation: int = 0
     _closed: bool = False
 
     def resolve_node_id(self, node_or_key: int | str) -> int | None:
@@ -277,6 +282,7 @@ class SnapshotHandle:
 
         raw = self.source_store.recover_bytes(sha)
         stale = False
+        stale_reason: str | None = None
         if verify_live:
             jail = WorkspaceJail(self.workspace_root)
             try:
@@ -284,8 +290,10 @@ class SnapshotHandle:
                 live = jail.safe_open_read(rel_path, max_bytes=cap)
                 if sha256_bytes(live.data) != sha:
                     stale = True
+                    stale_reason = "live_file_changed_since_snapshot"
             except OSError:
                 stale = True
+                stale_reason = "live_file_missing"
             if stale and fail_on_drift:
                 raise SourceDriftError(
                     f"Workspace file {rel_path!r} changed since snapshot {self.snapshot_id}"
@@ -325,6 +333,7 @@ class SnapshotHandle:
             encoding=encoding,
             encoding_reliable=reliable,
             stale=stale,
+            stale_reason=stale_reason,
         )
 
     def close(self) -> None:
@@ -363,18 +372,26 @@ def pin_snapshot(
         try:
             conn.execute("BEGIN DEFERRED")
             ws_row = conn.execute(
-                "SELECT ready_gen FROM workspaces WHERE canonical_root = ?",
+                "SELECT ready_gen, lexical_ready, structural_ready, freshness, source_scope "
+                "FROM workspaces WHERE canonical_root = ?",
                 (str(jail.root),),
             ).fetchone()
             if ws_row is None or int(ws_row["ready_gen"]) <= 0:
                 raise SnapshotNotFoundError(f"No published generation for {jail.root}")
             gen = int(ws_row["ready_gen"])
             gen_row = conn.execute(
-                "SELECT state, graph_dir, manifest_sha256 FROM generations WHERE gen = ?",
+                "SELECT parent_gen, state, graph_dir, manifest_sha256, capabilities_json "
+                "FROM generations WHERE gen = ?",
                 (gen,),
             ).fetchone()
             if gen_row is None or gen_row["state"] != "READY" or not gen_row["graph_dir"]:
                 raise SnapshotCorruptError(f"Generation {gen} is not in READY state")
+            caps_obj: dict[str, Any] = {}
+            if gen_row["capabilities_json"]:
+                with contextlib.suppress(json.JSONDecodeError):
+                    loaded = json.loads(str(gen_row["capabilities_json"]))
+                    if isinstance(loaded, dict):
+                        caps_obj = loaded
 
             lpath, lfh = _acquire_generation_lease(cdir, gen)
             # Re-verify ready_gen is still active after lease acquisition so GC couldn't race
@@ -399,6 +416,8 @@ def pin_snapshot(
 
             msha = str(gen_row["manifest_sha256"] or reader.manifest.get("manifest_sha256", ""))
             snap_id = f"gen:{gen}:{msha[:12]}"
+            lex_r = bool(caps_obj.get("lexical_ready", bool(ws_row["lexical_ready"])))
+            struct_r = bool(caps_obj.get("structural_ready", bool(ws_row["structural_ready"])))
             return SnapshotHandle(
                 workspace_root=jail.root,
                 cache_dir=cdir,
@@ -409,6 +428,11 @@ def pin_snapshot(
                 source_store=SourceStore(cdir / "cas"),
                 _lease_path=lpath,
                 _lease_fh=lfh,
+                lexical_ready=lex_r,
+                structural_ready=struct_r,
+                freshness=str(ws_row["freshness"] or "verified"),
+                source_scope=str(ws_row["source_scope"] or "saved_files"),
+                parent_generation=int(gen_row["parent_gen"] or 0),
             )
         except Exception:
             with contextlib.suppress(Exception):

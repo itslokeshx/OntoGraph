@@ -77,6 +77,8 @@ class SyncOptions:
     cache_dir: Path | None = None
     blocking_lock: bool = True
     synchronous: str = "NORMAL"
+    staged_publication: bool = False
+    abort_on_stale_enrichment: bool = False
 
 
 @dataclass(frozen=True)
@@ -115,6 +117,12 @@ class SyncReport:
     change_plan: dict[str, Any] | None = None
     freshness: str = "verified"
     dirty_count: int = 0
+    lexical_ready: bool = True
+    structural_ready: bool = True
+    source_scope: str = "saved_files"
+    skipped_stages: list[str] = field(default_factory=list)
+    degraded_reasons: list[str] = field(default_factory=list)
+    stale_rejected: bool = False
 
 
 def _now_iso() -> str:
@@ -143,12 +151,248 @@ def _sync_fault(hook: Callable[[str], None] | None, point: str) -> None:
         hook(point)
 
 
+def _publish_lexical_snapshot(
+    *,
+    conn: sqlite3.Connection,
+    jail: WorkspaceJail,
+    ws_id: str,
+    cdir: Path,
+    pol: IndexPolicy,
+    inv: Any,
+    eligible_entries: dict[str, InventoryEntry],
+    cas: SourceStore,
+    base_commit: str | None,
+    cur_history_key: str,
+    next_gen: int,
+) -> None:
+    """Publish a coherent lexical-ready generation (FTS5 + minimal FILE/PACKAGE OGCSR graph)."""
+    from ontograph.resolve.symbols import package_node_key
+
+    now_iso = _now_iso()
+    admitted = len(eligible_entries)
+    partial_cnt = sum(1 for e in inv.entries if e.status == InventoryStatus.PARTIAL)
+    caps_json = json.dumps(
+        {
+            "lexical": True,
+            "structural": False,
+            "lexical_ready": True,
+            "structural_ready": False,
+            "inventory_complete": True,
+            "admitted_count": admitted,
+            "searchable_count": admitted,
+            "partial_count": partial_cnt,
+            "skipped_stages": ["extract", "resolve"],
+            "degraded_reasons": ["structural_enrichment_pending"],
+            "source_scope": "saved_files",
+            "scip": False,
+            "history_key": cur_history_key,
+        },
+        sort_keys=True,
+    )
+    graph_dir = cdir / f"graph_gen_{next_gen}"
+    with write_transaction(conn):
+        conn.execute(
+            "INSERT INTO workspaces(workspace_id, canonical_root, schema_version, ready_gen, "
+            "updated_at, lexical_ready, structural_ready, provider_state, freshness, "
+            "source_scope, dirty_count, last_reconcile, degraded_reasons) "
+            "VALUES (?, ?, ?, ?, ?, 1, 0, 'disabled', 'verified', 'saved_files', 0, ?, ?) "
+            "ON CONFLICT(workspace_id) DO UPDATE SET "
+            "schema_version = excluded.schema_version, updated_at = excluded.updated_at, "
+            "lexical_ready = 1, structural_ready = 0, freshness = 'verified', dirty_count = 0, "
+            "last_reconcile = excluded.last_reconcile, "
+            "degraded_reasons = excluded.degraded_reasons",
+            (
+                ws_id,
+                str(jail.root),
+                SCHEMA_VERSION,
+                0,
+                now_iso,
+                now_iso,
+                json.dumps(["structural_enrichment_pending"]),
+            ),
+        )
+        conn.execute(
+            "INSERT INTO generations(gen, workspace_id, parent_gen, state, graph_dir, "
+            "manifest_sha256, policy_fingerprint, base_commit, created_at, capabilities_json) "
+            "VALUES (?, ?, 0, 'STAGING', ?, '', ?, ?, ?, ?) "
+            "ON CONFLICT(gen) DO UPDATE SET state='STAGING', graph_dir=excluded.graph_dir, "
+            "capabilities_json=excluded.capabilities_json",
+            (
+                next_gen,
+                ws_id,
+                str(graph_dir),
+                inv.policy_fingerprint,
+                base_commit,
+                now_iso,
+                caps_json,
+            ),
+        )
+        conn.execute("DELETE FROM inventory")
+        conn.executemany(
+            "INSERT INTO inventory(path, entry_kind, status, reason, language, support_level, "
+            "size, mtime_ns, sha256, parse_status, git_tracked, is_binary, encoding, "
+            "encoding_reliable, line_ending, generation, policy_version) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [
+                (
+                    e.path,
+                    str(e.entry_kind),
+                    str(e.status),
+                    e.reason,
+                    e.language,
+                    e.support_level,
+                    e.size,
+                    e.mtime_ns,
+                    e.sha256,
+                    str(e.parse_status),
+                    int(e.git_tracked),
+                    int(e.is_binary),
+                    e.encoding,
+                    int(e.encoding_reliable),
+                    e.line_ending,
+                    next_gen,
+                    pol.policy_version,
+                )
+                for e in inv.entries
+            ],
+        )
+        conn.execute("DELETE FROM edges")
+        conn.execute("DELETE FROM refs")
+        conn.execute("DELETE FROM nodes")
+        conn.execute("DELETE FROM files")
+        conn.executemany(
+            "INSERT OR IGNORE INTO source_blobs(sha256, size, compressed_size, encoding, "
+            "encoding_reliable, line_ending, bom, ref_count, created_gen) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)",
+            [
+                (
+                    e.sha256,
+                    e.size,
+                    e.size,
+                    e.encoding or "utf-8",
+                    int(e.encoding_reliable),
+                    e.line_ending or "none",
+                    None,
+                    next_gen,
+                )
+                for e in eligible_entries.values()
+                if e.sha256 is not None
+            ],
+        )
+        conn.executemany(
+            "INSERT INTO files(path, language, sha256, size, mtime_ns, parse_status, "
+            "generation, encoding, encoding_reliable, line_ending) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [
+                (
+                    p,
+                    e.language or "text",
+                    e.sha256,
+                    e.size,
+                    e.mtime_ns,
+                    str(e.parse_status),
+                    next_gen,
+                    e.encoding or "utf-8",
+                    int(e.encoding_reliable),
+                    e.line_ending or "none",
+                )
+                for p, e in sorted(eligible_entries.items())
+            ],
+        )
+        fid_map = {
+            str(r[1]): int(r[0])
+            for r in conn.execute("SELECT file_id, path FROM files").fetchall()
+        }
+        for path in sorted(eligible_entries):
+            entry = eligible_entries[path]
+            assert entry.sha256 is not None
+            if path in inv.contents:
+                raw_b, obs = inv.contents[path]
+                body_txt = obs.text if obs.text is not None else raw_b.decode("utf-8", "replace")
+            else:
+                body_txt = cas.recover_bytes(entry.sha256).decode("utf-8", "replace")
+            upsert_fts_document(conn, fid_map[path], path, "", "", body_txt)
+
+        conn.execute(
+            "INSERT OR REPLACE INTO generation_sources(gen, path, sha256) "
+            "SELECT ?, path, sha256 FROM files",
+            (next_gen,),
+        )
+        root_pkey = package_node_key("")
+        conn.execute(
+            "INSERT INTO nodes(symbol_key, file_id, file_path, kind, subtype, qualname, "
+            "short_name, signature, byte_start, byte_end, line_start, line_end, metadata_json) "
+            "VALUES (?, NULL, NULL, ?, 'workspace', 'root', 'root', '', 0, 0, 0, 0, '{}')",
+            (root_pkey, int(NodeKind.PACKAGE)),
+        )
+        root_nid = int(conn.execute("SELECT last_insert_rowid()").fetchone()[0])
+        conn.executemany(
+            "INSERT INTO nodes(symbol_key, file_id, file_path, kind, subtype, qualname, "
+            "short_name, signature, byte_start, byte_end, line_start, line_end, metadata_json) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, '', 0, 0, 0, 0, ?)",
+            [
+                (
+                    f"file:{p}",
+                    fid_map[p],
+                    p,
+                    int(NodeKind.FILE),
+                    e.language or "text",
+                    p,
+                    posixpath.basename(p),
+                    json.dumps({"sha256": e.sha256}, sort_keys=True),
+                )
+                for p, e in sorted(eligible_entries.items())
+            ],
+        )
+        fnids = {
+            str(r[1]): int(r[0])
+            for r in conn.execute(
+                "SELECT node_id, file_path FROM nodes WHERE kind = ?", (int(NodeKind.FILE),)
+            ).fetchall()
+        }
+        conn.executemany(
+            "INSERT INTO edges(edge_key, src_id, dst_id, family, subtype, confidence, "
+            "provenance, resolution_tier, trusted, source_file, byte_start, byte_end, "
+            "line_start, line_end, source_sha256, generation, metadata_json) "
+            "VALUES (?, ?, ?, ?, 'package_file', 1.0, 'lexical_stage', 'EXACT_BINDING', "
+            "1, ?, 0, 0, 0, 0, ?, ?, '{}')",
+            [
+                (
+                    f"contains:{root_pkey}->file:{p}",
+                    root_nid,
+                    fnids[p],
+                    int(RelationFamily.CONTAINS),
+                    p,
+                    e.sha256,
+                    next_gen,
+                )
+                for p, e in sorted(eligible_entries.items())
+            ],
+        )
+        manifest = compile_ogcsr_generation(
+            conn,
+            graph_dir,
+            generation=next_gen,
+            build_config_id=inv.policy_fingerprint,
+            payload_root=cdir / "graph_payloads",
+        )
+        conn.execute(
+            "UPDATE generations SET state = 'READY', manifest_sha256 = ? WHERE gen = ?",
+            (str(manifest["manifest_sha256"]), next_gen),
+        )
+        conn.execute(
+            "UPDATE workspaces SET ready_gen = ?, updated_at = ? WHERE workspace_id = ?",
+            (next_gen, now_iso, ws_id),
+        )
+
+
 def sync_workspace(
     workspace: str | Path,
     options: SyncOptions | None = None,
     *,
     registry: LanguageRegistry = DEFAULT_REGISTRY,
     _fault_hook: Callable[[str], None] | None = None,
+    _stage_barrier: Callable[[str], None] | None = None,
 ) -> SyncReport:
     """Execute the atomic single-writer 18-step indexing/sync pipeline."""
     opts = options or SyncOptions()
@@ -161,8 +405,113 @@ def sync_workspace(
     cdir = ensure_private_dir(opts.cache_dir or default_workspace_cache_dir(jail.root))
     db_path = cdir / "index.db"
 
+    expected_lex_gen: int | None = None
+    if opts.staged_publication or _stage_barrier is not None:
+        with WriterLock(cdir, blocking=opts.blocking_lock):
+            if opts.force and db_path.exists():
+                backup_and_reinitialize(db_path)
+            conn_pre = open_database(db_path, synchronous=opts.synchronous)
+            try:
+                ws_pre = conn_pre.execute(
+                    "SELECT ready_gen FROM workspaces WHERE canonical_root = ?",
+                    (str(jail.root),),
+                ).fetchone()
+                pre_ready_gen = int(ws_pre[0]) if ws_pre else 0
+                if pre_ready_gen == 0:
+                    now_pre = _now_iso()
+                    with write_transaction(conn_pre):
+                        conn_pre.execute(
+                            "INSERT OR IGNORE INTO workspaces(workspace_id, canonical_root, "
+                            "schema_version, ready_gen, updated_at, lexical_ready, "
+                            "structural_ready, provider_state, freshness, source_scope, "
+                            "dirty_count, degraded_reasons) "
+                            "VALUES (?, ?, ?, 0, ?, 0, 0, 'disabled', 'pending', "
+                            "'saved_files', 0, ?)",
+                            (
+                                ws_id,
+                                str(jail.root),
+                                SCHEMA_VERSION,
+                                now_pre,
+                                json.dumps(["initial_discovery_in_progress"]),
+                            ),
+                        )
+            finally:
+                conn_pre.close()
+        _sync_fault(_stage_barrier, "during_discovery")
+
+        if opts.staged_publication:
+            with WriterLock(cdir, blocking=opts.blocking_lock):
+                conn_lex = open_database(db_path, synchronous=opts.synchronous)
+                try:
+                    ws_lex = conn_lex.execute(
+                        "SELECT ready_gen FROM workspaces WHERE canonical_root = ?",
+                        (str(jail.root),),
+                    ).fetchone()
+                    lex_ready_gen = int(ws_lex[0]) if ws_lex else 0
+                    if lex_ready_gen == 0:
+                        t0_disc = time.perf_counter()
+                        inv_lex = discover_inventory(
+                            jail,
+                            policy=pol,
+                            registry=registry,
+                            cache_dir=cdir,
+                        )
+                        timings["lexical_discovery_ms"] = (time.perf_counter() - t0_disc) * 1000.0
+                        cur_hk = opts.base_commit or "HEAD"
+                        if opts.base_commit is None and inv_lex.git_repo and pol.cochange_enabled:
+                            with contextlib.suppress(OSError, subprocess.CalledProcessError):
+                                cur_hk = subprocess.check_output(
+                                    ["git", "rev-parse", "HEAD"],
+                                    cwd=jail.root,
+                                    stderr=subprocess.DEVNULL,
+                                    text=True,
+                                ).strip()
+                        cas_lex = SourceStore(cdir / "cas")
+                        eligible_lex = {
+                            e.path: e
+                            for e in inv_lex.entries
+                            if e.status in (InventoryStatus.INDEXED, InventoryStatus.PARTIAL)
+                            and e.sha256 is not None
+                        }
+                        for path_l, entry_l in eligible_lex.items():
+                            if path_l in inv_lex.contents:
+                                raw_l, _obs_l = inv_lex.contents[path_l]
+                            else:
+                                raw_l = jail.safe_open_read(
+                                    path_l, max_bytes=pol.max_file_bytes, retries=pol.read_retries
+                                ).data
+                            cas_lex.put_bytes(
+                                raw_l, expected_sha256=entry_l.sha256, fsync_each=False
+                            )
+                        cas_lex.flush_storage()
+                        max_gr = conn_lex.execute(
+                            "SELECT COALESCE(MAX(gen), 0) FROM generations"
+                        ).fetchone()
+                        expected_lex_gen = (int(max_gr[0]) if max_gr else 0) + 1
+                        _publish_lexical_snapshot(
+                            conn=conn_lex,
+                            jail=jail,
+                            ws_id=ws_id,
+                            cdir=cdir,
+                            pol=pol,
+                            inv=inv_lex,
+                            eligible_entries=eligible_lex,
+                            cas=cas_lex,
+                            base_commit=opts.base_commit,
+                            cur_history_key=cur_hk,
+                            next_gen=expected_lex_gen,
+                        )
+                        timings["time_to_first_search_ms"] = (
+                            time.perf_counter() - t_start
+                        ) * 1000.0
+                finally:
+                    conn_lex.close()
+
+            if expected_lex_gen is not None:
+                _sync_fault(_stage_barrier, "after_lexical_before_enrichment")
+
     with WriterLock(cdir, blocking=opts.blocking_lock):
-        if opts.force and db_path.exists():
+        if opts.force and expected_lex_gen is None and db_path.exists():
             backup_and_reinitialize(db_path)
 
         conn = open_database(db_path, synchronous=opts.synchronous)
@@ -170,16 +519,36 @@ def sync_workspace(
             # Step 2: Recover/cleanup orphans and determine last committed generation
             recovery_actions = recover_and_cleanup_orphans(cdir, conn)
             if any(a.startswith("corrupt_active_gen:") for a in recovery_actions):
-                # Re-sync cleanly if active generation was corrupted on disk
                 force_rebuild = True
             else:
-                force_rebuild = opts.force
+                force_rebuild = opts.force and expected_lex_gen is None
 
             ws_row = conn.execute(
-                "SELECT ready_gen FROM workspaces WHERE canonical_root = ?",
+                "SELECT ready_gen, structural_ready, dirty_count FROM workspaces "
+                "WHERE canonical_root = ?",
                 (str(jail.root),),
             ).fetchone()
             last_ready_gen = int(ws_row[0]) if ws_row else 0
+            prev_struct_ready = bool(ws_row[1]) if ws_row else False
+            prev_dirty_cnt = int(ws_row[2]) if ws_row else 0
+
+            if expected_lex_gen is not None and last_ready_gen != expected_lex_gen:
+                timings["total"] = (time.perf_counter() - t_start) * 1000.0
+                return _build_report_from_db(
+                    conn=conn,
+                    workspace_root=jail.root,
+                    cache_dir=cdir,
+                    generation=last_ready_gen,
+                    noop=False,
+                    parsed_this_run=0,
+                    reused_this_run=0,
+                    changes={},
+                    timings=timings,
+                    recovery_actions=recovery_actions,
+                    freshness="verified",
+                    degraded_reasons=["stale_enrichment_superseded"],
+                    stale_rejected=True,
+                )
 
             prev_policy_fp: str | None = None
             prev_base_commit: str | None = None
@@ -252,7 +621,7 @@ def sync_workspace(
                 new_base_commit=opts.base_commit,
                 force=force_rebuild,
             )
-            if history_changed:
+            if history_changed or (last_ready_gen > 0 and not prev_struct_ready):
                 has_changes = True
 
             # Verify CAS blobs exist if --verify-hashes or recovery asked
@@ -269,6 +638,13 @@ def sync_workspace(
                         cas.recover_bytes(entry.sha256)
 
             if not has_changes and last_ready_gen > 0:
+                if prev_dirty_cnt > 0:
+                    with write_transaction(conn):
+                        conn.execute(
+                            "UPDATE workspaces SET freshness = 'verified', dirty_count = 0, "
+                            "last_reconcile = ?, degraded_reasons = '[]' WHERE workspace_id = ?",
+                            (_now_iso(), ws_id),
+                        )
                 timings["total"] = (time.perf_counter() - t_start) * 1000.0
                 return _build_report_from_db(
                     conn=conn,
@@ -733,10 +1109,25 @@ def sync_workspace(
             graph_dir = cdir / f"graph_gen_{next_gen}"
             manifest_sha = ""
             now_iso = _now_iso()
+            partial_cnt_final = sum(
+                1 for e in final_inventory if e.status == InventoryStatus.PARTIAL
+            )
+            degraded_final = (
+                ["mid_run_mutation_detected"] if mid_run_dirty > 0 else []
+            )
             caps_json = json.dumps(
                 {
                     "lexical": True,
                     "structural": True,
+                    "lexical_ready": True,
+                    "structural_ready": True,
+                    "inventory_complete": True,
+                    "admitted_count": len(eligible_entries),
+                    "searchable_count": len(eligible_entries),
+                    "partial_count": partial_cnt_final,
+                    "skipped_stages": [],
+                    "degraded_reasons": degraded_final,
+                    "source_scope": "saved_files",
                     "scip": False,
                     "history_key": cur_history_key,
                 },
@@ -766,8 +1157,9 @@ def sync_workspace(
                 conn.execute(
                     "INSERT INTO workspaces(workspace_id, canonical_root, "
                     "schema_version, ready_gen, updated_at, lexical_ready, structural_ready, "
-                    "provider_state, freshness, source_scope, dirty_count, last_reconcile) "
-                    "VALUES (?, ?, ?, ?, ?, 1, 1, 'disabled', ?, 'saved_files', ?, ?) "
+                    "provider_state, freshness, source_scope, dirty_count, last_reconcile, "
+                    "degraded_reasons) "
+                    "VALUES (?, ?, ?, ?, ?, 1, 1, 'disabled', ?, 'saved_files', ?, ?, ?) "
                     "ON CONFLICT(workspace_id) DO UPDATE SET "
                     "schema_version = excluded.schema_version, "
                     "updated_at = excluded.updated_at, "
@@ -775,7 +1167,8 @@ def sync_workspace(
                     "structural_ready = 1, "
                     "freshness = excluded.freshness, "
                     "dirty_count = excluded.dirty_count, "
-                    "last_reconcile = excluded.last_reconcile",
+                    "last_reconcile = excluded.last_reconcile, "
+                    "degraded_reasons = excluded.degraded_reasons",
                     (
                         ws_id,
                         str(jail.root),
@@ -785,6 +1178,7 @@ def sync_workspace(
                         freshness_str,
                         mid_run_dirty,
                         now_iso,
+                        json.dumps(degraded_final),
                     ),
                 )
                 conn.execute(
@@ -1320,7 +1714,20 @@ def sync_workspace(
                 change_plan=change_plan,
                 freshness=freshness_str,
                 dirty_count=mid_run_dirty,
+                lexical_ready=True,
+                structural_ready=True,
+                degraded_reasons=degraded_final,
             )
+        except Exception as exc:
+            if expected_lex_gen is not None and conn is not None:
+                with contextlib.suppress(Exception):
+                    reason = f"enrichment_failed:{type(exc).__name__}"
+                    with write_transaction(conn):
+                        conn.execute(
+                            "UPDATE workspaces SET degraded_reasons = ? WHERE workspace_id = ?",
+                            (json.dumps([reason]), ws_id),
+                        )
+            raise
         finally:
             conn.close()
 
@@ -1343,6 +1750,11 @@ def _build_report_from_db(
     change_plan: ChangePlan | None = None,
     freshness: str = "verified",
     dirty_count: int = 0,
+    lexical_ready: bool = True,
+    structural_ready: bool = True,
+    skipped_stages: list[str] | None = None,
+    degraded_reasons: list[str] | None = None,
+    stale_rejected: bool = False,
 ) -> SyncReport:
     from dataclasses import asdict as _asdict
     inv_counts = Counter(
@@ -1406,4 +1818,9 @@ def _build_report_from_db(
         change_plan=_asdict(change_plan) if change_plan is not None else None,
         freshness=freshness,
         dirty_count=dirty_count,
+        lexical_ready=lexical_ready,
+        structural_ready=structural_ready,
+        skipped_stages=list(skipped_stages or []),
+        degraded_reasons=list(degraded_reasons or []),
+        stale_rejected=stale_rejected,
     )
