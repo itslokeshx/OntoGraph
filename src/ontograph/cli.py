@@ -439,6 +439,242 @@ def _cmd_export(args: argparse.Namespace) -> int:
     return 0
 
 
+def _format_retrieval_human(packed: dict[str, Any]) -> str:
+    lines = [
+        f"Retrieve [{packed['status']}] evidence={packed['evidence']} "
+        f"gen={packed['gen']} regime={packed['regime']} ({packed.get('bytes', 0)} B)",
+    ]
+    if packed.get("degraded"):
+        lines.append("Degraded: " + ", ".join(packed["degraded"]))
+    for c in packed.get("results", []):
+        rs = "; ".join(r.get("detail", "") for r in c.get("reasons", [])[:2])
+        lines.append(
+            f"  #{c['rank']:<2} {c['score']:.4f}  {c['path']}  "
+            f"[{','.join(c['ch'])}] prot={c['prot']} {('— ' + rs) if rs else ''}"
+        )
+    pg = packed.get("page", {})
+    if pg.get("more"):
+        lines.append(
+            f"More: showing {pg['vis']}/{pg['total']} (rem_prot={pg['rem_prot']}) "
+            f"cursor={pg.get('cursor')}"
+        )
+    if pg.get("broaden") and pg.get("btok"):
+        lines.append(f"Broaden token: {pg['btok']}")
+    lines.append(f"Next: {packed['next']}")
+    return "\n".join(lines)
+
+
+def _cursor_cache_path(repo: str, cache_dir: str | None, token: str) -> Path:
+    from ontograph.config import default_workspace_cache_dir
+    from ontograph.workspace import WorkspaceJail
+
+    root = WorkspaceJail(repo).root
+    cdir = Path(cache_dir) if cache_dir else default_workspace_cache_dir(root)
+    safe = "".join(ch for ch in token if ch.isalnum() or ch in ("_", "-"))[:64]
+    return cdir / "retrieval_cursors" / f"{safe}.json"
+
+
+def _persist_cli_cursor(
+    repo: str, cache_dir: str | None, resp: Any, *, query_text: str = ""
+) -> None:
+    import os
+    import time
+
+    from ontograph.workspace import ensure_private_dir
+
+    pg = resp.pagination
+    if not pg.cursor and not pg.broaden_token:
+        return
+    cdir = _cursor_cache_path(repo, cache_dir, "x").parent
+    ensure_private_dir(cdir)
+    # Persist only bounded redacted metadata (no raw source/log bytes).
+    common = {
+        "workspace_id": resp.workspace_id,
+        "workspace_root": str(Path(repo).resolve()),
+        "cache_dir": cache_dir,
+        "generation": resp.generation,
+        "snapshot_id": resp.snapshot_id,
+        "profile": resp.profile,
+        "regime": resp.regime,
+        "policy": resp.policy_version,
+        "expires_at": time.time() + 600.0,
+        "page_size": pg.page_size,
+    }
+    if pg.cursor:
+        cp = _cursor_cache_path(repo, cache_dir, pg.cursor)
+        payload = {
+            **common,
+            "kind": "page",
+            "offset": len(resp.results),
+            "pool": [c.to_compact(max_reasons=1) for c in resp.full_pool[:1000]],
+        }
+        cp.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
+        os.chmod(cp, 0o600)
+    if pg.broaden_token:
+        from ontograph.retrieval.diagnostics import redact_text
+
+        bp = _cursor_cache_path(repo, cache_dir, pg.broaden_token)
+        payload = {
+            **common,
+            "kind": "broaden",
+            "broaden_step": 0,
+            "query": redact_text(query_text)[:512],
+        }
+        bp.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
+        os.chmod(bp, 0o600)
+
+
+def _cmd_retrieve(args: argparse.Namespace) -> int:
+    from ontograph.retrieval.contracts import RetrievalProfile, RetrievalRequest
+    from ontograph.retrieval.service import RetrievalService
+
+    auth_roots = tuple(args.authorized_log_root) if args.authorized_log_root else ()
+    if args.log_path and not auth_roots:
+        auth_roots = (str(Path(args.log_path).resolve().parent),)
+    req = RetrievalRequest(
+        workspace_root=args.repo,
+        query_text=args.query or "",
+        cache_dir=args.cache_dir,
+        generation=args.generation,
+        explicit_paths=tuple(args.path or ()),
+        explicit_symbols=tuple(args.symbol or ()),
+        explicit_routes=tuple(args.route or ()),
+        stack_text=args.stack or "",
+        log_path=args.log_path,
+        authorized_log_roots=auth_roots,
+        profile=RetrievalProfile(args.profile),
+        limit=args.limit,
+        deadline_ms=args.deadline_ms,
+        response_budget_bytes=args.budget_bytes,
+        include_tests=bool(args.include_tests),
+        include_docs=bool(args.include_docs),
+        emit_receipt=bool(args.receipt),
+        fusion_mode=args.fusion_mode,
+    )
+    svc = RetrievalService()
+    resp, packed, feat = svc.retrieve(
+        req,
+        explicit_broaden=bool(args.broaden),
+        broaden_cap=args.max_broaden_files,
+        emit_features=bool(args.export_features),
+    )
+    _persist_cli_cursor(args.repo, args.cache_dir, resp, query_text=args.query or "")
+    if args.export_features and feat is not None:
+        from ontograph.retrieval.features import save_feature_bundle
+
+        save_feature_bundle(
+            Path(args.export_features),
+            stem=f"req_{resp.request_id}",
+            features=feat["features"],
+            manifest=feat["manifest"],
+            projection=feat["projection"],
+        )
+    if args.receipt and resp.receipt is not None and args.json:
+        packed["receipt"] = asdict(resp.receipt)
+    _emit(packed, as_json=args.json, human_text=_format_retrieval_human(packed))
+    return 0 if resp.status.value in ("OK", "WEAK_EVIDENCE", "NO_MATCH", "PARTIAL") else 1
+
+
+def _cmd_retrieve_page(args: argparse.Namespace) -> int:
+    import time
+
+    from ontograph.retrieval.service import _open_snapshot_or_lexical_fallback
+    from ontograph.workspace import WorkspaceJail
+
+    cp = _cursor_cache_path(args.repo, args.cache_dir, args.cursor)
+    if not cp.is_file():
+        payload = {"status": "INVALID_INPUT", "degraded": ["cursor_unknown_or_expired"]}
+        _emit(payload, as_json=args.json, human_text="error: cursor unknown or expired")
+        return 1
+    data = json.loads(cp.read_text(encoding="utf-8"))
+    if data.get("kind") != "page" or float(data.get("expires_at", 0)) < time.time():
+        payload = {"status": "INVALID_INPUT", "degraded": ["cursor_expired"]}
+        _emit(payload, as_json=args.json, human_text="error: cursor expired")
+        return 1
+    snap, _fb, ws_id = _open_snapshot_or_lexical_fallback(
+        WorkspaceJail(args.repo).root,
+        cache_dir=Path(args.cache_dir) if args.cache_dir else None,
+    )
+    try:
+        cur_gen = snap.generation
+    finally:
+        snap.close()
+    if ws_id != data.get("workspace_id"):
+        payload = {"status": "INVALID_INPUT", "degraded": ["cursor_workspace_mismatch"]}
+        _emit(payload, as_json=args.json, human_text="error: cursor workspace mismatch")
+        return 1
+    if cur_gen != data.get("generation"):
+        payload = {"status": "STALE_SNAPSHOT", "degraded": ["cursor_generation_superseded"]}
+        _emit(payload, as_json=args.json, human_text="error: snapshot updated since cursor")
+        return 1
+    pool = data.get("pool", [])
+    off = int(args.offset if args.offset is not None else data.get("offset", 0))
+    psize = max(1, min(200, int(args.limit or data.get("page_size", 5))))
+    items = pool[off : off + psize]
+    page_payload: dict[str, Any] = {
+        "status": "OK" if items else "NO_MATCH",
+        "gen": cur_gen,
+        "offset": off,
+        "total": len(pool),
+        "more": (off + len(items)) < len(pool),
+        "results": items,
+    }
+    human = "\n".join(
+        [f"Page gen={cur_gen} [{off}..{off + len(items)}/{len(pool)}]:"]
+        + [f"  #{c['rank']:<2} {c['score']:.4f}  {c['path']}" for c in items]
+    )
+    _emit(page_payload, as_json=args.json, human_text=human)
+    return 0
+
+
+def _cmd_retrieve_broaden(args: argparse.Namespace) -> int:
+    import time
+
+    from ontograph.retrieval.contracts import RetrievalProfile, RetrievalRequest
+    from ontograph.retrieval.service import RetrievalService
+
+    bp = _cursor_cache_path(args.repo, args.cache_dir, args.token)
+    if not bp.is_file():
+        payload = {"status": "INVALID_INPUT", "degraded": ["broaden_token_unknown_or_expired"]}
+        _emit(payload, as_json=args.json, human_text="error: broaden token unknown or expired")
+        return 1
+    data = json.loads(bp.read_text(encoding="utf-8"))
+    if data.get("kind") != "broaden" or float(data.get("expires_at", 0)) < time.time():
+        payload = {"status": "INVALID_INPUT", "degraded": ["broaden_token_expired"]}
+        _emit(payload, as_json=args.json, human_text="error: broaden token expired")
+        return 1
+    next_cap = 1000 if int(data.get("broaden_step", 0)) >= 1 else 500
+    q_txt = args.query or str(data.get("query", ""))
+    req = RetrievalRequest(
+        workspace_root=args.repo,
+        workspace_id=data.get("workspace_id"),
+        generation=int(data["generation"]),
+        query_text=q_txt,
+        cache_dir=args.cache_dir,
+        profile=RetrievalProfile(str(data.get("profile", "default"))),
+        limit=int(args.limit or data.get("page_size", 5)),
+        max_broaden_files=next_cap,
+        response_budget_bytes=args.budget_bytes,
+    )
+    svc = RetrievalService()
+    resp, packed, _ = svc.retrieve(req, explicit_broaden=True, broaden_cap=next_cap)
+    _persist_cli_cursor(args.repo, args.cache_dir, resp, query_text=args.query or "")
+    _emit(packed, as_json=args.json, human_text=_format_retrieval_human(packed))
+    return 0 if resp.status.value in ("OK", "WEAK_EVIDENCE", "NO_MATCH", "PARTIAL") else 1
+
+
+def _cmd_retrieve_eval(args: argparse.Namespace) -> int:
+    from ontograph.retrieval.evaluation import validate_phase02_bundle
+
+    res = validate_phase02_bundle(Path(args.report_dir))
+    _emit(
+        res,
+        as_json=args.json,
+        human_text=f"Phase 2 bundle valid={res['valid']} errors={res['errors']}",
+    )
+    return 0 if res["valid"] else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ontograph", description="OntoGraph Phase 1 CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -573,6 +809,67 @@ def build_parser() -> argparse.ArgumentParser:
     p_exp.add_argument("--out", default=None)
     p_exp.add_argument("--cache-dir", default=None)
     p_exp.set_defaults(func=_cmd_export)
+
+    p_ret = sub.add_parser("retrieve", help="Phase 2 diagnostic retrieval (compact 4 KiB envelope)")
+    p_ret.add_argument("repo")
+    p_ret.add_argument("--query", default="")
+    p_ret.add_argument("--path", action="append", default=None)
+    p_ret.add_argument("--symbol", action="append", default=None)
+    p_ret.add_argument("--route", action="append", default=None)
+    p_ret.add_argument("--stack", default="")
+    p_ret.add_argument("--log-path", default=None)
+    p_ret.add_argument("--authorized-log-root", action="append", default=None)
+    p_ret.add_argument(
+        "--profile",
+        choices=(
+            "default",
+            "exact_only",
+            "lexical",
+            "plain_bm25",
+            "diagnostic_off",
+            "lexical_recovery",
+            "experimental",
+        ),
+        default="default",
+    )
+    p_ret.add_argument("--fusion-mode", choices=("auto", "bm25_first", "rrf"), default="auto")
+    p_ret.add_argument("--limit", type=int, default=5)
+    p_ret.add_argument("--deadline-ms", type=float, default=1500.0)
+    p_ret.add_argument("--budget-bytes", type=int, default=4096)
+    p_ret.add_argument("--generation", type=int, default=None)
+    p_ret.add_argument("--broaden", action="store_true")
+    p_ret.add_argument("--max-broaden-files", type=int, default=500)
+    p_ret.add_argument("--include-tests", action="store_true")
+    p_ret.add_argument("--include-docs", action="store_true")
+    p_ret.add_argument("--receipt", action="store_true")
+    p_ret.add_argument("--export-features", default=None)
+    p_ret.add_argument("--cache-dir", default=None)
+    p_ret.add_argument("--json", action="store_true")
+    p_ret.set_defaults(func=_cmd_retrieve)
+
+    p_rp = sub.add_parser("retrieve-page", help="Fetch next page from a snapshot-bound cursor")
+    p_rp.add_argument("repo")
+    p_rp.add_argument("cursor")
+    p_rp.add_argument("--offset", type=int, default=None)
+    p_rp.add_argument("--limit", type=int, default=None)
+    p_rp.add_argument("--cache-dir", default=None)
+    p_rp.add_argument("--json", action="store_true")
+    p_rp.set_defaults(func=_cmd_retrieve_page)
+
+    p_rb = sub.add_parser("retrieve-broaden", help="Widen discovery on a pinned generation")
+    p_rb.add_argument("repo")
+    p_rb.add_argument("token")
+    p_rb.add_argument("--query", default="")
+    p_rb.add_argument("--limit", type=int, default=None)
+    p_rb.add_argument("--budget-bytes", type=int, default=4096)
+    p_rb.add_argument("--cache-dir", default=None)
+    p_rb.add_argument("--json", action="store_true")
+    p_rb.set_defaults(func=_cmd_retrieve_broaden)
+
+    p_re = sub.add_parser("retrieve-eval", help="Validate a Phase 2 v1.1 report bundle")
+    p_re.add_argument("report_dir")
+    p_re.add_argument("--json", action="store_true")
+    p_re.set_defaults(func=_cmd_retrieve_eval)
 
     return parser
 

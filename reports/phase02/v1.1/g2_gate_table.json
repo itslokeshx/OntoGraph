@@ -1,0 +1,109 @@
+{
+  "schema_version": "g2-gate-table-v1.1",
+  "branch": "phase02/diagnostic-retrieval-v1",
+  "base_phase1_commit": "af2b1e0946fa03e5fbcb3112bf2b585e1b4fc359",
+  "g1_g_status": "PENDING_INDEPENDENT_REVIEW",
+  "phase2_dev_exception": "Owner authorized Phase 2 engineering continuation without manual G1-G review round. All four Phase 1 review queues remain blank and G1-G is NOT waived as passed.",
+  "g2_decision": "ENGINEERING_COMPLETE_PENDING_OWNER_REVIEW",
+  "confirmation_cohort_status": "NOT_RUN_100_ISSUE_CONFIRMATION_PILOT_ONLY_INCONCLUSIVE",
+  "runtime_request_fields": [
+    "workspace_root",
+    "query_text",
+    "workspace_id",
+    "generation",
+    "cache_dir",
+    "explicit_paths",
+    "explicit_symbols",
+    "explicit_routes",
+    "stack_text",
+    "log_path",
+    "authorized_log_roots",
+    "session_id",
+    "profile",
+    "limit",
+    "deadline_ms",
+    "response_budget_bytes",
+    "include_tests",
+    "include_docs",
+    "emit_receipt",
+    "enable_semantic",
+    "fusion_mode",
+    "max_broaden_files",
+    "runtime_observations",
+    "source_map_path"
+  ],
+  "gates": [
+    {
+      "id": "G2.1",
+      "requirement": "Immutable single-snapshot consistency, stale-cursor rejection, corrupt CSR fallback",
+      "status": "PASS",
+      "evidence": "tests/phase02/test_retrieval_contracts_and_invariants.py; benchmarks.json (1000-file corrupt CSR fallback 25.15 ms, PARTIAL)"
+    },
+    {
+      "id": "G2.2",
+      "requirement": "Compact UTF-8 JSON envelope <= 4 KiB without truncating JSON/paths/Unicode",
+      "status": "PASS",
+      "evidence": "benchmarks.json (100% <= 4096 B across 500 warm queries, max 2172 B); cli_demo.md"
+    },
+    {
+      "id": "G2.3",
+      "requirement": "Streaming diagnostics <= 1,500 ms for 50K lines with exact byte offsets and secret redaction",
+      "status": "PASS",
+      "evidence": "log_benchmark.json (50,000 lines / 3.71 MiB in 741.92 ms, +0.0 MB RSS growth); test_diagnostics_and_lexical.py"
+    },
+    {
+      "id": "G2.4",
+      "requirement": "Protection invariants (target outside BM25 top-400 protected, 700-anchor overflow paged, ambiguity preserved)",
+      "status": "PASS",
+      "evidence": "test_1200_file_protection_outside_bm25_top_400_and_broaden_recovery; test_700_direct_anchors_overflow_paging_and_duplicate_ambiguity"
+    },
+    {
+      "id": "G2.5",
+      "requirement": "OGCSR v1 directed discovery skips self-loops and respects 512-node / 8,192-edge projection cap",
+      "status": "PASS",
+      "evidence": "src/ontograph/retrieval/discovery.py; test_fullstack_bridge_self_loop_skip_unknown_lang_and_partial_ast"
+    },
+    {
+      "id": "G2.6",
+      "requirement": "Zero ML imports on Tier 0; optional Tier 1/2 adapters isolated and honestly NOT_RUN without weights",
+      "status": "PASS",
+      "evidence": "test_tier0_zero_ml_imports; test_semantic_double_cache_revert_reuse_and_redaction; eval_results.json (F/G=NOT_RUN)"
+    },
+    {
+      "id": "G2.7",
+      "requirement": "Frozen 40-slot float32 Feature Schema v1 with safe .npz round-trip and slot 39 = 0 without pre-base",
+      "status": "PASS",
+      "evidence": "feature_schema_v1.json; sample_features.npz; test_feature_schema_v1_40_slot_roundtrip_and_parity"
+    },
+    {
+      "id": "G2.8",
+      "requirement": "Blinded evaluation, sealed SHA-256 predictions, label-swap invariance, equal-budget arm H",
+      "status": "PASS",
+      "evidence": "eval_results.json; predictions_sealed.json; test_blinded_eval_label_swap_invariance_and_validator"
+    },
+    {
+      "id": "G2.9",
+      "requirement": "Warm query latency <= 1,500 ms monotonic deadline across scales up to 10K files",
+      "status": "PASS",
+      "evidence": "benchmarks.json (10K p95=315.823 ms, max=369.256 ms; 5K p95=168.88 ms; 1K p95=41.118 ms)"
+    },
+    {
+      "id": "G2.10",
+      "requirement": "Confirmatory real-world OSS evaluation (>=5 repo families, statistical power)",
+      "status": "INCONCLUSIVE_PILOT_ONLY",
+      "evidence": "eval_results.json real_pilot_cohort: 2 repos (pallets/click, expressjs/express), 4 pre-fix commits, marked INCONCLUSIVE_FEW_CLUSTERS"
+    },
+    {
+      "id": "G2.11",
+      "requirement": "Phase 1 G1-G graph precision independent human review",
+      "status": "PENDING_INDEPENDENT_REVIEW",
+      "evidence": "Preserved untouched under reports/phase01/ with blank review queues"
+    },
+    {
+      "id": "G2.12",
+      "requirement": "50K synthetic file scale benchmark",
+      "status": "NOT_RUN_DISK_BUDGET",
+      "evidence": "Root volume had 5.17-5.20 GiB free; largest measured scale was 10,000 files (48.4 MiB packed cache)"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "schema_version": "phase02-ledger-v1",
+  "branch": "phase02/diagnostic-retrieval-v1",
+  "base_commit": "af2b1e0946fa03e5fbcb3112bf2b585e1b4fc359",
+  "config_hash": "retrieval-v1.1-c1-v1.1.0-features-v1",
+  "milestones": {
+    "M00": { "status": "DONE", "artifacts": ["baseline_preflight.json", "baseline_probe.json", "integration_map.md", "protocol.md"], "checks": ["doctor", "ruff", "mypy", "pytest(87)", "phase01_validator"] },
+    "M01": { "status": "DONE", "artifacts": ["src/ontograph/retrieval/contracts.py", "src/ontograph/retrieval/service.py", "src/ontograph/cli.py"], "checks": ["4KiB_budget", "opaque_cursors", "stale_gen_rejection", "corrupt_csr_fallback"] },
+    "M02": { "status": "DONE", "artifacts": ["src/ontograph/retrieval/diagnostics.py", "log_benchmark.json"], "checks": ["50k_lines_741.92ms", "split_chunk_redaction", "multiline_pem", "symlink_fifo_uri_rejected"] },
+    "M03": { "status": "DONE", "artifacts": ["src/ontograph/retrieval/lexical.py"], "checks": ["fts_injection_safe", "bm25_sign_verified", "exact_column_mapping"] },
+    "M04": { "status": "DONE", "artifacts": ["src/ontograph/retrieval/policy.py"], "checks": ["1200_file_protection", "700_anchor_overflow", "broaden_recovery"] },
+    "M05": { "status": "DONE", "artifacts": ["src/ontograph/retrieval/discovery.py"], "checks": ["self_loops_skipped", "512n_8192e_projection"] },
+    "M06": { "status": "DONE", "artifacts": ["src/ontograph/retrieval/baseline.py", "src/ontograph/retrieval/semantic.py"], "checks": ["zero_graph_rank_bonus", "tier0_zero_ml", "double_cache_revert_reuse"] },
+    "M07": { "status": "DONE", "artifacts": ["src/ontograph/retrieval/features.py", "feature_schema_v1.json", "sample_features.npz", "sample_features.manifest.json"], "checks": ["40_slots_float32", "npz_roundtrip_ok", "slot39_zero"] },
+    "M08": { "status": "DONE", "artifacts": ["src/ontograph/retrieval/evaluation.py", "eval_manifest.json", "predictions_sealed.json", "eval_results.json", "per_issue_table.json"], "checks": ["blinded_predictor", "sealed_sha256", "label_swap_invariance", "pilot_marked_inconclusive"] },
+    "M09": { "status": "DONE", "artifacts": ["benchmarks.json", "log_benchmark.json", "cli_demo.md"], "checks": ["scales_100_to_10k", "100_warm_queries_per_scale", "50k_log_under_1500ms"] },
+    "M10": { "status": "DONE", "artifacts": ["tests/phase02/test_diagnostics_and_lexical.py", "tests/phase02/test_retrieval_contracts_and_invariants.py", "tests/phase02/test_semantic_features_and_eval.py"], "checks": ["pytest_104_passed", "ruff_clean", "mypy_57_files_clean"] },
+    "M11": { "status": "DONE", "artifacts": ["g2_gate_table.json", "decision_report.md", "reproduce.md", "phase03_handoff.md", "cli_demo.md"], "checks": ["retrieve_eval_validator", "phase01_validator_preserved"] }
+  },
+  "unresolved_risks": [
+    "Phase 1 G1-G remains PENDING_INDEPENDENT_REVIEW (dev exception recorded; blank queues preserved).",
+    "Real OSS pilot covered only 2 repo families / 4 pre-fix commits (INCONCLUSIVE_FEW_CLUSTERS).",
+    "Optional pretrained arms F (blink-code-16M-int8) and G (bge-small-en-v1.5) are NOT_RUN (no local weights).",
+    "50K synthetic file benchmark skipped due to 5.2 GiB free disk on /.",
+    "Arm E graph discovery lifted real-pilot pool recall (pool_frac_gold 0.60->0.825) while deterministic C1 ranking dipped in nDCG@10 (0.2979->0.2372); addressed in Phase 3 learned ranking."
+  ],
+  "next_action": "Owner review of Phase 2 decision_report.md and g2_gate_table.json before authorizing Phase 3 or independent G1-G review."
+}

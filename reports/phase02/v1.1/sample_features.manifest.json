@@ -1,0 +1,42 @@
+{
+  "schema_version": "features-v1",
+  "schema_digest": "1347d8e6ea62edae0af02394c5b8e55cfff2b26488c85db3ce6ce3fb95552bb2",
+  "dtype": "float32",
+  "num_rows": 14,
+  "num_cols": 40,
+  "file_ids": [
+    6,
+    7,
+    3,
+    4,
+    11,
+    12,
+    13,
+    14,
+    15,
+    17,
+    18,
+    19,
+    20,
+    2
+  ],
+  "paths": [
+    "frontend/CheckoutPage.jsx",
+    "frontend/apiClient.js",
+    "backend/orders.js",
+    "backend/server.js",
+    "services/svc_0/handler_00000.py",
+    "services/svc_0/handler_00001.py",
+    "services/svc_0/handler_00002.py",
+    "services/svc_0/handler_00003.py",
+    "services/svc_0/handler_00010.py",
+    "web/components/cmp_0/Widget_00004.tsx",
+    "web/components/cmp_0/Widget_00005.tsx",
+    "web/components/cmp_0/Widget_00006.tsx",
+    "web/components/cmp_0/Widget_00007.tsx",
+    "backend/late_refund.py"
+  ],
+  "cochange_verified_prebase": false,
+  "npz_file": "sample_features.npz",
+  "has_projection": true
+}
