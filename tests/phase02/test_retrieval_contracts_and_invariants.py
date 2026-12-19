@@ -338,3 +338,79 @@ def test_property_fts_expr_never_contains_unquoted_syntax(raw: str) -> None:
         assert tok.startswith('"') and tok.endswith('"')
         assert '"' not in tok[1:-1]
         assert json.loads(tok)  # valid quoted string
+
+
+def test_graph_discovered_tests_do_not_leapfrog_source_when_excluded(tmp_path: Path) -> None:
+    """Regression: graph-discovered tests stay in pool without outranking source files."""
+    files = {
+        "src/core_payment.py": ("def settle_invoice(inv):\n    return inv\n"),
+        "src/billing_helper.py": (
+            "from src.core_payment import settle_invoice\n"
+            "def run_billing(inv):\n"
+            "    # payment token\n"
+            "    return settle_invoice(inv)\n"
+        ),
+        "tests/test_payment.py": (
+            "from src.core_payment import settle_invoice\n"
+            "def test_payment_settle_invoice():\n"
+            "    # payment payment payment payment payment settle invoice\n"
+            "    return settle_invoice(1)\n"
+        ),
+    }
+    repo, cache = _build_repo(tmp_path, "test_band", files)
+    svc = RetrievalService()
+
+    resp, _, _ = svc.retrieve(
+        RetrievalRequest(
+            workspace_root=str(repo),
+            cache_dir=str(cache),
+            query_text="payment settle invoice",
+            include_tests=False,
+            include_docs=False,
+            limit=5,
+        )
+    )
+    paths = [c.path for c in resp.full_pool]
+    # Test file remains discoverable in pool for recall, but ranked strictly after source files!
+    assert "src/core_payment.py" in paths
+    assert "src/billing_helper.py" in paths
+    if "tests/test_payment.py" in paths:
+        assert paths.index("tests/test_payment.py") > paths.index("src/billing_helper.py")
+        assert paths.index("tests/test_payment.py") > paths.index("src/core_payment.py")
+
+    # When include_tests=True, test file is allowed to rank #1 naturally.
+    resp_inc, _, _ = svc.retrieve(
+        RetrievalRequest(
+            workspace_root=str(repo),
+            cache_dir=str(cache),
+            query_text="payment settle invoice",
+            include_tests=True,
+            include_docs=False,
+            limit=5,
+        )
+    )
+    assert resp_inc.full_pool[0].path == "tests/test_payment.py"
+
+
+def test_direct_anchor_strictly_beats_top_bm25_even_alphabetically_later(tmp_path: Path) -> None:
+    """Regression: direct anchor with low BM25 beats alphabetically earlier BM25 #1."""
+    files = {
+        "a_distractor.py": (
+            "def payment_order():\n" + ("    # payment order pending\n" * 8) + "    return 1\n"
+        ),
+        "z_target.py": "def settle_late():\n    return 'done'\n",
+    }
+    repo, cache = _build_repo(tmp_path, "anchor_tie", files)
+    svc = RetrievalService()
+    resp, _, _ = svc.retrieve(
+        RetrievalRequest(
+            workspace_root=str(repo),
+            cache_dir=str(cache),
+            query_text="payment order pending",
+            explicit_paths=("z_target.py",),
+            profile=RetrievalProfile.DEFAULT,
+            limit=5,
+        )
+    )
+    assert resp.full_pool[0].path == "z_target.py"
+    assert resp.full_pool[0].score > resp.full_pool[1].score

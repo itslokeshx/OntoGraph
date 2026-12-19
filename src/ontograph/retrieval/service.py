@@ -723,8 +723,8 @@ class RetrievalService:
                     query_for_fts,
                     limit=500,
                     weights=weights,
-                    include_tests=True,
-                    include_docs=True,
+                    include_tests=request.include_tests,
+                    include_docs=request.include_docs,
                 )
                 recovery_hits = wide_out.hits
                 if broaden_reason:
@@ -759,12 +759,15 @@ class RetrievalService:
                 )
                 proj_file_ids = set(proj.selected_file_ids)
 
+            allow_aux = request.profile == RetrievalProfile.PLAIN_BM25
             ranked = rank_candidates(
                 pool,
                 profile=request.profile,
                 regime=budget.regime,
                 fusion_mode=request.fusion_mode,
                 projected_file_ids=proj_file_ids,
+                include_tests=request.include_tests or allow_aux,
+                include_docs=request.include_docs or allow_aux,
             )
 
             # Optional 40-slot float32 Feature Schema v1 extraction (Phase 3 ready, no training!)

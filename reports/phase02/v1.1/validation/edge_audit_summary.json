@@ -1,0 +1,183 @@
+{
+  "g1_g_status": "PENDING_INDEPENDENT_REVIEW",
+  "note": "Automated structural audit only \u2014 NOT a human G1-G precision verdict.",
+  "snapshots_audited": 11,
+  "total_trusted_edges": 69325,
+  "total_self_loops_in_db": 110,
+  "self_loops_filtered_by_discovery": true,
+  "totals_by_family": {
+    "CONTAINS": 45243,
+    "IMPORTS": 2648,
+    "CALLS": 9990,
+    "INHERITS": 895,
+    "ACCESSES_DATA": 2047,
+    "TESTS": 7355,
+    "HTTP_LINK": 474,
+    "UI_LINK": 673
+  },
+  "per_snapshot": {
+    "click@7e2545f4": {
+      "nodes": 4957,
+      "trusted_edges": 4007,
+      "self_loops_in_db": 1,
+      "by_family": {
+        "CONTAINS": 2251,
+        "IMPORTS": 161,
+        "CALLS": 870,
+        "INHERITS": 73,
+        "ACCESSES_DATA": 43,
+        "TESTS": 609
+      }
+    },
+    "requests@6f205ff4": {
+      "nodes": 2244,
+      "trusted_edges": 1733,
+      "self_loops_in_db": 0,
+      "by_family": {
+        "CONTAINS": 900,
+        "IMPORTS": 106,
+        "CALLS": 598,
+        "INHERITS": 40,
+        "ACCESSES_DATA": 11,
+        "TESTS": 78
+      }
+    },
+    "express@HEAD": {
+      "nodes": 12946,
+      "trusted_edges": 4139,
+      "self_loops_in_db": 0,
+      "by_family": {
+        "CONTAINS": 3325,
+        "IMPORTS": 142,
+        "CALLS": 348,
+        "HTTP_LINK": 230,
+        "ACCESSES_DATA": 94
+      }
+    },
+    "express@9a34acf0": {
+      "nodes": 12578,
+      "trusted_edges": 4025,
+      "self_loops_in_db": 0,
+      "by_family": {
+        "CONTAINS": 3225,
+        "IMPORTS": 141,
+        "CALLS": 341,
+        "HTTP_LINK": 230,
+        "ACCESSES_DATA": 88
+      }
+    },
+    "axios@d0b4227c": {
+      "nodes": 15315,
+      "trusted_edges": 9528,
+      "self_loops_in_db": 7,
+      "by_family": {
+        "CONTAINS": 5823,
+        "IMPORTS": 392,
+        "CALLS": 1580,
+        "INHERITS": 19,
+        "HTTP_LINK": 5,
+        "ACCESSES_DATA": 508,
+        "TESTS": 1201
+      }
+    },
+    "marshmallow@b4bdecd4": {
+      "nodes": 5073,
+      "trusted_edges": 3164,
+      "self_loops_in_db": 13,
+      "by_family": {
+        "CONTAINS": 1767,
+        "IMPORTS": 62,
+        "CALLS": 662,
+        "INHERITS": 412,
+        "HTTP_LINK": 5,
+        "ACCESSES_DATA": 29,
+        "TESTS": 227
+      }
+    },
+    "marked@9b3383fe": {
+      "nodes": 4234,
+      "trusted_edges": 2662,
+      "self_loops_in_db": 6,
+      "by_family": {
+        "CONTAINS": 1957,
+        "IMPORTS": 65,
+        "CALLS": 438,
+        "ACCESSES_DATA": 196,
+        "TESTS": 6
+      }
+    },
+    "zod@3202cedf": {
+      "nodes": 36323,
+      "trusted_edges": 13723,
+      "self_loops_in_db": 68,
+      "by_family": {
+        "CONTAINS": 10817,
+        "IMPORTS": 38,
+        "CALLS": 2256,
+        "INHERITS": 215,
+        "UI_LINK": 25,
+        "HTTP_LINK": 4,
+        "ACCESSES_DATA": 354,
+        "TESTS": 14
+      }
+    },
+    "pino@8faeddc5": {
+      "nodes": 5759,
+      "trusted_edges": 2516,
+      "self_loops_in_db": 1,
+      "by_family": {
+        "CONTAINS": 1577,
+        "IMPORTS": 158,
+        "CALLS": 206,
+        "ACCESSES_DATA": 60,
+        "TESTS": 515
+      }
+    },
+    "hono@e85c476c": {
+      "nodes": 49114,
+      "trusted_edges": 19124,
+      "self_loops_in_db": 9,
+      "by_family": {
+        "CONTAINS": 11307,
+        "IMPORTS": 974,
+        "CALLS": 1633,
+        "INHERITS": 63,
+        "UI_LINK": 648,
+        "ACCESSES_DATA": 635,
+        "TESTS": 3864
+      }
+    },
+    "starlette@271c277d": {
+      "nodes": 6206,
+      "trusted_edges": 4704,
+      "self_loops_in_db": 5,
+      "by_family": {
+        "CONTAINS": 2294,
+        "IMPORTS": 409,
+        "CALLS": 1058,
+        "INHERITS": 73,
+        "ACCESSES_DATA": 29,
+        "TESTS": 841
+      }
+    }
+  },
+  "graph_only_gold_rescues_count": 2,
+  "graph_only_gold_rescues_sample": [
+    {
+      "issue_id": "axios_04",
+      "repo": "axios/axios",
+      "rescued_gold": [
+        "rollup.config.js"
+      ]
+    },
+    {
+      "issue_id": "marshmallow_02",
+      "repo": "marshmallow-code/marshmallow",
+      "rescued_gold": [
+        "src/marshmallow/class_registry.py",
+        "src/marshmallow/decorators.py",
+        "src/marshmallow/schema.py"
+      ]
+    }
+  ]
+}

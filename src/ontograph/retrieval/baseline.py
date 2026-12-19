@@ -242,10 +242,15 @@ def rank_candidates(
     regime: QueryRegime,
     fusion_mode: str = "auto",
     projected_file_ids: set[int] | frozenset[int] = frozenset(),
+    include_tests: bool = True,
+    include_docs: bool = True,
 ) -> list[CandidateRecord]:
     """Deterministically rank the entire candidate pool (never restricts to projected graph).
 
     C1 enforces zero graph-only rank bonus: graph edges aid discovery, never guilt.
+    When `include_tests` / `include_docs` is False, indirectly discovered test/doc files remain
+    in the pool for multi-file recall but are placed strictly after primary source candidates
+    (unless explicitly anchored).
     """
     if not pool:
         return []
@@ -261,8 +266,19 @@ def rank_candidates(
         else:
             effective_fusion = "rrf"
 
-    scored: list[tuple[float, float, RawCandidateState]] = []
+    scored: list[tuple[int, float, float, RawCandidateState]] = []
     for st in pool.values():
+        secondary_band = 0
+        if (
+            profile != RetrievalProfile.PLAIN_BM25
+            and not st.is_direct_anchor
+            and (
+                (not include_tests and is_test_path(st.path))
+                or (not include_docs and is_doc_path(st.path))
+            )
+        ):
+            secondary_band = 1
+
         if profile == RetrievalProfile.PLAIN_BM25:
             # Pure BM25 control: equal-weighted lexical rank only, zero exact/graph bonuses.
             order_score = st.bm25_norm if st.bm25_raw_score is not None else 0.0
@@ -285,8 +301,8 @@ def rank_candidates(
             raw_score = rrf
             order_score = rrf
         else:
-            # BM25-first: exact direct anchor protection leads cleanly, then BM25 normalized score.
-            exact_boost = 1.0 if st.is_direct_anchor else (0.25 if st.is_literal_anchor else 0.0)
+            # BM25-first: exact direct anchor band (2.0) strictly exceeds bm25_norm in [0, 1].
+            exact_boost = 2.0 if st.is_direct_anchor else (0.25 if st.is_literal_anchor else 0.0)
             bm25_part = st.bm25_norm if st.bm25_raw_score is not None else 0.0
             sem_part = 0.1 * max(0.0, min(1.0, st.semantic_score or 0.0))
             order_score = exact_boost + bm25_part + sem_part
@@ -294,19 +310,20 @@ def rank_candidates(
 
         if not math.isfinite(order_score):
             order_score = 0.0
-        scored.append((order_score, raw_score, st))
+        scored.append((secondary_band, order_score, raw_score, st))
 
-    # Deterministic tie-break: score desc, canonical UTF-8 path bytes asc, stable file key asc
+    # Deterministic tie-break: primary band first, score desc, UTF-8 path asc, stable key asc
     scored.sort(
         key=lambda t: (
-            -round(t[0], 9),
-            t[2].path.encode("utf-8"),
-            f"file:{t[2].path}".encode(),
+            t[0],
+            -round(t[1], 9),
+            t[3].path.encode("utf-8"),
+            f"file:{t[3].path}".encode(),
         )
     )
 
     out: list[CandidateRecord] = []
-    for idx, (osc, rsc, st) in enumerate(scored, start=1):
+    for idx, (_band, osc, rsc, st) in enumerate(scored, start=1):
         out.append(
             CandidateRecord(
                 file_id=st.file_id,
