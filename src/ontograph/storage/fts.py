@@ -196,21 +196,45 @@ def search_fts(
 
 
 def verify_fts_integrity(conn: sqlite3.Connection) -> dict[str, Any]:
-    """Run FTS5 integrity-check and verify row counts match indexed text files."""
+    """Run FTS5 integrity-check (on writable DB) and reconcile doc/file/docsize counts."""
+    query_only = int(conn.execute("PRAGMA query_only").fetchone()[0])
     integrity_ok = True
+    mode = "fts5_integrity_check"
     error: str | None = None
-    try:
-        conn.execute("INSERT INTO fts_files(fts_files) VALUES ('integrity-check')")
-    except sqlite3.DatabaseError as exc:
-        integrity_ok = False
-        error = str(exc)
+    if query_only == 0:
+        try:
+            conn.execute("INSERT INTO fts_files(fts_files) VALUES ('integrity-check')")
+        except sqlite3.DatabaseError as exc:
+            if "readonly" in str(exc).lower():
+                mode = "readonly_reconciled"
+            else:
+                integrity_ok = False
+                error = str(exc)
+    else:
+        mode = "readonly_reconciled"
 
     docs_count = int(conn.execute("SELECT COUNT(*) FROM fts_docs").fetchone()[0])
     files_count = int(conn.execute("SELECT COUNT(*) FROM files").fetchone()[0])
+    docsize_count = int(conn.execute("SELECT COUNT(*) FROM fts_files_docsize").fetchone()[0])
+    mismatched_ids = int(
+        conn.execute(
+            "SELECT COUNT(*) FROM files f LEFT JOIN fts_docs d ON d.file_id = f.file_id "
+            "WHERE d.file_id IS NULL"
+        ).fetchone()[0]
+    )
+    ok = (
+        integrity_ok
+        and docs_count == files_count
+        and docsize_count == docs_count
+        and mismatched_ids == 0
+    )
     return {
-        "integrity_ok": integrity_ok and (docs_count == files_count),
+        "integrity_ok": ok,
+        "mode": mode,
         "fts_integrity_check": integrity_ok,
         "fts_docs_count": docs_count,
+        "fts_docsize_count": docsize_count,
         "files_count": files_count,
+        "mismatched_ids": mismatched_ids,
         "error": error,
     }
