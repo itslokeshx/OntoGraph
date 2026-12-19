@@ -200,5 +200,9 @@ class IndexPolicy:
             ",".join(sorted(self.build_dirs)),
             ",".join(sorted(self.allow_paths)),
             ",".join(self.extra_exclude_globs),
+            str(int(self.cochange_enabled)),
+            str(self.cochange_max_files_per_commit),
+            str(self.cochange_min_cooccurrence),
+            str(self.cochange_top_partners),
         ]
         return hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()[:16]

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import posixpath
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -59,7 +60,7 @@ class SymbolTable:
 
 
 def _discover_packages(
-    contents: dict[str, tuple[bytes, object]],
+    contents: Mapping[str, tuple[bytes, object]],
 ) -> tuple[dict[str, tuple[str, str, str]], dict[str, str]]:
     """Discover package roots from package.json, pyproject.toml, and tsconfig.json."""
     pkg_roots: dict[str, tuple[str, str, str]] = {}  # dir -> (pkg_name, ecosystem, cfg_path)
@@ -104,7 +105,7 @@ def _deepest_package_for(rel_path: str, pkg_roots: dict[str, tuple[str, str, str
 
 def build_symbol_table(
     extractions: dict[str, ExtractionResult],
-    contents: dict[str, tuple[bytes, object]],
+    contents: Mapping[str, tuple[bytes, object]],
     file_hashes: dict[str, str],
     generation: int,
 ) -> SymbolTable:
@@ -253,7 +254,7 @@ def build_symbol_table(
 
 
 def load_tsconfig_map(
-    contents: dict[str, tuple[bytes, object]],
+    contents: Mapping[str, tuple[bytes, object]],
 ) -> dict[str, tuple[str, dict[str, list[str]]]]:
     """Parse tsconfig.json / jsconfig.json files into (baseUrl_rel, paths_map) per dir."""
     configs: dict[str, tuple[str, dict[str, list[str]]]] = {}

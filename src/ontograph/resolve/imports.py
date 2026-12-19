@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import posixpath
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from ontograph.extractors.base import ExtractedImport
@@ -80,7 +81,7 @@ def _nearest_tsconfig(
 def _resolve_package_exports(
     pkg_dir: str,
     subpath: str,
-    contents: dict[str, tuple[bytes, object]],
+    contents: Mapping[str, tuple[bytes, object]],
     known_files: set[str],
 ) -> str | None:
     pkg_json_path = f"{pkg_dir}/package.json" if pkg_dir else "package.json"
@@ -122,7 +123,7 @@ def resolve_js_ts_specifier(
     known_files: set[str],
     tsconfigs: dict[str, tuple[str, dict[str, list[str]]]],
     pkg_by_name: dict[str, str],
-    contents: dict[str, tuple[bytes, object]],
+    contents: Mapping[str, tuple[bytes, object]],
 ) -> tuple[str | None, bool, str]:
     """Resolve JS/TS specifier -> (target_file, is_external, resolution_note)."""
     if spec.startswith("./") or spec.startswith("../") or spec == ".":
@@ -297,7 +298,7 @@ def resolve_exported_symbol(
 
 def resolve_all_imports(
     table: SymbolTable,
-    contents: dict[str, tuple[bytes, object]],
+    contents: Mapping[str, tuple[bytes, object]],
     file_hashes: dict[str, str],
     generation: int,
 ) -> ImportResolutionResult:

@@ -194,6 +194,16 @@ DDL_STATEMENTS: tuple[str, ...] = (
         FOREIGN KEY (node_id) REFERENCES nodes(node_id) ON DELETE CASCADE
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS extraction_cache (
+        path TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        language TEXT NOT NULL,
+        parser_version TEXT NOT NULL,
+        payload BLOB NOT NULL,
+        PRIMARY KEY (path, sha256, language, parser_version)
+    )
+    """,
     # Non-redundant lookup indexes
     "CREATE INDEX IF NOT EXISTS idx_files_sha256 ON files(sha256)",
     "CREATE INDEX IF NOT EXISTS idx_inventory_status ON inventory(status)",
