@@ -1,0 +1,592 @@
+{
+  "baseline_sha": "0bd9271517a14c3962d0ee4bc848ff09def14f68",
+  "measurement_sha_prev": "875cea3d38ff73ee46e049e738b599fd27895bcd",
+  "runs": [
+    {
+      "scale": 500,
+      "generator": {
+        "seed": 2026,
+        "target_files": 500,
+        "actual_files": 500,
+        "total_bytes": 125215,
+        "language_mix": {
+          "typescript": 123,
+          "tsx": 123,
+          "javascript": 123,
+          "python": 125,
+          "json": 6
+        },
+        "generation_time_s": 0.03
+      },
+      "cold": {
+        "wall_ms": 690.54,
+        "cpu_ms": 1516.93,
+        "peak_rss_bytes": 59195392,
+        "stage_timings_ms": {
+          "discovery_and_hash": 67.31,
+          "source_cas": 81.39,
+          "parse_and_extract": 212.24,
+          "resolve": 55.52,
+          "cochange": 0.01,
+          "sqlite_stage": 156.52,
+          "graph_compile": 55.22,
+          "total": 680.26
+        },
+        "reader_open": {
+          "pin_ms": 3.178,
+          "q_ms": 0.434,
+          "hits": 4,
+          "reader_rss_bytes": 38572032
+        }
+      },
+      "sqlite_counts": {
+        "inventory": 500,
+        "files": 500,
+        "nodes": 2631,
+        "refs": 1433,
+        "edges": 3232,
+        "fts_docs": 500,
+        "extraction_cache": 500,
+        "generation_sources": 500,
+        "source_blobs": 500
+      },
+      "dbstat_bytes": {
+        "edges": 983040,
+        "nodes": 700416,
+        "extraction_cache": 507904,
+        "refs": 487424,
+        "sqlite_autoindex_edges_1": 438272,
+        "fts_docs": 266240,
+        "sqlite_autoindex_nodes_1": 176128,
+        "fts_files_data": 131072,
+        "idx_nodes_qualname": 98304,
+        "sqlite_autoindex_refs_1": 94208,
+        "inventory": 90112,
+        "sqlite_autoindex_extraction_cache_1": 81920,
+        "files": 77824,
+        "idx_nodes_short_name": 65536,
+        "generation_sources": 61440,
+        "source_blobs": 53248,
+        "idx_nodes_kind": 53248,
+        "idx_edges_dst_family": 49152,
+        "sqlite_autoindex_source_blobs_1": 45056,
+        "idx_files_sha256": 45056,
+        "idx_edges_src_family": 45056,
+        "idx_refs_status": 36864,
+        "idx_nodes_file_id": 36864,
+        "idx_edges_family_trusted": 36864,
+        "sqlite_autoindex_inventory_1": 28672,
+        "sqlite_autoindex_generation_sources_1": 28672,
+        "sqlite_autoindex_files_1": 28672,
+        "idx_refs_target": 20480,
+        "idx_refs_source_file": 20480,
+        "idx_refs_owner": 20480,
+        "sqlite_schema": 16384,
+        "idx_inventory_status": 12288,
+        "fts_files_docsize": 12288,
+        "workspaces": 4096,
+        "sqlite_sequence": 4096,
+        "sqlite_autoindex_workspaces_2": 4096,
+        "sqlite_autoindex_workspaces_1": 4096,
+        "sqlite_autoindex_metadata_1": 4096,
+        "metadata": 4096,
+        "generations": 4096,
+        "fts_files_idx": 4096,
+        "fts_files_config": 4096,
+        "cards": 4096
+      },
+      "disk_bytes": {
+        "db_file": {
+          "apparent": 0,
+          "allocated": 0,
+          "files": 0
+        },
+        "cas": {
+          "apparent": 76163,
+          "allocated": 2048000,
+          "files": 500
+        },
+        "ogcsr": {
+          "apparent": 115775,
+          "allocated": 139264,
+          "files": 10
+        },
+        "total_cache": {
+          "apparent": 5680578,
+          "allocated": 7680000,
+          "files": 514
+        }
+      },
+      "scenarios": {
+        "noop": {
+          "noop": true,
+          "generation": 1,
+          "parsed_this_run": 0,
+          "reused_this_run": 500,
+          "sync_wall_ms": 37.13,
+          "reader_open_after_commit_ms": 3.546,
+          "end_to_first_fresh_read_ms": 254.72,
+          "stage_timings_ms": {
+            "discovery_and_hash": 20.47,
+            "total": 33.87
+          },
+          "wal_before_bytes": 0,
+          "wal_after_bytes": 0
+        },
+        "literal_body_edit_profiled": {
+          "noop": false,
+          "generation": 2,
+          "parsed_this_run": 1,
+          "reused_this_run": 499,
+          "profiled_sync_ms": 529.39,
+          "stage_timings_ms": {
+            "discovery_and_hash": 55.17,
+            "source_cas": 23.26,
+            "parse_and_extract": 49.76,
+            "resolve": 99.96,
+            "cochange": 0.01,
+            "sqlite_stage": 201.59,
+            "graph_compile": 43.45,
+            "total": 509.37
+          },
+          "reader_open_ms": 6.678,
+          "cprofile_top15_tottime": "         568087 function calls (567134 primitive calls) in 0.483 seconds\n\n   Ordered by: internal time\n   List reduced from 490 to 15 due to restriction <15>\n\n   ncalls  tottime  percall  cumtime  percall filename:lineno(function)\n     1545    0.064    0.000    0.064    0.000 {method 'execute' of 'sqlite3.Connection' objects}\n        5    0.052    0.010    0.052    0.010 {method 'executemany' of 'sqlite3.Connection' objects}\n        1    0.027    0.027    0.526    0.526 /home/loki/code/OntoGraph/src/ontograph/index/pipeline.py:126(sync_workspace)\n       12    0.019    0.002    0.019    0.002 {built-in method posix.fsync}\n     7299    0.015    0.000    0.015    0.000 /usr/lib/python3.12/json/encoder.py:205(iterencode)\n     2631    0.015    0.000    0.015    0.000 /home/loki/code/OntoGraph/src/ontograph/index/pipeline.py:591(<lambda>)\n        1    0.014    0.014    0.037    0.037 /home/loki/code/OntoGraph/src/ontograph/resolve/symbols.py:106(build_symbol_table)\n       14    0.012    0.001    0.012    0.001 {method 'fetchall' of 'sqlite3.Cursor' objects}\n      499    0.012    0.000    0.044    0.000 /home/loki/code/OntoGraph/src/ontograph/index/incremental.py:60(deserialize_extraction)\n        1    0.012    0.012    0.043    0.043 /home/loki/code/OntoGraph/src/ontograph/graph/compiler.py:50(compile_ogcsr_generation)\n      507    0.012    0.000    0.012    0.000 /usr/lib/python3.12/json/decoder.py:343(raw_decode)\n    58522    0.010    0.000    0.010    0.000 {method 'get' of 'dict' objects}\n    19000    0.010    0.000    0.028    0.000 /usr/lib/python3.12/fnmatch.py:19(fnmatch)\n        1    0.009    0.009    0.021    0.021 /home/loki/code/OntoGraph/src/ontograph/resolve/routes.py:140(resolve_web_relationships)\n     7299    0.009    0.000    0.036    0.000 /usr/lib/python3.12/json/__init__.py:183(dumps)\n\n\n"
+        },
+        "literal_body_edit_clean": {
+          "noop": false,
+          "generation": 3,
+          "parsed_this_run": 1,
+          "reused_this_run": 499,
+          "sync_wall_ms": 292.3,
+          "reader_open_after_commit_ms": 3.481,
+          "end_to_first_fresh_read_ms": 501.75,
+          "stage_timings_ms": {
+            "discovery_and_hash": 19.52,
+            "source_cas": 7.85,
+            "parse_and_extract": 35.16,
+            "resolve": 39.96,
+            "cochange": 0.01,
+            "sqlite_stage": 121.62,
+            "graph_compile": 28.71,
+            "total": 272.26
+          },
+          "wal_before_bytes": 0,
+          "wal_after_bytes": 0
+        },
+        "symbol_rename": {
+          "noop": false,
+          "generation": 4,
+          "parsed_this_run": 0,
+          "reused_this_run": 500,
+          "sync_wall_ms": 326.39,
+          "reader_open_after_commit_ms": 3.211,
+          "end_to_first_fresh_read_ms": 531.72,
+          "stage_timings_ms": {
+            "discovery_and_hash": 22.12,
+            "source_cas": 7.47,
+            "parse_and_extract": 46.13,
+            "resolve": 46.97,
+            "cochange": 0.03,
+            "sqlite_stage": 136.87,
+            "graph_compile": 27.47,
+            "total": 305.91
+          },
+          "wal_before_bytes": 0,
+          "wal_after_bytes": 0
+        },
+        "revert_symbol": {
+          "noop": true,
+          "generation": 4,
+          "parsed_this_run": 0,
+          "reused_this_run": 500,
+          "sync_wall_ms": 30.94,
+          "reader_open_after_commit_ms": 3.727,
+          "end_to_first_fresh_read_ms": 253.13,
+          "stage_timings_ms": {
+            "discovery_and_hash": 21.32,
+            "total": 27.04
+          },
+          "wal_before_bytes": 0,
+          "wal_after_bytes": 0
+        },
+        "alias_change": {
+          "noop": false,
+          "generation": 5,
+          "parsed_this_run": 1,
+          "reused_this_run": 499,
+          "sync_wall_ms": 432.15,
+          "reader_open_after_commit_ms": 3.955,
+          "end_to_first_fresh_read_ms": 655.19,
+          "stage_timings_ms": {
+            "discovery_and_hash": 22.08,
+            "source_cas": 71.92,
+            "parse_and_extract": 42.1,
+            "resolve": 57.19,
+            "cochange": 0.0,
+            "sqlite_stage": 156.79,
+            "graph_compile": 38.77,
+            "total": 411.41
+          },
+          "wal_before_bytes": 0,
+          "wal_after_bytes": 0
+        },
+        "revert_alias": {
+          "noop": false,
+          "generation": 6,
+          "parsed_this_run": 0,
+          "reused_this_run": 500,
+          "sync_wall_ms": 370.91,
+          "reader_open_after_commit_ms": 3.264,
+          "end_to_first_fresh_read_ms": 579.79,
+          "stage_timings_ms": {
+            "discovery_and_hash": 20.14,
+            "source_cas": 68.24,
+            "parse_and_extract": 44.62,
+            "resolve": 41.85,
+            "cochange": 0.01,
+            "sqlite_stage": 109.54,
+            "graph_compile": 50.23,
+            "total": 353.5
+          },
+          "wal_before_bytes": 0,
+          "wal_after_bytes": 0
+        },
+        "add_temp_file": {
+          "noop": false,
+          "generation": 7,
+          "parsed_this_run": 1,
+          "reused_this_run": 500,
+          "sync_wall_ms": 364.82,
+          "reader_open_after_commit_ms": 1.862,
+          "end_to_first_fresh_read_ms": 626.34,
+          "stage_timings_ms": {
+            "discovery_and_hash": 23.1,
+            "source_cas": 17.9,
+            "parse_and_extract": 46.87,
+            "resolve": 54.81,
+            "cochange": 0.01,
+            "sqlite_stage": 144.09,
+            "graph_compile": 37.51,
+            "total": 345.63
+          },
+          "wal_before_bytes": 0,
+          "wal_after_bytes": 0
+        },
+        "file_delete": {
+          "noop": false,
+          "generation": 8,
+          "parsed_this_run": 0,
+          "reused_this_run": 500,
+          "sync_wall_ms": 427.64,
+          "reader_open_after_commit_ms": 3.866,
+          "end_to_first_fresh_read_ms": 651.41,
+          "stage_timings_ms": {
+            "discovery_and_hash": 21.48,
+            "source_cas": 9.54,
+            "parse_and_extract": 76.39,
+            "resolve": 90.17,
+            "cochange": 0.01,
+            "sqlite_stage": 140.68,
+            "graph_compile": 41.61,
+            "total": 403.32
+          },
+          "wal_before_bytes": 0,
+          "wal_after_bytes": 0
+        }
+      }
+    },
+    {
+      "scale": 5000,
+      "generator": {
+        "seed": 2026,
+        "target_files": 5000,
+        "actual_files": 5000,
+        "total_bytes": 1294376,
+        "language_mix": {
+          "typescript": 1248,
+          "tsx": 1248,
+          "javascript": 1248,
+          "python": 1250,
+          "json": 6
+        },
+        "generation_time_s": 0.268
+      },
+      "cold": {
+        "wall_ms": 6357.07,
+        "cpu_ms": 7103.39,
+        "peak_rss_bytes": 174493696,
+        "stage_timings_ms": {
+          "discovery_and_hash": 601.87,
+          "source_cas": 549.32,
+          "parse_and_extract": 2095.92,
+          "resolve": 861.65,
+          "cochange": 0.01,
+          "sqlite_stage": 1549.88,
+          "graph_compile": 312.22,
+          "total": 6248.09
+        },
+        "reader_open": {
+          "pin_ms": 12.101,
+          "q_ms": 0.542,
+          "hits": 4,
+          "reader_rss_bytes": 60313600
+        }
+      },
+      "sqlite_counts": {
+        "inventory": 5000,
+        "files": 5000,
+        "nodes": 26480,
+        "refs": 14531,
+        "edges": 32585,
+        "fts_docs": 5000,
+        "extraction_cache": 5000,
+        "generation_sources": 5000,
+        "source_blobs": 5000
+      },
+      "dbstat_bytes": {
+        "edges": 10010624,
+        "nodes": 7180288,
+        "extraction_cache": 5124096,
+        "refs": 4980736,
+        "sqlite_autoindex_edges_1": 4423680,
+        "fts_docs": 2785280,
+        "sqlite_autoindex_nodes_1": 1757184,
+        "fts_files_data": 1110016,
+        "idx_nodes_qualname": 925696,
+        "sqlite_autoindex_refs_1": 892928,
+        "inventory": 876544,
+        "sqlite_autoindex_extraction_cache_1": 835584,
+        "files": 749568,
+        "idx_nodes_short_name": 585728,
+        "generation_sources": 548864,
+        "idx_nodes_kind": 495616,
+        "source_blobs": 466944,
+        "idx_edges_dst_family": 417792,
+        "sqlite_autoindex_source_blobs_1": 409600,
+        "idx_files_sha256": 409600,
+        "idx_edges_src_family": 405504,
+        "idx_edges_family_trusted": 352256,
+        "idx_refs_status": 323584,
+        "idx_nodes_file_id": 299008,
+        "sqlite_autoindex_generation_sources_1": 241664,
+        "sqlite_autoindex_inventory_1": 237568,
+        "sqlite_autoindex_files_1": 237568,
+        "idx_refs_owner": 167936,
+        "idx_refs_source_file": 163840,
+        "idx_refs_target": 159744,
+        "idx_inventory_status": 90112,
+        "fts_files_docsize": 65536,
+        "sqlite_schema": 16384,
+        "workspaces": 4096,
+        "sqlite_sequence": 4096,
+        "sqlite_autoindex_workspaces_2": 4096,
+        "sqlite_autoindex_workspaces_1": 4096,
+        "sqlite_autoindex_metadata_1": 4096,
+        "metadata": 4096,
+        "generations": 4096,
+        "fts_files_idx": 4096,
+        "fts_files_config": 4096,
+        "cards": 4096
+      },
+      "disk_bytes": {
+        "db_file": {
+          "apparent": 0,
+          "allocated": 0,
+          "files": 0
+        },
+        "cas": {
+          "apparent": 774528,
+          "allocated": 20480000,
+          "files": 5000
+        },
+        "ogcsr": {
+          "apparent": 1135537,
+          "allocated": 1146880,
+          "files": 10
+        },
+        "total_cache": {
+          "apparent": 56063281,
+          "allocated": 75784192,
+          "files": 5014
+        }
+      },
+      "scenarios": {
+        "noop": {
+          "noop": true,
+          "generation": 1,
+          "parsed_this_run": 0,
+          "reused_this_run": 5000,
+          "sync_wall_ms": 282.55,
+          "reader_open_after_commit_ms": 11.846,
+          "end_to_first_fresh_read_ms": 501.63,
+          "stage_timings_ms": {
+            "discovery_and_hash": 206.29,
+            "total": 247.0
+          },
+          "wal_before_bytes": 0,
+          "wal_after_bytes": 0
+        },
+        "literal_body_edit_profiled": {
+          "noop": false,
+          "generation": 2,
+          "parsed_this_run": 1,
+          "reused_this_run": 4999,
+          "profiled_sync_ms": 6130.28,
+          "stage_timings_ms": {
+            "discovery_and_hash": 668.18,
+            "source_cas": 243.71,
+            "parse_and_extract": 570.53,
+            "resolve": 2073.59,
+            "cochange": 0.02,
+            "sqlite_stage": 1817.26,
+            "graph_compile": 334.07,
+            "total": 6025.58
+          },
+          "reader_open_ms": 11.517,
+          "cprofile_top15_tottime": "         8275535 function calls (8274624 primitive calls) in 5.472 seconds\n\n   Ordered by: internal time\n   List reduced from 427 to 15 due to restriction <15>\n\n   ncalls  tottime  percall  cumtime  percall filename:lineno(function)\n        5    0.574    0.115    0.574    0.115 {method 'executemany' of 'sqlite3.Connection' objects}\n        1    0.547    0.547    0.992    0.992 /home/loki/code/OntoGraph/src/ontograph/resolve/routes.py:140(resolve_web_relationships)\n    15045    0.508    0.000    0.508    0.000 {method 'execute' of 'sqlite3.Connection' objects}\n  3399084    0.460    0.000    0.460    0.000 {method 'get' of 'dict' objects}\n        1    0.268    0.268    6.081    6.081 /home/loki/code/OntoGraph/src/ontograph/index/pipeline.py:126(sync_workspace)\n        1    0.188    0.188    0.329    0.329 /home/loki/code/OntoGraph/src/ontograph/graph/compiler.py:50(compile_ogcsr_generation)\n     5007    0.182    0.000    0.182    0.000 /usr/lib/python3.12/json/decoder.py:343(raw_decode)\n        1    0.142    0.142    0.502    0.502 /home/loki/code/OntoGraph/src/ontograph/resolve/symbols.py:106(build_symbol_table)\n    73599    0.140    0.000    0.140    0.000 /usr/lib/python3.12/json/encoder.py:205(iterencode)\n       14    0.140    0.010    0.140    0.010 {method 'fetchall' of 'sqlite3.Cursor' objects}\n     4999    0.126    0.000    0.532    0.000 /home/loki/code/OntoGraph/src/ontograph/index/incremental.py:60(deserialize_extraction)\n   190000    0.116    0.000    0.347    0.000 /usr/lib/python3.12/fnmatch.py:19(fnmatch)\n        1    0.104    0.104    0.404    0.404 /home/loki/code/OntoGraph/src/ontograph/resolve/calls.py:355(resolve_all_calls)\n    73599    0.083    0.000    0.329    0.000 /usr/lib/python3.12/json/__init__.py:183(dumps)\n   190000    0.078    0.000    0.139    0.000 /usr/lib/python3.12/fnmatch.py:64(fnmatchcase)\n\n\n"
+        },
+        "literal_body_edit_clean": {
+          "noop": false,
+          "generation": 3,
+          "parsed_this_run": 1,
+          "reused_this_run": 4999,
+          "sync_wall_ms": 3673.84,
+          "reader_open_after_commit_ms": 6.078,
+          "end_to_first_fresh_read_ms": 3930.46,
+          "stage_timings_ms": {
+            "discovery_and_hash": 191.02,
+            "source_cas": 85.01,
+            "parse_and_extract": 405.66,
+            "resolve": 750.87,
+            "cochange": 0.01,
+            "sqlite_stage": 1609.33,
+            "graph_compile": 293.06,
+            "total": 3580.71
+          },
+          "wal_before_bytes": 0,
+          "wal_after_bytes": 0
+        },
+        "symbol_rename": {
+          "noop": false,
+          "generation": 4,
+          "parsed_this_run": 0,
+          "reused_this_run": 5000,
+          "sync_wall_ms": 3623.56,
+          "reader_open_after_commit_ms": 12.365,
+          "end_to_first_fresh_read_ms": 3849.49,
+          "stage_timings_ms": {
+            "discovery_and_hash": 188.54,
+            "source_cas": 87.42,
+            "parse_and_extract": 403.12,
+            "resolve": 798.4,
+            "cochange": 0.01,
+            "sqlite_stage": 1537.66,
+            "graph_compile": 286.96,
+            "total": 3532.52
+          },
+          "wal_before_bytes": 0,
+          "wal_after_bytes": 0
+        },
+        "revert_symbol": {
+          "noop": true,
+          "generation": 4,
+          "parsed_this_run": 0,
+          "reused_this_run": 5000,
+          "sync_wall_ms": 253.96,
+          "reader_open_after_commit_ms": 12.192,
+          "end_to_first_fresh_read_ms": 476.04,
+          "stage_timings_ms": {
+            "discovery_and_hash": 180.95,
+            "total": 219.38
+          },
+          "wal_before_bytes": 0,
+          "wal_after_bytes": 0
+        },
+        "alias_change": {
+          "noop": false,
+          "generation": 5,
+          "parsed_this_run": 1,
+          "reused_this_run": 4999,
+          "sync_wall_ms": 3892.72,
+          "reader_open_after_commit_ms": 11.984,
+          "end_to_first_fresh_read_ms": 4119.71,
+          "stage_timings_ms": {
+            "discovery_and_hash": 191.01,
+            "source_cas": 622.13,
+            "parse_and_extract": 419.33,
+            "resolve": 647.98,
+            "cochange": 0.01,
+            "sqlite_stage": 1401.71,
+            "graph_compile": 293.07,
+            "total": 3807.37
+          },
+          "wal_before_bytes": 0,
+          "wal_after_bytes": 0
+        },
+        "revert_alias": {
+          "noop": false,
+          "generation": 6,
+          "parsed_this_run": 0,
+          "reused_this_run": 5000,
+          "sync_wall_ms": 3824.73,
+          "reader_open_after_commit_ms": 6.153,
+          "end_to_first_fresh_read_ms": 4062.22,
+          "stage_timings_ms": {
+            "discovery_and_hash": 174.06,
+            "source_cas": 578.53,
+            "parse_and_extract": 382.8,
+            "resolve": 712.99,
+            "cochange": 0.01,
+            "sqlite_stage": 1385.38,
+            "graph_compile": 285.4,
+            "total": 3741.74
+          },
+          "wal_before_bytes": 0,
+          "wal_after_bytes": 0
+        },
+        "add_temp_file": {
+          "noop": false,
+          "generation": 7,
+          "parsed_this_run": 1,
+          "reused_this_run": 5000,
+          "sync_wall_ms": 3398.98,
+          "reader_open_after_commit_ms": 12.408,
+          "end_to_first_fresh_read_ms": 3609.45,
+          "stage_timings_ms": {
+            "discovery_and_hash": 187.02,
+            "source_cas": 123.45,
+            "parse_and_extract": 470.74,
+            "resolve": 685.29,
+            "cochange": 0.01,
+            "sqlite_stage": 1308.54,
+            "graph_compile": 297.39,
+            "total": 3305.6
+          },
+          "wal_before_bytes": 0,
+          "wal_after_bytes": 0
+        },
+        "file_delete": {
+          "noop": false,
+          "generation": 8,
+          "parsed_this_run": 0,
+          "reused_this_run": 5000,
+          "sync_wall_ms": 3526.75,
+          "reader_open_after_commit_ms": 11.667,
+          "end_to_first_fresh_read_ms": 3732.98,
+          "stage_timings_ms": {
+            "discovery_and_hash": 179.24,
+            "source_cas": 71.93,
+            "parse_and_extract": 351.89,
+            "resolve": 707.08,
+            "cochange": 0.01,
+            "sqlite_stage": 1519.35,
+            "graph_compile": 371.08,
+            "total": 3438.93
+          },
+          "wal_before_bytes": 0,
+          "wal_after_bytes": 0
+        }
+      }
+    }
+  ]
+}

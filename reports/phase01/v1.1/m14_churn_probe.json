@@ -1,0 +1,90 @@
+[
+  {
+    "scale": 500,
+    "literal_edit": {
+      "wall_ms": 420.38,
+      "stages": {
+        "discovery_and_hash": 24.61,
+        "source_cas": 11.61,
+        "parse_and_extract": 50.94,
+        "resolve": 63.59,
+        "cochange": 0.01,
+        "sqlite_stage": 166.23,
+        "graph_compile": 55.42,
+        "total": 397.62
+      },
+      "nodes_before": 2631,
+      "nodes_after": 2631,
+      "edges_before": 3232,
+      "edges_after": 3232,
+      "node_id_range_after": [
+        2632,
+        5262
+      ],
+      "new_node_ids_allocated": 2631,
+      "edge_id_range_after": [
+        3233,
+        6464
+      ],
+      "new_edge_ids_allocated": 3232,
+      "baseline_locality_check": "RED"
+    },
+    "symbol_rename_util0": {
+      "wall_ms": 400.6,
+      "stages": {
+        "discovery_and_hash": 23.91,
+        "source_cas": 9.89,
+        "parse_and_extract": 47.41,
+        "resolve": 52.06,
+        "cochange": 0.01,
+        "sqlite_stage": 179.13,
+        "graph_compile": 44.23,
+        "total": 378.89
+      }
+    }
+  },
+  {
+    "scale": 5000,
+    "literal_edit": {
+      "wall_ms": 4023.52,
+      "stages": {
+        "discovery_and_hash": 225.74,
+        "source_cas": 92.87,
+        "parse_and_extract": 492.54,
+        "resolve": 881.21,
+        "cochange": 0.01,
+        "sqlite_stage": 1628.26,
+        "graph_compile": 350.72,
+        "total": 3925.36
+      },
+      "nodes_before": 26480,
+      "nodes_after": 26480,
+      "edges_before": 32585,
+      "edges_after": 32585,
+      "node_id_range_after": [
+        26481,
+        52960
+      ],
+      "new_node_ids_allocated": 26480,
+      "edge_id_range_after": [
+        32586,
+        65170
+      ],
+      "new_edge_ids_allocated": 32585,
+      "baseline_locality_check": "RED"
+    },
+    "symbol_rename_util0": {
+      "wall_ms": 4687.96,
+      "stages": {
+        "discovery_and_hash": 220.85,
+        "source_cas": 95.57,
+        "parse_and_extract": 473.82,
+        "resolve": 1099.17,
+        "cochange": 0.01,
+        "sqlite_stage": 2068.74,
+        "graph_compile": 352.56,
+        "total": 4580.01
+      }
+    }
+  }
+]
