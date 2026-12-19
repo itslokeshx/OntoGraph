@@ -1,0 +1,248 @@
+{
+  "gate_status": "FAIL",
+  "sampled": 240,
+  "reviewed": 240,
+  "correct": 215,
+  "incorrect": 25,
+  "uncertain": 0,
+  "skipped": 0,
+  "pending": 0,
+  "invalid_verdicts": [],
+  "adjudication_coverage": 1.0,
+  "precision": 0.8958,
+  "ci_95": [
+    0.8508,
+    0.9284
+  ],
+  "by_language": {
+    "javascript": {
+      "correct": 55,
+      "incorrect": 14,
+      "other": 0,
+      "precision": 0.7971,
+      "ci_95": [
+        0.6878,
+        0.8751
+      ]
+    },
+    "jsx": {
+      "correct": 9,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.7009,
+        1.0
+      ]
+    },
+    "python": {
+      "correct": 48,
+      "incorrect": 6,
+      "other": 0,
+      "precision": 0.8889,
+      "ci_95": [
+        0.7781,
+        0.9481
+      ]
+    },
+    "tsx": {
+      "correct": 74,
+      "incorrect": 1,
+      "other": 0,
+      "precision": 0.9867,
+      "ci_95": [
+        0.9283,
+        0.9976
+      ]
+    },
+    "typescript": {
+      "correct": 29,
+      "incorrect": 4,
+      "other": 0,
+      "precision": 0.8788,
+      "ci_95": [
+        0.7267,
+        0.9518
+      ]
+    }
+  },
+  "by_relation": {
+    "CALLS": {
+      "correct": 158,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.9763,
+        1.0
+      ]
+    },
+    "HTTP_LINK": {
+      "correct": 11,
+      "incorrect": 24,
+      "other": 0,
+      "precision": 0.3143,
+      "ci_95": [
+        0.1855,
+        0.4798
+      ]
+    },
+    "UI_LINK": {
+      "correct": 46,
+      "incorrect": 1,
+      "other": 0,
+      "precision": 0.9787,
+      "ci_95": [
+        0.8889,
+        0.9962
+      ]
+    }
+  },
+  "by_tier": {
+    "EXACT_BINDING": {
+      "correct": 60,
+      "incorrect": 1,
+      "other": 0,
+      "precision": 0.9836,
+      "ci_95": [
+        0.9128,
+        0.9971
+      ]
+    },
+    "IMPORT_BINDING": {
+      "correct": 66,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.945,
+        1.0
+      ]
+    },
+    "INHERITED": {
+      "correct": 3,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.4385,
+        1.0
+      ]
+    },
+    "LEXICAL_SCOPE": {
+      "correct": 74,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.9507,
+        1.0
+      ]
+    },
+    "ROUTE_MATCH": {
+      "correct": 11,
+      "incorrect": 24,
+      "other": 0,
+      "precision": 0.3143,
+      "ci_95": [
+        0.1855,
+        0.4798
+      ]
+    },
+    "TYPED_MEMBER": {
+      "correct": 1,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.2065,
+        1.0
+      ]
+    }
+  },
+  "by_repository": {
+    "click": {
+      "correct": 30,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.8865,
+        1.0
+      ]
+    },
+    "cmdk": {
+      "correct": 29,
+      "incorrect": 1,
+      "other": 0,
+      "precision": 0.9667,
+      "ci_95": [
+        0.8333,
+        0.9941
+      ]
+    },
+    "cypress-realworld-app": {
+      "correct": 26,
+      "incorrect": 4,
+      "other": 0,
+      "precision": 0.8667,
+      "ci_95": [
+        0.7032,
+        0.9469
+      ]
+    },
+    "express": {
+      "correct": 16,
+      "incorrect": 14,
+      "other": 0,
+      "precision": 0.5333,
+      "ci_95": [
+        0.3614,
+        0.6977
+      ]
+    },
+    "fastapi": {
+      "correct": 24,
+      "incorrect": 6,
+      "other": 0,
+      "precision": 0.8,
+      "ci_95": [
+        0.6269,
+        0.9049
+      ]
+    },
+    "mocha": {
+      "correct": 30,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.8865,
+        1.0
+      ]
+    },
+    "zod": {
+      "correct": 30,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.8865,
+        1.0
+      ]
+    },
+    "zustand": {
+      "correct": 30,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.8865,
+        1.0
+      ]
+    }
+  },
+  "disclaimer": "AI pre-review only (not independent human adjudication). Official reports/phase01/v1.1/review_queue.jsonl remains blank and Gate G1-G remains PENDING_INDEPENDENT_REVIEW.",
+  "simulated_strict_score_label": "FAIL",
+  "official_g1g_status": "PENDING_INDEPENDENT_REVIEW"
+}
