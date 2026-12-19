@@ -9,7 +9,7 @@ from pathlib import Path
 
 SCHEMA_VERSION = 2
 OGCSR_FORMAT_VERSION = 1
-POLICY_VERSION = "1.1.0"
+POLICY_VERSION = "1.1.1"
 
 DEFAULT_EXCLUDED_DIRS: frozenset[str] = frozenset(
     {

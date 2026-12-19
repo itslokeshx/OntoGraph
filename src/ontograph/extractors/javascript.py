@@ -87,6 +87,29 @@ def _parse_destructuring_pattern(
                 out_destr[node_text(src, child)] = (source_desc, None)
 
 
+def _collect_js_param_names(
+    src: bytes,
+    pat: tree_sitter.Node | None,
+    out: list[str],
+) -> None:
+    if pat is None:
+        return
+    t = pat.type
+    if t == "identifier":
+        out.append(node_text(src, pat))
+    elif t in ("required_parameter", "optional_parameter"):
+        _collect_js_param_names(src, pat.child_by_field_name("pattern"), out)
+    elif t in ("assignment_pattern", "object_assignment_pattern"):
+        _collect_js_param_names(src, pat.child_by_field_name("left"), out)
+    elif t == "shorthand_property_identifier_pattern":
+        out.append(node_text(src, pat))
+    elif t == "pair_pattern":
+        _collect_js_param_names(src, pat.child_by_field_name("value"), out)
+    elif t in ("rest_pattern", "object_pattern", "array_pattern"):
+        for ch in pat.named_children:
+            _collect_js_param_names(src, ch, out)
+
+
 def _walk_errors(node: tree_sitter.Node, out: list[tuple[int, int]]) -> None:
     if node.type == "ERROR" or node.is_missing:
         out.append((node.start_byte, node.end_byte))
@@ -166,11 +189,18 @@ def extract_js_ts_tree(
         raw_q = short_name if parent == "<module>" else f"{parent}.{short_name}"
         return unique_qualname(raw_q)
 
-    def extract_params(params_node: tree_sitter.Node | None) -> tuple[str, dict[str, str]]:
+    def extract_params(
+        params_node: tree_sitter.Node | None,
+        single_param: tree_sitter.Node | None = None,
+    ) -> tuple[str, dict[str, str], tuple[str, ...]]:
         if params_node is None:
-            return "()", {}
+            if single_param is not None and single_param.type == "identifier":
+                pname = node_text(source_bytes, single_param)
+                return f"({pname})", {}, (pname,)
+            return "()", {}, ()
         sig = node_text(source_bytes, params_node)
         ptypes: dict[str, str] = {}
+        pnames: list[str] = []
         for child in params_node.named_children:
             if child.type in ("required_parameter", "optional_parameter"):
                 pat = child.child_by_field_name("pattern")
@@ -179,7 +209,8 @@ def extract_js_ts_tree(
                     tname = _extract_type_name(source_bytes, tnode)
                     if tname:
                         ptypes[node_text(source_bytes, pat)] = tname
-        return sig, ptypes
+            _collect_js_param_names(source_bytes, child, pnames)
+        return sig, ptypes, tuple(dict.fromkeys(pnames))
 
     def add_data_fact_from_call(
         owner_q: str,
@@ -406,6 +437,7 @@ def extract_js_ts_tree(
         is_exported: bool = False,
         export_default: bool = False,
         is_static: bool = False,
+        is_object_property: bool = False,
     ) -> str:
         name_node = node.child_by_field_name("name")
         short_name = override_name or (node_text(source_bytes, name_node) if name_node else None)
@@ -415,7 +447,8 @@ def extract_js_ts_tree(
         identifiers.append(short_name)
         qualname = qualify(short_name)
         params_node = node.child_by_field_name("parameters")
-        sig, ptypes = extract_params(params_node)
+        single_param = node.child_by_field_name("parameter") if params_node is None else None
+        sig, ptypes, pnames = extract_params(params_node, single_param=single_param)
         ls, le = node_lines(node)
         is_async = any(c.type == "async" for c in node.children)
 
@@ -508,6 +541,8 @@ def extract_js_ts_tree(
                 local_var_types=frame_var_types,
                 destructuring_bindings=frame_destr,
                 var_bindings=frame_bindings,
+                param_names=pnames,
+                is_object_property=is_object_property,
                 reliability="error_node" if node.has_error else "exact",
             )
         )
@@ -728,6 +763,8 @@ def extract_js_ts_tree(
                     string_constants[var_name] = unquote_string(node_text(source_bytes, val_node))
                 elif val_node.type == "identifier":
                     bindings[var_name] = f"alias:{node_text(source_bytes, val_node)}"
+                elif sc["qualname"] != "<module>" and var_name not in bindings:
+                    bindings[var_name] = "local_var"
                 visit(val_node)
         elif name_node.type in ("object_pattern", "array_pattern") and val_node is not None:
             src_expr = node_text(source_bytes, val_node)
@@ -1116,16 +1153,21 @@ def extract_js_ts_tree(
             k_n = node.child_by_field_name("key")
             v_n = node.child_by_field_name("value")
             if k_n and v_n and v_n.type in ("arrow_function", "function_expression"):
+                has_inner_name = (
+                    v_n.type == "function_expression"
+                    and v_n.child_by_field_name("name") is not None
+                )
                 handle_function_like(
                     v_n,
                     override_name=unquote_string(node_text(source_bytes, k_n)),
+                    is_object_property=not has_inner_name,
                 )
             else:
                 for c in node.named_children:
                     visit(c)
         elif t == "method_definition":
             is_static = any(c.type == "static" for c in node.children)
-            handle_function_like(node, is_static=is_static)
+            handle_function_like(node, is_static=is_static, is_object_property=True)
         elif t == "string_fragment":
             literals.append(node_text(source_bytes, node))
         elif t in ("identifier", "property_identifier", "type_identifier"):

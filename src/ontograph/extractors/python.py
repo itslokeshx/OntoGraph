@@ -22,6 +22,13 @@ from ontograph.index.inventory import ParseStatus
 _FASTAPI_METHODS = frozenset(
     {"get", "post", "put", "patch", "delete", "options", "head", "api_route"}
 )
+_FLASK_METHODS = frozenset({"get", "post", "put", "patch", "delete", "options", "head"})
+_WEB_CONSTRUCTOR_KINDS: dict[tuple[str, str], str] = {
+    ("fastapi", "FastAPI"): "fastapi_app",
+    ("fastapi", "APIRouter"): "fastapi_router",
+    ("flask", "Flask"): "flask_app",
+    ("flask", "Blueprint"): "flask_blueprint",
+}
 _SQLALCHEMY_METHODS = frozenset({"query", "select", "insert", "update", "delete"})
 _SQL_KW_RE = re.compile(
     r"\b(?:FROM|JOIN|INTO|UPDATE|CREATE\s+TABLE)\s+([`\"]?[A-Za-z_][A-Za-z0-9_]*[`\"]?)",
@@ -83,7 +90,7 @@ def extract_python_tree(
             "qualname": "<module>",
             "var_types": {},
             "bindings": {},
-            "fastapi_vars": {},
+            "web_vars": {},
             "is_class": False,
         }
     ]
@@ -92,14 +99,65 @@ def extract_python_tree(
     def current_scope() -> dict[str, object]:
         return scope_stack[-1]
 
-    def lookup_fastapi_var(vname: str) -> tuple[str, str]:
+    def lookup_binding(vname: str) -> str | None:
+        for frame in reversed(scope_stack):
+            bmap = frame["bindings"]
+            assert isinstance(bmap, dict)
+            if vname in bmap:
+                return str(bmap[vname])
+        return None
+
+    def classify_web_symbol(expr: str) -> str | None:
+        clean = expr.strip()
+        if "." in clean:
+            mod_alias, attr = clean.rsplit(".", 1)
+            b = lookup_binding(mod_alias)
+            if b and b.startswith("import:"):
+                mod = b.split(":", 1)[1].split(".", 1)[0]
+                return _WEB_CONSTRUCTOR_KINDS.get((mod, attr))
+            if b and b.startswith("from:"):
+                parts = b.split(":", 2)
+                if len(parts) == 3:
+                    mod = parts[1].split(".", 1)[0]
+                    return _WEB_CONSTRUCTOR_KINDS.get((mod, attr))
+            top = mod_alias.split(".", 1)[0]
+            return _WEB_CONSTRUCTOR_KINDS.get((top, attr))
+        b = lookup_binding(clean)
+        if b and b.startswith("from:"):
+            parts = b.split(":", 2)
+            if len(parts) == 3:
+                mod = parts[1].split(".", 1)[0]
+                return _WEB_CONSTRUCTOR_KINDS.get((mod, parts[2]))
+        return None
+
+    def lookup_web_var(vname: str) -> tuple[str, str]:
         base = vname.split(".", 1)[0]
         for frame in reversed(scope_stack):
-            fvars = frame["fastapi_vars"]
+            fvars = frame["web_vars"]
             assert isinstance(fvars, dict)
             if base in fvars:
                 return (str(frame["qualname"]), str(fvars[base]))
         return ("<module>", "unknown")
+
+    def extract_flask_methods(args_node: tree_sitter.Node) -> list[str]:
+        for kw in args_node.named_children:
+            if kw.type == "keyword_argument":
+                k_n = kw.child_by_field_name("name")
+                v_n = kw.child_by_field_name("value")
+                if (
+                    k_n
+                    and v_n
+                    and node_text(source_bytes, k_n) == "methods"
+                    and v_n.type in ("list", "tuple", "set")
+                ):
+                    found = [
+                        unquote_string(node_text(source_bytes, elem)).upper()
+                        for elem in v_n.named_children
+                        if elem.type == "string"
+                    ]
+                    if found:
+                        return found
+        return ["GET"]
 
     def unique_qualname(raw_q: str) -> str:
         cnt = used_qualnames.get(raw_q, 0) + 1
@@ -235,7 +293,7 @@ def extract_python_tree(
         else:
             subtype = "function"
 
-        # FastAPI route decorators: @app.post("/api/orders/{id}") / @router.get("/items")
+        # Web framework route decorators: verify receiver provenance before labeling framework!
         for dn in deco_nodes:
             call_n = next((c for c in dn.named_children if c.type == "call"), None)
             if call_n is None:
@@ -248,12 +306,32 @@ def extract_python_tree(
                 if obj_n and attr_n:
                     meth = node_text(source_bytes, attr_n).lower()
                     first_arg = args_n.named_children[0]
-                    if meth in _FASTAPI_METHODS and first_arg.type == "string":
-                        raw_route = unquote_string(node_text(source_bytes, first_arg))
-                        dls, dle = node_lines(dn)
-                        http_m = "GET" if meth == "api_route" else meth.upper()
-                        r_var_txt = node_text(source_bytes, obj_n)
-                        r_scope, r_kind = lookup_fastapi_var(r_var_txt)
+                    if first_arg.type != "string":
+                        continue
+                    raw_route = unquote_string(node_text(source_bytes, first_arg))
+                    dls, dle = node_lines(dn)
+                    r_var_txt = node_text(source_bytes, obj_n)
+                    r_scope, r_kind = lookup_web_var(r_var_txt)
+                    if r_kind in ("fastapi_app", "fastapi_router"):
+                        if meth not in _FASTAPI_METHODS:
+                            continue
+                        fw = "fastapi"
+                        http_methods = ["GET" if meth == "api_route" else meth.upper()]
+                    elif r_kind in ("flask_app", "flask_blueprint"):
+                        if meth == "route":
+                            fw = "flask"
+                            http_methods = extract_flask_methods(args_n)
+                        elif meth in _FLASK_METHODS:
+                            fw = "flask"
+                            http_methods = [meth.upper()]
+                        else:
+                            continue
+                    else:
+                        if meth not in _FASTAPI_METHODS:
+                            continue
+                        fw = "unknown"
+                        http_methods = ["GET" if meth == "api_route" else meth.upper()]
+                    for http_m in http_methods:
                         res.http_facts.append(
                             ExtractedHttpFact(
                                 owner_qualname=qualname,
@@ -261,7 +339,7 @@ def extract_python_tree(
                                 method=http_m,
                                 raw_path=raw_route,
                                 handler_expr=qualname,
-                                framework="fastapi",
+                                framework=fw,
                                 byte_start=dn.start_byte,
                                 byte_end=dn.end_byte,
                                 line_start=dls,
@@ -275,13 +353,17 @@ def extract_python_tree(
 
         frame_var_types: dict[str, str] = {}
         frame_bindings: dict[str, str] = {}
-        frame_fastapi_vars: dict[str, str] = {}
+        frame_web_vars: dict[str, str] = {}
+        for pname, tname in ptypes.items():
+            wk = classify_web_symbol(tname)
+            if wk is not None:
+                frame_web_vars[pname] = wk
         scope_stack.append(
             {
                 "qualname": qualname,
                 "var_types": frame_var_types,
                 "bindings": frame_bindings,
-                "fastapi_vars": frame_fastapi_vars,
+                "web_vars": frame_web_vars,
                 "is_class": False,
             }
         )
@@ -332,13 +414,13 @@ def extract_python_tree(
         parent_q = str(current_scope()["qualname"])
         frame_var_types: dict[str, str] = {}
         frame_bindings: dict[str, str] = {}
-        frame_fastapi_vars: dict[str, str] = {}
+        frame_web_vars: dict[str, str] = {}
         scope_stack.append(
             {
                 "qualname": qualname,
                 "var_types": frame_var_types,
                 "bindings": frame_bindings,
-                "fastapi_vars": frame_fastapi_vars,
+                "web_vars": frame_web_vars,
                 "is_class": True,
             }
         )
@@ -390,19 +472,23 @@ def extract_python_tree(
                         short_callee = callee.rsplit(".", 1)[-1]
                         if short_callee and short_callee[0].isupper():
                             var_types[vname] = short_callee
-                        fvars = sc["fastapi_vars"]
-                        assert isinstance(fvars, dict)
-                        if short_callee == "FastAPI":
-                            fvars[vname] = "fastapi_app"
-                        elif short_callee == "APIRouter":
-                            fvars[vname] = "fastapi_router"
+                        wvars = sc["web_vars"]
+                        assert isinstance(wvars, dict)
+                        wk = classify_web_symbol(callee)
+                        if wk is not None:
+                            wvars[vname] = wk
+                            if sc["qualname"] == "<module>":
+                                res.web_bindings[vname] = wk
+                        if wk in ("fastapi_router", "flask_blueprint"):
+                            pref_key = "prefix" if wk == "fastapi_router" else "url_prefix"
+                            fw_name = "fastapi" if wk == "fastapi_router" else "flask"
                             args_n = right.child_by_field_name("arguments")
                             if args_n is not None:
                                 for kw in args_n.named_children:
                                     if kw.type == "keyword_argument":
                                         k_n = kw.child_by_field_name("name")
                                         v_n = kw.child_by_field_name("value")
-                                        if k_n and v_n and node_text(source_bytes, k_n) == "prefix":
+                                        if k_n and v_n and node_text(source_bytes, k_n) == pref_key:
                                             pref = unquote_string(node_text(source_bytes, v_n))
                                             ls, le = node_lines(right)
                                             res.http_facts.append(
@@ -412,13 +498,13 @@ def extract_python_tree(
                                                     method="USE",
                                                     raw_path=pref,
                                                     handler_expr=None,
-                                                    framework="fastapi",
+                                                    framework=fw_name,
                                                     byte_start=right.start_byte,
                                                     byte_end=right.end_byte,
                                                     line_start=ls,
                                                     line_end=le,
                                                     router_var=vname,
-                                                    receiver_kind="fastapi_router",
+                                                    receiver_kind=wk,
                                                     router_scope=str(sc["qualname"]),
                                                 )
                                             )
@@ -477,18 +563,28 @@ def extract_python_tree(
             )
         )
 
-        # FastAPI router mounting: app.include_router(order_router, prefix="/api")
-        if raw_name == "include_router" and receiver_expr and positional_args:
+        # FastAPI include_router / Flask register_blueprint mounting
+        if (
+            raw_name in ("include_router", "register_blueprint")
+            and receiver_expr
+            and positional_args
+        ):
             mount_target = node_text(source_bytes, positional_args[0])
+            pref_key = "prefix" if raw_name == "include_router" else "url_prefix"
             prefix = ""
             if args_node is not None:
                 for kw in args_node.named_children:
                     if kw.type == "keyword_argument":
                         k_n = kw.child_by_field_name("name")
                         v_n = kw.child_by_field_name("value")
-                        if k_n and v_n and node_text(source_bytes, k_n) == "prefix":
+                        if k_n and v_n and node_text(source_bytes, k_n) == pref_key:
                             prefix = unquote_string(node_text(source_bytes, v_n))
-            r_scope, r_kind = lookup_fastapi_var(receiver_expr)
+            r_scope, r_kind = lookup_web_var(receiver_expr)
+            fw = (
+                "fastapi"
+                if r_kind in ("fastapi_app", "fastapi_router")
+                else ("flask" if r_kind in ("flask_app", "flask_blueprint") else "unknown")
+            )
             res.http_facts.append(
                 ExtractedHttpFact(
                     owner_qualname=owner_q,
@@ -496,7 +592,7 @@ def extract_python_tree(
                     method="USE",
                     raw_path=prefix,
                     handler_expr=mount_target,
-                    framework="fastapi",
+                    framework=fw,
                     byte_start=node.start_byte,
                     byte_end=node.end_byte,
                     line_start=ls,

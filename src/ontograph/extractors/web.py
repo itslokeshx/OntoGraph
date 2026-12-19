@@ -25,7 +25,8 @@ _YAML_KEY_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_.-]*)\s*:", re.MULTILINE)
 _ENV_KEY_RE = re.compile(r"^(?:export\s+)?([A-Z_][A-Z0-9_]*)\s*=", re.MULTILINE)
 _PRISMA_MODEL_RE = re.compile(r"^\s*model\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{", re.MULTILINE)
 _PARAM_SEGMENT_RE = re.compile(
-    r"(\$\{[^}]+\}|\{[A-Za-z0-9_]+\}|\[(?:\.\.\.)?[A-Za-z0-9_]+\]|:[A-Za-z0-9_]+)"
+    r"(\$\{[^}]+\}|\{[A-Za-z0-9_]+\}|<(?:[A-Za-z_][A-Za-z0-9_]*:)?[A-Za-z_][A-Za-z0-9_]*>|"
+    r"\[(?:\.\.\.)?[A-Za-z0-9_]+\]|:[A-Za-z0-9_]+)"
 )
 
 

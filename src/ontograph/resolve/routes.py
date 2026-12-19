@@ -254,9 +254,58 @@ def _is_verified_express_fact(
     return True
 
 
+def _build_python_web_map(
+    table: SymbolTable,
+    imp_res: ImportResolutionResult,
+) -> dict[str, dict[str, str]]:
+    """Propagate exported FastAPI/APIRouter/Flask/Blueprint bindings across imports."""
+    web_map: dict[str, dict[str, str]] = {
+        rel_path: dict(ext.web_bindings)
+        for rel_path, ext in table.extractions.items()
+        if ext.web_bindings
+    }
+    for _ in range(4):
+        changed = False
+        for rel_path in sorted(table.extractions):
+            file_imps = imp_res.local_import_bindings.get(rel_path, {})
+            for local_name, (tfile, orig, is_ext) in file_imps.items():
+                if is_ext or tfile is None:
+                    continue
+                if local_name in web_map.get(rel_path, {}):
+                    continue
+                hit = web_map.get(tfile, {}).get(orig)
+                if hit is not None:
+                    web_map.setdefault(rel_path, {})[local_name] = hit
+                    changed = True
+        if not changed:
+            break
+    return web_map
+
+
+def _resolve_python_web_identity(
+    py_web_map: dict[str, dict[str, str]],
+    rel_path: str,
+    hf: ExtractedHttpFact,
+) -> tuple[str, str]:
+    """Return verified (framework, receiver_kind) for Python web decorators & mounts."""
+    if hf.receiver_kind in ("fastapi_app", "fastapi_router"):
+        return "fastapi", hf.receiver_kind
+    if hf.receiver_kind in ("flask_app", "flask_blueprint"):
+        return "flask", hf.receiver_kind
+    recv = (hf.receiver_expr or hf.router_var or "").split(".", 1)[0]
+    if recv:
+        hit = py_web_map.get(rel_path, {}).get(recv)
+        if hit in ("fastapi_app", "fastapi_router"):
+            return "fastapi", hit
+        if hit in ("flask_app", "flask_blueprint"):
+            return "flask", hit
+    return "unknown", "unknown"
+
+
 def _compute_router_app_owners(
     table: SymbolTable,
     imp_res: ImportResolutionResult,
+    py_web_map: dict[str, dict[str, str]] | None = None,
 ) -> dict[str, list[tuple[str, str, str, str]]]:
     """Propagate root app ownership & prefixes across mounted routers (cycle-safe).
 
@@ -268,8 +317,13 @@ def _compute_router_app_owners(
         for hf in ext.http_facts:
             if hf.fact_kind != "router_mount" or not hf.mount_target:
                 continue
-            if not _is_verified_express_fact(table, imp_res, rel_path, hf):
-                continue
+            if hf.framework == "express":
+                if not _is_verified_express_fact(table, imp_res, rel_path, hf):
+                    continue
+            else:
+                fw, _rk = _resolve_python_web_identity(py_web_map or {}, rel_path, hf)
+                if fw not in ("fastapi", "flask"):
+                    continue
             target_var = hf.mount_target.strip()
             if target_var in file_imps:
                 tfile, _orig, is_ext = file_imps[target_var]
@@ -384,9 +438,10 @@ def resolve_web_relationships(
                     )
                 )
 
-    # 2. HTTP_LINK: propagate cross-file axios clients & app-scoped router mounts
+    # 2. HTTP_LINK: propagate cross-file axios clients, Python web instances & router mounts
     axios_clients = _build_axios_client_map(table, imp_res)
-    router_owners = _compute_router_app_owners(table, imp_res)
+    py_web_map = _build_python_web_map(table, imp_res)
+    router_owners = _compute_router_app_owners(table, imp_res, py_web_map=py_web_map)
     routes_by_method_path: dict[tuple[str, str], list[str]] = {}
 
     for rel_path in sorted(table.extractions):
@@ -402,13 +457,47 @@ def resolve_web_relationships(
         for hf in ext.http_facts:
             if hf.fact_kind not in ("server_route", "next_route"):
                 continue
-            if not _is_verified_express_fact(table, imp_res, rel_path, hf):
-                continue
+            eff_fw = hf.framework
+            eff_rk = hf.receiver_kind
+            if hf.fact_kind == "server_route" and hf.framework == "express":
+                if not _is_verified_express_fact(table, imp_res, rel_path, hf):
+                    continue
+            elif hf.fact_kind == "server_route":
+                eff_fw, eff_rk = _resolve_python_web_identity(py_web_map, rel_path, hf)
+                if eff_fw not in ("fastapi", "flask"):
+                    if target_files is None or rel_path in target_files:
+                        fkey = file_node_key(rel_path)
+                        owner_k = (
+                            table.nodes[fkey].symbol_key
+                            if hf.owner_qualname == "<module>"
+                            else table.by_file_qualname.get(
+                                (rel_path, hf.owner_qualname), table.nodes[fkey]
+                            ).symbol_key
+                        )
+                        result.refs.append(
+                            ReferenceSite(
+                                ref_key=f"ref_http_route:{rel_path}:{hf.byte_start}",
+                                owner_key=owner_k,
+                                source_file=rel_path,
+                                raw_name=f"{hf.method.upper()} {hf.raw_path}",
+                                kind="http_route",
+                                byte_start=hf.byte_start,
+                                byte_end=hf.byte_end,
+                                line_start=hf.line_start,
+                                line_end=hf.line_end,
+                                receiver_expr=hf.receiver_expr,
+                                resolution_status=ResolutionTier.UNRESOLVED,
+                                provenance="unverified_route_framework",
+                                confidence=0.0,
+                                evidence={"decorator_receiver": hf.receiver_expr},
+                            )
+                        )
+                    continue
 
             handler_node: GraphNode | None = None
             if hf.fact_kind == "next_route":
                 handler_node = table.by_file_qualname.get((rel_path, hf.owner_qualname))
-            elif hf.framework == "fastapi":
+            elif eff_fw in ("fastapi", "flask"):
                 handler_node = table.by_file_qualname.get(
                     (rel_path, hf.handler_expr or hf.owner_qualname)
                 )
@@ -422,7 +511,7 @@ def resolve_web_relationships(
                     owner_qualname=hf.owner_qualname,
                 )
 
-            if handler_node is None and hf.framework != "express":
+            if handler_node is None and eff_fw != "express":
                 continue
 
             # Determine app-scoped owners + effective normalized paths
@@ -431,7 +520,7 @@ def resolve_web_relationships(
                 owner_specs = [
                     (pkg_root or "root", normalize_route(hf.raw_path), rel_path, "nextjs")
                 ]
-            elif hf.receiver_kind in ("express_app", "fastapi_app"):
+            elif eff_rk in ("express_app", "fastapi_app", "flask_app"):
                 ns = _format_app_service_ns(
                     pkg_root, rel_path, hf.router_scope or "<module>", hf.router_var or "app"
                 )
@@ -465,7 +554,7 @@ def resolve_web_relationships(
                     result.route_nodes[rkey] = GraphNode(
                         symbol_key=rkey,
                         kind=NodeKind.ROUTE,
-                        subtype=hf.framework,
+                        subtype=eff_fw,
                         qualname=f"{method_up} {norm_path}",
                         short_name=norm_path,
                         file_path=rel_path,
@@ -479,7 +568,7 @@ def resolve_web_relationships(
                             "service": service_ns,
                             "app_file": app_file,
                             "app_var": app_var,
-                            "framework": hf.framework,
+                            "framework": eff_fw,
                         },
                     )
 
@@ -505,7 +594,7 @@ def resolve_web_relationships(
                                 family=RelationFamily.HTTP_LINK,
                                 subtype="middleware",
                                 confidence=TIER_HEURISTIC_CONFIDENCE[ResolutionTier.ROUTE_MATCH],
-                                provenance=f"{hf.framework}_middleware",
+                                provenance=f"{eff_fw}_middleware",
                                 resolution_tier=ResolutionTier.ROUTE_MATCH,
                                 trusted=True,
                                 source_file=rel_path,
@@ -531,7 +620,7 @@ def resolve_web_relationships(
                                 family=RelationFamily.HTTP_LINK,
                                 subtype="handle",
                                 confidence=TIER_HEURISTIC_CONFIDENCE[ResolutionTier.ROUTE_MATCH],
-                                provenance=f"{hf.framework}_route",
+                                provenance=f"{eff_fw}_route",
                                 resolution_tier=ResolutionTier.ROUTE_MATCH,
                                 trusted=True,
                                 source_file=rel_path,

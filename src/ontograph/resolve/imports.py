@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import posixpath
+import sys
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
@@ -21,6 +22,9 @@ from ontograph.resolve.symbols import (
     load_tsconfig_map,
     unresolved_node_key,
 )
+
+_PY_STDLIB_MODULES: frozenset[str] = frozenset(getattr(sys, "stdlib_module_names", ()))
+_PY_ROOT_MARKERS: frozenset[str] = frozenset({"pyproject.toml", "setup.py", "setup.cfg"})
 
 _JS_TS_EXTS: tuple[str, ...] = (
     ".ts",
@@ -186,6 +190,21 @@ def resolve_js_ts_specifier(
     return None, True, "external_package"
 
 
+def python_import_roots(known_files: set[str]) -> list[str]:
+    """Compute legitimate Python import roots (flat root, src/, and project-config roots)."""
+    roots: list[str] = ["", "src"]
+    seen: set[str] = {"", "src"}
+    for path in sorted(known_files):
+        base = posixpath.basename(path)
+        if base in _PY_ROOT_MARKERS:
+            pdir = posixpath.dirname(path)
+            for cand in (pdir, f"{pdir}/src" if pdir else "src"):
+                if cand not in seen:
+                    seen.add(cand)
+                    roots.append(cand)
+    return roots
+
+
 def resolve_python_import(
     from_file: str,
     imp: ExtractedImport,
@@ -212,19 +231,16 @@ def resolve_python_import(
         return None, False, "missing_relative_python"
 
     mod_path = imp.module_specifier.replace(".", "/")
-    roots = ["", "src"] + [r for r in pkg_roots if r not in ("", "src")]
-    # Also allow resolving relative to package root containing from_file
-    from_dir = posixpath.dirname(from_file)
-    while from_dir:
-        if from_dir not in roots:
-            roots.append(from_dir)
-        from_dir = posixpath.dirname(from_dir)
+    top_mod = imp.module_specifier.split(".", 1)[0]
+    is_stdlib = top_mod in _PY_STDLIB_MODULES
+    roots = list(dict.fromkeys(pkg_roots if pkg_roots else ["", "src"]))
 
     for root_prefix in roots:
         base = f"{root_prefix}/{mod_path}" if root_prefix else mod_path
         for cand in (f"{base}.py", f"{base}/__init__.py", f"{base}.pyi"):
             if cand in known_files:
-                return cand, False, "python_absolute"
+                note = "python_absolute_shadows_stdlib" if is_stdlib else "python_absolute"
+                return cand, False, note
         # Handle `from pkg.sub import item` where `item` is a submodule inside `pkg/sub/`
         for orig, _alias in imp.imported_names:
             if orig in ("*", "__side_effect__"):
@@ -232,8 +248,11 @@ def resolve_python_import(
             sub_base = f"{base}/{orig}"
             for cand in (f"{sub_base}.py", f"{sub_base}/__init__.py"):
                 if cand in known_files:
-                    return cand, False, "python_submodule"
+                    note = "python_absolute_shadows_stdlib" if is_stdlib else "python_submodule"
+                    return cand, False, note
 
+    if is_stdlib:
+        return None, True, "stdlib_python_module"
     return None, True, "external_python_package"
 
 
@@ -320,7 +339,7 @@ def resolve_all_imports(
     result = ImportResolutionResult()
     all_known = known_files if known_files is not None else set(file_hashes)
     tsconfigs = load_tsconfig_map(contents)
-    pkg_roots = sorted({posixpath.dirname(p) for p in all_known})
+    pkg_roots = python_import_roots(all_known)
     seen_edges: set[str] = set()
     active_set = sorted(
         p for p in table.extractions if target_files is None or p in target_files

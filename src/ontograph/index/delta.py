@@ -24,6 +24,7 @@ from ontograph.resolve.calls import CallResolutionResult
 from ontograph.resolve.data import DataResolutionResult
 from ontograph.resolve.imports import (
     ImportResolutionResult,
+    python_import_roots,
     resolve_js_ts_specifier,
     resolve_python_import,
 )
@@ -156,6 +157,7 @@ def compute_file_surface(
             "mounts": mount_items,
             "http_clients": sorted(ext.http_client_bindings.items()),
             "express_bindings": sorted(ext.express_bindings.items()),
+            "web_bindings": sorted(ext.web_bindings.items()),
             "compound_exports": sorted(ext.compound_exports.items()),
         },
         separators=(",", ":"),
@@ -773,7 +775,7 @@ def gather_context_paths_for_delta(
     cfg_map = cfg_contents or {}
     tsconfigs = load_tsconfig_map(cfg_map)
     _, pkg_names = _discover_packages(cfg_map)
-    pkg_roots = sorted({posixpath.dirname(p) for p in all_known})
+    pkg_roots = python_import_roots(all_known)
     parsed_now = newly_parsed or {}
 
     # Bounded BFS along outbound `file:<target>` & fresh import targets up to 8 hops

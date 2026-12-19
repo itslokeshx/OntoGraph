@@ -276,7 +276,9 @@ def _resolve_single_call(
     # 2. Unqualified call: fn(...)
     name = call.raw_name
 
-    # 2a. Explicit destructuring binding in enclosing scope (Case 5 protection!)
+    # 2a-2c. Walk lexical scope chain innermost -> outermost respecting JS/TS & Python shadowing.
+    # Destructured bindings, local variables, and parameters shadow nested/outer/module symbols.
+    # Object-literal property keys (`{ onSuccess: () => ... }`) are NOT lexical bindings.
     for frame in scope_chain:
         if name in frame.destructuring_bindings:
             src_expr, _orig_prop = frame.destructuring_bindings[name]
@@ -287,8 +289,6 @@ def _resolve_single_call(
                     return None, ResolutionTier.EXTERNAL, f"destructured_external:{src_fn}", False
             return None, ResolutionTier.UNRESOLVED, f"destructured_binding:{src_expr}", False
 
-    # 2b. Explicit local var binding / require alias in scope or module (Case 4 protection!)
-    for frame in scope_chain:
         if name in frame.var_bindings:
             b = frame.var_bindings[name]
             if b.startswith(("require:", "import:")):
@@ -306,13 +306,27 @@ def _resolve_single_call(
                 for cand in table.by_file_short.get((file_path, alias_target), ()):
                     if cand.subtype not in ("method", "constructor"):
                         return cand, ResolutionTier.LEXICAL_SCOPE, "local_alias", False
+            if b == "local_var":
+                return None, ResolutionTier.UNRESOLVED, "local_callable_binding", False
 
-    # 2c. Nested local definition inside enclosing scope shadows file-level imports
-    for frame in scope_chain:
+        if name in frame.param_names:
+            return None, ResolutionTier.UNRESOLVED, "callable_parameter", False
+
         nested_q = f"{frame.qualname}.{name}"
         nested_node = table.by_file_qualname.get((file_path, nested_q))
         if nested_node is not None:
-            return nested_node, ResolutionTier.LEXICAL_SCOPE, "nested_lexical", False
+            nested_esym = table.extracted_sym_map.get(nested_node.symbol_key)
+            if nested_esym is None or not nested_esym.is_object_property:
+                return nested_node, ResolutionTier.LEXICAL_SCOPE, "nested_lexical", False
+
+        if (
+            frame.short_name == name
+            and not frame.is_object_property
+            and frame.subtype not in ("class", "interface")
+        ):
+            self_node = table.by_file_qualname.get((file_path, frame.qualname))
+            if self_node is not None:
+                return self_node, ResolutionTier.LEXICAL_SCOPE, "self_recursion", False
 
     # 2d. Explicit file-level import binding (supports barrel chains >= 3 hops, Case 8!)
     if name in file_imps:
@@ -330,19 +344,15 @@ def _resolve_single_call(
                 return cand, ResolutionTier.IMPORT_BINDING, "import_direct_decl", False
         return None, ResolutionTier.UNRESOLVED, "import_target_missing", False
 
-    # 2e. Enclosing direct recursion & same-file non-method symbols (respects Case 6!)
-    if (
-        owner_esym is not None
-        and owner_esym.short_name == name
-        and owner_esym.subtype not in ("class", "interface")
-    ):
-        return owner_node, ResolutionTier.LEXICAL_SCOPE, "self_recursion", False
-
-    # Check top-level/module-level functions or classes in same file (exclude methods)
+    # 2e. Check top-level/module-level functions or classes in same file (exclude methods/props)
     same_file_free = [
         n
         for n in table.by_file_short.get((file_path, name), ())
-        if n.subtype not in ("method", "constructor") and "." not in n.qualname
+        if n.subtype not in ("method", "constructor")
+        and "." not in n.qualname
+        and not (
+            (es := table.extracted_sym_map.get(n.symbol_key)) is not None and es.is_object_property
+        )
     ]
     if len(same_file_free) == 1:
         cand = same_file_free[0]

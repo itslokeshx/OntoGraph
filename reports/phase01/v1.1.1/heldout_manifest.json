@@ -1,0 +1,80 @@
+{
+  "experiment": "ontograph-v1.1.1-held-out-5-repo-validation",
+  "registered_at_utc": "2026-12-19T13:54:39.395895+00:00",
+  "selection_criteria": [
+    "Previously unseen across all 18 development/regression repositories (zero overlap with 8 M12/repair repos and 10 v1.1 generalization repos).",
+    "Covers Python import collisions (starlette), multiple Python/JS web frameworks incl. non-Express/non-FastAPI negative control (sqladmin, fastify), complex JS/TS lexical scopes & callbacks (jotai), and full-stack Next.js (nextjs-subscription-payments).",
+    "Permissive OSI-approved licenses (verified from repository LICENSE files upon clone) and moderate shallow-clone sizes.",
+    "Pre-registered via git ls-remote BEFORE cloning or indexing with OntoGraph."
+  ],
+  "repositories": [
+    {
+      "name": "sqladmin",
+      "url": "https://github.com/aminalaee/sqladmin.git",
+      "pinned_commit": "8a4d9e1fcb724208b2bb7e80f252c7ed31b49282",
+      "license_expected": "BSD-3-Clause",
+      "categories": [
+        "fastapi",
+        "starlette",
+        "sqlalchemy",
+        "python",
+        "multi-framework"
+      ],
+      "previously_seen_in_ontograph": false
+    },
+    {
+      "name": "starlette",
+      "url": "https://github.com/encode/starlette.git",
+      "pinned_commit": "2d1424657ace407f5cba93d9678584a42936ea5b",
+      "license_expected": "BSD-3-Clause",
+      "categories": [
+        "python",
+        "asgi",
+        "import-collisions",
+        "routing",
+        "oop"
+      ],
+      "previously_seen_in_ontograph": false
+    },
+    {
+      "name": "fastify",
+      "url": "https://github.com/fastify/fastify.git",
+      "pinned_commit": "af612e69ae7fcd8bdc797e53922dc11f9066e663",
+      "license_expected": "MIT",
+      "categories": [
+        "javascript",
+        "web-framework",
+        "negative-control",
+        "lexical-scopes"
+      ],
+      "previously_seen_in_ontograph": false
+    },
+    {
+      "name": "jotai",
+      "url": "https://github.com/pmndrs/jotai.git",
+      "pinned_commit": "cee57633e01e301cf5a60226f073f9de37544d39",
+      "license_expected": "MIT",
+      "categories": [
+        "react",
+        "typescript",
+        "lexical-scopes",
+        "callbacks",
+        "monorepo"
+      ],
+      "previously_seen_in_ontograph": false
+    },
+    {
+      "name": "nextjs-subscription-payments",
+      "url": "https://github.com/vercel/nextjs-subscription-payments.git",
+      "pinned_commit": "bdd0813206e47e6b218d42f15a7976c8a0d3c3eb",
+      "license_expected": "MIT",
+      "categories": [
+        "nextjs",
+        "react",
+        "typescript",
+        "fullstack"
+      ],
+      "previously_seen_in_ontograph": false
+    }
+  ]
+}

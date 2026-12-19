@@ -32,6 +32,8 @@ class ExtractedSymbol:
     local_var_types: dict[str, str] = field(default_factory=dict)
     destructuring_bindings: dict[str, tuple[str, str | None]] = field(default_factory=dict)
     var_bindings: dict[str, str] = field(default_factory=dict)
+    param_names: tuple[str, ...] = ()
+    is_object_property: bool = False
     reliability: str = "exact"
 
 
@@ -156,6 +158,7 @@ class ExtractionResult:
     string_constants: dict[str, str] = field(default_factory=dict)
     http_client_bindings: dict[str, str] = field(default_factory=dict)
     express_bindings: dict[str, str] = field(default_factory=dict)
+    web_bindings: dict[str, str] = field(default_factory=dict)
     compound_exports: dict[str, str] = field(default_factory=dict)
 
 

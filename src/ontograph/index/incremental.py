@@ -66,7 +66,36 @@ def deserialize_extraction(blob: bytes) -> ExtractionResult:
         parse_status=ParseStatus(str(data["parse_status"])),
         has_syntax_errors=bool(data["has_syntax_errors"]),
         error_spans=[(int(a), int(b)) for a, b in data["error_spans"]],
-        symbols=[ExtractedSymbol(**s) for s in data["symbols"]],
+        symbols=[
+            ExtractedSymbol(
+                qualname=str(s["qualname"]),
+                short_name=str(s["short_name"]),
+                subtype=str(s["subtype"]),
+                byte_start=int(s["byte_start"]),
+                byte_end=int(s["byte_end"]),
+                line_start=int(s["line_start"]),
+                line_end=int(s["line_end"]),
+                parent_qualname=s.get("parent_qualname"),
+                signature=str(s.get("signature", "")),
+                is_exported=bool(s.get("is_exported", False)),
+                is_static=bool(s.get("is_static", False)),
+                is_async=bool(s.get("is_async", False)),
+                is_test=bool(s.get("is_test", False)),
+                decorators=tuple(str(d) for d in s.get("decorators", ())),
+                superclasses=tuple(str(sc) for sc in s.get("superclasses", ())),
+                param_types={str(k): str(v) for k, v in s.get("param_types", {}).items()},
+                local_var_types={str(k): str(v) for k, v in s.get("local_var_types", {}).items()},
+                destructuring_bindings={
+                    str(k): (str(v[0]), str(v[1]) if v[1] is not None else None)
+                    for k, v in s.get("destructuring_bindings", {}).items()
+                },
+                var_bindings={str(k): str(v) for k, v in s.get("var_bindings", {}).items()},
+                param_names=tuple(str(p) for p in s.get("param_names", ())),
+                is_object_property=bool(s.get("is_object_property", False)),
+                reliability=str(s.get("reliability", "exact")),
+            )
+            for s in data["symbols"]
+        ],
         imports=[
             ExtractedImport(
                 scope_qualname=i["scope_qualname"],
@@ -113,6 +142,7 @@ def deserialize_extraction(blob: bytes) -> ExtractionResult:
         string_constants=dict(data.get("string_constants", {})),
         http_client_bindings=dict(data.get("http_client_bindings", {})),
         express_bindings=dict(data.get("express_bindings", {})),
+        web_bindings=dict(data.get("web_bindings", {})),
         compound_exports=dict(data.get("compound_exports", {})),
     )
 
