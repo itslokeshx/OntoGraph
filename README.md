@@ -4,7 +4,7 @@
 
 OntoGraph is a local-first, read-only, model-agnostic MCP code intelligence engine designed to localize bugs across private polyglot repositories (100–50,000+ files) on ordinary 4-core / 8–16 GB laptops without cloud indexing, live per-language LSP daemons, or prompt-prefix cache invalidation.
 
-For the full 71-page research investigation, literature verification, FMEA, and acceptance proofs behind this selection, see [`OntoGraph Research.pdf`](OntoGraph%20Research.pdf). The superseded Phase 1–2 prototype is preserved in [`archive/v1/`](archive/v1/).
+For the full 71-page research investigation, literature verification, FMEA, and acceptance proofs behind this selection, see [`docs/research/OntoGraph Research.pdf`](docs/research/OntoGraph%20Research.pdf). The superseded Phase 1–2 prototype is preserved in git history under `archive/v1/`.
 
 ---
 
@@ -88,7 +88,7 @@ Official MCP SDK v2 Server (5 read-only tools • stdio default / 127.0.0.1 Stre
 
 ---
 
-## Planned Repository Layout
+## Repository Layout
 
 ```text
 OntoGraph/
@@ -106,12 +106,14 @@ OntoGraph/
 │   └── cli/                        # ontograph init, sync, status, locate, model pin, doctor
 ├── training/                       # Offline only (excluded from runtime wheel): Git mirrors, LeakageAuditor, PyG trainer
 ├── benchmarks/                     # 100–50K cgroup systems suite, 12-stress suite, Level-1 & Level-3 harnesses
-├── docs/adr/                       # Frozen ADRs (C3/C4, SQLite+CSR, Tiered Embeddings, MCP Hygiene) & threat model
+├── docs/
+│   ├── adr/                        # Frozen ADRs (C3/C4, SQLite+CSR, Tiered Embeddings, MCP Hygiene) & threat model
+│   ├── blueprints/                 # Architecture and engineering blueprint PDFs
+│   ├── plan/                       # Interactive implementation plan tracker (HTML)
+│   └── research/                   # Foundational research PDF (evaluation protocol, stage prompts)
 ├── manifests/                      # SHA-256 checksummed repo scale & dataset split manifests
 ├── receipts/                       # Archived stage verification receipts (receipts/stage_<N>.json)
-├── tests/                          # 18-category QA suite + mutation & negative-control checks
-├── archive/v1/                     # Superseded Phase 1–2 prototype, reports, and tests
-└── OntoGraph Research.pdf          # Foundational research, evaluation protocol, and stage prompts
+└── tests/                          # 18-category QA suite + mutation & negative-control checks
 ```
 
 ---
