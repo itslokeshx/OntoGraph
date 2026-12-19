@@ -83,6 +83,7 @@ def extract_python_tree(
             "qualname": "<module>",
             "var_types": {},
             "bindings": {},
+            "fastapi_vars": {},
             "is_class": False,
         }
     ]
@@ -90,6 +91,15 @@ def extract_python_tree(
 
     def current_scope() -> dict[str, object]:
         return scope_stack[-1]
+
+    def lookup_fastapi_var(vname: str) -> tuple[str, str]:
+        base = vname.split(".", 1)[0]
+        for frame in reversed(scope_stack):
+            fvars = frame["fastapi_vars"]
+            assert isinstance(fvars, dict)
+            if base in fvars:
+                return (str(frame["qualname"]), str(fvars[base]))
+        return ("<module>", "unknown")
 
     def unique_qualname(raw_q: str) -> str:
         cnt = used_qualnames.get(raw_q, 0) + 1
@@ -242,6 +252,8 @@ def extract_python_tree(
                         raw_route = unquote_string(node_text(source_bytes, first_arg))
                         dls, dle = node_lines(dn)
                         http_m = "GET" if meth == "api_route" else meth.upper()
+                        r_var_txt = node_text(source_bytes, obj_n)
+                        r_scope, r_kind = lookup_fastapi_var(r_var_txt)
                         res.http_facts.append(
                             ExtractedHttpFact(
                                 owner_qualname=qualname,
@@ -254,17 +266,22 @@ def extract_python_tree(
                                 byte_end=dn.end_byte,
                                 line_start=dls,
                                 line_end=dle,
-                                router_var=node_text(source_bytes, obj_n),
+                                router_var=r_var_txt,
+                                receiver_expr=r_var_txt,
+                                receiver_kind=r_kind,
+                                router_scope=r_scope,
                             )
                         )
 
         frame_var_types: dict[str, str] = {}
         frame_bindings: dict[str, str] = {}
+        frame_fastapi_vars: dict[str, str] = {}
         scope_stack.append(
             {
                 "qualname": qualname,
                 "var_types": frame_var_types,
                 "bindings": frame_bindings,
+                "fastapi_vars": frame_fastapi_vars,
                 "is_class": False,
             }
         )
@@ -315,11 +332,13 @@ def extract_python_tree(
         parent_q = str(current_scope()["qualname"])
         frame_var_types: dict[str, str] = {}
         frame_bindings: dict[str, str] = {}
+        frame_fastapi_vars: dict[str, str] = {}
         scope_stack.append(
             {
                 "qualname": qualname,
                 "var_types": frame_var_types,
                 "bindings": frame_bindings,
+                "fastapi_vars": frame_fastapi_vars,
                 "is_class": True,
             }
         )
@@ -366,11 +385,17 @@ def extract_python_tree(
             if right is not None:
                 if right.type == "call":
                     fn_n = right.child_by_field_name("function")
-                    if fn_n is not None and fn_n.type == "identifier":
+                    if fn_n is not None and fn_n.type in ("identifier", "attribute"):
                         callee = node_text(source_bytes, fn_n)
-                        if callee[0].isupper():
-                            var_types[vname] = callee
-                        if callee == "APIRouter":
+                        short_callee = callee.rsplit(".", 1)[-1]
+                        if short_callee and short_callee[0].isupper():
+                            var_types[vname] = short_callee
+                        fvars = sc["fastapi_vars"]
+                        assert isinstance(fvars, dict)
+                        if short_callee == "FastAPI":
+                            fvars[vname] = "fastapi_app"
+                        elif short_callee == "APIRouter":
+                            fvars[vname] = "fastapi_router"
                             args_n = right.child_by_field_name("arguments")
                             if args_n is not None:
                                 for kw in args_n.named_children:
@@ -393,6 +418,8 @@ def extract_python_tree(
                                                     line_start=ls,
                                                     line_end=le,
                                                     router_var=vname,
+                                                    receiver_kind="fastapi_router",
+                                                    router_scope=str(sc["qualname"]),
                                                 )
                                             )
                 elif right.type == "string":
@@ -461,6 +488,7 @@ def extract_python_tree(
                         v_n = kw.child_by_field_name("value")
                         if k_n and v_n and node_text(source_bytes, k_n) == "prefix":
                             prefix = unquote_string(node_text(source_bytes, v_n))
+            r_scope, r_kind = lookup_fastapi_var(receiver_expr)
             res.http_facts.append(
                 ExtractedHttpFact(
                     owner_qualname=owner_q,
@@ -475,6 +503,9 @@ def extract_python_tree(
                     line_end=le,
                     router_var=receiver_expr,
                     mount_target=mount_target,
+                    receiver_expr=receiver_expr,
+                    receiver_kind=r_kind,
+                    router_scope=r_scope,
                 )
             )
 

@@ -150,7 +150,14 @@ def compute_file_surface(
         if hf.fact_kind == "router_mount"
     )
     exp_payload = json.dumps(
-        {"exports": exp_items, "symbols": sym_items, "mounts": mount_items},
+        {
+            "exports": exp_items,
+            "symbols": sym_items,
+            "mounts": mount_items,
+            "http_clients": sorted(ext.http_client_bindings.items()),
+            "express_bindings": sorted(ext.express_bindings.items()),
+            "compound_exports": sorted(ext.compound_exports.items()),
+        },
         separators=(",", ":"),
     ).encode("utf-8")
     exports_digest = hashlib.sha256(exp_payload).hexdigest()[:16]

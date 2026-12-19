@@ -85,11 +85,35 @@ def deserialize_extraction(blob: bytes) -> ExtractionResult:
         exports=[ExtractedExport(**e) for e in data["exports"]],
         calls=[ExtractedCall(**c) for c in data["calls"]],
         ui_facts=[ExtractedUiFact(**u) for u in data["ui_facts"]],
-        http_facts=[ExtractedHttpFact(**h) for h in data["http_facts"]],
+        http_facts=[
+            ExtractedHttpFact(
+                owner_qualname=str(h["owner_qualname"]),
+                fact_kind=str(h["fact_kind"]),
+                method=str(h["method"]),
+                raw_path=str(h["raw_path"]),
+                handler_expr=h.get("handler_expr"),
+                framework=str(h["framework"]),
+                byte_start=int(h["byte_start"]),
+                byte_end=int(h["byte_end"]),
+                line_start=int(h["line_start"]),
+                line_end=int(h["line_end"]),
+                router_var=h.get("router_var"),
+                mount_target=h.get("mount_target"),
+                handler_exprs=tuple(str(x) for x in h.get("handler_exprs", ())),
+                receiver_expr=h.get("receiver_expr"),
+                receiver_kind=str(h.get("receiver_kind", "")),
+                router_scope=str(h.get("router_scope", "")),
+                has_dynamic_leading_segment=bool(h.get("has_dynamic_leading_segment", False)),
+            )
+            for h in data["http_facts"]
+        ],
         data_facts=[ExtractedDataFact(**d) for d in data["data_facts"]],
         identifiers_text=str(data["identifiers_text"]),
         literals_text=str(data["literals_text"]),
         string_constants=dict(data.get("string_constants", {})),
+        http_client_bindings=dict(data.get("http_client_bindings", {})),
+        express_bindings=dict(data.get("express_bindings", {})),
+        compound_exports=dict(data.get("compound_exports", {})),
     )
 
 

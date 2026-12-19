@@ -126,6 +126,8 @@ def extract_js_ts_tree(
     module_var_types: dict[str, str] = {}
     module_destr: dict[str, tuple[str, str | None]] = {}
     module_bindings: dict[str, str] = {}
+    module_http_clients: dict[str, str] = {}
+    module_express_vars: dict[str, str] = {}
 
     # Track per-scope state so shadowing & local bindings stay isolated
     scope_stack: list[dict[str, object]] = [
@@ -135,6 +137,8 @@ def extract_js_ts_tree(
             "var_types": module_var_types,
             "destr": module_destr,
             "bindings": module_bindings,
+            "http_clients": module_http_clients,
+            "express_vars": module_express_vars,
             "has_jsx": False,
         }
     ]
@@ -142,6 +146,15 @@ def extract_js_ts_tree(
 
     def current_scope() -> dict[str, object]:
         return scope_stack[-1]
+
+    def lookup_scoped(var_name: str, field_name: str) -> tuple[str, str] | None:
+        base_var = var_name.split(".", 1)[0]
+        for frame in reversed(scope_stack):
+            mapping = frame[field_name]
+            assert isinstance(mapping, dict)
+            if base_var in mapping:
+                return (str(frame["qualname"]), str(mapping[base_var]))
+        return None
 
     def unique_qualname(raw_q: str) -> str:
         cnt = used_qualnames.get(raw_q, 0) + 1
@@ -393,7 +406,7 @@ def extract_js_ts_tree(
         is_exported: bool = False,
         export_default: bool = False,
         is_static: bool = False,
-    ) -> None:
+    ) -> str:
         name_node = node.child_by_field_name("name")
         short_name = override_name or (node_text(source_bytes, name_node) if name_node else None)
         if not short_name:
@@ -451,6 +464,8 @@ def extract_js_ts_tree(
         frame_var_types: dict[str, str] = {}
         frame_destr: dict[str, tuple[str, str | None]] = {}
         frame_bindings: dict[str, str] = {}
+        frame_http_clients: dict[str, str] = {}
+        frame_express_vars: dict[str, str] = {}
         scope_stack.append(
             {
                 "qualname": qualname,
@@ -458,6 +473,8 @@ def extract_js_ts_tree(
                 "var_types": frame_var_types,
                 "destr": frame_destr,
                 "bindings": frame_bindings,
+                "http_clients": frame_http_clients,
+                "express_vars": frame_express_vars,
                 "has_jsx": False,
             }
         )
@@ -494,6 +511,7 @@ def extract_js_ts_tree(
                 reliability="error_node" if node.has_error else "exact",
             )
         )
+        return qualname
 
     def handle_class_like(
         node: tree_sitter.Node,
@@ -544,6 +562,8 @@ def extract_js_ts_tree(
         frame_var_types: dict[str, str] = {}
         frame_destr: dict[str, tuple[str, str | None]] = {}
         frame_bindings: dict[str, str] = {}
+        frame_http_clients: dict[str, str] = {}
+        frame_express_vars: dict[str, str] = {}
         scope_stack.append(
             {
                 "qualname": qualname,
@@ -551,6 +571,8 @@ def extract_js_ts_tree(
                 "var_types": frame_var_types,
                 "destr": frame_destr,
                 "bindings": frame_bindings,
+                "http_clients": frame_http_clients,
+                "express_vars": frame_express_vars,
                 "has_jsx": False,
             }
         )
@@ -595,9 +617,50 @@ def extract_js_ts_tree(
         var_types = sc["var_types"]
         destr = sc["destr"]
         bindings = sc["bindings"]
+        http_clients = sc["http_clients"]
+        express_vars = sc["express_vars"]
         assert isinstance(var_types, dict)
         assert isinstance(destr, dict)
         assert isinstance(bindings, dict)
+        assert isinstance(http_clients, dict)
+        assert isinstance(express_vars, dict)
+
+        def _record_initializer(vname: str, rhs: tree_sitter.Node) -> None:
+            if rhs.type == "call_expression":
+                rfn = rhs.child_by_field_name("function")
+                rargs = rhs.child_by_field_name("arguments")
+                if rfn is None:
+                    return
+                rfn_txt = _strip_optional_chain(node_text(source_bytes, rfn))
+                rfn_l = rfn_txt.lower()
+                if rfn_l.endswith(".create") and rfn_l.split(".", 1)[0] == "axios":
+                    base_url = ""
+                    if rargs is not None and rargs.named_child_count >= 1:
+                        m_bu = re.search(
+                            r"\bbaseURL\s*:\s*(['\"`])([^'\"`]*)\1",
+                            node_text(source_bytes, rargs.named_children[0]),
+                        )
+                        if m_bu:
+                            base_url = m_bu.group(2)
+                    http_clients[vname] = base_url
+                    if sc["qualname"] == "<module>":
+                        res.http_client_bindings[vname] = base_url
+                elif rfn_txt in ("express",):
+                    express_vars[vname] = "express_app"
+                    if sc["qualname"] == "<module>":
+                        res.express_bindings[vname] = "express_app"
+                elif rfn_txt in ("Router", "express.Router") or rfn_txt.endswith(".Router"):
+                    express_vars[vname] = "express_router"
+                    if sc["qualname"] == "<module>":
+                        res.express_bindings[vname] = "express_router"
+            elif rhs.type == "new_expression":
+                ctor = rhs.child_by_field_name("constructor")
+                if ctor is not None:
+                    ct = node_text(source_bytes, ctor)
+                    if ct in ("Router", "express.Router") or ct.endswith(".Router"):
+                        express_vars[vname] = "express_router"
+                        if sc["qualname"] == "<module>":
+                            res.express_bindings[vname] = "express_router"
 
         ls, le = node_lines(node)
 
@@ -654,6 +717,7 @@ def extract_js_ts_tree(
                         is_exported=is_exported,
                     )
                     return
+                _record_initializer(var_name, val_node)
                 if val_node.type == "new_expression":
                     ctor = val_node.child_by_field_name("constructor")
                     if ctor is not None:
@@ -729,7 +793,18 @@ def extract_js_ts_tree(
                 )
             )
 
+        http_fact = None
         if not is_new:
+            recv_kind = ""
+            r_scope = ""
+            if receiver_expr:
+                ax_hit = lookup_scoped(receiver_expr, "http_clients")
+                ex_hit = lookup_scoped(receiver_expr, "express_vars")
+                if ax_hit is not None:
+                    r_scope, _bu = ax_hit
+                    recv_kind = "axios_client"
+                elif ex_hit is not None:
+                    r_scope, recv_kind = ex_hit
             http_fact = extract_http_fact_from_call(
                 owner_qualname=owner_q,
                 callee_expr=callee_expr,
@@ -739,9 +814,9 @@ def extract_js_ts_tree(
                 line_start=ls,
                 line_end=le,
                 string_constants=string_constants,
+                receiver_kind=recv_kind,
+                router_scope=r_scope,
             )
-            if http_fact is not None:
-                res.http_facts.append(http_fact)
             add_data_fact_from_call(owner_q, callee_expr, args_list, node)
 
         # Visit arguments/children for nested calls & inline callbacks
@@ -749,12 +824,70 @@ def extract_js_ts_tree(
             obj = fn_node.child_by_field_name("object")
             if obj is not None:
                 visit(obj)
+        collected_handlers: list[str] = []
+        collect_express_handlers = (
+            http_fact is not None
+            and http_fact.fact_kind == "server_route"
+            and http_fact.framework == "express"
+        )
         if args_node is not None:
+            pos_idx = 0
             for arg in args_node.named_children:
-                if arg.type in ("arrow_function", "function_expression"):
-                    handle_function_like(arg)
+                if arg.type == "comment":
+                    continue
+                is_handler_arg = collect_express_handlers and pos_idx >= 1
+                pos_idx += 1
+                if is_handler_arg and arg.type == "array":
+                    for elem in arg.named_children:
+                        if elem.type == "comment":
+                            continue
+                        if elem.type in ("arrow_function", "function_expression"):
+                            collected_handlers.append(handle_function_like(elem))
+                        elif elem.type in ("identifier", "member_expression"):
+                            collected_handlers.append(
+                                _strip_optional_chain(node_text(source_bytes, elem)).strip()
+                            )
+                            visit(elem)
+                        else:
+                            collected_handlers.append("<dynamic>")
+                            visit(elem)
+                elif arg.type in ("arrow_function", "function_expression"):
+                    hq = handle_function_like(arg)
+                    if is_handler_arg:
+                        collected_handlers.append(hq)
+                elif is_handler_arg:
+                    if arg.type in ("identifier", "member_expression"):
+                        collected_handlers.append(
+                            _strip_optional_chain(node_text(source_bytes, arg)).strip()
+                        )
+                    else:
+                        collected_handlers.append("<dynamic>")
+                    visit(arg)
                 else:
                     visit(arg)
+
+        if http_fact is not None:
+            if collect_express_handlers and collected_handlers:
+                http_fact = ExtractedHttpFact(
+                    owner_qualname=http_fact.owner_qualname,
+                    fact_kind=http_fact.fact_kind,
+                    method=http_fact.method,
+                    raw_path=http_fact.raw_path,
+                    handler_expr=collected_handlers[-1],
+                    framework=http_fact.framework,
+                    byte_start=http_fact.byte_start,
+                    byte_end=http_fact.byte_end,
+                    line_start=http_fact.line_start,
+                    line_end=http_fact.line_end,
+                    router_var=http_fact.router_var,
+                    mount_target=http_fact.mount_target,
+                    handler_exprs=tuple(collected_handlers[:-1]),
+                    receiver_expr=http_fact.receiver_expr,
+                    receiver_kind=http_fact.receiver_kind,
+                    router_scope=http_fact.router_scope,
+                    has_dynamic_leading_segment=http_fact.has_dynamic_leading_segment,
+                )
+            res.http_facts.append(http_fact)
 
     def handle_jsx_tag(tag_node: tree_sitter.Node) -> None:
         current_scope()["has_jsx"] = True
@@ -892,6 +1025,60 @@ def extract_js_ts_tree(
                 )
             )
             return
+        elif left.type == "identifier":
+            sc = current_scope()
+            http_clients = sc["http_clients"]
+            express_vars = sc["express_vars"]
+            assert isinstance(http_clients, dict)
+            assert isinstance(express_vars, dict)
+            lname = node_text(source_bytes, left)
+            if right.type == "call_expression":
+                rfn = right.child_by_field_name("function")
+                rargs = right.child_by_field_name("arguments")
+                if rfn is not None:
+                    rfn_txt = _strip_optional_chain(node_text(source_bytes, rfn))
+                    rfn_l = rfn_txt.lower()
+                    if rfn_l.endswith(".create") and rfn_l.split(".", 1)[0] == "axios":
+                        base_url = ""
+                        if rargs is not None and rargs.named_child_count >= 1:
+                            m_bu = re.search(
+                                r"\bbaseURL\s*:\s*(['\"`])([^'\"`]*)\1",
+                                node_text(source_bytes, rargs.named_children[0]),
+                            )
+                            if m_bu:
+                                base_url = m_bu.group(2)
+                        http_clients[lname] = base_url
+                        if sc["qualname"] == "<module>":
+                            res.http_client_bindings[lname] = base_url
+                    elif rfn_txt == "express":
+                        express_vars[lname] = "express_app"
+                        if sc["qualname"] == "<module>":
+                            res.express_bindings[lname] = "express_app"
+                    elif rfn_txt in ("Router", "express.Router") or rfn_txt.endswith(".Router"):
+                        express_vars[lname] = "express_router"
+                        if sc["qualname"] == "<module>":
+                            res.express_bindings[lname] = "express_router"
+            elif right.type == "new_expression":
+                ctor = right.child_by_field_name("constructor")
+                if ctor is not None:
+                    ct = node_text(source_bytes, ctor)
+                    if ct in ("Router", "express.Router") or ct.endswith(".Router"):
+                        express_vars[lname] = "express_router"
+                        if sc["qualname"] == "<module>":
+                            res.express_bindings[lname] = "express_router"
+        elif (
+            left.type == "member_expression"
+            and left_txt
+            and left_txt[0].isupper()
+            and current_scope()["qualname"] == "<module>"
+        ):
+            # Compound React component assignment: Card.Header = Header | () => ...
+            if right.type in ("arrow_function", "function_expression"):
+                qname = handle_function_like(right, override_name=left_txt, is_exported=True)
+                res.compound_exports[left_txt] = qname
+                return
+            elif right.type == "identifier":
+                res.compound_exports[left_txt] = node_text(source_bytes, right)
         visit(right)
 
     def visit(

@@ -1,0 +1,778 @@
+{
+  "repositories": [
+    {
+      "name": "express",
+      "commit": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
+      "indexed_files": 209,
+      "partial_files": 0,
+      "pre_repair": {
+        "site_reconciliation": {
+          "total_raw_sites": 9028,
+          "trusted_internal_sites": 417,
+          "speculative_sites": 10,
+          "ambiguous_sites": 0,
+          "external_sites": 2483,
+          "unresolved_sites": 6118,
+          "other_tier_sites": 0,
+          "other_tiers_detail": {},
+          "bucket_sum": 9028,
+          "reconciled": true,
+          "legacy_non_unresolved_conflated": 2910,
+          "legacy_inflation_delta": 2493,
+          "distinct_canonical_trusted_edges": 3984,
+          "directional_graph_edges": 7968
+        },
+        "cold_ms": 1900.68,
+        "noop_ms": 50.55,
+        "reader_vm_hwm_bytes": 39817216
+      },
+      "post_repair": {
+        "site_reconciliation": {
+          "total_raw_sites": 9028,
+          "trusted_internal_sites": 513,
+          "speculative_sites": 10,
+          "ambiguous_sites": 0,
+          "external_sites": 2107,
+          "unresolved_sites": 6398,
+          "other_tier_sites": 0,
+          "other_tiers_detail": {},
+          "bucket_sum": 9028,
+          "reconciled": true,
+          "legacy_non_unresolved_conflated": 2630,
+          "legacy_inflation_delta": 2117,
+          "distinct_canonical_trusted_edges": 4139,
+          "directional_graph_edges": 8278
+        },
+        "trusted_edges_by_family": {
+          "CONTAINS": 3325,
+          "IMPORTS": 142,
+          "CALLS": 348,
+          "HTTP_LINK": 230,
+          "ACCESSES_DATA": 94
+        },
+        "http_link_breakdown": {
+          "handle:trusted=1": 212,
+          "middleware:trusted=1": 18
+        },
+        "http_request_status": {},
+        "http_handler_status": {},
+        "cold_ms": 2003.11,
+        "noop_ms": 47.47,
+        "noop_ok": true,
+        "reader_vm_hwm_bytes": 39866368
+      }
+    },
+    {
+      "name": "mocha",
+      "commit": "7ba3304e7cacc9e34ee28e820fc3c9184c630d4f",
+      "indexed_files": 640,
+      "partial_files": 4,
+      "pre_repair": {
+        "site_reconciliation": {
+          "total_raw_sites": 14393,
+          "trusted_internal_sites": 1692,
+          "speculative_sites": 589,
+          "ambiguous_sites": 3827,
+          "external_sites": 1848,
+          "unresolved_sites": 6437,
+          "other_tier_sites": 0,
+          "other_tiers_detail": {},
+          "bucket_sum": 14393,
+          "reconciled": true,
+          "legacy_non_unresolved_conflated": 7956,
+          "legacy_inflation_delta": 6264,
+          "distinct_canonical_trusted_edges": 8146,
+          "directional_graph_edges": 16292
+        },
+        "cold_ms": 3602.77,
+        "noop_ms": 78.72,
+        "reader_vm_hwm_bytes": 41054208
+      },
+      "post_repair": {
+        "site_reconciliation": {
+          "total_raw_sites": 14393,
+          "trusted_internal_sites": 1712,
+          "speculative_sites": 589,
+          "ambiguous_sites": 3606,
+          "external_sites": 1842,
+          "unresolved_sites": 6644,
+          "other_tier_sites": 0,
+          "other_tiers_detail": {},
+          "bucket_sum": 14393,
+          "reconciled": true,
+          "legacy_non_unresolved_conflated": 7749,
+          "legacy_inflation_delta": 6037,
+          "distinct_canonical_trusted_edges": 8258,
+          "directional_graph_edges": 16516
+        },
+        "trusted_edges_by_family": {
+          "CONTAINS": 6283,
+          "IMPORTS": 329,
+          "CALLS": 718,
+          "INHERITS": 21,
+          "ACCESSES_DATA": 409,
+          "TESTS": 498
+        },
+        "http_link_breakdown": {},
+        "http_request_status": {
+          "EXTERNAL": 1
+        },
+        "http_handler_status": {},
+        "cold_ms": 3691.11,
+        "noop_ms": 74.83,
+        "noop_ok": true,
+        "reader_vm_hwm_bytes": 40984576
+      }
+    },
+    {
+      "name": "zod",
+      "commit": "e3309646b9165cffa3e0af305d9c01f6167bc2da",
+      "indexed_files": 660,
+      "partial_files": 4,
+      "pre_repair": {
+        "site_reconciliation": {
+          "total_raw_sites": 44503,
+          "trusted_internal_sites": 3569,
+          "speculative_sites": 64,
+          "ambiguous_sites": 13,
+          "external_sites": 28768,
+          "unresolved_sites": 12089,
+          "other_tier_sites": 0,
+          "other_tiers_detail": {},
+          "bucket_sum": 44503,
+          "reconciled": true,
+          "legacy_non_unresolved_conflated": 32414,
+          "legacy_inflation_delta": 28845,
+          "distinct_canonical_trusted_edges": 13824,
+          "directional_graph_edges": 27648
+        },
+        "cold_ms": 8334.58,
+        "noop_ms": 148.79,
+        "reader_vm_hwm_bytes": 42541056
+      },
+      "post_repair": {
+        "site_reconciliation": {
+          "total_raw_sites": 44503,
+          "trusted_internal_sites": 3569,
+          "speculative_sites": 64,
+          "ambiguous_sites": 13,
+          "external_sites": 28773,
+          "unresolved_sites": 12084,
+          "other_tier_sites": 0,
+          "other_tiers_detail": {},
+          "bucket_sum": 44503,
+          "reconciled": true,
+          "legacy_non_unresolved_conflated": 32419,
+          "legacy_inflation_delta": 28850,
+          "distinct_canonical_trusted_edges": 13824,
+          "directional_graph_edges": 27648
+        },
+        "trusted_edges_by_family": {
+          "CONTAINS": 10859,
+          "IMPORTS": 38,
+          "CALLS": 2290,
+          "INHERITS": 215,
+          "UI_LINK": 25,
+          "HTTP_LINK": 4,
+          "ACCESSES_DATA": 379,
+          "TESTS": 14
+        },
+        "http_link_breakdown": {
+          "handle:trusted=1": 4
+        },
+        "http_request_status": {
+          "EXTERNAL": 5
+        },
+        "http_handler_status": {},
+        "cold_ms": 9049.03,
+        "noop_ms": 122.98,
+        "noop_ok": true,
+        "reader_vm_hwm_bytes": 42631168
+      }
+    },
+    {
+      "name": "zustand",
+      "commit": "e76346b36c1e29e4de747996748fda3b22cda6d9",
+      "indexed_files": 72,
+      "partial_files": 5,
+      "pre_repair": {
+        "site_reconciliation": {
+          "total_raw_sites": 4097,
+          "trusted_internal_sites": 430,
+          "speculative_sites": 3,
+          "ambiguous_sites": 0,
+          "external_sites": 1865,
+          "unresolved_sites": 1799,
+          "other_tier_sites": 0,
+          "other_tiers_detail": {},
+          "bucket_sum": 4097,
+          "reconciled": true,
+          "legacy_non_unresolved_conflated": 2298,
+          "legacy_inflation_delta": 1868,
+          "distinct_canonical_trusted_edges": 2165,
+          "directional_graph_edges": 4330
+        },
+        "cold_ms": 1047.41,
+        "noop_ms": 33.68,
+        "reader_vm_hwm_bytes": 41304064
+      },
+      "post_repair": {
+        "site_reconciliation": {
+          "total_raw_sites": 4097,
+          "trusted_internal_sites": 430,
+          "speculative_sites": 3,
+          "ambiguous_sites": 0,
+          "external_sites": 1865,
+          "unresolved_sites": 1799,
+          "other_tier_sites": 0,
+          "other_tiers_detail": {},
+          "bucket_sum": 4097,
+          "reconciled": true,
+          "legacy_non_unresolved_conflated": 2298,
+          "legacy_inflation_delta": 1868,
+          "distinct_canonical_trusted_edges": 2165,
+          "directional_graph_edges": 4330
+        },
+        "trusted_edges_by_family": {
+          "CONTAINS": 1595,
+          "IMPORTS": 70,
+          "CALLS": 232,
+          "UI_LINK": 65,
+          "ACCESSES_DATA": 143,
+          "TESTS": 60
+        },
+        "http_link_breakdown": {},
+        "http_request_status": {},
+        "http_handler_status": {},
+        "cold_ms": 911.95,
+        "noop_ms": 35.85,
+        "noop_ok": true,
+        "reader_vm_hwm_bytes": 41336832
+      }
+    },
+    {
+      "name": "cmdk",
+      "commit": "dd2250ed608443e8f32bafc5fa2d1d07a3746aa3",
+      "indexed_files": 68,
+      "partial_files": 0,
+      "pre_repair": {
+        "site_reconciliation": {
+          "total_raw_sites": 815,
+          "trusted_internal_sites": 98,
+          "speculative_sites": 0,
+          "ambiguous_sites": 0,
+          "external_sites": 322,
+          "unresolved_sites": 395,
+          "other_tier_sites": 0,
+          "other_tiers_detail": {},
+          "bucket_sum": 815,
+          "reconciled": true,
+          "legacy_non_unresolved_conflated": 420,
+          "legacy_inflation_delta": 322,
+          "distinct_canonical_trusted_edges": 671,
+          "directional_graph_edges": 1342
+        },
+        "cold_ms": 321.57,
+        "noop_ms": 17.34,
+        "reader_vm_hwm_bytes": 39477248
+      },
+      "post_repair": {
+        "site_reconciliation": {
+          "total_raw_sites": 815,
+          "trusted_internal_sites": 98,
+          "speculative_sites": 0,
+          "ambiguous_sites": 0,
+          "external_sites": 322,
+          "unresolved_sites": 395,
+          "other_tier_sites": 0,
+          "other_tiers_detail": {},
+          "bucket_sum": 815,
+          "reconciled": true,
+          "legacy_non_unresolved_conflated": 420,
+          "legacy_inflation_delta": 322,
+          "distinct_canonical_trusted_edges": 666,
+          "directional_graph_edges": 1332
+        },
+        "trusted_edges_by_family": {
+          "CONTAINS": 369,
+          "IMPORTS": 20,
+          "CALLS": 67,
+          "UI_LINK": 120,
+          "ACCESSES_DATA": 90
+        },
+        "http_link_breakdown": {},
+        "http_request_status": {},
+        "http_handler_status": {},
+        "cold_ms": 322.01,
+        "noop_ms": 22.22,
+        "noop_ok": true,
+        "reader_vm_hwm_bytes": 39481344
+      }
+    },
+    {
+      "name": "click",
+      "commit": "656c391b60c93f2cb052967f7e9c66a8d678900d",
+      "indexed_files": 165,
+      "partial_files": 0,
+      "pre_repair": {
+        "site_reconciliation": {
+          "total_raw_sites": 5829,
+          "trusted_internal_sites": 2137,
+          "speculative_sites": 2,
+          "ambiguous_sites": 6,
+          "external_sites": 1077,
+          "unresolved_sites": 2607,
+          "other_tier_sites": 0,
+          "other_tiers_detail": {},
+          "bucket_sum": 5829,
+          "reconciled": true,
+          "legacy_non_unresolved_conflated": 3222,
+          "legacy_inflation_delta": 1085,
+          "distinct_canonical_trusted_edges": 4013,
+          "directional_graph_edges": 8026
+        },
+        "cold_ms": 1368.78,
+        "noop_ms": 31.22,
+        "reader_vm_hwm_bytes": 42172416
+      },
+      "post_repair": {
+        "site_reconciliation": {
+          "total_raw_sites": 5829,
+          "trusted_internal_sites": 2190,
+          "speculative_sites": 2,
+          "ambiguous_sites": 6,
+          "external_sites": 1077,
+          "unresolved_sites": 2554,
+          "other_tier_sites": 0,
+          "other_tiers_detail": {},
+          "bucket_sum": 5829,
+          "reconciled": true,
+          "legacy_non_unresolved_conflated": 3275,
+          "legacy_inflation_delta": 1085,
+          "distinct_canonical_trusted_edges": 4050,
+          "directional_graph_edges": 8100
+        },
+        "trusted_edges_by_family": {
+          "CONTAINS": 2272,
+          "IMPORTS": 165,
+          "CALLS": 871,
+          "INHERITS": 69,
+          "ACCESSES_DATA": 46,
+          "TESTS": 627
+        },
+        "http_link_breakdown": {},
+        "http_request_status": {},
+        "http_handler_status": {},
+        "cold_ms": 1598.9,
+        "noop_ms": 83.83,
+        "noop_ok": true,
+        "reader_vm_hwm_bytes": 42229760
+      }
+    },
+    {
+      "name": "fastapi",
+      "commit": "be154114d8e42cb8700f6da5e674581ee45acca0",
+      "indexed_files": 3075,
+      "partial_files": 0,
+      "pre_repair": {
+        "site_reconciliation": {
+          "total_raw_sites": 22825,
+          "trusted_internal_sites": 6061,
+          "speculative_sites": 4,
+          "ambiguous_sites": 3,
+          "external_sites": 5573,
+          "unresolved_sites": 11184,
+          "other_tier_sites": 0,
+          "other_tiers_detail": {},
+          "bucket_sum": 22825,
+          "reconciled": true,
+          "legacy_non_unresolved_conflated": 11641,
+          "legacy_inflation_delta": 5580,
+          "distinct_canonical_trusted_edges": 18845,
+          "directional_graph_edges": 37690
+        },
+        "cold_ms": 10539.01,
+        "noop_ms": 250.14,
+        "reader_vm_hwm_bytes": 43667456
+      },
+      "post_repair": {
+        "site_reconciliation": {
+          "total_raw_sites": 22825,
+          "trusted_internal_sites": 6061,
+          "speculative_sites": 4,
+          "ambiguous_sites": 3,
+          "external_sites": 5625,
+          "unresolved_sites": 11132,
+          "other_tier_sites": 0,
+          "other_tiers_detail": {},
+          "bucket_sum": 22825,
+          "reconciled": true,
+          "legacy_non_unresolved_conflated": 11693,
+          "legacy_inflation_delta": 5632,
+          "distinct_canonical_trusted_edges": 18846,
+          "directional_graph_edges": 37692
+        },
+        "trusted_edges_by_family": {
+          "CONTAINS": 10639,
+          "IMPORTS": 1865,
+          "CALLS": 1920,
+          "INHERITS": 119,
+          "HTTP_LINK": 1832,
+          "ACCESSES_DATA": 867,
+          "TESTS": 1604
+        },
+        "http_link_breakdown": {
+          "handle:trusted=1": 1832
+        },
+        "http_request_status": {},
+        "http_handler_status": {},
+        "cold_ms": 9631.66,
+        "noop_ms": 269.45,
+        "noop_ok": true,
+        "reader_vm_hwm_bytes": 44118016
+      }
+    },
+    {
+      "name": "cypress-realworld-app",
+      "commit": "0729f68ac220f7cda4ad09c5693dba11d7c532c6",
+      "indexed_files": 210,
+      "partial_files": 0,
+      "pre_repair": {
+        "site_reconciliation": {
+          "total_raw_sites": 4100,
+          "trusted_internal_sites": 814,
+          "speculative_sites": 31,
+          "ambiguous_sites": 0,
+          "external_sites": 1196,
+          "unresolved_sites": 2059,
+          "other_tier_sites": 0,
+          "other_tiers_detail": {},
+          "bucket_sum": 4100,
+          "reconciled": true,
+          "legacy_non_unresolved_conflated": 2041,
+          "legacy_inflation_delta": 1227,
+          "distinct_canonical_trusted_edges": 2353,
+          "directional_graph_edges": 4706
+        },
+        "cold_ms": 1311.64,
+        "noop_ms": 27.64,
+        "reader_vm_hwm_bytes": 39305216
+      },
+      "post_repair": {
+        "site_reconciliation": {
+          "total_raw_sites": 4118,
+          "trusted_internal_sites": 826,
+          "speculative_sites": 31,
+          "ambiguous_sites": 0,
+          "external_sites": 1196,
+          "unresolved_sites": 2065,
+          "other_tier_sites": 0,
+          "other_tiers_detail": {},
+          "bucket_sum": 4118,
+          "reconciled": true,
+          "legacy_non_unresolved_conflated": 2053,
+          "legacy_inflation_delta": 1227,
+          "distinct_canonical_trusted_edges": 2405,
+          "directional_graph_edges": 4810
+        },
+        "trusted_edges_by_family": {
+          "CONTAINS": 1284,
+          "IMPORTS": 354,
+          "CALLS": 242,
+          "INHERITS": 11,
+          "UI_LINK": 129,
+          "HTTP_LINK": 69,
+          "ACCESSES_DATA": 171,
+          "TESTS": 145
+        },
+        "http_link_breakdown": {
+          "handle:trusted=1": 33,
+          "middleware:trusted=1": 24,
+          "request:trusted=1": 12
+        },
+        "http_request_status": {
+          "UNRESOLVED": 7,
+          "ROUTE_MATCH": 12
+        },
+        "http_handler_status": {
+          "UNRESOLVED": 1
+        },
+        "cold_ms": 1031.42,
+        "noop_ms": 32.85,
+        "noop_ok": true,
+        "reader_vm_hwm_bytes": 39428096
+      }
+    }
+  ],
+  "cypress_realworld_app_http_audit": {
+    "commit": "0729f68ac220f7cda4ad09c5693dba11d7c532c6",
+    "route_nodes_total": 34,
+    "frontend_src_bogus_routes": 0,
+    "http_link_breakdown": {
+      "handle:trusted=1": 33,
+      "middleware:trusted=1": 24,
+      "request:trusted=1": 12
+    },
+    "http_request_refs_by_status": {
+      "UNRESOLVED": 7,
+      "ROUTE_MATCH": 12
+    },
+    "client_to_route_edges": [
+      {
+        "client_file": "src/machines/authMachine.ts",
+        "client_sym": "performSignup",
+        "route": "POST /users",
+        "route_key": "route:root::backend/app.ts#app:POST:/users",
+        "subtype": "request",
+        "trusted": 1,
+        "provenance": "axios_route_match",
+        "line_start": 152
+      },
+      {
+        "client_file": "src/machines/authMachine.ts",
+        "client_sym": "getUserProfile",
+        "route": "GET /checkAuth",
+        "route_key": "route:root::backend/auth.ts#router:GET:/checkAuth",
+        "subtype": "request",
+        "trusted": 1,
+        "provenance": "axios_route_match",
+        "line_start": 183
+      },
+      {
+        "client_file": "src/machines/authMachine.ts",
+        "client_sym": "updateProfile",
+        "route": "PATCH /users/:param",
+        "route_key": "route:root::backend/app.ts#app:PATCH:/users/:param",
+        "subtype": "request",
+        "trusted": 1,
+        "provenance": "axios_route_match",
+        "line_start": 217
+      },
+      {
+        "client_file": "src/machines/authMachine.ts",
+        "client_sym": "performLogout",
+        "route": "POST /logout",
+        "route_key": "route:root::backend/auth.ts#router:POST:/logout",
+        "subtype": "request",
+        "trusted": 1,
+        "provenance": "axios_route_match",
+        "line_start": 225
+      },
+      {
+        "client_file": "src/machines/contactsTransactionsMachine.ts",
+        "client_sym": "fetchData",
+        "route": "GET /transactions/contacts",
+        "route_key": "route:root::backend/app.ts#app:GET:/transactions/contacts",
+        "subtype": "request",
+        "trusted": 1,
+        "provenance": "axios_route_match",
+        "line_start": 10
+      },
+      {
+        "client_file": "src/machines/createTransactionMachine.ts",
+        "client_sym": "createData",
+        "route": "POST /transactions",
+        "route_key": "route:root::backend/app.ts#app:POST:/transactions",
+        "subtype": "request",
+        "trusted": 1,
+        "provenance": "axios_route_match",
+        "line_start": 21
+      },
+      {
+        "client_file": "src/machines/notificationsMachine.ts",
+        "client_sym": "fetchData",
+        "route": "GET /notifications",
+        "route_key": "route:root::backend/app.ts#app:GET:/notifications",
+        "subtype": "request",
+        "trusted": 1,
+        "provenance": "axios_route_match",
+        "line_start": 10
+      },
+      {
+        "client_file": "src/machines/notificationsMachine.ts",
+        "client_sym": "updateData",
+        "route": "PATCH /notifications/:param",
+        "route_key": "route:root::backend/app.ts#app:PATCH:/notifications/:param",
+        "subtype": "request",
+        "trusted": 1,
+        "provenance": "axios_route_match",
+        "line_start": 17
+      },
+      {
+        "client_file": "src/machines/personalTransactionsMachine.ts",
+        "client_sym": "fetchData",
+        "route": "GET /transactions",
+        "route_key": "route:root::backend/app.ts#app:GET:/transactions",
+        "subtype": "request",
+        "trusted": 1,
+        "provenance": "axios_route_match",
+        "line_start": 10
+      },
+      {
+        "client_file": "src/machines/publicTransactionsMachine.ts",
+        "client_sym": "fetchData",
+        "route": "GET /transactions/public",
+        "route_key": "route:root::backend/app.ts#app:GET:/transactions/public",
+        "subtype": "request",
+        "trusted": 1,
+        "provenance": "axios_route_match",
+        "line_start": 10
+      },
+      {
+        "client_file": "src/machines/transactionDetailMachine.ts",
+        "client_sym": "fetchData",
+        "route": "GET /transactions/:param",
+        "route_key": "route:root::backend/app.ts#app:GET:/transactions/:param",
+        "subtype": "request",
+        "trusted": 1,
+        "provenance": "axios_route_match",
+        "line_start": 12
+      },
+      {
+        "client_file": "src/machines/transactionDetailMachine.ts",
+        "client_sym": "updateData",
+        "route": "PATCH /transactions/:param",
+        "route_key": "route:root::backend/app.ts#app:PATCH:/transactions/:param",
+        "subtype": "request",
+        "trusted": 1,
+        "provenance": "axios_route_match",
+        "line_start": 31
+      }
+    ],
+    "client_request_refs": [
+      {
+        "source_file": "cypress.config.ts",
+        "line_start": 81,
+        "raw_name": "GET ${testDataApiEndpoint}/${entity}",
+        "resolution_status": "UNRESOLVED",
+        "provenance": "dynamic_route_segment"
+      },
+      {
+        "source_file": "cypress.config.ts",
+        "line_start": 91,
+        "raw_name": "POST ${testDataApiEndpoint}/seed",
+        "resolution_status": "UNRESOLVED",
+        "provenance": "dynamic_route_segment"
+      },
+      {
+        "source_file": "src/machines/authMachine.ts",
+        "line_start": 152,
+        "raw_name": "POST http://localhost:${backendPort}/users",
+        "resolution_status": "ROUTE_MATCH",
+        "provenance": "axios_route_match"
+      },
+      {
+        "source_file": "src/machines/authMachine.ts",
+        "line_start": 183,
+        "raw_name": "GET http://localhost:${backendPort}/checkAuth",
+        "resolution_status": "ROUTE_MATCH",
+        "provenance": "axios_route_match"
+      },
+      {
+        "source_file": "src/machines/authMachine.ts",
+        "line_start": 217,
+        "raw_name": "PATCH http://localhost:${backendPort}/users/${payload.id}",
+        "resolution_status": "ROUTE_MATCH",
+        "provenance": "axios_route_match"
+      },
+      {
+        "source_file": "src/machines/authMachine.ts",
+        "line_start": 225,
+        "raw_name": "POST http://localhost:${backendPort}/logout",
+        "resolution_status": "ROUTE_MATCH",
+        "provenance": "axios_route_match"
+      },
+      {
+        "source_file": "src/machines/bankAccountsMachine.ts",
+        "line_start": 51,
+        "raw_name": "POST http://localhost:${backendPort}/graphql",
+        "resolution_status": "UNRESOLVED",
+        "provenance": "no_matching_backend_route"
+      },
+      {
+        "source_file": "src/machines/bankAccountsMachine.ts",
+        "line_start": 60,
+        "raw_name": "POST http://localhost:${backendPort}/graphql",
+        "resolution_status": "UNRESOLVED",
+        "provenance": "no_matching_backend_route"
+      },
+      {
+        "source_file": "src/machines/bankAccountsMachine.ts",
+        "line_start": 69,
+        "raw_name": "POST http://localhost:${backendPort}/graphql",
+        "resolution_status": "UNRESOLVED",
+        "provenance": "no_matching_backend_route"
+      },
+      {
+        "source_file": "src/machines/contactsTransactionsMachine.ts",
+        "line_start": 10,
+        "raw_name": "GET http://localhost:${backendPort}/transactions/contacts",
+        "resolution_status": "ROUTE_MATCH",
+        "provenance": "axios_route_match"
+      },
+      {
+        "source_file": "src/machines/createTransactionMachine.ts",
+        "line_start": 21,
+        "raw_name": "POST http://localhost:${backendPort}/transactions",
+        "resolution_status": "ROUTE_MATCH",
+        "provenance": "axios_route_match"
+      },
+      {
+        "source_file": "src/machines/notificationsMachine.ts",
+        "line_start": 10,
+        "raw_name": "GET http://localhost:${backendPort}/notifications",
+        "resolution_status": "ROUTE_MATCH",
+        "provenance": "axios_route_match"
+      },
+      {
+        "source_file": "src/machines/notificationsMachine.ts",
+        "line_start": 17,
+        "raw_name": "PATCH http://localhost:${backendPort}/notifications/${payload.id}",
+        "resolution_status": "ROUTE_MATCH",
+        "provenance": "axios_route_match"
+      },
+      {
+        "source_file": "src/machines/personalTransactionsMachine.ts",
+        "line_start": 10,
+        "raw_name": "GET http://localhost:${backendPort}/transactions",
+        "resolution_status": "ROUTE_MATCH",
+        "provenance": "axios_route_match"
+      },
+      {
+        "source_file": "src/machines/publicTransactionsMachine.ts",
+        "line_start": 10,
+        "raw_name": "GET http://localhost:${backendPort}/transactions/public",
+        "resolution_status": "ROUTE_MATCH",
+        "provenance": "axios_route_match"
+      },
+      {
+        "source_file": "src/machines/transactionDetailMachine.ts",
+        "line_start": 12,
+        "raw_name": "GET http://localhost:${backendPort}/transactions/${transactionId}",
+        "resolution_status": "ROUTE_MATCH",
+        "provenance": "axios_route_match"
+      },
+      {
+        "source_file": "src/machines/transactionDetailMachine.ts",
+        "line_start": 21,
+        "raw_name": "POST http://localhost:${backendPort}/${route}/${payload.transactionId}",
+        "resolution_status": "UNRESOLVED",
+        "provenance": "dynamic_route_segment"
+      },
+      {
+        "source_file": "src/machines/transactionDetailMachine.ts",
+        "line_start": 31,
+        "raw_name": "PATCH http://localhost:${backendPort}/transactions/${transactionId}",
+        "resolution_status": "ROUTE_MATCH",
+        "provenance": "axios_route_match"
+      },
+      {
+        "source_file": "src/machines/usersMachine.ts",
+        "line_start": 11,
+        "raw_name": "GET http://localhost:${backendPort}/${route}",
+        "resolution_status": "UNRESOLVED",
+        "provenance": "dynamic_route_segment"
+      }
+    ]
+  }
+}

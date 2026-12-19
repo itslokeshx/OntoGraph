@@ -50,7 +50,13 @@ class ImportResolutionResult:
 
 def _probe_js_ts_candidates(base_rel: str, known_files: set[str]) -> str | None:
     norm = posixpath.normpath(base_rel)
-    if norm == "." or norm.startswith("../"):
+    if norm == ".." or norm.startswith("../"):
+        return None
+    if norm == ".":
+        for ext in _JS_TS_EXTS:
+            cand = f"index{ext}"
+            if cand in known_files:
+                return cand
         return None
     if norm in known_files:
         return norm
@@ -126,9 +132,14 @@ def resolve_js_ts_specifier(
     contents: Mapping[str, tuple[bytes, object]],
 ) -> tuple[str | None, bool, str]:
     """Resolve JS/TS specifier -> (target_file, is_external, resolution_note)."""
-    if spec.startswith("./") or spec.startswith("../") or spec == ".":
+    if spec.startswith("./") or spec.startswith("../") or spec in (".", ".."):
         base = posixpath.normpath(posixpath.join(posixpath.dirname(from_file), spec))
+        if base == ".." or base.startswith("../"):
+            return None, False, "missing_local_module"
         hit = _probe_js_ts_candidates(base, known_files)
+        if hit is None:
+            pkg_dir = "" if base == "." else base
+            hit = _resolve_package_exports(pkg_dir, "", contents, known_files)
         return (hit, False, "relative") if hit else (None, False, "missing_local_module")
 
     # tsconfig / jsconfig baseUrl & paths

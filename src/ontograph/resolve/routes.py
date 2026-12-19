@@ -6,7 +6,12 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from ontograph.extractors.base import ExtractedHttpFact
-from ontograph.extractors.web import join_route_paths, normalize_route
+from ontograph.extractors.web import (
+    classify_url_origin,
+    has_dynamic_leading_path_segment,
+    join_route_paths,
+    normalize_route,
+)
 from ontograph.graph.models import GraphEdge, GraphNode, ReferenceSite
 from ontograph.graph.ontology import (
     TIER_HEURISTIC_CONFIDENCE,
@@ -50,48 +55,110 @@ class WebResolutionResult:
     refs: list[ReferenceSite] = field(default_factory=list)
 
 
+def _format_app_service_ns(pkg_root: str, app_file: str, app_scope: str, app_var: str) -> str:
+    """Build a deterministic app-aware route namespace preserving package & instance identity."""
+    pkg = pkg_root or "root"
+    scope_part = f"{app_scope}:" if app_scope and app_scope != "<module>" else ""
+    var_part = app_var or "router"
+    return f"{pkg}::{app_file}#{scope_part}{var_part}"
+
+
+def _resolve_compound_in_file(
+    table: SymbolTable,
+    imp_res: ImportResolutionResult,
+    file_path: str,
+    qualified_expr: str,
+) -> GraphNode | None:
+    """Resolve a compound symbol (e.g. Card.Header) declared inside `file_path`."""
+    direct = table.by_file_qualname.get((file_path, qualified_expr))
+    if direct is not None:
+        return direct
+    ext = table.extractions.get(file_path)
+    if ext is None:
+        return None
+    target = ext.compound_exports.get(qualified_expr)
+    if target is None:
+        return None
+    return _resolve_handler_symbol(table, imp_res, file_path, target)
+
+
 def _resolve_handler_symbol(
     table: SymbolTable,
     imp_res: ImportResolutionResult,
     file_path: str,
     expr: str,
     owner_qualname: str | None = None,
+    *,
+    allow_this_member: bool = False,
 ) -> GraphNode | None:
-    """Resolve a component, event handler, or backend controller reference safely."""
+    """Resolve a component, event handler, or backend controller reference safely.
+
+    Never strips a qualified member prefix (e.g. `Command.Item`) down to a bare local name.
+    """
     clean = expr.strip()
-    if not clean:
+    if not clean or clean == "<dynamic>":
         return None
     file_imps = imp_res.local_import_bindings.get(file_path, {})
 
-    # Qualified member: ctrl.save / orders.revise
+    # 1. Exact qualified symbol inside the same file (covers inline callbacks & compound defs)
+    exact_q = table.by_file_qualname.get((file_path, clean))
+    if exact_q is not None:
+        return exact_q
+
+    # 2. Qualified member expression (namespace import, compound component, or controller.method)
     if "." in clean:
-        base, member = clean.rsplit(".", 1)
-        if base in file_imps:
-            tfile, _orig, is_ext = file_imps[base]
-            if not is_ext and tfile is not None:
-                hit = resolve_exported_symbol(table, imp_res.specifier_map, tfile, member)
-                if hit is not None:
-                    return hit
-        cands = table.by_file_short.get((file_path, member), ())
-        if len(cands) == 1:
-            return cands[0]
+        ext = table.extractions.get(file_path)
+        if ext is not None and clean in ext.compound_exports:
+            return _resolve_handler_symbol(
+                table,
+                imp_res,
+                file_path,
+                ext.compound_exports[clean],
+                owner_qualname=owner_qualname,
+            )
+
+        root_base, rest = clean.split(".", 1)
+        if allow_this_member and root_base == "this" and owner_qualname and "." in owner_qualname:
+            cls_q = owner_qualname.rsplit(".", 1)[0]
+            cls_node = table.by_file_qualname.get((file_path, cls_q))
+            if cls_node is not None:
+                return table.class_methods.get(cls_node.symbol_key, {}).get(rest)
+
+        if root_base in file_imps:
+            tfile, orig, is_ext = file_imps[root_base]
+            if is_ext or tfile is None:
+                return None
+            # Namespace import (`import * as Icons` -> `Icons.Logo`) or CJS (`user.view`)
+            hit = resolve_exported_symbol(table, imp_res.specifier_map, tfile, rest)
+            if hit is not None:
+                return hit
+            # Compound export on imported component (`import { Card }` -> `<Card.Header />`)
+            candidates = [f"{root_base}.{rest}"]
+            if orig and orig not in ("*", "default"):
+                candidates.insert(0, f"{orig}.{rest}")
+            elif orig == "default":
+                def_exp = table.exports_by_file.get(tfile, {}).get("default")
+                if def_exp is not None and def_exp[0]:
+                    candidates.insert(0, f"{def_exp[0]}.{rest}")
+            for cand in candidates:
+                comp_hit = _resolve_compound_in_file(table, imp_res, tfile, cand)
+                if comp_hit is not None:
+                    return comp_hit
+        # Never strip `root_base.` and fall back to an unrelated local symbol named `rest`!
         return None
 
-    # Nested symbol inside the enclosing function/component (e.g., OrdersPanel.sendOrder)
+    # 3. Nested symbol inside the enclosing function/component (e.g., OrdersPanel.sendOrder)
     if owner_qualname and owner_qualname != "<module>":
         nested = table.by_file_qualname.get((file_path, f"{owner_qualname}.{clean}"))
         if nested is not None:
             return nested
 
-    # Local symbol in file (function / component / hook / const)
-    local_q = table.by_file_qualname.get((file_path, clean))
-    if local_q is not None:
-        return local_q
+    # 4. Local symbol in file (function / component / hook / const)
     cands = [n for n in table.by_file_short.get((file_path, clean), ()) if "." not in n.qualname]
     if len(cands) == 1:
         return cands[0]
 
-    # Explicit import binding (including multi-hop barrels)
+    # 5. Explicit import binding (including multi-hop barrels)
     if clean in file_imps:
         tfile, orig, is_ext = file_imps[clean]
         if not is_ext and tfile is not None:
@@ -99,43 +166,150 @@ def _resolve_handler_symbol(
     return None
 
 
-def _compute_file_route_prefixes(
+def _build_axios_client_map(
     table: SymbolTable,
     imp_res: ImportResolutionResult,
-) -> dict[str, list[str]]:
-    """Propagate Express app.use('/api', router) and FastAPI include_router prefixes."""
-    prefixes: dict[str, list[str]] = {}
-    mount_edges: list[tuple[str, str, str]] = []  # (from_file, target_file, prefix)
+) -> dict[str, dict[str, str]]:
+    """Propagate exported `axios.create({ baseURL })` bindings across imports and barrels."""
+    clients: dict[str, dict[str, str]] = {
+        rel_path: dict(ext.http_client_bindings)
+        for rel_path, ext in table.extractions.items()
+        if ext.http_client_bindings
+    }
 
+    def _resolve_export_client(tfile: str, exp_name: str, seen: set[tuple[str, str]]) -> str | None:
+        key = (tfile, exp_name)
+        if key in seen:
+            return None
+        seen.add(key)
+        fclients = clients.get(tfile, {})
+        if exp_name in fclients:
+            return fclients[exp_name]
+        exp_map = table.exports_by_file.get(tfile, {})
+        entry = exp_map.get(exp_name)
+        if entry is not None:
+            local_name, src_spec, _is_star = entry
+            if src_spec is None:
+                if local_name in fclients:
+                    return fclients[local_name]
+            else:
+                next_file = imp_res.specifier_map.get(tfile, {}).get(src_spec)
+                if next_file is not None:
+                    return _resolve_export_client(next_file, local_name, seen)
+        for star_spec in table.star_reexports.get(tfile, ()):
+            next_file = imp_res.specifier_map.get(tfile, {}).get(star_spec)
+            if next_file is not None:
+                hit = _resolve_export_client(next_file, exp_name, seen)
+                if hit is not None:
+                    return hit
+        return None
+
+    for _ in range(4):
+        changed = False
+        for rel_path in sorted(table.extractions):
+            file_imps = imp_res.local_import_bindings.get(rel_path, {})
+            for local_name, (tfile, orig, is_ext) in file_imps.items():
+                if is_ext or tfile is None:
+                    continue
+                if local_name in clients.get(rel_path, {}):
+                    continue
+                base_url = _resolve_export_client(tfile, orig, set())
+                if base_url is not None:
+                    clients.setdefault(rel_path, {})[local_name] = base_url
+                    changed = True
+        if not changed:
+            break
+    return clients
+
+
+def _is_verified_express_fact(
+    table: SymbolTable,
+    imp_res: ImportResolutionResult,
+    rel_path: str,
+    hf: ExtractedHttpFact,
+) -> bool:
+    """Confirm receiver provenance for Express route registrations and router mounts."""
+    if hf.framework != "express":
+        return True
+    if hf.receiver_kind not in ("express_app", "express_router"):
+        return False
+    # If `express` is explicitly imported from an external package other than 'express', reject.
+    file_imps = imp_res.local_import_bindings.get(rel_path, {})
+    ext = table.extractions.get(rel_path)
+    if ext is not None and hf.receiver_kind == "express_app":
+        for imp in ext.imports:
+            for _orig, local in imp.imported_names:
+                if local == "express":
+                    spec = imp.module_specifier
+                    if spec == "express" or spec.startswith("express/"):
+                        return True
+                    tfile, _o, is_ext = file_imps.get("express", (None, "", True))
+                    if is_ext or tfile is None:
+                        return False
+                    pkg_root = table.file_to_package.get(tfile, "")
+                    pkg_node = table.nodes.get(f"pkg:{pkg_root or '.'}")
+                    if pkg_node is not None and pkg_node.qualname == "express":
+                        return True
+                    return spec.startswith((".", "/"))
+    return True
+
+
+def _compute_router_app_owners(
+    table: SymbolTable,
+    imp_res: ImportResolutionResult,
+) -> dict[str, list[tuple[str, str, str, str]]]:
+    """Propagate root app ownership & prefixes across mounted routers (cycle-safe).
+
+    Returns: child_file -> list[(app_file, app_scope, app_var, combined_prefix)]
+    """
+    mount_edges: list[tuple[str, str, str, str, str]] = []
     for rel_path, ext in table.extractions.items():
         file_imps = imp_res.local_import_bindings.get(rel_path, {})
         for hf in ext.http_facts:
             if hf.fact_kind != "router_mount" or not hf.mount_target:
                 continue
+            if not _is_verified_express_fact(table, imp_res, rel_path, hf):
+                continue
             target_var = hf.mount_target.strip()
             if target_var in file_imps:
                 tfile, _orig, is_ext = file_imps[target_var]
                 if not is_ext and tfile is not None:
-                    mount_edges.append((rel_path, tfile, hf.raw_path))
+                    norm_pref = normalize_route(hf.raw_path) if hf.raw_path else ""
+                    mount_edges.append(
+                        (
+                            rel_path,
+                            hf.router_scope or "<module>",
+                            hf.router_var or "app",
+                            tfile,
+                            norm_pref,
+                        )
+                    )
 
-    # Fixed-point propagation across mounted routers (cycle-safe depth <= 6)
-    for _src_file, dst_file, pref in mount_edges:
-        prefixes.setdefault(dst_file, [])
-        norm = normalize_route(pref) if pref else ""
-        if norm not in prefixes[dst_file]:
-            prefixes[dst_file].append(norm)
+    mounted_children = {dst for _sf, _ss, _sv, dst, _p in mount_edges}
+    owners: dict[str, list[tuple[str, str, str, str]]] = {}
 
+    # Seed mounts made directly by root apps (files not themselves mounted as child routers)
+    for src_file, src_scope, src_var, dst_file, pref in mount_edges:
+        if src_file not in mounted_children:
+            entry = (src_file, src_scope, src_var, pref)
+            lst = owners.setdefault(dst_file, [])
+            if entry not in lst:
+                lst.append(entry)
+
+    # Fixed-point propagation for nested router -> sub-router mounts (cycle-safe depth <= 6)
     for _ in range(5):
         changed = False
-        for src_file, dst_file, pref in mount_edges:
-            for base_pref in prefixes.get(src_file, []):
-                combined = join_route_paths(base_pref, pref)
-                if combined not in prefixes.setdefault(dst_file, []):
-                    prefixes[dst_file].append(combined)
+        for src_file, _src_scope, _src_var, dst_file, pref in mount_edges:
+            for app_file, app_scope, app_var, base_pref in list(owners.get(src_file, ())):
+                combined = join_route_paths(base_pref, pref) if pref else base_pref
+                entry = (app_file, app_scope, app_var, combined)
+                lst = owners.setdefault(dst_file, [])
+                if entry not in lst:
+                    lst.append(entry)
                     changed = True
         if not changed:
             break
-    return prefixes
+    return owners
 
 
 def resolve_web_relationships(
@@ -176,6 +350,7 @@ def resolve_web_relationships(
                 rel_path,
                 target_expr,
                 owner_qualname=uf.owner_qualname,
+                allow_this_member=(uf.fact_kind == "event_binding"),
             )
             if target_node is None:
                 continue
@@ -209,17 +384,15 @@ def resolve_web_relationships(
                     )
                 )
 
-    # 2. HTTP_LINK: collect mounted prefixes & server routes first
-    file_prefixes = _compute_file_route_prefixes(table, imp_res)
-    # (pkg_root, method, norm_path) -> list[(handler_node, ExtractedHttpFact, rel_path)]
-    routes_index: dict[tuple[str, str, str], list[tuple[GraphNode, ExtractedHttpFact, str]]] = {}
+    # 2. HTTP_LINK: propagate cross-file axios clients & app-scoped router mounts
+    axios_clients = _build_axios_client_map(table, imp_res)
+    router_owners = _compute_router_app_owners(table, imp_res)
     routes_by_method_path: dict[tuple[str, str], list[str]] = {}
 
     for rel_path in sorted(table.extractions):
         ext = table.extractions[rel_path]
         fhash = file_hashes.get(rel_path, "")
         pkg_root = table.file_to_package.get(rel_path, "")
-        prefixes_for_file = file_prefixes.get(rel_path, [""])
         local_router_prefixes = {
             hf.router_var: hf.raw_path
             for hf in ext.http_facts
@@ -229,10 +402,18 @@ def resolve_web_relationships(
         for hf in ext.http_facts:
             if hf.fact_kind not in ("server_route", "next_route"):
                 continue
+            if not _is_verified_express_fact(table, imp_res, rel_path, hf):
+                continue
+
             handler_node: GraphNode | None = None
             if hf.fact_kind == "next_route":
                 handler_node = table.by_file_qualname.get((rel_path, hf.owner_qualname))
+            elif hf.framework == "fastapi":
+                handler_node = table.by_file_qualname.get(
+                    (rel_path, hf.handler_expr or hf.owner_qualname)
+                )
             elif hf.handler_expr:
+                # Express: resolve exact handler/inline callback; NEVER fall back to owner_qualname!
                 handler_node = _resolve_handler_symbol(
                     table,
                     imp_res,
@@ -240,51 +421,105 @@ def resolve_web_relationships(
                     hf.handler_expr,
                     owner_qualname=hf.owner_qualname,
                 )
-                if handler_node is None:
-                    handler_node = table.by_file_qualname.get((rel_path, hf.owner_qualname))
 
-            if handler_node is None:
+            if handler_node is None and hf.framework != "express":
                 continue
 
-            # Determine effective route paths (mount prefix + APIRouter prefix + route)
+            # Determine app-scoped owners + effective normalized paths
             router_local_pref = local_router_prefixes.get(hf.router_var or "", "")
-            effective_paths = (
-                [normalize_route(hf.raw_path)]
-                if hf.fact_kind == "next_route" or (hf.router_var or "") == "app"
-                else [
-                    join_route_paths(join_route_paths(pref, router_local_pref), hf.raw_path)
-                    for pref in prefixes_for_file
+            if hf.fact_kind == "next_route":
+                owner_specs = [
+                    (pkg_root or "root", normalize_route(hf.raw_path), rel_path, "nextjs")
                 ]
-            )
-            for norm_path in effective_paths:
+            elif hf.receiver_kind in ("express_app", "fastapi_app"):
+                ns = _format_app_service_ns(
+                    pkg_root, rel_path, hf.router_scope or "<module>", hf.router_var or "app"
+                )
+                owner_specs = [(ns, normalize_route(hf.raw_path), rel_path, hf.router_var or "app")]
+            elif rel_path in router_owners:
+                owner_specs = []
+                for app_file, app_scope, app_var, mount_pref in router_owners[rel_path]:
+                    app_pkg = table.file_to_package.get(app_file, pkg_root)
+                    ns = _format_app_service_ns(app_pkg, app_file, app_scope, app_var)
+                    eff_p = join_route_paths(
+                        join_route_paths(mount_pref, router_local_pref), hf.raw_path
+                    )
+                    owner_specs.append((ns, eff_p, app_file, app_var))
+            else:
+                ns = _format_app_service_ns(
+                    pkg_root, rel_path, hf.router_scope or "<module>", hf.router_var or "router"
+                )
+                eff_p = join_route_paths(router_local_pref, hf.raw_path)
+                owner_specs = [(ns, eff_p, rel_path, hf.router_var or "router")]
+
+            for service_ns, norm_path, app_file, app_var in owner_specs:
                 method_up = hf.method.upper()
-                rkey = route_node_key(pkg_root or "root", hf.method, norm_path)
+                rkey = route_node_key(service_ns, hf.method, norm_path)
                 routes_by_method_path.setdefault((method_up, norm_path), [])
                 if rkey not in routes_by_method_path[(method_up, norm_path)]:
                     routes_by_method_path[(method_up, norm_path)].append(rkey)
-                if target_files is None or rel_path in target_files:
-                    if rkey not in result.route_nodes:
-                        result.route_nodes[rkey] = GraphNode(
-                            symbol_key=rkey,
-                            kind=NodeKind.ROUTE,
-                            subtype=hf.framework,
-                            qualname=f"{method_up} {norm_path}",
-                            short_name=norm_path,
-                            file_path=rel_path,
-                            byte_start=hf.byte_start,
-                            byte_end=hf.byte_end,
-                            line_start=hf.line_start,
-                            line_end=hf.line_end,
-                            metadata={
-                                "method": method_up,
-                                "path_template": norm_path,
-                                "service": pkg_root or "root",
-                                "framework": hf.framework,
-                            },
-                        )
-                    routes_index.setdefault((pkg_root, method_up, norm_path), []).append(
-                        (handler_node, hf, rel_path)
+                if target_files is not None and rel_path not in target_files:
+                    continue
+
+                if rkey not in result.route_nodes:
+                    result.route_nodes[rkey] = GraphNode(
+                        symbol_key=rkey,
+                        kind=NodeKind.ROUTE,
+                        subtype=hf.framework,
+                        qualname=f"{method_up} {norm_path}",
+                        short_name=norm_path,
+                        file_path=rel_path,
+                        byte_start=hf.byte_start,
+                        byte_end=hf.byte_end,
+                        line_start=hf.line_start,
+                        line_end=hf.line_end,
+                        metadata={
+                            "method": method_up,
+                            "path_template": norm_path,
+                            "service": service_ns,
+                            "app_file": app_file,
+                            "app_var": app_var,
+                            "framework": hf.framework,
+                        },
                     )
+
+                # Attach resolved middleware handlers (`HTTP_LINK/middleware`)
+                for mw_expr in hf.handler_exprs:
+                    mw_node = _resolve_handler_symbol(
+                        table,
+                        imp_res,
+                        rel_path,
+                        mw_expr,
+                        owner_qualname=hf.owner_qualname,
+                    )
+                    if mw_node is None:
+                        continue
+                    mkey = f"http_mw:{rkey}->{mw_node.symbol_key}"
+                    if mkey not in seen_edges:
+                        seen_edges.add(mkey)
+                        result.edges.append(
+                            GraphEdge(
+                                edge_key=mkey,
+                                src_key=rkey,
+                                dst_key=mw_node.symbol_key,
+                                family=RelationFamily.HTTP_LINK,
+                                subtype="middleware",
+                                confidence=TIER_HEURISTIC_CONFIDENCE[ResolutionTier.ROUTE_MATCH],
+                                provenance=f"{hf.framework}_middleware",
+                                resolution_tier=ResolutionTier.ROUTE_MATCH,
+                                trusted=True,
+                                source_file=rel_path,
+                                byte_start=hf.byte_start,
+                                byte_end=hf.byte_end,
+                                line_start=hf.line_start,
+                                line_end=hf.line_end,
+                                source_sha256=fhash,
+                                generation=generation,
+                                metadata={"method": method_up, "path": norm_path},
+                            )
+                        )
+
+                if handler_node is not None:
                     ekey = f"http_handle:{rkey}->{handler_node.symbol_key}"
                     if ekey not in seen_edges:
                         seen_edges.add(ekey)
@@ -309,26 +544,109 @@ def resolve_web_relationships(
                                 metadata={"method": method_up, "path": norm_path},
                             )
                         )
+                else:
+                    # Express handler could not be resolved (e.g. factory call): record UNRESOLVED
+                    fkey = file_node_key(rel_path)
+                    owner_k = (
+                        table.nodes[fkey].symbol_key
+                        if hf.owner_qualname == "<module>"
+                        else table.by_file_qualname.get(
+                            (rel_path, hf.owner_qualname), table.nodes[fkey]
+                        ).symbol_key
+                    )
+                    result.refs.append(
+                        ReferenceSite(
+                            ref_key=f"ref_http_handler:{rel_path}:{hf.byte_start}",
+                            owner_key=owner_k,
+                            source_file=rel_path,
+                            raw_name=f"{method_up} {norm_path} -> {hf.handler_expr or '<none>'}",
+                            kind="http_handler",
+                            byte_start=hf.byte_start,
+                            byte_end=hf.byte_end,
+                            line_start=hf.line_start,
+                            line_end=hf.line_end,
+                            resolution_status=ResolutionTier.UNRESOLVED,
+                            provenance="unresolved_route_handler",
+                            confidence=0.0,
+                            evidence={"route_key": rkey, "handler_expr": hf.handler_expr},
+                        )
+                    )
 
-    # 3. Connect client_request -> matching ROUTE nodes (same method + normalized template)
+    # 3. Connect verified client_request -> matching ROUTE nodes (same method + normalized template)
     for rel_path in sorted(table.extractions):
         if target_files is not None and rel_path not in target_files:
             continue
         ext = table.extractions[rel_path]
         fhash = file_hashes.get(rel_path, "")
         fkey = file_node_key(rel_path)
+        file_ax = axios_clients.get(rel_path, {})
         for hf in ext.http_facts:
             if hf.fact_kind != "client_request":
                 continue
+
+            raw_url = hf.raw_path
+            framework = hf.framework
+            if hf.receiver_kind == "maybe_http_client":
+                recv_base = (hf.receiver_expr or "").split(".", 1)[0]
+                if recv_base not in file_ax:
+                    continue  # Not a proven HTTP client (e.g. Map.get / plain object)
+                framework = "axios"
+                client_base = file_ax[recv_base]
+                if client_base and raw_url.startswith("/"):
+                    raw_url = client_base.rstrip("/") + raw_url
+            elif hf.receiver_kind == "axios_client" and hf.receiver_expr:
+                client_base = file_ax.get(hf.receiver_expr.split(".", 1)[0], "")
+                if client_base and raw_url.startswith("/"):
+                    raw_url = client_base.rstrip("/") + raw_url
+
             caller_node = (
                 table.nodes[fkey]
                 if hf.owner_qualname == "<module>"
                 else table.by_file_qualname.get((rel_path, hf.owner_qualname), table.nodes[fkey])
             )
-            norm_path = normalize_route(hf.raw_path)
             method = hf.method.upper()
+            origin_kind = classify_url_origin(raw_url)
+            if origin_kind == "external":
+                result.refs.append(
+                    ReferenceSite(
+                        ref_key=f"ref_http:{rel_path}:{hf.byte_start}",
+                        owner_key=caller_node.symbol_key,
+                        source_file=rel_path,
+                        raw_name=f"{method} {raw_url}",
+                        kind="http_request",
+                        byte_start=hf.byte_start,
+                        byte_end=hf.byte_end,
+                        line_start=hf.line_start,
+                        line_end=hf.line_end,
+                        resolution_status=ResolutionTier.EXTERNAL,
+                        provenance="external_http_origin",
+                        confidence=0.0,
+                        evidence={"method": method, "origin": "external"},
+                    )
+                )
+                continue
 
-            # Match exact method + normalized path via O(1) dictionary lookup + optional SQLite
+            if hf.has_dynamic_leading_segment or has_dynamic_leading_path_segment(raw_url):
+                result.refs.append(
+                    ReferenceSite(
+                        ref_key=f"ref_http:{rel_path}:{hf.byte_start}",
+                        owner_key=caller_node.symbol_key,
+                        source_file=rel_path,
+                        raw_name=f"{method} {raw_url}",
+                        kind="http_request",
+                        byte_start=hf.byte_start,
+                        byte_end=hf.byte_end,
+                        line_start=hf.line_start,
+                        line_end=hf.line_end,
+                        resolution_status=ResolutionTier.UNRESOLVED,
+                        provenance="dynamic_route_segment",
+                        confidence=0.0,
+                        evidence={"method": method, "raw_path": raw_url},
+                    )
+                )
+                continue
+
+            norm_path = normalize_route(raw_url)
             matching_rkeys = list(routes_by_method_path.get((method, norm_path), ()))
             if external_routes_lookup is not None:
                 for ext_rnode in external_routes_lookup(method, norm_path):
@@ -349,7 +667,7 @@ def resolve_web_relationships(
                             family=RelationFamily.HTTP_LINK,
                             subtype="request",
                             confidence=TIER_HEURISTIC_CONFIDENCE[ResolutionTier.ROUTE_MATCH],
-                            provenance=f"{hf.framework}_route_match",
+                            provenance=f"{framework}_route_match",
                             resolution_tier=ResolutionTier.ROUTE_MATCH,
                             trusted=True,
                             source_file=rel_path,
@@ -367,21 +685,21 @@ def resolve_web_relationships(
                         ref_key=f"ref_http:{rel_path}:{hf.byte_start}",
                         owner_key=caller_node.symbol_key,
                         source_file=rel_path,
-                        raw_name=f"{method} {hf.raw_path}",
+                        raw_name=f"{method} {raw_url}",
                         kind="http_request",
                         byte_start=hf.byte_start,
                         byte_end=hf.byte_end,
                         line_start=hf.line_start,
                         line_end=hf.line_end,
                         resolution_status=ResolutionTier.ROUTE_MATCH,
-                        provenance=f"{hf.framework}_route_match",
+                        provenance=f"{framework}_route_match",
                         target_key=rkey,
                         confidence=TIER_HEURISTIC_CONFIDENCE[ResolutionTier.ROUTE_MATCH],
                         evidence={"method": method, "normalized_path": norm_path},
                     )
                 )
             elif len(matching_rkeys) > 1:
-                # Multiple service handlers match the same route -> ambiguous, lower trust!
+                # Multiple independent apps/services expose the same route -> AMBIGUOUS!
                 for rkey in matching_rkeys:
                     ekey = f"http_req:{caller_node.symbol_key}->{rkey}"
                     if ekey not in seen_edges:
@@ -412,7 +730,7 @@ def resolve_web_relationships(
                         ref_key=f"ref_http:{rel_path}:{hf.byte_start}",
                         owner_key=caller_node.symbol_key,
                         source_file=rel_path,
-                        raw_name=f"{method} {hf.raw_path}",
+                        raw_name=f"{method} {raw_url}",
                         kind="http_request",
                         byte_start=hf.byte_start,
                         byte_end=hf.byte_end,
@@ -430,7 +748,7 @@ def resolve_web_relationships(
                         ref_key=f"ref_http:{rel_path}:{hf.byte_start}",
                         owner_key=caller_node.symbol_key,
                         source_file=rel_path,
-                        raw_name=f"{method} {hf.raw_path}",
+                        raw_name=f"{method} {raw_url}",
                         kind="http_request",
                         byte_start=hf.byte_start,
                         byte_end=hf.byte_end,

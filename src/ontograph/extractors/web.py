@@ -105,10 +105,43 @@ def normalize_route(raw_path: str) -> str:
     return "/" + "/".join(segments)
 
 
+def classify_url_origin(raw_path: str) -> str:
+    """Classify a raw HTTP URL/path as 'relative', 'local', or 'external'."""
+    s = raw_path.strip()
+    m = re.match(r"^https?://([^/]+)", s, flags=re.IGNORECASE)
+    if not m:
+        if s.startswith("//"):
+            host = s[2:].split("/", 1)[0].split(":", 1)[0].lower()
+            return "local" if host in ("localhost", "127.0.0.1", "[::1]", "0.0.0.0") else "external"
+        return "relative"
+    host_port = m.group(1).lower()
+    if host_port.startswith("[::1]"):
+        return "local"
+    host = host_port.split(":", 1)[0]
+    if host in ("localhost", "127.0.0.1", "0.0.0.0") or host.startswith("${"):
+        return "local"
+    return "external"
+
+
+def has_dynamic_leading_path_segment(raw_path: str) -> bool:
+    """Return True if the first concrete URL path segment comes from a template expression."""
+    s = raw_path.strip()
+    m = re.match(r"^https?://[^/]+(.*)$", s, flags=re.IGNORECASE)
+    if m:
+        s = m.group(1) or "/"
+    s = s.split("?", 1)[0].split("#", 1)[0].lstrip("/")
+    if not s:
+        return False
+    first_seg = s.split("/", 1)[0]
+    return "${" in first_seg
+
+
 def join_route_paths(prefix: str, sub: str) -> str:
     """Join a router prefix and route suffix cleanly before normalization."""
     left = prefix.strip().rstrip("/")
     right = sub.strip().lstrip("/")
+    if right.lower().startswith(("http://", "https://")):
+        return normalize_route(right)
     if not left and not right:
         return "/"
     if not left:
@@ -329,8 +362,10 @@ def extract_http_fact_from_call(
     line_start: int,
     line_end: int,
     string_constants: dict[str, str],
+    receiver_kind: str = "",
+    router_scope: str = "",
 ) -> ExtractedHttpFact | None:
-    """Detect Express, fetch, and Axios HTTP calls/routes from JS/TS call arguments."""
+    """Detect Express, fetch, Axios, and candidate HTTP client calls/routes."""
     lower = callee_expr.lower()
     http_methods = {"get", "post", "put", "patch", "delete", "head", "options", "all"}
 
@@ -359,7 +394,7 @@ def extract_http_fact_from_call(
         return None
 
     # 1. fetch(url, { method: 'POST' })
-    if lower in ("fetch", "window.fetch", "globalThis.fetch") and args_texts:
+    if lower in ("fetch", "window.fetch", "globalthis.fetch") and args_texts:
         url = _resolve_arg_str(args_texts[0])
         if url is None:
             return None
@@ -379,9 +414,35 @@ def extract_http_fact_from_call(
             byte_end=byte_end,
             line_start=line_start,
             line_end=line_end,
+            receiver_expr=callee_expr,
+            receiver_kind="fetch",
+            has_dynamic_leading_segment=has_dynamic_leading_path_segment(url),
         )
 
-    # 2. axios.get/post/put/patch/delete(url, ...) or axios({ method, url })
+    # 2. axios({ method, url }) or axios.get/post/put/patch/delete(url, ...)
+    if lower == "axios" and args_texts:
+        arg0 = args_texts[0].strip()
+        m_url = re.search(r"\burl\s*:\s*(['\"`][^'\"`]+['\"`])", arg0)
+        if m_url:
+            url = _resolve_arg_str(m_url.group(1))
+            if url is not None:
+                m_meth = re.search(r"\bmethod\s*:\s*['\"]([A-Za-z]+)['\"]", arg0)
+                method = m_meth.group(1).upper() if m_meth else "GET"
+                return ExtractedHttpFact(
+                    owner_qualname=owner_qualname,
+                    fact_kind="client_request",
+                    method=method,
+                    raw_path=url,
+                    handler_expr=None,
+                    framework="axios",
+                    byte_start=byte_start,
+                    byte_end=byte_end,
+                    line_start=line_start,
+                    line_end=line_end,
+                    receiver_expr="axios",
+                    receiver_kind="axios_client",
+                    has_dynamic_leading_segment=has_dynamic_leading_path_segment(url),
+                )
     if lower.startswith("axios.") and "." in callee_expr:
         meth = callee_expr.split(".")[-1].lower()
         if meth in http_methods and args_texts:
@@ -398,15 +459,46 @@ def extract_http_fact_from_call(
                     byte_end=byte_end,
                     line_start=line_start,
                     line_end=line_end,
+                    receiver_expr="axios",
+                    receiver_kind="axios_client",
+                    has_dynamic_leading_segment=has_dynamic_leading_path_segment(url),
                 )
 
-    # 3. Express app.use('/prefix', router) or router.use('/prefix', subRouter)
+    # 3. Member call: known axios instance, Express app/router, or cross-file candidate client
     if "." in callee_expr:
         recv, prop = callee_expr.rsplit(".", 1)
         prop_l = prop.lower()
+
+        # Known local axios.create(...) instance (e.g. api.get('/orders', opts))
+        if receiver_kind == "axios_client" and prop_l in http_methods and args_texts:
+            url = _resolve_arg_str(args_texts[0])
+            if url is not None:
+                return ExtractedHttpFact(
+                    owner_qualname=owner_qualname,
+                    fact_kind="client_request",
+                    method=prop_l.upper(),
+                    raw_path=url,
+                    handler_expr=None,
+                    framework="axios",
+                    byte_start=byte_start,
+                    byte_end=byte_end,
+                    line_start=line_start,
+                    line_end=line_end,
+                    receiver_expr=recv,
+                    receiver_kind="axios_client",
+                    has_dynamic_leading_segment=has_dynamic_leading_path_segment(url),
+                )
+            return None
+
+        # Never treat axios/httpClient interceptors as Express router mounts
+        if ".interceptors." in lower or lower.endswith(".interceptors"):
+            return None
+
         if prop_l == "use" and len(args_texts) >= 2:
             prefix = _resolve_arg_str(args_texts[0])
-            if prefix is not None:
+            if prefix is not None and prefix.startswith("/"):
+                if receiver_kind in ("axios_client",):
+                    return None
                 return ExtractedHttpFact(
                     owner_qualname=owner_qualname,
                     fact_kind="router_mount",
@@ -420,24 +512,94 @@ def extract_http_fact_from_call(
                     line_end=line_end,
                     router_var=recv,
                     mount_target=args_texts[-1].strip(),
+                    receiver_expr=recv,
+                    receiver_kind=receiver_kind,
+                    router_scope=router_scope,
                 )
-        if prop_l in http_methods and len(args_texts) >= 2 and recv not in ("axios",):
+            return None
+
+        if prop_l in http_methods and args_texts and recv != "axios":
             route_path = _resolve_arg_str(args_texts[0])
-            if route_path is not None:
-                # Take the final positional handler in Express middleware chains
-                handler = args_texts[-1].strip()
+            if route_path is None:
+                return None
+            # Explicit full URL scheme -> NEVER an Express server route; emit client candidate
+            if route_path.lower().startswith(("http://", "https://", "ws://", "wss://", "//")):
                 return ExtractedHttpFact(
                     owner_qualname=owner_qualname,
-                    fact_kind="server_route",
+                    fact_kind="client_request",
                     method=prop_l.upper(),
                     raw_path=route_path,
-                    handler_expr=handler,
-                    framework="express",
+                    handler_expr=None,
+                    framework="http_client",
                     byte_start=byte_start,
                     byte_end=byte_end,
                     line_start=line_start,
                     line_end=line_end,
-                    router_var=recv,
+                    receiver_expr=recv,
+                    receiver_kind=receiver_kind or "maybe_http_client",
+                    has_dynamic_leading_segment=has_dynamic_leading_path_segment(route_path),
                 )
+            if not route_path.startswith(("/", "*")):
+                return None
+            if len(args_texts) == 1:
+                # Single-arg obj.get('/path') can be an imported axios client, never Express route
+                if receiver_kind not in ("express_app", "express_router"):
+                    return ExtractedHttpFact(
+                        owner_qualname=owner_qualname,
+                        fact_kind="client_request",
+                        method=prop_l.upper(),
+                        raw_path=route_path,
+                        handler_expr=None,
+                        framework="http_client",
+                        byte_start=byte_start,
+                        byte_end=byte_end,
+                        line_start=line_start,
+                        line_end=line_end,
+                        receiver_expr=recv,
+                        receiver_kind=receiver_kind or "maybe_http_client",
+                        has_dynamic_leading_segment=has_dynamic_leading_path_segment(route_path),
+                    )
+                return None
+            # Reject obvious non-handler second arguments (object literal, primitive, null)
+            arg1_s = args_texts[1].strip()
+            if (
+                arg1_s.startswith(("{", "'", '"', "`"))
+                or arg1_s in ("null", "undefined", "true", "false")
+                or re.fullmatch(r"-?\d+(?:\.\d+)?", arg1_s)
+            ):
+                if receiver_kind not in ("express_app", "express_router"):
+                    return ExtractedHttpFact(
+                        owner_qualname=owner_qualname,
+                        fact_kind="client_request",
+                        method=prop_l.upper(),
+                        raw_path=route_path,
+                        handler_expr=None,
+                        framework="http_client",
+                        byte_start=byte_start,
+                        byte_end=byte_end,
+                        line_start=line_start,
+                        line_end=line_end,
+                        receiver_expr=recv,
+                        receiver_kind=receiver_kind or "maybe_http_client",
+                        has_dynamic_leading_segment=has_dynamic_leading_path_segment(route_path),
+                    )
+                return None
+            # Candidate Express server route (receiver provenance validated in routes.py)
+            return ExtractedHttpFact(
+                owner_qualname=owner_qualname,
+                fact_kind="server_route",
+                method=prop_l.upper(),
+                raw_path=route_path,
+                handler_expr=args_texts[-1].strip(),
+                framework="express",
+                byte_start=byte_start,
+                byte_end=byte_end,
+                line_start=line_start,
+                line_end=line_end,
+                router_var=recv,
+                receiver_expr=recv,
+                receiver_kind=receiver_kind,
+                router_scope=router_scope,
+            )
 
     return None

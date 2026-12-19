@@ -114,6 +114,11 @@ class ExtractedHttpFact:
     line_end: int
     router_var: str | None = None
     mount_target: str | None = None
+    handler_exprs: tuple[str, ...] = ()
+    receiver_expr: str | None = None
+    receiver_kind: str = ""
+    router_scope: str = ""
+    has_dynamic_leading_segment: bool = False
 
 
 @dataclass(frozen=True)
@@ -149,6 +154,9 @@ class ExtractionResult:
     identifiers_text: str = ""
     literals_text: str = ""
     string_constants: dict[str, str] = field(default_factory=dict)
+    http_client_bindings: dict[str, str] = field(default_factory=dict)
+    express_bindings: dict[str, str] = field(default_factory=dict)
+    compound_exports: dict[str, str] = field(default_factory=dict)
 
 
 def node_text(src: bytes, node: tree_sitter.Node) -> str:

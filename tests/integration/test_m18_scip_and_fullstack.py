@@ -318,12 +318,18 @@ def test_m18_continuous_single_repo_ui_to_db_path_and_negatives(tmp_path: Path) 
                 }
             )
 
-        # Negative checks: DELETE /api/orders/:id must remain UNRESOLVED
+        # Negative checks: DELETE /api/orders/:id -> UNRESOLVED; external origin -> EXTERNAL
         del_ref = snap.conn.execute(
             "SELECT resolution_status FROM refs "
             "WHERE source_file = 'distractors/neg_clients.ts' AND raw_name LIKE 'DELETE%'"
         ).fetchone()
         assert del_ref is not None and str(del_ref[0]) == "UNRESOLVED"
+        ext_ref = snap.conn.execute(
+            "SELECT resolution_status FROM refs "
+            "WHERE source_file = 'distractors/neg_clients.ts' AND kind = 'http_request' "
+            "AND raw_name LIKE '%unknown.example.com%'"
+        ).fetchone()
+        assert ext_ref is not None and str(ext_ref[0]) == "EXTERNAL"
         # Doc-like string literal in helper_0.ts must NOT create ACCESSES_DATA edge to fake_orders_0
         fake_tbl = snap.conn.execute(
             "SELECT COUNT(*) FROM nodes WHERE symbol_key = 'data:sql:table:fake_orders_0'"

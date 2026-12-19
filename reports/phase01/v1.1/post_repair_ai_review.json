@@ -1,0 +1,256 @@
+{
+  "gate_status": "PASS",
+  "sampled": 240,
+  "reviewed": 240,
+  "correct": 240,
+  "incorrect": 0,
+  "uncertain": 0,
+  "skipped": 0,
+  "pending": 0,
+  "invalid_verdicts": [],
+  "adjudication_coverage": 1.0,
+  "precision": 1.0,
+  "ci_95": [
+    0.9842,
+    1.0
+  ],
+  "by_language": {
+    "javascript": {
+      "correct": 61,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.9408,
+        1.0
+      ]
+    },
+    "jsx": {
+      "correct": 3,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.4385,
+        1.0
+      ]
+    },
+    "python": {
+      "correct": 59,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.9389,
+        1.0
+      ]
+    },
+    "tsx": {
+      "correct": 74,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.9507,
+        1.0
+      ]
+    },
+    "typescript": {
+      "correct": 43,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.918,
+        1.0
+      ]
+    }
+  },
+  "by_relation": {
+    "CALLS": {
+      "correct": 146,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.9744,
+        1.0
+      ]
+    },
+    "HTTP_LINK": {
+      "correct": 46,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.9229,
+        1.0
+      ]
+    },
+    "UI_LINK": {
+      "correct": 48,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.9259,
+        1.0
+      ]
+    }
+  },
+  "by_tier": {
+    "EXACT_BINDING": {
+      "correct": 57,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.9369,
+        1.0
+      ]
+    },
+    "IMPORT_BINDING": {
+      "correct": 51,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.93,
+        1.0
+      ]
+    },
+    "INHERITED": {
+      "correct": 11,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.7412,
+        1.0
+      ]
+    },
+    "LEXICAL_SCOPE": {
+      "correct": 61,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.9408,
+        1.0
+      ]
+    },
+    "ROUTE_MATCH": {
+      "correct": 46,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.9229,
+        1.0
+      ]
+    },
+    "TYPED_MEMBER": {
+      "correct": 14,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.7847,
+        1.0
+      ]
+    }
+  },
+  "by_repository": {
+    "click": {
+      "correct": 30,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.8865,
+        1.0
+      ]
+    },
+    "cmdk": {
+      "correct": 30,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.8865,
+        1.0
+      ]
+    },
+    "cypress-realworld-app": {
+      "correct": 30,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.8865,
+        1.0
+      ]
+    },
+    "express": {
+      "correct": 30,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.8865,
+        1.0
+      ]
+    },
+    "fastapi": {
+      "correct": 30,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.8865,
+        1.0
+      ]
+    },
+    "mocha": {
+      "correct": 30,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.8865,
+        1.0
+      ]
+    },
+    "zod": {
+      "correct": 30,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.8865,
+        1.0
+      ]
+    },
+    "zustand": {
+      "correct": 30,
+      "incorrect": 0,
+      "other": 0,
+      "precision": 1.0,
+      "ci_95": [
+        0.8865,
+        1.0
+      ]
+    }
+  },
+  "disclaimer": "AI post-repair review only (not independent human adjudication). Official reports/phase01/v1.1/review_queue.jsonl and reports/phase01/v1.1/fresh_independent_review_queue.jsonl remain strictly blank (verdict=null), and Gate G1-G remains PENDING_INDEPENDENT_REVIEW.",
+  "reviewer": "ai-assistant (post-repair pre-review; NOT independent human G1-G approval)",
+  "simulated_strict_score_label": "PASS",
+  "official_g1g_status": "PENDING_INDEPENDENT_REVIEW",
+  "queue_file": "reports/phase01/v1.1/fresh_independent_review_queue.jsonl",
+  "minor_notes": [
+    "zod: og.png/route.tsx GET handler carries minor :component symbol subtype note (edge itself is correct HTTP_LINK/handle).",
+    "zustand: test helpers Counter/Component carry minor :test symbol subtype note (edges themselves are correct).",
+    "cypress-realworld-app: testdata-routes.ts:19 inline handler carries minor :test symbol subtype note and validateMiddleware caller uses module-level scope (edges themselves are correct)."
+  ],
+  "cross_file_count": 86
+}
