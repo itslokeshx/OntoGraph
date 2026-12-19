@@ -1,0 +1,18 @@
+{
+  "git_sha": "875cea3d38ff73ee46e049e738b599fd27895bcd",
+  "timestamp": "2026-12-19T11:31:53.221335+00:00",
+  "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+  "os": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+  "command": ".venv/bin/pytest tests/integration/test_historical_and_crash.py -q",
+  "fault_points_tested": [
+    "before_source_blobs",
+    "before_parse",
+    "before_resolve",
+    "before_db_transaction",
+    "before_graph_compile",
+    "after_graph_publish_before_sql_commit",
+    "after_sql_commit"
+  ],
+  "corrupt_ogcsr_rollback_verified": true,
+  "concurrent_reader_lease_verified": true
+}

@@ -1,0 +1,164 @@
+{
+  "git_sha": "875cea3d38ff73ee46e049e738b599fd27895bcd",
+  "timestamp": "2026-12-19T11:31:53.221335+00:00",
+  "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+  "os": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+  "hardware": {
+    "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+    "cpu_count": 8,
+    "python": "3.12.3"
+  },
+  "synthetic_generator_seed": 2026,
+  "synthetic_scales": [
+    {
+      "seed": 2026,
+      "target_files": 100,
+      "actual_files": 100,
+      "total_bytes": 23604,
+      "language_mix": {
+        "typescript": 23,
+        "tsx": 23,
+        "javascript": 23,
+        "python": 25,
+        "json": 6
+      },
+      "generation_time_s": 0.006
+    },
+    {
+      "seed": 2026,
+      "target_files": 500,
+      "actual_files": 500,
+      "total_bytes": 125215,
+      "language_mix": {
+        "typescript": 123,
+        "tsx": 123,
+        "javascript": 123,
+        "python": 125,
+        "json": 6
+      },
+      "generation_time_s": 0.024
+    },
+    {
+      "seed": 2026,
+      "target_files": 1000,
+      "actual_files": 1000,
+      "total_bytes": 254452,
+      "language_mix": {
+        "typescript": 248,
+        "tsx": 248,
+        "javascript": 248,
+        "python": 250,
+        "json": 6
+      },
+      "generation_time_s": 0.05
+    },
+    {
+      "seed": 2026,
+      "target_files": 5000,
+      "actual_files": 5000,
+      "total_bytes": 1294376,
+      "language_mix": {
+        "typescript": 1248,
+        "tsx": 1248,
+        "javascript": 1248,
+        "python": 1250,
+        "json": 6
+      },
+      "generation_time_s": 0.297
+    },
+    {
+      "seed": 2026,
+      "target_files": 10000,
+      "actual_files": 10000,
+      "total_bytes": 2616703,
+      "language_mix": {
+        "typescript": 2498,
+        "tsx": 2498,
+        "javascript": 2498,
+        "python": 2500,
+        "json": 6
+      },
+      "generation_time_s": 0.51
+    },
+    {
+      "seed": 2026,
+      "target_files": 50000,
+      "actual_files": 50000,
+      "total_bytes": 13259873,
+      "language_mix": {
+        "typescript": 12498,
+        "tsx": 12498,
+        "javascript": 12498,
+        "python": 12500,
+        "json": 6
+      },
+      "generation_time_s": 2.446
+    }
+  ],
+  "real_repositories": [
+    {
+      "name": "express",
+      "url": "https://github.com/expressjs/express.git",
+      "commit": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
+      "license": "MIT",
+      "primary_language": "javascript",
+      "checkout_type": "shallow_depth_1"
+    },
+    {
+      "name": "mocha",
+      "url": "https://github.com/mochajs/mocha.git",
+      "commit": "7ba3304e7cacc9e34ee28e820fc3c9184c630d4f",
+      "license": "MIT",
+      "primary_language": "javascript",
+      "checkout_type": "shallow_depth_1"
+    },
+    {
+      "name": "zod",
+      "url": "https://github.com/colinhacks/zod.git",
+      "commit": "e3309646b9165cffa3e0af305d9c01f6167bc2da",
+      "license": "MIT",
+      "primary_language": "typescript",
+      "checkout_type": "shallow_depth_1"
+    },
+    {
+      "name": "zustand",
+      "url": "https://github.com/pmndrs/zustand.git",
+      "commit": "e76346b36c1e29e4de747996748fda3b22cda6d9",
+      "license": "MIT",
+      "primary_language": "typescript",
+      "checkout_type": "shallow_depth_1"
+    },
+    {
+      "name": "cmdk",
+      "url": "https://github.com/pacocoursey/cmdk.git",
+      "commit": "dd2250ed608443e8f32bafc5fa2d1d07a3746aa3",
+      "license": "MIT",
+      "primary_language": "tsx",
+      "checkout_type": "shallow_depth_1"
+    },
+    {
+      "name": "click",
+      "url": "https://github.com/pallets/click.git",
+      "commit": "656c391b60c93f2cb052967f7e9c66a8d678900d",
+      "license": "BSD-3-Clause",
+      "primary_language": "python",
+      "checkout_type": "shallow_depth_1"
+    },
+    {
+      "name": "fastapi",
+      "url": "https://github.com/fastapi/fastapi.git",
+      "commit": "be154114d8e422c8be48fd489cbd4f2d6152acca0",
+      "license": "MIT",
+      "primary_language": "python",
+      "checkout_type": "shallow_depth_1"
+    },
+    {
+      "name": "cypress-realworld-app",
+      "url": "https://github.com/cypress-io/cypress-realworld-app.git",
+      "commit": "0729f68ac220f7cda4ad09c5693dba11d7c532c6",
+      "license": "MIT",
+      "primary_language": "fullstack",
+      "checkout_type": "shallow_depth_1"
+    }
+  ]
+}

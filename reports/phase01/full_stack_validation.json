@@ -1,0 +1,104 @@
+{
+  "git_sha": "875cea3d38ff73ee46e049e738b599fd27895bcd",
+  "timestamp": "2026-12-19T11:31:53.221335+00:00",
+  "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+  "os": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+  "command": ".venv/bin/pytest tests/integration/test_full_stack_resolution.py -q",
+  "fixtures_verified": [
+    "Fixture A: React -> Axios -> Express -> Controller -> Service (tests/fixtures/full_stack_web)",
+    "Fixture B: React/TS -> fetch -> FastAPI -> Router -> Service -> Database",
+    "Fixture C: Next.js App Router -> GET /api/stock/:param",
+    "Controlled 115+ file zero-lexical-overlap fixture (CheckoutSpinner -> ledger_settlements)",
+    "Negative HTTP method mismatch fixture (DELETE vs GET)"
+  ],
+  "real_fullstack_repo": {
+    "name": "cypress-realworld-app",
+    "url": "https://github.com/cypress-io/cypress-realworld-app.git",
+    "commit": "0729f68ac220f7cda4ad09c5693dba11d7c532c6",
+    "license": "MIT",
+    "primary_language": "fullstack",
+    "checkout_type": "shallow_depth_1",
+    "tracked_files": 224,
+    "tracked_bytes": 2383265,
+    "cold_wall_ms": 1017.25,
+    "cold_cpu_ms": 1850.08,
+    "peak_rss_mb": 67.1,
+    "noop_ms": 30.04,
+    "noop_confirmed": true,
+    "search_latency": {
+      "n": 100,
+      "median_ms": 0.42,
+      "p95_ms": 1.316,
+      "max_ms": 1.512
+    },
+    "stage_timings_ms": {
+      "discovery_and_hash": 39.01,
+      "source_cas": 73.71,
+      "parse_and_extract": 442.92,
+      "resolve": 94.15,
+      "cochange": 0.01,
+      "sqlite_stage": 235.92,
+      "graph_compile": 40.22,
+      "total": 1004.67
+    },
+    "inventory": {
+      "discovered_entries": 221,
+      "indexed_files": 210,
+      "partial_files": 0,
+      "failed_files": 0,
+      "excluded_entries": 11,
+      "exclusion_reasons": {
+        "binary_extension": 4,
+        "git_internals": 1,
+        "hidden_dir": 5,
+        "sensitive_file": 1
+      }
+    },
+    "language_breakdown": {
+      "config": 1,
+      "html": 2,
+      "javascript": 5,
+      "json": 11,
+      "jsonc": 3,
+      "markdown": 2,
+      "text": 22,
+      "tsx": 69,
+      "typescript": 94,
+      "yaml": 1
+    },
+    "graph": {
+      "packages": 3,
+      "symbols": 1074,
+      "routes": 14,
+      "data_entities": 130,
+      "unresolved_nodes": 3277,
+      "trusted_edges": 2353,
+      "directional_edges": 4706,
+      "trusted_edges_by_family": {
+        "ACCESSES_DATA": 171,
+        "CALLS": 242,
+        "CONTAINS": 1284,
+        "HTTP_LINK": 17,
+        "IMPORTS": 354,
+        "INHERITS": 11,
+        "TESTS": 145,
+        "UI_LINK": 129
+      },
+      "refs_by_tier": {
+        "EXTERNAL": 1196,
+        "IMPORT_BINDING": 653,
+        "LEXICAL_SCOPE": 161,
+        "SPECULATIVE": 31,
+        "UNRESOLVED": 2059
+      }
+    },
+    "disk_bytes": {
+      "sqlite_db": 11444224,
+      "cas": 534501,
+      "ogcsr": 79969,
+      "total_cache": 12091462
+    },
+    "audit_valid": true,
+    "byte_recovery_pct": 100.0
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "git_sha": "875cea3d38ff73ee46e049e738b599fd27895bcd",
+  "timestamp": "2026-12-19T11:31:53.221335+00:00",
+  "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+  "os": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+  "commands": [
+    ".venv/bin/pytest tests/property/test_incremental_properties.py -q",
+    ".venv/bin/pytest tests/integration/test_historical_and_crash.py -k historical -q",
+    ".venv/bin/pytest tests/integration/test_snapshots_incremental_and_cochange.py -q"
+  ],
+  "verified_properties": [
+    "Hypothesis randomized mutation sequences (12 examples, add/edit/format/rename/delete/tsconfig/route/dup)",
+    "22-commit isolated git worktree replay comparing canonical_dump(incremental) == canonical_dump(fresh)",
+    "Partial-parse file no-op convergence across all 8 real OSS repositories"
+  ]
+}
