@@ -345,7 +345,13 @@ def _cmd_sample_edges(args: argparse.Namespace) -> int:
 
 
 def _cmd_handcheck(args: argparse.Namespace) -> int:
-    from eval.review_edges import run_interactive_handcheck, score_review_queue
+    try:
+        from eval.review_edges import run_interactive_handcheck, score_review_queue
+    except ModuleNotFoundError:
+        repo_root = Path(__file__).resolve().parents[2]
+        if (repo_root / "eval" / "review_edges.py").is_file() and str(repo_root) not in sys.path:
+            sys.path.insert(0, str(repo_root))
+        from eval.review_edges import run_interactive_handcheck, score_review_queue
 
     if args.file:
         qpath = Path(args.file)

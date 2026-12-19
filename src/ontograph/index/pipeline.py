@@ -474,7 +474,7 @@ def sync_workspace(
                                     stderr=subprocess.DEVNULL,
                                     text=True,
                                 ).strip()
-                        cas_lex = SourceStore(cdir / "cas")
+                        cas_lex = SourceStore(cdir / "cas", pack_conn=conn_lex)
                         eligible_lex = {
                             e.path: e
                             for e in inv_lex.entries
@@ -488,9 +488,14 @@ def sync_workspace(
                                 raw_l = jail.safe_open_read(
                                     path_l, max_bytes=pol.max_file_bytes, retries=pol.read_retries
                                 ).data
-                            cas_lex.put_bytes(
-                                raw_l, expected_sha256=entry_l.sha256, fsync_each=False
-                            )
+                            if pol.pack_cas_blobs:
+                                cas_lex.put_packed_bytes(
+                                    raw_l, conn_lex, expected_sha256=entry_l.sha256
+                                )
+                            else:
+                                cas_lex.put_bytes(
+                                    raw_l, expected_sha256=entry_l.sha256, fsync_each=False
+                                )
                         cas_lex.flush_storage()
                         max_gr = conn_lex.execute(
                             "SELECT COALESCE(MAX(gen), 0) FROM generations"
