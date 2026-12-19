@@ -110,7 +110,7 @@ def has_active_leases(cache_dir: Path, generation: int) -> bool:
 
 
 def recover_and_cleanup_orphans(cache_dir: Path, conn: sqlite3.Connection) -> list[str]:
-    """Remove incomplete temp dirs and unleased non-active graph generations."""
+    """Validate active ready_gen (rolling back if corrupt) before pruning unleased generations."""
     actions: list[str] = []
     if not cache_dir.is_dir():
         return actions
@@ -118,31 +118,12 @@ def recover_and_cleanup_orphans(cache_dir: Path, conn: sqlite3.Connection) -> li
     row = conn.execute("SELECT ready_gen FROM workspaces LIMIT 1").fetchone()
     ready_gen = int(row[0]) if row else 0
 
-    for item in sorted(cache_dir.iterdir()):
-        if item.name.startswith(".tmp_graph_gen_") and item.is_dir():
-            shutil.rmtree(item, ignore_errors=True)
-            actions.append(f"removed_temp:{item.name}")
-            continue
-
-        if item.name.startswith("graph_gen_") and item.is_dir():
-            try:
-                gen = int(item.name.removeprefix("graph_gen_"))
-            except ValueError:
-                continue
-            if gen == ready_gen:
-                continue
-            if has_active_leases(cache_dir, gen):
-                continue
-            shutil.rmtree(item, ignore_errors=True)
-            actions.append(f"gc_old_graph:{item.name}")
-
-    # Verify active ready_gen exists and passes validation if ready_gen > 0
+    # 1. Verify active ready_gen FIRST so a healthy fallback isn't pruned prematurely
     if ready_gen > 0:
         active_dir = cache_dir / f"graph_gen_{ready_gen}"
         try:
             validate_graph_directory(active_dir)
         except Exception:
-            # Try falling back to last earlier READY generation with valid disk artifacts
             rows = conn.execute(
                 "SELECT gen, graph_dir FROM generations WHERE state = 'READY' AND gen < ? "
                 "ORDER BY gen DESC",
@@ -162,6 +143,7 @@ def recover_and_cleanup_orphans(cache_dir: Path, conn: sqlite3.Connection) -> li
                     )
                     conn.execute("COMMIT")
                     actions.append(f"rolled_back_corrupt_gen:{ready_gen}->gen:{prev_gen}")
+                    ready_gen = int(prev_gen)
                     restored = True
                     break
                 except Exception:
@@ -170,6 +152,25 @@ def recover_and_cleanup_orphans(cache_dir: Path, conn: sqlite3.Connection) -> li
                     continue
             if not restored:
                 actions.append(f"corrupt_active_gen:{ready_gen}")
+
+    # 2. Clean up incomplete temp dirs and unleased non-active graph generations
+    for item in sorted(cache_dir.iterdir()):
+        if item.name.startswith(".tmp_graph_gen_") and item.is_dir():
+            shutil.rmtree(item, ignore_errors=True)
+            actions.append(f"removed_temp:{item.name}")
+            continue
+
+        if item.name.startswith("graph_gen_") and item.is_dir():
+            try:
+                gen = int(item.name.removeprefix("graph_gen_"))
+            except ValueError:
+                continue
+            if gen == ready_gen:
+                continue
+            if has_active_leases(cache_dir, gen):
+                continue
+            shutil.rmtree(item, ignore_errors=True)
+            actions.append(f"gc_old_graph:{item.name}")
 
     return actions
 

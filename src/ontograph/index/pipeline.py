@@ -277,7 +277,8 @@ def sync_workspace(
             _sync_fault(_fault_hook, "before_resolve")
 
             # Step 9: Resolve symbols, imports, inheritance, calls, UI/HTTP, data, and co-change
-            next_gen = last_ready_gen + 1
+            max_gen_row = conn.execute("SELECT COALESCE(MAX(gen), 0) FROM generations").fetchone()
+            next_gen = max(last_ready_gen, int(max_gen_row[0]) if max_gen_row else 0) + 1
             file_hashes = {p: str(e.sha256) for p, e in eligible_entries.items()}
 
             t0 = time.perf_counter()
