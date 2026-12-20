@@ -21,7 +21,7 @@ GitHub opens `main` by default. Clone the Phase 2 branch to use the diagnostic r
 
 ```bash
 git clone --branch phase02/diagnostic-retrieval-v1 \
-  https://github.com/itslokeshx/project-x-benchmarks.git OntoGraph
+  https://github.com/itslokeshx/OntoGraph.git OntoGraph
 cd OntoGraph
 uv sync --locked --python 3.12 --extra dev
 uv run --locked --extra dev ontograph doctor --json
