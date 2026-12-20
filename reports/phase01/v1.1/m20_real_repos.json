@@ -1,0 +1,317 @@
+{
+  "commit": "56c6094281f07a548fef670bd166e68594791b7c",
+  "repositories": [
+    {
+      "name": "express",
+      "pinned_commit": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
+      "cloned_head": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
+      "matches_pinned": true,
+      "cold_ms": 1900.68,
+      "noop_ms": 50.55,
+      "noop_ok": true,
+      "body_edit_ms": 161.91,
+      "indexed_files": 209,
+      "partial_files": 0,
+      "reader": {
+        "pin_ms": 6.129,
+        "q_ms": 2.142,
+        "hits": 20,
+        "mem": {
+          "pid": 75410,
+          "vm_rss_bytes": 39817216,
+          "vm_hwm_bytes": 39817216,
+          "vm_size_bytes": 412409856
+        }
+      },
+      "site_reconciliation": {
+        "total_raw_sites": 9028,
+        "trusted_internal_sites": 417,
+        "speculative_sites": 10,
+        "ambiguous_sites": 0,
+        "external_sites": 2483,
+        "unresolved_sites": 6118,
+        "other_tier_sites": 0,
+        "other_tiers_detail": {},
+        "bucket_sum": 9028,
+        "reconciled": true,
+        "legacy_non_unresolved_conflated": 2910,
+        "legacy_inflation_delta": 2493,
+        "distinct_canonical_trusted_edges": 3984,
+        "directional_graph_edges": 7968
+      }
+    },
+    {
+      "name": "mocha",
+      "pinned_commit": "7ba3304e7cacc9e34ee28e820fc3c9184c630d4f",
+      "cloned_head": "7ba3304e7cacc9e34ee28e820fc3c9184c630d4f",
+      "matches_pinned": true,
+      "cold_ms": 3602.77,
+      "noop_ms": 78.72,
+      "noop_ok": true,
+      "body_edit_ms": 303.39,
+      "indexed_files": 640,
+      "partial_files": 4,
+      "reader": {
+        "pin_ms": 6.221,
+        "q_ms": 2.102,
+        "hits": 20,
+        "mem": {
+          "pid": 75477,
+          "vm_rss_bytes": 41054208,
+          "vm_hwm_bytes": 41054208,
+          "vm_size_bytes": 413458432
+        }
+      },
+      "site_reconciliation": {
+        "total_raw_sites": 14393,
+        "trusted_internal_sites": 1692,
+        "speculative_sites": 589,
+        "ambiguous_sites": 3827,
+        "external_sites": 1848,
+        "unresolved_sites": 6437,
+        "other_tier_sites": 0,
+        "other_tiers_detail": {},
+        "bucket_sum": 14393,
+        "reconciled": true,
+        "legacy_non_unresolved_conflated": 7956,
+        "legacy_inflation_delta": 6264,
+        "distinct_canonical_trusted_edges": 8146,
+        "directional_graph_edges": 16292
+      }
+    },
+    {
+      "name": "zod",
+      "pinned_commit": "e3309646b9165cffa3e0af305d9c01f6167bc2da",
+      "cloned_head": "e3309646b9165cffa3e0af305d9c01f6167bc2da",
+      "matches_pinned": true,
+      "cold_ms": 8334.58,
+      "noop_ms": 148.79,
+      "noop_ok": true,
+      "body_edit_ms": 400.81,
+      "indexed_files": 660,
+      "partial_files": 4,
+      "reader": {
+        "pin_ms": 6.276,
+        "q_ms": 6.277,
+        "hits": 20,
+        "mem": {
+          "pid": 75527,
+          "vm_rss_bytes": 42541056,
+          "vm_hwm_bytes": 42541056,
+          "vm_size_bytes": 415322112
+        }
+      },
+      "site_reconciliation": {
+        "total_raw_sites": 44503,
+        "trusted_internal_sites": 3569,
+        "speculative_sites": 64,
+        "ambiguous_sites": 13,
+        "external_sites": 28768,
+        "unresolved_sites": 12089,
+        "other_tier_sites": 0,
+        "other_tiers_detail": {},
+        "bucket_sum": 44503,
+        "reconciled": true,
+        "legacy_non_unresolved_conflated": 32414,
+        "legacy_inflation_delta": 28845,
+        "distinct_canonical_trusted_edges": 13824,
+        "directional_graph_edges": 27648
+      }
+    },
+    {
+      "name": "zustand",
+      "pinned_commit": "e76346b36c1e29e4de747996748fda3b22cda6d9",
+      "cloned_head": "e76346b36c1e29e4de747996748fda3b22cda6d9",
+      "matches_pinned": true,
+      "cold_ms": 1047.41,
+      "noop_ms": 33.68,
+      "noop_ok": true,
+      "body_edit_ms": 83.94,
+      "indexed_files": 72,
+      "partial_files": 5,
+      "reader": {
+        "pin_ms": 8.418,
+        "q_ms": 5.787,
+        "hits": 16,
+        "mem": {
+          "pid": 75561,
+          "vm_rss_bytes": 40558592,
+          "vm_hwm_bytes": 41304064,
+          "vm_size_bytes": 413310976
+        }
+      },
+      "site_reconciliation": {
+        "total_raw_sites": 4097,
+        "trusted_internal_sites": 430,
+        "speculative_sites": 3,
+        "ambiguous_sites": 0,
+        "external_sites": 1865,
+        "unresolved_sites": 1799,
+        "other_tier_sites": 0,
+        "other_tiers_detail": {},
+        "bucket_sum": 4097,
+        "reconciled": true,
+        "legacy_non_unresolved_conflated": 2298,
+        "legacy_inflation_delta": 1868,
+        "distinct_canonical_trusted_edges": 2165,
+        "directional_graph_edges": 4330
+      }
+    },
+    {
+      "name": "cmdk",
+      "pinned_commit": "dd2250ed608443e8f32bafc5fa2d1d07a3746aa3",
+      "cloned_head": "dd2250ed608443e8f32bafc5fa2d1d07a3746aa3",
+      "matches_pinned": true,
+      "cold_ms": 321.57,
+      "noop_ms": 17.34,
+      "noop_ok": true,
+      "body_edit_ms": 60.37,
+      "indexed_files": 68,
+      "partial_files": 0,
+      "reader": {
+        "pin_ms": 3.554,
+        "q_ms": 0.733,
+        "hits": 2,
+        "mem": {
+          "pid": 75603,
+          "vm_rss_bytes": 39124992,
+          "vm_hwm_bytes": 39477248,
+          "vm_size_bytes": 411811840
+        }
+      },
+      "site_reconciliation": {
+        "total_raw_sites": 815,
+        "trusted_internal_sites": 98,
+        "speculative_sites": 0,
+        "ambiguous_sites": 0,
+        "external_sites": 322,
+        "unresolved_sites": 395,
+        "other_tier_sites": 0,
+        "other_tiers_detail": {},
+        "bucket_sum": 815,
+        "reconciled": true,
+        "legacy_non_unresolved_conflated": 420,
+        "legacy_inflation_delta": 322,
+        "distinct_canonical_trusted_edges": 671,
+        "directional_graph_edges": 1342
+      }
+    },
+    {
+      "name": "click",
+      "pinned_commit": "656c391b60c93f2cb052967f7e9c66a8d678900d",
+      "cloned_head": "656c391b60c93f2cb052967f7e9c66a8d678900d",
+      "matches_pinned": true,
+      "cold_ms": 1368.78,
+      "noop_ms": 31.22,
+      "noop_ok": true,
+      "body_edit_ms": 121.32,
+      "indexed_files": 165,
+      "partial_files": 0,
+      "reader": {
+        "pin_ms": 6.692,
+        "q_ms": 6.497,
+        "hits": 20,
+        "mem": {
+          "pid": 75635,
+          "vm_rss_bytes": 41578496,
+          "vm_hwm_bytes": 42172416,
+          "vm_size_bytes": 414887936
+        }
+      },
+      "site_reconciliation": {
+        "total_raw_sites": 5829,
+        "trusted_internal_sites": 2137,
+        "speculative_sites": 2,
+        "ambiguous_sites": 6,
+        "external_sites": 1077,
+        "unresolved_sites": 2607,
+        "other_tier_sites": 0,
+        "other_tiers_detail": {},
+        "bucket_sum": 5829,
+        "reconciled": true,
+        "legacy_non_unresolved_conflated": 3222,
+        "legacy_inflation_delta": 1085,
+        "distinct_canonical_trusted_edges": 4013,
+        "directional_graph_edges": 8026
+      }
+    },
+    {
+      "name": "fastapi",
+      "pinned_commit": "be154114d8e422c8be48fd489cbd4f2d6152acca0",
+      "cloned_head": "be154114d8e42cb8700f6da5e674581ee45acca0",
+      "matches_pinned": false,
+      "cold_ms": 10539.01,
+      "noop_ms": 250.14,
+      "noop_ok": true,
+      "body_edit_ms": 844.01,
+      "indexed_files": 3075,
+      "partial_files": 0,
+      "reader": {
+        "pin_ms": 6.673,
+        "q_ms": 9.061,
+        "hits": 20,
+        "mem": {
+          "pid": 75721,
+          "vm_rss_bytes": 43028480,
+          "vm_hwm_bytes": 43667456,
+          "vm_size_bytes": 416530432
+        }
+      },
+      "site_reconciliation": {
+        "total_raw_sites": 22825,
+        "trusted_internal_sites": 6061,
+        "speculative_sites": 4,
+        "ambiguous_sites": 3,
+        "external_sites": 5573,
+        "unresolved_sites": 11184,
+        "other_tier_sites": 0,
+        "other_tiers_detail": {},
+        "bucket_sum": 22825,
+        "reconciled": true,
+        "legacy_non_unresolved_conflated": 11641,
+        "legacy_inflation_delta": 5580,
+        "distinct_canonical_trusted_edges": 18845,
+        "directional_graph_edges": 37690
+      }
+    },
+    {
+      "name": "cypress-realworld-app",
+      "pinned_commit": "0729f68ac220f7cda4ad09c5693dba11d7c532c6",
+      "cloned_head": "0729f68ac220f7cda4ad09c5693dba11d7c532c6",
+      "matches_pinned": true,
+      "cold_ms": 1311.64,
+      "noop_ms": 27.64,
+      "noop_ok": true,
+      "body_edit_ms": 115.28,
+      "indexed_files": 210,
+      "partial_files": 0,
+      "reader": {
+        "pin_ms": 3.142,
+        "q_ms": 1.057,
+        "hits": 20,
+        "mem": {
+          "pid": 75754,
+          "vm_rss_bytes": 39305216,
+          "vm_hwm_bytes": 39305216,
+          "vm_size_bytes": 412061696
+        }
+      },
+      "site_reconciliation": {
+        "total_raw_sites": 4100,
+        "trusted_internal_sites": 814,
+        "speculative_sites": 31,
+        "ambiguous_sites": 0,
+        "external_sites": 1196,
+        "unresolved_sites": 2059,
+        "other_tier_sites": 0,
+        "other_tiers_detail": {},
+        "bucket_sum": 4100,
+        "reconciled": true,
+        "legacy_non_unresolved_conflated": 2041,
+        "legacy_inflation_delta": 1227,
+        "distinct_canonical_trusted_edges": 2353,
+        "directional_graph_edges": 4706
+      }
+    }
+  ]
+}

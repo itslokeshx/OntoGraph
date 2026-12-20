@@ -1,0 +1,111 @@
+{
+  "pre_repair_commit": "5131bda",
+  "prereview_evidence_commit": "3c53ff4",
+  "suite": {
+    "command": ".venv/bin/pytest -q",
+    "passed": 83,
+    "failed": 0,
+    "skipped": 0,
+    "duration_s": 17.43,
+    "legacy_tests_preserved": 77,
+    "new_regression_tests": 6
+  },
+  "regression_tests": [
+    {
+      "id": "R1",
+      "name": "test_r1_express_inline_arrow_named_middleware_and_no_enclosing_fallback",
+      "file": "tests/regression/test_semantic_repair_r1_to_r4.py",
+      "verified_red_before_fix": true,
+      "status": "PASS",
+      "covers": "Express inline function expressions, arrow functions, named handler expressions, middleware arrays, and refusal to fall back to enclosing it()/before() scope for dynamic factory handlers."
+    },
+    {
+      "id": "R2",
+      "name": "test_r2_app_and_service_route_isolation_and_ambiguity",
+      "file": "tests/regression/test_semantic_repair_r1_to_r4.py",
+      "verified_red_before_fix": true,
+      "status": "PASS",
+      "covers": "Multi-app and multi-service Express and FastAPI route isolation with identical method+path templates, and AMBIGUOUS client matching when multiple apps expose the same route."
+    },
+    {
+      "id": "R3",
+      "name": "test_r3_http_client_vs_server_discrimination_and_url_normalization",
+      "file": "tests/regression/test_semantic_repair_r1_to_r4.py",
+      "verified_red_before_fix": true,
+      "status": "PASS",
+      "covers": "axios.create client discrimination, interceptor filtering, template literal localhost:${port} URL normalization, Express router mounting, EXTERNAL origin exclusion, and unrelated Map.get exclusion."
+    },
+    {
+      "id": "R4",
+      "name": "test_r4_jsx_qualified_member_resolution_and_self_recursion",
+      "file": "tests/regression/test_semantic_repair_r1_to_r4.py",
+      "verified_red_before_fix": true,
+      "status": "PASS",
+      "covers": "Preserves full qualified JSX tags (<Command.Item>, <UnknownObj.Widget>), resolves namespace imports (<Icons.Logo />) and compound components (<Card.Header />), and retains legitimate self-recursion (<TreeNode />)."
+    },
+    {
+      "id": "R5",
+      "name": "test_r5_incremental_route_and_client_mutations_equal_fresh",
+      "file": "tests/regression/test_semantic_repair_r1_to_r4.py",
+      "verified_red_before_fix": true,
+      "status": "PASS",
+      "covers": "Incremental mutation of axios.create binding and Express router mount ownership yields canonical_dump(incremental) == canonical_dump(fresh) and removes stale HTTP_LINK edges."
+    },
+    {
+      "id": "R6",
+      "name": "test_r6_relative_parent_root_directory_import_resolution",
+      "file": "tests/regression/test_semantic_repair_r1_to_r4.py",
+      "verified_red_before_fix": true,
+      "status": "PASS",
+      "covers": "Resolves bare '..' and multi-parent '../..' JS/TS directory imports pointing to repository root index.js / package.json main without escaping repo root; recovered rev-100-0002 and 177 Express route handlers."
+    }
+  ],
+  "static_checks": {
+    "ruff": {
+      "command": ".venv/bin/ruff check src tests eval benchmarks scripts",
+      "status": "PASS",
+      "output": "All checks passed!"
+    },
+    "mypy": {
+      "command": ".venv/bin/mypy --config-file pyproject.toml",
+      "status": "PASS",
+      "output": "Success: no issues found in 46 source files"
+    },
+    "doctor": {
+      "command": ".venv/bin/ontograph doctor --json",
+      "status": "PASS",
+      "ok": true,
+      "schema_version": 2,
+      "fts5": true
+    },
+    "validate_reports": {
+      "command": ".venv/bin/python eval/validate_reports.py reports/phase01/v1.1",
+      "status": "PASS",
+      "valid": true,
+      "errors": []
+    }
+  },
+  "original_240_regression_comparison": {
+    "total": 240,
+    "UNCHANGED_CORRECT": 205,
+    "CORRECT_MIGRATED_KEY": 10,
+    "CORRECTED_REPLACED": 11,
+    "CORRECTED_REMOVED": 14,
+    "STILL_PRESENT_INCORRECT": 0,
+    "REGRESSED_LOST": 0
+  },
+  "controlled_fixture_coverage": {
+    "full_stack_7_hop_fixture": "PASS (verified in pytest + eval/validate_reports.py continuous_7_hop_path=true)",
+    "m18_scip_and_fullstack": "PASS (updated externalOrder assertion to filter kind='http_request' -> EXTERNAL)",
+    "m15_delta_and_mutations": "PASS (all 17 mutations + canonical_dump parity)",
+    "m17_recovery_and_source": "PASS (12/12 recovery matrix rows + byte-exact source verification)",
+    "semantic_repair_r1_to_r6": "PASS (6/6)"
+  },
+  "queue_integrity": {
+    "original_review_queue_blank_240": true,
+    "fresh_independent_review_queue_blank_240": true,
+    "official_g1g_status": "PENDING_INDEPENDENT_REVIEW"
+  },
+  "phase2_started": false,
+  "network_or_target_exec_during_indexing": false
+}

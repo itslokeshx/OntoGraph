@@ -1,0 +1,167 @@
+{
+  "git_sha": "875cea3d38ff73ee46e049e738b599fd27895bcd",
+  "timestamp": "2026-12-19T11:31:53.221335+00:00",
+  "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+  "os": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+  "real_repositories": [
+    {
+      "name": "express",
+      "languages": {
+        "config": 1,
+        "css": 4,
+        "html": 8,
+        "javascript": 142,
+        "json": 1,
+        "markdown": 4,
+        "text": 48,
+        "yaml": 1
+      },
+      "partial_files": 0,
+      "failed_files": 0,
+      "symbols": 3110,
+      "routes": 49,
+      "data_entities": 37
+    },
+    {
+      "name": "mocha",
+      "languages": {
+        "config": 3,
+        "css": 2,
+        "html": 2,
+        "javascript": 471,
+        "json": 20,
+        "jsonc": 5,
+        "markdown": 83,
+        "text": 39,
+        "toml": 2,
+        "typescript": 12,
+        "yaml": 5
+      },
+      "partial_files": 4,
+      "failed_files": 0,
+      "symbols": 5557,
+      "routes": 0,
+      "data_entities": 199
+    },
+    {
+      "name": "zod",
+      "languages": {
+        "config": 7,
+        "css": 2,
+        "html": 2,
+        "javascript": 6,
+        "json": 25,
+        "jsonc": 13,
+        "markdown": 46,
+        "shell": 1,
+        "text": 40,
+        "tsx": 34,
+        "typescript": 485,
+        "yaml": 3
+      },
+      "partial_files": 4,
+      "failed_files": 0,
+      "symbols": 10195,
+      "routes": 4,
+      "data_entities": 170
+    },
+    {
+      "name": "zustand",
+      "languages": {
+        "config": 2,
+        "css": 3,
+        "html": 2,
+        "javascript": 8,
+        "json": 5,
+        "jsonc": 2,
+        "jsx": 8,
+        "markdown": 4,
+        "text": 5,
+        "tsx": 13,
+        "typescript": 23,
+        "yaml": 2
+      },
+      "partial_files": 5,
+      "failed_files": 0,
+      "symbols": 1518,
+      "routes": 0,
+      "data_entities": 89
+    },
+    {
+      "name": "cmdk",
+      "languages": {
+        "config": 2,
+        "css": 9,
+        "javascript": 2,
+        "json": 6,
+        "jsonc": 3,
+        "markdown": 4,
+        "text": 6,
+        "tsx": 21,
+        "typescript": 13,
+        "yaml": 2
+      },
+      "partial_files": 0,
+      "failed_files": 0,
+      "symbols": 301,
+      "routes": 0,
+      "data_entities": 66
+    },
+    {
+      "name": "click",
+      "languages": {
+        "config": 3,
+        "markdown": 40,
+        "python": 91,
+        "text": 18,
+        "toml": 11,
+        "yaml": 2
+      },
+      "partial_files": 0,
+      "failed_files": 0,
+      "symbols": 2107,
+      "routes": 0,
+      "data_entities": 16
+    },
+    {
+      "name": "fastapi",
+      "languages": {
+        "config": 1,
+        "css": 3,
+        "html": 5,
+        "javascript": 4,
+        "markdown": 1737,
+        "python": 1244,
+        "shell": 5,
+        "text": 61,
+        "toml": 1,
+        "yaml": 14
+      },
+      "partial_files": 0,
+      "failed_files": 0,
+      "symbols": 7564,
+      "routes": 689,
+      "data_entities": 756
+    },
+    {
+      "name": "cypress-realworld-app",
+      "languages": {
+        "config": 1,
+        "html": 2,
+        "javascript": 5,
+        "json": 11,
+        "jsonc": 3,
+        "markdown": 2,
+        "text": 22,
+        "tsx": 69,
+        "typescript": 94,
+        "yaml": 1
+      },
+      "partial_files": 0,
+      "failed_files": 0,
+      "symbols": 1074,
+      "routes": 14,
+      "data_entities": 130
+    }
+  ]
+}

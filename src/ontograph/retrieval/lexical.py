@@ -1,0 +1,620 @@
+"""Snapshot-safe exact dictionaries, safe FTS5 grammar, and BM25 lexical retrieval."""
+
+from __future__ import annotations
+
+import math
+import posixpath
+import re
+import sqlite3
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+
+from ontograph.extractors.web import normalize_route
+from ontograph.graph.ontology import NodeKind
+from ontograph.snapshots import SnapshotHandle
+from ontograph.storage.source_store import line_starts_from_bytes
+
+# Default field weights (verified column order in fts_files: path, identifiers, literals, body).
+PLAIN_BM25_WEIGHTS: tuple[float, float, float, float] = (1.0, 1.0, 1.0, 1.0)
+WEIGHTED_BM25_WEIGHTS: tuple[float, float, float, float] = (5.0, 4.0, 3.0, 1.0)
+
+_CAMEL_RE = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+_TOKEN_EXTRACT_RE = re.compile(r"[^\s,;:(){}\[\]<>\"'`|!?=+*&^%$#@~\\]+")
+_IDENT_PART_RE = re.compile(r"[0-9A-Za-z_]+", re.UNICODE)
+_MAX_QUERY_TERMS = 32
+_MAX_TERM_LEN = 80
+_STOPWORDS: frozenset[str] = frozenset(
+    {
+        "the",
+        "and",
+        "for",
+        "with",
+        "that",
+        "this",
+        "from",
+        "but",
+        "not",
+        "are",
+        "was",
+        "were",
+        "have",
+        "has",
+        "had",
+        "can",
+        "will",
+        "into",
+        "after",
+        "before",
+        "when",
+        "where",
+        "what",
+        "why",
+        "how",
+        "still",
+        "shows",
+        "show",
+        "our",
+        "your",
+        "their",
+        "its",
+        "about",
+    }
+)
+
+
+@dataclass(frozen=True)
+class ExactMatch:
+    """Exact dictionary hit tied to a pinned snapshot generation."""
+
+    file_id: int
+    path: str
+    language: str
+    sha256: str
+    parse_status: str
+    match_kind: str  # "explicit_path" | "stack_frame" | "exact_symbol" | "exact_route" | "literal"
+    anchor_text: str
+    ambiguous: bool
+    node_id: int | None = None
+    symbol_key: str | None = None
+    source_byte_span: tuple[int, int] | None = None
+    source_line_span: tuple[int, int] | None = None
+    log_byte_span: tuple[int, int] | None = None
+    log_line: int | None = None
+
+
+@dataclass(frozen=True)
+class LexicalHit:
+    """BM25 lexical search result with deterministic rank and true matched fields."""
+
+    file_id: int
+    path: str
+    language: str
+    sha256: str
+    parse_status: str
+    raw_bm25: float  # SQLite FTS5 BM25: lower (more negative) is better!
+    rank: int  # 1-based rank
+    norm_score: float  # [0, 1] normalized within returned batch
+    matched_fields: tuple[str, ...]
+    matched_terms: tuple[str, ...]
+    sample_byte_span: tuple[int, int] | None = None
+    sample_line_span: tuple[int, int] | None = None
+
+
+@dataclass(frozen=True)
+class LexicalSearchOutput:
+    """Full lexical response including query terms, expression, coverage, and ties."""
+
+    hits: list[LexicalHit] = field(default_factory=list)
+    query_terms: tuple[str, ...] = ()
+    fts_expr: str = ""
+    total_indexed_files: int = 0
+    total_fts_docs: int = 0
+    missing_fts_count: int = 0
+    matched_term_fraction: float = 0.0
+    query_duration_ms: float = 0.0
+
+
+def tokenize_query_terms(raw_text: str, *, include_stopwords: bool = False) -> tuple[str, ...]:
+    """Deterministic Unicode + camelCase/snake_case/kebab-case/path/error-code tokenizer."""
+    if not raw_text:
+        return ()
+    out: list[str] = []
+    seen: set[str] = set()
+    for chunk in _TOKEN_EXTRACT_RE.findall(raw_text):
+        cleaned = chunk.strip("._-:/")
+        if not cleaned or len(cleaned) > _MAX_TERM_LEN:
+            continue
+        # Keep original token if clean alphanumeric/underscore
+        for part in re.split(r"[/:\-.]+", cleaned):
+            p = part.strip("_")
+            if not p or len(p) > _MAX_TERM_LEN:
+                continue
+            low_p = p.lower()
+            if (
+                (include_stopwords or low_p not in _STOPWORDS)
+                and low_p not in seen
+                and (len(low_p) >= 2 or low_p.isdigit())
+            ):
+                seen.add(low_p)
+                out.append(p)
+            # Split camelCase / PascalCase / snake_case
+            for sub_raw in _CAMEL_RE.sub(" ", p).split():
+                for sub in sub_raw.split("_"):
+                    sub_c = sub.strip()
+                    low_s = sub_c.lower()
+                    if (
+                        len(low_s) >= 2
+                        and (include_stopwords or low_s not in _STOPWORDS)
+                        and low_s not in seen
+                    ):
+                        seen.add(low_s)
+                        out.append(sub_c)
+            if len(out) >= _MAX_QUERY_TERMS:
+                return tuple(out[:_MAX_QUERY_TERMS])
+    return tuple(out[:_MAX_QUERY_TERMS])
+
+
+def build_literal_safe_fts_expr(
+    terms: tuple[str, ...],
+    *,
+    operator: str = "OR",
+    max_terms: int = 24,
+) -> str:
+    """Build an injection-proof FTS5 MATCH expression strictly quoting every token."""
+    op = " AND " if operator.upper() == "AND" else " OR "
+    quoted: list[str] = []
+    seen: set[str] = set()
+    for raw in terms:
+        # Keep only safe word/underscore/unicode letters for token quoting
+        clean = "".join(_IDENT_PART_RE.findall(raw))
+        if not clean or len(clean) > _MAX_TERM_LEN:
+            continue
+        key = clean.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        # Quoting prevents FTS5 operators (AND/OR/NOT/NEAR/*/^/:) from executing as syntax.
+        quoted.append(f'"{clean}"')
+        if len(quoted) >= max_terms:
+            break
+    return op.join(quoted)
+
+
+def _line_to_file_byte_span(
+    snap: SnapshotHandle,
+    sha256: str,
+    line_start: int,
+    line_end: int,
+) -> tuple[tuple[int, int] | None, tuple[int, int] | None]:
+    """Compute true file-relative [byte_start, byte_end) from archived CAS bytes."""
+    if line_start < 1:
+        return None, None
+    try:
+        raw = snap.source_store.recover_bytes(sha256)
+    except Exception:
+        return None, None
+    starts = line_starts_from_bytes(raw)
+    n_lines = len(starts)
+    if line_start > n_lines:
+        return None, None
+    le = min(max(line_start, line_end), n_lines)
+    bs = starts[line_start - 1]
+    be = starts[le] if le < n_lines else len(raw)
+    return (bs, be), (line_start, le)
+
+
+def check_fts_readiness(conn: sqlite3.Connection) -> tuple[int, int, int]:
+    """Return (total_files, total_fts_docs, missing_fts_docs)."""
+    files_n = int(conn.execute("SELECT COUNT(*) FROM files").fetchone()[0])
+    docs_n = int(conn.execute("SELECT COUNT(*) FROM fts_docs").fetchone()[0])
+    missing = int(
+        conn.execute(
+            "SELECT COUNT(*) FROM files f LEFT JOIN fts_docs d ON d.file_id = f.file_id "
+            "WHERE d.file_id IS NULL"
+        ).fetchone()[0]
+    )
+    return files_n, docs_n, missing
+
+
+def _normalize_bm25_scores(raw_scores: list[float]) -> list[float]:
+    """Map FTS5 BM25 (more negative = better) into deterministic [0, 1] scores."""
+    if not raw_scores:
+        return []
+    mags = [-s if math.isfinite(s) else 0.0 for s in raw_scores]
+    lo = min(mags)
+    hi = max(mags)
+    if hi - lo <= 1e-12:
+        return [1.0 if hi > 0 else 0.5 for _ in mags]
+    return [max(0.0, min(1.0, (m - lo) / (hi - lo))) for m in mags]
+
+
+def run_fts_bm25(
+    snap: SnapshotHandle,
+    query_text: str,
+    *,
+    limit: int = 160,
+    weights: tuple[float, float, float, float] = WEIGHTED_BM25_WEIGHTS,
+    operator: str = "OR",
+    relaxed_terms: tuple[str, ...] | None = None,
+    include_tests: bool = True,
+    include_docs: bool = True,
+) -> LexicalSearchOutput:
+    """Run parameterized weighted or plain BM25 search over the pinned snapshot."""
+    import time
+
+    t0 = time.perf_counter()
+    files_n, docs_n, missing = check_fts_readiness(snap.conn)
+    terms = relaxed_terms if relaxed_terms is not None else tokenize_query_terms(query_text)
+    fts_expr = build_literal_safe_fts_expr(terms, operator=operator)
+    if limit <= 0 or not fts_expr:
+        return LexicalSearchOutput(
+            hits=[],
+            query_terms=terms,
+            fts_expr=fts_expr,
+            total_indexed_files=files_n,
+            total_fts_docs=docs_n,
+            missing_fts_count=missing,
+            matched_term_fraction=0.0,
+            query_duration_ms=(time.perf_counter() - t0) * 1000.0,
+        )
+
+    w_p, w_i, w_l, w_b = weights
+    sql = (
+        "SELECT f.file_id, f.path, f.language, f.sha256, f.parse_status, "
+        "bm25(fts_files, ?, ?, ?, ?) AS bm25_score, "
+        "d.path, d.identifiers, d.literals, d.body "
+        "FROM fts_files "
+        "JOIN files f ON f.file_id = fts_files.rowid "
+        "JOIN fts_docs d ON d.file_id = f.file_id "
+        "WHERE fts_files MATCH ? "
+        "ORDER BY bm25_score ASC, f.path ASC, f.file_id ASC "
+        "LIMIT ?"
+    )
+    fetch_cap = limit if (include_tests and include_docs) else min(max(limit * 3, 200), 2000)
+    rows = snap.conn.execute(sql, (w_p, w_i, w_l, w_b, fts_expr, fetch_cap)).fetchall()
+
+    filtered = []
+    for r in rows:
+        p = str(r[1])
+        if not include_tests and is_test_path(p):
+            continue
+        if not include_docs and is_doc_path(p):
+            continue
+        filtered.append(r)
+        if len(filtered) >= limit:
+            break
+
+    raw_scores = [float(r[5]) for r in filtered]
+    norm_scores = _normalize_bm25_scores(raw_scores)
+    q_low = [t.lower() for t in terms]
+    any_term_matched: set[str] = set()
+    hits: list[LexicalHit] = []
+
+    for idx, (r, nsc) in enumerate(zip(filtered, norm_scores, strict=True), start=1):
+        # Exact column indexes: 6=d.path, 7=d.identifiers, 8=d.literals, 9=d.body
+        matched_fields: list[str] = []
+        matched_terms: set[str] = set()
+        for fname, fval in zip(
+            ("path", "identifiers", "literals", "body"),
+            (r[6], r[7], r[8], r[9]),
+            strict=True,
+        ):
+            low_val = str(fval or "").lower()
+            hit_here = False
+            for qt in q_low:
+                if qt in low_val:
+                    hit_here = True
+                    matched_terms.add(qt)
+                    any_term_matched.add(qt)
+            if hit_here:
+                matched_fields.append(fname)
+
+        hits.append(
+            LexicalHit(
+                file_id=int(r[0]),
+                path=str(r[1]),
+                language=str(r[2]),
+                sha256=str(r[3]),
+                parse_status=str(r[4]),
+                raw_bm25=float(r[5]),
+                rank=idx,
+                norm_score=nsc,
+                matched_fields=tuple(matched_fields) if matched_fields else ("body",),
+                matched_terms=tuple(sorted(matched_terms)),
+            )
+        )
+
+    cov = (len(any_term_matched) / len(q_low)) if q_low else 0.0
+    return LexicalSearchOutput(
+        hits=hits,
+        query_terms=terms,
+        fts_expr=fts_expr,
+        total_indexed_files=files_n,
+        total_fts_docs=docs_n,
+        missing_fts_count=missing,
+        matched_term_fraction=round(cov, 4),
+        query_duration_ms=(time.perf_counter() - t0) * 1000.0,
+    )
+
+
+def is_test_path(rel_path: str) -> bool:
+    low = rel_path.lower()
+    base = posixpath.basename(low)
+    return (
+        "/tests/" in f"/{low}"
+        or "/test/" in f"/{low}"
+        or "__tests__" in low
+        or ".test." in base
+        or ".spec." in base
+        or base.startswith("test_")
+        or base.endswith("_test.py")
+    )
+
+
+def is_doc_path(rel_path: str) -> bool:
+    low = rel_path.lower()
+    return (
+        low.endswith((".md", ".mdx", ".rst", ".txt"))
+        or "/docs/" in f"/{low}"
+        or "/doc/" in f"/{low}"
+    )
+
+
+def is_vendor_or_example_path(rel_path: str) -> bool:
+    low = f"/{rel_path.lower()}"
+    return any(seg in low for seg in ("/examples/", "/example/", "/vendor/", "/fixtures/"))
+
+
+def resolve_exact_anchors(
+    snap: SnapshotHandle,
+    *,
+    explicit_paths: tuple[str, ...] = (),
+    explicit_symbols: tuple[str, ...] = (),
+    explicit_routes: tuple[str, ...] = (),
+    stack_frames: Sequence[tuple[str, int, tuple[int, int] | None, int | None]] = (),
+    literals: tuple[str, ...] = (),
+    max_matches_per_anchor: int = 200,
+) -> tuple[list[ExactMatch], bool]:
+    """Resolve exact path/frame/symbol/route/literal anchors over the full pinned generation.
+
+    Returns `(matches, overflowed)`. Never guesses a single owner when ambiguous.
+    """
+    conn = snap.conn
+    out: list[ExactMatch] = []
+    overflowed = False
+
+    # Load file index lookup (exact normalized relative path + basename index)
+    all_files = conn.execute(
+        "SELECT file_id, path, language, sha256, parse_status FROM files ORDER BY path ASC"
+    ).fetchall()
+    by_path: dict[str, sqlite3.Row] = {}
+    by_lower: dict[str, list[sqlite3.Row]] = {}
+    by_base: dict[str, list[sqlite3.Row]] = {}
+    for fr in all_files:
+        p = str(fr["path"])
+        by_path[p] = fr
+        by_lower.setdefault(p.lower(), []).append(fr)
+        by_base.setdefault(posixpath.basename(p).lower(), []).append(fr)
+
+    def _match_path_string(raw: str) -> list[sqlite3.Row]:
+        norm = raw.strip().replace("\\", "/")
+        if norm.startswith("file://"):
+            norm = norm[len("file://") :]
+        norm = norm.lstrip("./")
+        if norm in by_path:
+            return [by_path[norm]]
+        # Match safe workspace-relative suffix of an absolute trace path
+        ws_root = str(snap.workspace_root).replace("\\", "/").rstrip("/")
+        if norm.startswith(ws_root + "/"):
+            rel = norm[len(ws_root) + 1 :]
+            if rel in by_path:
+                return [by_path[rel]]
+        # Suffix match against indexed paths (e.g., /app/backend/server.js -> backend/server.js)
+        hits: list[sqlite3.Row] = []
+        norm_low = norm.lower()
+        for p, fr in by_path.items():
+            if norm_low.endswith("/" + p.lower()) or norm_low == p.lower():
+                hits.append(fr)
+                if len(hits) >= max_matches_per_anchor:
+                    break
+        if hits:
+            return hits
+        # Basename fallback (always marked ambiguous if >1 match!)
+        base = posixpath.basename(norm).lower()
+        if base and base in by_base:
+            return by_base[base][:max_matches_per_anchor]
+        return []
+
+    # 1. Explicit structured paths
+    for ep in explicit_paths:
+        if ".." in ep.split("/") or "\x00" in ep:
+            continue
+        matched = _match_path_string(ep)
+        ambig = len(matched) > 1 or (len(matched) == 1 and str(matched[0]["path"]) != ep)
+        for fr in matched:
+            out.append(
+                ExactMatch(
+                    file_id=int(fr["file_id"]),
+                    path=str(fr["path"]),
+                    language=str(fr["language"]),
+                    sha256=str(fr["sha256"]),
+                    parse_status=str(fr["parse_status"]),
+                    match_kind="explicit_path",
+                    anchor_text=ep,
+                    ambiguous=ambig,
+                )
+            )
+        if len(matched) >= max_matches_per_anchor:
+            overflowed = True
+
+    # 2. Stack frames / runtime observations with exact file-relative line/byte coordinates
+    for raw_p, ln, log_span, log_ln in stack_frames:
+        if ".." in raw_p.split("/") or "\x00" in raw_p:
+            continue
+        matched = _match_path_string(raw_p)
+        ambig = len(matched) > 1
+        for fr in matched:
+            bspan, lspan = _line_to_file_byte_span(snap, str(fr["sha256"]), ln, ln)
+            out.append(
+                ExactMatch(
+                    file_id=int(fr["file_id"]),
+                    path=str(fr["path"]),
+                    language=str(fr["language"]),
+                    sha256=str(fr["sha256"]),
+                    parse_status=str(fr["parse_status"]),
+                    match_kind="stack_frame",
+                    anchor_text=f"{raw_p}:{ln}",
+                    ambiguous=ambig,
+                    source_byte_span=bspan,
+                    source_line_span=lspan,
+                    log_byte_span=log_span,
+                    log_line=log_ln,
+                )
+            )
+
+    # 3. Exact symbols (qualified or short name; preserves all matches when ambiguous!)
+    for sym in explicit_symbols:
+        clean = sym.strip()
+        if not clean:
+            continue
+        rows = conn.execute(
+            "SELECT n.node_id, n.symbol_key, n.file_path, n.byte_start, n.byte_end, "
+            "n.line_start, n.line_end, f.file_id, f.language, f.sha256, f.parse_status "
+            "FROM nodes n JOIN files f ON f.file_id = n.file_id "
+            "WHERE n.kind = ? AND (n.qualname = ? OR n.short_name = ? OR n.symbol_key = ?) "
+            "ORDER BY f.path ASC, n.line_start ASC LIMIT ?",
+            (int(NodeKind.SYMBOL), clean, clean, clean, max_matches_per_anchor),
+        ).fetchall()
+        ambig = len(rows) > 1
+        for r in rows:
+            out.append(
+                ExactMatch(
+                    file_id=int(r["file_id"]),
+                    path=str(r["file_path"]),
+                    language=str(r["language"]),
+                    sha256=str(r["sha256"]),
+                    parse_status=str(r["parse_status"]),
+                    match_kind="exact_symbol",
+                    anchor_text=clean,
+                    ambiguous=ambig,
+                    node_id=int(r["node_id"]),
+                    symbol_key=str(r["symbol_key"]),
+                    source_byte_span=(int(r["byte_start"]), int(r["byte_end"])),
+                    source_line_span=(int(r["line_start"]), int(r["line_end"])),
+                )
+            )
+        if len(rows) >= max_matches_per_anchor:
+            overflowed = True
+
+    # 4. Exact route method/path pairs
+    for raw_r in explicit_routes:
+        parts = raw_r.strip().split(None, 1)
+        if len(parts) == 2 and parts[0].upper() in (
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS",
+        ):
+            meth = parts[0].upper()
+            npath = normalize_route(parts[1])
+            qstr = f"{meth} {npath}"
+            rows = conn.execute(
+                "SELECT n.node_id, n.symbol_key, n.file_path, n.byte_start, n.byte_end, "
+                "n.line_start, n.line_end, f.file_id, f.language, f.sha256, f.parse_status "
+                "FROM nodes n JOIN files f ON f.file_id = n.file_id "
+                "WHERE n.kind = ? AND n.qualname = ? ORDER BY f.path ASC LIMIT ?",
+                (int(NodeKind.ROUTE), qstr, max_matches_per_anchor),
+            ).fetchall()
+        else:
+            npath = normalize_route(raw_r)
+            rows = conn.execute(
+                "SELECT n.node_id, n.symbol_key, n.file_path, n.byte_start, n.byte_end, "
+                "n.line_start, n.line_end, f.file_id, f.language, f.sha256, f.parse_status "
+                "FROM nodes n JOIN files f ON f.file_id = n.file_id "
+                "WHERE n.kind = ? AND n.short_name = ? ORDER BY f.path ASC LIMIT ?",
+                (int(NodeKind.ROUTE), npath, max_matches_per_anchor),
+            ).fetchall()
+        ambig = len(rows) > 1
+        for r in rows:
+            out.append(
+                ExactMatch(
+                    file_id=int(r["file_id"]),
+                    path=str(r["file_path"]),
+                    language=str(r["language"]),
+                    sha256=str(r["sha256"]),
+                    parse_status=str(r["parse_status"]),
+                    match_kind="exact_route",
+                    anchor_text=raw_r,
+                    ambiguous=ambig,
+                    node_id=int(r["node_id"]),
+                    symbol_key=str(r["symbol_key"]),
+                    source_byte_span=(int(r["byte_start"]), int(r["byte_end"])),
+                    source_line_span=(int(r["line_start"]), int(r["line_end"])),
+                )
+            )
+        if len(rows) >= max_matches_per_anchor:
+            overflowed = True
+
+    # 5. Exact literal anchors (quoted identifiers/errors via FTS literals column)
+    for lit in literals[:16]:
+        clean = "".join(_IDENT_PART_RE.findall(lit))
+        if len(clean) < 4:
+            continue
+        expr = f'literals:"{clean}"'
+        try:
+            rows = conn.execute(
+                "SELECT f.file_id, f.path, f.language, f.sha256, f.parse_status "
+                "FROM fts_files JOIN files f ON f.file_id = fts_files.rowid "
+                "WHERE fts_files MATCH ? ORDER BY f.path ASC LIMIT ?",
+                (expr, 64),
+            ).fetchall()
+        except sqlite3.DatabaseError:
+            continue
+        ambig = len(rows) > 1
+        for r in rows:
+            out.append(
+                ExactMatch(
+                    file_id=int(r["file_id"]),
+                    path=str(r["path"]),
+                    language=str(r["language"]),
+                    sha256=str(r["sha256"]),
+                    parse_status=str(r["parse_status"]),
+                    match_kind="literal",
+                    anchor_text=lit,
+                    ambiguous=ambig,
+                )
+            )
+
+    return out, overflowed
+
+
+def lookup_corpus_bm25_for_files(
+    snap: SnapshotHandle,
+    query_text: str,
+    file_ids: list[int],
+    *,
+    weights: tuple[float, float, float, float] = WEIGHTED_BM25_WEIGHTS,
+) -> dict[int, float]:
+    """Fetch whole-corpus BM25 raw scores for graph-discovered files outside top-K lexical."""
+    if not file_ids:
+        return {}
+    terms = tokenize_query_terms(query_text)
+    fts_expr = build_literal_safe_fts_expr(terms, operator="OR")
+    if not fts_expr:
+        return {}
+    w_p, w_i, w_l, w_b = weights
+    out: dict[int, float] = {}
+    for i in range(0, len(file_ids), 400):
+        chunk = file_ids[i : i + 400]
+        ph = ",".join("?" for _ in chunk)
+        rows = snap.conn.execute(
+            f"SELECT rowid, bm25(fts_files, ?, ?, ?, ?) FROM fts_files "
+            f"WHERE fts_files MATCH ? AND rowid IN ({ph})",
+            (w_p, w_i, w_l, w_b, fts_expr, *chunk),
+        ).fetchall()
+        for r in rows:
+            out[int(r[0])] = float(r[1])
+    return out

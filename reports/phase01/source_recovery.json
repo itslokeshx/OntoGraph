@@ -1,0 +1,116 @@
+{
+  "git_sha": "875cea3d38ff73ee46e049e738b599fd27895bcd",
+  "timestamp": "2026-12-19T11:31:53.221335+00:00",
+  "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+  "os": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+  "real_repositories": [
+    {
+      "name": "express",
+      "indexed_files": 209,
+      "tracked_bytes": 726782,
+      "cas_compressed_bytes": 163428,
+      "byte_recovery_pct": 100.0,
+      "audit_valid": true
+    },
+    {
+      "name": "mocha",
+      "indexed_files": 640,
+      "tracked_bytes": 3266587,
+      "cas_compressed_bytes": 680532,
+      "byte_recovery_pct": 100.0,
+      "audit_valid": true
+    },
+    {
+      "name": "zod",
+      "indexed_files": 660,
+      "tracked_bytes": 15623154,
+      "cas_compressed_bytes": 1775325,
+      "byte_recovery_pct": 100.0,
+      "audit_valid": true
+    },
+    {
+      "name": "zustand",
+      "indexed_files": 72,
+      "tracked_bytes": 1470728,
+      "cas_compressed_bytes": 150557,
+      "byte_recovery_pct": 100.0,
+      "audit_valid": true
+    },
+    {
+      "name": "cmdk",
+      "indexed_files": 68,
+      "tracked_bytes": 786988,
+      "cas_compressed_bytes": 116835,
+      "byte_recovery_pct": 100.0,
+      "audit_valid": true
+    },
+    {
+      "name": "click",
+      "indexed_files": 165,
+      "tracked_bytes": 1663555,
+      "cas_compressed_bytes": 445176,
+      "byte_recovery_pct": 100.0,
+      "audit_valid": true
+    },
+    {
+      "name": "fastapi",
+      "indexed_files": 3075,
+      "tracked_bytes": 36007638,
+      "cas_compressed_bytes": 9423628,
+      "byte_recovery_pct": 100.0,
+      "audit_valid": true
+    },
+    {
+      "name": "cypress-realworld-app",
+      "indexed_files": 210,
+      "tracked_bytes": 2383265,
+      "cas_compressed_bytes": 534501,
+      "byte_recovery_pct": 100.0,
+      "audit_valid": true
+    }
+  ],
+  "synthetic_workloads": [
+    {
+      "label": "synthetic_100",
+      "raw_bytes": 23604,
+      "cas_compressed_bytes": 14470,
+      "byte_recovery_pct": 100.0,
+      "audit_valid": true
+    },
+    {
+      "label": "synthetic_500",
+      "raw_bytes": 125215,
+      "cas_compressed_bytes": 76163,
+      "byte_recovery_pct": 100.0,
+      "audit_valid": true
+    },
+    {
+      "label": "synthetic_1000",
+      "raw_bytes": 254452,
+      "cas_compressed_bytes": 153542,
+      "byte_recovery_pct": 100.0,
+      "audit_valid": true
+    },
+    {
+      "label": "synthetic_5000",
+      "raw_bytes": 1294376,
+      "cas_compressed_bytes": 774528,
+      "byte_recovery_pct": 100.0,
+      "audit_valid": true
+    },
+    {
+      "label": "synthetic_10000",
+      "raw_bytes": 2616703,
+      "cas_compressed_bytes": 1554514,
+      "byte_recovery_pct": 100.0,
+      "audit_valid": true
+    },
+    {
+      "label": "synthetic_50000",
+      "raw_bytes": 13259873,
+      "cas_compressed_bytes": 7823393,
+      "byte_recovery_pct": 100.0,
+      "audit_valid": true
+    }
+  ]
+}

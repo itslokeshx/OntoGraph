@@ -1,0 +1,72 @@
+{
+  "watchfiles_available": false,
+  "native_watcher_tested": false,
+  "backend": "polling",
+  "staged_cold": [
+    {
+      "scale": 500,
+      "time_to_first_search_ms": 231.43,
+      "cross_proc_search_probe": {
+        "gen": 1,
+        "lex": true,
+        "struct": false,
+        "hits": 1,
+        "cross_proc_search_ms": 264.6
+      },
+      "full_structural_wall_ms": 1113.65,
+      "final_generation": 2,
+      "lexical_ready": true,
+      "structural_ready": true
+    },
+    {
+      "scale": 5000,
+      "time_to_first_search_ms": 1842.68,
+      "cross_proc_search_probe": {
+        "gen": 1,
+        "lex": true,
+        "struct": false,
+        "hits": 1,
+        "cross_proc_search_ms": 240.62
+      },
+      "full_structural_wall_ms": 8568.49,
+      "final_generation": 2,
+      "lexical_ready": true,
+      "structural_ready": true
+    }
+  ],
+  "editor_replay": {
+    "scale": 500,
+    "initial_gen": 1,
+    "flush_record": {
+      "backend": "polling",
+      "events_received": 1,
+      "events_dropped": 0,
+      "overflow_reconciled": false,
+      "verify_hashes": false,
+      "paths_touched": [
+        "packages/py_svc/svc/m0/svc_1.py"
+      ],
+      "earliest_write_ts_ms": 8988652.261067,
+      "earliest_event_ts_ms": 8988652.730626,
+      "schedule_ts_ms": 8988657.084660001,
+      "commit_ts_ms": 8988744.773911,
+      "sync_wall_ms": 87.689,
+      "generation": 2,
+      "snapshot_id": "gen:2:8db9446f8e34",
+      "noop": false,
+      "freshness": "verified"
+    },
+    "scheduling_delay_ms": 4.354,
+    "event_to_commit_ms": 92.043,
+    "commit_to_fresh_read_ms": 292.707,
+    "write_to_fresh_read_ms": 385.22,
+    "fresh_reader": {
+      "gen": 2,
+      "freshness": "verified",
+      "hits": [
+        "packages/py_svc/svc/m0/svc_1.py"
+      ]
+    },
+    "status_after": "verified"
+  }
+}

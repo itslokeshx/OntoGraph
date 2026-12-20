@@ -1,0 +1,236 @@
+{
+  "scale": 5000,
+  "seed": 2026,
+  "stages": {
+    "empty": {
+      "total_apparent_bytes": 0,
+      "total_allocated_bytes": 0,
+      "total_files": 0,
+      "buckets": {},
+      "sqlite_freelist_bytes": 0,
+      "top_dbstat": {},
+      "free_disk_bytes": 5727973376
+    },
+    "cold_5k_loose": {
+      "total_apparent_bytes": 55008512,
+      "total_allocated_bytes": 74731520,
+      "total_files": 5013,
+      "buckets": {
+        "cas_loose": {
+          "apparent_bytes": 774528,
+          "allocated_bytes": 20480000,
+          "files": 5000
+        },
+        "ogcsr_gens": {
+          "apparent_bytes": 3535,
+          "allocated_bytes": 4096,
+          "files": 1
+        },
+        "ogcsr_payloads": {
+          "apparent_bytes": 1134001,
+          "allocated_bytes": 1146880,
+          "files": 10
+        },
+        "other": {
+          "apparent_bytes": 0,
+          "allocated_bytes": 0,
+          "files": 1
+        },
+        "sqlite_db": {
+          "apparent_bytes": 53096448,
+          "allocated_bytes": 53100544,
+          "files": 1
+        }
+      },
+      "sqlite_freelist_bytes": 0,
+      "top_dbstat": {
+        "edges": 10096640,
+        "nodes": 7180288,
+        "extraction_cache": 5124096,
+        "refs": 4980736,
+        "sqlite_autoindex_edges_1": 4423680,
+        "fts_docs": 2785280,
+        "sqlite_autoindex_nodes_1": 1757184,
+        "idx_edges_source_file": 1470464,
+        "sqlite_autoindex_lookup_deps_1": 1171456,
+        "fts_files_data": 1085440
+      },
+      "free_disk_bytes": 5652332544
+    },
+    "noop_5k": {
+      "total_apparent_bytes": 55008512,
+      "total_allocated_bytes": 74731520,
+      "total_files": 5013,
+      "buckets": {
+        "cas_loose": {
+          "apparent_bytes": 774528,
+          "allocated_bytes": 20480000,
+          "files": 5000
+        },
+        "ogcsr_gens": {
+          "apparent_bytes": 3535,
+          "allocated_bytes": 4096,
+          "files": 1
+        },
+        "ogcsr_payloads": {
+          "apparent_bytes": 1134001,
+          "allocated_bytes": 1146880,
+          "files": 10
+        },
+        "other": {
+          "apparent_bytes": 0,
+          "allocated_bytes": 0,
+          "files": 1
+        },
+        "sqlite_db": {
+          "apparent_bytes": 53096448,
+          "allocated_bytes": 53100544,
+          "files": 1
+        }
+      },
+      "sqlite_freelist_bytes": 0,
+      "top_dbstat": {
+        "edges": 10096640,
+        "nodes": 7180288,
+        "extraction_cache": 5124096,
+        "refs": 4980736,
+        "sqlite_autoindex_edges_1": 4423680,
+        "fts_docs": 2785280,
+        "sqlite_autoindex_nodes_1": 1757184,
+        "idx_edges_source_file": 1470464,
+        "sqlite_autoindex_lookup_deps_1": 1171456,
+        "fts_files_data": 1085440
+      },
+      "free_disk_bytes": 5652332544
+    },
+    "during_pinned_reader_after_10_edits": {
+      "total_apparent_bytes": 72892544,
+      "total_allocated_bytes": 92622848,
+      "total_files": 5018,
+      "buckets": {
+        "cas_loose": {
+          "apparent_bytes": 774583,
+          "allocated_bytes": 20484096,
+          "files": 5001
+        },
+        "leases": {
+          "apparent_bytes": 0,
+          "allocated_bytes": 0,
+          "files": 1
+        },
+        "ogcsr_gens": {
+          "apparent_bytes": 7064,
+          "allocated_bytes": 8192,
+          "files": 2
+        },
+        "ogcsr_payloads": {
+          "apparent_bytes": 1134001,
+          "allocated_bytes": 1146880,
+          "files": 10
+        },
+        "other": {
+          "apparent_bytes": 0,
+          "allocated_bytes": 0,
+          "files": 1
+        },
+        "sqlite_db": {
+          "apparent_bytes": 53096448,
+          "allocated_bytes": 53100544,
+          "files": 1
+        },
+        "sqlite_wal_shm": {
+          "apparent_bytes": 17880448,
+          "allocated_bytes": 17883136,
+          "files": 2
+        }
+      },
+      "sqlite_freelist_bytes": 806912,
+      "top_dbstat": {
+        "edges": 10096640,
+        "nodes": 7180288,
+        "extraction_cache": 5132288,
+        "refs": 4980736,
+        "sqlite_autoindex_edges_1": 4423680,
+        "fts_docs": 2785280,
+        "sqlite_autoindex_nodes_1": 1757184,
+        "idx_edges_source_file": 1470464,
+        "sqlite_autoindex_lookup_deps_1": 1171456,
+        "generation_sources": 1110016
+      },
+      "free_disk_bytes": 5632917504
+    },
+    "post_reader_cleanup": {
+      "total_apparent_bytes": 56667388,
+      "total_allocated_bytes": 76390400,
+      "total_files": 5013,
+      "buckets": {
+        "cas_loose": {
+          "apparent_bytes": 774530,
+          "allocated_bytes": 20480000,
+          "files": 5000
+        },
+        "ogcsr_gens": {
+          "apparent_bytes": 3529,
+          "allocated_bytes": 4096,
+          "files": 1
+        },
+        "ogcsr_payloads": {
+          "apparent_bytes": 1134001,
+          "allocated_bytes": 1146880,
+          "files": 10
+        },
+        "other": {
+          "apparent_bytes": 0,
+          "allocated_bytes": 0,
+          "files": 1
+        },
+        "sqlite_db": {
+          "apparent_bytes": 54755328,
+          "allocated_bytes": 54759424,
+          "files": 1
+        }
+      },
+      "sqlite_freelist_bytes": 1593344,
+      "top_dbstat": {
+        "edges": 10096640,
+        "nodes": 7180288,
+        "extraction_cache": 5132288,
+        "refs": 4980736,
+        "sqlite_autoindex_edges_1": 4423680,
+        "fts_docs": 2785280,
+        "sqlite_autoindex_nodes_1": 1757184,
+        "idx_edges_source_file": 1470464,
+        "sqlite_autoindex_lookup_deps_1": 1171456,
+        "fts_files_data": 1089536
+      },
+      "free_disk_bytes": 5649031168
+    }
+  },
+  "loose_vs_packed_5k": {
+    "loose": {
+      "cold_ms": 6812.0,
+      "total_apparent_bytes": 55008512,
+      "total_allocated_bytes": 74731520,
+      "total_files": 5013,
+      "cas_bucket": {
+        "apparent_bytes": 774528,
+        "allocated_bytes": 20480000,
+        "files": 5000
+      }
+    },
+    "packed": {
+      "cold_ms": 6549.65,
+      "total_apparent_bytes": 56084578,
+      "total_allocated_bytes": 56102912,
+      "total_files": 14,
+      "cas_bucket": {
+        "apparent_bytes": 994530,
+        "allocated_bytes": 995328,
+        "files": 1
+      }
+    },
+    "allocated_bytes_saved": 18628608,
+    "cas_file_count_reduction": 4999
+  },
+  "input_bytes": 1294376
+}

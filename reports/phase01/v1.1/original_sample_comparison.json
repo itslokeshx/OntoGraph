@@ -1,0 +1,2172 @@
+{
+  "note": "Original 240 M12 sample treated strictly as a regression set.",
+  "total": 240,
+  "outcome_counts": {
+    "UNCHANGED_CORRECT": 205,
+    "CORRECT_MIGRATED_KEY": 10,
+    "CORRECTED_REPLACED": 11,
+    "CORRECTED_REMOVED": 14
+  },
+  "items": [
+    {
+      "review_id": "rev-100-0001",
+      "repository_name": "express",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:test/utils.js:<anon@1439>.<anon@2046>:function->sym:lib/utils.js:setCharset:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:test/utils.js:<anon@1439>.<anon@2046>:function->sym:lib/utils.js:setCharset:function"
+    },
+    {
+      "review_id": "rev-100-0002",
+      "repository_name": "express",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:GET:/user/:param->sym:examples/route-separation/user.js:view:function",
+      "post_repair_outcome": "CORRECT_MIGRATED_KEY",
+      "post_repair_detail": "http_handle:route:root::examples/route-separation/index.js#app:GET:/user/:param->sym:examples/route-separation/user.js:view:function"
+    },
+    {
+      "review_id": "rev-100-0003",
+      "repository_name": "express",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:test/express.json.js:<anon@255>.<anon@9205>.<anon@10939>.<anon@11743>:function->sym:test/express.json.js:createApp:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:test/express.json.js:<anon@255>.<anon@9205>.<anon@10939>.<anon@11743>:function->sym:test/express.json.js:createApp:function"
+    },
+    {
+      "review_id": "rev-100-0004",
+      "repository_name": "express",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "INCORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:ALL:/users->sym:test/app.options.js:<anon@100>.<anon@877>:function",
+      "post_repair_outcome": "CORRECTED_REPLACED",
+      "post_repair_detail": "http_handle:route:root::test/app.options.js#<anon@100>.<anon@877>:app:ALL:/users->sym:test/app.options.js:<anon@100>.<anon@877>.<anon@1063>:function"
+    },
+    {
+      "review_id": "rev-100-0005",
+      "repository_name": "express",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:test/res.download.js:<anon@401>.<anon@4191>.<anon@7629>.<anon@9100>:function->sym:test/support/utils.js:shouldNotHaveHeader:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:test/res.download.js:<anon@401>.<anon@4191>.<anon@7629>.<anon@9100>:function->sym:test/support/utils.js:shouldNotHaveHeader:function"
+    },
+    {
+      "review_id": "rev-100-0006",
+      "repository_name": "express",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "INCORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:GET:/bar->sym:test/app.router.js:<anon@281>.<anon@20330>.<anon@20377>:function",
+      "post_repair_outcome": "CORRECTED_REMOVED",
+      "post_repair_detail": "removed_or_downgraded"
+    },
+    {
+      "review_id": "rev-100-0007",
+      "repository_name": "express",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:test/express.urlencoded.js:<anon@261>.<anon@10100>.<anon@12312>.<anon@13783>:function->sym:test/express.urlencoded.js:createApp:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:test/express.urlencoded.js:<anon@261>.<anon@10100>.<anon@12312>.<anon@13783>:function->sym:test/express.urlencoded.js:createApp:function"
+    },
+    {
+      "review_id": "rev-100-0008",
+      "repository_name": "express",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "INCORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:GET:/:param/bob->sym:test/app.param.js:<anon@96>.<anon@957>.<anon@6910>:function",
+      "post_repair_outcome": "CORRECTED_REPLACED",
+      "post_repair_detail": "http_handle:route:root::test/app.param.js#<anon@96>.<anon@957>.<anon@6910>:app:GET:/:param/bob->sym:test/app.param.js:<anon@96>.<anon@957>.<anon@6910>.<anon@7203>:function"
+    },
+    {
+      "review_id": "rev-100-0009",
+      "repository_name": "express",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:test/res.redirect.js:<anon@136>.<anon@5600>.<anon@5656>:function->sym:test/support/utils.js:shouldNotHaveBody:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:test/res.redirect.js:<anon@136>.<anon@5600>.<anon@5656>:function->sym:test/support/utils.js:shouldNotHaveBody:function"
+    },
+    {
+      "review_id": "rev-100-0010",
+      "repository_name": "express",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "INCORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:GET:/->sym:test/app.request.js:<anon@125>.<anon@160>.<anon@1724>:function",
+      "post_repair_outcome": "CORRECTED_REMOVED",
+      "post_repair_detail": "removed_or_downgraded"
+    },
+    {
+      "review_id": "rev-100-0011",
+      "repository_name": "express",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:test/express.urlencoded.js:<anon@261>.<anon@7435>.<anon@7506>:function->sym:test/express.urlencoded.js:createApp:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:test/express.urlencoded.js:<anon@261>.<anon@7435>.<anon@7506>:function->sym:test/express.urlencoded.js:createApp:function"
+    },
+    {
+      "review_id": "rev-100-0012",
+      "repository_name": "express",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "INCORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:GET:/:user\\\\(:op\\\\)->sym:test/app.router.js:<anon@281>.<anon@14890>.<anon@16293>:function",
+      "post_repair_outcome": "CORRECTED_REPLACED",
+      "post_repair_detail": "http_handle:route:root::test/app.router.js#<anon@281>.<anon@14890>.<anon@16293>:app:GET:/:user\\\\(:op\\\\)->sym:test/app.router.js:<anon@281>.<anon@14890>.<anon@16293>.<anon@16372>:function"
+    },
+    {
+      "review_id": "rev-100-0013",
+      "repository_name": "express",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:test/res.send.js:<anon@328>.<anon@7427>.<anon@7514>:function->sym:test/support/utils.js:shouldNotHaveHeader:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:test/res.send.js:<anon@328>.<anon@7427>.<anon@7514>:function->sym:test/support/utils.js:shouldNotHaveHeader:function"
+    },
+    {
+      "review_id": "rev-100-0014",
+      "repository_name": "express",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "INCORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:GET:/->sym:test/app.response.js:<anon@125>.<anon@161>.<anon@548>:function",
+      "post_repair_outcome": "CORRECTED_REMOVED",
+      "post_repair_detail": "removed_or_downgraded"
+    },
+    {
+      "review_id": "rev-100-0015",
+      "repository_name": "express",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:test/express.urlencoded.js:<anon@261>.<anon@17263>.<anon@17490>:function->sym:test/express.urlencoded.js:createApp:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:test/express.urlencoded.js:<anon@261>.<anon@17263>.<anon@17490>:function->sym:test/express.urlencoded.js:createApp:function"
+    },
+    {
+      "review_id": "rev-100-0016",
+      "repository_name": "express",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "INCORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:GET:/post/:param->sym:test/app.param.js:<anon@96>.<anon@140>.<anon@183>:function",
+      "post_repair_outcome": "CORRECTED_REPLACED",
+      "post_repair_detail": "http_handle:route:root::test/app.param.js#<anon@96>.<anon@140>.<anon@183>:app:GET:/post/:param->sym:test/app.param.js:<anon@96>.<anon@140>.<anon@183>.<anon@440>:function"
+    },
+    {
+      "review_id": "rev-100-0017",
+      "repository_name": "express",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:test/acceptance/cookies.js:<anon@143>.<anon@175>.<anon@346>:function->sym:test/support/utils.js:shouldNotHaveHeader:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:test/acceptance/cookies.js:<anon@143>.<anon@175>.<anon@346>:function->sym:test/support/utils.js:shouldNotHaveHeader:function"
+    },
+    {
+      "review_id": "rev-100-0018",
+      "repository_name": "express",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "INCORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:GET:/foo->sym:test/app.router.js:<anon@281>.<anon@20999>.<anon@21049>:function",
+      "post_repair_outcome": "CORRECTED_REMOVED",
+      "post_repair_detail": "removed_or_downgraded"
+    },
+    {
+      "review_id": "rev-100-0019",
+      "repository_name": "express",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:test/res.location.js:<anon@162>.<anon@3109>.<anon@7893>:function->sym:test/res.location.js:<anon@162>.<anon@3109>.createRedirectServerForDomain:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:test/res.location.js:<anon@162>.<anon@3109>.<anon@7893>:function->sym:test/res.location.js:<anon@162>.<anon@3109>.createRedirectServerForDomain:function"
+    },
+    {
+      "review_id": "rev-100-0020",
+      "repository_name": "express",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "INCORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:GET:/user/:id{/:op}->sym:test/req.route.js:<anon@96>.<anon@129>.<anon@180>:function",
+      "post_repair_outcome": "CORRECTED_REPLACED",
+      "post_repair_detail": "http_handle:route:root::test/req.route.js#<anon@96>.<anon@129>.<anon@180>:app:GET:/user/:id{/:op}->sym:test/req.route.js:<anon@96>.<anon@129>.<anon@180>.<anon@257>:function"
+    },
+    {
+      "review_id": "rev-100-0021",
+      "repository_name": "express",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:test/res.sendFile.js:<anon@438>.<anon@12218>.<anon@16749>.<anon@18169>:function->sym:test/support/utils.js:shouldNotHaveHeader:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:test/res.sendFile.js:<anon@438>.<anon@12218>.<anon@16749>.<anon@18169>:function->sym:test/support/utils.js:shouldNotHaveHeader:function"
+    },
+    {
+      "review_id": "rev-100-0022",
+      "repository_name": "express",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "INCORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:POST:/->sym:test/express.urlencoded.js:<anon@261>.<anon@19758>.<anon@19783>:function",
+      "post_repair_outcome": "CORRECTED_REMOVED",
+      "post_repair_detail": "removed_or_downgraded"
+    },
+    {
+      "review_id": "rev-100-0023",
+      "repository_name": "express",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:test/res.location.js:<anon@162>.<anon@3109>.<anon@6334>:function->sym:test/res.location.js:<anon@162>.<anon@3109>.testRequestedRedirect:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:test/res.location.js:<anon@162>.<anon@3109>.<anon@6334>:function->sym:test/res.location.js:<anon@162>.<anon@3109>.testRequestedRedirect:function"
+    },
+    {
+      "review_id": "rev-100-0024",
+      "repository_name": "express",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "INCORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:GET:/user/*user->sym:test/app.router.js:<anon@281>.<anon@18562>.<anon@18877>:function",
+      "post_repair_outcome": "CORRECTED_REPLACED",
+      "post_repair_detail": "http_handle:route:root::test/app.router.js#<anon@281>.<anon@18562>.<anon@18877>:app:GET:/user/*user->sym:test/app.router.js:<anon@281>.<anon@18562>.<anon@18877>.<anon@18951>:function"
+    },
+    {
+      "review_id": "rev-100-0025",
+      "repository_name": "express",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:test/express.static.js:<anon@445>.<anon@5354>.<anon@5395>.<anon@5454>:function->sym:test/support/utils.js:shouldNotHaveHeader:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:test/express.static.js:<anon@445>.<anon@5354>.<anon@5395>.<anon@5454>:function->sym:test/support/utils.js:shouldNotHaveHeader:function"
+    },
+    {
+      "review_id": "rev-100-0026",
+      "repository_name": "express",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "INCORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:GET:/->sym:test/app.request.js:<anon@125>.<anon@160>.<anon@2363>:function",
+      "post_repair_outcome": "CORRECTED_REMOVED",
+      "post_repair_detail": "removed_or_downgraded"
+    },
+    {
+      "review_id": "rev-100-0027",
+      "repository_name": "express",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:test/express.json.js:<anon@255>.<anon@7021>.<anon@7819>.<anon@7957>:function->sym:test/express.json.js:parseError:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:test/express.json.js:<anon@255>.<anon@7021>.<anon@7819>.<anon@7957>:function->sym:test/express.json.js:parseError:function"
+    },
+    {
+      "review_id": "rev-100-0028",
+      "repository_name": "express",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "INCORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:GET:/foo->sym:test/Router.js:<anon@204>.<anon@2927>:function",
+      "post_repair_outcome": "CORRECTED_REPLACED",
+      "post_repair_detail": "http_handle:route:root::test/Router.js#<anon@204>.<anon@2927>:router:GET:/foo->sym:test/Router.js:<anon@204>.<anon@2927>.<anon@3044>:function"
+    },
+    {
+      "review_id": "rev-100-0029",
+      "repository_name": "express",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:test/res.send.js:<anon@328>.<anon@9442>.<anon@13434>.<anon@14037>:function->sym:test/support/utils.js:shouldNotHaveHeader:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:test/res.send.js:<anon@328>.<anon@9442>.<anon@13434>.<anon@14037>:function->sym:test/support/utils.js:shouldNotHaveHeader:function"
+    },
+    {
+      "review_id": "rev-100-0030",
+      "repository_name": "express",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "INCORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:GET:/:param->sym:test/req.baseUrl.js:<anon@94>.<anon@129>.<anon@728>:function",
+      "post_repair_outcome": "CORRECTED_REMOVED",
+      "post_repair_detail": "removed_or_downgraded"
+    },
+    {
+      "review_id": "rev-101-0001",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:file:lib/mocha.cjs->sym:lib/nodejs/file-unloader.js:unloadFile:function",
+      "post_repair_outcome": "CORRECT_MIGRATED_KEY",
+      "post_repair_detail": "calls:sym:lib/mocha.cjs:Mocha.unloadFile:function->sym:lib/nodejs/file-unloader.js:unloadFile:function"
+    },
+    {
+      "review_id": "rev-101-0002",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:file:test/node-unit/fixtures/commonjs/mock-mocha-forbidden-exclusivity-err.ts->sym:lib/errors.js:createForbiddenExclusivityError:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:file:test/node-unit/fixtures/commonjs/mock-mocha-forbidden-exclusivity-err.ts->sym:lib/errors.js:createForbiddenExclusivityError:function"
+    },
+    {
+      "review_id": "rev-101-0003",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:test/integration/hook-err.spec.cjs:<anon@233>.<anon@7193>:test->sym:test/integration/hook-err.spec.cjs:<anon@233>.run:test",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:test/integration/hook-err.spec.cjs:<anon@233>.<anon@7193>:test->sym:test/integration/hook-err.spec.cjs:<anon@233>.run:test"
+    },
+    {
+      "review_id": "rev-101-0004",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:file:test/node-unit/fixtures/mock-ts-node-compile-err.ts->sym:test/node-unit/fixtures/mock-ts-node-compile-err.ts:TSError.constructor:constructor",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:file:test/node-unit/fixtures/mock-ts-node-compile-err.ts->sym:test/node-unit/fixtures/mock-ts-node-compile-err.ts:TSError.constructor:constructor"
+    },
+    {
+      "review_id": "rev-101-0005",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:lib/runnable.js:Runnable.run.multiple:function->sym:lib/errors.js:createMultipleDoneError:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:lib/runnable.js:Runnable.run.multiple:function->sym:lib/errors.js:createMultipleDoneError:function"
+    },
+    {
+      "review_id": "rev-101-0006",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:test/integration/helpers.cjs:createWatchRunObserver.waitForRuns.<anon@17927>:function->sym:test/integration/helpers.cjs:createWatchRunObserver.runCount:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:test/integration/helpers.cjs:createWatchRunObserver.waitForRuns.<anon@17927>:function->sym:test/integration/helpers.cjs:createWatchRunObserver.runCount:function"
+    },
+    {
+      "review_id": "rev-101-0007",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:lib/nodejs/serializer.js:SerializableEvent.constructor:constructor->sym:lib/errors.js:createInvalidArgumentTypeError:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:lib/nodejs/serializer.js:SerializableEvent.constructor:constructor->sym:lib/errors.js:createInvalidArgumentTypeError:function"
+    },
+    {
+      "review_id": "rev-101-0008",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:lib/runnable.js:Runnable.run:method->sym:lib/runnable.js:Runnable.resetTimeout:method",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:lib/runnable.js:Runnable.run:method->sym:lib/runnable.js:Runnable.resetTimeout:method"
+    },
+    {
+      "review_id": "rev-101-0009",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:lib/reporters/markdown.js:Markdown.constructor.stringifyTOC:function->sym:lib/utils.cjs:slug:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:lib/reporters/markdown.js:Markdown.constructor.stringifyTOC:function->sym:lib/utils.cjs:slug:function"
+    },
+    {
+      "review_id": "rev-101-0010",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:test/integration/helpers.cjs:runMochaAsync.<anon@3995>:function->sym:test/integration/helpers.cjs:runMocha:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:test/integration/helpers.cjs:runMochaAsync.<anon@3995>:function->sym:test/integration/helpers.cjs:runMocha:function"
+    },
+    {
+      "review_id": "rev-101-0011",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:lib/suite.js:Suite._createHook:method->sym:lib/runnable.js:Runnable.retries:method",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:lib/suite.js:Suite._createHook:method->sym:lib/runnable.js:Runnable.retries:method"
+    },
+    {
+      "review_id": "rev-101-0012",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:lib/reporters/html.js:HTML.constructor.<anon@4858>:function->sym:lib/reporters/html.js:text:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:lib/reporters/html.js:HTML.constructor.<anon@4858>:function->sym:lib/reporters/html.js:text:function"
+    },
+    {
+      "review_id": "rev-101-0013",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:lib/test.js:Test.clone:method->sym:lib/runnable.js:Runnable.retries:method",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:lib/test.js:Test.clone:method->sym:lib/runnable.js:Runnable.retries:method"
+    },
+    {
+      "review_id": "rev-101-0014",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:test/reporters/base.spec.cjs:<anon@484>.<anon@15354>.<anon@16176>:test->sym:test/reporters/base.spec.cjs:<anon@484>.list:test",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:test/reporters/base.spec.cjs:<anon@484>.<anon@15354>.<anon@16176>:test->sym:test/reporters/base.spec.cjs:<anon@484>.list:test"
+    },
+    {
+      "review_id": "rev-101-0015",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:file:lib/mocha.cjs->sym:lib/utils.cjs:isString:function",
+      "post_repair_outcome": "CORRECT_MIGRATED_KEY",
+      "post_repair_detail": "calls:sym:lib/mocha.cjs:Mocha.prototype.grep:function->sym:lib/utils.cjs:isString:function"
+    },
+    {
+      "review_id": "rev-101-0016",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:test/integration/options/parallel.spec.cjs:<anon@2810>.<anon@16897>.<anon@16951>.<anon@17020>.<anon@17373>:test->sym:test/integration/options/parallel.spec.cjs:checkProcessExists:test",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:test/integration/options/parallel.spec.cjs:<anon@2810>.<anon@16897>.<anon@16951>.<anon@17020>.<anon@17373>:test->sym:test/integration/options/parallel.spec.cjs:checkProcessExists:test"
+    },
+    {
+      "review_id": "rev-101-0017",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:lib/interfaces/tdd.js:tddInterface.<anon@756>:function->sym:lib/interfaces/common.js:createCommon:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:lib/interfaces/tdd.js:tddInterface.<anon@756>:function->sym:lib/interfaces/common.js:createCommon:function"
+    },
+    {
+      "review_id": "rev-101-0018",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:lib/cli/unparse-args.js:unparseOption.<anon@442>:function->sym:lib/cli/unparse-args.js:unparseOption:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:lib/cli/unparse-args.js:unparseOption.<anon@442>:function->sym:lib/cli/unparse-args.js:unparseOption:function"
+    },
+    {
+      "review_id": "rev-101-0019",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:lib/cli/options.cjs:loadRc:function->sym:lib/cli/config.cjs:loadConfig:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:lib/cli/options.cjs:loadRc:function->sym:lib/cli/config.cjs:loadConfig:function"
+    },
+    {
+      "review_id": "rev-101-0020",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:test/reporters/tap.spec.cjs:<anon@584>.<anon@899>.<anon@1032>.<anon@2960>.<anon@6414>.<anon@6468>:test->sym:test/reporters/tap.spec.cjs:<anon@584>.createTest:test",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:test/reporters/tap.spec.cjs:<anon@584>.<anon@899>.<anon@1032>.<anon@2960>.<anon@6414>.<anon@6468>:test->sym:test/reporters/tap.spec.cjs:<anon@584>.createTest:test"
+    },
+    {
+      "review_id": "rev-101-0021",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:lib/nodejs/serializer.js:SerializableEvent._serialize:method->sym:lib/utils.cjs:type:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:lib/nodejs/serializer.js:SerializableEvent._serialize:method->sym:lib/utils.cjs:type:function"
+    },
+    {
+      "review_id": "rev-101-0022",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:test/integration/hook-err.spec.cjs:<anon@233>.<anon@5870>:test->sym:test/integration/hook-err.spec.cjs:<anon@233>.run:test",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:test/integration/hook-err.spec.cjs:<anon@233>.<anon@5870>:test->sym:test/integration/hook-err.spec.cjs:<anon@233>.run:test"
+    },
+    {
+      "review_id": "rev-101-0023",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:file:lib/mocha.cjs->sym:lib/utils.cjs:castArray:function",
+      "post_repair_outcome": "CORRECT_MIGRATED_KEY",
+      "post_repair_detail": "calls:sym:lib/mocha.cjs:Mocha.prototype.rootHooks:function->sym:lib/utils.cjs:castArray:function"
+    },
+    {
+      "review_id": "rev-101-0024",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:test/node-unit/cli/options.spec.js:<anon@1055>.<anon@1476>.<anon@17671>.<anon@18481>:test->sym:test/node-unit/cli/options.spec.js:proxyLoadOptions:test",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:test/node-unit/cli/options.spec.js:<anon@1055>.<anon@1476>.<anon@17671>.<anon@18481>:test->sym:test/node-unit/cli/options.spec.js:proxyLoadOptions:test"
+    },
+    {
+      "review_id": "rev-101-0025",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:lib/cli/run.cjs:coerceReporterOption.<anon@785>:function->sym:lib/errors.js:createInvalidArgumentValueError:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:lib/cli/run.cjs:coerceReporterOption.<anon@785>:function->sym:lib/errors.js:createInvalidArgumentValueError:function"
+    },
+    {
+      "review_id": "rev-101-0026",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:test/integration/helpers.cjs:createWatchRunObserver.waitForRuns:function->sym:test/integration/helpers.cjs:createWatchRunObserver.waitFor:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:test/integration/helpers.cjs:createWatchRunObserver.waitForRuns:function->sym:test/integration/helpers.cjs:createWatchRunObserver.waitFor:function"
+    },
+    {
+      "review_id": "rev-101-0027",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:lib/cli/watch-run.cjs:watchParallelRun.beforeRun:method->sym:lib/mocha.cjs:Mocha:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:lib/cli/watch-run.cjs:watchParallelRun.beforeRun:method->sym:lib/mocha.cjs:Mocha:function"
+    },
+    {
+      "review_id": "rev-101-0028",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:scripts/merge-coverage.js:parseReport:function->sym:scripts/merge-coverage.js:toHits:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:scripts/merge-coverage.js:parseReport:function->sym:scripts/merge-coverage.js:toHits:function"
+    },
+    {
+      "review_id": "rev-101-0029",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:lib/cli/config.cjs:loadConfig:function->sym:lib/errors.js:createUnparsableFileError:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:lib/cli/config.cjs:loadConfig:function->sym:lib/errors.js:createUnparsableFileError:function"
+    },
+    {
+      "review_id": "rev-101-0030",
+      "repository_name": "mocha",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:lib/reporters/markdown.js:Markdown.constructor:constructor->sym:lib/reporters/markdown.js:Markdown.constructor.generateTOC:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:lib/reporters/markdown.js:Markdown.constructor:constructor->sym:lib/reporters/markdown.js:Markdown.constructor.generateTOC:function"
+    },
+    {
+      "review_id": "rev-102-0001",
+      "repository_name": "zod",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:file:packages/docs/app/(doc)/layout.tsx->sym:packages/docs/loaders/source.ts:latestPosts:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:file:packages/docs/app/(doc)/layout.tsx->sym:packages/docs/loaders/source.ts:latestPosts:function"
+    },
+    {
+      "review_id": "rev-102-0002",
+      "repository_name": "zod",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:packages/docs/app/blog/rss.xml/route.ts:GET.<anon@510>:function->sym:packages/docs/components/inline-code-title.tsx:stripBackticks:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:packages/docs/app/blog/rss.xml/route.ts:GET.<anon@510>:function->sym:packages/docs/components/inline-code-title.tsx:stripBackticks:function"
+    },
+    {
+      "review_id": "rev-102-0003",
+      "repository_name": "zod",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:packages/docs/app/(doc)/[[...slug]]/page.tsx:Page:component->sym:packages/docs/components/copy-markdown-button.tsx:CopyMarkdownButton:component:component_render",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:packages/docs/app/(doc)/[[...slug]]/page.tsx:Page:component->sym:packages/docs/components/copy-markdown-button.tsx:CopyMarkdownButton:component:component_render"
+    },
+    {
+      "review_id": "rev-102-0004",
+      "repository_name": "zod",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:packages/docs/next.config.mjs:redirects:method->sym:packages/docs/next.config.mjs:generateRedirects:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:packages/docs/next.config.mjs:redirects:method->sym:packages/docs/next.config.mjs:generateRedirects:function"
+    },
+    {
+      "review_id": "rev-102-0005",
+      "repository_name": "zod",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:packages/docs/components/scroller.tsx:Scroller.<anon@475>:function->sym:packages/docs/components/scroller.tsx:Scroller.handleScroll:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:packages/docs/components/scroller.tsx:Scroller.<anon@475>:function->sym:packages/docs/components/scroller.tsx:Scroller.handleScroll:function"
+    },
+    {
+      "review_id": "rev-102-0006",
+      "repository_name": "zod",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:packages/zod/src/v4/core/compile.ts:literalEquality:function->sym:packages/zod/src/v4/core/compile.ts:addConstant:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:packages/zod/src/v4/core/compile.ts:literalEquality:function->sym:packages/zod/src/v4/core/compile.ts:addConstant:function"
+    },
+    {
+      "review_id": "rev-102-0007",
+      "repository_name": "zod",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:packages/docs/components/github-star-pill.tsx:GitHubStarPill:component->sym:packages/docs/components/github-star-pill.tsx:StarIcon:component:component_render",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:packages/docs/components/github-star-pill.tsx:GitHubStarPill:component->sym:packages/docs/components/github-star-pill.tsx:StarIcon:component:component_render"
+    },
+    {
+      "review_id": "rev-102-0008",
+      "repository_name": "zod",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "http_handle:route:packages/docs:GET:/og.png->sym:packages/docs/app/og.png/route.tsx:GET:component",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "http_handle:route:packages/docs:GET:/og.png->sym:packages/docs/app/og.png/route.tsx:GET:component"
+    },
+    {
+      "review_id": "rev-102-0009",
+      "repository_name": "zod",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "http_handle:route:packages/docs:GET:/llms-full.txt->sym:packages/docs/app/llms-full.txt/route.ts:GET:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "http_handle:route:packages/docs:GET:/llms-full.txt->sym:packages/docs/app/llms-full.txt/route.ts:GET:function"
+    },
+    {
+      "review_id": "rev-102-0010",
+      "repository_name": "zod",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:packages/docs/app/blog/[slug]/page.tsx:Page:component->sym:packages/docs/loaders/source.ts:formatDate:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:packages/docs/app/blog/[slug]/page.tsx:Page:component->sym:packages/docs/loaders/source.ts:formatDate:function"
+    },
+    {
+      "review_id": "rev-102-0011",
+      "repository_name": "zod",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:packages/docs/app/llms-full.txt/route.ts:GET:function->sym:packages/docs/loaders/get-llm-text.ts:getLLMText:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:packages/docs/app/llms-full.txt/route.ts:GET:function->sym:packages/docs/loaders/get-llm-text.ts:getLLMText:function"
+    },
+    {
+      "review_id": "rev-102-0012",
+      "repository_name": "zod",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:packages/docs/components/blog-feed.tsx:BlogPill:component->sym:packages/docs/components/inline-code-title.tsx:InlineCodeTitle:component:component_render",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:packages/docs/components/blog-feed.tsx:BlogPill:component->sym:packages/docs/components/inline-code-title.tsx:InlineCodeTitle:component:component_render"
+    },
+    {
+      "review_id": "rev-102-0013",
+      "repository_name": "zod",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:file:scripts/chrome-devtools-mcp.mjs->sym:scripts/chrome-devtools-mcp.mjs:headlessShellPath:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:file:scripts/chrome-devtools-mcp.mjs->sym:scripts/chrome-devtools-mcp.mjs:headlessShellPath:function"
+    },
+    {
+      "review_id": "rev-102-0014",
+      "repository_name": "zod",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:packages/docs/components/github-star-pill.tsx:GitHubStarPill:component->sym:packages/docs/components/github-star-pill.tsx:formatStars:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:packages/docs/components/github-star-pill.tsx:GitHubStarPill:component->sym:packages/docs/components/github-star-pill.tsx:formatStars:function"
+    },
+    {
+      "review_id": "rev-102-0015",
+      "repository_name": "zod",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:packages/zod/src/v4/core/compile.ts:generateIntersectionCheck:function->sym:packages/zod/src/v4/core/compile.ts:addConstant:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:packages/zod/src/v4/core/compile.ts:generateIntersectionCheck:function->sym:packages/zod/src/v4/core/compile.ts:addConstant:function"
+    },
+    {
+      "review_id": "rev-102-0016",
+      "repository_name": "zod",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:packages/docs/components/copy-markdown-button.tsx:CopyMarkdownButton:component->sym:packages/docs/components/copy-markdown-button.tsx:CopyMarkdownButton.handleCopy:function:bind:onClick",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:packages/docs/components/copy-markdown-button.tsx:CopyMarkdownButton:component->sym:packages/docs/components/copy-markdown-button.tsx:CopyMarkdownButton.handleCopy:function:bind:onClick"
+    },
+    {
+      "review_id": "rev-102-0017",
+      "repository_name": "zod",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "http_handle:route:packages/docs:GET:/blog/rss.xml->sym:packages/docs/app/blog/rss.xml/route.ts:GET:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "http_handle:route:packages/docs:GET:/blog/rss.xml->sym:packages/docs/app/blog/rss.xml/route.ts:GET:function"
+    },
+    {
+      "review_id": "rev-102-0018",
+      "repository_name": "zod",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:packages/docs/app/(doc)/[[...slug]]/page.tsx:Page:component->sym:packages/docs/loaders/get-llm-text.ts:getLLMText:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:packages/docs/app/(doc)/[[...slug]]/page.tsx:Page:component->sym:packages/docs/loaders/get-llm-text.ts:getLLMText:function"
+    },
+    {
+      "review_id": "rev-102-0019",
+      "repository_name": "zod",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:packages/docs/app/layout.tsx:Layout:component->sym:packages/docs/components/inkeep-bubble.tsx:InkeepBubble:component:component_render",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:packages/docs/app/layout.tsx:Layout:component->sym:packages/docs/components/inkeep-bubble.tsx:InkeepBubble:component:component_render"
+    },
+    {
+      "review_id": "rev-102-0020",
+      "repository_name": "zod",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:packages/docs/app/blog/[slug]/page.tsx:generateMetadata:function->sym:packages/docs/app/blog/[slug]/page.tsx:isHidden:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:packages/docs/app/blog/[slug]/page.tsx:generateMetadata:function->sym:packages/docs/app/blog/[slug]/page.tsx:isHidden:function"
+    },
+    {
+      "review_id": "rev-102-0021",
+      "repository_name": "zod",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:packages/zod/src/v3/types.ts:ZodString.startsWith:method->sym:packages/zod/src/v3/types.ts:ZodString._addCheck:method",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:packages/zod/src/v3/types.ts:ZodString.startsWith:method->sym:packages/zod/src/v3/types.ts:ZodString._addCheck:method"
+    },
+    {
+      "review_id": "rev-102-0022",
+      "repository_name": "zod",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:packages/docs/components/hero-logo.tsx:HeroLogo:component->sym:packages/docs/components/hero-logo.tsx:HeroLogo.<onLoad@1046>:function:bind:onLoad",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:packages/docs/components/hero-logo.tsx:HeroLogo:component->sym:packages/docs/components/hero-logo.tsx:HeroLogo.<onLoad@1046>:function:bind:onLoad"
+    },
+    {
+      "review_id": "rev-102-0023",
+      "repository_name": "zod",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "http_handle:route:packages/docs:GET:/llms.txt->sym:packages/docs/app/llms.txt/route.ts:GET:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "http_handle:route:packages/docs:GET:/llms.txt->sym:packages/docs/app/llms.txt/route.ts:GET:function"
+    },
+    {
+      "review_id": "rev-102-0024",
+      "repository_name": "zod",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:packages/docs/app/blog/page.tsx:BlogIndexPage.<anon@998>:function->sym:packages/docs/loaders/source.ts:formatDate:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:packages/docs/app/blog/page.tsx:BlogIndexPage.<anon@998>:function->sym:packages/docs/loaders/source.ts:formatDate:function"
+    },
+    {
+      "review_id": "rev-102-0025",
+      "repository_name": "zod",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:packages/docs/app/blog/page.tsx:BlogIndexPage.<anon@998>:function->sym:packages/docs/components/inline-code-title.tsx:InlineCodeTitle:component:component_render",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:packages/docs/app/blog/page.tsx:BlogIndexPage.<anon@998>:function->sym:packages/docs/components/inline-code-title.tsx:InlineCodeTitle:component:component_render"
+    },
+    {
+      "review_id": "rev-102-0026",
+      "repository_name": "zod",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:packages/docs/app/blog/[slug]/page.tsx:generateStaticParams.<anon@4785>:function->sym:packages/docs/app/blog/[slug]/page.tsx:isHidden:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:packages/docs/app/blog/[slug]/page.tsx:generateStaticParams.<anon@4785>:function->sym:packages/docs/app/blog/[slug]/page.tsx:isHidden:function"
+    },
+    {
+      "review_id": "rev-102-0027",
+      "repository_name": "zod",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:packages/zod/src/v4/classic/tests/to-json-schema.test.ts:<anon@1758>.<anon@36517>:test->sym:packages/zod/src/v4/classic/tests/to-json-schema.test.ts:validateOpenAPI30Schema:test",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:packages/zod/src/v4/classic/tests/to-json-schema.test.ts:<anon@1758>.<anon@36517>:test->sym:packages/zod/src/v4/classic/tests/to-json-schema.test.ts:validateOpenAPI30Schema:test"
+    },
+    {
+      "review_id": "rev-102-0028",
+      "repository_name": "zod",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:packages/docs/components/sidebar-logo.tsx:SidebarLogo:component->sym:packages/docs/components/sidebar-logo.tsx:SidebarLogo.<onLoad@594>:function:bind:onLoad",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:packages/docs/components/sidebar-logo.tsx:SidebarLogo:component->sym:packages/docs/components/sidebar-logo.tsx:SidebarLogo.<onLoad@594>:function:bind:onLoad"
+    },
+    {
+      "review_id": "rev-102-0029",
+      "repository_name": "zod",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:packages/docs/components/github-star-pill.tsx:GitHubStarPill:component->sym:packages/docs/loaders/stars.ts:fetchStars:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:packages/docs/components/github-star-pill.tsx:GitHubStarPill:component->sym:packages/docs/loaders/stars.ts:fetchStars:function"
+    },
+    {
+      "review_id": "rev-102-0030",
+      "repository_name": "zod",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:file:packages/docs/app/(doc)/layout.tsx->sym:packages/docs/components/sidebar-logo.tsx:SidebarLogo:component:component_render",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:file:packages/docs/app/(doc)/layout.tsx->sym:packages/docs/components/sidebar-logo.tsx:SidebarLogo:component:component_render"
+    },
+    {
+      "review_id": "rev-103-0001",
+      "repository_name": "zustand",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:examples/demo/src/components/CopyButton.jsx:CopyButton.<anon@403>:function->sym:examples/demo/src/utils/copy-to-clipboard.js:copyToClipboard:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:examples/demo/src/components/CopyButton.jsx:CopyButton.<anon@403>:function->sym:examples/demo/src/utils/copy-to-clipboard.js:copyToClipboard:function"
+    },
+    {
+      "review_id": "rev-103-0002",
+      "repository_name": "zustand",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:tests/persistAsync.test.tsx:<anon@1134>.<anon@20492>.getItem:test->sym:tests/test-utils.ts:sleep:test",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:tests/persistAsync.test.tsx:<anon@1134>.<anon@20492>.getItem:test->sym:tests/test-utils.ts:sleep:test"
+    },
+    {
+      "review_id": "rev-103-0003",
+      "repository_name": "zustand",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:src/react/shallow.ts:useShallow:hook->sym:src/vanilla/shallow.ts:shallow:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:src/react/shallow.ts:useShallow:hook->sym:src/vanilla/shallow.ts:shallow:function"
+    },
+    {
+      "review_id": "rev-103-0004",
+      "repository_name": "zustand",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:examples/demo/src/components/Scene.jsx:Experience:component->sym:examples/demo/src/components/Fireflies.jsx:Fireflies:component:component_render",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:examples/demo/src/components/Scene.jsx:Experience:component->sym:examples/demo/src/components/Fireflies.jsx:Fireflies:component:component_render"
+    },
+    {
+      "review_id": "rev-103-0005",
+      "repository_name": "zustand",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:tests/shallow.test.tsx:<anon@1131>.<anon@4746>.TestShallowWithState:test->sym:src/react/shallow.ts:useShallow:hook:hook_call",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:tests/shallow.test.tsx:<anon@1131>.<anon@4746>.TestShallowWithState:test->sym:src/react/shallow.ts:useShallow:hook:hook_call"
+    },
+    {
+      "review_id": "rev-103-0006",
+      "repository_name": "zustand",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:rollup.config.mjs:createESMConfig:function->sym:rollup.config.mjs:getEsbuild:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:rollup.config.mjs:createESMConfig:function->sym:rollup.config.mjs:getEsbuild:function"
+    },
+    {
+      "review_id": "rev-103-0007",
+      "repository_name": "zustand",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:examples/demo/src/components/Fireflies.jsx:Fireflies.<anon@768>.<anon@808>:function->sym:examples/demo/src/components/Fireflies.jsx:r:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:examples/demo/src/components/Fireflies.jsx:Fireflies.<anon@768>.<anon@808>:function->sym:examples/demo/src/components/Fireflies.jsx:r:function"
+    },
+    {
+      "review_id": "rev-103-0008",
+      "repository_name": "zustand",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:tests/devtools.test.tsx:<anon@13537>.<anon@17331>.<anon@22663>.<anon@23470>:test->sym:tests/devtools.test.tsx:getNamedConnectionApis:test",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:tests/devtools.test.tsx:<anon@13537>.<anon@17331>.<anon@22663>.<anon@23470>:test->sym:tests/devtools.test.tsx:getNamedConnectionApis:test"
+    },
+    {
+      "review_id": "rev-103-0009",
+      "repository_name": "zustand",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:src/middleware/devtools.ts:devtoolsImpl.<anon@11666>:function->sym:src/middleware/devtools.ts:parseDropdownArgs:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:src/middleware/devtools.ts:devtoolsImpl.<anon@11666>:function->sym:src/middleware/devtools.ts:parseDropdownArgs:function"
+    },
+    {
+      "review_id": "rev-103-0010",
+      "repository_name": "zustand",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:examples/demo/src/components/Scene.jsx:Scene:component->sym:examples/demo/src/components/Scene.jsx:Experience:component:component_render",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:examples/demo/src/components/Scene.jsx:Scene:component->sym:examples/demo/src/components/Scene.jsx:Experience:component:component_render"
+    },
+    {
+      "review_id": "rev-103-0011",
+      "repository_name": "zustand",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:tests/basic.test.tsx:<anon@1109>:test->sym:tests/basic.test.tsx:<anon@1109>.Counter:test:component_render",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:tests/basic.test.tsx:<anon@1109>:test->sym:tests/basic.test.tsx:<anon@1109>.Counter:test:component_render"
+    },
+    {
+      "review_id": "rev-103-0012",
+      "repository_name": "zustand",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:src/react.ts:createImpl.useBoundStore:hook->sym:src/react.ts:useStore:hook:hook_call",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:src/react.ts:createImpl.useBoundStore:hook->sym:src/react.ts:useStore:hook:hook_call"
+    },
+    {
+      "review_id": "rev-103-0013",
+      "repository_name": "zustand",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:tests/persistAsync.test.tsx:<anon@1134>.<anon@6863>.getItem:test->sym:tests/test-utils.ts:sleep:test",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:tests/persistAsync.test.tsx:<anon@1134>.<anon@6863>.getItem:test->sym:tests/test-utils.ts:sleep:test"
+    },
+    {
+      "review_id": "rev-103-0014",
+      "repository_name": "zustand",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:examples/demo/src/components/CodePreview.jsx:CodePreview:component->sym:examples/demo/src/components/SnippetLang.jsx:SnippetLang:component:component_render",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:examples/demo/src/components/CodePreview.jsx:CodePreview:component->sym:examples/demo/src/components/SnippetLang.jsx:SnippetLang:component:component_render"
+    },
+    {
+      "review_id": "rev-103-0015",
+      "repository_name": "zustand",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:tests/shallow.test.tsx:<anon@1131>.<anon@3734>.TestShallow:test->sym:src/react/shallow.ts:useShallow:hook:hook_call",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:tests/shallow.test.tsx:<anon@1131>.<anon@3734>.TestShallow:test->sym:src/react/shallow.ts:useShallow:hook:hook_call"
+    },
+    {
+      "review_id": "rev-103-0016",
+      "repository_name": "zustand",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:file:rollup.config.mjs->sym:rollup.config.mjs:createCommonJSConfig:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:file:rollup.config.mjs->sym:rollup.config.mjs:createCommonJSConfig:function"
+    },
+    {
+      "review_id": "rev-103-0017",
+      "repository_name": "zustand",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:examples/demo/src/components/Fireflies.jsx:Fireflies.<anon@768>.<anon@808>.<anon@996>:function->sym:examples/demo/src/components/Fireflies.jsx:r:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:examples/demo/src/components/Fireflies.jsx:Fireflies.<anon@768>.<anon@808>.<anon@996>:function->sym:examples/demo/src/components/Fireflies.jsx:r:function"
+    },
+    {
+      "review_id": "rev-103-0018",
+      "repository_name": "zustand",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:tests/devtools.test.tsx:<anon@5939>:test->sym:tests/devtools.test.tsx:getNamedConnectionApis:test",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:tests/devtools.test.tsx:<anon@5939>:test->sym:tests/devtools.test.tsx:getNamedConnectionApis:test"
+    },
+    {
+      "review_id": "rev-103-0019",
+      "repository_name": "zustand",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:tests/vanilla/basic.test.ts:<anon@3177>:test->sym:tests/vanilla/basic.test.ts:<anon@3177>.inc:test",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:tests/vanilla/basic.test.ts:<anon@3177>:test->sym:tests/vanilla/basic.test.ts:<anon@3177>.inc:test"
+    },
+    {
+      "review_id": "rev-103-0020",
+      "repository_name": "zustand",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:examples/demo/src/components/Fireflies.jsx:Fireflies.<anon@1603>:function->sym:examples/demo/src/components/Fireflies.jsx:Fatline:component:component_render",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:examples/demo/src/components/Fireflies.jsx:Fireflies.<anon@1603>:function->sym:examples/demo/src/components/Fireflies.jsx:Fatline:component:component_render"
+    },
+    {
+      "review_id": "rev-103-0021",
+      "repository_name": "zustand",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:tests/basic.test.tsx:<anon@2984>:test->sym:tests/basic.test.tsx:<anon@2984>.Counter:test:component_render",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:tests/basic.test.tsx:<anon@2984>:test->sym:tests/basic.test.tsx:<anon@2984>.Counter:test:component_render"
+    },
+    {
+      "review_id": "rev-103-0022",
+      "repository_name": "zustand",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:src/traditional.ts:createWithEqualityFnImpl.useBoundStoreWithEqualityFn:hook->sym:src/traditional.ts:useStoreWithEqualityFn:hook:hook_call",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:src/traditional.ts:createWithEqualityFnImpl.useBoundStoreWithEqualityFn:hook->sym:src/traditional.ts:useStoreWithEqualityFn:hook:hook_call"
+    },
+    {
+      "review_id": "rev-103-0023",
+      "repository_name": "zustand",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:tests/persistAsync.test.tsx:<anon@1134>.<anon@13113>.getItem:test->sym:tests/test-utils.ts:sleep:test",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:tests/persistAsync.test.tsx:<anon@1134>.<anon@13113>.getItem:test->sym:tests/test-utils.ts:sleep:test"
+    },
+    {
+      "review_id": "rev-103-0024",
+      "repository_name": "zustand",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:examples/demo/src/App.jsx:App:component->sym:examples/demo/src/components/Details.jsx:Details:component:component_render",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:examples/demo/src/App.jsx:App:component->sym:examples/demo/src/components/Details.jsx:Details:component:component_render"
+    },
+    {
+      "review_id": "rev-103-0025",
+      "repository_name": "zustand",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:file:rollup.config.mjs->sym:rollup.config.mjs:createESMConfig:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:file:rollup.config.mjs->sym:rollup.config.mjs:createESMConfig:function"
+    },
+    {
+      "review_id": "rev-103-0026",
+      "repository_name": "zustand",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:tests/devtools.test.tsx:<anon@101796>.<anon@113134>.<anon@115358>:test->sym:tests/devtools.test.tsx:<anon@101796>.<anon@113134>.setup:test",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:tests/devtools.test.tsx:<anon@101796>.<anon@113134>.<anon@115358>:test->sym:tests/devtools.test.tsx:<anon@101796>.<anon@113134>.setup:test"
+    },
+    {
+      "review_id": "rev-103-0027",
+      "repository_name": "zustand",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:src/middleware/devtools.ts:devtoolsImpl.cleanup:function->sym:src/middleware/devtools.ts:removeStoreFromTrackedConnections:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:src/middleware/devtools.ts:devtoolsImpl.cleanup:function->sym:src/middleware/devtools.ts:removeStoreFromTrackedConnections:function"
+    },
+    {
+      "review_id": "rev-103-0028",
+      "repository_name": "zustand",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:examples/demo/src/App.jsx:App:component->sym:examples/demo/src/App.jsx:Counter:component:component_render",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:examples/demo/src/App.jsx:App:component->sym:examples/demo/src/App.jsx:Counter:component:component_render"
+    },
+    {
+      "review_id": "rev-103-0029",
+      "repository_name": "zustand",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:tests/shallow.test.tsx:<anon@1131>.TestUseShallowSimple:test->sym:tests/shallow.test.tsx:<anon@1131>.TestUseShallowSimple.<onClick@1533>:test:bind:onClick",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:tests/shallow.test.tsx:<anon@1131>.TestUseShallowSimple:test->sym:tests/shallow.test.tsx:<anon@1131>.TestUseShallowSimple.<onClick@1533>:test:bind:onClick"
+    },
+    {
+      "review_id": "rev-103-0030",
+      "repository_name": "zustand",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:tests/persistAsync.test.tsx:<anon@1134>.<anon@10465>.getItem:test->sym:tests/test-utils.ts:sleep:test",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:tests/persistAsync.test.tsx:<anon@1134>.<anon@10465>.getItem:test->sym:tests/test-utils.ts:sleep:test"
+    },
+    {
+      "review_id": "rev-104-0001",
+      "repository_name": "cmdk",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:cmdk/src/index.tsx:defaultFilter:function->sym:cmdk/src/command-score.ts:commandScore:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:cmdk/src/index.tsx:defaultFilter:function->sym:cmdk/src/command-score.ts:commandScore:function"
+    },
+    {
+      "review_id": "rev-104-0002",
+      "repository_name": "cmdk",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:website/components/cmdk/raycast.tsx:RaycastCMDK:component->sym:website/components/icons/index.tsx:Logo:component:component_render",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:website/components/cmdk/raycast.tsx:RaycastCMDK:component->sym:website/components/icons/index.tsx:Logo:component:component_render"
+    },
+    {
+      "review_id": "rev-104-0003",
+      "repository_name": "cmdk",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:cmdk/src/index.tsx:<anon@24227>:function->sym:cmdk/src/index.tsx:useCmdk:hook",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:cmdk/src/index.tsx:<anon@24227>:function->sym:cmdk/src/index.tsx:useCmdk:hook"
+    },
+    {
+      "review_id": "rev-104-0004",
+      "repository_name": "cmdk",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:cmdk/src/command-score.ts:commandScore:function->sym:cmdk/src/command-score.ts:formatInput:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:cmdk/src/command-score.ts:commandScore:function->sym:cmdk/src/command-score.ts:formatInput:function"
+    },
+    {
+      "review_id": "rev-104-0005",
+      "repository_name": "cmdk",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:cmdk/src/index.tsx:<anon@24227>:function->sym:cmdk/src/index.tsx:useCmdk:hook:hook_call",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:cmdk/src/index.tsx:<anon@24227>:function->sym:cmdk/src/index.tsx:useCmdk:hook:hook_call"
+    },
+    {
+      "review_id": "rev-104-0006",
+      "repository_name": "cmdk",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:website/pages/index.tsx:Index:component->sym:website/components/cmdk/framer.tsx:FramerCMDK:component:component_render",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:website/pages/index.tsx:Index:component->sym:website/components/cmdk/framer.tsx:FramerCMDK:component:component_render"
+    },
+    {
+      "review_id": "rev-104-0007",
+      "repository_name": "cmdk",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:cmdk/src/index.tsx:<anon@25491>:function->sym:cmdk/src/index.tsx:useCmdk:hook",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:cmdk/src/index.tsx:<anon@25491>:function->sym:cmdk/src/index.tsx:useCmdk:hook"
+    },
+    {
+      "review_id": "rev-104-0008",
+      "repository_name": "cmdk",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:cmdk/src/command-score.ts:commandScoreInner:function->sym:cmdk/src/command-score.ts:commandScoreInner:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:cmdk/src/command-score.ts:commandScoreInner:function->sym:cmdk/src/command-score.ts:commandScoreInner:function"
+    },
+    {
+      "review_id": "rev-104-0009",
+      "repository_name": "cmdk",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:cmdk/src/index.tsx:useScheduleLayoutEffect:hook->sym:cmdk/src/index.tsx:useLazyRef:hook:hook_call",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:cmdk/src/index.tsx:useScheduleLayoutEffect:hook->sym:cmdk/src/index.tsx:useLazyRef:hook:hook_call"
+    },
+    {
+      "review_id": "rev-104-0010",
+      "repository_name": "cmdk",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:file:website/pages/index.tsx->sym:website/components/icons/index.tsx:LinearIcon:component:component_render",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:file:website/pages/index.tsx->sym:website/components/icons/index.tsx:LinearIcon:component:component_render"
+    },
+    {
+      "review_id": "rev-104-0011",
+      "repository_name": "cmdk",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:cmdk/src/index.tsx:<anon@5858>.<onKeyDown@17788>:function->sym:cmdk/src/index.tsx:<anon@5858>.updateSelectedToIndex:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:cmdk/src/index.tsx:<anon@5858>.<onKeyDown@17788>:function->sym:cmdk/src/index.tsx:<anon@5858>.updateSelectedToIndex:function"
+    },
+    {
+      "review_id": "rev-104-0012",
+      "repository_name": "cmdk",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:cmdk/src/command-score.ts:commandScore:function->sym:cmdk/src/command-score.ts:commandScoreInner:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:cmdk/src/command-score.ts:commandScore:function->sym:cmdk/src/command-score.ts:commandScoreInner:function"
+    },
+    {
+      "review_id": "rev-104-0013",
+      "repository_name": "cmdk",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:test/pages/huge.tsx:Page.<anon@494>:function->sym:test/pages/huge.tsx:Item:component:component_render",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:test/pages/huge.tsx:Page.<anon@494>:function->sym:test/pages/huge.tsx:Item:component:component_render"
+    },
+    {
+      "review_id": "rev-104-0014",
+      "repository_name": "cmdk",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:website/pages/index.tsx:InstallButton:component->sym:website/components/icons/index.tsx:CopiedIcon:component:component_render",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:website/pages/index.tsx:InstallButton:component->sym:website/components/icons/index.tsx:CopiedIcon:component:component_render"
+    },
+    {
+      "review_id": "rev-104-0015",
+      "repository_name": "cmdk",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:cmdk/src/index.tsx:<anon@5858>.updateSelectedByGroup:function->sym:cmdk/src/index.tsx:<anon@5858>.getSelectedItem:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:cmdk/src/index.tsx:<anon@5858>.updateSelectedByGroup:function->sym:cmdk/src/index.tsx:<anon@5858>.getSelectedItem:function"
+    },
+    {
+      "review_id": "rev-104-0016",
+      "repository_name": "cmdk",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "INCORRECT",
+      "pre_repair_edge_key": "ui:sym:website/components/cmdk/vercel.tsx:Item:component->sym:website/components/cmdk/vercel.tsx:Item:component:component_render",
+      "post_repair_outcome": "CORRECTED_REMOVED",
+      "post_repair_detail": "removed_or_downgraded"
+    },
+    {
+      "review_id": "rev-104-0017",
+      "repository_name": "cmdk",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:file:website/pages/index.tsx->sym:website/components/icons/index.tsx:VercelIcon:component:component_render",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:file:website/pages/index.tsx->sym:website/components/icons/index.tsx:VercelIcon:component:component_render"
+    },
+    {
+      "review_id": "rev-104-0018",
+      "repository_name": "cmdk",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:cmdk/src/index.tsx:<anon@5858>.updateSelectedByGroup:function->sym:cmdk/src/index.tsx:findPreviousSibling:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:cmdk/src/index.tsx:<anon@5858>.updateSelectedByGroup:function->sym:cmdk/src/index.tsx:findPreviousSibling:function"
+    },
+    {
+      "review_id": "rev-104-0019",
+      "repository_name": "cmdk",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:test/pages/portal.tsx:Page:component->sym:test/pages/portal.tsx:Page.<onClick@552>:function:bind:onClick",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:test/pages/portal.tsx:Page:component->sym:test/pages/portal.tsx:Page.<onClick@552>:function:bind:onClick"
+    },
+    {
+      "review_id": "rev-104-0020",
+      "repository_name": "cmdk",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:website/pages/index.tsx:Codeblock:component->sym:website/components/code/index.tsx:Code:component:component_render",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:website/pages/index.tsx:Codeblock:component->sym:website/components/code/index.tsx:Code:component:component_render"
+    },
+    {
+      "review_id": "rev-104-0021",
+      "repository_name": "cmdk",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:cmdk/src/index.tsx:<anon@5858>.next:function->sym:cmdk/src/index.tsx:<anon@5858>.updateSelectedByGroup:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:cmdk/src/index.tsx:<anon@5858>.next:function->sym:cmdk/src/index.tsx:<anon@5858>.updateSelectedByGroup:function"
+    },
+    {
+      "review_id": "rev-104-0022",
+      "repository_name": "cmdk",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:test/pages/props.tsx:Page:component->sym:test/pages/props.tsx:Page.<onClick@963>:function:bind:onClick",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:test/pages/props.tsx:Page:component->sym:test/pages/props.tsx:Page.<onClick@963>:function:bind:onClick"
+    },
+    {
+      "review_id": "rev-104-0023",
+      "repository_name": "cmdk",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:website/pages/index.tsx:Index:component->sym:website/components/cmdk/raycast.tsx:RaycastCMDK:component:component_render",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:website/pages/index.tsx:Index:component->sym:website/components/cmdk/raycast.tsx:RaycastCMDK:component:component_render"
+    },
+    {
+      "review_id": "rev-104-0024",
+      "repository_name": "cmdk",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:cmdk/src/index.tsx:useScheduleLayoutEffect:hook->sym:cmdk/src/index.tsx:useLazyRef:hook",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:cmdk/src/index.tsx:useScheduleLayoutEffect:hook->sym:cmdk/src/index.tsx:useLazyRef:hook"
+    },
+    {
+      "review_id": "rev-104-0025",
+      "repository_name": "cmdk",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:website/pages/index.tsx:Index:component->sym:website/pages/index.tsx:VersionBadge:component:component_render",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:website/pages/index.tsx:Index:component->sym:website/pages/index.tsx:VersionBadge:component:component_render"
+    },
+    {
+      "review_id": "rev-104-0026",
+      "repository_name": "cmdk",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:website/components/code/index.tsx:Code:component->sym:website/components/icons/index.tsx:CopyIcon:component:component_render",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:website/components/code/index.tsx:Code:component->sym:website/components/icons/index.tsx:CopyIcon:component:component_render"
+    },
+    {
+      "review_id": "rev-104-0027",
+      "repository_name": "cmdk",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:cmdk/src/index.tsx:<anon@5858>.prev:function->sym:cmdk/src/index.tsx:<anon@5858>.updateSelectedToIndex:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:cmdk/src/index.tsx:<anon@5858>.prev:function->sym:cmdk/src/index.tsx:<anon@5858>.updateSelectedToIndex:function"
+    },
+    {
+      "review_id": "rev-104-0028",
+      "repository_name": "cmdk",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:test/pages/index.tsx:Page:component->sym:test/pages/index.tsx:Page.<onSelect@363>:function:bind:onSelect",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:test/pages/index.tsx:Page:component->sym:test/pages/index.tsx:Page.<onSelect@363>:function:bind:onSelect"
+    },
+    {
+      "review_id": "rev-104-0029",
+      "repository_name": "cmdk",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:website/pages/index.tsx:GitHubButton:component->sym:website/components/icons/index.tsx:GitHubIcon:component:component_render",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:website/pages/index.tsx:GitHubButton:component->sym:website/components/icons/index.tsx:GitHubIcon:component:component_render"
+    },
+    {
+      "review_id": "rev-104-0030",
+      "repository_name": "cmdk",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:cmdk/src/index.tsx:<anon@5858>.<onKeyDown@17788>:function->sym:cmdk/src/index.tsx:<anon@5858>.next:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:cmdk/src/index.tsx:<anon@5858>.<onKeyDown@17788>:function->sym:cmdk/src/index.tsx:<anon@5858>.next:function"
+    },
+    {
+      "review_id": "rev-105-0001",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:tests/test_stream_lifecycle.py:test_invoke_with_stream_handler_on_stderr.cli:function->sym:src/click/utils.py:echo:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:tests/test_stream_lifecycle.py:test_invoke_with_stream_handler_on_stderr.cli:function->sym:src/click/utils.py:echo:function"
+    },
+    {
+      "review_id": "rev-105-0002",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:src/click/core.py:Group.resolve_command:method->sym:src/click/core.py:Command.parse_args:method",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:src/click/core.py:Group.resolve_command:method->sym:src/click/core.py:Command.parse_args:method"
+    },
+    {
+      "review_id": "rev-105-0003",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:tests/test_options.py:test_prefixes.cli:function->sym:src/click/utils.py:echo:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:tests/test_options.py:test_prefixes.cli:function->sym:src/click/utils.py:echo:function"
+    },
+    {
+      "review_id": "rev-105-0004",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:src/click/testing.py:CliRunner.isolation:method->sym:src/click/testing.py:make_input_stream:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:src/click/testing.py:CliRunner.isolation:method->sym:src/click/testing.py:make_input_stream:function"
+    },
+    {
+      "review_id": "rev-105-0005",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:src/click/core.py:Parameter.spec:method->sym:src/click/_base_utils.py:_split_opt:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:src/click/core.py:Parameter.spec:method->sym:src/click/_base_utils.py:_split_opt:function"
+    },
+    {
+      "review_id": "rev-105-0006",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:src/click/types.py:convert_type#4:function->sym:src/click/types.py:FuncParamType.__init__:constructor",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:src/click/types.py:convert_type#4:function->sym:src/click/types.py:FuncParamType.__init__:constructor"
+    },
+    {
+      "review_id": "rev-105-0007",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:tests/test_context.py:test_close_before_exit.cli:function->sym:src/click/utils.py:echo:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:tests/test_context.py:test_close_before_exit.cli:function->sym:src/click/utils.py:echo:function"
+    },
+    {
+      "review_id": "rev-105-0008",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:src/click/types.py:File.convert:method->sym:src/click/types.py:_is_file_like:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:src/click/types.py:File.convert:method->sym:src/click/types.py:_is_file_like:function"
+    },
+    {
+      "review_id": "rev-105-0009",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:tests/test_options.py:test_option_name_case_variants_share_one_parameter.cmd:function->sym:src/click/utils.py:echo:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:tests/test_options.py:test_option_name_case_variants_share_one_parameter.cmd:function->sym:src/click/utils.py:echo:function"
+    },
+    {
+      "review_id": "rev-105-0010",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:src/click/exceptions.py:BadParameter.format_message:method->sym:src/click/exceptions.py:_join_param_hints:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:src/click/exceptions.py:BadParameter.format_message:method->sym:src/click/exceptions.py:_join_param_hints:function"
+    },
+    {
+      "review_id": "rev-105-0011",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:tests/test_options.py:test_case_insensitive_choice.cmd:function->sym:src/click/utils.py:echo:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:tests/test_options.py:test_case_insensitive_choice.cmd:function->sym:src/click/utils.py:echo:function"
+    },
+    {
+      "review_id": "rev-105-0012",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:src/click/core.py:Command.format_help:method->sym:src/click/core.py:Command.format_arguments:method",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:src/click/core.py:Command.format_help:method->sym:src/click/core.py:Command.format_arguments:method"
+    },
+    {
+      "review_id": "rev-105-0013",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:tests/test_options.py:test_bool_flag_group_parameter_source.cli:function->sym:src/click/utils.py:echo:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:tests/test_options.py:test_bool_flag_group_parameter_source.cli:function->sym:src/click/utils.py:echo:function"
+    },
+    {
+      "review_id": "rev-105-0014",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:src/click/shell_completion.py:ShellComplete.complete:method->sym:src/click/shell_completion.py:ShellComplete.get_completions:method",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:src/click/shell_completion.py:ShellComplete.complete:method->sym:src/click/shell_completion.py:ShellComplete.get_completions:method"
+    },
+    {
+      "review_id": "rev-105-0015",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:src/click/_textwrap.py:TextWrapper._wrap_chunks:method->sym:src/click/_compat.py:term_len:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:src/click/_textwrap.py:TextWrapper._wrap_chunks:method->sym:src/click/_compat.py:term_len:function"
+    },
+    {
+      "review_id": "rev-105-0016",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:src/click/core.py:Argument.get_help_record:method->sym:src/click/core.py:Argument.get_help_spec:method",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:src/click/core.py:Argument.get_help_record:method->sym:src/click/core.py:Argument.get_help_spec:method"
+    },
+    {
+      "review_id": "rev-105-0017",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:tests/test_options.py:test_option_name_case_transform_can_collide.cmd:function->sym:src/click/utils.py:echo:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:tests/test_options.py:test_option_name_case_transform_can_collide.cmd:function->sym:src/click/utils.py:echo:function"
+    },
+    {
+      "review_id": "rev-105-0018",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:src/click/testing.py:CliRunner.invoke:method->sym:src/click/testing.py:_FDCapture.stop:method",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:src/click/testing.py:CliRunner.invoke:method->sym:src/click/testing.py:_FDCapture.stop:method"
+    },
+    {
+      "review_id": "rev-105-0019",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:tests/test_options.py:test_legacy_options.cmd:function->sym:src/click/utils.py:echo:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:tests/test_options.py:test_legacy_options.cmd:function->sym:src/click/utils.py:echo:function"
+    },
+    {
+      "review_id": "rev-105-0020",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:src/click/core.py:Parameter.process_value:method->sym:src/click/core.py:Parameter.value_is_missing:method",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:src/click/core.py:Parameter.process_value:method->sym:src/click/core.py:Parameter.value_is_missing:method"
+    },
+    {
+      "review_id": "rev-105-0021",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:tests/test_stream_lifecycle.py:test_stderr_isolation_across_invokes.cli:function->sym:src/click/utils.py:echo:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:tests/test_stream_lifecycle.py:test_stderr_isolation_across_invokes.cli:function->sym:src/click/utils.py:echo:function"
+    },
+    {
+      "review_id": "rev-105-0022",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:src/click/shell_completion.py:PowerShellComplete.get_completion_args:method->sym:src/click/shell_completion.py:split_arg_string:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:src/click/shell_completion.py:PowerShellComplete.get_completion_args:method->sym:src/click/shell_completion.py:split_arg_string:function"
+    },
+    {
+      "review_id": "rev-105-0023",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:tests/test_options.py:test_custom_type_flag_value_dual_options.cli:function->sym:src/click/utils.py:echo:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:tests/test_options.py:test_custom_type_flag_value_dual_options.cli:function->sym:src/click/utils.py:echo:function"
+    },
+    {
+      "review_id": "rev-105-0024",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:src/click/core.py:Option._parse_decls:method->sym:src/click/core.py:Option._check_name_is_normalized:method",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:src/click/core.py:Option._parse_decls:method->sym:src/click/core.py:Option._check_name_is_normalized:method"
+    },
+    {
+      "review_id": "rev-105-0025",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:tests/test_context.py:test_hiding_of_unset_sentinel_in_callbacks.ParameterInternalCheck.process_value:method->sym:src/click/globals.py:get_current_context:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:tests/test_context.py:test_hiding_of_unset_sentinel_in_callbacks.ParameterInternalCheck.process_value:method->sym:src/click/globals.py:get_current_context:function"
+    },
+    {
+      "review_id": "rev-105-0026",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:src/click/_winconsole.py:_get_text_stdin:function->sym:src/click/_winconsole.py:_WindowsConsoleReader:class",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:src/click/_winconsole.py:_get_text_stdin:function->sym:src/click/_winconsole.py:_WindowsConsoleReader:class"
+    },
+    {
+      "review_id": "rev-105-0027",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:tests/test_testing.py:test_capture_fd_nesting.outer_cli:function->sym:src/click/testing.py:CliRunner:class",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:tests/test_testing.py:test_capture_fd_nesting.outer_cli:function->sym:src/click/testing.py:CliRunner:class"
+    },
+    {
+      "review_id": "rev-105-0028",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:src/click/core.py:Option.__init__:constructor->sym:src/click/core.py:Option._pick_type:method",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:src/click/core.py:Option.__init__:constructor->sym:src/click/core.py:Option._pick_type:method"
+    },
+    {
+      "review_id": "rev-105-0029",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:tests/test_testing.py:test_with_color_errors.CLIError.format_message:method->sym:src/click/termui.py:style:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:tests/test_testing.py:test_with_color_errors.CLIError.format_message:method->sym:src/click/termui.py:style:function"
+    },
+    {
+      "review_id": "rev-105-0030",
+      "repository_name": "click",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:src/click/decorators.py:help_option:function->sym:src/click/decorators.py:option:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:src/click/decorators.py:help_option:function->sym:src/click/decorators.py:option:function"
+    },
+    {
+      "review_id": "rev-106-0001",
+      "repository_name": "fastapi",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:file:tests/test_security_oauth2_authorization_code_bearer.py->sym:fastapi/security/oauth2.py:OAuth2AuthorizationCodeBearer:class",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:file:tests/test_security_oauth2_authorization_code_bearer.py->sym:fastapi/security/oauth2.py:OAuth2AuthorizationCodeBearer:class"
+    },
+    {
+      "review_id": "rev-106-0002",
+      "repository_name": "fastapi",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "INCORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:PUT:/items/:param->sym:docs_src/schema_extra_example/tutorial005.py:update_item:function",
+      "post_repair_outcome": "CORRECTED_REMOVED",
+      "post_repair_detail": "removed_or_downgraded"
+    },
+    {
+      "review_id": "rev-106-0003",
+      "repository_name": "fastapi",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:docs/en/docs/js/termynal.js:Termynal.init:method->sym:docs/en/docs/js/termynal.js:Termynal.start:method",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:docs/en/docs/js/termynal.js:Termynal.init:method->sym:docs/en/docs/js/termynal.js:Termynal.start:method"
+    },
+    {
+      "review_id": "rev-106-0004",
+      "repository_name": "fastapi",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:fastapi/routing.py:APIRouter.add_api_websocket_route:method->sym:fastapi/routing.py:APIWebSocketRoute.__init__:constructor",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:fastapi/routing.py:APIRouter.add_api_websocket_route:method->sym:fastapi/routing.py:APIWebSocketRoute.__init__:constructor"
+    },
+    {
+      "review_id": "rev-106-0005",
+      "repository_name": "fastapi",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:GET:/http-no-body-statuscode-exception->sym:tests/test_starlette_exception.py:no_body_status_code_exception:function",
+      "post_repair_outcome": "CORRECT_MIGRATED_KEY",
+      "post_repair_detail": "http_handle:route:root::tests/test_starlette_exception.py#app:GET:/http-no-body-statuscode-exception->sym:tests/test_starlette_exception.py:no_body_status_code_exception:function"
+    },
+    {
+      "review_id": "rev-106-0006",
+      "repository_name": "fastapi",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:tests/test_security_scopes_sub_dependency.py:app_fixture:function->sym:fastapi/applications.py:FastAPI:class",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:tests/test_security_scopes_sub_dependency.py:app_fixture:function->sym:fastapi/applications.py:FastAPI:class"
+    },
+    {
+      "review_id": "rev-106-0007",
+      "repository_name": "fastapi",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "INCORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:GET:/->sym:tests/test_router_events.py:test_router_sync_generator_lifespan.main:function",
+      "post_repair_outcome": "CORRECTED_REMOVED",
+      "post_repair_detail": "removed_or_downgraded"
+    },
+    {
+      "review_id": "rev-106-0008",
+      "repository_name": "fastapi",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:docs/en/docs/js/custom.js:main:function->sym:docs/en/docs/js/custom.js:setupNewsletterEmbed:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:docs/en/docs/js/custom.js:main:function->sym:docs/en/docs/js/custom.js:setupNewsletterEmbed:function"
+    },
+    {
+      "review_id": "rev-106-0009",
+      "repository_name": "fastapi",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:tests/test_dependency_yield_scope_websockets.py:dep_session:function->sym:tests/test_dependency_yield_scope_websockets.py:Session.__init__:constructor",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:tests/test_dependency_yield_scope_websockets.py:dep_session:function->sym:tests/test_dependency_yield_scope_websockets.py:Session.__init__:constructor"
+    },
+    {
+      "review_id": "rev-106-0010",
+      "repository_name": "fastapi",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:GET:/stream->sym:tests/test_sse.py:default_app_stream:function",
+      "post_repair_outcome": "CORRECT_MIGRATED_KEY",
+      "post_repair_detail": "http_handle:route:root::tests/test_sse.py#default_app_router:GET:/stream->sym:tests/test_sse.py:default_app_stream:function"
+    },
+    {
+      "review_id": "rev-106-0011",
+      "repository_name": "fastapi",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:file:docs_src/events/github/main.py->sym:fastapi/applications.py:FastAPI:class",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:file:docs_src/events/github/main.py->sym:fastapi/applications.py:FastAPI:class"
+    },
+    {
+      "review_id": "rev-106-0012",
+      "repository_name": "fastapi",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "INCORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:GET:/items/:param->sym:docs_src/path_params_numeric_validations/tutorial002_non_an.py:read_items:function",
+      "post_repair_outcome": "CORRECTED_REMOVED",
+      "post_repair_detail": "removed_or_downgraded"
+    },
+    {
+      "review_id": "rev-106-0013",
+      "repository_name": "fastapi",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:docs/en/docs/js/custom.js:setupTermynal:function->sym:docs/en/docs/js/custom.js:setupTermynal.loadVisibleTermynals:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:docs/en/docs/js/custom.js:setupTermynal:function->sym:docs/en/docs/js/custom.js:setupTermynal.loadVisibleTermynals:function"
+    },
+    {
+      "review_id": "rev-106-0014",
+      "repository_name": "fastapi",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:tests/test_tutorial/test_sql_databases/test_tutorial002.py:get_client:function->sym:tests/test_tutorial/test_sql_databases/test_tutorial002.py:clear_sqlmodel:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:tests/test_tutorial/test_sql_databases/test_tutorial002.py:get_client:function->sym:tests/test_tutorial/test_sql_databases/test_tutorial002.py:clear_sqlmodel:function"
+    },
+    {
+      "review_id": "rev-106-0015",
+      "repository_name": "fastapi",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:POST:/model->sym:tests/test_request_params/test_default_validation.py:test_explicit_value_equal_to_default_is_validated.read_model:function",
+      "post_repair_outcome": "CORRECT_MIGRATED_KEY",
+      "post_repair_detail": "http_handle:route:root::tests/test_request_params/test_default_validation.py#test_explicit_value_equal_to_default_is_validated:app:POST:/model->sym:tests/test_request_params/test_default_validation.py:test_explicit_value_equal_to_default_is_validated.read_model:function"
+    },
+    {
+      "review_id": "rev-106-0016",
+      "repository_name": "fastapi",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:file:docs_src/handling_errors/tutorial005.py->sym:fastapi/applications.py:FastAPI:class",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:file:docs_src/handling_errors/tutorial005.py->sym:fastapi/applications.py:FastAPI:class"
+    },
+    {
+      "review_id": "rev-106-0017",
+      "repository_name": "fastapi",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "INCORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:GET:/items/:param->sym:tests/test_telemetry/test_exceptions.py:test_handled_exceptions_and_validation_are_not_error_logs.endpoint:function",
+      "post_repair_outcome": "CORRECTED_REMOVED",
+      "post_repair_detail": "removed_or_downgraded"
+    },
+    {
+      "review_id": "rev-106-0018",
+      "repository_name": "fastapi",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:docs/en/docs/js/custom.js:setupOpinionsTabs.<anon@8481>.<anon@8602>:function->sym:docs/en/docs/js/custom.js:setupOpinionsTabs.activate:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:docs/en/docs/js/custom.js:setupOpinionsTabs.<anon@8481>.<anon@8602>:function->sym:docs/en/docs/js/custom.js:setupOpinionsTabs.activate:function"
+    },
+    {
+      "review_id": "rev-106-0019",
+      "repository_name": "fastapi",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:fastapi/_compat/v2.py:ModelField.validate:method->sym:fastapi/_compat/v2.py:_regenerate_error_with_loc:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:fastapi/_compat/v2.py:ModelField.validate:method->sym:fastapi/_compat/v2.py:_regenerate_error_with_loc:function"
+    },
+    {
+      "review_id": "rev-106-0020",
+      "repository_name": "fastapi",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:GET:/pets/:param->sym:tests/test_response_model_data_filter.py:read_pet:function",
+      "post_repair_outcome": "CORRECT_MIGRATED_KEY",
+      "post_repair_detail": "http_handle:route:root::tests/test_response_model_data_filter.py#app:GET:/pets/:param->sym:tests/test_response_model_data_filter.py:read_pet:function"
+    },
+    {
+      "review_id": "rev-106-0021",
+      "repository_name": "fastapi",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:file:docs_src/settings/tutorial001.py->sym:fastapi/applications.py:FastAPI:class",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:file:docs_src/settings/tutorial001.py->sym:fastapi/applications.py:FastAPI:class"
+    },
+    {
+      "review_id": "rev-106-0022",
+      "repository_name": "fastapi",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "INCORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:GET:/a->sym:tests/test_response_code_no_body.py:a:function",
+      "post_repair_outcome": "CORRECTED_REMOVED",
+      "post_repair_detail": "removed_or_downgraded"
+    },
+    {
+      "review_id": "rev-106-0023",
+      "repository_name": "fastapi",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:docs/en/docs/js/custom.js:showRandomAnnouncement:function->sym:docs/en/docs/js/custom.js:showRandomAnnouncement.announceRandom:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:docs/en/docs/js/custom.js:showRandomAnnouncement:function->sym:docs/en/docs/js/custom.js:showRandomAnnouncement.announceRandom:function"
+    },
+    {
+      "review_id": "rev-106-0024",
+      "repository_name": "fastapi",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:fastapi/dependencies/utils.py:solve_dependencies:function->sym:fastapi/dependencies/utils.py:get_dependant:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:fastapi/dependencies/utils.py:solve_dependencies:function->sym:fastapi/dependencies/utils.py:get_dependant:function"
+    },
+    {
+      "review_id": "rev-106-0025",
+      "repository_name": "fastapi",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:POST:/shops->sym:tests/test_request_body_parameters_media_type.py:create_shop:function",
+      "post_repair_outcome": "CORRECT_MIGRATED_KEY",
+      "post_repair_detail": "http_handle:route:root::tests/test_request_body_parameters_media_type.py#app:POST:/shops->sym:tests/test_request_body_parameters_media_type.py:create_shop:function"
+    },
+    {
+      "review_id": "rev-106-0026",
+      "repository_name": "fastapi",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:tests/test_tutorial/test_testing/test_tutorial002.py:test_main:test->sym:docs_src/app_testing/tutorial002.py:test_read_main:test",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:tests/test_tutorial/test_testing/test_tutorial002.py:test_main:test->sym:docs_src/app_testing/tutorial002.py:test_read_main:test"
+    },
+    {
+      "review_id": "rev-106-0027",
+      "repository_name": "fastapi",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "INCORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:POST:/files->sym:docs_src/request_forms_and_files/tutorial001.py:create_file:function",
+      "post_repair_outcome": "CORRECTED_REPLACED",
+      "post_repair_detail": "http_handle:route:root::docs_src/request_files/tutorial001.py#app:POST:/files->sym:docs_src/request_files/tutorial001.py:create_file:function"
+    },
+    {
+      "review_id": "rev-106-0028",
+      "repository_name": "fastapi",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:docs/en/docs/js/termynal.js:Termynal.type:method->sym:docs/en/docs/js/termynal.js:Termynal._wait:method",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:docs/en/docs/js/termynal.js:Termynal.type:method->sym:docs/en/docs/js/termynal.js:Termynal._wait:method"
+    },
+    {
+      "review_id": "rev-106-0029",
+      "repository_name": "fastapi",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:fastapi/routing.py:APIRoute.__init__:constructor->sym:fastapi/routing.py:request_response:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:fastapi/routing.py:APIRoute.__init__:constructor->sym:fastapi/routing.py:request_response:function"
+    },
+    {
+      "review_id": "rev-106-0030",
+      "repository_name": "fastapi",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:GET:/override->sym:tests/test_default_response_class.py:get_a_a_path_override:function",
+      "post_repair_outcome": "CORRECT_MIGRATED_KEY",
+      "post_repair_detail": "http_handle:route:root::tests/test_default_response_class.py#router_a_a:GET:/override->sym:tests/test_default_response_class.py:get_a_a_path_override:function"
+    },
+    {
+      "review_id": "rev-107-0001",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:src/components/TransactionDetail.tsx:TransactionDetail:component->sym:src/utils/transactionUtils.ts:receiverIsCurrentUser:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:src/components/TransactionDetail.tsx:TransactionDetail:component->sym:src/utils/transactionUtils.ts:receiverIsCurrentUser:function"
+    },
+    {
+      "review_id": "rev-107-0002",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:backend/database.ts:debitPayAppBalance:function->sym:src/utils/transactionUtils.ts:hasSufficientFunds:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:backend/database.ts:debitPayAppBalance:function->sym:src/utils/transactionUtils.ts:hasSufficientFunds:function"
+    },
+    {
+      "review_id": "rev-107-0003",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:src/components/NotificationList.tsx:NotificationsList:component->sym:src/components/EmptyList.tsx:EmptyList:component:component_render",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:src/components/NotificationList.tsx:NotificationsList:component->sym:src/components/EmptyList.tsx:EmptyList:component:component_render"
+    },
+    {
+      "review_id": "rev-107-0004",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:src/components/NavDrawer.tsx:NavDrawer:component->sym:src/components/NavDrawer.tsx:mainListItems:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:src/components/NavDrawer.tsx:NavDrawer:component->sym:src/components/NavDrawer.tsx:mainListItems:function"
+    },
+    {
+      "review_id": "rev-107-0005",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:backend/database.ts:formatTransactionForApiResponse:function->sym:backend/database.ts:getCommentsByTransactionId:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:backend/database.ts:formatTransactionForApiResponse:function->sym:backend/database.ts:getCommentsByTransactionId:function"
+    },
+    {
+      "review_id": "rev-107-0006",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:src/components/SignUpForm.tsx:SignUpForm:component->sym:src/components/SignUpForm.tsx:SignUpForm.<onSubmit@2634>:function:bind:onSubmit",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:src/components/SignUpForm.tsx:SignUpForm:component->sym:src/components/SignUpForm.tsx:SignUpForm.<onSubmit@2634>:function:bind:onSubmit"
+    },
+    {
+      "review_id": "rev-107-0007",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "INCORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:GET:/http:/:param/transactions/public->sym:src/machines/publicTransactionsMachine.ts:fetchData:function",
+      "post_repair_outcome": "CORRECTED_REPLACED",
+      "post_repair_detail": "http_req:sym:src/machines/publicTransactionsMachine.ts:fetchData:function->route:root::backend/app.ts#app:GET:/transactions/public"
+    },
+    {
+      "review_id": "rev-107-0008",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:src/components/NotificationListItem.tsx:NotificationListItem:component->sym:src/utils/transactionUtils.ts:isCommentNotification:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:src/components/NotificationListItem.tsx:NotificationListItem:component->sym:src/utils/transactionUtils.ts:isCommentNotification:function"
+    },
+    {
+      "review_id": "rev-107-0009",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:backend/transaction-routes.ts:<anon@4728>:function->sym:backend/database.ts:updateTransactionById:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:backend/transaction-routes.ts:<anon@4728>:function->sym:backend/database.ts:updateTransactionById:function"
+    },
+    {
+      "review_id": "rev-107-0010",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:src/components/TransactionPersonalList.tsx:TransactionPersonalList:component->sym:src/components/TransactionList.tsx:TransactionList:component:component_render",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:src/components/TransactionPersonalList.tsx:TransactionPersonalList:component->sym:src/components/TransactionList.tsx:TransactionList:component:component_render"
+    },
+    {
+      "review_id": "rev-107-0011",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:src/components/TransactionDateRangeFilter.tsx:TransactionListDateRangeFilter.<onClick@4568>:function->sym:src/components/TransactionDateRangeFilter.tsx:TransactionListDateRangeFilter.handleDateRangeClose:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:src/components/TransactionDateRangeFilter.tsx:TransactionListDateRangeFilter.<onClick@4568>:function->sym:src/components/TransactionDateRangeFilter.tsx:TransactionListDateRangeFilter.handleDateRangeClose:function"
+    },
+    {
+      "review_id": "rev-107-0012",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:backend/database.ts:saveComment:function->sym:backend/database.ts:getCommentById:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:backend/database.ts:saveComment:function->sym:backend/database.ts:getCommentById:function"
+    },
+    {
+      "review_id": "rev-107-0013",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:src/components/TransactionDateRangeFilter.tsx:TransactionListDateRangeFilter:component->sym:src/components/TransactionDateRangeFilter.tsx:TransactionListDateRangeFilter.<onDelete@3437>:function:bind:onDelete",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:src/components/TransactionDateRangeFilter.tsx:TransactionListDateRangeFilter:component->sym:src/components/TransactionDateRangeFilter.tsx:TransactionListDateRangeFilter.<onDelete@3437>:function:bind:onDelete"
+    },
+    {
+      "review_id": "rev-107-0014",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "INCORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:GET:/http:/:param/transactions/contacts->sym:src/machines/contactsTransactionsMachine.ts:fetchData:function",
+      "post_repair_outcome": "CORRECTED_REPLACED",
+      "post_repair_detail": "http_req:sym:src/machines/contactsTransactionsMachine.ts:fetchData:function->route:root::backend/app.ts#app:GET:/transactions/contacts"
+    },
+    {
+      "review_id": "rev-107-0015",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:src/components/TransactionCreateStepThree.tsx:TransactionCreateStepThree:component->sym:src/utils/transactionUtils.ts:formatAmount:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:src/components/TransactionCreateStepThree.tsx:TransactionCreateStepThree:component->sym:src/utils/transactionUtils.ts:formatAmount:function"
+    },
+    {
+      "review_id": "rev-107-0016",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:file:backend/bankaccount-routes.ts->sym:backend/helpers.ts:validateMiddleware:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:file:backend/bankaccount-routes.ts->sym:backend/helpers.ts:validateMiddleware:function"
+    },
+    {
+      "review_id": "rev-107-0017",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:src/containers/PrivateRoutesContainer.tsx:PrivateRoutesContainer:component->sym:src/containers/UserSettingsContainer.tsx:UserSettingsContainer:component:component_render",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:src/containers/PrivateRoutesContainer.tsx:PrivateRoutesContainer:component->sym:src/containers/UserSettingsContainer.tsx:UserSettingsContainer:component:component_render"
+    },
+    {
+      "review_id": "rev-107-0018",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:src/components/TransactionDateRangeFilter.tsx:TransactionListDateRangeFilter.dateRangeLabel:function->sym:src/components/TransactionDateRangeFilter.tsx:TransactionListDateRangeFilter.formatButtonDate:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:src/components/TransactionDateRangeFilter.tsx:TransactionListDateRangeFilter.dateRangeLabel:function->sym:src/components/TransactionDateRangeFilter.tsx:TransactionListDateRangeFilter.formatButtonDate:function"
+    },
+    {
+      "review_id": "rev-107-0019",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:backend/database.ts:formatTransactionForApiResponse:function->sym:backend/database.ts:getLikesByTransactionId:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:backend/database.ts:formatTransactionForApiResponse:function->sym:backend/database.ts:getLikesByTransactionId:function"
+    },
+    {
+      "review_id": "rev-107-0020",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:src/components/UserListItem.tsx:UserListItem:component->sym:src/components/UserListItem.tsx:UserListItem.<onClick@405>:function:bind:onClick",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:src/components/UserListItem.tsx:UserListItem:component->sym:src/components/UserListItem.tsx:UserListItem.<onClick@405>:function:bind:onClick"
+    },
+    {
+      "review_id": "rev-107-0021",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "INCORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:POST:/http:/:param/:param/:param->sym:src/machines/transactionDetailMachine.ts:createData:function",
+      "post_repair_outcome": "CORRECTED_REMOVED",
+      "post_repair_detail": "removed_or_downgraded"
+    },
+    {
+      "review_id": "rev-107-0022",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:src/components/TransactionListAmountRangeFilter.tsx:TransactionListAmountRangeFilter.handleAmountRangeChange:function->sym:src/utils/transactionUtils.ts:padAmountWithZeros:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:src/components/TransactionListAmountRangeFilter.tsx:TransactionListAmountRangeFilter.handleAmountRangeChange:function->sym:src/utils/transactionUtils.ts:padAmountWithZeros:function"
+    },
+    {
+      "review_id": "rev-107-0023",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:backend/transaction-routes.ts:<anon@2551>:function->sym:backend/database.ts:getPublicTransactionsDefaultSort:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:backend/transaction-routes.ts:<anon@2551>:function->sym:backend/database.ts:getPublicTransactionsDefaultSort:function"
+    },
+    {
+      "review_id": "rev-107-0024",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:src/components/TransactionList.tsx:TransactionList:component->sym:src/components/EmptyList.tsx:EmptyList:component:component_render",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:src/components/TransactionList.tsx:TransactionList:component->sym:src/components/EmptyList.tsx:EmptyList:component:component_render"
+    },
+    {
+      "review_id": "rev-107-0025",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:src/components/TransactionListAmountRangeFilter.tsx:TransactionListAmountRangeFilter.<onClick@4585>:function->sym:src/components/TransactionListAmountRangeFilter.tsx:TransactionListAmountRangeFilter.handleAmountRangeClose:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:src/components/TransactionListAmountRangeFilter.tsx:TransactionListAmountRangeFilter.<onClick@4585>:function->sym:src/components/TransactionListAmountRangeFilter.tsx:TransactionListAmountRangeFilter.handleAmountRangeClose:function"
+    },
+    {
+      "review_id": "rev-107-0026",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:backend/database.ts:getTransactionsForUserContacts:function->sym:backend/database.ts:getContactIdsForUser:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:backend/database.ts:getTransactionsForUserContacts:function->sym:backend/database.ts:getContactIdsForUser:function"
+    },
+    {
+      "review_id": "rev-107-0027",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "UI_LINK",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "ui:sym:src/components/TransactionListAmountRangeFilter.tsx:TransactionListAmountRangeFilter:component->sym:src/components/TransactionListAmountRangeFilter.tsx:TransactionListAmountRangeFilter.handleAmountRangeClose:function:bind:onClose",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "ui:sym:src/components/TransactionListAmountRangeFilter.tsx:TransactionListAmountRangeFilter:component->sym:src/components/TransactionListAmountRangeFilter.tsx:TransactionListAmountRangeFilter.handleAmountRangeClose:function:bind:onClose"
+    },
+    {
+      "review_id": "rev-107-0028",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "HTTP_LINK",
+      "pre_repair_verdict": "INCORRECT",
+      "pre_repair_edge_key": "http_handle:route:root:POST:/http:/:param/transactions->sym:src/machines/createTransactionMachine.ts:createData:function",
+      "post_repair_outcome": "CORRECTED_REPLACED",
+      "post_repair_detail": "http_req:sym:src/machines/createTransactionMachine.ts:createData:function->route:root::backend/app.ts#app:POST:/transactions"
+    },
+    {
+      "review_id": "rev-107-0029",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:src/containers/TransactionsContainer.tsx:TransactionsContainer:component->sym:src/utils/transactionUtils.ts:getDateQueryFields:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:src/containers/TransactionsContainer.tsx:TransactionsContainer:component->sym:src/utils/transactionUtils.ts:getDateQueryFields:function"
+    },
+    {
+      "review_id": "rev-107-0030",
+      "repository_name": "cypress-realworld-app",
+      "relation_family": "CALLS",
+      "pre_repair_verdict": "CORRECT",
+      "pre_repair_edge_key": "calls:sym:backend/graphql/resolvers/Mutation.ts:createBankAccount:function->sym:backend/database.ts:createBankAccountForUser:function",
+      "post_repair_outcome": "UNCHANGED_CORRECT",
+      "post_repair_detail": "calls:sym:backend/graphql/resolvers/Mutation.ts:createBankAccount:function->sym:backend/database.ts:createBankAccountForUser:function"
+    }
+  ]
+}

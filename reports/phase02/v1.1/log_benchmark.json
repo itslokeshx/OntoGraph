@@ -1,0 +1,26 @@
+{
+  "5000_lines": {
+    "log_bytes": 425347,
+    "lines_processed": 5000,
+    "overlong_lines": 1,
+    "frames_found": 1,
+    "redactions_applied": 1,
+    "truncated": false,
+    "elapsed_ms": 78.26,
+    "rss_before_mb": 39.72,
+    "rss_after_mb": 39.72,
+    "under_1500ms": true
+  },
+  "50000_lines": {
+    "log_bytes": 3705346,
+    "lines_processed": 50000,
+    "overlong_lines": 1,
+    "frames_found": 1,
+    "redactions_applied": 1,
+    "truncated": false,
+    "elapsed_ms": 741.92,
+    "rss_before_mb": 52.01,
+    "rss_after_mb": 52.01,
+    "under_1500ms": true
+  }
+}

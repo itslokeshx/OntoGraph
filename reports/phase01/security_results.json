@@ -1,0 +1,16 @@
+{
+  "git_sha": "875cea3d38ff73ee46e049e738b599fd27895bcd",
+  "timestamp": "2026-12-19T11:31:53.221335+00:00",
+  "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+  "os": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+  "commands": [
+    ".venv/bin/pytest tests/security/ -q"
+  ],
+  "verified_controls": [
+    "WorkspaceJail blocks path traversal, absolute out-of-root paths, external symlinks, cyclic symlinks",
+    "O_NONBLOCK prevents blocking on FIFOs/special files",
+    "Zero repository code execution verified via side-effect sentinel test",
+    "Sensitive files (.env, *.pem, id_rsa) excluded from inventory, CAS, and FTS5",
+    "Private cache permissions (0o700/0o600) and cache-in-workspace self-exclusion"
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "baseline_git_sha": "bf142bd887ff703f7771097a2c27644f5f080660",
+  "branch": "phase01/repository-intelligence-v1",
+  "os": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+  "sqlite_version": "3.45.1",
+  "fts5": true,
+  "git_version": "git version 2.43.0",
+  "packages": {
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "tree_sitter": "0.27.0",
+    "tree_sitter_javascript": "0.25.0",
+    "tree_sitter_typescript": "0.23.2",
+    "tree_sitter_python": "0.25.0",
+    "tree_sitter_language_pack": "2.2.0"
+  },
+  "p0_abis": {
+    "javascript": 15,
+    "typescript": 14,
+    "tsx": 14,
+    "python": 15
+  },
+  "pack_languages": {
+    "json": {
+      "ok": true,
+      "abi": 14
+    },
+    "html": {
+      "ok": true,
+      "abi": 14
+    },
+    "css": {
+      "ok": true,
+      "abi": 14
+    },
+    "sql": {
+      "ok": true,
+      "abi": 14
+    },
+    "yaml": {
+      "ok": true,
+      "abi": 14
+    },
+    "java": {
+      "ok": true,
+      "abi": 14
+    },
+    "go": {
+      "ok": true,
+      "abi": 14
+    },
+    "rust": {
+      "ok": true,
+      "abi": 14
+    },
+    "cpp": {
+      "ok": true,
+      "abi": 15
+    },
+    "bash": {
+      "ok": true,
+      "abi": 14
+    },
+    "ruby": {
+      "ok": true,
+      "abi": 14
+    },
+    "php": {
+      "ok": true,
+      "abi": 14
+    }
+  }
+}

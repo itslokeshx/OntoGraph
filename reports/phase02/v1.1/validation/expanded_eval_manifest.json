@@ -1,0 +1,752 @@
+{
+  "schema": "phase02-expanded-val-manifest-v1.1",
+  "repos": [
+    {
+      "repo": "pallets/click",
+      "slug": "click",
+      "license": "BSD-3-Clause",
+      "split": "train",
+      "status": "OK",
+      "commits_checked": 7,
+      "issues_scored": 6,
+      "b_ndcg10": 0.6867,
+      "e_ndcg10": 0.6867,
+      "b_pool_frac": 1.0,
+      "e_pool_frac": 1.0
+    },
+    {
+      "repo": "psf/requests",
+      "slug": "requests",
+      "license": "Apache-2.0",
+      "split": "train",
+      "status": "OK",
+      "commits_checked": 9,
+      "issues_scored": 8,
+      "b_ndcg10": 0.8251,
+      "e_ndcg10": 0.8251,
+      "b_pool_frac": 1.0,
+      "e_pool_frac": 1.0
+    },
+    {
+      "repo": "expressjs/express",
+      "slug": "express",
+      "license": "MIT",
+      "split": "train",
+      "status": "OK",
+      "commits_checked": 8,
+      "issues_scored": 5,
+      "b_ndcg10": 0.8524,
+      "e_ndcg10": 0.8524,
+      "b_pool_frac": 1.0,
+      "e_pool_frac": 1.0
+    },
+    {
+      "repo": "axios/axios",
+      "slug": "axios",
+      "license": "MIT",
+      "split": "train",
+      "status": "OK",
+      "commits_checked": 8,
+      "issues_scored": 8,
+      "b_ndcg10": 0.6057,
+      "e_ndcg10": 0.6057,
+      "b_pool_frac": 0.95,
+      "e_pool_frac": 0.975
+    },
+    {
+      "repo": "marshmallow-code/marshmallow",
+      "slug": "marshmallow",
+      "license": "MIT",
+      "split": "train",
+      "status": "OK",
+      "commits_checked": 6,
+      "issues_scored": 6,
+      "b_ndcg10": 0.6749,
+      "e_ndcg10": 0.612,
+      "b_pool_frac": 0.9,
+      "e_pool_frac": 1.0
+    },
+    {
+      "repo": "markedjs/marked",
+      "slug": "marked",
+      "license": "MIT",
+      "split": "train",
+      "status": "OK",
+      "commits_checked": 8,
+      "issues_scored": 8,
+      "b_ndcg10": 0.7268,
+      "e_ndcg10": 0.7268,
+      "b_pool_frac": 1.0,
+      "e_pool_frac": 1.0
+    },
+    {
+      "repo": "colinhacks/zod",
+      "slug": "zod",
+      "license": "MIT",
+      "split": "val",
+      "status": "OK",
+      "commits_checked": 8,
+      "issues_scored": 8,
+      "b_ndcg10": 0.4558,
+      "e_ndcg10": 0.4558,
+      "b_pool_frac": 0.9688,
+      "e_pool_frac": 0.9688
+    },
+    {
+      "repo": "pinojs/pino",
+      "slug": "pino",
+      "license": "MIT",
+      "split": "val",
+      "status": "OK",
+      "commits_checked": 8,
+      "issues_scored": 8,
+      "b_ndcg10": 0.5644,
+      "e_ndcg10": 0.5644,
+      "b_pool_frac": 1.0,
+      "e_pool_frac": 1.0
+    },
+    {
+      "repo": "honojs/hono",
+      "slug": "hono",
+      "license": "MIT",
+      "split": "test",
+      "status": "OK",
+      "commits_checked": 8,
+      "issues_scored": 8,
+      "b_ndcg10": 0.6748,
+      "e_ndcg10": 0.6748,
+      "b_pool_frac": 1.0,
+      "e_pool_frac": 1.0
+    },
+    {
+      "repo": "encode/starlette",
+      "slug": "starlette",
+      "license": "BSD-3-Clause",
+      "split": "test",
+      "status": "OK",
+      "commits_checked": 5,
+      "issues_scored": 3,
+      "b_ndcg10": 0.877,
+      "e_ndcg10": 0.877,
+      "b_pool_frac": 1.0,
+      "e_pool_frac": 1.0
+    }
+  ],
+  "total_issues": 68,
+  "total_repo_families": 10,
+  "split_policy": "disjoint_by_repo_family_org",
+  "issues": [
+    {
+      "issue_id": "click_00",
+      "repo_family": "click",
+      "repo": "pallets/click",
+      "split": "train",
+      "commit_sha_short": "7e2545f4",
+      "query_text": "Fix name clash after normalization such that name becomes unreachable",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "click_01",
+      "repo_family": "click",
+      "repo": "pallets/click",
+      "split": "train",
+      "commit_sha_short": "c53d3732",
+      "query_text": "Fix `show_envvar` output for a sequence or an empty `envvar`",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "click_02",
+      "repo_family": "click",
+      "repo": "pallets/click",
+      "split": "train",
+      "commit_sha_short": "f67c2bb6",
+      "query_text": "Fix short help abbreviation",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "click_03",
+      "repo_family": "click",
+      "repo": "pallets/click",
+      "split": "train",
+      "commit_sha_short": "fc518e41",
+      "query_text": "Fix race condition on `KeyboardInterrupt` arriving in `Command.main()`",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "click_04",
+      "repo_family": "click",
+      "repo": "pallets/click",
+      "split": "train",
+      "commit_sha_short": "f58ca3e8",
+      "query_text": "Fix `copy`, `deepcopy` and `pickle` of `Sentinel` members",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "click_05",
+      "repo_family": "click",
+      "repo": "pallets/click",
+      "split": "train",
+      "commit_sha_short": "9835b0f7",
+      "query_text": "Resolve the pager command once, in `_pager_contextmanager`",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "requests_00",
+      "repo_family": "requests",
+      "repo": "psf/requests",
+      "split": "train",
+      "commit_sha_short": "6f205ff4",
+      "query_text": "Fix `_encode_files` detection for `__getattr__`-based file wrappers",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "requests_01",
+      "repo_family": "requests",
+      "repo": "psf/requests",
+      "split": "train",
+      "commit_sha_short": "e511bc72",
+      "query_text": "Fix mutability issues with headers input types",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "requests_02",
+      "repo_family": "requests",
+      "repo": "psf/requests",
+      "split": "train",
+      "commit_sha_short": "6404f345",
+      "query_text": "Fix `prepare_body` stream detection for `__getattr__`-based file wrappers",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "requests_03",
+      "repo_family": "requests",
+      "repo": "psf/requests",
+      "split": "train",
+      "commit_sha_short": "3816cfa1",
+      "query_text": "Parameterize SupportsItems to handle Mapping key invariance",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "requests_04",
+      "repo_family": "requests",
+      "repo": "psf/requests",
+      "split": "train",
+      "commit_sha_short": "b684dcb9",
+      "query_text": "sessions: fix hooks type",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "requests_05",
+      "repo_family": "requests",
+      "repo": "psf/requests",
+      "split": "train",
+      "commit_sha_short": "ef439eb7",
+      "query_text": "Prevent Response self-reference in redirect history",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "requests_06",
+      "repo_family": "requests",
+      "repo": "psf/requests",
+      "split": "train",
+      "commit_sha_short": "f0198e6d",
+      "query_text": "Fix malformed value parsing for Content-Type",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "requests_07",
+      "repo_family": "requests",
+      "repo": "psf/requests",
+      "split": "train",
+      "commit_sha_short": "bc7dd0fc",
+      "query_text": "Fix cosmetic header validity parsing regex",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "express_00",
+      "repo_family": "express",
+      "repo": "expressjs/express",
+      "split": "train",
+      "commit_sha_short": "9a34acf0",
+      "query_text": "fix(res.send): preserve ETag generation with Transfer-Encoding",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "express_01",
+      "repo_family": "express",
+      "repo": "expressjs/express",
+      "split": "train",
+      "commit_sha_short": "18e5985b",
+      "query_text": "fix(res.send): add Content-Length header only if Transfer-Encoding is not present",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "express_02",
+      "repo_family": "express",
+      "repo": "expressjs/express",
+      "split": "train",
+      "commit_sha_short": "9d8223d9",
+      "query_text": "fix: replace deprecated trimRight() with trimEnd()",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "express_03",
+      "repo_family": "express",
+      "repo": "expressjs/express",
+      "split": "train",
+      "commit_sha_short": "90ec6206",
+      "query_text": "Improve error logging by logging full error object",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "express_04",
+      "repo_family": "express",
+      "repo": "expressjs/express",
+      "split": "train",
+      "commit_sha_short": "6cd404eb",
+      "query_text": "fix: enhance req.acceptsCharsets method",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "axios_00",
+      "repo_family": "axios",
+      "repo": "axios/axios",
+      "split": "train",
+      "commit_sha_short": "d0b4227c",
+      "query_text": "fix(core): bound AxiosError.toJSON by labeling agents instead of serializing them",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "axios_01",
+      "repo_family": "axios",
+      "repo": "axios/axios",
+      "split": "train",
+      "commit_sha_short": "26fd9fd4",
+      "query_text": "fix(fetch): send native FormData as multipart/form-data in Node.js",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "axios_02",
+      "repo_family": "axios",
+      "repo": "axios/axios",
+      "split": "train",
+      "commit_sha_short": "2df7452a",
+      "query_text": "fix: send a Blob or File body's type as Content-Type in the fetch and XHR adapters",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "axios_03",
+      "repo_family": "axios",
+      "repo": "axios/axios",
+      "split": "train",
+      "commit_sha_short": "61978855",
+      "query_text": "fix(http): report timeout while the response body is downloading",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "axios_04",
+      "repo_family": "axios",
+      "repo": "axios/axios",
+      "split": "train",
+      "commit_sha_short": "7c281d8f",
+      "query_text": "fix: port recent v0.x fixes to v1.x",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "axios_05",
+      "repo_family": "axios",
+      "repo": "axios/axios",
+      "split": "train",
+      "commit_sha_short": "c0d4c900",
+      "query_text": "fix(http): reject negative timeouts instead of crashing the process",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "axios_06",
+      "repo_family": "axios",
+      "repo": "axios/axios",
+      "split": "train",
+      "commit_sha_short": "85ffbafa",
+      "query_text": "fix(fetch): cancel ReadableStream body after response stream capability probe",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "axios_07",
+      "repo_family": "axios",
+      "repo": "axios/axios",
+      "split": "train",
+      "commit_sha_short": "530adb0a",
+      "query_text": "fix(core): reject nullish url in getUri like dispatched requests",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "marshmallow_00",
+      "repo_family": "marshmallow",
+      "repo": "marshmallow-code/marshmallow",
+      "split": "train",
+      "commit_sha_short": "b4bdecd4",
+      "query_text": "Improve TimeDelta error handling (overflow, boolean)",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "marshmallow_01",
+      "repo_family": "marshmallow",
+      "repo": "marshmallow-code/marshmallow",
+      "split": "train",
+      "commit_sha_short": "5761beab",
+      "query_text": "Fix Pluck handling of empty data_key",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "marshmallow_02",
+      "repo_family": "marshmallow",
+      "repo": "marshmallow-code/marshmallow",
+      "split": "train",
+      "commit_sha_short": "324f387b",
+      "query_text": "Various docstring fixes",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "marshmallow_03",
+      "repo_family": "marshmallow",
+      "repo": "marshmallow-code/marshmallow",
+      "split": "train",
+      "commit_sha_short": "902f99c4",
+      "query_text": "Fix URL validator rejecting a fragment after an empty path",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "marshmallow_04",
+      "repo_family": "marshmallow",
+      "repo": "marshmallow-code/marshmallow",
+      "split": "train",
+      "commit_sha_short": "f07eadc8",
+      "query_text": "Fix validate.Email to accept IDNs",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "marshmallow_05",
+      "repo_family": "marshmallow",
+      "repo": "marshmallow-code/marshmallow",
+      "split": "train",
+      "commit_sha_short": "4acb783c",
+      "query_text": "Fix Unreachable Warning",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "marked_00",
+      "repo_family": "marked",
+      "repo": "markedjs/marked",
+      "split": "train",
+      "commit_sha_short": "9b3383fe",
+      "query_text": "fix: allow tabs in GFM table delimiter rows",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "marked_01",
+      "repo_family": "marked",
+      "repo": "markedjs/marked",
+      "split": "train",
+      "commit_sha_short": "94c307d2",
+      "query_text": "fix(types): type the receiver of direct walkTokens callbacks",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "marked_02",
+      "repo_family": "marked",
+      "repo": "markedjs/marked",
+      "split": "train",
+      "commit_sha_short": "4a539467",
+      "query_text": "perf: fix quadratic parse time for delimiter runs with a reachable closer",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "marked_03",
+      "repo_family": "marked",
+      "repo": "markedjs/marked",
+      "split": "train",
+      "commit_sha_short": "5920c83e",
+      "query_text": "fix: don't open underscore emphasis after a combining mark or format character",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "marked_04",
+      "repo_family": "marked",
+      "repo": "markedjs/marked",
+      "split": "train",
+      "commit_sha_short": "7d695d0f",
+      "query_text": "fix: keep balanced parentheses in GFM autolinks",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "marked_05",
+      "repo_family": "marked",
+      "repo": "markedjs/marked",
+      "split": "train",
+      "commit_sha_short": "9bb7bd1a",
+      "query_text": "fix: keep bracket escapes intact while lexing link and image labels",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "marked_06",
+      "repo_family": "marked",
+      "repo": "markedjs/marked",
+      "split": "train",
+      "commit_sha_short": "76639720",
+      "query_text": "fix: walk extension child tokens using the current parse options",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "marked_07",
+      "repo_family": "marked",
+      "repo": "markedjs/marked",
+      "split": "train",
+      "commit_sha_short": "36d2941f",
+      "query_text": "fix: strip blockquote markers when replaying quoted list continuations",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "zod_00",
+      "repo_family": "zod",
+      "repo": "colinhacks/zod",
+      "split": "val",
+      "commit_sha_short": "3202cedf",
+      "query_text": "fix(v4): keep validate's when checks off unfinished values, and order tuple issues by path",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "zod_01",
+      "repo_family": "zod",
+      "repo": "colinhacks/zod",
+      "split": "val",
+      "commit_sha_short": "d941e959",
+      "query_text": "fix(v4): merge each pair of intersection outputs once, keeping cycles and shared nodes",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "zod_02",
+      "repo_family": "zod",
+      "repo": "colinhacks/zod",
+      "split": "val",
+      "commit_sha_short": "e328b699",
+      "query_text": "fix(v4): match the runtime on rest tuples and a failing catch in z.compile",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "zod_03",
+      "repo_family": "zod",
+      "repo": "colinhacks/zod",
+      "split": "val",
+      "commit_sha_short": "4e12d593",
+      "query_text": "fix(v4): apply a compiled default when a check rewrites the value to undefined",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "zod_04",
+      "repo_family": "zod",
+      "repo": "colinhacks/zod",
+      "split": "val",
+      "commit_sha_short": "65475541",
+      "query_text": "feat(v4): let the error formatters take a failed safeParse result",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "zod_05",
+      "repo_family": "zod",
+      "repo": "colinhacks/zod",
+      "split": "val",
+      "commit_sha_short": "55a0f6fb",
+      "query_text": "perf(v4): add a non-enumerable issues to a failed safeParse and build its error through a shared accessor",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "zod_06",
+      "repo_family": "zod",
+      "repo": "colinhacks/zod",
+      "split": "val",
+      "commit_sha_short": "81e63145",
+      "query_text": "fix(v4): reject prototype keys in z.hash and restore the built hostname check",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "zod_07",
+      "repo_family": "zod",
+      "repo": "colinhacks/zod",
+      "split": "val",
+      "commit_sha_short": "a17d6403",
+      "query_text": "fix(v4): remove the 100-issue cap on replayed issues",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "pino_00",
+      "repo_family": "pino",
+      "repo": "pinojs/pino",
+      "split": "val",
+      "commit_sha_short": "8faeddc5",
+      "query_text": "fix(child): give a child redactor the safe stringifier",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "pino_01",
+      "repo_family": "pino",
+      "repo": "pinojs/pino",
+      "split": "val",
+      "commit_sha_short": "e63c31af",
+      "query_text": "fix: avoid source-map parsing in caller() and skip when no transport is configured",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "pino_02",
+      "repo_family": "pino",
+      "repo": "pinojs/pino",
+      "split": "val",
+      "commit_sha_short": "3fc33816",
+      "query_text": "fix(child): support numeric level 0 and null-prototype options",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "pino_03",
+      "repo_family": "pino",
+      "repo": "pinojs/pino",
+      "split": "val",
+      "commit_sha_short": "a9393934",
+      "query_text": "fix(browser): support custom levels with numeric value 0 in setLevel and isLevelEnabled",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "pino_04",
+      "repo_family": "pino",
+      "repo": "pinojs/pino",
+      "split": "val",
+      "commit_sha_short": "ad9e3f85",
+      "query_text": "fix(multistream): guard stream.end() and support dedupe at level 0",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "pino_05",
+      "repo_family": "pino",
+      "repo": "pinojs/pino",
+      "split": "val",
+      "commit_sha_short": "8d6927c2",
+      "query_text": "fix: omit msg when it serializes to undefined",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "pino_06",
+      "repo_family": "pino",
+      "repo": "pinojs/pino",
+      "split": "val",
+      "commit_sha_short": "ba0849c7",
+      "query_text": "fix(types): export namespace types hidden by named default export",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "pino_07",
+      "repo_family": "pino",
+      "repo": "pinojs/pino",
+      "split": "val",
+      "commit_sha_short": "874dd08c",
+      "query_text": "fix: do not crash on process.exit when destination stream is unready",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "hono_00",
+      "repo_family": "hono",
+      "repo": "honojs/hono",
+      "split": "test",
+      "commit_sha_short": "e85c476c",
+      "query_text": "fix(pattern-router): keep an empty segment of a route",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "hono_01",
+      "repo_family": "hono",
+      "repo": "honojs/hono",
+      "split": "test",
+      "commit_sha_short": "ba95de97",
+      "query_text": "fix(proxy): drop Expect and Connection from the final request headers",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "hono_02",
+      "repo_family": "hono",
+      "repo": "honojs/hono",
+      "split": "test",
+      "commit_sha_short": "c52252a2",
+      "query_text": "fix(middleware): type middleware variables with hono/tiny and hono/quick",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "hono_03",
+      "repo_family": "hono",
+      "repo": "honojs/hono",
+      "split": "test",
+      "commit_sha_short": "2b07503c",
+      "query_text": "fix(jsx/dom): keep the focus when a list followed by a sibling is updated",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "hono_04",
+      "repo_family": "hono",
+      "repo": "honojs/hono",
+      "split": "test",
+      "commit_sha_short": "1ed37d25",
+      "query_text": "fix(deno): type-check realpath in denoFileSystemModule with hono 4.13",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "hono_05",
+      "repo_family": "hono",
+      "repo": "honojs/hono",
+      "split": "test",
+      "commit_sha_short": "958f00c0",
+      "query_text": "fix(ssg): do not write through a symlink that points outside the output directory",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "hono_06",
+      "repo_family": "hono",
+      "repo": "honojs/hono",
+      "split": "test",
+      "commit_sha_short": "e15d4f63",
+      "query_text": "fix(serve-static): check the path returned by rewriteRequestPath",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "hono_07",
+      "repo_family": "hono",
+      "repo": "honojs/hono",
+      "split": "test",
+      "commit_sha_short": "60b63c79",
+      "query_text": "fix(aws-lambda): cancel the response body when the destination fails",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "starlette_00",
+      "repo_family": "starlette",
+      "repo": "encode/starlette",
+      "split": "test",
+      "commit_sha_short": "271c277d",
+      "query_text": "Support casts without `__name__` in `Config` error message",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "starlette_01",
+      "repo_family": "starlette",
+      "repo": "encode/starlette",
+      "split": "test",
+      "commit_sha_short": "1a01a023",
+      "query_text": "Clear exc.__traceback__ after handled exceptions to prevent memory leak",
+      "cohort": "real_expanded"
+    },
+    {
+      "issue_id": "starlette_02",
+      "repo_family": "starlette",
+      "repo": "encode/starlette",
+      "split": "test",
+      "commit_sha_short": "48e657ab",
+      "query_text": "Resolve multipart charset before parsing fields",
+      "cohort": "real_expanded"
+    }
+  ]
+}

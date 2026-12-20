@@ -1,0 +1,98 @@
+{
+  "disk_free_start_gb": 5.17,
+  "scales": {
+    "100": {
+      "indexed_files": 99,
+      "cold_index_ms": 117.63,
+      "cache_bytes": 697774,
+      "peak_rss_mb": 481.92,
+      "warm_queries": 100,
+      "p50_ms": 8.898,
+      "p95_ms": 12.435,
+      "p99_ms": 14.15,
+      "max_ms": 25.131,
+      "mean_bytes": 1674.7,
+      "max_bytes": 2152,
+      "under_4kb_pct": 100.0,
+      "cli_cold_start_ms": null
+    },
+    "500": {
+      "indexed_files": 499,
+      "cold_index_ms": 436.16,
+      "cache_bytes": 2641710,
+      "peak_rss_mb": 481.92,
+      "warm_queries": 100,
+      "p50_ms": 17.802,
+      "p95_ms": 33.539,
+      "p99_ms": 38.626,
+      "max_ms": 40.056,
+      "mean_bytes": 1678.3,
+      "max_bytes": 2166,
+      "under_4kb_pct": 100.0,
+      "cli_cold_start_ms": null
+    },
+    "1000": {
+      "indexed_files": 999,
+      "cold_index_ms": 766.54,
+      "cache_bytes": 5004366,
+      "peak_rss_mb": 481.92,
+      "warm_queries": 100,
+      "p50_ms": 25.135,
+      "p95_ms": 41.118,
+      "p99_ms": 44.039,
+      "max_ms": 50.729,
+      "mean_bytes": 1678.4,
+      "max_bytes": 2167,
+      "under_4kb_pct": 100.0,
+      "cli_cold_start_ms": [
+        394.9,
+        335.7,
+        370.4,
+        419.2,
+        403.9
+      ],
+      "noop_sync_ms": 39.73,
+      "noop_flag": true,
+      "one_file_edit_sync_ms": 210.79,
+      "corrupt_csr_fallback_ms": 25.15,
+      "corrupt_csr_status": "PARTIAL"
+    },
+    "5000": {
+      "indexed_files": 4999,
+      "cold_index_ms": 3995.12,
+      "cache_bytes": 25460872,
+      "peak_rss_mb": 481.92,
+      "warm_queries": 100,
+      "p50_ms": 122.82,
+      "p95_ms": 168.88,
+      "p99_ms": 172.525,
+      "max_ms": 177.073,
+      "mean_bytes": 1680.1,
+      "max_bytes": 2172,
+      "under_4kb_pct": 100.0,
+      "cli_cold_start_ms": [
+        455.5,
+        467.6,
+        458.1,
+        380.0,
+        401.7
+      ]
+    },
+    "10000": {
+      "indexed_files": 9999,
+      "cold_index_ms": 8062.5,
+      "cache_bytes": 50703086,
+      "peak_rss_mb": 481.92,
+      "warm_queries": 100,
+      "p50_ms": 237.69,
+      "p95_ms": 315.823,
+      "p99_ms": 343.893,
+      "max_ms": 369.256,
+      "mean_bytes": 1680.2,
+      "max_bytes": 2172,
+      "under_4kb_pct": 100.0,
+      "cli_cold_start_ms": null
+    }
+  },
+  "disk_free_end_gb": 5.2
+}

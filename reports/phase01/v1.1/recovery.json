@@ -1,0 +1,24 @@
+{
+  "platform_coverage": {
+    "os": "Linux-6.8.0-136-generic-x86_64",
+    "filesystem": "ext4 (tmpfs/local SSD)",
+    "verified_guarantees": "Process crash/SIGKILL recovery, POSIX flock single-writer/reader-lease isolation, simulated disk-full, permission error, corrupt OGCSR/CAS isolation",
+    "not_verified": "Power-loss storage barrier durability, network filesystems (NFS/SMB), Windows/macOS locking semantics"
+  },
+  "test_suite": "tests/integration/test_m17_quotas_and_recovery.py",
+  "matrix_rows": [
+    {"id": "1", "event": "CAS staging interrupted", "method": "fault_hook RuntimeError before_source_blobs", "invariant": "gen 1 preserved, uncommitted blob unreferenced", "status": "PASS"},
+    {"id": "2", "event": "Failure between SQL updates and FTS/graph compile", "method": "fault_hook RuntimeError before_graph_compile", "invariant": "full SQLite rollback, FTS matches gen 1", "status": "PASS"},
+    {"id": "3", "event": "Graph payload partially written", "method": "test_historical_and_crash.py + orphan cleanup", "invariant": "temp dirs invisible to readers and pruned on reopen", "status": "PASS"},
+    {"id": "4", "event": "Writer SIGKILL after graph publish before SQL commit", "method": "real subprocess os.kill(SIGKILL)", "invariant": "parent gen 1 stays current; staged graph_gen_2 reclaimed on reopen", "status": "PASS"},
+    {"id": "5", "event": "Writer SIGKILL immediately after SQL commit", "method": "real subprocess os.kill(SIGKILL)", "invariant": "restart opens fully valid child gen 2", "status": "PASS"},
+    {"id": "6", "event": "Full disk safeguard", "method": "injected _disk_free_fn returning 1024 B", "invariant": "raises StorageSpaceError, preserves gen 1, logs insufficient_disk_space", "status": "PASS"},
+    {"id": "7", "event": "Permission failure during CAS write", "method": "injected EACCES PermissionError in SourceStore.put_bytes", "invariant": "preserves gen 1 intact", "status": "PASS"},
+    {"id": "8", "event": "Reader stalls during quota/GC cleanup", "method": "active lease held while updating & purging", "invariant": "gen 1 graph & purge protected; cache_over_quota_active_data_protected logged", "status": "PASS"},
+    {"id": "9", "event": "Reader SIGKILL while holding lease", "method": "real subprocess os.kill(SIGKILL)", "invariant": "kernel flock released immediately; no PID-reuse trap; has_active_leases -> False", "status": "PASS"},
+    {"id": "10", "event": "Corrupt OGCSR payload", "method": "truncate active indptr.u64 to 4 bytes", "invariant": "pin_snapshot refuses corrupt graph; readonly SQLite FTS remains independently verifiable", "status": "PASS"},
+    {"id": "11", "event": "Missing SQLite index.db with orphan binary graph", "method": "directory with graph_gen_2 only", "invariant": "raises SnapshotNotFoundError; never fabricates rollback from graph alone", "status": "PASS"},
+    {"id": "12", "event": "Two racing writers & cross-workspace isolation", "method": "WriterLock + blocking_lock=False; open repo A cache with repo B", "invariant": "raises StorageLockError / SnapshotNotFoundError; workspace_not_registered", "status": "PASS"}
+  ],
+  "packed_cas_corruption_containment": "PASS (corrupted byte in f1.py entry raises SnapshotCorruptError; f0.py and f2.py recover byte-exact)"
+}

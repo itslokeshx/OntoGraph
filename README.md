@@ -13,6 +13,40 @@ OntoGraph indexes a repository once, distills bug reports or large local logs, r
 
 ---
 
+## Set up OntoGraph from a fresh clone
+
+Install Git and `uv`. This setup was verified on Linux with Python 3.12. On Windows, run the commands inside WSL because OntoGraph uses the Unix-only `fcntl` module.
+
+GitHub opens `main` by default. Clone the Phase 2 branch to use the diagnostic retrieval implementation.
+
+```bash
+git clone --branch phase02/diagnostic-retrieval-v1 \
+  https://github.com/itslokeshx/OntoGraph.git OntoGraph
+cd OntoGraph
+uv sync --locked --python 3.12 --extra dev
+uv run --locked --extra dev ontograph doctor --json
+uv run --locked --extra dev pytest -q
+```
+
+`uv sync` creates a new `.venv` from the committed `uv.lock`. The doctor command checks SQLite FTS5 and parser availability. This setup requires no `.env` file or API key.
+
+### Back up local branches and tags before reinstalling
+
+From the existing repository, create and verify a Git bundle to preserve any local branches or tags, such as `v0.1.0-indexer`.
+
+```bash
+git bundle create ../OntoGraph.bundle --all
+git bundle verify ../OntoGraph.bundle
+```
+
+Copy the bundle to a USB drive or private cloud storage before wiping the disk. Commit any local changes you want the bundle to preserve. For an offline copy of the code, clone directly from the saved bundle and then follow the setup commands above starting with `cd OntoGraph`.
+
+```bash
+git clone --branch phase02/diagnostic-retrieval-v1 /path/to/OntoGraph.bundle OntoGraph
+```
+
+---
+
 ## Executive Decisions
 
 Three operating modes share **one corpus, one protected candidate union, one 40-feature extractor, and one MCP response schema** — switching modes never requires rebuilding unrelated indexes.

@@ -1,0 +1,128 @@
+{
+  "fixture": "full_stack_web + sql_orders + 105 distractors",
+  "total_indexed_files": 118,
+  "generation": 1,
+  "snapshot_id": "gen:1:58e3d76f96d2",
+  "continuous_path_verified": true,
+  "hops": [
+    {
+      "hop": 1,
+      "relation": "UI_LINK",
+      "src": "sym:web/src/app.tsx:App:component",
+      "dst": "sym:web/src/features/orders/orders-panel.tsx:OrdersPanel:component",
+      "source_file": "web/src/app.tsx",
+      "byte_span": [
+        97,
+        112
+      ],
+      "line_span": [
+        4,
+        4
+      ],
+      "provenance": "jsx_component_render",
+      "source_sha256": "3a612d493243cc95f912d9171a67c4f88615e6a073791cfcb611cbf36eaef817"
+    },
+    {
+      "hop": 2,
+      "relation": "UI_LINK",
+      "src": "sym:web/src/features/orders/orders-panel.tsx:OrdersPanel:component",
+      "dst": "sym:web/src/features/orders/orders-panel.tsx:OrdersPanel.sendOrder:function",
+      "source_file": "web/src/features/orders/orders-panel.tsx",
+      "byte_span": [
+        163,
+        182
+      ],
+      "line_span": [
+        7,
+        7
+      ],
+      "provenance": "jsx_event_binding",
+      "source_sha256": "a573241edf7e889ecf55643aaf21a1d1fc9cf7a197f470f8138738642d238b5d"
+    },
+    {
+      "hop": 3,
+      "relation": "CALLS",
+      "src": "sym:web/src/features/orders/orders-panel.tsx:OrdersPanel.sendOrder:function",
+      "dst": "sym:web/src/features/orders/submit.ts:submitOrder:function",
+      "source_file": "web/src/features/orders/orders-panel.tsx",
+      "byte_span": [
+        117,
+        140
+      ],
+      "line_span": [
+        5,
+        5
+      ],
+      "provenance": "import_binding",
+      "source_sha256": "a573241edf7e889ecf55643aaf21a1d1fc9cf7a197f470f8138738642d238b5d"
+    },
+    {
+      "hop": 4,
+      "relation": "HTTP_LINK",
+      "src": "sym:web/src/features/orders/submit.ts:submitOrder:function",
+      "dst": "route:root:POST:/api/orders/:param",
+      "source_file": "web/src/features/orders/submit.ts",
+      "byte_span": [
+        71,
+        122
+      ],
+      "line_span": [
+        3,
+        3
+      ],
+      "provenance": "axios_route_match",
+      "source_sha256": "4f77316680ede9ba7120edc03281c32ad05d0dda2d71f350b5b1e778f3ad5895"
+    },
+    {
+      "hop": 5,
+      "relation": "HTTP_LINK",
+      "src": "route:root:POST:/api/orders/:param",
+      "dst": "sym:server/controllers/orders.js:save:function",
+      "source_file": "server/orders/index.js",
+      "byte_span": [
+        116,
+        148
+      ],
+      "line_span": [
+        5,
+        5
+      ],
+      "provenance": "express_route",
+      "source_sha256": "42ecd9e2e848b8451650ac16942ddbfcaa830b8b79e2caebeea0e06e17748122"
+    },
+    {
+      "hop": 6,
+      "relation": "CALLS",
+      "src": "sym:server/controllers/orders.js:save:function",
+      "dst": "sym:server/services/orders.js:persist:function",
+      "source_file": "server/controllers/orders.js",
+      "byte_span": [
+        88,
+        123
+      ],
+      "line_span": [
+        4,
+        4
+      ],
+      "provenance": "namespace_member:orderService",
+      "source_sha256": "c533de8a81dd9b3b857768f37b5c3d9a04e8a4fb39a335f9db5c3d20c3b555fa"
+    },
+    {
+      "hop": 7,
+      "relation": "ACCESSES_DATA",
+      "src": "sym:server/services/orders.js:persist:function",
+      "dst": "data:sql:table:orders",
+      "source_file": "server/services/orders.js",
+      "byte_span": [
+        25,
+        77
+      ],
+      "line_span": [
+        2,
+        2
+      ],
+      "provenance": "static_sql",
+      "source_sha256": "ae00e4c0c11e6c8c8078a022444ae364954aad55e24d6e96042eceb7f8bc5983"
+    }
+  ]
+}

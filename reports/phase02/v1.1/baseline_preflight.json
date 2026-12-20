@@ -1,0 +1,55 @@
+{
+  "branch": "phase02/diagnostic-retrieval-v1",
+  "head_sha": "af2b1e0946fa03e5fbcb3112bf2b585e1b4fc359",
+  "ancestors": {
+    "2f0c71f": true,
+    "af2b1e0": true
+  },
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+    "sqlite_version": "3.45.1",
+    "fts5": true,
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "schema_version": 2,
+    "policy_version": "1.1.1",
+    "ontology_hash": "9e4fbd6ff8a04394a55fc75d82e427ba8aed631e9998970db72043affbed1ebc",
+    "cpu_count": 8,
+    "ram_total": "15Gi",
+    "ram_available": "10Gi",
+    "disk_free": "5.3G",
+    "uv_lock_sha256": "506669951407816b44780888dc33ec258890f3c4083ef0f267cd0b50f346d301"
+  },
+  "baseline_checks": {
+    "doctor": { "exit_code": 0, "ok": true },
+    "ruff": { "exit_code": 0, "output": "All checks passed!" },
+    "mypy": { "exit_code": 0, "output": "Success: no issues found in 46 source files" },
+    "pytest": { "exit_code": 0, "passed": 87, "failed": 0, "skipped": 0, "duration_s": 18.14 },
+    "phase01_validator": {
+      "exit_code": 0,
+      "valid": true,
+      "note": "JSON well-formedness only; does not certify unreviewed G1-G edges."
+    }
+  },
+  "phase1_exceptions_carried_forward": {
+    "g1g_status": "PENDING_INDEPENDENT_REVIEW",
+    "development_exception": "Owner authorized continuing Phase 2 engineering without closing manual G1-G adjudication. This is NOT a passed precision gate.",
+    "known_resolver_caveats": [
+      "Python class methods matching an imported/outer function name can emit false self_recursion (excluded from Phase 2 graph discovery).",
+      "Wrapped/generated HTTP clients and Express class-instance controllers may lack HTTP_LINK bridges (global lexical alternatives remain active).",
+      "Held-out Phase 1 audit covered only 3 positive HTTP_LINK edges."
+    ]
+  },
+  "phase2_forbidden_scope": [
+    "No LightGBM fitting",
+    "No GNN training",
+    "No learned fusion",
+    "No paid LLM calls",
+    "No mandatory GPU",
+    "No MCP server",
+    "No autonomous editing",
+    "No Phase 1 resolver edits",
+    "No ontology redesign"
+  ]
+}

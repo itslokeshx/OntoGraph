@@ -1,0 +1,17 @@
+{
+  "provider": "scip-json-local-adapter",
+  "mode": "fixture_only_integration",
+  "real_compiler_scip_artifacts_available": false,
+  "verified_in": "tests/integration/test_m18_scip_and_fullstack.py::test_m18_scip_unicode_crlf_conversion_and_admission",
+  "checks": [
+    "disabled_zero_overhead",
+    "missing_artifact_unavailable",
+    "path_traversal_rejected",
+    "utf16_utf8_crlf_non_bmp_combining_mark_exact_bytes",
+    "surrogate_interior_and_inverted_range_rejected",
+    "external_symbol_collision_quarantined",
+    "static_vs_provider_conflict_preserved_both_abstained",
+    "scip_only_change_zero_source_reparses_and_idempotent",
+    "stale_companion_manifest_hash_rejected"
+  ]
+}

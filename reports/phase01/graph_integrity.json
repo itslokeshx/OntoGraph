@@ -1,0 +1,11 @@
+{
+  "git_sha": "875cea3d38ff73ee46e049e738b599fd27895bcd",
+  "timestamp": "2026-12-19T11:31:53.221335+00:00",
+  "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+  "os": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+  "command": ".venv/bin/pytest tests/unit/test_ogcsr_and_traversal.py -q",
+  "real_repos_audit_valid": true,
+  "synthetic_workloads_audit_valid": true,
+  "max_tested_graph_nodes": 177483,
+  "max_tested_directional_edges": 652266
+}

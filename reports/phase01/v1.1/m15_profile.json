@@ -1,0 +1,509 @@
+{
+  "head": "ecae7e38e36382cd120c783c63e001a60bdcf271",
+  "runs": [
+    {
+      "scale": 500,
+      "generator": {
+        "seed": 2026,
+        "target_files": 500,
+        "actual_files": 500,
+        "total_bytes": 125215,
+        "language_mix": {
+          "typescript": 123,
+          "tsx": 123,
+          "javascript": 123,
+          "python": 125,
+          "json": 6
+        },
+        "generation_time_s": 0.039
+      },
+      "eq_fresh_ok": true,
+      "cold": {
+        "wall_ms": 755.77,
+        "timings_ms": {
+          "discovery_and_hash": 59.7,
+          "source_cas": 76.73,
+          "parse_and_extract": 252.06,
+          "resolve": 65.57,
+          "cochange": 0.0,
+          "sqlite_stage": 139.24,
+          "graph_compile": 48.39,
+          "total": 741.97
+        },
+        "reader": {
+          "pin_ms": 3.732,
+          "q_ms": 0.473,
+          "hits": 10,
+          "reader_rss_bytes": 61292544
+        },
+        "max_node_id": 2631
+      },
+      "noop": {
+        "wall_ms": 40.83,
+        "noop": true,
+        "work_counts": {
+          "files_scanned": 15,
+          "files_opened": 0,
+          "bytes_read": 0,
+          "bytes_hashed": 0,
+          "sources_parsed": 0,
+          "fts_docs_changed": 0,
+          "sql_nodes_touched": 0,
+          "sql_refs_touched": 0,
+          "sql_edges_touched": 0,
+          "graph_bytes_written": 0
+        }
+      },
+      "literal_body_edit": {
+        "wall_ms": 83.45,
+        "timings_ms": {
+          "discovery_and_hash": 9.77,
+          "source_cas": 8.63,
+          "parse_and_extract": 2.75,
+          "resolve": 0.64,
+          "cochange": 0.0,
+          "sqlite_stage": 5.22,
+          "graph_compile": 19.02,
+          "total": 74.75
+        },
+        "work_counts": {
+          "files_scanned": 15,
+          "files_opened": 1,
+          "bytes_read": 58,
+          "bytes_hashed": 58,
+          "sources_parsed": 1,
+          "refs_revisited": 0,
+          "sql_inventory_touched": 1,
+          "sql_files_touched": 1,
+          "sql_fts_touched": 1,
+          "sql_nodes_inserted": 0,
+          "sql_nodes_updated": 2,
+          "sql_nodes_deleted": 0,
+          "sql_refs_inserted": 0,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 0,
+          "sql_edges_updated": 2,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 0,
+          "payload_reused": 1,
+          "sql_nodes_touched": 2,
+          "sql_refs_touched": 0,
+          "sql_edges_touched": 2
+        },
+        "max_node_id_before": 2631,
+        "max_node_id_after": 2631,
+        "reader": {
+          "pin_ms": 6.812,
+          "q_ms": 0.592,
+          "hits": 10,
+          "reader_rss_bytes": 61423616
+        }
+      },
+      "symbol_rename": {
+        "wall_ms": 94.4,
+        "timings_ms": {
+          "discovery_and_hash": 10.04,
+          "source_cas": 10.6,
+          "parse_and_extract": 2.02,
+          "resolve": 1.12,
+          "cochange": 0.0,
+          "sqlite_stage": 9.38,
+          "graph_compile": 26.94,
+          "total": 85.87
+        },
+        "work_counts": {
+          "files_scanned": 15,
+          "files_opened": 1,
+          "bytes_read": 313,
+          "bytes_hashed": 313,
+          "sources_parsed": 1,
+          "refs_revisited": 7,
+          "sql_inventory_touched": 1,
+          "sql_files_touched": 1,
+          "sql_fts_touched": 1,
+          "sql_nodes_inserted": 1,
+          "sql_nodes_updated": 2,
+          "sql_nodes_deleted": 1,
+          "sql_refs_inserted": 0,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 1,
+          "sql_edges_updated": 7,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 112480,
+          "payload_reused": 0,
+          "sql_nodes_touched": 4,
+          "sql_refs_touched": 0,
+          "sql_edges_touched": 8
+        }
+      },
+      "alias_change": {
+        "wall_ms": 237.57,
+        "timings_ms": {
+          "discovery_and_hash": 11.42,
+          "source_cas": 9.82,
+          "parse_and_extract": 29.99,
+          "resolve": 29.51,
+          "cochange": 0.0,
+          "sqlite_stage": 57.76,
+          "graph_compile": 28.93,
+          "total": 206.41
+        },
+        "work_counts": {
+          "files_scanned": 15,
+          "files_opened": 1,
+          "bytes_read": 96,
+          "bytes_hashed": 96,
+          "sources_parsed": 1,
+          "refs_revisited": 633,
+          "sql_inventory_touched": 1,
+          "sql_files_touched": 1,
+          "sql_fts_touched": 1,
+          "sql_nodes_inserted": 0,
+          "sql_nodes_updated": 2,
+          "sql_nodes_deleted": 0,
+          "sql_refs_inserted": 0,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 0,
+          "sql_edges_updated": 2,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 0,
+          "payload_reused": 1,
+          "sql_nodes_touched": 2,
+          "sql_refs_touched": 0,
+          "sql_edges_touched": 2
+        }
+      },
+      "add_file": {
+        "wall_ms": 102.21,
+        "timings_ms": {
+          "discovery_and_hash": 15.36,
+          "source_cas": 11.32,
+          "parse_and_extract": 1.86,
+          "resolve": 0.45,
+          "cochange": 0.0,
+          "sqlite_stage": 6.3,
+          "graph_compile": 28.66,
+          "total": 94.77
+        },
+        "work_counts": {
+          "files_scanned": 15,
+          "files_opened": 1,
+          "bytes_read": 46,
+          "bytes_hashed": 46,
+          "sources_parsed": 1,
+          "refs_revisited": 0,
+          "sql_inventory_touched": 1,
+          "sql_files_touched": 1,
+          "sql_fts_touched": 1,
+          "sql_nodes_inserted": 2,
+          "sql_nodes_updated": 0,
+          "sql_nodes_deleted": 0,
+          "sql_refs_inserted": 0,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 2,
+          "sql_edges_updated": 0,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 112564,
+          "payload_reused": 0,
+          "sql_nodes_touched": 2,
+          "sql_refs_touched": 0,
+          "sql_edges_touched": 2
+        }
+      },
+      "delete_file": {
+        "wall_ms": 83.18,
+        "timings_ms": {
+          "discovery_and_hash": 10.32,
+          "source_cas": 9.2,
+          "parse_and_extract": 1.23,
+          "resolve": 0.4,
+          "cochange": 0.0,
+          "sqlite_stage": 6.18,
+          "graph_compile": 24.99,
+          "total": 76.54
+        },
+        "work_counts": {
+          "files_scanned": 15,
+          "files_opened": 0,
+          "bytes_read": 0,
+          "bytes_hashed": 0,
+          "sources_parsed": 0,
+          "refs_revisited": 0,
+          "sql_inventory_touched": 1,
+          "sql_files_touched": 1,
+          "sql_fts_touched": 1,
+          "sql_nodes_inserted": 0,
+          "sql_nodes_updated": 0,
+          "sql_nodes_deleted": 0,
+          "sql_refs_inserted": 0,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 0,
+          "sql_edges_updated": 0,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 112480,
+          "payload_reused": 0,
+          "sql_nodes_touched": 0,
+          "sql_refs_touched": 0,
+          "sql_edges_touched": 0
+        }
+      }
+    },
+    {
+      "scale": 5000,
+      "generator": {
+        "seed": 2026,
+        "target_files": 5000,
+        "actual_files": 5000,
+        "total_bytes": 1294376,
+        "language_mix": {
+          "typescript": 1248,
+          "tsx": 1248,
+          "javascript": 1248,
+          "python": 1250,
+          "json": 6
+        },
+        "generation_time_s": 0.274
+      },
+      "eq_fresh_ok": true,
+      "cold": {
+        "wall_ms": 6719.96,
+        "timings_ms": {
+          "discovery_and_hash": 604.37,
+          "source_cas": 647.73,
+          "parse_and_extract": 2319.27,
+          "resolve": 612.22,
+          "cochange": 0.0,
+          "sqlite_stage": 1468.58,
+          "graph_compile": 297.79,
+          "total": 6592.51
+        },
+        "reader": {
+          "pin_ms": 15.497,
+          "q_ms": 1.905,
+          "hits": 10,
+          "reader_rss_bytes": 200179712
+        },
+        "max_node_id": 26480
+      },
+      "noop": {
+        "wall_ms": 214.15,
+        "noop": true,
+        "work_counts": {
+          "files_scanned": 39,
+          "files_opened": 0,
+          "bytes_read": 0,
+          "bytes_hashed": 0,
+          "sources_parsed": 0,
+          "fts_docs_changed": 0,
+          "sql_nodes_touched": 0,
+          "sql_refs_touched": 0,
+          "sql_edges_touched": 0,
+          "graph_bytes_written": 0
+        }
+      },
+      "literal_body_edit": {
+        "wall_ms": 638.99,
+        "timings_ms": {
+          "discovery_and_hash": 100.38,
+          "source_cas": 86.7,
+          "parse_and_extract": 12.68,
+          "resolve": 3.26,
+          "cochange": 0.0,
+          "sqlite_stage": 51.79,
+          "graph_compile": 155.45,
+          "total": 542.87
+        },
+        "work_counts": {
+          "files_scanned": 39,
+          "files_opened": 1,
+          "bytes_read": 58,
+          "bytes_hashed": 58,
+          "sources_parsed": 1,
+          "refs_revisited": 0,
+          "sql_inventory_touched": 1,
+          "sql_files_touched": 1,
+          "sql_fts_touched": 1,
+          "sql_nodes_inserted": 0,
+          "sql_nodes_updated": 2,
+          "sql_nodes_deleted": 0,
+          "sql_refs_inserted": 0,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 0,
+          "sql_edges_updated": 2,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 0,
+          "payload_reused": 1,
+          "sql_nodes_touched": 2,
+          "sql_refs_touched": 0,
+          "sql_edges_touched": 2
+        },
+        "max_node_id_before": 26480,
+        "max_node_id_after": 26480,
+        "reader": {
+          "pin_ms": 10.406,
+          "q_ms": 3.04,
+          "hits": 10,
+          "reader_rss_bytes": 200179712
+        }
+      },
+      "symbol_rename": {
+        "wall_ms": 684.37,
+        "timings_ms": {
+          "discovery_and_hash": 126.42,
+          "source_cas": 90.28,
+          "parse_and_extract": 21.19,
+          "resolve": 10.38,
+          "cochange": 0.0,
+          "sqlite_stage": 59.37,
+          "graph_compile": 185.44,
+          "total": 634.07
+        },
+        "work_counts": {
+          "files_scanned": 39,
+          "files_opened": 1,
+          "bytes_read": 313,
+          "bytes_hashed": 313,
+          "sources_parsed": 1,
+          "refs_revisited": 7,
+          "sql_inventory_touched": 1,
+          "sql_files_touched": 1,
+          "sql_fts_touched": 1,
+          "sql_nodes_inserted": 1,
+          "sql_nodes_updated": 2,
+          "sql_nodes_deleted": 1,
+          "sql_refs_inserted": 0,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 1,
+          "sql_edges_updated": 7,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 1132210,
+          "payload_reused": 0,
+          "sql_nodes_touched": 4,
+          "sql_refs_touched": 0,
+          "sql_edges_touched": 8
+        }
+      },
+      "alias_change": {
+        "wall_ms": 2065.54,
+        "timings_ms": {
+          "discovery_and_hash": 97.8,
+          "source_cas": 89.06,
+          "parse_and_extract": 313.77,
+          "resolve": 573.55,
+          "cochange": 0.0,
+          "sqlite_stage": 453.15,
+          "graph_compile": 201.49,
+          "total": 1957.17
+        },
+        "work_counts": {
+          "files_scanned": 39,
+          "files_opened": 1,
+          "bytes_read": 96,
+          "bytes_hashed": 96,
+          "sources_parsed": 1,
+          "refs_revisited": 6419,
+          "sql_inventory_touched": 1,
+          "sql_files_touched": 1,
+          "sql_fts_touched": 1,
+          "sql_nodes_inserted": 0,
+          "sql_nodes_updated": 2,
+          "sql_nodes_deleted": 0,
+          "sql_refs_inserted": 0,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 0,
+          "sql_edges_updated": 2,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 0,
+          "payload_reused": 1,
+          "sql_nodes_touched": 2,
+          "sql_refs_touched": 0,
+          "sql_edges_touched": 2
+        }
+      },
+      "add_file": {
+        "wall_ms": 673.99,
+        "timings_ms": {
+          "discovery_and_hash": 111.06,
+          "source_cas": 90.23,
+          "parse_and_extract": 13.92,
+          "resolve": 3.02,
+          "cochange": 0.0,
+          "sqlite_stage": 58.37,
+          "graph_compile": 194.64,
+          "total": 614.29
+        },
+        "work_counts": {
+          "files_scanned": 39,
+          "files_opened": 1,
+          "bytes_read": 46,
+          "bytes_hashed": 46,
+          "sources_parsed": 1,
+          "refs_revisited": 0,
+          "sql_inventory_touched": 1,
+          "sql_files_touched": 1,
+          "sql_fts_touched": 1,
+          "sql_nodes_inserted": 2,
+          "sql_nodes_updated": 0,
+          "sql_nodes_deleted": 0,
+          "sql_refs_inserted": 0,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 2,
+          "sql_edges_updated": 0,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 1132294,
+          "payload_reused": 0,
+          "sql_nodes_touched": 2,
+          "sql_refs_touched": 0,
+          "sql_edges_touched": 2
+        }
+      },
+      "delete_file": {
+        "wall_ms": 636.07,
+        "timings_ms": {
+          "discovery_and_hash": 115.74,
+          "source_cas": 82.43,
+          "parse_and_extract": 12.71,
+          "resolve": 3.78,
+          "cochange": 0.0,
+          "sqlite_stage": 71.83,
+          "graph_compile": 170.89,
+          "total": 585.98
+        },
+        "work_counts": {
+          "files_scanned": 39,
+          "files_opened": 0,
+          "bytes_read": 0,
+          "bytes_hashed": 0,
+          "sources_parsed": 0,
+          "refs_revisited": 0,
+          "sql_inventory_touched": 1,
+          "sql_files_touched": 1,
+          "sql_fts_touched": 1,
+          "sql_nodes_inserted": 0,
+          "sql_nodes_updated": 0,
+          "sql_nodes_deleted": 0,
+          "sql_refs_inserted": 0,
+          "sql_refs_updated": 0,
+          "sql_refs_deleted": 0,
+          "sql_edges_inserted": 0,
+          "sql_edges_updated": 0,
+          "sql_edges_deleted": 0,
+          "graph_bytes_written": 1132210,
+          "payload_reused": 0,
+          "sql_nodes_touched": 0,
+          "sql_refs_touched": 0,
+          "sql_edges_touched": 0
+        }
+      }
+    }
+  ]
+}

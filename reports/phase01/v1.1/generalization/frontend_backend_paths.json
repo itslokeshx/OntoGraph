@@ -1,0 +1,114 @@
+{
+  "total_bridges": 5,
+  "paths": [
+    {
+      "repository": "taxonomy",
+      "client_file": "components/billing-form.tsx",
+      "client_symbol": "BillingForm.onSubmit",
+      "client_line": 37,
+      "provenance": "fetch_route_match",
+      "route_key": "route:root:GET:/api/users/stripe",
+      "route_qualname": "GET /api/users/stripe",
+      "route_file": "app/api/users/stripe/route.ts",
+      "route_line": 12,
+      "handlers": [
+        {
+          "handler_file": "app/api/users/stripe/route.ts",
+          "handler_symbol": "GET",
+          "handler_line": 12,
+          "handler_subtype": "handle",
+          "downstream_calls": [
+            "getUserSubscriptionPlan@lib/subscription.ts:7"
+          ]
+        }
+      ]
+    },
+    {
+      "repository": "taxonomy",
+      "client_file": "components/editor.tsx",
+      "client_symbol": "Editor.onSubmit",
+      "client_line": 91,
+      "provenance": "fetch_route_match",
+      "route_key": "route:root:PATCH:/api/posts/:param",
+      "route_qualname": "PATCH /api/posts/:param",
+      "route_file": "app/api/posts/[postId]/route.ts",
+      "route_line": 44,
+      "handlers": [
+        {
+          "handler_file": "app/api/posts/[postId]/route.ts",
+          "handler_symbol": "PATCH",
+          "handler_line": 44,
+          "handler_subtype": "handle",
+          "downstream_calls": [
+            "verifyCurrentUserHasAccessToPost@app/api/posts/[postId]/route.ts:83"
+          ]
+        }
+      ]
+    },
+    {
+      "repository": "taxonomy",
+      "client_file": "components/post-create-button.tsx",
+      "client_symbol": "PostCreateButton.onClick",
+      "client_line": 24,
+      "provenance": "fetch_route_match",
+      "route_key": "route:root:POST:/api/posts",
+      "route_qualname": "POST /api/posts",
+      "route_file": "app/api/posts/route.ts",
+      "route_line": 41,
+      "handlers": [
+        {
+          "handler_file": "app/api/posts/route.ts",
+          "handler_symbol": "POST",
+          "handler_line": 41,
+          "handler_subtype": "handle",
+          "downstream_calls": [
+            "getUserSubscriptionPlan@lib/subscription.ts:7",
+            "RequiresProPlanError@lib/exceptions.ts:1"
+          ]
+        }
+      ]
+    },
+    {
+      "repository": "taxonomy",
+      "client_file": "components/post-operations.tsx",
+      "client_symbol": "deletePost",
+      "client_line": 29,
+      "provenance": "fetch_route_match",
+      "route_key": "route:root:DELETE:/api/posts/:param",
+      "route_qualname": "DELETE /api/posts/:param",
+      "route_file": "app/api/posts/[postId]/route.ts",
+      "route_line": 14,
+      "handlers": [
+        {
+          "handler_file": "app/api/posts/[postId]/route.ts",
+          "handler_symbol": "DELETE",
+          "handler_line": 14,
+          "handler_subtype": "handle",
+          "downstream_calls": [
+            "verifyCurrentUserHasAccessToPost@app/api/posts/[postId]/route.ts:83"
+          ]
+        }
+      ]
+    },
+    {
+      "repository": "taxonomy",
+      "client_file": "components/user-name-form.tsx",
+      "client_symbol": "UserNameForm.onSubmit",
+      "client_line": 49,
+      "provenance": "fetch_route_match",
+      "route_key": "route:root:PATCH:/api/users/:param",
+      "route_qualname": "PATCH /api/users/:param",
+      "route_file": "app/api/users/[userId]/route.ts",
+      "route_line": 14,
+      "handlers": [
+        {
+          "handler_file": "app/api/users/[userId]/route.ts",
+          "handler_symbol": "PATCH",
+          "handler_line": 14,
+          "handler_subtype": "handle",
+          "downstream_calls": []
+        }
+      ]
+    }
+  ]
+}

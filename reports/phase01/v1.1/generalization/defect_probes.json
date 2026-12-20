@@ -1,0 +1,652 @@
+[
+  {
+    "repository": "full-stack-fastapi-template",
+    "self_edges_count": 5,
+    "self_edges": [
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "frontend/src/client/core/params.gen.ts",
+        "line": 83,
+        "symbol": "buildKeyMap",
+        "symbol_key": "sym:frontend/src/client/core/params.gen.ts:buildKeyMap:function",
+        "provenance": "self_recursion"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "frontend/src/components/Admin/DeleteUser.tsx",
+        "line": 42,
+        "symbol": "DeleteUser.onSuccess",
+        "symbol_key": "sym:frontend/src/components/Admin/DeleteUser.tsx:DeleteUser.onSuccess:function",
+        "provenance": "nested_lexical"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "frontend/src/components/Admin/EditUser.tsx",
+        "line": 82,
+        "symbol": "EditUser.onSuccess",
+        "symbol_key": "sym:frontend/src/components/Admin/EditUser.tsx:EditUser.onSuccess:function",
+        "provenance": "nested_lexical"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "frontend/src/components/Items/DeleteItem.tsx",
+        "line": 42,
+        "symbol": "DeleteItem.onSuccess",
+        "symbol_key": "sym:frontend/src/components/Items/DeleteItem.tsx:DeleteItem.onSuccess:function",
+        "provenance": "nested_lexical"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "frontend/src/components/Items/EditItem.tsx",
+        "line": 66,
+        "symbol": "EditItem.onSuccess",
+        "symbol_key": "sym:frontend/src/components/Items/EditItem.tsx:EditItem.onSuccess:function",
+        "provenance": "nested_lexical"
+      }
+    ],
+    "suspicious_routes_count": 0,
+    "suspicious_routes": [],
+    "cross_file_handle_count": 0,
+    "cross_file_handles_sample": [],
+    "suspicious_express_handlers_count": 0,
+    "suspicious_express_handlers": [],
+    "route_namespaces_count": 1,
+    "route_namespaces_sample": [
+      "backend:"
+    ],
+    "ambiguous_http_requests_count": 0,
+    "ambiguous_http_requests": [],
+    "fe_be_bridges_count": 0,
+    "fe_be_paths": []
+  },
+  {
+    "repository": "FastAPI-boilerplate",
+    "self_edges_count": 0,
+    "self_edges": [],
+    "suspicious_routes_count": 0,
+    "suspicious_routes": [],
+    "cross_file_handle_count": 0,
+    "cross_file_handles_sample": [],
+    "suspicious_express_handlers_count": 0,
+    "suspicious_express_handlers": [],
+    "route_namespaces_count": 1,
+    "route_namespaces_sample": [
+      "backend:"
+    ],
+    "ambiguous_http_requests_count": 0,
+    "ambiguous_http_requests": [],
+    "fe_be_bridges_count": 0,
+    "fe_be_paths": []
+  },
+  {
+    "repository": "node-express-boilerplate",
+    "self_edges_count": 2,
+    "self_edges": [
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "src/models/plugins/toJSON.plugin.js",
+        "line": 14,
+        "symbol": "deleteAtPath",
+        "symbol_key": "sym:src/models/plugins/toJSON.plugin.js:deleteAtPath:function",
+        "provenance": "self_recursion"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "src/models/plugins/toJSON.plugin.js",
+        "line": 37,
+        "symbol": "toJSON.transform",
+        "symbol_key": "sym:src/models/plugins/toJSON.plugin.js:toJSON.transform:method",
+        "provenance": "nested_lexical"
+      }
+    ],
+    "suspicious_routes_count": 0,
+    "suspicious_routes": [],
+    "cross_file_handle_count": 0,
+    "cross_file_handles_sample": [],
+    "suspicious_express_handlers_count": 0,
+    "suspicious_express_handlers": [],
+    "route_namespaces_count": 1,
+    "route_namespaces_sample": [
+      "root:"
+    ],
+    "ambiguous_http_requests_count": 0,
+    "ambiguous_http_requests": [],
+    "fe_be_bridges_count": 0,
+    "fe_be_paths": []
+  },
+  {
+    "repository": "express-typescript-2024",
+    "self_edges_count": 0,
+    "self_edges": [],
+    "suspicious_routes_count": 0,
+    "suspicious_routes": [],
+    "cross_file_handle_count": 0,
+    "cross_file_handles_sample": [],
+    "suspicious_express_handlers_count": 0,
+    "suspicious_express_handlers": [],
+    "route_namespaces_count": 1,
+    "route_namespaces_sample": [
+      "root:"
+    ],
+    "ambiguous_http_requests_count": 0,
+    "ambiguous_http_requests": [],
+    "fe_be_bridges_count": 0,
+    "fe_be_paths": []
+  },
+  {
+    "repository": "taxonomy",
+    "self_edges_count": 1,
+    "self_edges": [
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "lib/toc.ts",
+        "line": 54,
+        "symbol": "getItems",
+        "symbol_key": "sym:lib/toc.ts:getItems:function",
+        "provenance": "self_recursion"
+      }
+    ],
+    "suspicious_routes_count": 0,
+    "suspicious_routes": [],
+    "cross_file_handle_count": 0,
+    "cross_file_handles_sample": [],
+    "suspicious_express_handlers_count": 0,
+    "suspicious_express_handlers": [],
+    "route_namespaces_count": 4,
+    "route_namespaces_sample": [
+      "root:DELETE",
+      "root:GET",
+      "root:PATCH",
+      "root:POST"
+    ],
+    "ambiguous_http_requests_count": 0,
+    "ambiguous_http_requests": [],
+    "fe_be_bridges_count": 5,
+    "fe_be_paths": [
+      {
+        "repository": "taxonomy",
+        "client_file": "components/billing-form.tsx",
+        "client_symbol": "BillingForm.onSubmit",
+        "client_line": 37,
+        "provenance": "fetch_route_match",
+        "route_key": "route:root:GET:/api/users/stripe",
+        "route_qualname": "GET /api/users/stripe",
+        "route_file": "app/api/users/stripe/route.ts",
+        "route_line": 12,
+        "handlers": [
+          {
+            "handler_file": "app/api/users/stripe/route.ts",
+            "handler_symbol": "GET",
+            "handler_line": 12,
+            "handler_subtype": "handle",
+            "downstream_calls": [
+              "getUserSubscriptionPlan@lib/subscription.ts:7"
+            ]
+          }
+        ]
+      },
+      {
+        "repository": "taxonomy",
+        "client_file": "components/editor.tsx",
+        "client_symbol": "Editor.onSubmit",
+        "client_line": 91,
+        "provenance": "fetch_route_match",
+        "route_key": "route:root:PATCH:/api/posts/:param",
+        "route_qualname": "PATCH /api/posts/:param",
+        "route_file": "app/api/posts/[postId]/route.ts",
+        "route_line": 44,
+        "handlers": [
+          {
+            "handler_file": "app/api/posts/[postId]/route.ts",
+            "handler_symbol": "PATCH",
+            "handler_line": 44,
+            "handler_subtype": "handle",
+            "downstream_calls": [
+              "verifyCurrentUserHasAccessToPost@app/api/posts/[postId]/route.ts:83"
+            ]
+          }
+        ]
+      },
+      {
+        "repository": "taxonomy",
+        "client_file": "components/post-create-button.tsx",
+        "client_symbol": "PostCreateButton.onClick",
+        "client_line": 24,
+        "provenance": "fetch_route_match",
+        "route_key": "route:root:POST:/api/posts",
+        "route_qualname": "POST /api/posts",
+        "route_file": "app/api/posts/route.ts",
+        "route_line": 41,
+        "handlers": [
+          {
+            "handler_file": "app/api/posts/route.ts",
+            "handler_symbol": "POST",
+            "handler_line": 41,
+            "handler_subtype": "handle",
+            "downstream_calls": [
+              "getUserSubscriptionPlan@lib/subscription.ts:7",
+              "RequiresProPlanError@lib/exceptions.ts:1"
+            ]
+          }
+        ]
+      },
+      {
+        "repository": "taxonomy",
+        "client_file": "components/post-operations.tsx",
+        "client_symbol": "deletePost",
+        "client_line": 29,
+        "provenance": "fetch_route_match",
+        "route_key": "route:root:DELETE:/api/posts/:param",
+        "route_qualname": "DELETE /api/posts/:param",
+        "route_file": "app/api/posts/[postId]/route.ts",
+        "route_line": 14,
+        "handlers": [
+          {
+            "handler_file": "app/api/posts/[postId]/route.ts",
+            "handler_symbol": "DELETE",
+            "handler_line": 14,
+            "handler_subtype": "handle",
+            "downstream_calls": [
+              "verifyCurrentUserHasAccessToPost@app/api/posts/[postId]/route.ts:83"
+            ]
+          }
+        ]
+      },
+      {
+        "repository": "taxonomy",
+        "client_file": "components/user-name-form.tsx",
+        "client_symbol": "UserNameForm.onSubmit",
+        "client_line": 49,
+        "provenance": "fetch_route_match",
+        "route_key": "route:root:PATCH:/api/users/:param",
+        "route_qualname": "PATCH /api/users/:param",
+        "route_file": "app/api/users/[userId]/route.ts",
+        "route_line": 14,
+        "handlers": [
+          {
+            "handler_file": "app/api/users/[userId]/route.ts",
+            "handler_symbol": "PATCH",
+            "handler_line": 14,
+            "handler_subtype": "handle",
+            "downstream_calls": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "repository": "umami",
+    "self_edges_count": 9,
+    "self_edges": [
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "packages/api-client/src/http.ts",
+        "line": 41,
+        "symbol": "appendQuery",
+        "symbol_key": "sym:packages/api-client/src/http.ts:appendQuery:function",
+        "provenance": "self_recursion"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "scripts/check-missing-messages.js",
+        "line": 27,
+        "symbol": "flatten",
+        "symbol_key": "sym:scripts/check-missing-messages.js:flatten:function",
+        "provenance": "self_recursion"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "src/app/api/send/request-schema.ts",
+        "line": 35,
+        "symbol": "getDataError",
+        "symbol_key": "sym:src/app/api/send/request-schema.ts:getDataError:function",
+        "provenance": "self_recursion"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "src/components/hooks/useLocale.ts",
+        "line": 20,
+        "symbol": "withFallback",
+        "symbol_key": "sym:src/components/hooks/useLocale.ts:withFallback:function",
+        "provenance": "self_recursion"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "src/components/hooks/usePagedQuery.ts",
+        "line": 24,
+        "symbol": "usePagedQuery.queryFn",
+        "symbol_key": "sym:src/components/hooks/usePagedQuery.ts:usePagedQuery.queryFn:function",
+        "provenance": "nested_lexical"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "src/lib/prisma.ts",
+        "line": 851,
+        "symbol": "getSearchParameters.parseFilter",
+        "symbol_key": "sym:src/lib/prisma.ts:getSearchParameters.parseFilter:function",
+        "provenance": "nested_lexical"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "src/openapi/field-descriptions.ts",
+        "line": 217,
+        "symbol": "describeSchema",
+        "symbol_key": "sym:src/openapi/field-descriptions.ts:describeSchema:function",
+        "provenance": "self_recursion"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "src/openapi/source-analysis.ts",
+        "line": 133,
+        "symbol": "typeToSchema",
+        "symbol_key": "sym:src/openapi/source-analysis.ts:typeToSchema:function",
+        "provenance": "self_recursion"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "src/openapi/source-analysis.ts",
+        "line": 739,
+        "symbol": "inferExpression",
+        "symbol_key": "sym:src/openapi/source-analysis.ts:inferExpression:function",
+        "provenance": "self_recursion"
+      }
+    ],
+    "suspicious_routes_count": 0,
+    "suspicious_routes": [],
+    "cross_file_handle_count": 0,
+    "cross_file_handles_sample": [],
+    "suspicious_express_handlers_count": 0,
+    "suspicious_express_handlers": [],
+    "route_namespaces_count": 5,
+    "route_namespaces_sample": [
+      "root:DELETE",
+      "root:GET",
+      "root:OPTIONS",
+      "root:PATCH",
+      "root:POST"
+    ],
+    "ambiguous_http_requests_count": 0,
+    "ambiguous_http_requests": [],
+    "fe_be_bridges_count": 0,
+    "fe_be_paths": []
+  },
+  {
+    "repository": "bulletproof-react",
+    "self_edges_count": 3,
+    "self_edges": [
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "apps/nextjs-app/src/lib/auth.tsx",
+        "line": 39,
+        "symbol": "useLogin.onSuccess",
+        "symbol_key": "sym:apps/nextjs-app/src/lib/auth.tsx:useLogin.onSuccess:function",
+        "provenance": "nested_lexical"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "apps/nextjs-app/src/lib/auth.tsx",
+        "line": 50,
+        "symbol": "useRegister.onSuccess",
+        "symbol_key": "sym:apps/nextjs-app/src/lib/auth.tsx:useRegister.onSuccess:function",
+        "provenance": "nested_lexical"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "apps/nextjs-app/src/lib/auth.tsx",
+        "line": 61,
+        "symbol": "useLogout.onSuccess",
+        "symbol_key": "sym:apps/nextjs-app/src/lib/auth.tsx:useLogout.onSuccess:function",
+        "provenance": "nested_lexical"
+      }
+    ],
+    "suspicious_routes_count": 0,
+    "suspicious_routes": [],
+    "cross_file_handle_count": 0,
+    "cross_file_handles_sample": [],
+    "suspicious_express_handlers_count": 0,
+    "suspicious_express_handlers": [],
+    "route_namespaces_count": 0,
+    "route_namespaces_sample": [],
+    "ambiguous_http_requests_count": 0,
+    "ambiguous_http_requests": [],
+    "fe_be_bridges_count": 0,
+    "fe_be_paths": []
+  },
+  {
+    "repository": "radix-primitives",
+    "self_edges_count": 7,
+    "self_edges": [
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "packages/core/utils/bench/aria-hidden.page.ts",
+        "line": 39,
+        "symbol": "buildTree",
+        "symbol_key": "sym:packages/core/utils/bench/aria-hidden.page.ts:buildTree:function",
+        "provenance": "self_recursion"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "packages/core/utils/src/aria-hidden.test.tsx",
+        "line": 2156,
+        "symbol": "getNearestAttribute",
+        "symbol_key": "sym:packages/core/utils/src/aria-hidden.test.tsx:getNearestAttribute:test",
+        "provenance": "self_recursion"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "packages/core/utils/src/aria-hidden.ts",
+        "line": 235,
+        "symbol": "getContainingShadowRoot",
+        "symbol_key": "sym:packages/core/utils/src/aria-hidden.ts:getContainingShadowRoot:function",
+        "provenance": "self_recursion"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "packages/core/utils/src/aria-hidden.ts",
+        "line": 647,
+        "symbol": "applyAttributeToOthers.deep",
+        "symbol_key": "sym:packages/core/utils/src/aria-hidden.ts:applyAttributeToOthers.deep:function",
+        "provenance": "nested_lexical"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "packages/core/utils/src/dom.ts",
+        "line": 49,
+        "symbol": "getActiveElement",
+        "symbol_key": "sym:packages/core/utils/src/dom.ts:getActiveElement:function",
+        "provenance": "self_recursion"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "packages/react/collection/src/ordered-dictionary.ts",
+        "line": 136,
+        "symbol": "OrderedDict.at",
+        "symbol_key": "sym:packages/react/collection/src/ordered-dictionary.ts:OrderedDict.at:method",
+        "provenance": "self_recursion"
+      },
+      {
+        "family": "UI_LINK",
+        "subtype": "component_render",
+        "tier": "EXACT_BINDING",
+        "file": "apps/storybook/stories/dismissable-layer.stories.tsx",
+        "line": 215,
+        "symbol": "DismissableBox",
+        "symbol_key": "sym:apps/storybook/stories/dismissable-layer.stories.tsx:DismissableBox:component",
+        "provenance": "jsx_component_render"
+      }
+    ],
+    "suspicious_routes_count": 0,
+    "suspicious_routes": [],
+    "cross_file_handle_count": 0,
+    "cross_file_handles_sample": [],
+    "suspicious_express_handlers_count": 0,
+    "suspicious_express_handlers": [],
+    "route_namespaces_count": 0,
+    "route_namespaces_sample": [],
+    "ambiguous_http_requests_count": 0,
+    "ambiguous_http_requests": [],
+    "fe_be_bridges_count": 0,
+    "fe_be_paths": []
+  },
+  {
+    "repository": "httpx",
+    "self_edges_count": 1,
+    "self_edges": [
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "EXACT_BINDING",
+        "file": "httpx/_decoders.py",
+        "line": 75,
+        "symbol": "DeflateDecoder.decode",
+        "symbol_key": "sym:httpx/_decoders.py:DeflateDecoder.decode:method",
+        "provenance": "receiver_self"
+      }
+    ],
+    "suspicious_routes_count": 0,
+    "suspicious_routes": [],
+    "cross_file_handle_count": 0,
+    "cross_file_handles_sample": [],
+    "suspicious_express_handlers_count": 0,
+    "suspicious_express_handlers": [],
+    "route_namespaces_count": 0,
+    "route_namespaces_sample": [],
+    "ambiguous_http_requests_count": 0,
+    "ambiguous_http_requests": [],
+    "fe_be_bridges_count": 0,
+    "fe_be_paths": []
+  },
+  {
+    "repository": "flask",
+    "self_edges_count": 6,
+    "self_edges": [
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "LEXICAL_SCOPE",
+        "file": "src/flask/helpers.py",
+        "line": 649,
+        "symbol": "_split_blueprint_path",
+        "symbol_key": "sym:src/flask/helpers.py:_split_blueprint_path:function",
+        "provenance": "self_recursion"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "IMPORT_BINDING",
+        "file": "src/flask/json/__init__.py",
+        "line": 44,
+        "symbol": "dumps",
+        "symbol_key": "sym:src/flask/json/__init__.py:dumps:function",
+        "provenance": "namespace_member:_json"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "IMPORT_BINDING",
+        "file": "src/flask/json/__init__.py",
+        "line": 74,
+        "symbol": "dump",
+        "symbol_key": "sym:src/flask/json/__init__.py:dump:function",
+        "provenance": "namespace_member:_json"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "IMPORT_BINDING",
+        "file": "src/flask/json/__init__.py",
+        "line": 105,
+        "symbol": "loads",
+        "symbol_key": "sym:src/flask/json/__init__.py:loads:function",
+        "provenance": "namespace_member:_json"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "IMPORT_BINDING",
+        "file": "src/flask/json/__init__.py",
+        "line": 135,
+        "symbol": "load",
+        "symbol_key": "sym:src/flask/json/__init__.py:load:function",
+        "provenance": "namespace_member:_json"
+      },
+      {
+        "family": "CALLS",
+        "subtype": "call",
+        "tier": "EXACT_BINDING",
+        "file": "src/flask/json/tag.py",
+        "line": 312,
+        "symbol": "TaggedJSONSerializer._untag_scan",
+        "symbol_key": "sym:src/flask/json/tag.py:TaggedJSONSerializer._untag_scan:method",
+        "provenance": "receiver_self"
+      }
+    ],
+    "suspicious_routes_count": 0,
+    "suspicious_routes": [],
+    "cross_file_handle_count": 0,
+    "cross_file_handles_sample": [],
+    "suspicious_express_handlers_count": 0,
+    "suspicious_express_handlers": [],
+    "route_namespaces_count": 2,
+    "route_namespaces_sample": [
+      "examples/celery:",
+      "root:"
+    ],
+    "ambiguous_http_requests_count": 0,
+    "ambiguous_http_requests": [],
+    "fe_be_bridges_count": 0,
+    "fe_be_paths": []
+  }
+]

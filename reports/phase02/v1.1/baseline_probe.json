@@ -1,0 +1,57 @@
+{
+  "generation": 1,
+  "snapshot_id": "gen:1:55cad5df757e",
+  "file_row": {
+    "file_id": 1,
+    "path": "backend/server.js",
+    "sha256": "7f0a34db3be2b6f60670198ef4805f8e7b77551ed101598a9c8373577c03f402",
+    "parse_status": "PARSED"
+  },
+  "fts_hits": [
+    {
+      "path": "backend/server.js",
+      "score": -3.093543996100534,
+      "matched_fields": [
+        "identifiers",
+        "literals",
+        "body"
+      ]
+    }
+  ],
+  "symbol_node": {
+    "node_id": 5,
+    "symbol_key": "sym:backend/server.js:markPaid:function",
+    "byte_start": 59,
+    "byte_end": 123,
+    "line_start": 3,
+    "line_end": 3
+  },
+  "source_slice_text": "function markPaid(req, res) { res.json({ status: 'pending' }); }\n",
+  "source_slice_sha256": "7f0a34db3be2b6f60670198ef4805f8e7b77551ed101598a9c8373577c03f402",
+  "source_slice_bytes": [
+    0,
+    65
+  ],
+  "dense_idx": 4,
+  "reverse_http_neighbors": [
+    {
+      "dst_key": "route:root::backend/server.js#app:POST:/api/orders/pay",
+      "dir_id": 14,
+      "rel": "REV_HTTP_LINK"
+    }
+  ],
+  "forward_from_route": [
+    {
+      "dst_key": "sym:backend/server.js:markPaid:function",
+      "dir_id": 5,
+      "rel": "HTTP_LINK"
+    }
+  ],
+  "partial_inventory": {
+    "path": "broken.py",
+    "status": "PARTIAL",
+    "parse_status": "PARTIAL",
+    "reason": null
+  },
+  "partial_searchable_in_fts": true
+}

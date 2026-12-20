@@ -1,0 +1,285 @@
+{
+  "schema": "phase02-eval-manifest-v1.1",
+  "cohorts": {
+    "synthetic_families": 6,
+    "synthetic_issues": 22,
+    "real_pilot_issues": 4,
+    "real_pilot_meta": {
+      "repos": [
+        {
+          "repo": "pallets/click",
+          "license": "BSD-3-Clause",
+          "status": "OK",
+          "mined_commits": 2
+        },
+        {
+          "repo": "expressjs/express",
+          "license": "MIT",
+          "status": "OK",
+          "mined_commits": 2
+        }
+      ],
+      "label": "pilot_only_inconclusive_under_5_clusters"
+    }
+  },
+  "issues": [
+    {
+      "issue_id": "shop_js_01_chain",
+      "repo_family": "shop_js",
+      "cohort": "synthetic",
+      "query_text": "Form_shop_js succeeds but charge state stuck pending",
+      "explicit_paths": [],
+      "explicit_symbols": [],
+      "explicit_routes": []
+    },
+    {
+      "issue_id": "shop_js_02_exact",
+      "repo_family": "shop_js",
+      "cohort": "synthetic",
+      "query_text": "payment order pending failure",
+      "explicit_paths": [
+        "backend/late_refund.py"
+      ],
+      "explicit_symbols": [],
+      "explicit_routes": []
+    },
+    {
+      "issue_id": "shop_js_03_sym",
+      "repo_family": "shop_js",
+      "cohort": "synthetic",
+      "query_text": "settleOrder returns wrong pending state after POST",
+      "explicit_paths": [],
+      "explicit_symbols": [],
+      "explicit_routes": [
+        "POST /api/v1/checkout/pay"
+      ]
+    },
+    {
+      "issue_id": "pay_py_01_chain",
+      "repo_family": "pay_py",
+      "cohort": "synthetic",
+      "query_text": "Form_pay_py succeeds but charge state stuck pending",
+      "explicit_paths": [],
+      "explicit_symbols": [],
+      "explicit_routes": []
+    },
+    {
+      "issue_id": "pay_py_02_exact",
+      "repo_family": "pay_py",
+      "cohort": "synthetic",
+      "query_text": "payment order pending failure",
+      "explicit_paths": [
+        "backend/late_refund.py"
+      ],
+      "explicit_symbols": [],
+      "explicit_routes": []
+    },
+    {
+      "issue_id": "pay_py_03_sym",
+      "repo_family": "pay_py",
+      "cohort": "synthetic",
+      "query_text": "settleOrder returns wrong pending state after POST",
+      "explicit_paths": [],
+      "explicit_symbols": [],
+      "explicit_routes": [
+        "POST /api/v1/checkout/pay"
+      ]
+    },
+    {
+      "issue_id": "clinic_ts_01_chain",
+      "repo_family": "clinic_ts",
+      "cohort": "synthetic",
+      "query_text": "Form_clinic_ts succeeds but charge state stuck pending",
+      "explicit_paths": [],
+      "explicit_symbols": [],
+      "explicit_routes": []
+    },
+    {
+      "issue_id": "clinic_ts_02_exact",
+      "repo_family": "clinic_ts",
+      "cohort": "synthetic",
+      "query_text": "payment order pending failure",
+      "explicit_paths": [
+        "backend/late_refund.py"
+      ],
+      "explicit_symbols": [],
+      "explicit_routes": []
+    },
+    {
+      "issue_id": "clinic_ts_03_sym",
+      "repo_family": "clinic_ts",
+      "cohort": "synthetic",
+      "query_text": "settleOrder returns wrong pending state after POST",
+      "explicit_paths": [],
+      "explicit_symbols": [],
+      "explicit_routes": [
+        "POST /api/v1/checkout/pay"
+      ]
+    },
+    {
+      "issue_id": "ledger_mix_01_chain",
+      "repo_family": "ledger_mix",
+      "cohort": "synthetic",
+      "query_text": "Form_ledger_mix succeeds but charge state stuck pending",
+      "explicit_paths": [],
+      "explicit_symbols": [],
+      "explicit_routes": []
+    },
+    {
+      "issue_id": "ledger_mix_02_exact",
+      "repo_family": "ledger_mix",
+      "cohort": "synthetic",
+      "query_text": "payment order pending failure",
+      "explicit_paths": [
+        "backend/late_refund.py"
+      ],
+      "explicit_symbols": [],
+      "explicit_routes": []
+    },
+    {
+      "issue_id": "ledger_mix_03_sym",
+      "repo_family": "ledger_mix",
+      "cohort": "synthetic",
+      "query_text": "settleOrder returns wrong pending state after POST",
+      "explicit_paths": [],
+      "explicit_symbols": [],
+      "explicit_routes": [
+        "POST /api/v1/checkout/pay"
+      ]
+    },
+    {
+      "issue_id": "booking_fs_01_chain",
+      "repo_family": "booking_fs",
+      "cohort": "synthetic",
+      "query_text": "Form_booking_fs succeeds but charge state stuck pending",
+      "explicit_paths": [],
+      "explicit_symbols": [],
+      "explicit_routes": []
+    },
+    {
+      "issue_id": "booking_fs_02_exact",
+      "repo_family": "booking_fs",
+      "cohort": "synthetic",
+      "query_text": "payment order pending failure",
+      "explicit_paths": [
+        "backend/late_refund.py"
+      ],
+      "explicit_symbols": [],
+      "explicit_routes": []
+    },
+    {
+      "issue_id": "booking_fs_03_sym",
+      "repo_family": "booking_fs",
+      "cohort": "synthetic",
+      "query_text": "settleOrder returns wrong pending state after POST",
+      "explicit_paths": [],
+      "explicit_symbols": [],
+      "explicit_routes": [
+        "POST /api/v1/checkout/pay"
+      ]
+    },
+    {
+      "issue_id": "billing_api_01_chain",
+      "repo_family": "billing_api",
+      "cohort": "synthetic",
+      "query_text": "Form_billing_api succeeds but charge state stuck pending",
+      "explicit_paths": [],
+      "explicit_symbols": [],
+      "explicit_routes": []
+    },
+    {
+      "issue_id": "billing_api_02_exact",
+      "repo_family": "billing_api",
+      "cohort": "synthetic",
+      "query_text": "payment order pending failure",
+      "explicit_paths": [
+        "backend/late_refund.py"
+      ],
+      "explicit_symbols": [],
+      "explicit_routes": []
+    },
+    {
+      "issue_id": "billing_api_03_sym",
+      "repo_family": "billing_api",
+      "cohort": "synthetic",
+      "query_text": "settleOrder returns wrong pending state after POST",
+      "explicit_paths": [],
+      "explicit_symbols": [],
+      "explicit_routes": [
+        "POST /api/v1/checkout/pay"
+      ]
+    },
+    {
+      "issue_id": "no_ans_00",
+      "repo_family": "shop_js",
+      "cohort": "no_answer",
+      "query_text": "quantum_flux_capacitor_error_0_missing",
+      "explicit_paths": [],
+      "explicit_symbols": [],
+      "explicit_routes": []
+    },
+    {
+      "issue_id": "no_ans_01",
+      "repo_family": "pay_py",
+      "cohort": "no_answer",
+      "query_text": "quantum_flux_capacitor_error_1_missing",
+      "explicit_paths": [],
+      "explicit_symbols": [],
+      "explicit_routes": []
+    },
+    {
+      "issue_id": "no_ans_02",
+      "repo_family": "clinic_ts",
+      "cohort": "no_answer",
+      "query_text": "quantum_flux_capacitor_error_2_missing",
+      "explicit_paths": [],
+      "explicit_symbols": [],
+      "explicit_routes": []
+    },
+    {
+      "issue_id": "no_ans_03",
+      "repo_family": "ledger_mix",
+      "cohort": "no_answer",
+      "query_text": "quantum_flux_capacitor_error_3_missing",
+      "explicit_paths": [],
+      "explicit_symbols": [],
+      "explicit_routes": []
+    },
+    {
+      "issue_id": "click_pilot_00",
+      "repo_family": "click_pilot",
+      "cohort": "real_pilot",
+      "query_text": "Apply patches, add tests, fix typos to get branch to mergeable state",
+      "explicit_paths": [],
+      "explicit_symbols": [],
+      "explicit_routes": []
+    },
+    {
+      "issue_id": "click_pilot_01",
+      "repo_family": "click_pilot",
+      "cohort": "real_pilot",
+      "query_text": "Fix name clash after normalization such that name becomes unreachable",
+      "explicit_paths": [],
+      "explicit_symbols": [],
+      "explicit_routes": []
+    },
+    {
+      "issue_id": "express_pilot_00",
+      "repo_family": "express_pilot",
+      "cohort": "real_pilot",
+      "query_text": "docs: fix typos and a stale API reference in lib comments (#7512)",
+      "explicit_paths": [],
+      "explicit_symbols": [],
+      "explicit_routes": []
+    },
+    {
+      "issue_id": "express_pilot_01",
+      "repo_family": "express_pilot",
+      "cohort": "real_pilot",
+      "query_text": "docs: fix pass-through typos (#7509)",
+      "explicit_paths": [],
+      "explicit_symbols": [],
+      "explicit_routes": []
+    }
+  ]
+}

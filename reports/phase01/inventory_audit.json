@@ -1,0 +1,185 @@
+{
+  "git_sha": "875cea3d38ff73ee46e049e738b599fd27895bcd",
+  "timestamp": "2026-12-19T11:31:53.221335+00:00",
+  "python": "3.12.3 (main, Jun 19 2026, 12:46:00) [GCC 13.3.0]",
+  "os": "Linux-6.8.0-136-generic-x86_64-with-glibc2.39",
+  "command": "PYTHONPATH=src:. .venv/bin/python -m scripts.run_real_repos",
+  "real_repositories": [
+    {
+      "name": "express",
+      "commit": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
+      "tracked_files": 216,
+      "discovered_entries": 212,
+      "indexed_files": 209,
+      "partial_files": 0,
+      "failed_files": 0,
+      "excluded_entries": 3,
+      "exclusion_reasons": {
+        "git_internals": 1,
+        "hidden_dir": 1,
+        "sensitive_file": 1
+      }
+    },
+    {
+      "name": "mocha",
+      "commit": "7ba3304e7cacc9e34ee28e820fc3c9184c630d4f",
+      "tracked_files": 699,
+      "discovered_entries": 669,
+      "indexed_files": 640,
+      "partial_files": 4,
+      "failed_files": 0,
+      "excluded_entries": 25,
+      "exclusion_reasons": {
+        "binary_extension": 22,
+        "git_internals": 1,
+        "hidden_dir": 1,
+        "sensitive_file": 1
+      }
+    },
+    {
+      "name": "zod",
+      "commit": "e3309646b9165cffa3e0af305d9c01f6167bc2da",
+      "tracked_files": 748,
+      "discovered_entries": 735,
+      "indexed_files": 660,
+      "partial_files": 4,
+      "failed_files": 0,
+      "excluded_entries": 71,
+      "exclusion_reasons": {
+        "binary_content": 8,
+        "binary_extension": 48,
+        "build_dir:build": 1,
+        "git_internals": 1,
+        "hidden_dir": 9,
+        "sensitive_file": 1,
+        "symlink_not_followed": 3
+      }
+    },
+    {
+      "name": "zustand",
+      "commit": "e76346b36c1e29e4de747996748fda3b22cda6d9",
+      "tracked_files": 101,
+      "discovered_entries": 90,
+      "indexed_files": 72,
+      "partial_files": 5,
+      "failed_files": 0,
+      "excluded_entries": 13,
+      "exclusion_reasons": {
+        "binary_extension": 11,
+        "git_internals": 1,
+        "hidden_dir": 1
+      }
+    },
+    {
+      "name": "cmdk",
+      "commit": "dd2250ed608443e8f32bafc5fa2d1d07a3746aa3",
+      "tracked_files": 75,
+      "discovered_entries": 75,
+      "indexed_files": 68,
+      "partial_files": 0,
+      "failed_files": 0,
+      "excluded_entries": 7,
+      "exclusion_reasons": {
+        "binary_extension": 4,
+        "git_internals": 1,
+        "hidden_dir": 2
+      }
+    },
+    {
+      "name": "click",
+      "commit": "656c391b60c93f2cb052967f7e9c66a8d678900d",
+      "tracked_files": 179,
+      "discovered_entries": 170,
+      "indexed_files": 165,
+      "partial_files": 0,
+      "failed_files": 0,
+      "excluded_entries": 5,
+      "exclusion_reasons": {
+        "binary_extension": 2,
+        "git_internals": 1,
+        "hidden_dir": 2
+      }
+    },
+    {
+      "name": "fastapi",
+      "commit": "be154114d8e42cb8700f6da5e674581ee45acca0",
+      "tracked_files": 3305,
+      "discovered_entries": 3269,
+      "indexed_files": 3075,
+      "partial_files": 0,
+      "failed_files": 0,
+      "excluded_entries": 194,
+      "exclusion_reasons": {
+        "binary_extension": 191,
+        "git_internals": 1,
+        "hidden_dir": 2
+      }
+    },
+    {
+      "name": "cypress-realworld-app",
+      "commit": "0729f68ac220f7cda4ad09c5693dba11d7c532c6",
+      "tracked_files": 224,
+      "discovered_entries": 221,
+      "indexed_files": 210,
+      "partial_files": 0,
+      "failed_files": 0,
+      "excluded_entries": 11,
+      "exclusion_reasons": {
+        "binary_extension": 4,
+        "git_internals": 1,
+        "hidden_dir": 5,
+        "sensitive_file": 1
+      }
+    }
+  ],
+  "synthetic_workloads": [
+    {
+      "label": "synthetic_100",
+      "discovered_entries": 100,
+      "indexed_files": 100,
+      "partial_files": 0,
+      "failed_files": 0,
+      "excluded_entries": 0
+    },
+    {
+      "label": "synthetic_500",
+      "discovered_entries": 500,
+      "indexed_files": 500,
+      "partial_files": 0,
+      "failed_files": 0,
+      "excluded_entries": 0
+    },
+    {
+      "label": "synthetic_1000",
+      "discovered_entries": 1000,
+      "indexed_files": 1000,
+      "partial_files": 0,
+      "failed_files": 0,
+      "excluded_entries": 0
+    },
+    {
+      "label": "synthetic_5000",
+      "discovered_entries": 5000,
+      "indexed_files": 5000,
+      "partial_files": 0,
+      "failed_files": 0,
+      "excluded_entries": 0
+    },
+    {
+      "label": "synthetic_10000",
+      "discovered_entries": 10000,
+      "indexed_files": 10000,
+      "partial_files": 0,
+      "failed_files": 0,
+      "excluded_entries": 0
+    },
+    {
+      "label": "synthetic_50000",
+      "discovered_entries": 50000,
+      "indexed_files": 50000,
+      "partial_files": 0,
+      "failed_files": 0,
+      "excluded_entries": 0
+    }
+  ]
+}
