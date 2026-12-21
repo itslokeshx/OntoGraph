@@ -50,6 +50,7 @@ from ontograph.retrieval.features import (
     load_feature_bundle,
     save_feature_bundle,
 )
+from ontograph.retrieval.query_compaction import compact_query_text
 from ontograph.retrieval.service import RetrievalService
 from ontograph.snapshots import pin_snapshot
 from ontograph.storage.quotas import measure_cache_breakdown, read_proc_memory_bytes
@@ -150,11 +151,13 @@ def fetch_exact_commit(
     fallback_slug: str | None = None,
     timeout_s: float = 180.0,
     max_retries: int = 3,
+    reuse_repo_dir: bool = False,
 ) -> dict[str, Any]:
     """Fetch a single exact commit into `dest_dir` with bounded depth-1 Git ops and retries."""
     t_start = time.perf_counter()
+    can_reuse_git = False
     if dest_dir.exists():
-        # Reuse existing checkout only if HEAD already matches base_commit cleanly.
+        # Reuse existing checkout directly if HEAD already matches base_commit cleanly.
         chk = _run_git(["rev-parse", "HEAD"], cwd=dest_dir, timeout_s=15.0)
         if chk.returncode == 0 and chk.stdout.strip() == base_commit:
             return {
@@ -167,12 +170,16 @@ def fetch_exact_commit(
                 "checkout_verify_ms": round((time.perf_counter() - t_start) * 1000.0, 3),
                 "head_commit": chk.stdout.strip(),
             }
-        shutil.rmtree(dest_dir)
+        if reuse_repo_dir and (dest_dir / ".git").is_dir():
+            can_reuse_git = True
+        else:
+            shutil.rmtree(dest_dir)
 
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    init_p = _run_git(["init", "-q"], cwd=dest_dir, timeout_s=30.0)
-    if init_p.returncode != 0:
-        raise RuntimeError(f"git init failed: {init_p.stderr.strip()}")
+    if not can_reuse_git:
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        init_p = _run_git(["init", "-q"], cwd=dest_dir, timeout_s=30.0)
+        if init_p.returncode != 0:
+            raise RuntimeError(f"git init failed: {init_p.stderr.strip()}")
 
     candidates = [repo_slug]
     if fallback_slug and fallback_slug.lower() != repo_slug.lower():
@@ -589,7 +596,12 @@ def _compute_bm25_baseline(
         deadline_ms=deadline_ms,
     )
     t0 = time.perf_counter()
-    resp, _packed, _ = svc.retrieve(req, emit_projection=False, emit_features=False)
+    resp, _packed, _ = svc.retrieve(
+        req,
+        emit_projection=False,
+        emit_features=False,
+        deterministic_offline=True,
+    )
     dt_ms = (time.perf_counter() - t0) * 1000.0
     paths = [c.path for c in resp.full_pool]
     gold_set = set(gold_paths)
@@ -662,6 +674,9 @@ def process_single_case(
     preloaded_row: dict[str, Any] | None = None,
     preloaded_elig: dict[str, Any] | None = None,
     include_bm25_baseline: bool = True,
+    repo_dir_override: Path | None = None,
+    cache_dir_override: Path | None = None,
+    reuse_repo_dir: bool = False,
 ) -> dict[str, Any]:
     t_case_start = time.perf_counter()
     elig = preloaded_elig or _load_eligibility_entry(eligibility_dir, instance_id)
@@ -676,10 +691,12 @@ def process_single_case(
     orig_slug = str(row.get("original_repo") or "")
     base_commit = str(row["base_commit"])
     problem_statement = str(row["problem_statement"])
+    compaction = compact_query_text(problem_statement)
+    query_for_retrieval = compaction.text
     gold_paths = list(row["gt_gold_paths"])
     safe_repo_dir = repo_slug.replace("/", "__")
-    repo_dir = work_root / "repos" / f"{safe_repo_dir}@{base_commit[:12]}"
-    cache_dir = work_root / "caches" / f"{safe_repo_dir}@{base_commit[:12]}"
+    repo_dir = repo_dir_override or (work_root / "repos" / f"{safe_repo_dir}@{base_commit[:12]}")
+    cache_dir = cache_dir_override or (work_root / "caches" / f"{safe_repo_dir}@{base_commit[:12]}")
 
     if not force and (case_out / "metadata.json").is_file():
         val = validate_serialized_case(case_out)
@@ -695,7 +712,7 @@ def process_single_case(
                     svc_ro,
                     repo_dir=repo_dir,
                     cache_dir=cache_dir,
-                    problem_statement=problem_statement,
+                    problem_statement=query_for_retrieval,
                     gold_paths=gold_paths,
                     deadline_ms=deadline_ms,
                 )
@@ -711,30 +728,41 @@ def process_single_case(
                 )
             return existing_meta
 
-    # A-C: Bounded fetch + exact HEAD check.
+    # A-C: Bounded fetch + exact HEAD check (reusing git objects when reuse_repo_dir=True).
     fetch_info = fetch_exact_commit(
         repo_slug,
         base_commit,
         repo_dir,
         fallback_slug=orig_slug if row.get("repo_was_renamed") else None,
+        reuse_repo_dir=reuse_repo_dir,
     )
 
     # D: Phase 1 indexing with Git co-change explicitly disabled for v1.
+    # If reusing an incremental cache hits an unexpected error, retry once cleanly.
     t_idx = time.perf_counter()
     policy = IndexPolicy(cochange_enabled=False)
-    sync_report = sync(
-        repo_dir,
-        SyncOptions(policy=policy, base_commit=base_commit, cache_dir=cache_dir),
-    )
+    try:
+        sync_report = sync(
+            repo_dir,
+            SyncOptions(policy=policy, base_commit=base_commit, cache_dir=cache_dir),
+        )
+    except Exception:
+        if not reuse_repo_dir or not cache_dir.exists():
+            raise
+        shutil.rmtree(cache_dir, ignore_errors=True)
+        sync_report = sync(
+            repo_dir,
+            SyncOptions(policy=policy, base_commit=base_commit, cache_dir=cache_dir),
+        )
     index_ms = (time.perf_counter() - t_idx) * 1000.0
     idx_status = get_index_status(repo_dir, cache_dir=cache_dir)
 
-    # E-G: Phase 2 retrieval using ONLY original problem_statement (zero GT fields!).
+    # E-G: Phase 2 retrieval using ONLY compacted original problem_statement (zero GT fields!).
     svc = RetrievalService()
     req = RetrievalRequest(
         workspace_root=str(repo_dir),
         cache_dir=str(cache_dir),
-        query_text=problem_statement,
+        query_text=query_for_retrieval,
         profile=RetrievalProfile.DEFAULT,
         include_tests=False,
         include_docs=False,
@@ -749,6 +777,7 @@ def process_single_case(
         emit_projection=True,
         emit_features=True,
         include_reverse_edges=True,
+        deterministic_offline=True,
     )
     retrieve_ms = (time.perf_counter() - t_ret) * 1000.0
     if bundle1 is None or bundle1["projection"] is None:
@@ -777,6 +806,7 @@ def process_single_case(
         emit_projection=True,
         emit_features=True,
         include_reverse_edges=True,
+        deterministic_offline=True,
     )
     det_ms = (time.perf_counter() - t_det) * 1000.0
     assert bundle2 is not None and bundle2["projection"] is not None
@@ -860,7 +890,7 @@ def process_single_case(
             svc,
             repo_dir=repo_dir,
             cache_dir=cache_dir,
-            problem_statement=problem_statement,
+            problem_statement=query_for_retrieval,
             gold_paths=gold_paths,
             deadline_ms=deadline_ms,
         )
@@ -895,6 +925,7 @@ def process_single_case(
         "gt_is_cross_stack": bool(row.get("gt_is_cross_stack")),
         "gt_is_multi_file": bool(row.get("gt_is_multi_file")),
         "problem_statement": problem_statement,
+        "query_compaction": compaction.to_dict(),
         "request_fields_sent": ["query_text"],
         "cache_hits": {
             "repo_reused": bool(fetch_info.get("reused_existing")),
@@ -1005,6 +1036,9 @@ def main() -> None:
     parser.add_argument("--eligibility-dir", type=Path, default=DEFAULT_ELIGIBILITY_DIR)
     parser.add_argument("--work-root", type=Path, default=DEFAULT_WORK_ROOT)
     parser.add_argument("--deadline-ms", type=float, default=10000.0)
+    parser.add_argument("--repo-dir-override", type=Path, default=None)
+    parser.add_argument("--cache-dir-override", type=Path, default=None)
+    parser.add_argument("--reuse-repo-dir", action="store_true")
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()
 
@@ -1015,6 +1049,9 @@ def main() -> None:
         work_root=args.work_root,
         deadline_ms=args.deadline_ms,
         force=args.force,
+        repo_dir_override=args.repo_dir_override,
+        cache_dir_override=args.cache_dir_override,
+        reuse_repo_dir=args.reuse_repo_dir,
     )
     print(json.dumps(meta, indent=2, sort_keys=True))
 

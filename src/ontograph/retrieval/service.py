@@ -307,6 +307,7 @@ class RetrievalService:
         emit_projection: bool = False,
         emit_features: bool = False,
         include_reverse_edges: bool = False,
+        deterministic_offline: bool = False,
     ) -> tuple[RetrievalResponse, dict[str, Any], dict[str, Any] | None]:
         """Run one immutable-snapshot retrieval request.
 
@@ -421,8 +422,10 @@ class RetrievalService:
             if not snap.lexical_ready:
                 degraded.append("lexical_index_not_ready")
 
-            # Check cancellation / deadline before Stage 1
-            if (cancel_event and cancel_event.is_set()) or deadline.expired():
+            # Check cancellation / deadline before Stage 1 (offline mode uses work budgets only).
+            if (cancel_event and cancel_event.is_set()) or (
+                not deterministic_offline and deadline.expired()
+            ):
                 resp = error_response(
                     request=request,
                     request_id=req_id,
@@ -452,7 +455,11 @@ class RetrievalService:
                         authorized_log_roots=request.authorized_log_roots,
                         runtime_observations=request.runtime_observations,
                         source_map_path=request.source_map_path,
-                        deadline_monotonic=deadline.stage_deadline("diagnostics"),
+                        deadline_monotonic=(
+                            None
+                            if deterministic_offline
+                            else deadline.stage_deadline("diagnostics")
+                        ),
                     )
                 except WorkspaceSecurityError as exc:
                     resp = error_response(
@@ -571,7 +578,9 @@ class RetrievalService:
                 degraded.append(f"fts_missing:{lex_probe.missing_fts_count}")
             stage_ms["lexical"] = (time.perf_counter() - t_s) * 1000.0
 
-            if (cancel_event and cancel_event.is_set()) or deadline.expired():
+            if (cancel_event and cancel_event.is_set()) or (
+                not deterministic_offline and deadline.expired()
+            ):
                 resp = error_response(
                     request=request,
                     request_id=req_id,
@@ -622,7 +631,9 @@ class RetrievalService:
                     query_text=request.query_text,
                     file_cards=cards,
                     max_extra=MAX_SEMANTIC_EXTRA,
-                    deadline_monotonic=deadline.stage_deadline("semantic"),
+                    deadline_monotonic=(
+                        None if deterministic_offline else deadline.stage_deadline("semantic")
+                    ),
                 )
                 if sem_stats["status"] != "OK" and sem_stats["status"] != "DISABLED":
                     degraded.append(f"semantic_{sem_stats['status'].lower()}")
@@ -671,7 +682,11 @@ class RetrievalService:
                     regime_hint=budget.regime.value,
                     has_failing_test=bool(diag.failing_tests),
                     has_ui_hint=has_ui_hint,
-                    deadline_monotonic=deadline.stage_deadline("graph_features"),
+                    deadline_monotonic=(
+                        None
+                        if deterministic_offline
+                        else deadline.stage_deadline("graph_features")
+                    ),
                 )
                 if disc.stats.deadline_hit:
                     degraded.append("graph_deadline_truncated")
@@ -707,7 +722,9 @@ class RetrievalService:
             do_auto, broaden_reason = should_auto_broaden(
                 budget=budget,
                 already_broadened=explicit_broaden,
-                remaining_ms=deadline.remaining_ms(),
+                remaining_ms=(
+                    float("inf") if deterministic_offline else deadline.remaining_ms()
+                ),
                 pool_size=len(p0_seen) + len(disc.discovered),
                 matched_term_fraction=lex_probe.matched_term_fraction,
                 top_scores_tied=top_tied,
@@ -994,7 +1011,9 @@ class RetrievalService:
                         "projected_files": counts.projected_files,
                     },
                     total_elapsed_ms=round(total_ms, 3),
-                    deadline_exceeded=deadline.expired(),
+                    deadline_exceeded=(
+                        False if deterministic_offline else deadline.expired()
+                    ),
                     truncated_for_budget=trunc_budget,
                     serialized_bytes=nbytes,
                     all_candidate_ids=tuple(c.file_id for c in ranked),

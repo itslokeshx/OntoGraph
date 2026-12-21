@@ -30,6 +30,8 @@ dist/
 # Downloaded evaluation corpora and generated Phase 3 artifacts
 Corpus/
 data/phase03/
+data/phase03_batch/
+data/phase03_shards/
 
 # OS/editor noise
 .DS_Store

@@ -33,6 +33,11 @@ from ontograph.retrieval.features import (
     save_feature_bundle,
     schema_as_dict,
 )
+from ontograph.retrieval.query_compaction import (
+    MAX_QUERY_TEXT_CHARS,
+    QueryCompactionResult,
+    compact_query_text,
+)
 from ontograph.retrieval.service import RetrievalService
 
 __all__ = [
@@ -43,6 +48,7 @@ __all__ = [
     "FEATURE_SCHEMA_DIGEST",
     "FEATURE_SCHEMA_V1",
     "FEATURE_SCHEMA_VERSION",
+    "MAX_QUERY_TEXT_CHARS",
     "RANKING_POLICY_VERSION",
     "RETRIEVAL_SCHEMA_VERSION",
     "CandidateRecord",
@@ -52,6 +58,7 @@ __all__ = [
     "PaginationInfo",
     "PoolCounts",
     "ProtectionKind",
+    "QueryCompactionResult",
     "QueryRegime",
     "ReasonRecord",
     "RetrievalProfile",
@@ -60,6 +67,7 @@ __all__ = [
     "RetrievalResponse",
     "RetrievalService",
     "RetrievalStatus",
+    "compact_query_text",
     "compile_diagnostics",
     "load_feature_bundle",
     "pack_response_to_budget",
