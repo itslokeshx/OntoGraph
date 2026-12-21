@@ -1024,9 +1024,15 @@ def main() -> None:
         default=60.0,
         help="Durable shard flush timer in seconds (default 60s).",
     )
-    parser.add_argument("--initial-workers", type=int, default=4)
+    parser.add_argument("--initial-workers", type=int, default=3)
     parser.add_argument("--min-workers", type=int, default=2)
-    parser.add_argument("--max-workers", type=int, default=4, help="0 = adaptive safe count.")
+    parser.add_argument("--max-workers", type=int, default=3, help="0 = adaptive safe count.")
+    parser.add_argument(
+        "--max-heavy-repos",
+        type=int,
+        default=1,
+        help="Max concurrent heavy monorepos (default 1 to prevent swap/thermal spikes).",
+    )
     parser.add_argument(
         "--fixed-workers",
         action="store_true",
@@ -1270,7 +1276,10 @@ def main() -> None:
                 "workers_min": ac.min_workers,
                 "workers_max": ac.max_workers,
                 "workers_ceiling": ac.ceiling,
+                "workers_recovery_remaining_s": ac.recovery_remaining_s(),
                 "workers_reason": ac.last_reason,
+                "in_flight_repos": active_repos_snapshot(),
+                "unflushed_sealed_graphs": count_unflushed_sealed(),
                 "cpu_pct": cpu_pct,
                 "cpu_temp_c": thermal["cpu_temp_c"],
                 "throttle_events": thermal["throttle_events"],
@@ -1354,11 +1363,100 @@ def main() -> None:
         signal.signal(signal.SIGTERM, _handle_stop)
         signal.signal(signal.SIGINT, _handle_stop)
 
-        # LPT scheduling: start largest multi-case repo groups first to avoid tail stragglers.
-        ordered_slugs = sorted(repo_groups, key=lambda s: (-len(repo_groups[s]), s))
+        # Memory-aware repository scheduling: classify historically high-RSS (>=600 MB) and
+        # known mega-monorepos as "heavy" so at most --max-heavy-repos run concurrently.
+        heavy_known: set[str] = {
+            "appsmithorg/appsmith",
+            "appwrite/appwrite",
+            "aws-amplify/amplify-cli",
+            "builderio/builder",
+            "calcom/cal.diy",
+            "clerk/javascript",
+            "copilotkit/copilotkit",
+            "vercel/next.js",
+            "supabase/supabase",
+            "strapi/strapi",
+            "grafana/grafana",
+            "metabase/metabase",
+            "n8n-io/n8n",
+            "posthog/posthog",
+            "getsentry/sentry",
+            "directus/directus",
+            "medusajs/medusa",
+            "backstage/backstage",
+            "twentyhq/twenty",
+            "formbricks/formbricks",
+            "langfuse/langfuse",
+            "langgenius/dify",
+            "toeverything/affine",
+            "payloadcms/payload",
+            "nocodb/nocodb",
+            "hoppscotch/hoppscotch",
+            "immich-app/immich",
+            "excalidraw/excalidraw",
+            "outline/outline",
+            "penpot/penpot",
+            "makeplane/plane",
+            "zulip/zulip",
+            "mastodon/mastodon",
+            "mattermost/mattermost",
+            "rocketchat/rocket.chat",
+            "kubernetes/kubernetes",
+            "cockroachdb/cockroach",
+            "clickhouse/clickhouse",
+            "microsoft/vscode",
+            "angular/angular",
+            "mui/material-ui",
+            "ant-design/ant-design",
+            "storybookjs/storybook",
+            "nrwl/nx",
+            "elastic/elasticsearch",
+            "elastic/kibana",
+        }
+        if logs_path.is_file():
+            for raw_ln in logs_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+                if '"vm_hwm_bytes"' not in raw_ln:
+                    continue
+                with suppress(json.JSONDecodeError, ValueError):
+                    obj = json.loads(raw_ln)
+                    if int(obj.get("vm_hwm_bytes", 0)) >= 600 * 1024 * 1024:
+                        rs = str(obj.get("canonical_repo", "")).lower()
+                        if rs:
+                            heavy_known.add(rs)
+
+        def _is_heavy_repo(slug: str, n_cases: int) -> bool:
+            return slug.lower() in heavy_known or n_cases >= 24
+
+        heavy_slugs = sorted(
+            [s for s in repo_groups if _is_heavy_repo(s, len(repo_groups[s]))],
+            key=lambda s: (-len(repo_groups[s]), s),
+        )
+        std_slugs = sorted(
+            [s for s in repo_groups if not _is_heavy_repo(s, len(repo_groups[s]))],
+            key=lambda s: (-len(repo_groups[s]), s),
+        )
+        # Interleave 1 heavy repo per 2 standard repos so workers pair heavy + light cleanly.
+        ordered_slugs: list[str] = []
+        hi = si = 0
+        while hi < len(heavy_slugs) or si < len(std_slugs):
+            if hi < len(heavy_slugs):
+                ordered_slugs.append(heavy_slugs[hi])
+                hi += 1
+            for _ in range(2):
+                if si < len(std_slugs):
+                    ordered_slugs.append(std_slugs[si])
+                    si += 1
+        max_heavy_in_flight = max(1, int(args.max_heavy_repos))
+        print(
+            f"Memory-aware schedule: heavy_repos={len(heavy_slugs)} "
+            f"standard_repos={len(std_slugs)} max_heavy_in_flight={max_heavy_in_flight}",
+            flush=True,
+        )
+
         queue: list[dict[str, Any]] = [
             {
                 "repo_slug": slug,
+                "is_heavy": _is_heavy_repo(slug, len(repo_groups[slug])),
                 "cases": repo_groups[slug],
                 "rows_map": {
                     str(c["instance_id"]): rows_by_id[str(c["instance_id"])]
@@ -1376,6 +1474,21 @@ def main() -> None:
             }
             for slug in ordered_slugs
         ]
+
+        in_flight_meta: dict[str, dict[str, Any]] = {}
+
+        def active_repos_snapshot() -> list[dict[str, Any]]:
+            return sorted(in_flight_meta.values(), key=lambda x: str(x["repo_slug"]))
+
+        def count_unflushed_sealed() -> int:
+            gdir = args.work_root / "graphs"
+            if not gdir.is_dir():
+                return 0
+            n = 0
+            for d in gdir.iterdir():
+                if d.is_dir() and not d.name.startswith(".") and (d / ".complete.json").is_file():
+                    n += 1
+            return n
 
         def _ingest_group(
             group_out: dict[str, Any], orig_payload: dict[str, Any]
@@ -1594,15 +1707,43 @@ def main() -> None:
                             break
                         free_b = shutil.disk_usage(args.work_root).free
                         avail_b = read_ram_and_swap()["avail"]
+                        avail_gb_now = avail_b / (1024**3)
                         if free_b < min_free_bytes:
                             stop_file.write_text("disk\n", encoding="utf-8")
                             paused_reason = f"disk_floor_hit:{free_b / (1024**3):.2f}GiB"
                             break
                         if avail_b < min_ram_bytes:
                             stop_file.write_text("ram\n", encoding="utf-8")
-                            paused_reason = f"ram_floor_hit:{avail_b / (1024**3):.2f}GiB"
+                            paused_reason = f"ram_floor_hit:{avail_gb_now:.2f}GiB"
                             break
-                        pl = queue.pop(0)
+                        heavy_active = sum(
+                            1 for pl_a in in_flight.values() if pl_a.get("is_heavy")
+                        )
+                        pick_idx: int | None = None
+                        for qi, cand in enumerate(queue):
+                            if cand.get("is_heavy") and (
+                                heavy_active >= max_heavy_in_flight or avail_gb_now < 4.5
+                            ):
+                                continue
+                            pick_idx = qi
+                            break
+                        if pick_idx is None:
+                            if in_flight:
+                                break
+                            # Only heavy repos remain and none running; wait for RAM or launch 1.
+                            if avail_gb_now >= 3.0:
+                                pick_idx = 0
+                            else:
+                                stop_file.write_text("ram\n", encoding="utf-8")
+                                paused_reason = f"ram_floor_hit:{avail_gb_now:.2f}GiB"
+                                break
+                        pl = queue.pop(pick_idx)
+                        in_flight_meta[pl["repo_slug"]] = {
+                            "repo_slug": pl["repo_slug"],
+                            "is_heavy": bool(pl.get("is_heavy")),
+                            "cases_total": len(pl["cases"]),
+                            "started_at_utc": datetime.now(tz=UTC).isoformat(),
+                        }
                         in_flight[pool.submit(_process_repo_group, pl)] = pl
                     if not in_flight:
                         if net_ctrl.state == "WAITING_FOR_NETWORK" and paused_reason is None:
@@ -1620,10 +1761,11 @@ def main() -> None:
                         timeout=15.0,
                     )
                     if not done:
-                        # Periodic 60s flush + thermal/RAM recovery tick during long monorepos.
+                        # Periodic 15s telemetry refresh + thermal/RAM recovery tick on long repos.
                         ram_snap = read_ram_and_swap()
                         swap_pps = swap_sampler.pages_per_sec()
                         thermal = read_thermal_status()
+                        cpu_pct_now = cpu_sampler.sample_pct()
                         prev_w = ac.current
                         new_w = ac.observe(
                             0,
@@ -1642,15 +1784,38 @@ def main() -> None:
                             print(
                                 f"[ADAPT] w={prev_w}->{new_w} ceiling={ac.ceiling} "
                                 f"reason={ac.last_reason} temp={temp_str} "
-                                f"avail_gb={ram_snap['avail']/(1024**3):.2f}",
+                                f"avail_gb={ram_snap['avail']/(1024**3):.2f} "
+                                f"swap_pps={swap_pps:.0f}",
                                 flush=True,
                             )
-                        _flush_if_ready(force_flush=False)
+                        tick_elapsed = max(0.001, time.perf_counter() - t_wall)
+                        tick_tel = _build_telemetry(
+                            ram_snap=ram_snap,
+                            swap_pps=swap_pps,
+                            thermal=thermal,
+                            power=read_power_status(),
+                            cpu_pct=cpu_pct_now,
+                            cpm_sess=((session_ok + session_fail) / tick_elapsed) * 60.0,
+                            cpm_10m=rolling.cpm(session_start_mono=t_wall_mono),
+                        )
+                        _update_checkpoint_files(
+                            out_dir=args.out_dir,
+                            split=args.split,
+                            config_hashes=config_hashes,
+                            eligible_total=len(cases),
+                            completed_ids=completed_ids,
+                            failures=prev_failures,
+                            latest_checkpoint=latest_ckpt,
+                            quarantined=quarantined,
+                            telemetry=tick_tel,
+                        )
+                        _flush_if_ready(force_flush=False, telemetry=tick_tel)
                         if stop_event.is_set() and paused_reason is None:
                             paused_reason = "graceful_pause_signal"
                         continue
                     for fut in done:
                         orig_pl = in_flight.pop(fut)
+                        in_flight_meta.pop(orig_pl["repo_slug"], None)
                         try:
                             out_grp = fut.result()
                         except Exception as exc:

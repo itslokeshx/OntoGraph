@@ -26,8 +26,9 @@ BACKOFF_SCHEDULE_S: tuple[float, ...] = (5.0, 10.0, 20.0, 30.0, 60.0, 120.0)
 CRITICAL_BATTERY_PCT = 15
 HIGH_THERMAL_C = 90.0
 EMERGENCY_THERMAL_C = 95.0
-RECOVERY_COOL_TEMP_C = 80.0
+RECOVERY_COOL_TEMP_C = 82.0
 SCALE_UP_THERMAL_C = 85.0
+THROTTLE_BURST_THRESHOLD = 500
 
 _CONNECTIVITY_TOKENS: tuple[str, ...] = (
     "could not resolve host",
@@ -528,13 +529,13 @@ class AdaptiveConcurrency:
     def __init__(
         self,
         *,
-        initial: int = 4,
+        initial: int = 3,
         min_workers: int = 2,
-        max_workers: int = 4,
+        max_workers: int = 3,
         window_s: float = 120.0,
         min_samples: int = 12,
         cooldown_s: float = 45.0,
-        recovery_s: float = 120.0,
+        recovery_s: float = 90.0,
         recovery_cool_temp_c: float = RECOVERY_COOL_TEMP_C,
         fixed: bool = False,
     ) -> None:
@@ -557,11 +558,20 @@ class AdaptiveConcurrency:
         self._throttle_base: int | None = None
         self._last_downshift_mono: float | None = None
         self._cool_since_mono: float | None = None
+        self._high_swap_streak = 0
         self.last_reason = "initial"
 
     @property
     def ceiling(self) -> int:
         return self._ceiling
+
+    def recovery_remaining_s(self, *, now_mono: float | None = None) -> float:
+        if self._cool_since_mono is None or (
+            self._ceiling >= self.max_workers and self.current >= self._ceiling
+        ):
+            return 0.0
+        now = time.monotonic() if now_mono is None else now_mono
+        return round(max(0.0, self.recovery_s - (now - self._cool_since_mono)), 1)
 
     def observe(
         self,
@@ -587,13 +597,22 @@ class AdaptiveConcurrency:
             and (now - self._last_downshift_mono) < self.cooldown_s
         )
 
-        # Immediate safety downshifts (cooldown prevents one spike collapsing 4 -> 2 instantly;
-        # emergency >=95C or low RAM/heavy swap always act immediately).
+        # Require sustained swap pressure (or extreme swap under low RAM) so a one-off page-out
+        # spike with abundant free RAM does not trap the pool at min_workers.
+        if swap_pps >= 250.0 and avail_ram_gb < 6.0:
+            self._high_swap_streak += 1
+        elif swap_pps >= 1000.0 and avail_ram_gb < 4.5:
+            self._high_swap_streak = 2
+        else:
+            self._high_swap_streak = 0
+
+        # Immediate safety downshifts.
         if avail_ram_gb < 2.75:
             self._cool_since_mono = None
             return self._shift(-1, f"low_ram:{avail_ram_gb:.2f}GiB", now, cap=True)
-        if swap_pps >= 250.0:
+        if self._high_swap_streak >= 2:
             self._cool_since_mono = None
+            self._high_swap_streak = 0
             return self._shift(-1, f"heavy_swap:{swap_pps:.0f}pg/s", now, cap=True)
         if cpu_temp_c is not None and cpu_temp_c >= HIGH_THERMAL_C:
             self._cool_since_mono = None
@@ -601,7 +620,11 @@ class AdaptiveConcurrency:
                 self._throttle_base = throttle_events
                 return self._shift(-1, f"high_temp:{cpu_temp_c:.1f}C", now, cap=True)
             return self.current
-        if new_throttles > 50:
+        # Ignore modest Intel turbo-ceiling throttle ticks; only react to major bursts (>500)
+        # while the CPU is actually warm (>=80C).
+        if new_throttles > THROTTLE_BURST_THRESHOLD and (
+            cpu_temp_c is None or cpu_temp_c >= 80.0
+        ):
             self._cool_since_mono = None
             self._throttle_base = throttle_events
             if not in_cooldown:
@@ -616,15 +639,16 @@ class AdaptiveConcurrency:
         # Track sustained cool/healthy window so temporary safety ceilings recover automatically.
         healthy_cool = (
             avail_ram_gb >= 3.5
-            and swap_pps < 50.0
+            and swap_pps < 100.0
             and (cpu_temp_c is None or cpu_temp_c < self.recovery_cool_temp_c)
         )
         if self._ceiling < self.max_workers or self.current < self._ceiling:
             if healthy_cool:
                 if self._cool_since_mono is None:
                     self._cool_since_mono = now
+                    # Reset baseline upon entering cool recovery so historical ticks never block.
+                    self._throttle_base = throttle_events
                 elif (now - self._cool_since_mono) >= self.recovery_s:
-                    # Advance throttle baseline so old spike totals never re-trigger recovery.
                     self._throttle_base = throttle_events
                     self._ceiling = min(self.max_workers, self._ceiling + 1)
                     if self.current < self._ceiling:

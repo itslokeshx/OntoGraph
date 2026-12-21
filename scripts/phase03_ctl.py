@@ -374,10 +374,20 @@ def cmd_status() -> None:
         f"TRAIN:       {trn['completed']:,}/{trn['target']:,} | fail={trn['failed']} "
         f"(retryable={trn['retryable_failed']}) | ckpt={trn['latest_checkpoint']}"
     )
+    unflushed = int(active_tel.get("unflushed_sealed_graphs", 0) or 0)
+    in_flight_repos = active_tel.get("in_flight_repos") or []
+    rec_rem = float(active_tel.get("workers_recovery_remaining_s", 0.0) or 0.0)
+    rec_str = f" | recover_in={rec_rem:.0f}s" if rec_rem > 0 else ""
     print(
         f"WORKERS:     {workers_cur} (ceiling={workers_ceil}, max={workers_max}, "
-        f"reason={workers_rsn})"
+        f"reason={workers_rsn}{rec_str})"
     )
+    if in_flight_repos:
+        names = ", ".join(
+            f"{r['repo_slug']}{' [H]' if r.get('is_heavy') else ''}({r.get('cases_total')})"
+            for r in in_flight_repos
+        )
+        print(f"IN_FLIGHT:   {names} | sealed_unflushed={unflushed}")
     print(
         f"THROUGHPUT:  session={cpm_sess:.2f} | rolling_10m={cpm_10m:.2f} cases/min | "
         f"ETA={eta_h:.2f} h"
@@ -408,9 +418,9 @@ def main() -> None:
     sub = parser.add_subparsers(dest="cmd", required=True)
     for name in ("start", "resume", "recover-failures"):
         p = sub.add_parser(name)
-        p.add_argument("--initial-workers", type=int, default=4)
+        p.add_argument("--initial-workers", type=int, default=3)
         p.add_argument("--min-workers", type=int, default=2)
-        p.add_argument("--workers", type=int, default=4, help="Max worker ceiling (default 4).")
+        p.add_argument("--workers", type=int, default=3, help="Max worker ceiling (default 3).")
         p.add_argument("--fixed-workers", action="store_true")
         p.add_argument("--batch-size", type=int, default=250)
         p.add_argument("--flush-every", type=int, default=20)

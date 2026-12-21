@@ -304,6 +304,103 @@ def test_adaptive_thermal_cooldown_and_recovery_to_max_4() -> None:
     )
 
 
+def test_transient_swap_and_minor_turbo_throttles_do_not_trap_at_min_workers() -> None:
+    """One-off swap burst w/ ample RAM & minor turbo throttle ticks must not trap at w=2."""
+    res = _load_script("phase03_resilience")
+    t0 = 2000.0
+    ac = res.AdaptiveConcurrency(
+        initial=3, min_workers=2, max_workers=3, cooldown_s=45.0, recovery_s=90.0
+    )
+    assert (
+        ac.observe(
+            0,
+            avail_ram_gb=9.3,
+            swap_pps=0.0,
+            cpu_temp_c=74.0,
+            throttle_events=20000,
+            network_state="ONLINE",
+            now_mono=t0,
+        )
+        == 3
+    )
+    # Single transient swap spike with 9.3 GiB free must NOT downshift!
+    assert (
+        ac.observe(
+            1,
+            avail_ram_gb=9.3,
+            swap_pps=13000.0,
+            cpu_temp_c=78.0,
+            throttle_events=20000,
+            network_state="ONLINE",
+            now_mono=t0 + 10.0,
+        )
+        == 3
+    )
+    # Modest turbo throttle ticks (+122) at 75C must NOT downshift or block recovery!
+    assert (
+        ac.observe(
+            0,
+            avail_ram_gb=9.3,
+            swap_pps=0.0,
+            cpu_temp_c=75.0,
+            throttle_events=20122,
+            network_state="ONLINE",
+            now_mono=t0 + 30.0,
+        )
+        == 3
+    )
+    # Sustained real swap under <6 GiB RAM DOES downshift safely.
+    assert (
+        ac.observe(
+            0,
+            avail_ram_gb=4.2,
+            swap_pps=400.0,
+            cpu_temp_c=79.0,
+            throttle_events=20122,
+            network_state="ONLINE",
+            now_mono=t0 + 40.0,
+        )
+        == 3
+    )
+    assert (
+        ac.observe(
+            0,
+            avail_ram_gb=4.2,
+            swap_pps=400.0,
+            cpu_temp_c=79.0,
+            throttle_events=20122,
+            network_state="ONLINE",
+            now_mono=t0 + 55.0,
+        )
+        == 2
+    )
+    # Once cool/healthy with low swap for 90s -> recovers 2 -> 3 despite old throttle count!
+    assert (
+        ac.observe(
+            0,
+            avail_ram_gb=9.3,
+            swap_pps=0.0,
+            cpu_temp_c=74.0,
+            throttle_events=20250,
+            network_state="ONLINE",
+            now_mono=t0 + 70.0,
+        )
+        == 2
+    )
+    assert (
+        ac.observe(
+            0,
+            avail_ram_gb=9.3,
+            swap_pps=0.0,
+            cpu_temp_c=74.0,
+            throttle_events=20250,
+            network_state="ONLINE",
+            now_mono=t0 + 161.0,
+        )
+        == 3
+    )
+
+
 def test_crash_recovery_skips_incomplete_tmp_and_prevents_duplicates(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
