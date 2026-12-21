@@ -1,0 +1,208 @@
+{
+  "phase": "phase03b-step2-single-case-validation",
+  "generated_at_utc": "2026-12-21T10:51:00Z",
+  "baseline_commit": "ee26d602e40b800251241e2b7f88c307339d2adc",
+  "final_status": "PASS",
+  "eligibility_manifest": {
+    "manifest_path": "data/phase03/eligibility/eligibility_manifest.json",
+    "exclusions_path": "data/phase03/eligibility/eligibility_exclusions.jsonl",
+    "eligible_cases_path": "data/phase03/eligibility/eligible_cases.jsonl",
+    "source_dataset_dir": "Corpus/OntoGraph-20K-v1.1",
+    "source_sha256sums_file_sha256": "fe460c675aa9f293970c1989811022f687e6f17244f07857b46d1c1eed781b17",
+    "frozen_dataset_modified": false,
+    "sha256sums_reverified_ok": 13,
+    "held_out_migrated_to_train": 0,
+    "totals": {
+      "source_rows": 17278,
+      "eligible_rows": 17124,
+      "excluded_or_quarantined_rows": 154
+    },
+    "by_split": {
+      "train": {"source": 13278, "eligible": 13277, "excluded": 1},
+      "validation": {"source": 2000, "eligible": 1955, "quarantined": 45},
+      "test": {"source": 2000, "eligible": 1892, "quarantined": 108}
+    },
+    "pilot_100": {
+      "total": 100,
+      "eligible": 99,
+      "excluded_or_quarantined": 1,
+      "excluded_ids": ["imperialcollegelondon__drunc_ui-207"]
+    },
+    "post_quarantine_owner_overlaps": {
+      "eligible_val_vs_eligible_train": 0,
+      "eligible_test_vs_eligible_train": 0,
+      "eligible_val_vs_eligible_test": 0
+    },
+    "excluded_train_ids": ["nativescript__nativescript-11582"],
+    "eligible_limitation_counts": {
+      "bugsjs_isolated_train_only": 27,
+      "license_unverified_at_commit": 14605,
+      "missing_issue_url": 14015,
+      "missing_source_url": 9713,
+      "overflow_from_preserved_v10_test": 4,
+      "overflow_from_preserved_v10_val": 2,
+      "renamed_or_fork_source_url_mismatch": 256
+    }
+  },
+  "minimal_repairs": [
+    {
+      "file": "src/ontograph/retrieval/contracts.py",
+      "change": "Added defaulted GraphProjection fields node_file_ids, truncated_protected_nodes, and include_reverse_edges (included in to_dict())."
+    },
+    {
+      "file": "src/ontograph/retrieval/discovery.py",
+      "change": "Implemented rank-preserving deduplication, protected-anchor reservation before non-protected candidates, actual (file_mask desc, node_id asc) node sort, relevance+confidence edge selection prior to max_edges capping (keeping forward+reverse pairs together when include_reverse_edges=True), and deterministic (dst, rel, src) final edge sort."
+    },
+    {
+      "file": "src/ontograph/retrieval/service.py",
+      "change": "Replaced unordered list(p0_seen) candidate construction with deterministic rank-preserving order from ranked (protected DIRECT_ANCHOR file IDs first), passed protected_file_ids and optional include_reverse_edges into build_graph_projection(), and updated CandidateRecord.in_projected_graph accurately."
+    },
+    {
+      "file": "src/ontograph/retrieval/features.py",
+      "change": "Exported selected_file_ids and node_file_ids in .npz (allow_pickle=False) and selected_file_ids, node_keys, truncated_nodes, truncated_protected_nodes, truncated_edges, isolated_count, context_reserved, and include_reverse_edges in .manifest.json. FEATURE_SCHEMA_DIGEST unchanged."
+    }
+  ],
+  "verification": {
+    "failing_first_regression_tests_before_fix": "4 failed in 1.24s",
+    "regression_tests_after_fix": "4 passed in 1.29s",
+    "full_pytest": "110 passed in 18.19s",
+    "ruff": "All checks passed!",
+    "mypy": "Success: no issues found in 57 source files",
+    "resume_check": {"resumed_skip": true, "valid": true, "identical": true}
+  },
+  "single_case": {
+    "instance_id": "busyorg__busy-989",
+    "split": "train",
+    "in_pilot_100": true,
+    "canonical_repo": "busyorg/busy",
+    "repo_url_used": "https://github.com/busyorg/busy.git",
+    "base_commit": "6d7df602564814710319a1125b2cbef627c1c5e3",
+    "head_verified_equal_base_commit": true,
+    "fetch_strategy": "depth1_blobless",
+    "source": "swe-rebench-v2",
+    "verification_tier": "swe_rebench_v2_exec_orig_issue",
+    "statement_origin": "raw_v2_issue",
+    "license": "MIT",
+    "license_commit_verified": false,
+    "limitations": [
+      "license_unverified_at_commit",
+      "missing_issue_url",
+      "missing_source_url"
+    ],
+    "repo_role": "application",
+    "primary_language_bucket": "JavaScript/JSX",
+    "frontend_frameworks": ["React", "Redux"],
+    "backend_frameworks": ["Express", "Node.js"],
+    "databases_and_orms": [],
+    "problem_statement": "Long topics break TopicSelector sort selector\n#### Expected behavior\r\n\r\nLong topics shouldn't cause sort selector to break. This should be taken care of for reasonable screen sizes and topic lengths.\r\n\r\n#### Actual behavior\r\n\r\n![image](https://user-images.githubusercontent.com/1968722/32371456-3a93065a-c091-11e7-8e6c-447d8d2a994d.png)\r\n\r\nSort selector renders improperly.\r\n\r\n#### How to reproduce\r\n\r\nCheck feed with long topic on smaller screens below ~400px.",
+    "index_stats": {
+      "discovered_entries": 373,
+      "indexed_files": 362,
+      "partial_files": 0,
+      "failed_files": 0,
+      "excluded_entries": 11,
+      "symbols_count": 1062,
+      "routes_count": 15,
+      "data_entities_count": 10252,
+      "unresolved_nodes_count": 1393,
+      "distinct_canonical_edges": 12789,
+      "directional_graph_edges": 25578,
+      "languages": {
+        "config": 2,
+        "html": 2,
+        "javascript": 210,
+        "json": 57,
+        "markdown": 5,
+        "text": 84,
+        "yaml": 2
+      }
+    },
+    "retrieval": {
+      "request_fields_sent": ["query_text"],
+      "profile": "default",
+      "regime": "strong_error_or_lexical",
+      "status": "OK",
+      "evidence_strength": "moderate",
+      "degraded_reasons": ["graph_scan_capped"],
+      "total_pool_candidates": 144,
+      "enumerated_exact": 0,
+      "enumerated_lexical": 96,
+      "graph_added": 48,
+      "recovery_added": 0,
+      "protected_direct_count": 0,
+      "missing_protected_anchors_in_projection": []
+    },
+    "graph_and_features": {
+      "artifact_dir": "data/phase03/graphs/busyorg__busy-989",
+      "feature_shape": [144, 40],
+      "feature_dtype": "float32",
+      "num_nodes": 347,
+      "num_file_nodes": 144,
+      "num_context_nodes": 203,
+      "num_edges": 868,
+      "forward_edges": 434,
+      "reverse_edges": 434,
+      "isolated_nodes": 16,
+      "truncated_nodes": 0,
+      "truncated_protected_nodes": 0,
+      "truncated_edges": 0,
+      "relation_histogram": {
+        "ACCESSES_DATA": 159,
+        "CONTAINS": 44,
+        "IMPORTS": 209,
+        "REV_ACCESSES_DATA": 159,
+        "REV_CONTAINS": 44,
+        "REV_IMPORTS": 209,
+        "REV_UI_LINK": 22,
+        "UI_LINK": 22
+      },
+      "pickle_free_load_ok": true,
+      "validation_valid": true,
+      "validation_errors": []
+    },
+    "ground_truth_post_hoc": {
+      "gold_file_count": 2,
+      "gold_in_candidate_pool": 2,
+      "gold_in_graph_projection": 2,
+      "candidate_recall": 1.0,
+      "graph_recall": 1.0,
+      "gold_details": [
+        {
+          "path": "src/components/TopicSelector.js",
+          "candidate_rank": 3,
+          "in_candidate_pool": true,
+          "in_graph_projection": true
+        },
+        {
+          "path": "src/components/TopicSelector.less",
+          "candidate_rank": 5,
+          "in_candidate_pool": true,
+          "in_graph_projection": true
+        }
+      ]
+    },
+    "determinism": {
+      "run1_numerical_sha256": "4314b3d78fe67ce9085743aea45822e9031092abe145d8837066fa14f016ca6f",
+      "run2_numerical_sha256": "4314b3d78fe67ce9085743aea45822e9031092abe145d8837066fa14f016ca6f",
+      "identical": true
+    },
+    "timings_ms": {
+      "fetch_ms": 1526.936,
+      "checkout_verify_ms": 2416.686,
+      "index_ms": 1930.11,
+      "retrieve_ms": 152.436,
+      "determinism_repeat_ms": 137.872,
+      "serialize_ms": 3.719,
+      "validate_ms": 5.196
+    },
+    "resources": {
+      "vm_rss_bytes": 2082754560,
+      "vm_hwm_bytes": 2150195200,
+      "vm_hwm_root_cause": "pyarrow pq.read_table('train.parquet') (1501.3 MB) + to_pylist() (2120.0 MB) loading all 52 columns of 13278 rows to extract 1 case; OntoGraph indexing/retrieval stays minor. Must optimize with dataset filtering/streaming before 100-pilot batch.",
+      "repo_checkout_bytes": 5228109,
+      "ontograph_cache_apparent_bytes": 20995382,
+      "ontograph_cache_allocated_bytes": 22122496,
+      "serialized_case_bytes": 72546
+    }
+  }
+}
