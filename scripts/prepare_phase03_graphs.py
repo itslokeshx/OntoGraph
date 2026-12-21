@@ -123,6 +123,22 @@ def _dir_size_bytes(root: Path) -> int:
     return total
 
 
+def clear_stale_git_locks(dest_dir: Path) -> int:
+    """Remove stale .git/*.lock files left by a previously SIGKILLed git process."""
+    git_dir = dest_dir / ".git"
+    if not git_dir.is_dir():
+        return 0
+    removed = 0
+    for lock_p in sorted(git_dir.rglob("*.lock")):
+        if lock_p.is_file():
+            try:
+                lock_p.unlink()
+                removed += 1
+            except OSError:
+                continue
+    return removed
+
+
 def _run_git(
     args: list[str],
     *,
@@ -134,7 +150,16 @@ def _run_git(
         "GIT_TERMINAL_PROMPT": "0",
         "GIT_LFS_SKIP_SMUDGE": "1",
     }
-    cmd = ["git", "-c", "core.hooksPath=/dev/null", "-c", "advice.detachedHead=false", *args]
+    cmd = [
+        "git",
+        "-c",
+        "core.hooksPath=/dev/null",
+        "-c",
+        "advice.detachedHead=false",
+        "-c",
+        "credential.helper=",
+        *args,
+    ]
     proc = subprocess.Popen(
         cmd,
         cwd=cwd,
@@ -182,6 +207,7 @@ def fetch_exact_commit(
                 "head_commit": chk.stdout.strip(),
             }
         if reuse_repo_dir and (dest_dir / ".git").is_dir():
+            clear_stale_git_locks(dest_dir)
             can_reuse_git = True
         else:
             shutil.rmtree(dest_dir)
@@ -220,10 +246,12 @@ def fetch_exact_commit(
             ),
         ):
             for retry_idx in range(max_retries):
+                clear_stale_git_locks(dest_dir)
                 attempts += 1
                 try:
                     fp = _run_git(fetch_args, cwd=dest_dir, timeout_s=timeout_s)
                 except subprocess.TimeoutExpired:
+                    clear_stale_git_locks(dest_dir)
                     errors.append(f"{url} {label} attempt={retry_idx + 1}: timeout_{timeout_s}s")
                     if retry_idx + 1 < max_retries:
                         time.sleep(1.5 * (2**retry_idx))
@@ -234,8 +262,14 @@ def fetch_exact_commit(
                     fetched = True
                     break
                 err_txt = fp.stderr.strip()
-                errors.append(f"{url} {label} attempt={retry_idx + 1}: {err_txt[:240]}")
+                errors.append(f"{url} {label} attempt={retry_idx + 1}: {err_txt[:400]}")
                 low_err = err_txt.lower()
+                if ".lock" in low_err or "shallow file has changed" in low_err:
+                    # Recover stale lock/shallow state left by a prior hard kill and retry cleanly.
+                    clear_stale_git_locks(dest_dir)
+                    if retry_idx + 1 < max_retries:
+                        time.sleep(0.5)
+                        continue
                 if any(tok in low_err for tok in _NON_RETRYABLE_GIT_TOKENS):
                     break
                 if retry_idx + 1 < max_retries:
@@ -878,19 +912,21 @@ def process_single_case(
     proj_fid_set = set(proj1.selected_file_ids)
     missing_anchors = [c.path for c in direct_anchors if c.file_id not in proj_fid_set]
 
-    # J: Serialize safely (zero pickle).
+    # J: Serialize safely (zero pickle) into an atomic stage dir, then seal & rename.
     t_ser = time.perf_counter()
-    if case_out.exists():
-        shutil.rmtree(case_out)
+    stage_out = case_out.parent / f".{instance_id}.tmp.{os.getpid()}"
+    if stage_out.exists():
+        shutil.rmtree(stage_out)
+    stage_out.mkdir(parents=True, exist_ok=True)
     save_feature_bundle(
-        case_out,
+        stage_out,
         stem="features",
         features=feats1,
         manifest=fman1,
         projection=proj1,
     )
     np.savez(
-        case_out / "alignment_and_labels.npz",
+        stage_out / "alignment_and_labels.npz",
         cand_to_proj_node=cand_to_proj1,
         node_to_cand_idx=node_to_cand1,
         gt_cand_label=gt_cand_label,
@@ -913,7 +949,7 @@ def process_single_case(
     mem = read_proc_memory_bytes()
     cache_bd = measure_cache_breakdown(cache_dir)
     repo_bytes = _dir_size_bytes(repo_dir)
-    artifact_bytes = _dir_size_bytes(case_out)
+    artifact_bytes = _dir_size_bytes(stage_out)
     total_case_ms = (time.perf_counter() - t_case_start) * 1000.0
 
     metadata: dict[str, Any] = {
@@ -1028,17 +1064,37 @@ def process_single_case(
         "artifact_dir": str(case_out),
     }
 
-    (case_out / "metadata.json").write_text(
+    (stage_out / "metadata.json").write_text(
         json.dumps(metadata, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
     t_val = time.perf_counter()
-    validation = validate_serialized_case(case_out)
+    validation = validate_serialized_case(stage_out)
     validate_ms = (time.perf_counter() - t_val) * 1000.0
     metadata["timings_ms"]["validate_ms"] = round(validate_ms, 3)
     metadata["validation"] = validation
-    (case_out / "metadata.json").write_text(
-        json.dumps(metadata, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-    )
+    md_tmp = stage_out / "metadata.json"
+    with md_tmp.open("w", encoding="utf-8") as fh:
+        fh.write(json.dumps(metadata, indent=2, sort_keys=True) + "\n")
+        fh.flush()
+        os.fsync(fh.fileno())
+    seal_p = stage_out / ".complete.json"
+    with seal_p.open("w", encoding="utf-8") as fh:
+        fh.write(
+            json.dumps(
+                {
+                    "instance_id": instance_id,
+                    "numerical_sha256": hash_run1,
+                    "valid": bool(validation.get("valid")),
+                },
+                sort_keys=True,
+            )
+            + "\n"
+        )
+        fh.flush()
+        os.fsync(fh.fileno())
+    if case_out.exists():
+        shutil.rmtree(case_out)
+    os.replace(stage_out, case_out)
     return metadata
 
 

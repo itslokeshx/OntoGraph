@@ -17,6 +17,7 @@ import urllib.error
 import urllib.request
 from collections import deque
 from collections.abc import Callable
+from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -499,14 +500,10 @@ def read_power_status() -> dict[str, Any]:
                 except OSError:
                     continue
             elif ptype == "battery":
-                try:
+                with suppress(OSError, ValueError):
                     bat_pct = int((dev / "capacity").read_text(encoding="utf-8").strip())
-                except (OSError, ValueError):
-                    pass
-                try:
+                with suppress(OSError):
                     bat_status = (dev / "status").read_text(encoding="utf-8").strip()
-                except OSError:
-                    pass
     critical = (
         ac_online is False and bat_pct is not None and bat_pct <= CRITICAL_BATTERY_PCT
     )
@@ -589,8 +586,12 @@ class AdaptiveConcurrency:
         self._window_start = now
         self._window_done = 0
 
-        if prev_cpm is not None and prev_w is not None and self.current > prev_w:
-            if cur_cpm < prev_cpm * 0.88:
+        if (
+            prev_cpm is not None
+            and prev_w is not None
+            and self.current > prev_w
+            and cur_cpm < prev_cpm * 0.88
+        ):
                 # Throughput deteriorated after scaling up; step back and cap temporarily.
                 self._ceiling = max(self.min_workers, prev_w)
                 self.current = prev_w

@@ -44,12 +44,6 @@ if str(SRC_DIR) not in sys.path:
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from ontograph.config import POLICY_VERSION  # noqa: E402
-from ontograph.graph.ontology import ONTOLOGY_SCHEMA_HASH  # noqa: E402
-from ontograph.retrieval.contracts import FEATURE_SCHEMA_VERSION  # noqa: E402
-from ontograph.retrieval.discovery import MAX_PROJECTION_EDGES, MAX_PROJECTION_NODES  # noqa: E402
-from ontograph.retrieval.features import FEATURE_SCHEMA_DIGEST  # noqa: E402
-from ontograph.retrieval.query_compaction import MAX_QUERY_TEXT_CHARS  # noqa: E402
 from phase03_resilience import (  # noqa: E402
     AdaptiveConcurrency,
     CpuSampler,
@@ -64,6 +58,13 @@ from phase03_resilience import (  # noqa: E402
     read_ram_and_swap,
     read_thermal_status,
 )
+
+from ontograph.config import POLICY_VERSION  # noqa: E402
+from ontograph.graph.ontology import ONTOLOGY_SCHEMA_HASH  # noqa: E402
+from ontograph.retrieval.contracts import FEATURE_SCHEMA_VERSION  # noqa: E402
+from ontograph.retrieval.discovery import MAX_PROJECTION_EDGES, MAX_PROJECTION_NODES  # noqa: E402
+from ontograph.retrieval.features import FEATURE_SCHEMA_DIGEST  # noqa: E402
+from ontograph.retrieval.query_compaction import MAX_QUERY_TEXT_CHARS  # noqa: E402
 
 DEFAULT_DATASET_DIR = Path("Corpus/OntoGraph-20K-v1.1")
 DEFAULT_ELIGIBILITY_DIR = Path("data/phase03/eligibility")
@@ -1545,10 +1546,11 @@ def main() -> None:
                     paused_reason = f"ram_floor_hit:{avail_b / (1024**3):.2f}GiB"
                     break
                 payload = queue.pop(0)
-                if _ingest_group(_process_repo_group(payload), payload):
-                    if not _wait_for_network_recovery():
-                        paused_reason = "graceful_pause_signal"
-                        break
+                if _ingest_group(
+                    _process_repo_group(payload), payload
+                ) and not _wait_for_network_recovery():
+                    paused_reason = "graceful_pause_signal"
+                    break
         else:
             with concurrent.futures.ProcessPoolExecutor(max_workers=pool_cap) as pool:
                 in_flight: dict[
@@ -1604,7 +1606,7 @@ def main() -> None:
                         timeout=15.0,
                     )
                     if not done:
-                        # Periodic 60s durability flush & battery/pause check even if repos run long.
+                        # Periodic 60s durability flush & battery/pause check on long repos.
                         _flush_if_ready(force_flush=False)
                         if stop_event.is_set() and paused_reason is None:
                             paused_reason = "graceful_pause_signal"

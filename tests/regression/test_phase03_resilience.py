@@ -144,7 +144,9 @@ def test_adaptive_concurrency_and_rolling_throughput() -> None:
     rt.record(10, now_mono=700.0)
     assert rt.cpm(session_start_mono=0.0, now_mono=700.0) == pytest.approx(5.0)
 
-    ac = res.AdaptiveConcurrency(initial=6, min_workers=2, max_workers=8, window_s=60.0)
+    ac = res.AdaptiveConcurrency(
+        initial=6, min_workers=2, max_workers=8, window_s=60.0, min_samples=5
+    )
     # Healthy headroom scales 6 -> 8 after window completes.
     w = ac.observe(
         20,
@@ -255,7 +257,7 @@ def test_crash_recovery_skips_incomplete_tmp_and_prevents_duplicates(
         config_hashes=cfg,
         completed_ids={"case_dup"},
         next_shard_idx=5,
-        eligible_ids={"case_dup", "case_good"},
+        eligible_ids={"case_dup", "case_good", "case_unsealed"},
     )
     assert recovered == ["case_good"]
     assert next_idx == 6
