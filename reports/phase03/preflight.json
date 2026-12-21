@@ -1,0 +1,204 @@
+{
+  "phase": "phase03b-step1-preflight",
+  "generated_at_utc": "2026-12-21T10:42:00Z",
+  "final_status": "PASS",
+  "final_status_note": "All critical integrity, canonical isolation, benchmark exclusion, GT-separation, and infrastructure checks passed. Multiple non-blocking WARNINGs (historical/fork-parent owner overlaps, 1 train issue containing a fenced diff snippet vs leakage_audit.json=0, missing PR/issue URLs, and concrete Phase 2 projection/export determinism risks) must be acknowledged before approving Step 2.",
+  "summary_counts": {
+    "PASS": 22,
+    "WARNING": 6,
+    "FAIL": 0
+  },
+  "repository_validation": {
+    "status": "PASS",
+    "branch": "main",
+    "head_commit": "ee26d602e40b800251241e2b7f88c307339d2adc",
+    "working_tree_clean": true,
+    "remote_origin_fetch": "https://github.com/itslokeshx/OntoGraph.git",
+    "remote_origin_push": "https://github.com/itslokeshx/OntoGraph.git",
+    "expected_repo": "https://github.com/itslokeshx/OntoGraph",
+    "phase1_phase2_intact": true,
+    "phase1_reports_dir_present": true,
+    "phase2_reports_dir_present": true,
+    "checks": [
+      {
+        "name": "git_state_and_remote",
+        "status": "PASS",
+        "evidence": "Branch main, HEAD ee26d602e40b800251241e2b7f88c307339d2adc, clean git status, origin https://github.com/itslokeshx/OntoGraph.git."
+      },
+      {
+        "name": "ontograph_doctor",
+        "status": "PASS",
+        "evidence": "ok=true, Python 3.12.3, Linux-7.0.0-44-generic-x86_64-with-glibc2.39, SQLite 3.45.1, fts5=true, numpy 2.5.5, scipy 1.18.1, schema_version=2, ontology_hash=9e4fbd6ff8a04394a55fc75d82e427ba8aed631e9998970db72043affbed1ebc, 27/27 languages smoke_ok=true."
+      },
+      {
+        "name": "pytest",
+        "status": "PASS",
+        "evidence": "uv run --locked --extra dev pytest -q -> 106 passed in 16.48s (0 failed, 0 skipped)."
+      },
+      {
+        "name": "ruff",
+        "status": "PASS",
+        "evidence": "uv run --locked --extra dev ruff check src tests eval benchmarks -> All checks passed!"
+      },
+      {
+        "name": "mypy",
+        "status": "PASS",
+        "evidence": "uv run --locked --extra dev mypy src/ontograph -> Success: no issues found in 57 source files."
+      }
+    ]
+  },
+  "dataset_integrity": {
+    "dataset_path": "Corpus/OntoGraph-20K-v1.1",
+    "dataset_version": "1.1.0",
+    "dataset_generated_at_utc": "2026-12-21T10:34:57Z",
+    "dataset_seed": 42,
+    "dataset_green_gate_status": "PASS_WITH_WARNINGS",
+    "checks": [
+      {
+        "name": "sha256sums",
+        "status": "PASS",
+        "evidence": "13/13 entries verified OK via sha256sum -c SHA256SUMS."
+      },
+      {
+        "name": "row_counts_and_schema",
+        "status": "PASS",
+        "evidence": "train=13278, validation=2000, test=2000, total=17278, pilot_100=100 (80 train, 20 validation, 0 test). 52 identical columns across all 4 Parquet files."
+      },
+      {
+        "name": "uniqueness",
+        "status": "PASS",
+        "evidence": "unique_instance_ids=17278 (0 dups), unique_gt_patch_sha256=17278 (0 dups), unique_statement_sha256=17278 (0 dups)."
+      },
+      {
+        "name": "canonical_owner_and_family_isolation",
+        "status": "PASS",
+        "evidence": "canonical_owner overlap (tr/va, tr/te, va/te)=(0, 0, 0); repo_family_id overlap (tr/va, tr/te, va/te)=(0, 0, 0); max_cases_per_family=30; unique repos=4724 (train=2802, val=968, test=954), unique families=4715, unique canonical owners=3822."
+      },
+      {
+        "name": "historical_and_fork_parent_owner_overlap",
+        "status": "WARNING",
+        "evidence": "Non-canonical historical owner overlaps exist across splits for distinct repo families: orig_owner overlaps tr/va=5, tr/te=20, va/te=9; PR source_url owner overlaps (excl. BugsJS) tr/va=0, tr/te=4 (asottile, intel, nrel, pslmodels), va/te=4 (cdent, flutter-bounty-hunters, lepture, remdelaportemathurin). Specifically, superlistapp/super_editor (10 test rows, fork id=1145044421, family dbid:281722314, repo_was_renamed=false) is a GitHub fork of Flutter-Bounty-Hunters/super_editor (id=281722314) while flutter-bounty-hunters/static_shock (family dbid:635564057) is in validation (0 overlap with train)."
+      },
+      {
+        "name": "benchmark_exclusions_v3",
+        "status": "PASS",
+        "evidence": "benchmark_exclusions_v3.json (131 blocked repos, 120 blocked owners): 0 repo violations (canonical or original), 0 canonical_owner violations, 0 PR source_url owner violations."
+      },
+      {
+        "name": "validation_test_provenance",
+        "status": "PASS",
+        "evidence": "0 BugsJS rows in val/test (all 27 BugsJS in train); 0 rewritten/synthesized statements in val/test; 2000/2000 test_patch present in val and test; f2p present val=1694, test=1677; docker image present val=1972, test=1996. Val statement_origin={raw_v2_issue:1126, swe_rebench_v1_issue:542, logics_swe_env_statement:304, multiswerl_resolved_issue:28}. Test statement_origin={raw_v2_issue:1150, logics_swe_env_statement:322, swe_rebench_v1_issue:524, multiswerl_resolved_issue:4}. Val verification_tier={swe_rebench_v21_exec_orig_issue:1123, swe_rebench_v2_exec_orig_issue:545, logics_env_verified:304, multiswerl_double_verified:28}. Test verification_tier={swe_rebench_v21_exec_orig_issue:1102, swe_rebench_v2_exec_orig_issue:572, logics_env_verified:322, multiswerl_double_verified:4}."
+      },
+      {
+        "name": "v10_overflow_rows",
+        "status": "PASS",
+        "evidence": "6 overflow rows in train explicitly labeled overflow_from_preserved_v10_*; all 6 have in_val_owner=false, in_test_owner=false, in_val_fam=false, in_test_fam=false.",
+        "rows": [
+          {"instance_id": "go-git__go-git-58", "canonical_repo": "go-git/go-git", "canonical_owner": "go-git", "repo_family_id": "dbid:229030654", "held_out_provenance": "overflow_from_preserved_v10_val", "language": "Go"},
+          {"instance_id": "cosmwasm__sylvia-213", "canonical_repo": "hashedone/sylvia", "canonical_owner": "hashedone", "repo_family_id": "dbid:495431586", "held_out_provenance": "overflow_from_preserved_v10_test", "language": "Rust"},
+          {"instance_id": "cosmwasm__sylvia-200", "canonical_repo": "hashedone/sylvia", "canonical_owner": "hashedone", "repo_family_id": "dbid:495431586", "held_out_provenance": "overflow_from_preserved_v10_test", "language": "Rust"},
+          {"instance_id": "jugglerchris__rust-html2text-165", "canonical_repo": "jugglerchris/rust-html2text", "canonical_owner": "jugglerchris", "repo_family_id": "dbid:77090471", "held_out_provenance": "overflow_from_preserved_v10_test", "language": "Rust"},
+          {"instance_id": "jugglerchris__rust-html2text-156", "canonical_repo": "jugglerchris/rust-html2text", "canonical_owner": "jugglerchris", "repo_family_id": "dbid:77090471", "held_out_provenance": "overflow_from_preserved_v10_test", "language": "Rust"},
+          {"instance_id": "worksapplications__sudachi.rs-183", "canonical_repo": "worksapplications/sudachi.rs", "canonical_owner": "worksapplications", "repo_family_id": "dbid:223582157", "held_out_provenance": "overflow_from_preserved_v10_val", "language": "Rust"}
+        ]
+      },
+      {
+        "name": "pilot_100_isolation",
+        "status": "PASS",
+        "evidence": "100 rows across 100 unique repos: 80 train, 20 validation, 0 test; all IDs verified present in train/validation."
+      },
+      {
+        "name": "ground_truth_column_separation",
+        "status": "PASS",
+        "evidence": "0 forbidden non-gt_ columns (pr_description, interface, patch, test_patch, gold_paths, FAIL_TO_PASS, PASS_TO_PASS absent). All 14 ground-truth columns use gt_ prefix."
+      },
+      {
+        "name": "diff_in_problem_statement_audit_discrepancy",
+        "status": "WARNING",
+        "evidence": "leakage_audit.json reports diff_in_problem_statement_count=0, but independent scan found 1 train row containing 'diff --git ': nativescript__nativescript-11582 (github_fullstack_mined_v11, nativescript/nativescript, len=3043). Snippet is a user-pasted markdown code block targeting node_modules/@nativescript/core/ui/dialogs/index.android.js (not gt_patch, which modifies packages/core/ui/dialogs/index.android.ts and .spec.ts; zero occurrences in val/test)."
+      },
+      {
+        "name": "required_field_validity",
+        "status": "PASS",
+        "evidence": "bad_canonical_repo=0, bad_base_commit=0 (all 40-hex SHA-1), malformed_source_url=0 (among present URLs), empty_or_short_stmt(<30)=0, empty_gold_paths=0, bad_gold_path_entries=0, empty_gt_patch=0, missing_license=0. Note: schema has no dedicated repo_url/git_url column; clone target derives from canonical_repo (and original_repo on 1804 renamed repos)."
+      },
+      {
+        "name": "optional_url_and_license_commit_completeness",
+        "status": "WARNING",
+        "evidence": "missing_source_url=9810 (56.8%: swe-rebench-v2=3269, swe-rebench-v2.1=3563, swe-rebench-v2-prs=1987, logics-swe-env-2.5k=991); missing_issue_url=14168 (82.0%: swe-rebench-v2=3860, swe-rebench-v2.1=7330, swe-rebench-v2-prs=1987, logics-swe-env-2.5k=991); license_commit_verified=false on 14758/17278 (85.4%); 275 non-BugsJS source_url vs canonical_repo diffs (265 match original_repo with repo_was_renamed=true; 10 are superlistapp/super_editor fork PR URLs pointing to parent Flutter-Bounty-Hunters/super_editor with repo_was_renamed=false)."
+      },
+      {
+        "name": "frozen_v11_known_shortfalls",
+        "status": "WARNING",
+        "evidence": "Preserved from dataset_audit.json (PASS_WITH_WARNINGS): total 17278 vs 20000 target (shortfall TS/TSX=530, JS/JSX=2164); application share 5170/17278 (29.92%) vs >=40% target; language skew across splits (train TS 34.4%, JS 21.3%, Py 23.7% vs val Py 36.7%, TS 21.8%, JS 9.6% and test Py 36.0%, TS 22.2%, JS 6.3%)."
+      }
+    ],
+    "language_distribution_by_split": {
+      "train": {"TypeScript/TSX": 4574, "Python": 3147, "JavaScript/JSX": 2822, "Other": 1236, "Java": 542, "PHP": 411, "Go": 273, "Rust": 273},
+      "validation": {"Python": 733, "TypeScript/TSX": 435, "Other": 284, "JavaScript/JSX": 191, "Java": 132, "PHP": 97, "Go": 64, "Rust": 64},
+      "test": {"Python": 720, "TypeScript/TSX": 443, "Other": 280, "JavaScript/JSX": 213, "Java": 126, "PHP": 92, "Go": 63, "Rust": 63}
+    }
+  },
+  "graph_generation_readiness": {
+    "checks": [
+      {
+        "name": "entrypoints_and_contracts",
+        "status": "PASS",
+        "evidence": "Indexing: ontograph.api.sync() -> ontograph.index.pipeline.sync_workspace(workspace, options=SyncOptions(...)). Snapshot pin: ontograph.api.pin_snapshot(). Retrieval & export: ontograph.retrieval.service.RetrievalService.retrieve(request, emit_projection=True, emit_features=True). Feature extraction: extract_feature_matrix() + save_feature_bundle()/load_feature_bundle() in ontograph.retrieval.features."
+      },
+      {
+        "name": "feature_and_export_schema",
+        "status": "PASS",
+        "evidence": "FEATURE_SCHEMA_V1: 40 float32 slots (0..7 lexical, 8..15 exact/diagnostics, 16..21 optional semantic disabled in tier0, 22..31 graph topology/discovery, 32..39 file metadata/protection/prebase co-change). Exported as safe .npz (allow_pickle=False) + .manifest.json with schema_version='features-v1', SHA-256 schema_digest, file_ids, paths, cochange_verified_prebase, and optional projection arrays (node_db_ids, node_kinds, file_mask, edge_src, edge_dst, edge_rel, edge_conf)."
+      },
+      {
+        "name": "limits_and_cache_layout",
+        "status": "PASS",
+        "evidence": "Discovery caps: MAX_FANOUT_PER_NODE=32, MAX_PER_FAMILY_FANOUT=16, MAX_SCAN_EDGES_DEFAULT=4096, MAX_SEED_FILES=24, MAX_SYMBOLS_PER_SEED_FILE=8, max_hops=2. Projection caps: MAX_PROJECTION_NODES=512 (context_reserve=64 -> file_cap=448), MAX_PROJECTION_EDGES=8192. Regime caps (flat_k, graph_k, semantic): VERIFIED_PATH_OR_TRACE=(48,32,false), STRONG_ERROR_OR_LEXICAL=(96,48,false), ORDINARY_NL=(160,64,true), VAGUE_OR_ZERO_OVERLAP=(256,96,true), BROADEN=(500,96,false), MAX_BROADEN_CAP=1000. Indexing defaults: max_file_bytes=2 MiB, max_retained_generations=2, min_free_disk_bytes=32 MiB, cache root ~/.cache/ontograph/<workspace_id_16hex>/ with index.db, cas/, graph_gen_N/, graph_payloads/p_<sha16>/, leases/, writer.lock."
+      },
+      {
+        "name": "zero_embeddings_llm_gpu_default",
+        "status": "PASS",
+        "evidence": "RetrievalService defaults to DisabledAdapter (available()=false, zero ML imports/allocations/inference). RetrievalRequest.enable_semantic=false, profile=DEFAULT. No LLM API calls, no transformer downloads, no GPU required. torch/transformers/sentence-transformers/onnxruntime are NOT_INSTALLED and no NVIDIA GPU present."
+      },
+      {
+        "name": "determinism_mapping_and_export_risks",
+        "status": "WARNING",
+        "risks": [
+          "service.py:749 builds cand_fids_order = list(p0_seen) + ... iterating over a Python set[int] instead of ordered p0_seed_ids.",
+          "discovery.py:443-444 comment claims re-sort by (is_file desc, node_id asc), but no sort runs before db_to_proj; with len(candidate_file_ids) > 448, truncation and dense node indices depend on list(p0_seen) order.",
+          "discovery.py:449-467 build_graph_projection() reads only forward OGCSR edges (edge_type 0..8); reverse edges (9..17 in rev_indptr/rev_indices/rev_edge_type) are omitted unless added downstream.",
+          "features.py:433-452 save_feature_bundle() omits projection.selected_file_ids and projection.node_keys, so direct candidate-row-to-projection-node mapping requires saving a sidecar or querying SQLite nodes.",
+          "service.py:793 hardcodes cochange_prebase=None (slot 39 always 0.0 via RetrievalService); git_cochange.py mines strict ancestors base_sha^ only when SyncOptions.base_commit is explicitly set (otherwise HEAD) and skips on shallow clones without full history — Step 2 should pass base_commit explicitly or disable cochange_enabled.",
+          "service.py:787-790 leaves file_degrees empty ({}) whenever graph_enabled is false (EXACT_ONLY/LEXICAL/PLAIN_BM25/corrupt graph); discovery.py:336 caps admitted discovered_files in BFS order before final hop sort; projection edge cap (8192) truncates highest (dst, rel, src) tuples rather than lowest confidence.",
+          "Candidate features rows (0..N-1, aligned to manifest.file_ids) and GraphProjection nodes (0..M-1, aligned to node_db_ids) use distinct index spaces; OGCSR compiler dense order is (kind, symbol_key), also distinct from SQLite autoincrement node_id."
+        ],
+        "evidence": "Identified 7 concrete ordering/mapping/export details during read-only inspection of Phase 1/2 code. No Phase 1/2 files were modified."
+      }
+    ]
+  },
+  "system_resources": {
+    "checks": [
+      {
+        "name": "compute_and_storage",
+        "status": "PASS",
+        "evidence": "8 CPU cores; 15Gi RAM (4.6Gi used, 10Gi available), 2.0Gi swap (1.9Gi free); /dev/nvme0n1p2 234G total, 42G used, 181G available (19%)."
+      },
+      {
+        "name": "runtime_and_packages",
+        "status": "PASS",
+        "evidence": "Python 3.12.3, uv 0.14.0, git 2.43.0, SQLite 3.45.1, numpy 2.5.5, scipy 1.18.1, tree-sitter 0.27.0, tree-sitter-javascript 0.25.0, tree-sitter-typescript 0.23.2, tree-sitter-python 0.25.0, pytest 9.2.0, ruff 0.17.8, mypy 2.5.0, hypothesis 6.177.1. ML/GPU packages absent (torch/transformers/sentence-transformers/onnxruntime NOT_INSTALLED; no_nvidia_gpu)."
+      },
+      {
+        "name": "corpus_and_cache_usage",
+        "status": "PASS",
+        "evidence": "Corpus total 7.8G (OntoGraph-20K-v1.1: 119M, OntoGraph-20K-v1.0: 153M, archive/Multi-SWE-RL-202504: 2.7G, archive/SWE-rebench-V2-PRs: 2.5G, archive/Multi-SWE-RL-Verified: 972M, archive/SWE-rebench-V2: 410M, archive/BugsJS-bug-dataset: 339M, archive/filtered: 192M, archive/Logics-SWE-Env-2.5K: 188M, archive/SWE-rebench-V2.1: 112M, archive/OntoGraph-10K-v1.1: 88M, archive/Gemini: 12M). ~/.cache/ontograph does not yet exist."
+      },
+      {
+        "name": "github_auth_and_access",
+        "status": "WARNING",
+        "evidence": "gh authenticated as itslokeshx (scopes: gist, read:org, repo, workflow; token expires 2026-12-21T13:14:04Z, auto-refreshes; refresh token expires 2027-06-21T05:14:04Z). Read-only API probes succeeded (expressjs/express, superlistapp/super_editor, Flutter-Bounty-Hunters/super_editor, kestra-io/kestra commit 40b56f74f27a1ecab8ec8e0219070694c4eeeeb0). Rate limits: core 2585/5000, graphql 4786/5000 (resets hourly). Scaling note: 17,278 cases span 4,724 unique repos; Step 2 must use bounded/partial git fetches rather than full clones."
+      }
+    ]
+  }
+}
