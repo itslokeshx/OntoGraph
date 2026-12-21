@@ -133,6 +133,17 @@ def test_stale_git_lock_detection_and_cleanup(tmp_path: Path) -> None:
     assert not (git_dir / "refs" / "heads" / "main.lock").exists()
     assert (git_dir / "HEAD").is_file()
 
+    # Orphaned tmp_pack_* cleanup must remove temp packs while keeping real packs untouched.
+    pack_dir = git_dir / "objects" / "pack"
+    pack_dir.mkdir(parents=True)
+    tmp_pack = pack_dir / "tmp_pack_ABC123"
+    real_pack = pack_dir / "pack-deadbeef.pack"
+    tmp_pack.write_bytes(b"partial")
+    real_pack.write_bytes(b"valid")
+    assert prep.clear_stale_tmp_packs(tmp_path) == 1
+    assert not tmp_pack.exists()
+    assert real_pack.is_file()
+
 
 def test_adaptive_concurrency_and_rolling_throughput() -> None:
     res = _load_script("phase03_resilience")
