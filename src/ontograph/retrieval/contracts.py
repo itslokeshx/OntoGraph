@@ -237,6 +237,9 @@ class GraphProjection:
     truncated_edges: int
     isolated_count: int
     context_reserved: int
+    node_file_ids: tuple[int, ...] = ()
+    truncated_protected_nodes: int = 0
+    include_reverse_edges: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -246,6 +249,7 @@ class GraphProjection:
             "node_db_ids": list(self.node_db_ids),
             "node_keys": list(self.node_keys),
             "node_kinds": list(self.node_kinds),
+            "node_file_ids": list(self.node_file_ids),
             "file_mask": list(self.file_mask),
             "selected_file_ids": list(self.selected_file_ids),
             "edge_src": list(self.edge_src),
@@ -253,9 +257,11 @@ class GraphProjection:
             "edge_rel": list(self.edge_rel),
             "edge_conf": [round(c, 6) for c in self.edge_conf],
             "truncated_nodes": self.truncated_nodes,
+            "truncated_protected_nodes": self.truncated_protected_nodes,
             "truncated_edges": self.truncated_edges,
             "isolated_count": self.isolated_count,
             "context_reserved": self.context_reserved,
+            "include_reverse_edges": self.include_reverse_edges,
         }
 
 

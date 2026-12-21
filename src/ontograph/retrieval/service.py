@@ -306,6 +306,7 @@ class RetrievalService:
         broaden_cap: int | None = None,
         emit_projection: bool = False,
         emit_features: bool = False,
+        include_reverse_edges: bool = False,
     ) -> tuple[RetrievalResponse, dict[str, Any], dict[str, Any] | None]:
         """Run one immutable-snapshot retrieval request.
 
@@ -742,33 +743,44 @@ class RetrievalService:
                 corpus_bm25_extra=extra_bm25,
             )
 
-            # Build bounded 512-node / 8,192-edge projection (NEVER shrinks the ranked pool!)
-            proj: GraphProjection | None = None
-            proj_file_ids: set[int] = set()
-            if snap.graph is not None and (emit_projection or emit_features or graph_enabled):
-                cand_fids_order = list(p0_seen) + [g.file_id for g in disc.discovered]
-                for rh in recovery_hits:
-                    if rh.file_id not in p0_seen:
-                        cand_fids_order.append(rh.file_id)
-                proj = build_graph_projection(
-                    snap,
-                    cand_fids_order,
-                    extra_context_node_ids=disc.visited_node_ids[:256],
-                    max_nodes=MAX_PROJECTION_NODES,
-                    max_edges=MAX_PROJECTION_EDGES,
-                )
-                proj_file_ids = set(proj.selected_file_ids)
-
             allow_aux = request.profile == RetrievalProfile.PLAIN_BM25
             ranked = rank_candidates(
                 pool,
                 profile=request.profile,
                 regime=budget.regime,
                 fusion_mode=request.fusion_mode,
-                projected_file_ids=proj_file_ids,
+                projected_file_ids=frozenset(),
                 include_tests=request.include_tests or allow_aux,
                 include_docs=request.include_docs or allow_aux,
             )
+
+            # Build bounded 512-node / 8,192-edge projection (NEVER shrinks the ranked pool!)
+            # Uses rank-preserving deterministic order with protected direct anchors strictly first.
+            proj: GraphProjection | None = None
+            proj_file_ids: set[int] = set()
+            if snap.graph is not None and (emit_projection or emit_features or graph_enabled):
+                protected_fids = [
+                    c.file_id for c in ranked if c.protection == ProtectionKind.DIRECT_ANCHOR
+                ]
+                cand_fids_order: list[int] = []
+                seen_order: set[int] = set()
+                for c_fid in [*protected_fids, *(c.file_id for c in ranked)]:
+                    if c_fid not in seen_order:
+                        seen_order.add(c_fid)
+                        cand_fids_order.append(c_fid)
+                proj = build_graph_projection(
+                    snap,
+                    cand_fids_order,
+                    protected_file_ids=protected_fids,
+                    extra_context_node_ids=disc.visited_node_ids[:256],
+                    max_nodes=MAX_PROJECTION_NODES,
+                    max_edges=MAX_PROJECTION_EDGES,
+                    include_reverse_edges=include_reverse_edges,
+                )
+                proj_file_ids = set(proj.selected_file_ids)
+                ranked = [
+                    replace(c, in_projected_graph=(c.file_id in proj_file_ids)) for c in ranked
+                ]
 
             # Optional 40-slot float32 Feature Schema v1 extraction (Phase 3 ready, no training!)
             feat_bundle: dict[str, Any] | None = None

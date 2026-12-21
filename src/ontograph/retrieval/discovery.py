@@ -13,6 +13,7 @@ from ontograph.graph.ontology import (
     NodeKind,
     RelationFamily,
     relation_family_from_directional,
+    reverse_relation_id,
 )
 from ontograph.retrieval.contracts import GraphProjection
 from ontograph.snapshots import SnapshotHandle
@@ -372,23 +373,52 @@ def discover_graph_candidates(
     return out
 
 
+_EDGE_FAMILY_RELEVANCE: dict[int, int] = {
+    int(RelationFamily.CALLS): 0,
+    int(RelationFamily.HTTP_LINK): 0,
+    int(RelationFamily.UI_LINK): 0,
+    int(RelationFamily.ACCESSES_DATA): 0,
+    int(RelationFamily.IMPORTS): 1,
+    int(RelationFamily.INHERITS): 1,
+    int(RelationFamily.TESTS): 2,
+    int(RelationFamily.CO_CHANGE): 3,
+    int(RelationFamily.CONTAINS): 4,
+}
+
+
+def _dedup_preserve_order(items: Sequence[int]) -> list[int]:
+    out: list[int] = []
+    seen: set[int] = set()
+    for item in items:
+        if item not in seen:
+            seen.add(item)
+            out.append(item)
+    return out
+
+
 def build_graph_projection(
     snap: SnapshotHandle,
-    candidate_file_ids: list[int],
+    candidate_file_ids: Sequence[int],
     *,
+    protected_file_ids: Sequence[int] = (),
     extra_context_node_ids: Sequence[int] = (),
     max_nodes: int = MAX_PROJECTION_NODES,
     max_edges: int = MAX_PROJECTION_EDGES,
     context_reserve: int = 64,
+    include_reverse_edges: bool = False,
 ) -> GraphProjection:
     """Build deterministic bounded subgraph projection (<=512 nodes, <=8,192 directed edges).
 
-    All emitted edge endpoints are valid dense indices into `node_db_ids`. Self-loops are excluded.
+    Protected direct anchors are admitted before non-protected candidates and may consume
+    context reserve before being dropped. Nodes are sorted by (file_mask desc, node_id asc).
+    Edges are selected by relevance and confidence prior to applying `max_edges` (keeping
+    canonical forward+reverse pairs together when `include_reverse_edges=True`), then emitted
+    in deterministic `(dst, rel, src)` order. Self-loops are excluded.
     """
     reader = snap.graph
     conn = snap.conn
 
-    # Load file node IDs for candidate files in priority order.
+    # Load file node IDs for candidate files.
     file_node_rows = conn.execute(
         "SELECT file_id, node_id, symbol_key, kind FROM nodes WHERE kind = ?",
         (int(NodeKind.FILE),),
@@ -397,13 +427,26 @@ def build_graph_projection(
         int(r[0]): (int(r[1]), str(r[2]), int(r[3])) for r in file_node_rows if r[0] is not None
     }
 
-    selected_nodes: list[tuple[int, str, int, int]] = []  # (node_id, key, kind, is_file_mask)
-    selected_file_ids: list[int] = []
-    seen_db_ids: set[int] = set()
-    file_cap = max(0, max_nodes - context_reserve)
-    truncated_nodes = 0
+    protected_ordered = _dedup_preserve_order(protected_file_ids)
+    protected_set = set(protected_ordered)
+    ordered_candidates = _dedup_preserve_order([*protected_ordered, *candidate_file_ids])
+    protected_in_graph = [
+        fid
+        for fid in protected_ordered
+        if (entry := fid_to_node.get(fid)) is not None and reader.dense_index(entry[0]) is not None
+    ]
 
-    for fid in candidate_file_ids:
+    # Reserve context slots when feasible, but allow protected anchors to consume reserve first.
+    base_file_cap = max(0, max_nodes - context_reserve)
+    file_cap = min(max_nodes, max(base_file_cap, len(protected_in_graph)))
+
+    # (node_id, key, kind, is_file_mask, file_id_or_neg1)
+    selected_nodes: list[tuple[int, str, int, int, int]] = []
+    seen_db_ids: set[int] = set()
+    truncated_nodes = 0
+    truncated_protected_nodes = 0
+
+    for fid in ordered_candidates:
         entry = fid_to_node.get(fid)
         if entry is None:
             continue
@@ -412,22 +455,27 @@ def build_graph_projection(
             continue
         if len(selected_nodes) >= file_cap:
             truncated_nodes += 1
+            if fid in protected_set:
+                truncated_protected_nodes += 1
             continue
         seen_db_ids.add(nid)
-        selected_nodes.append((nid, skey, kind, 1))
-        selected_file_ids.append(fid)
+        selected_nodes.append((nid, skey, kind, 1, fid))
 
-    # Fill reserved context slots with visited symbol/route/data nodes (never PACKAGE/UNRESOLVED).
+    # Fill remaining context slots with visited symbol/route/data nodes (never PACKAGE/UNRESOLVED).
     ctx_reserved_used = 0
     if extra_context_node_ids and len(selected_nodes) < max_nodes:
-        ph = ",".join("?" for _ in extra_context_node_ids[:256])
+        ctx_ids = _dedup_preserve_order(extra_context_node_ids)[:256]
+        ph = ",".join("?" for _ in ctx_ids)
         ctx_rows = conn.execute(
-            f"SELECT node_id, symbol_key, kind FROM nodes WHERE node_id IN ({ph}) "
+            f"SELECT node_id, file_id, symbol_key, kind FROM nodes WHERE node_id IN ({ph}) "
             "ORDER BY node_id ASC",
-            extra_context_node_ids[:256],
+            ctx_ids,
         ).fetchall()
         for r in ctx_rows:
-            nid, skey, kind = int(r[0]), str(r[1]), int(r[2])
+            nid = int(r[0])
+            nfid = int(r[1]) if r[1] is not None else -1
+            skey = str(r[2])
+            kind = int(r[3])
             if kind in (int(NodeKind.PACKAGE), int(NodeKind.UNRESOLVED)):
                 continue
             if nid in seen_db_ids or reader.dense_index(nid) is None:
@@ -437,16 +485,24 @@ def build_graph_projection(
                 continue
             seen_db_ids.add(nid)
             is_file = 1 if kind == int(NodeKind.FILE) else 0
-            selected_nodes.append((nid, skey, kind, is_file))
+            selected_nodes.append((nid, skey, kind, is_file, nfid))
             ctx_reserved_used += 1
 
-    # Re-sort deterministically by (is_file desc, node_id asc) for stable dense indexing.
-    db_to_proj: dict[int, int] = {nid: idx for idx, (nid, _k, _kd, _m) in enumerate(selected_nodes)}
+    # Actually sort deterministically by (is_file desc, node_id asc) for stable dense indexing.
+    selected_nodes.sort(key=lambda t: (-t[3], t[0]))
+    selected_file_ids = [t[4] for t in selected_nodes if t[3] == 1 and t[4] >= 0]
+    db_to_proj: dict[int, int] = {
+        nid: idx for idx, (nid, _k, _kd, _m, _fid) in enumerate(selected_nodes)
+    }
+    protected_proj: set[int] = {
+        idx for idx, (_nid, _k, _kd, m, fid) in enumerate(selected_nodes) if m == 1 and fid in protected_set
+    }
+    file_proj: set[int] = {idx for idx, (_nid, _k, _kd, m, _fid) in enumerate(selected_nodes) if m == 1}
 
-    # Collect directed induced edges within the retained projection nodes (skip self-loops).
-    edge_tuples: list[tuple[int, int, int, float]] = []  # (dst, rel, src, conf)
-    truncated_edges = 0
-    for src_proj, (src_db, _skey, _kind, _m) in enumerate(selected_nodes):
+    # Collect canonical forward induced edges within retained nodes (skip self-loops).
+    # Deduplicate (src_proj, dst_proj, rel_id) keeping highest confidence.
+    canon_edges: dict[tuple[int, int, int], float] = {}
+    for src_proj, (src_db, _skey, _kind, _m, _fid) in enumerate(selected_nodes):
         dense = reader.dense_index(src_db)
         if dense is None:
             continue
@@ -464,15 +520,41 @@ def build_graph_projection(
             conf = float(reader.conf[pos])
             if not math.isfinite(conf):
                 conf = 0.0
-            edge_tuples.append((dst_proj, rel_id, src_proj, conf))
+            key = (src_proj, dst_proj, rel_id)
+            prev_c = canon_edges.get(key)
+            if prev_c is None or conf > prev_c:
+                canon_edges[key] = conf
 
-    # Deterministic edge order: (dst, rel, src)
+    def _edge_priority(item: tuple[tuple[int, int, int], float]) -> tuple[int, int, float, int, int, int]:
+        (s_p, d_p, r_id), conf = item
+        if s_p in protected_proj or d_p in protected_proj:
+            band = 0
+        elif s_p in file_proj and d_p in file_proj:
+            band = 1
+        elif s_p in file_proj or d_p in file_proj:
+            band = 2
+        else:
+            band = 3
+        fam = int(relation_family_from_directional(r_id))
+        rel_rank = _EDGE_FAMILY_RELEVANCE.get(fam, 9)
+        return (band, rel_rank, -conf, d_p, r_id, s_p)
+
+    ranked_canon = sorted(canon_edges.items(), key=_edge_priority)
+    pair_cap = (max_edges // 2) if include_reverse_edges else max_edges
+    kept_canon = ranked_canon[: max(0, pair_cap)]
+    dropped_canon = len(ranked_canon) - len(kept_canon)
+    truncated_edges = dropped_canon * (2 if include_reverse_edges else 1)
+
+    # Build emitted directed edges (optional reverse pairs) and sort strictly by (dst, rel, src).
+    edge_tuples: list[tuple[int, int, int, float]] = []  # (dst, rel, src, conf)
+    for (src_proj, dst_proj, rel_id), conf in kept_canon:
+        edge_tuples.append((dst_proj, rel_id, src_proj, conf))
+        if include_reverse_edges:
+            rev_rel = reverse_relation_id(rel_id)
+            edge_tuples.append((src_proj, rev_rel, dst_proj, conf))
     edge_tuples.sort(key=lambda t: (t[0], t[1], t[2]))
-    if len(edge_tuples) > max_edges:
-        truncated_edges = len(edge_tuples) - max_edges
-        edge_tuples = edge_tuples[:max_edges]
 
-    # Count isolated vertices in the projected subgraph
+    # Count isolated vertices in the projected subgraph.
     active_verts: set[int] = set()
     for dst_p, _rel, src_p, _c in edge_tuples:
         active_verts.add(src_p)
@@ -493,4 +575,7 @@ def build_graph_projection(
         truncated_edges=truncated_edges,
         isolated_count=isolated_count,
         context_reserved=ctx_reserved_used,
+        node_file_ids=tuple(t[4] for t in selected_nodes),
+        truncated_protected_nodes=truncated_protected_nodes,
+        include_reverse_edges=include_reverse_edges,
     )

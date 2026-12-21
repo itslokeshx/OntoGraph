@@ -438,17 +438,37 @@ def save_feature_bundle(
         arrays["node_db_ids"] = np.asarray(projection.node_db_ids, dtype=np.int64)
         arrays["node_kinds"] = np.asarray(projection.node_kinds, dtype=np.int8)
         arrays["file_mask"] = np.asarray(projection.file_mask, dtype=np.int8)
+        arrays["selected_file_ids"] = np.asarray(projection.selected_file_ids, dtype=np.int64)
+        node_fids = (
+            projection.node_file_ids
+            if projection.node_file_ids
+            else tuple(-1 for _ in projection.node_db_ids)
+        )
+        arrays["node_file_ids"] = np.asarray(node_fids, dtype=np.int64)
         arrays["edge_src"] = np.asarray(projection.edge_src, dtype=np.int32)
         arrays["edge_dst"] = np.asarray(projection.edge_dst, dtype=np.int32)
         arrays["edge_rel"] = np.asarray(projection.edge_rel, dtype=np.int8)
         arrays["edge_conf"] = np.asarray(projection.edge_conf, dtype=np.float32)
 
     np.savez(npz_path, **arrays)  # type: ignore[arg-type]
-    full_manifest = {
+    full_manifest: dict[str, Any] = {
         **manifest,
         "npz_file": npz_path.name,
         "has_projection": projection is not None,
     }
+    if projection is not None:
+        full_manifest.update(
+            {
+                "selected_file_ids": list(projection.selected_file_ids),
+                "node_keys": list(projection.node_keys),
+                "truncated_nodes": projection.truncated_nodes,
+                "truncated_protected_nodes": projection.truncated_protected_nodes,
+                "truncated_edges": projection.truncated_edges,
+                "isolated_count": projection.isolated_count,
+                "context_reserved": projection.context_reserved,
+                "include_reverse_edges": projection.include_reverse_edges,
+            }
+        )
     json_path.write_text(json.dumps(full_manifest, indent=2), encoding="utf-8")
     return npz_path, json_path
 
