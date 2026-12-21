@@ -1,0 +1,26 @@
+{
+  "basis": "measured_pilot_fresh_cases",
+  "caveat": "Extrapolated from 99 full-stack application pilot cases (100% unique repos). In the full 17,124 corpus (~4,724 unique repos), repo fetch & index reuse across multiple tasks per repo will reduce wall time and raw checkout disk if cached, while large monorepos may raise tail p95 latency and RAM.",
+  "estimated_storage_gb": {
+    "free_disk_available_gb": 169.05,
+    "if_all_17124_checkouts_and_caches_kept": 1665.67,
+    "if_ephemeral_repos_and_caches_deleted_after_each_repo_peak": 1.48,
+    "serialized_graphs_only": 1.09
+  },
+  "estimated_wall_hours": {
+    "bounded_2_workers_eff_1_5x": 45.5,
+    "bounded_4_workers_eff_3_0x": 22.75,
+    "serial_mean_based": 68.26,
+    "serial_p50_based": 34.21
+  },
+  "generated_at_utc": "2026-12-21T11:03:43.769903+00:00",
+  "per_case_basis": {
+    "mean_cache_allocated_bytes": 60038027.9,
+    "mean_repo_bytes": 44337803.0,
+    "mean_serialized_bytes": 68118.7,
+    "mean_total_case_s": 14.35,
+    "p50_total_case_s": 7.192
+  },
+  "pilot_sample_size": 96,
+  "target_eligible_cases": 17124
+}

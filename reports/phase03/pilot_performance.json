@@ -1,0 +1,208 @@
+{
+  "cache_hit_rate": {
+    "index_noop_count": 1,
+    "index_noop_rate": 0.0103,
+    "repo_reused_count": 1,
+    "repo_reused_rate": 0.0103
+  },
+  "cases_failed": 2,
+  "cases_resumed_reused": 1,
+  "cases_retried_fetch": 0,
+  "cases_succeeded": 97,
+  "cases_total": 99,
+  "disk_bytes": {
+    "caches_bytes": 5871071376,
+    "graphs_bytes": 7660073,
+    "peak_work_root_bytes": 10315744448,
+    "per_case_artifact_bytes": {
+      "count": 97,
+      "max": 174787.0,
+      "mean": 68118.732,
+      "min": 12426.0,
+      "p50": 72306.0,
+      "p95": 114674.0
+    },
+    "per_case_cache_allocated_bytes": {
+      "count": 97,
+      "max": 830980096.0,
+      "mean": 60038027.876,
+      "min": 958464.0,
+      "p50": 20316160.0,
+      "p95": 220273049.6
+    },
+    "per_case_repo_bytes": {
+      "count": 97,
+      "max": 973541538.0,
+      "mean": 44337802.979,
+      "min": 277858.0,
+      "p50": 10545544.0,
+      "p95": 155218686.0
+    },
+    "repos_bytes": 4428685725
+  },
+  "generated_at_utc": "2026-12-21T11:03:43.769152+00:00",
+  "graph_size": {
+    "candidates": {
+      "count": 97,
+      "max": 387.0,
+      "mean": 137.258,
+      "min": 20.0,
+      "p50": 144.0,
+      "p95": 224.0
+    },
+    "directed_edges": {
+      "count": 97,
+      "max": 2064.0,
+      "mean": 648.186,
+      "min": 0.0,
+      "p50": 594.0,
+      "p95": 1728.8
+    },
+    "nodes": {
+      "count": 97,
+      "max": 512.0,
+      "mean": 246.072,
+      "min": 31.0,
+      "p50": 271.0,
+      "p95": 410.0
+    }
+  },
+  "integrity_violations": 0,
+  "max_workers": 3,
+  "memory_bytes": {
+    "peak_system_used_bytes": 10273251328,
+    "worker_vm_hwm_bytes": {
+      "count": 97,
+      "max": 1585610752.0,
+      "mean": 965541634.639,
+      "min": 229068800.0,
+      "p50": 841682944.0,
+      "p95": 1585610752.0
+    }
+  },
+  "row_load_ms": {
+    "count": 97,
+    "max": 0.001,
+    "mean": 0.0,
+    "min": 0.0,
+    "p50": 0.0,
+    "p95": 0.0
+  },
+  "timings_ms_all_ok": {
+    "checkout_verify_ms": {
+      "count": 97,
+      "max": 80840.212,
+      "mean": 5416.104,
+      "min": 2.202,
+      "p50": 2756.419,
+      "p95": 15441.394
+    },
+    "fetch_ms": {
+      "count": 97,
+      "max": 9971.971,
+      "mean": 2169.021,
+      "min": 0.0,
+      "p50": 1699.366,
+      "p95": 6295.092
+    },
+    "index_ms": {
+      "count": 97,
+      "max": 92719.138,
+      "mean": 5951.409,
+      "min": 39.193,
+      "p50": 1472.558,
+      "p95": 22542.893
+    },
+    "projection_ms": {
+      "count": 97,
+      "max": 48.643,
+      "mean": 5.15,
+      "min": 0.222,
+      "p50": 2.84,
+      "p95": 17.158
+    },
+    "retrieve_ms": {
+      "count": 97,
+      "max": 1295.812,
+      "mean": 187.932,
+      "min": 13.043,
+      "p50": 96.578,
+      "p95": 623.142
+    },
+    "serialize_ms": {
+      "count": 97,
+      "max": 10.04,
+      "mean": 1.989,
+      "min": 1.097,
+      "p50": 1.772,
+      "p95": 3.061
+    },
+    "total_case_ms": {
+      "count": 97,
+      "max": 118565.147,
+      "mean": 14206.586,
+      "min": 464.669,
+      "p50": 7168.851,
+      "p95": 46085.256
+    }
+  },
+  "timings_ms_fresh_only": {
+    "checkout_verify_ms": {
+      "count": 96,
+      "max": 80840.212,
+      "mean": 5472.499,
+      "min": 1071.349,
+      "p50": 2821.226,
+      "p95": 15543.961
+    },
+    "fetch_ms": {
+      "count": 96,
+      "max": 9971.971,
+      "mean": 2191.614,
+      "min": 1114.752,
+      "p50": 1700.038,
+      "p95": 6302.408
+    },
+    "index_ms": {
+      "count": 96,
+      "max": 92719.138,
+      "mean": 6012.994,
+      "min": 90.382,
+      "p50": 1480.146,
+      "p95": 22596.032
+    },
+    "projection_ms": {
+      "count": 96,
+      "max": 48.643,
+      "mean": 5.159,
+      "min": 0.222,
+      "p50": 2.774,
+      "p95": 17.273
+    },
+    "retrieve_ms": {
+      "count": 96,
+      "max": 1295.812,
+      "mean": 188.683,
+      "min": 13.043,
+      "p50": 96.04,
+      "p95": 627.122
+    },
+    "serialize_ms": {
+      "count": 96,
+      "max": 10.04,
+      "mean": 1.984,
+      "min": 1.097,
+      "p50": 1.772,
+      "p95": 3.073
+    },
+    "total_case_ms": {
+      "count": 96,
+      "max": 118565.147,
+      "mean": 14349.731,
+      "min": 2565.971,
+      "p50": 7191.998,
+      "p95": 46309.935
+    }
+  },
+  "total_wall_elapsed_s": 472.524
+}
