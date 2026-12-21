@@ -30,7 +30,7 @@ import tarfile
 import threading
 import time
 from collections import Counter, defaultdict
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
@@ -38,8 +38,11 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SRC_DIR = REPO_ROOT / "src"
+SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
 
 from ontograph.config import POLICY_VERSION  # noqa: E402
 from ontograph.graph.ontology import ONTOLOGY_SCHEMA_HASH  # noqa: E402
@@ -47,6 +50,20 @@ from ontograph.retrieval.contracts import FEATURE_SCHEMA_VERSION  # noqa: E402
 from ontograph.retrieval.discovery import MAX_PROJECTION_EDGES, MAX_PROJECTION_NODES  # noqa: E402
 from ontograph.retrieval.features import FEATURE_SCHEMA_DIGEST  # noqa: E402
 from ontograph.retrieval.query_compaction import MAX_QUERY_TEXT_CHARS  # noqa: E402
+from phase03_resilience import (  # noqa: E402
+    AdaptiveConcurrency,
+    CpuSampler,
+    NetworkController,
+    RollingThroughput,
+    SwapSampler,
+    atomic_write_json,
+    extract_retry_after_from_text,
+    is_connectivity_error,
+    is_stale_git_lock_error,
+    read_power_status,
+    read_ram_and_swap,
+    read_thermal_status,
+)
 
 DEFAULT_DATASET_DIR = Path("Corpus/OntoGraph-20K-v1.1")
 DEFAULT_ELIGIBILITY_DIR = Path("data/phase03/eligibility")
@@ -70,7 +87,7 @@ _THREAD_CAP_ENV: dict[str, str] = {
     "RAYON_NUM_THREADS": "1",
 }
 _RETRYABLE_CLASSES: frozenset[str] = frozenset(
-    {"network_timeout", "github_rate_limit", "resource_exhaustion"}
+    {"network_timeout", "github_rate_limit", "resource_exhaustion", "stale_git_lock"}
 )
 _ALLOWED_MISSING_SUBSET_FILES: frozenset[str] = frozenset(
     {
@@ -143,6 +160,30 @@ def _git_head_sha(repo_root: Path = REPO_ROOT) -> str:
         return "unknown"
 
 
+def _git_src_tree_sha(commit_ref: str = "HEAD", repo_root: Path = REPO_ROOT) -> str:
+    try:
+        return subprocess.check_output(
+            ["git", "-C", str(repo_root), "rev-parse", f"{commit_ref}:src/ontograph"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return ""
+
+
+def _make_src_tree_compat_checker(current_src_tree: str) -> Callable[[str], bool]:
+    cache: dict[str, bool] = {}
+
+    def _is_same_src(saved_commit: str) -> bool:
+        if not current_src_tree or not saved_commit or saved_commit == "unknown":
+            return False
+        if saved_commit not in cache:
+            cache[saved_commit] = _git_src_tree_sha(saved_commit) == current_src_tree
+        return cache[saved_commit]
+
+    return _is_same_src
+
+
 def compute_run_config_hashes(
     *,
     dataset_revision: str,
@@ -176,12 +217,28 @@ def compute_run_config_hashes(
     }
 
 
-def is_config_compatible(saved: dict[str, Any], current: dict[str, str]) -> tuple[bool, list[str]]:
-    """Verify a checkpoint/shard manifest matches the active dataset/code/feature config."""
+def is_config_compatible(
+    saved: dict[str, Any],
+    current: dict[str, str],
+    *,
+    compatible_commits: set[str] | None = None,
+    compatible_commit_fn: Callable[[str], bool] | None = None,
+) -> tuple[bool, list[str]]:
+    """Verify a checkpoint/shard manifest matches the active dataset/code/feature config.
+
+    Allows execution-only runner commit updates ONLY when explicitly permitted via
+    `compatible_commits` or `compatible_commit_fn` (verified identical src/ontograph tree SHA)
+    AND every numerical contract hash matches identically.
+    """
     mismatches: list[str] = []
     for key, cur_val in current.items():
         old_val = str(saved.get(key, ""))
         if old_val != cur_val:
+            if key == "ontograph_commit_sha" and old_val:
+                if compatible_commits and old_val in compatible_commits:
+                    continue
+                if compatible_commit_fn is not None and compatible_commit_fn(old_val):
+                    continue
             mismatches.append(f"{key}:saved={old_val[:16]}!=current={cur_val[:16]}")
     return (len(mismatches) == 0, mismatches)
 
@@ -349,17 +406,25 @@ def classify_failure(status: str, error_text: str) -> tuple[str, bool]:
         return "determinism_failure", False
     if status == "validation_failed":
         return "graph_integrity_failure", False
+    if is_stale_git_lock_error(error_text):
+        return "stale_git_lock", True
     if "rate limit" in low or "http 429" in low or "too many requests" in low or "secondary" in low:
         return "github_rate_limit", True
-    if "timeout" in low or "timed out" in low or "connection reset" in low or "tls" in low:
-        return "network_timeout", True
     if "could not find remote ref" in low or "not our ref" in low or "head mismatch" in low:
         return "commit_unavailable", False
     if "repository not found" in low or "does not appear to be a git repository" in low:
         return "repository_unavailable", False
+    if is_connectivity_error(error_text):
+        return "network_timeout", True
     if "disk safeguard" in low or "no space left" in low or "memory" in low or "oom" in low:
         return "resource_exhaustion", True
-    if "parse" in low or "syntaxerror" in low or "unicodedecodeerror" in low:
+    if (
+        "parse" in low
+        or "syntaxerror" in low
+        or "unicodedecodeerror" in low
+        or "unicodeencodeerror" in low
+        or "surrogates not allowed" in low
+    ):
         return "parsing_failure", False
     if "keyerror" in low or "invalid_input" in low or "not eligible" in low:
         return "invalid_dataset_field", False
@@ -439,6 +504,8 @@ def load_verified_checkpoints(
     shards_dir: Path,
     quarantine_dir: Path,
     current_config: dict[str, str],
+    compatible_commits: set[str] | None = None,
+    compatible_commit_fn: Callable[[str], bool] | None = None,
 ) -> tuple[set[str], dict[str, dict[str, Any]], int, list[dict[str, str]]]:
     """Verify shards, quarantine corrupt ones, reject incompatible configs, and restore IDs."""
     completed: set[str] = set()
@@ -460,7 +527,12 @@ def load_verified_checkpoints(
 
         cfg_saved = mf.get("config_hashes")
         if isinstance(cfg_saved, dict):
-            ok_cfg, mismatches = is_config_compatible(cfg_saved, current_config)
+            ok_cfg, mismatches = is_config_compatible(
+                cfg_saved,
+                current_config,
+                compatible_commits=compatible_commits,
+                compatible_commit_fn=compatible_commit_fn,
+            )
             if not ok_cfg:
                 raise RuntimeError(
                     f"Incompatible checkpoint detected in {mf_path.name}: {mismatches}. "
@@ -562,13 +634,14 @@ def _run_case_subprocess(
 
     dt_ms = round((time.perf_counter() - t0) * 1000.0, 3)
     if proc.returncode != 0:
-        err_tail = (stderr or stdout or "")[-600:].strip()
+        err_tail = (stderr or stdout or "")[-2000:].strip()
         fcls, retryable = classify_failure("processing_failed", err_tail)
         return {
             "instance_id": instance_id,
             "status": "processing_failed",
             "failure_class": fcls,
             "retryable": retryable,
+            "retry_after_s": extract_retry_after_from_text(err_tail),
             "error": f"exit={proc.returncode}:{err_tail}",
             "worker_elapsed_ms": dt_ms,
         }
@@ -631,7 +704,7 @@ def _run_case_subprocess(
 
 
 def _process_repo_group(payload: dict[str, Any]) -> dict[str, Any]:
-    """Process all pending cases of ONE canonical_repo sequentially (isolated cache/checkout)."""
+    """Process pending cases of ONE canonical_repo sequentially (isolated cache/checkout)."""
     repo_slug = str(payload["repo_slug"])
     safe_slug = repo_slug.replace("/", "__")
     work_root = Path(payload["work_root"])
@@ -639,13 +712,21 @@ def _process_repo_group(payload: dict[str, Any]) -> dict[str, Any]:
     cache_dir = work_root / "caches" / safe_slug
     tmp_rows_dir = work_root / "tmp_rows"
     tmp_rows_dir.mkdir(parents=True, exist_ok=True)
+    stop_file_str = payload.get("stop_file")
+    stop_file = Path(stop_file_str) if stop_file_str else None
     results: list[dict[str, Any]] = []
     peak_rc = 0
     t_repo = time.perf_counter()
     rows_map: dict[str, dict[str, Any]] = payload.get("rows_map") or {}
+    cases_list: list[dict[str, Any]] = list(payload["cases"])
+    stopped_early = False
+    processed = 0
 
     try:
-        for rec in payload["cases"]:
+        for rec in cases_list:
+            if stop_file is not None and stop_file.exists():
+                stopped_early = True
+                break
             iid = str(rec["instance_id"])
             rj: Path | None = None
             ej: Path | None = None
@@ -672,12 +753,19 @@ def _process_repo_group(payload: dict[str, Any]) -> dict[str, Any]:
                     rj.unlink(missing_ok=True)
                 if ej is not None:
                     ej.unlink(missing_ok=True)
+            processed += 1
             res["split"] = str(payload["split"])
             results.append(res)
             cur_rc = _dir_size_bytes(repo_dir) + _dir_size_bytes(cache_dir)
             peak_rc = max(peak_rc, cur_rc)
+            # Stop immediately inside this repo group on connectivity failure so we don't rack up
+            # dozens of outage errors against one repo before the controller probes GitHub.
+            if res["status"] != "ok" and is_connectivity_error(str(res.get("error", ""))):
+                if processed < len(cases_list):
+                    stopped_early = True
+                break
     finally:
-        if not bool(payload.get("keep_repos", False)):
+        if not bool(payload.get("keep_repos", False)) and not stopped_early:
             if repo_dir.exists():
                 shutil.rmtree(repo_dir, ignore_errors=True)
             if cache_dir.exists():
@@ -688,6 +776,8 @@ def _process_repo_group(payload: dict[str, Any]) -> dict[str, Any]:
         "results": results,
         "peak_repo_cache_bytes": peak_rc,
         "repo_elapsed_s": round(time.perf_counter() - t_repo, 3),
+        "stopped_early": stopped_early,
+        "remaining_cases": max(0, len(cases_list) - processed),
     }
 
 
@@ -754,12 +844,18 @@ def _write_durable_shard(
     if not loc_ver["valid"]:
         raise RuntimeError(f"Local staged shard failed verification: {loc_ver}")
 
-    # Atomic copy + fsync + destination checksum re-check (safe on Google Drive FUSE).
-    shutil.copyfile(local_tar, tmp_dest_tar)
+    # Atomic copy + fsync + destination checksum re-check (safe on power loss & FUSE).
+    with local_tar.open("rb") as src_fh, tmp_dest_tar.open("wb") as dst_fh:
+        shutil.copyfileobj(src_fh, dst_fh, length=1024 * 1024)
+        dst_fh.flush()
+        os.fsync(dst_fh.fileno())
     os.replace(tmp_dest_tar, final_tar)
     if _sha256_file(final_tar) != shard_sha:
         raise RuntimeError(f"Persistent shard copy checksum mismatch: {final_tar}")
-    shutil.copyfile(local_mf, tmp_dest_mf)
+    with local_mf.open("rb") as src_fh, tmp_dest_mf.open("wb") as dst_fh:
+        shutil.copyfileobj(src_fh, dst_fh)
+        dst_fh.flush()
+        os.fsync(dst_fh.fileno())
     os.replace(tmp_dest_mf, final_mf)
 
     # Clean local staging & per-case graph dirs only after durable destination verification.
@@ -772,15 +868,102 @@ def _write_durable_shard(
     return final_mf
 
 
+def recover_unflushed_graphs(
+    *,
+    work_root: Path,
+    shards_dir: Path,
+    split: str,
+    config_hashes: dict[str, str],
+    completed_ids: set[str],
+    next_shard_idx: int,
+    eligible_ids: set[str],
+    require_seal_marker: bool = True,
+) -> tuple[list[str], int]:
+    """Recover verified unflushed graph dirs after crash/power-loss and drop incomplete tmps."""
+    graphs_dir = work_root / "graphs"
+    if not graphs_dir.is_dir():
+        return [], next_shard_idx
+    from prepare_phase03_graphs import validate_serialized_case
+
+    recovered_recs: list[dict[str, Any]] = []
+    for entry in sorted(graphs_dir.iterdir()):
+        if not entry.is_dir():
+            continue
+        name = entry.name
+        if name.startswith(".") or ".tmp." in name:
+            shutil.rmtree(entry, ignore_errors=True)
+            continue
+        if name in completed_ids:
+            # Already durably stored in a verified shard; prevent duplicate and reclaim space.
+            shutil.rmtree(entry, ignore_errors=True)
+            continue
+        if name not in eligible_ids:
+            continue
+        md_p = entry / "metadata.json"
+        seal_p = entry / ".complete.json"
+        if not md_p.is_file() or (require_seal_marker and not seal_p.is_file()):
+            # Incomplete write from crash before completion marker; reject cleanly.
+            shutil.rmtree(entry, ignore_errors=True)
+            continue
+        try:
+            md = json.loads(md_p.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            shutil.rmtree(entry, ignore_errors=True)
+            continue
+        if str(md.get("split")) != split:
+            continue
+        val = validate_serialized_case(entry)
+        det = md.get("determinism") or {}
+        if not val.get("valid") or not det.get("identical"):
+            shutil.rmtree(entry, ignore_errors=True)
+            continue
+        gt = md["ground_truth_post_hoc"]
+        recovered_recs.append(
+            {
+                "instance_id": name,
+                "split": split,
+                "status": "ok",
+                "recovered_after_crash": True,
+                "canonical_repo": str(md.get("canonical_repo", "")),
+                "base_commit": str(md.get("base_commit", "")),
+                "worker_elapsed_ms": 0.0,
+                "query_compacted": bool((md.get("query_compaction") or {}).get("was_compacted")),
+                "gold_in_pool": int(gt["gold_in_candidate_pool"]),
+                "gold_in_projection": int(gt["gold_in_graph_projection"]),
+                "gold_file_count": int(gt["gold_file_count"]),
+                "num_nodes": int(val["num_nodes"]),
+                "num_edges": int(val["num_edges"]),
+                "numerical_sha256": str(det["run1_numerical_sha256"]),
+                "vm_hwm_bytes": int((md.get("resources") or {}).get("vm_hwm_bytes", 0)),
+                "serialized_bytes": int(
+                    (md.get("resources") or {}).get("serialized_case_bytes", 0)
+                ),
+            }
+        )
+    if not recovered_recs:
+        return [], next_shard_idx
+    _write_durable_shard(
+        work_root=work_root,
+        shards_dir=shards_dir,
+        split=split,
+        shard_index=next_shard_idx,
+        config_hashes=config_hashes,
+        batch_results=recovered_recs,
+        peak_repo_cache_bytes=0,
+        peak_sys_ram_bytes=_read_ram_bytes()["used"],
+        batch_elapsed_s=0.0,
+    )
+    return [r["instance_id"] for r in recovered_recs], next_shard_idx + 1
+
+
 def select_adaptive_workers(requested: int) -> int:
-    """Choose safe worker count based on CPU cores and available RAM (~1.8 GiB/worker budget)."""
+    """Choose safe worker count using up to all logical CPU threads within RAM budget."""
     if requested > 0:
         return requested
     cpus = os.cpu_count() or 1
     avail_gb = _read_ram_bytes()["avail"] / (1024**3)
-    by_ram = max(1, int(avail_gb // 2.5))
-    by_cpu = max(1, min(4, cpus))
-    return max(1, min(by_cpu, by_ram))
+    by_ram = max(1, int(avail_gb // 1.5))
+    return max(1, min(cpus, by_ram))
 
 
 def _update_checkpoint_files(
@@ -793,28 +976,31 @@ def _update_checkpoint_files(
     failures: dict[str, dict[str, Any]],
     latest_checkpoint: str,
     quarantined: list[dict[str, str]],
+    telemetry: dict[str, Any] | None = None,
 ) -> None:
     ckpt_dir = out_dir / "checkpoints"
     ckpt_dir.mkdir(parents=True, exist_ok=True)
-    state = {
+    state: dict[str, Any] = {
         "updated_at_utc": datetime.now(tz=UTC).isoformat(),
         "split": split,
         "config_hashes": config_hashes,
         "eligible_total": eligible_total,
         "completed_count": len(completed_ids),
         "failed_count": len(failures),
-        "remaining_count": max(0, eligible_total - len(completed_ids)),
+        "remaining_count": max(0, eligible_total - len(completed_ids) - len(failures)),
         "latest_checkpoint": latest_checkpoint,
         "quarantined_shards": quarantined,
     }
-    tmp_st = ckpt_dir / f".{split}_state.json.tmp"
-    tmp_st.write_text(json.dumps(state, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    os.replace(tmp_st, ckpt_dir / f"{split}_state.json")
+    if telemetry:
+        state["telemetry"] = telemetry
+    atomic_write_json(ckpt_dir / f"{split}_state.json", state)
 
-    tmp_fl = ckpt_dir / f".{split}_failures.jsonl.tmp"
+    tmp_fl = ckpt_dir / f".{split}_failures.jsonl.tmp.{os.getpid()}"
     with tmp_fl.open("w", encoding="utf-8") as fh:
         for fid in sorted(failures):
             fh.write(json.dumps(failures[fid], sort_keys=True) + "\n")
+        fh.flush()
+        os.fsync(fh.fileno())
     os.replace(tmp_fl, ckpt_dir / f"{split}_failures.jsonl")
 
 
@@ -828,8 +1014,39 @@ def main() -> None:
     parser.add_argument("--dataset-revision", default=DEFAULT_HF_REVISION)
     parser.add_argument("--ontograph-commit", default="")
     parser.add_argument("--batch-size", type=int, default=250)
-    parser.add_argument("--flush-every", type=int, default=0, help="0 = same as --batch-size.")
-    parser.add_argument("--max-workers", type=int, default=0, help="0 = adaptive safe count.")
+    parser.add_argument(
+        "--flush-every", type=int, default=20, help="Durable shard flush count (default 20)."
+    )
+    parser.add_argument(
+        "--flush-interval-s",
+        type=float,
+        default=60.0,
+        help="Durable shard flush timer in seconds (default 60s).",
+    )
+    parser.add_argument("--initial-workers", type=int, default=6)
+    parser.add_argument("--min-workers", type=int, default=2)
+    parser.add_argument("--max-workers", type=int, default=8, help="0 = adaptive safe count.")
+    parser.add_argument(
+        "--fixed-workers",
+        action="store_true",
+        help="Disable adaptive scaling (useful for reproducible benchmarks).",
+    )
+    parser.add_argument(
+        "--allow-compatible-src-tree",
+        action="store_true",
+        default=True,
+        help="Accept older shards iff all hashes match and src/ontograph tree SHA is identical.",
+    )
+    parser.add_argument(
+        "--strict-commit-sha",
+        action="store_true",
+        help="Require exact ontograph_commit_sha match on checkpoints.",
+    )
+    parser.add_argument(
+        "--recover-unsealed",
+        action="store_true",
+        help="Also recover validated unflushed graph dirs lacking .complete.json (one-time).",
+    )
     parser.add_argument(
         "--max-cases", type=int, default=0, help="Max PENDING cases to process this session."
     )
@@ -910,13 +1127,42 @@ def main() -> None:
     args.work_root.mkdir(parents=True, exist_ok=True)
 
     with acquire_split_lock(ckpt_dir, args.split):
+        src_tree_sha = _git_src_tree_sha(commit_sha)
+        compat_fn = (
+            None
+            if args.strict_commit_sha
+            else _make_src_tree_compat_checker(src_tree_sha)
+        )
         completed_ids, prev_failures, next_shard_idx, quarantined = load_verified_checkpoints(
             shards_dir=shards_dir,
             quarantine_dir=quarantine_dir,
             current_config=config_hashes,
+            compatible_commit_fn=compat_fn,
         )
         if quarantined:
             print(f"Quarantined {len(quarantined)} corrupt shard(s): {quarantined}", flush=True)
+
+        # Recover any verified unflushed graphs left behind by crash/power loss (drops .tmp.*).
+        elig_id_set = {str(r["instance_id"]) for r in cases}
+        crash_recovered, next_shard_idx = recover_unflushed_graphs(
+            work_root=args.work_root,
+            shards_dir=shards_dir,
+            split=args.split,
+            config_hashes=config_hashes,
+            completed_ids=completed_ids,
+            next_shard_idx=next_shard_idx,
+            eligible_ids=elig_id_set,
+            require_seal_marker=not args.recover_unsealed,
+        )
+        if crash_recovered:
+            completed_ids.update(crash_recovered)
+            for rid in crash_recovered:
+                prev_failures.pop(rid, None)
+            print(
+                f"Recovered {len(crash_recovered)} unflushed verified graph(s) into shard "
+                f"index {next_shard_idx - 1}",
+                flush=True,
+            )
 
         # Build pending pool AFTER excluding completed IDs (and permanent failures unless retried).
         pending_pool: list[dict[str, Any]] = []
@@ -930,6 +1176,8 @@ def main() -> None:
                 is_ret = bool(
                     frec.get("retryable")
                     or frec.get("failure_class") in _RETRYABLE_CLASSES
+                    or is_stale_git_lock_error(str(frec.get("error", "")))
+                    or is_connectivity_error(str(frec.get("error", "")))
                 )
                 if not (args.retry_failed and is_ret):
                     skipped_perm_failed += 1
@@ -948,12 +1196,28 @@ def main() -> None:
         for rec in pending:
             repo_groups[str(rec["canonical_repo"])].append(rec)
 
-        workers = select_adaptive_workers(args.max_workers)
+        pool_cap = select_adaptive_workers(args.max_workers)
+        init_w = pool_cap if args.fixed_workers else min(pool_cap, max(1, args.initial_workers))
+        min_w = pool_cap if args.fixed_workers else min(init_w, max(1, args.min_workers))
+        ac = AdaptiveConcurrency(
+            initial=init_w,
+            min_workers=min_w,
+            max_workers=pool_cap,
+            fixed=args.fixed_workers,
+        )
+        cpu_sampler = CpuSampler()
+        swap_sampler = SwapSampler()
+        rolling = RollingThroughput(window_s=600.0)
+        net_ctrl = NetworkController(state_path=ckpt_dir / "network_state.json")
+        stop_file = ckpt_dir / f".{args.split}.stop"
+        stop_file.unlink(missing_ok=True)
+        flush_interval_s = max(10.0, float(args.flush_interval_s))
         print(
             f"split={args.split} eligible={len(cases)} completed={len(completed_ids)} "
             f"skipped_failed={skipped_perm_failed} pending_total={len(pending_pool)} "
-            f"session_target={len(pending)} repos={len(repo_groups)} workers={workers} "
-            f"flush_every={flush_size}",
+            f"session_target={len(pending)} repos={len(repo_groups)} "
+            f"workers={ac.current}..{pool_cap} fixed={args.fixed_workers} "
+            f"flush_every={flush_size} flush_interval_s={flush_interval_s:.0f}",
             flush=True,
         )
 
@@ -967,28 +1231,70 @@ def main() -> None:
                 failures=prev_failures,
                 latest_checkpoint="no_pending_cases",
                 quarantined=quarantined,
+                telemetry={"network": net_ctrl.snapshot(), "recovery_count": len(crash_recovered)},
             )
             return
 
         min_free_bytes = int(args.min_free_disk_gb * (1024**3))
         min_ram_bytes = int(args.min_avail_ram_gb * (1024**3))
         t_wall = time.perf_counter()
+        t_wall_mono = time.monotonic()
         batch_t0 = t_wall
+        last_flush_mono = t_wall_mono
+        last_flush_utc = ""
         cur_batch: list[dict[str, Any]] = []
         session_ok = 0
         session_fail = 0
+        session_requeued = 0
         peak_rc = 0
         peak_sys_ram = _read_ram_bytes()["used"]
         latest_ckpt = "none"
         shards_written: list[str] = []
         failure_classes: Counter[str] = Counter()
         lock = threading.Lock()
+        requeue_map: dict[str, int] = {}
 
-        def _flush_if_ready(force_flush: bool = False) -> None:
+        def _build_telemetry(
+            *,
+            ram_snap: dict[str, int],
+            swap_pps: float,
+            thermal: dict[str, Any],
+            power: dict[str, Any],
+            cpu_pct: float | None,
+            cpm_sess: float,
+            cpm_10m: float,
+        ) -> dict[str, Any]:
+            return {
+                "workers_current": ac.current,
+                "workers_min": ac.min_workers,
+                "workers_max": ac.max_workers,
+                "workers_reason": ac.last_reason,
+                "cpu_pct": cpu_pct,
+                "cpu_temp_c": thermal["cpu_temp_c"],
+                "throttle_events": thermal["throttle_events"],
+                "ram_used_gb": round(ram_snap["used"] / (1024**3), 2),
+                "ram_avail_gb": round(ram_snap["avail"] / (1024**3), 2),
+                "swap_used_mb": round(ram_snap["swap_used"] / (1024**2), 1),
+                "swap_pps": swap_pps,
+                "power": power,
+                "network": net_ctrl.snapshot(),
+                "session_cpm": round(cpm_sess, 2),
+                "rolling_10m_cpm": round(cpm_10m, 2),
+                "last_flush_utc": last_flush_utc,
+                "crash_recovered_on_start": len(crash_recovered),
+                "session_requeued": session_requeued,
+            }
+
+        def _flush_if_ready(
+            force_flush: bool = False, telemetry: dict[str, Any] | None = None
+        ) -> None:
             nonlocal cur_batch, next_shard_idx, batch_t0, peak_rc, latest_ckpt
+            nonlocal last_flush_mono, last_flush_utc
             if not cur_batch:
                 return
-            if not force_flush and len(cur_batch) < flush_size:
+            due_count = len(cur_batch) >= flush_size
+            due_time = (time.monotonic() - last_flush_mono) >= flush_interval_s
+            if not force_flush and not due_count and not due_time:
                 return
             mf = _write_durable_shard(
                 work_root=args.work_root,
@@ -1006,6 +1312,8 @@ def main() -> None:
             next_shard_idx += 1
             cur_batch = []
             batch_t0 = time.perf_counter()
+            last_flush_mono = time.monotonic()
+            last_flush_utc = datetime.now(tz=UTC).isoformat()
             peak_rc = 0
             _update_checkpoint_files(
                 out_dir=args.out_dir,
@@ -1016,44 +1324,8 @@ def main() -> None:
                 failures=prev_failures,
                 latest_checkpoint=latest_ckpt,
                 quarantined=quarantined,
+                telemetry=telemetry,
             )
-
-        def _ingest_group(group_out: dict[str, Any]) -> None:
-            nonlocal session_ok, session_fail, peak_rc, peak_sys_ram
-            with lock:
-                peak_rc = max(peak_rc, int(group_out["peak_repo_cache_bytes"]))
-                ram = _read_ram_bytes()
-                peak_sys_ram = max(peak_sys_ram, ram["used"])
-                with logs_path.open("a", encoding="utf-8") as lf:
-                    for res in group_out["results"]:
-                        cur_batch.append(res)
-                        lf.write(json.dumps(res, sort_keys=True) + "\n")
-                        iid = res["instance_id"]
-                        if res["status"] == "ok":
-                            completed_ids.add(iid)
-                            prev_failures.pop(iid, None)
-                            session_ok += 1
-                        else:
-                            prev_failures[iid] = res
-                            session_fail += 1
-                            failure_classes[str(res.get("failure_class", "unknown"))] += 1
-                elapsed_s = max(0.001, time.perf_counter() - t_wall)
-                done_sess = session_ok + session_fail
-                cpm = (done_sess / elapsed_s) * 60.0
-                rem = max(0, len(pending) - done_sess)
-                eta_min = (rem / cpm) if cpm > 0 else 0.0
-                free_gb = shutil.disk_usage(args.work_root).free / (1024**3)
-                pers_mb = _dir_size_bytes(shards_dir) / 1e6
-                print(
-                    f"[{done_sess}/{len(pending)}] repo={group_out['repo_slug']} "
-                    f"split={args.split} total_done={len(completed_ids)}/{len(cases)} "
-                    f"valid={session_ok} fail={session_fail} rem={rem} "
-                    f"cpm={cpm:.2f} elapsed_s={elapsed_s:.1f} eta_min={eta_min:.1f} "
-                    f"workers={workers} ram_gb={ram['used']/(1024**3):.2f} "
-                    f"free_gb={free_gb:.1f} pers_mb={pers_mb:.2f} ckpt={latest_ckpt}",
-                    flush=True,
-                )
-                _flush_if_ready(force_flush=False)
 
         # Pre-load ONLY the 21 required columns for pending IDs ONCE (skips pyarrow in workers!).
         from prepare_phase03_graphs import load_case_rows_batch
@@ -1069,16 +1341,20 @@ def main() -> None:
             flush=True,
         )
 
-        # Install graceful pause handlers (finish in-flight repos, flush durable shard, exit 0).
+        # Install graceful pause handlers (cooperative stop_file halts intra-repo loops quickly).
         stop_event = threading.Event()
 
         def _handle_stop(_signum: int, _frame: Any) -> None:
             stop_event.set()
+            with suppress(OSError):
+                stop_file.write_text("signal\n", encoding="utf-8")
 
         signal.signal(signal.SIGTERM, _handle_stop)
         signal.signal(signal.SIGINT, _handle_stop)
 
-        payloads = [
+        # LPT scheduling: start largest multi-case repo groups first to avoid tail stragglers.
+        ordered_slugs = sorted(repo_groups, key=lambda s: (-len(repo_groups[s]), s))
+        queue: list[dict[str, Any]] = [
             {
                 "repo_slug": slug,
                 "cases": repo_groups[slug],
@@ -1094,73 +1370,298 @@ def main() -> None:
                 "watchdog_timeout_s": args.watchdog_timeout_s,
                 "force": False,
                 "keep_repos": args.keep_repos,
+                "stop_file": str(stop_file),
             }
-            for slug in sorted(repo_groups)
+            for slug in ordered_slugs
         ]
 
+        def _ingest_group(
+            group_out: dict[str, Any], orig_payload: dict[str, Any]
+        ) -> bool:
+            """Ingest repo group results. Returns True if WAITING_FOR_NETWORK was entered."""
+            nonlocal session_ok, session_fail, session_requeued, peak_rc, peak_sys_ram
+            enter_outage = False
+            requeue_cases: list[dict[str, Any]] = []
+            handled_ids: set[str] = set()
+            with lock:
+                peak_rc = max(peak_rc, int(group_out["peak_repo_cache_bytes"]))
+                ram_snap = read_ram_and_swap()
+                swap_pps = swap_sampler.pages_per_sec()
+                thermal = read_thermal_status()
+                power = read_power_status()
+                cpu_pct = cpu_sampler.sample_pct()
+                peak_sys_ram = max(peak_sys_ram, ram_snap["used"])
+                ok_delta = 0
+                with logs_path.open("a", encoding="utf-8") as lf:
+                    for res in group_out["results"]:
+                        iid = str(res["instance_id"])
+                        handled_ids.add(iid)
+                        lf.write(json.dumps(res, sort_keys=True) + "\n")
+                        if res["status"] == "ok":
+                            cur_batch.append(res)
+                            completed_ids.add(iid)
+                            prev_failures.pop(iid, None)
+                            session_ok += 1
+                            ok_delta += 1
+                            net_ctrl.record_success()
+                        elif is_connectivity_error(str(res.get("error", ""))):
+                            retries_used = requeue_map.get(iid, 0)
+                            if retries_used < 6:
+                                # Keep as pending instead of recording a permanent failure!
+                                requeue_map[iid] = retries_used + 1
+                                session_requeued += 1
+                                net_ctrl.total_requeued_cases += 1
+                                orig_rec = next(
+                                    (
+                                        c
+                                        for c in orig_payload["cases"]
+                                        if str(c["instance_id"]) == iid
+                                    ),
+                                    None,
+                                )
+                                if orig_rec is not None:
+                                    requeue_cases.append(orig_rec)
+                                if net_ctrl.record_connectivity_failure(
+                                    str(res.get("error", "")),
+                                    retry_after_s=res.get("retry_after_s"),
+                                ):
+                                    enter_outage = True
+                            else:
+                                cur_batch.append(res)
+                                prev_failures[iid] = res
+                                session_fail += 1
+                                failure_classes[str(res.get("failure_class", "unknown"))] += 1
+                        else:
+                            cur_batch.append(res)
+                            prev_failures[iid] = res
+                            session_fail += 1
+                            failure_classes[str(res.get("failure_class", "unknown"))] += 1
+                    lf.flush()
+                    os.fsync(lf.fileno())
+
+                if group_out.get("stopped_early"):
+                    for c in orig_payload["cases"]:
+                        cid = str(c["instance_id"])
+                        if cid not in handled_ids and cid not in completed_ids:
+                            requeue_cases.append(c)
+
+                if requeue_cases:
+                    queue.append(
+                        {
+                            **orig_payload,
+                            "cases": requeue_cases,
+                        }
+                    )
+
+                rolling.record(ok_delta)
+                elapsed_s = max(0.001, time.perf_counter() - t_wall)
+                done_sess = session_ok + session_fail
+                cpm_sess = (done_sess / elapsed_s) * 60.0
+                cpm_10m = rolling.cpm(session_start_mono=t_wall_mono)
+                ac.observe(
+                    ok_delta,
+                    avail_ram_gb=ram_snap["avail"] / (1024**3),
+                    swap_pps=swap_pps,
+                    cpu_temp_c=thermal["cpu_temp_c"],
+                    throttle_events=thermal["throttle_events"],
+                    network_state=net_ctrl.state,
+                )
+                rem = max(0, len(pending) - done_sess)
+                rate_for_eta = cpm_10m if cpm_10m > 0 else cpm_sess
+                eta_min = (rem / rate_for_eta) if rate_for_eta > 0 else 0.0
+                free_gb = shutil.disk_usage(args.work_root).free / (1024**3)
+                pers_mb = _dir_size_bytes(shards_dir) / 1e6
+                temp_str = f"{thermal['cpu_temp_c']:.1f}C" if thermal["cpu_temp_c"] else "n/a"
+                cpu_str = f"{cpu_pct:.0f}%" if cpu_pct is not None else "n/a"
+                print(
+                    f"[{done_sess}/{len(pending)}] repo={group_out['repo_slug']} "
+                    f"split={args.split} total_done={len(completed_ids)}/{len(cases)} "
+                    f"valid={session_ok} fail={session_fail} req={session_requeued} rem={rem} "
+                    f"cpm={cpm_sess:.2f} cpm10={cpm_10m:.2f} elapsed_s={elapsed_s:.1f} "
+                    f"eta_min={eta_min:.1f} w={ac.current} cpu={cpu_str} temp={temp_str} "
+                    f"net={net_ctrl.state} ram_gb={ram_snap['used']/(1024**3):.2f} "
+                    f"free_gb={free_gb:.1f} pers_mb={pers_mb:.2f} ckpt={latest_ckpt}",
+                    flush=True,
+                )
+                tel = _build_telemetry(
+                    ram_snap=ram_snap,
+                    swap_pps=swap_pps,
+                    thermal=thermal,
+                    power=power,
+                    cpu_pct=cpu_pct,
+                    cpm_sess=cpm_sess,
+                    cpm_10m=cpm_10m,
+                )
+                _flush_if_ready(force_flush=enter_outage, telemetry=tel)
+            return enter_outage
+
+        def _wait_for_network_recovery() -> bool:
+            """Wait in WAITING_FOR_NETWORK with bounded probes until GitHub is stable or paused."""
+            print(
+                f"Entered WAITING_FOR_NETWORK (outage #{net_ctrl.outage_count}); "
+                f"next probe in {net_ctrl.last_delay_s:.1f}s",
+                flush=True,
+            )
+            while net_ctrl.state == "WAITING_FOR_NETWORK":
+                if stop_event.is_set():
+                    return False
+                if read_power_status()["critical_battery"]:
+                    return False
+                wait_s = max(0.5, net_ctrl.next_probe_mono - time.monotonic())
+                stop_event.wait(timeout=min(wait_s, 5.0))
+                if stop_event.is_set():
+                    return False
+                if time.monotonic() >= net_ctrl.next_probe_mono:
+                    if net_ctrl.check_recovery_once():
+                        print(
+                            "Network recovered (stable probes passed); resuming generation!",
+                            flush=True,
+                        )
+                        return True
+                    print(
+                        f"Still WAITING_FOR_NETWORK (error={net_ctrl.last_error[:80]}); "
+                        f"next probe in {net_ctrl.last_delay_s:.1f}s",
+                        flush=True,
+                    )
+            return True
+
         paused_reason: str | None = None
-        if workers <= 1:
-            for p in payloads:
+        if pool_cap <= 1:
+            while queue:
                 if stop_event.is_set():
                     print("Graceful pause requested; flushing completed cases...", flush=True)
                     paused_reason = "graceful_pause_signal"
                     break
+                pwr = read_power_status()
+                if pwr["critical_battery"]:
+                    paused_reason = f"critical_battery:{pwr['battery_pct']}%"
+                    break
                 free_b = shutil.disk_usage(args.work_root).free
-                avail_b = _read_ram_bytes()["avail"]
+                avail_b = read_ram_and_swap()["avail"]
                 if free_b < min_free_bytes:
                     paused_reason = f"disk_floor_hit:{free_b / (1024**3):.2f}GiB"
                     break
                 if avail_b < min_ram_bytes:
                     paused_reason = f"ram_floor_hit:{avail_b / (1024**3):.2f}GiB"
                     break
-                _ingest_group(_process_repo_group(p))
+                payload = queue.pop(0)
+                if _ingest_group(_process_repo_group(payload), payload):
+                    if not _wait_for_network_recovery():
+                        paused_reason = "graceful_pause_signal"
+                        break
         else:
-            with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as pool:
-                in_flight: set[concurrent.futures.Future[dict[str, Any]]] = set()
-                queue = list(payloads)
+            with concurrent.futures.ProcessPoolExecutor(max_workers=pool_cap) as pool:
+                in_flight: dict[
+                    concurrent.futures.Future[dict[str, Any]], dict[str, Any]
+                ] = {}
                 while queue or in_flight:
-                    while queue and len(in_flight) < workers:
+                    if stop_event.is_set() and not in_flight:
+                        paused_reason = "graceful_pause_signal"
+                        break
+                    pwr = read_power_status()
+                    if pwr["critical_battery"]:
+                        stop_file.write_text("battery\n", encoding="utf-8")
+                        paused_reason = f"critical_battery:{pwr['battery_pct']}%"
+                        queue.clear()
+                    while (
+                        queue
+                        and len(in_flight) < ac.current
+                        and net_ctrl.state != "WAITING_FOR_NETWORK"
+                        and paused_reason is None
+                    ):
                         if stop_event.is_set():
                             print(
                                 "Graceful pause requested; draining in-flight repos...",
                                 flush=True,
                             )
                             paused_reason = "graceful_pause_signal"
-                            queue.clear()
                             break
                         free_b = shutil.disk_usage(args.work_root).free
-                        avail_b = _read_ram_bytes()["avail"]
+                        avail_b = read_ram_and_swap()["avail"]
                         if free_b < min_free_bytes:
+                            stop_file.write_text("disk\n", encoding="utf-8")
                             paused_reason = f"disk_floor_hit:{free_b / (1024**3):.2f}GiB"
-                            queue.clear()
                             break
                         if avail_b < min_ram_bytes:
+                            stop_file.write_text("ram\n", encoding="utf-8")
                             paused_reason = f"ram_floor_hit:{avail_b / (1024**3):.2f}GiB"
-                            queue.clear()
                             break
-                        in_flight.add(pool.submit(_process_repo_group, queue.pop(0)))
+                        pl = queue.pop(0)
+                        in_flight[pool.submit(_process_repo_group, pl)] = pl
                     if not in_flight:
+                        if net_ctrl.state == "WAITING_FOR_NETWORK" and paused_reason is None:
+                            stop_file.write_text("net\n", encoding="utf-8")
+                            _flush_if_ready(force_flush=True)
+                            if not _wait_for_network_recovery():
+                                paused_reason = "graceful_pause_signal"
+                                break
+                            stop_file.unlink(missing_ok=True)
+                            continue
                         break
-                    done, in_flight = concurrent.futures.wait(
-                        in_flight, return_when=concurrent.futures.FIRST_COMPLETED
+                    done, _pending_futs = concurrent.futures.wait(
+                        set(in_flight),
+                        return_when=concurrent.futures.FIRST_COMPLETED,
+                        timeout=15.0,
                     )
+                    if not done:
+                        # Periodic 60s durability flush & battery/pause check even if repos run long.
+                        _flush_if_ready(force_flush=False)
+                        if stop_event.is_set() and paused_reason is None:
+                            paused_reason = "graceful_pause_signal"
+                        continue
                     for fut in done:
-                        _ingest_group(fut.result())
+                        orig_pl = in_flight.pop(fut)
+                        try:
+                            out_grp = fut.result()
+                        except Exception as exc:
+                            print(f"Worker exception on {orig_pl['repo_slug']}: {exc}", flush=True)
+                            _flush_if_ready(force_flush=True)
+                            stop_file.write_text("worker_crash\n", encoding="utf-8")
+                            paused_reason = f"worker_exception:{type(exc).__name__}"
+                            continue
+                        if _ingest_group(out_grp, orig_pl):
+                            stop_file.write_text("net\n", encoding="utf-8")
+                stop_file.unlink(missing_ok=True)
 
         # Flush final partial shard cleanly so zero completed work is ever lost.
-        _flush_if_ready(force_flush=True)
+        final_ram = read_ram_and_swap()
+        final_tel = _build_telemetry(
+            ram_snap=final_ram,
+            swap_pps=swap_sampler.pages_per_sec(),
+            thermal=read_thermal_status(),
+            power=read_power_status(),
+            cpu_pct=cpu_sampler.sample_pct(),
+            cpm_sess=((session_ok + session_fail) / max(0.001, time.perf_counter() - t_wall))
+            * 60.0,
+            cpm_10m=rolling.cpm(session_start_mono=t_wall_mono),
+        )
+        _flush_if_ready(force_flush=True, telemetry=final_tel)
+        _update_checkpoint_files(
+            out_dir=args.out_dir,
+            split=args.split,
+            config_hashes=config_hashes,
+            eligible_total=len(cases),
+            completed_ids=completed_ids,
+            failures=prev_failures,
+            latest_checkpoint=latest_ckpt,
+            quarantined=quarantined,
+            telemetry=final_tel,
+        )
 
         total_wall_s = round(time.perf_counter() - t_wall, 3)
         summary = {
             "updated_at_utc": datetime.now(tz=UTC).isoformat(),
             "split": args.split,
-            "workers": workers,
+            "workers_final": ac.current,
+            "workers_max": pool_cap,
             "config_hashes": config_hashes,
             "eligible_total": len(cases),
             "completed_total": len(completed_ids),
             "failed_total": len(prev_failures),
             "session_succeeded": session_ok,
             "session_failed": session_fail,
+            "session_requeued": session_requeued,
+            "crash_recovered_on_start": len(crash_recovered),
             "session_failure_classes": dict(sorted(failure_classes.items())),
             "paused_reason": paused_reason,
             "wall_elapsed_s": total_wall_s,
@@ -1169,10 +1670,12 @@ def main() -> None:
                 if total_wall_s > 0
                 else 0.0
             ),
+            "rolling_10m_cpm": round(rolling.cpm(session_start_mono=t_wall_mono), 2),
             "peak_system_ram_gb": round(peak_sys_ram / (1024**3), 3),
             "persistent_shards_mb": round(_dir_size_bytes(shards_dir) / 1e6, 3),
             "shards_written_this_session": shards_written,
             "quarantined_shards": quarantined,
+            "network": net_ctrl.snapshot(),
         }
         (reports_dir / f"{args.split}_summary.json").write_text(
             json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8"
