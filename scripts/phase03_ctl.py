@@ -35,9 +35,9 @@ def _is_alive(pid: int) -> bool:
     try:
         os.kill(pid, 0)
         stat_p = Path(f"/proc/{pid}/stat")
-        if stat_p.is_file() and " Z " in stat_p.read_text(encoding="utf-8", errors="ignore"):
-            return False
-        return True
+        return not (
+            stat_p.is_file() and " Z " in stat_p.read_text(encoding="utf-8", errors="ignore")
+        )
     except OSError:
         return False
 
@@ -145,7 +145,7 @@ def _write_runner_script(*, workers: int, batch_size: int, flush_every: int, ret
 set -euo pipefail
 cd "{REPO_ROOT}"
 echo "$$" > "{PID_FILE}"
-echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] DAEMON_START pid=$$ workers={workers} batch={batch_size} flush={flush_every}"
+echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] START pid=$$ w={workers} b={batch_size} f={flush_every}"
 child_pid=""
 on_term() {{
   echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] DAEMON_FORWARD_TERM child=$child_pid"
@@ -249,7 +249,10 @@ def cmd_status() -> None:
     pers_mb = val["shards_mb"] + trn["shards_mb"]
 
     print(f"STATE:       {'RUNNING' if running else 'STOPPED'} (PID={pid})")
-    print(f"OVERALL:     {total_done:,}/{total_target:,} ({pct:.2f}%) | rem={total_rem:,} | fail={total_fail:,}")
+    print(
+        f"OVERALL:     {total_done:,}/{total_target:,} ({pct:.2f}%) | "
+        f"rem={total_rem:,} | fail={total_fail:,}"
+    )
     print(
         f"VALIDATION:  {val['completed']:,}/{val['target']:,} | fail={val['failed']} "
         f"(retryable={val['retryable_failed']}) | ckpt={val['latest_checkpoint']}"

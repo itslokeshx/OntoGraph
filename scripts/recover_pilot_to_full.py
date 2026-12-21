@@ -156,7 +156,9 @@ def recover_pilot_graphs() -> dict[str, Any]:
                 "num_edges": int(val["num_edges"]),
                 "numerical_sha256": str(md["determinism"]["run1_numerical_sha256"]),
                 "vm_hwm_bytes": int((md.get("resources") or {}).get("vm_hwm_bytes", 0)),
-                "serialized_bytes": int((md.get("resources") or {}).get("serialized_case_bytes", 0)),
+                "serialized_bytes": int(
+                    (md.get("resources") or {}).get("serialized_case_bytes", 0)
+                ),
             }
         )
 
@@ -200,7 +202,9 @@ def recover_pilot_graphs() -> dict[str, Any]:
         "rejected": rejected,
         "shards_written": shards_written,
         "colab_shards_found_locally": False,
-        "colab_shards_note": "No exported Colab shard_*.tar.gz archives found under data/ or ~/Downloads/.",
+        "colab_shards_note": (
+            "No exported Colab shard_*.tar.gz archives found under data/ or ~/Downloads/."
+        ),
     }
     (OUT_DIR / "reports").mkdir(parents=True, exist_ok=True)
     (OUT_DIR / "reports" / "pilot_recovery.json").write_text(

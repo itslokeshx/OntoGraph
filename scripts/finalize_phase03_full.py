@@ -257,19 +257,42 @@ def finalize(out_dir: Path = OUT_DIR, reports_dir: Path = REPORTS_DIR) -> dict[s
         json.dumps(metrics, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
     ov = metrics["overall_succeeded"]["graph_assisted"]
+    tc = metrics["counts"]["train"]
+    vc = metrics["counts"]["validation"]
     md_lines = [
         "# OntoGraph Phase 3C — Full Local Graph Generation Report",
         "",
         f"- **Generated (UTC):** `{metrics['generated_at_utc']}`",
-        f"- **Train:** `{metrics['counts']['train']['succeeded']}/{metrics['counts']['train']['target']}` succeeded, `{metrics['counts']['train']['unresolved_failed']}` unresolved failed",
-        f"- **Validation:** `{metrics['counts']['validation']['succeeded']}/{metrics['counts']['validation']['target']}` succeeded, `{metrics['counts']['validation']['unresolved_failed']}` unresolved failed",
-        f"- **Integrity:** `bad_shards={len(bad_shards)}`, `duplicate_ids={dup_ids}`, `train_val_overlap={cross_overlap}`, `membership_errors={len(membership_errors)}`",
+        (
+            f"- **Train:** `{tc['succeeded']}/{tc['target']}` succeeded, "
+            f"`{tc['unresolved_failed']}` unresolved failed"
+        ),
+        (
+            f"- **Validation:** `{vc['succeeded']}/{vc['target']}` succeeded, "
+            f"`{vc['unresolved_failed']}` unresolved failed"
+        ),
+        (
+            f"- **Integrity:** `bad_shards={len(bad_shards)}`, `duplicate_ids={dup_ids}`, "
+            f"`train_val_overlap={cross_overlap}`, `membership_errors={len(membership_errors)}`"
+        ),
         "",
         "## Overall Succeeded Coverage & Ranking (Graph-Assisted)",
-        f"- Any-gold pool/graph: `{ov.get('candidate_any_gold_coverage', 0)}` / `{ov.get('projected_graph_any_gold_coverage', 0)}`",
-        f"- All-gold pool/graph: `{ov.get('candidate_all_gold_coverage', 0)}` / `{ov.get('projected_graph_all_gold_coverage', 0)}`",
-        f"- Gold micro recall: `{ov.get('projected_graph_gold_micro_recall', 0)}` (lost in proj: `{ov.get('gold_files_lost_in_projection', 0)}`)",
-        f"- Hit@1 / Hit@5 / Hit@10: `{ov.get('hit@1', 0)}` / `{ov.get('hit@5', 0)}` / `{ov.get('hit@10', 0)}`",
+        (
+            f"- Any-gold pool/graph: `{ov.get('candidate_any_gold_coverage', 0)}` / "
+            f"`{ov.get('projected_graph_any_gold_coverage', 0)}`"
+        ),
+        (
+            f"- All-gold pool/graph: `{ov.get('candidate_all_gold_coverage', 0)}` / "
+            f"`{ov.get('projected_graph_all_gold_coverage', 0)}`"
+        ),
+        (
+            f"- Gold micro recall: `{ov.get('projected_graph_gold_micro_recall', 0)}` "
+            f"(lost in proj: `{ov.get('gold_files_lost_in_projection', 0)}`)"
+        ),
+        (
+            f"- Hit@1 / Hit@5 / Hit@10: `{ov.get('hit@1', 0)}` / "
+            f"`{ov.get('hit@5', 0)}` / `{ov.get('hit@10', 0)}`"
+        ),
         f"- MRR / nDCG@10: `{ov.get('mrr', 0)}` / `{ov.get('ndcg@10', 0)}`",
         "",
         "Held-out `test` split (`1,892` eligible cases) remains strictly excluded.",

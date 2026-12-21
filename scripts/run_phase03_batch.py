@@ -1068,9 +1068,7 @@ def main() -> None:
         stop_event = threading.Event()
 
         def _handle_stop(_signum: int, _frame: Any) -> None:
-            if not stop_event.is_set():
-                print("Graceful pause requested; finishing in-flight repos and flushing...", flush=True)
-                stop_event.set()
+            stop_event.set()
 
         signal.signal(signal.SIGTERM, _handle_stop)
         signal.signal(signal.SIGINT, _handle_stop)
@@ -1099,6 +1097,7 @@ def main() -> None:
         if workers <= 1:
             for p in payloads:
                 if stop_event.is_set():
+                    print("Graceful pause requested; flushing completed cases...", flush=True)
                     paused_reason = "graceful_pause_signal"
                     break
                 free_b = shutil.disk_usage(args.work_root).free
@@ -1117,6 +1116,10 @@ def main() -> None:
                 while queue or in_flight:
                     while queue and len(in_flight) < workers:
                         if stop_event.is_set():
+                            print(
+                                "Graceful pause requested; draining in-flight repos...",
+                                flush=True,
+                            )
                             paused_reason = "graceful_pause_signal"
                             queue.clear()
                             break
