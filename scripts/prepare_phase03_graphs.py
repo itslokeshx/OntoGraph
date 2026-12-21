@@ -18,8 +18,10 @@ import hashlib
 import json
 import os
 import shutil
+import signal
 import subprocess
 import time
+from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -132,14 +134,24 @@ def _run_git(
         "GIT_TERMINAL_PROMPT": "0",
         "GIT_LFS_SKIP_SMUDGE": "1",
     }
-    return subprocess.run(
-        ["git", "-c", "core.hooksPath=/dev/null", "-c", "advice.detachedHead=false", *args],
+    cmd = ["git", "-c", "core.hooksPath=/dev/null", "-c", "advice.detachedHead=false", *args]
+    proc = subprocess.Popen(
+        cmd,
         cwd=cwd,
         env=env,
-        capture_output=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
         text=True,
-        timeout=timeout_s,
+        start_new_session=True,
     )
+    try:
+        stdout, stderr = proc.communicate(timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        with suppress(OSError):
+            os.killpg(proc.pid, signal.SIGKILL)
+        proc.communicate()
+        raise
+    return subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr)
 
 
 def fetch_exact_commit(
@@ -148,8 +160,8 @@ def fetch_exact_commit(
     dest_dir: Path,
     *,
     fallback_slug: str | None = None,
-    timeout_s: float = 180.0,
-    max_retries: int = 3,
+    timeout_s: float = 90.0,
+    max_retries: int = 2,
     reuse_repo_dir: bool = False,
 ) -> dict[str, Any]:
     """Fetch a single exact commit into `dest_dir` with bounded depth-1 Git ops and retries."""
@@ -199,13 +211,13 @@ def fetch_exact_commit(
             errors.append(f"{url} remote_add: {add_p.stderr.strip()}")
             continue
 
-        # Prefer blobless single-commit fetch; fall back to plain depth-1 fetch if unsupported.
+        # Prefer single-round-trip depth-1 fetch (avoids slow promisor blob fetches on checkout).
         for label, fetch_args in (
+            ("depth1", ["fetch", "--depth=1", "origin", base_commit]),
             (
                 "depth1_blobless",
                 ["fetch", "--depth=1", "--filter=blob:none", "origin", base_commit],
             ),
-            ("depth1", ["fetch", "--depth=1", "origin", base_commit]),
         ):
             for retry_idx in range(max_retries):
                 attempts += 1

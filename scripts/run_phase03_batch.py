@@ -31,7 +31,7 @@ import threading
 import time
 from collections import Counter, defaultdict
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -535,15 +535,20 @@ def _run_case_subprocess(
         cmd.append("--force")
 
     t0 = time.perf_counter()
+    proc = subprocess.Popen(
+        cmd,
+        env=_sanitized_worker_env(),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        start_new_session=True,
+    )
     try:
-        proc = subprocess.run(
-            cmd,
-            env=_sanitized_worker_env(),
-            capture_output=True,
-            text=True,
-            timeout=watchdog_timeout_s,
-        )
+        stdout, stderr = proc.communicate(timeout=watchdog_timeout_s)
     except subprocess.TimeoutExpired:
+        with suppress(OSError):
+            os.killpg(proc.pid, signal.SIGKILL)
+        proc.communicate()
         dt_ms = round((time.perf_counter() - t0) * 1000.0, 3)
         fcls, retryable = classify_failure("watchdog_timeout", "timeout")
         return {
@@ -557,7 +562,7 @@ def _run_case_subprocess(
 
     dt_ms = round((time.perf_counter() - t0) * 1000.0, 3)
     if proc.returncode != 0:
-        err_tail = (proc.stderr or proc.stdout or "")[-600:].strip()
+        err_tail = (stderr or stdout or "")[-600:].strip()
         fcls, retryable = classify_failure("processing_failed", err_tail)
         return {
             "instance_id": instance_id,
@@ -569,7 +574,7 @@ def _run_case_subprocess(
         }
 
     try:
-        meta = json.loads(proc.stdout)
+        meta = json.loads(stdout)
     except json.JSONDecodeError as exc:
         return {
             "instance_id": instance_id,

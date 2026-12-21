@@ -150,6 +150,7 @@ child_pid=""
 on_term() {{
   echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] DAEMON_FORWARD_TERM child=$child_pid"
   if [ -n "$child_pid" ]; then
+    pkill -TERM -P "$child_pid" 2>/dev/null || true
     kill -TERM "$child_pid" 2>/dev/null || true
     wait "$child_pid" || true
   fi
