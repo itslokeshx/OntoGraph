@@ -243,7 +243,9 @@ def build_eligibility_manifest(dataset_dir: Path, out_dir: Path) -> dict[str, An
             "eligible_cases_jsonl": str(elig_path),
         },
     }
-    manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    manifest_path.write_text(
+        json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
     return manifest
 
 

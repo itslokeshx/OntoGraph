@@ -495,9 +495,13 @@ def build_graph_projection(
         nid: idx for idx, (nid, _k, _kd, _m, _fid) in enumerate(selected_nodes)
     }
     protected_proj: set[int] = {
-        idx for idx, (_nid, _k, _kd, m, fid) in enumerate(selected_nodes) if m == 1 and fid in protected_set
+        idx
+        for idx, (_nid, _k, _kd, m, fid) in enumerate(selected_nodes)
+        if m == 1 and fid in protected_set
     }
-    file_proj: set[int] = {idx for idx, (_nid, _k, _kd, m, _fid) in enumerate(selected_nodes) if m == 1}
+    file_proj: set[int] = {
+        idx for idx, (_nid, _k, _kd, m, _fid) in enumerate(selected_nodes) if m == 1
+    }
 
     # Collect canonical forward induced edges within retained nodes (skip self-loops).
     # Deduplicate (src_proj, dst_proj, rel_id) keeping highest confidence.
@@ -525,7 +529,9 @@ def build_graph_projection(
             if prev_c is None or conf > prev_c:
                 canon_edges[key] = conf
 
-    def _edge_priority(item: tuple[tuple[int, int, int], float]) -> tuple[int, int, float, int, int, int]:
+    def _edge_priority(
+        item: tuple[tuple[int, int, int], float],
+    ) -> tuple[int, int, float, int, int, int]:
         (s_p, d_p, r_id), conf = item
         if s_p in protected_proj or d_p in protected_proj:
             band = 0

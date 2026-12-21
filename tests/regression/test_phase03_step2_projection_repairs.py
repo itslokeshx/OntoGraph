@@ -209,6 +209,7 @@ def test_projection_edge_cap_keeps_highest_relevance_and_confidence_plus_reverse
             [40, 20, 30, 10],  # Intentionally unsorted candidate arrival order
             max_nodes=16,
             max_edges=2,
+            context_reserve=0,
             include_reverse_edges=False,
         )
         assert proj_fwd.truncated_edges == 2
@@ -226,6 +227,7 @@ def test_projection_edge_cap_keeps_highest_relevance_and_confidence_plus_reverse
             [10, 20, 30, 40],
             max_nodes=16,
             max_edges=4,
+            context_reserve=0,
             include_reverse_edges=True,
         )
         assert len(proj_bi.edge_src) == 4
@@ -274,9 +276,9 @@ def test_feature_bundle_exports_explicit_projection_mapping_metadata(tmp_path: P
         node_kinds=(int(NodeKind.FILE), int(NodeKind.FILE), int(NodeKind.SYMBOL)),
         file_mask=(1, 1, 0),
         selected_file_ids=(10, 20),
-        edge_src=(0, 1),
-        edge_dst=(1, 0),
-        edge_rel=(int(RelationFamily.CALLS), reverse_relation_id(RelationFamily.CALLS)),
+        edge_src=(1, 0),
+        edge_dst=(0, 1),
+        edge_rel=(reverse_relation_id(RelationFamily.CALLS), int(RelationFamily.CALLS)),
         edge_conf=(0.9, 0.9),
         truncated_nodes=0,
         truncated_edges=0,
