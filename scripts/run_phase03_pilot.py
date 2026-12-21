@@ -11,7 +11,6 @@ import argparse
 import concurrent.futures
 import json
 import math
-import os
 import shutil
 import threading
 import time
