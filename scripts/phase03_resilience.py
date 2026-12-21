@@ -540,7 +540,7 @@ class AdaptiveConcurrency:
         self._prev_cpm: float | None = None
         self._prev_workers: int | None = None
         self._ceiling = self.max_workers
-        self._throttle_base = 0
+        self._throttle_base: int | None = None
         self.last_reason = "initial"
 
     def observe(
@@ -566,7 +566,9 @@ class AdaptiveConcurrency:
             return self._shift(-1, f"heavy_swap:{swap_pps:.0f}pg/s", now, cap=True)
         if cpu_temp_c is not None and cpu_temp_c >= HIGH_THERMAL_C:
             return self._shift(-1, f"high_temp:{cpu_temp_c:.1f}C", now, cap=True)
-        if throttle_events > self._throttle_base + 50:
+        if self._throttle_base is None:
+            self._throttle_base = throttle_events
+        elif throttle_events > self._throttle_base + 50:
             self._throttle_base = throttle_events
             return self._shift(-1, "thermal_throttle", now, cap=True)
         if network_state != "ONLINE":

@@ -147,13 +147,13 @@ def test_adaptive_concurrency_and_rolling_throughput() -> None:
     ac = res.AdaptiveConcurrency(
         initial=6, min_workers=2, max_workers=8, window_s=60.0, min_samples=5
     )
-    # Healthy headroom scales 6 -> 8 after window completes.
+    # Pre-existing boot-time throttle count must NOT trigger a false-positive downshift.
     w = ac.observe(
         20,
         avail_ram_gb=8.0,
         swap_pps=0.0,
         cpu_temp_c=72.0,
-        throttle_events=0,
+        throttle_events=138,
         network_state="ONLINE",
         now_mono=ac._window_start + 61.0,
     )
@@ -164,7 +164,7 @@ def test_adaptive_concurrency_and_rolling_throughput() -> None:
         avail_ram_gb=8.0,
         swap_pps=0.0,
         cpu_temp_c=72.0,
-        throttle_events=0,
+        throttle_events=138,
         network_state="ONLINE",
         now_mono=ac._window_start + 61.0,
     )
