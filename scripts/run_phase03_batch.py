@@ -23,6 +23,7 @@ import hashlib
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
@@ -505,6 +506,8 @@ def _run_case_subprocess(
     cache_dir: Path,
     watchdog_timeout_s: float,
     force: bool,
+    row_json: Path | None = None,
+    elig_json: Path | None = None,
 ) -> dict[str, Any]:
     """Run one case inside a sanitized, thread-capped subprocess with a hard watchdog."""
     cmd = [
@@ -524,6 +527,10 @@ def _run_case_subprocess(
         str(cache_dir),
         "--reuse-repo-dir",
     ]
+    if row_json is not None:
+        cmd.extend(["--row-json", str(row_json)])
+    if elig_json is not None:
+        cmd.extend(["--elig-json", str(elig_json)])
     if force:
         cmd.append("--force")
 
@@ -625,23 +632,41 @@ def _process_repo_group(payload: dict[str, Any]) -> dict[str, Any]:
     work_root = Path(payload["work_root"])
     repo_dir = work_root / "repos" / safe_slug
     cache_dir = work_root / "caches" / safe_slug
+    tmp_rows_dir = work_root / "tmp_rows"
+    tmp_rows_dir.mkdir(parents=True, exist_ok=True)
     results: list[dict[str, Any]] = []
     peak_rc = 0
     t_repo = time.perf_counter()
+    rows_map: dict[str, dict[str, Any]] = payload.get("rows_map") or {}
 
     try:
         for rec in payload["cases"]:
             iid = str(rec["instance_id"])
-            res = _run_case_subprocess(
-                instance_id=iid,
-                dataset_dir=Path(payload["dataset_dir"]),
-                eligibility_dir=Path(payload["eligibility_dir"]),
-                work_root=work_root,
-                repo_dir=repo_dir,
-                cache_dir=cache_dir,
-                watchdog_timeout_s=float(payload["watchdog_timeout_s"]),
-                force=bool(payload["force"]),
-            )
+            rj: Path | None = None
+            ej: Path | None = None
+            try:
+                if iid in rows_map:
+                    rj = tmp_rows_dir / f"{iid}.row.json"
+                    rj.write_text(json.dumps(rows_map[iid]), encoding="utf-8")
+                ej = tmp_rows_dir / f"{iid}.elig.json"
+                ej.write_text(json.dumps(rec), encoding="utf-8")
+                res = _run_case_subprocess(
+                    instance_id=iid,
+                    dataset_dir=Path(payload["dataset_dir"]),
+                    eligibility_dir=Path(payload["eligibility_dir"]),
+                    work_root=work_root,
+                    repo_dir=repo_dir,
+                    cache_dir=cache_dir,
+                    watchdog_timeout_s=float(payload["watchdog_timeout_s"]),
+                    force=bool(payload["force"]),
+                    row_json=rj,
+                    elig_json=ej,
+                )
+            finally:
+                if rj is not None:
+                    rj.unlink(missing_ok=True)
+                if ej is not None:
+                    ej.unlink(missing_ok=True)
             res["split"] = str(payload["split"])
             results.append(res)
             cur_rc = _dir_size_bytes(repo_dir) + _dir_size_bytes(cache_dir)
@@ -1025,10 +1050,40 @@ def main() -> None:
                 )
                 _flush_if_ready(force_flush=False)
 
+        # Pre-load ONLY the 21 required columns for pending IDs ONCE (skips pyarrow in workers!).
+        from prepare_phase03_graphs import load_case_rows_batch
+
+        pending_ids_set = {str(r["instance_id"]) for r in pending}
+        t_preload = time.perf_counter()
+        rows_by_id = load_case_rows_batch(
+            args.dataset_dir, pending_ids_set, splits=(args.split,)
+        )
+        print(
+            f"Preloaded {len(rows_by_id)} pending rows in "
+            f"{(time.perf_counter() - t_preload)*1000:.1f} ms",
+            flush=True,
+        )
+
+        # Install graceful pause handlers (finish in-flight repos, flush durable shard, exit 0).
+        stop_event = threading.Event()
+
+        def _handle_stop(_signum: int, _frame: Any) -> None:
+            if not stop_event.is_set():
+                print("Graceful pause requested; finishing in-flight repos and flushing...", flush=True)
+                stop_event.set()
+
+        signal.signal(signal.SIGTERM, _handle_stop)
+        signal.signal(signal.SIGINT, _handle_stop)
+
         payloads = [
             {
                 "repo_slug": slug,
                 "cases": repo_groups[slug],
+                "rows_map": {
+                    str(c["instance_id"]): rows_by_id[str(c["instance_id"])]
+                    for c in repo_groups[slug]
+                    if str(c["instance_id"]) in rows_by_id
+                },
                 "split": args.split,
                 "dataset_dir": str(args.dataset_dir),
                 "eligibility_dir": str(args.eligibility_dir),
@@ -1043,6 +1098,9 @@ def main() -> None:
         paused_reason: str | None = None
         if workers <= 1:
             for p in payloads:
+                if stop_event.is_set():
+                    paused_reason = "graceful_pause_signal"
+                    break
                 free_b = shutil.disk_usage(args.work_root).free
                 avail_b = _read_ram_bytes()["avail"]
                 if free_b < min_free_bytes:
@@ -1058,6 +1116,10 @@ def main() -> None:
                 queue = list(payloads)
                 while queue or in_flight:
                     while queue and len(in_flight) < workers:
+                        if stop_event.is_set():
+                            paused_reason = "graceful_pause_signal"
+                            queue.clear()
+                            break
                         free_b = shutil.disk_usage(args.work_root).free
                         avail_b = _read_ram_bytes()["avail"]
                         if free_b < min_free_bytes:
@@ -1108,7 +1170,7 @@ def main() -> None:
             json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8"
         )
         print(json.dumps(summary, indent=2, sort_keys=True))
-        if paused_reason:
+        if paused_reason and paused_reason != "graceful_pause_signal":
             raise RuntimeError(f"Safely paused after checkpoint flush: {paused_reason}")
 
 

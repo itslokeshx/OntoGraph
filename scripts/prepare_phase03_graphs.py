@@ -25,7 +25,6 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import pyarrow.parquet as pq  # type: ignore[import-untyped]
 
 from ontograph.api import IndexPolicy, SyncOptions, get_index_status, sync
 from ontograph.graph.ontology import (
@@ -535,6 +534,8 @@ def _load_case_row(
     dataset_dir: Path, instance_id: str, *, split_hint: str | None = None
 ) -> dict[str, Any]:
     """Load one row via column-projected predicate pushdown (no full Parquet materialization)."""
+    import pyarrow.parquet as pq  # type: ignore[import-untyped]
+
     order = (
         (split_hint, *(s for s in ("train", "validation", "test") if s != split_hint))
         if split_hint in ("train", "validation", "test")
@@ -556,6 +557,8 @@ def load_case_rows_batch(
     dataset_dir: Path, target_ids: set[str], *, splits: tuple[str, ...] = ("train", "validation")
 ) -> dict[str, dict[str, Any]]:
     """Load a subset of rows with column projection and row-group predicate pushdown."""
+    import pyarrow.parquet as pq  # type: ignore[import-untyped]
+
     found: dict[str, dict[str, Any]] = {}
     if not target_ids:
         return found
@@ -1038,10 +1041,22 @@ def main() -> None:
     parser.add_argument("--deadline-ms", type=float, default=10000.0)
     parser.add_argument("--repo-dir-override", type=Path, default=None)
     parser.add_argument("--cache-dir-override", type=Path, default=None)
+    parser.add_argument("--row-json", type=Path, default=None)
+    parser.add_argument("--elig-json", type=Path, default=None)
     parser.add_argument("--reuse-repo-dir", action="store_true")
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()
 
+    pre_row = (
+        json.loads(args.row_json.read_text(encoding="utf-8"))
+        if args.row_json is not None and args.row_json.is_file()
+        else None
+    )
+    pre_elig = (
+        json.loads(args.elig_json.read_text(encoding="utf-8"))
+        if args.elig_json is not None and args.elig_json.is_file()
+        else None
+    )
     meta = process_single_case(
         instance_id=args.instance_id,
         dataset_dir=args.dataset_dir,
@@ -1049,6 +1064,8 @@ def main() -> None:
         work_root=args.work_root,
         deadline_ms=args.deadline_ms,
         force=args.force,
+        preloaded_row=pre_row,
+        preloaded_elig=pre_elig,
         repo_dir_override=args.repo_dir_override,
         cache_dir_override=args.cache_dir_override,
         reuse_repo_dir=args.reuse_repo_dir,
