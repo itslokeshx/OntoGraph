@@ -1024,9 +1024,9 @@ def main() -> None:
         default=60.0,
         help="Durable shard flush timer in seconds (default 60s).",
     )
-    parser.add_argument("--initial-workers", type=int, default=6)
+    parser.add_argument("--initial-workers", type=int, default=4)
     parser.add_argument("--min-workers", type=int, default=2)
-    parser.add_argument("--max-workers", type=int, default=8, help="0 = adaptive safe count.")
+    parser.add_argument("--max-workers", type=int, default=4, help="0 = adaptive safe count.")
     parser.add_argument(
         "--fixed-workers",
         action="store_true",
@@ -1269,6 +1269,7 @@ def main() -> None:
                 "workers_current": ac.current,
                 "workers_min": ac.min_workers,
                 "workers_max": ac.max_workers,
+                "workers_ceiling": ac.ceiling,
                 "workers_reason": ac.last_reason,
                 "cpu_pct": cpu_pct,
                 "cpu_temp_c": thermal["cpu_temp_c"],
@@ -1459,7 +1460,8 @@ def main() -> None:
                 done_sess = session_ok + session_fail
                 cpm_sess = (done_sess / elapsed_s) * 60.0
                 cpm_10m = rolling.cpm(session_start_mono=t_wall_mono)
-                ac.observe(
+                prev_w = ac.current
+                new_w = ac.observe(
                     ok_delta,
                     avail_ram_gb=ram_snap["avail"] / (1024**3),
                     swap_pps=swap_pps,
@@ -1467,6 +1469,18 @@ def main() -> None:
                     throttle_events=thermal["throttle_events"],
                     network_state=net_ctrl.state,
                 )
+                if new_w != prev_w:
+                    t_lbl = (
+                        f"{thermal['cpu_temp_c']:.1f}C"
+                        if thermal["cpu_temp_c"] is not None
+                        else "n/a"
+                    )
+                    print(
+                        f"[ADAPT] w={prev_w}->{new_w} ceiling={ac.ceiling} "
+                        f"reason={ac.last_reason} temp={t_lbl} "
+                        f"avail_gb={ram_snap['avail']/(1024**3):.2f}",
+                        flush=True,
+                    )
                 rem = max(0, len(pending) - done_sess)
                 rate_for_eta = cpm_10m if cpm_10m > 0 else cpm_sess
                 eta_min = (rem / rate_for_eta) if rate_for_eta > 0 else 0.0
@@ -1606,7 +1620,31 @@ def main() -> None:
                         timeout=15.0,
                     )
                     if not done:
-                        # Periodic 60s durability flush & battery/pause check on long repos.
+                        # Periodic 60s flush + thermal/RAM recovery tick during long monorepos.
+                        ram_snap = read_ram_and_swap()
+                        swap_pps = swap_sampler.pages_per_sec()
+                        thermal = read_thermal_status()
+                        prev_w = ac.current
+                        new_w = ac.observe(
+                            0,
+                            avail_ram_gb=ram_snap["avail"] / (1024**3),
+                            swap_pps=swap_pps,
+                            cpu_temp_c=thermal["cpu_temp_c"],
+                            throttle_events=thermal["throttle_events"],
+                            network_state=net_ctrl.state,
+                        )
+                        if new_w != prev_w:
+                            temp_str = (
+                                f"{thermal['cpu_temp_c']:.1f}C"
+                                if thermal["cpu_temp_c"] is not None
+                                else "n/a"
+                            )
+                            print(
+                                f"[ADAPT] w={prev_w}->{new_w} ceiling={ac.ceiling} "
+                                f"reason={ac.last_reason} temp={temp_str} "
+                                f"avail_gb={ram_snap['avail']/(1024**3):.2f}",
+                                flush=True,
+                            )
                         _flush_if_ready(force_flush=False)
                         if stop_event.is_set() and paused_reason is None:
                             paused_reason = "graceful_pause_signal"

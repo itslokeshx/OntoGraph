@@ -25,6 +25,8 @@ from typing import Any
 BACKOFF_SCHEDULE_S: tuple[float, ...] = (5.0, 10.0, 20.0, 30.0, 60.0, 120.0)
 CRITICAL_BATTERY_PCT = 15
 HIGH_THERMAL_C = 90.0
+EMERGENCY_THERMAL_C = 95.0
+RECOVERY_COOL_TEMP_C = 80.0
 SCALE_UP_THERMAL_C = 85.0
 
 _CONNECTIVITY_TOKENS: tuple[str, ...] = (
@@ -516,16 +518,24 @@ def read_power_status() -> dict[str, Any]:
 
 
 class AdaptiveConcurrency:
-    """Adjusts active worker target (e.g., 6 -> 8, down on RAM/swap/thermal/throughput drop)."""
+    """Adjusts active worker target within [min_workers, max_workers] with thermal recovery.
+
+    Thermal/RAM/swap safety downshifts step down cleanly with cooldown (bypassed at emergency
+    >=95C) and lower a *temporary* ceiling that recovers +1 worker after sustained cool operation.
+    Historical boot/spike throttle counts never permanently trap the pool at min_workers.
+    """
 
     def __init__(
         self,
         *,
-        initial: int = 6,
+        initial: int = 4,
         min_workers: int = 2,
-        max_workers: int = 8,
+        max_workers: int = 4,
         window_s: float = 120.0,
         min_samples: int = 12,
+        cooldown_s: float = 45.0,
+        recovery_s: float = 120.0,
+        recovery_cool_temp_c: float = RECOVERY_COOL_TEMP_C,
         fixed: bool = False,
     ) -> None:
         self.min_workers = max(1, min_workers)
@@ -533,15 +543,25 @@ class AdaptiveConcurrency:
         self.current = max(self.min_workers, min(self.max_workers, initial))
         self.window_s = window_s
         self.min_samples = min_samples
+        self.cooldown_s = cooldown_s
+        self.recovery_s = recovery_s
+        self.recovery_cool_temp_c = recovery_cool_temp_c
         self.fixed = fixed
 
-        self._window_start = time.monotonic()
+        now = time.monotonic()
+        self._window_start = now
         self._window_done = 0
         self._prev_cpm: float | None = None
         self._prev_workers: int | None = None
         self._ceiling = self.max_workers
         self._throttle_base: int | None = None
+        self._last_downshift_mono: float | None = None
+        self._cool_since_mono: float | None = None
         self.last_reason = "initial"
+
+    @property
+    def ceiling(self) -> int:
+        return self._ceiling
 
     def observe(
         self,
@@ -559,22 +579,67 @@ class AdaptiveConcurrency:
         now = time.monotonic() if now_mono is None else now_mono
         self._window_done += done_delta
 
-        # Immediate safety downshifts.
-        if avail_ram_gb < 2.75:
-            return self._shift(-1, f"low_ram:{avail_ram_gb:.2f}GiB", now, cap=True)
-        if swap_pps >= 250.0:
-            return self._shift(-1, f"heavy_swap:{swap_pps:.0f}pg/s", now, cap=True)
-        if cpu_temp_c is not None and cpu_temp_c >= HIGH_THERMAL_C:
-            return self._shift(-1, f"high_temp:{cpu_temp_c:.1f}C", now, cap=True)
         if self._throttle_base is None:
             self._throttle_base = throttle_events
-        elif throttle_events > self._throttle_base + 50:
+        new_throttles = throttle_events - self._throttle_base
+        in_cooldown = (
+            self._last_downshift_mono is not None
+            and (now - self._last_downshift_mono) < self.cooldown_s
+        )
+
+        # Immediate safety downshifts (cooldown prevents one spike collapsing 4 -> 2 instantly;
+        # emergency >=95C or low RAM/heavy swap always act immediately).
+        if avail_ram_gb < 2.75:
+            self._cool_since_mono = None
+            return self._shift(-1, f"low_ram:{avail_ram_gb:.2f}GiB", now, cap=True)
+        if swap_pps >= 250.0:
+            self._cool_since_mono = None
+            return self._shift(-1, f"heavy_swap:{swap_pps:.0f}pg/s", now, cap=True)
+        if cpu_temp_c is not None and cpu_temp_c >= HIGH_THERMAL_C:
+            self._cool_since_mono = None
+            if cpu_temp_c >= EMERGENCY_THERMAL_C or not in_cooldown:
+                self._throttle_base = throttle_events
+                return self._shift(-1, f"high_temp:{cpu_temp_c:.1f}C", now, cap=True)
+            return self.current
+        if new_throttles > 50:
+            self._cool_since_mono = None
             self._throttle_base = throttle_events
-            return self._shift(-1, "thermal_throttle", now, cap=True)
+            if not in_cooldown:
+                return self._shift(-1, f"thermal_throttle:+{new_throttles}", now, cap=True)
+            return self.current
         if network_state != "ONLINE":
+            self._cool_since_mono = None
             if self.current > max(self.min_workers, 4):
                 return self._shift(-1, f"net_{network_state.lower()}", now, cap=False)
             return self.current
+
+        # Track sustained cool/healthy window so temporary safety ceilings recover automatically.
+        healthy_cool = (
+            avail_ram_gb >= 3.5
+            and swap_pps < 50.0
+            and (cpu_temp_c is None or cpu_temp_c < self.recovery_cool_temp_c)
+        )
+        if self._ceiling < self.max_workers or self.current < self._ceiling:
+            if healthy_cool:
+                if self._cool_since_mono is None:
+                    self._cool_since_mono = now
+                elif (now - self._cool_since_mono) >= self.recovery_s:
+                    # Advance throttle baseline so old spike totals never re-trigger recovery.
+                    self._throttle_base = throttle_events
+                    self._ceiling = min(self.max_workers, self._ceiling + 1)
+                    if self.current < self._ceiling:
+                        self.current = min(self._ceiling, self.current + 1)
+                        temp_lbl = f"{cpu_temp_c:.1f}C" if cpu_temp_c is not None else "n/a"
+                        self.last_reason = f"thermal_recovery:{temp_lbl}"
+                        self._cool_since_mono = now
+                        self._window_start = now
+                        self._window_done = 0
+                        return self.current
+                    self._cool_since_mono = now
+            else:
+                self._cool_since_mono = None
+        else:
+            self._cool_since_mono = None
 
         dt = now - self._window_start
         if dt < self.window_s or self._window_done < self.min_samples:
@@ -594,11 +659,12 @@ class AdaptiveConcurrency:
             and self.current > prev_w
             and cur_cpm < prev_cpm * 0.88
         ):
-                # Throughput deteriorated after scaling up; step back and cap temporarily.
-                self._ceiling = max(self.min_workers, prev_w)
-                self.current = prev_w
-                self.last_reason = f"throughput_drop:{prev_cpm:.1f}->{cur_cpm:.1f}"
-                return self.current
+            # Throughput deteriorated after scaling up; step back and cap temporarily.
+            self._ceiling = max(self.min_workers, prev_w)
+            self.current = prev_w
+            self._cool_since_mono = now
+            self.last_reason = f"throughput_drop:{prev_cpm:.1f}->{cur_cpm:.1f}"
+            return self.current
 
         can_grow = (
             self.current < self._ceiling
@@ -617,6 +683,7 @@ class AdaptiveConcurrency:
         if nxt != self.current:
             if cap and delta < 0:
                 self._ceiling = min(self._ceiling, nxt)
+                self._last_downshift_mono = now
             self.current = nxt
             self.last_reason = reason
             self._window_start = now

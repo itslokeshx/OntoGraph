@@ -176,12 +176,132 @@ def test_adaptive_concurrency_and_rolling_throughput() -> None:
         avail_ram_gb=8.0,
         swap_pps=0.0,
         cpu_temp_c=92.0,
-        throttle_events=0,
+        throttle_events=138,
         network_state="ONLINE",
         now_mono=ac._window_start + 5.0,
     )
     assert w == 5
     assert "high_temp" in ac.last_reason
+
+
+def test_adaptive_thermal_cooldown_and_recovery_to_max_4() -> None:
+    """Thermal spike drops workers safely; sustained cool temp recovers back up to max=4."""
+    res = _load_script("phase03_resilience")
+    t0 = 1000.0
+    ac = res.AdaptiveConcurrency(
+        initial=4,
+        min_workers=2,
+        max_workers=4,
+        cooldown_s=45.0,
+        recovery_s=120.0,
+        fixed=False,
+    )
+    # Anchor baseline historical throttles (e.g. 138).
+    assert (
+        ac.observe(
+            0,
+            avail_ram_gb=10.0,
+            swap_pps=0.0,
+            cpu_temp_c=70.0,
+            throttle_events=138,
+            network_state="ONLINE",
+            now_mono=t0,
+        )
+        == 4
+    )
+    # Single spike at 94C steps down 4 -> 3; immediate repeat reading respects cooldown (stays 3).
+    assert (
+        ac.observe(
+            1,
+            avail_ram_gb=10.0,
+            swap_pps=0.0,
+            cpu_temp_c=94.0,
+            throttle_events=12840,
+            network_state="ONLINE",
+            now_mono=t0 + 10.0,
+        )
+        == 3
+    )
+    assert (
+        ac.observe(
+            1,
+            avail_ram_gb=10.0,
+            swap_pps=0.0,
+            cpu_temp_c=94.0,
+            throttle_events=12840,
+            network_state="ONLINE",
+            now_mono=t0 + 20.0,
+        )
+        == 3
+    )
+    # Emergency >=95C bypasses cooldown and steps down 3 -> 2.
+    assert (
+        ac.observe(
+            1,
+            avail_ram_gb=10.0,
+            swap_pps=0.0,
+            cpu_temp_c=95.0,
+            throttle_events=12840,
+            network_state="ONLINE",
+            now_mono=t0 + 25.0,
+        )
+        == 2
+    )
+    assert ac.ceiling == 2
+    # Returning to 68C starts recovery timer even with historical throttle count=12840!
+    assert (
+        ac.observe(
+            0,
+            avail_ram_gb=11.5,
+            swap_pps=0.0,
+            cpu_temp_c=68.0,
+            throttle_events=12840,
+            network_state="ONLINE",
+            now_mono=t0 + 60.0,
+        )
+        == 2
+    )
+    # After 120s cool -> recovers 2 -> 3.
+    assert (
+        ac.observe(
+            0,
+            avail_ram_gb=11.5,
+            swap_pps=0.0,
+            cpu_temp_c=70.0,
+            throttle_events=12840,
+            network_state="ONLINE",
+            now_mono=t0 + 181.0,
+        )
+        == 3
+    )
+    assert ac.ceiling == 3
+    assert "thermal_recovery" in ac.last_reason
+    # After another 120s cool -> recovers 3 -> 4 and stops at max_workers=4.
+    assert (
+        ac.observe(
+            0,
+            avail_ram_gb=11.5,
+            swap_pps=0.0,
+            cpu_temp_c=72.0,
+            throttle_events=12840,
+            network_state="ONLINE",
+            now_mono=t0 + 302.0,
+        )
+        == 4
+    )
+    assert ac.ceiling == 4
+    assert (
+        ac.observe(
+            0,
+            avail_ram_gb=11.5,
+            swap_pps=0.0,
+            cpu_temp_c=65.0,
+            throttle_events=12840,
+            network_state="ONLINE",
+            now_mono=t0 + 500.0,
+        )
+        == 4
+    )
 
 
 def test_crash_recovery_skips_incomplete_tmp_and_prevents_duplicates(

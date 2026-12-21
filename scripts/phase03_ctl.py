@@ -289,21 +289,35 @@ def cmd_start(
     print(f"STARTED detached PID={pid} log={LOG_FILE} out_dir={OUT_DIR}")
 
 
+def _batch_procs_alive() -> bool:
+    try:
+        out = subprocess.check_output(
+            ["pgrep", "-f", "[p]ython scripts/run_phase03_batch.py"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        )
+        return bool(out.strip())
+    except subprocess.CalledProcessError:
+        return False
+
+
 def cmd_pause() -> None:
     pid = _read_pid()
-    if pid is None or not _is_alive(pid):
+    running = pid is not None and _is_alive(pid)
+    if not running and not _batch_procs_alive():
         print("Not running.")
         return
     for sp in ("validation", "train"):
         (CKPT_DIR / f".{sp}.stop").write_text("pause\n", encoding="utf-8")
-    os.kill(pid, signal.SIGTERM)
+    if running and pid is not None:
+        os.kill(pid, signal.SIGTERM)
     print(f"Sent cooperative pause + SIGTERM to PID={pid}; flushing active work...")
-    for _ in range(180):
-        if not _is_alive(pid):
-            print("Paused cleanly.")
+    for _ in range(240):
+        if (pid is None or not _is_alive(pid)) and not _batch_procs_alive():
+            print("Paused cleanly (all locks released).")
             return
         time.sleep(1.0)
-    print(f"Still flushing after 180s (PID={pid}); check `{LOG_FILE}`.")
+    print(f"Still flushing after 240s (PID={pid}); check `{LOG_FILE}`.")
 
 
 def cmd_status() -> None:
@@ -335,6 +349,7 @@ def cmd_status() -> None:
     inhibit = _inhibit_active()
     workers_cur = active_tel.get("workers_current") or lm["workers"] or "?"
     workers_max = active_tel.get("workers_max") or "?"
+    workers_ceil = active_tel.get("workers_ceiling") or workers_max
     workers_rsn = active_tel.get("workers_reason") or "n/a"
     temp_str = f"{th['cpu_temp_c']:.1f}°C" if th["cpu_temp_c"] is not None else "n/a"
     cpu_str = f"{cpu_pct:.1f}%" if cpu_pct is not None else "n/a"
@@ -360,7 +375,8 @@ def cmd_status() -> None:
         f"(retryable={trn['retryable_failed']}) | ckpt={trn['latest_checkpoint']}"
     )
     print(
-        f"WORKERS:     {workers_cur} (max={workers_max}, reason={workers_rsn})"
+        f"WORKERS:     {workers_cur} (ceiling={workers_ceil}, max={workers_max}, "
+        f"reason={workers_rsn})"
     )
     print(
         f"THROUGHPUT:  session={cpm_sess:.2f} | rolling_10m={cpm_10m:.2f} cases/min | "
@@ -392,9 +408,9 @@ def main() -> None:
     sub = parser.add_subparsers(dest="cmd", required=True)
     for name in ("start", "resume", "recover-failures"):
         p = sub.add_parser(name)
-        p.add_argument("--initial-workers", type=int, default=6)
+        p.add_argument("--initial-workers", type=int, default=4)
         p.add_argument("--min-workers", type=int, default=2)
-        p.add_argument("--workers", type=int, default=8, help="Max worker ceiling (default 8).")
+        p.add_argument("--workers", type=int, default=4, help="Max worker ceiling (default 4).")
         p.add_argument("--fixed-workers", action="store_true")
         p.add_argument("--batch-size", type=int, default=250)
         p.add_argument("--flush-every", type=int, default=20)
