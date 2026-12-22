@@ -13,7 +13,7 @@ html {
 
 body {
   margin: 0;
-  background-color: var(--bg);
+  background-color: transparent;
   color: var(--text);
   overflow-x: clip;
   font-size: var(--text-body);
@@ -103,6 +103,34 @@ a {
   background-color: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
+  transition: border-color 180ms var(--ease-out);
+}
+
+.og-spotlight-card:hover {
+  border-color: var(--border-control);
+}
+
+.og-scroll-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  text-decoration: none;
+  margin-top: 0.25rem;
+}
+
+.og-scroll-cue:hover {
+  color: var(--text);
+}
+
+@keyframes og-gentle-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(3px); }
+}
+
+.og-scroll-bob {
+  animation: og-gentle-bob 2.6s ease-in-out infinite;
 }
 
 .og-code-well {

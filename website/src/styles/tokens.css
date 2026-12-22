@@ -13,6 +13,7 @@
   --accent-hover: #983d27;
   --accent-ink: #fffefa;
   --accent-soft: rgba(185, 79, 50, 0.1);
+  --spotlight-tint: rgba(185, 79, 50, 0.085);
   --border: #e1ded5;
   --border-control: #8f8a7e;
   --focus-ring: #983d27;
@@ -54,6 +55,7 @@
   --accent-hover: #eea182;
   --accent-ink: #191917;
   --accent-soft: rgba(229, 138, 104, 0.14);
+  --spotlight-tint: rgba(229, 138, 104, 0.11);
   --border: #393834;
   --border-control: #78756c;
   --focus-ring: #e58a68;

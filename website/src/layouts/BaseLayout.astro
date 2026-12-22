@@ -10,15 +10,20 @@ import "@fontsource/ibm-plex-mono/500.css";
 import "../styles/global.css";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer.astro";
+import AmbientShader from "../components/AmbientShader";
+import ScrollProgress from "../components/ScrollProgress";
+import SmoothScroll from "../components/SmoothScroll";
 
 interface Props {
   title: string;
   description?: string;
+  showShader?: boolean;
 }
 
 const {
   title,
   description = "Local-first, read-only codebase intelligence and MCP server for AI coding agents.",
+  showShader = false,
 } = Astro.props;
 ---
 
@@ -44,8 +49,11 @@ const {
   </head>
   <body>
     <a href="#main-content" class="og-skip-link">Skip to main content</a>
+    <ScrollProgress client:idle />
+    <SmoothScroll client:idle />
+    {showShader && <AmbientShader client:load />}
     <Navbar client:load />
-    <main id="main-content">
+    <main id="main-content" style="position: relative; z-index: 1;">
       <slot />
     </main>
     <Footer />

@@ -1,6 +1,6 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
-import HeroGraph from "../components/HeroGraph";
+import ThreeHeroGraph from "../components/ThreeHeroGraph";
 import CopyButton from "../components/CopyButton";
 import EditorStrip from "../components/EditorStrip.astro";
 import Installer from "../components/Installer";
@@ -9,12 +9,15 @@ import Playground from "../components/Playground";
 import TokenComparison from "../components/TokenComparison";
 import BenchmarksView from "../components/BenchmarksView";
 import FaqSection from "../components/FaqSection.astro";
-import { ShieldCheck, Lock, EyeOff, HardDrive } from "lucide-react";
+import SpotlightCard from "../components/SpotlightCard";
+import ScrollChoreography from "../components/ScrollChoreography";
+import { ArrowDown, ShieldCheck, Lock, EyeOff, HardDrive } from "lucide-react";
 
 const QUICK_CMD = `git clone https://github.com/itslokeshx/OntoGraph.git && cd OntoGraph && uv build && uv tool install "dist/ontograph-0.1.0rc1-py3-none-any.whl[mcp]" && ontograph setup`;
 ---
 
-<BaseLayout title="OntoGraph — Your codebase, in context.">
+<BaseLayout title="OntoGraph — Your codebase, in context." showShader>
+  <ScrollChoreography client:idle />
   <!-- Hero -->
   <section style="padding-block: clamp(2.5rem, 5.5vw, 4.5rem) clamp(3rem, 6vw, 4.75rem);">
     <div
@@ -22,21 +25,22 @@ const QUICK_CMD = `git clone https://github.com/itslokeshx/OntoGraph.git && cd O
       style="display: grid; gap: clamp(2rem, 4vw, 3.5rem); grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr); align-items: center;"
     >
       <div style="display: grid; gap: 1.35rem; min-width: 0;">
-        <h1 style="font-size: var(--text-hero); line-height: 1.04; margin: 0; letter-spacing: -0.025em;">
+        <h1 data-hero-stagger style="font-size: var(--text-hero); line-height: 1.04; margin: 0; letter-spacing: -0.025em;">
           Your codebase,<br />
           <em style="font-style: italic;">in context.</em>
         </h1>
-        <p style="margin: 0; font-size: var(--text-lead); color: var(--text-muted); max-width: 48ch; line-height: 1.55;">
+        <p data-hero-stagger style="margin: 0; font-size: var(--text-lead); color: var(--text-muted); max-width: 48ch; line-height: 1.55;">
           Give your coding agent the files, symbols and dependencies it needs. OntoGraph maps your
           codebase locally and delivers relevant context through MCP.
         </p>
 
-        <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; padding-top: 0.15rem;">
+        <div data-hero-stagger style="display: flex; flex-wrap: wrap; gap: 0.75rem; padding-top: 0.15rem;">
           <a href="#install" class="og-btn og-btn-primary">Get started</a>
           <a href="#playground" class="og-btn og-btn-secondary">Explore the graph</a>
         </div>
 
         <div
+          data-hero-stagger
           class="og-panel"
           style="padding: 0.7rem 0.75rem 0.7rem 0.95rem; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-width: 0;"
         >
@@ -46,17 +50,25 @@ const QUICK_CMD = `git clone https://github.com/itslokeshx/OntoGraph.git && cd O
           >{`uv build && uv tool install "dist/ontograph-0.1.0rc1-py3-none-any.whl[mcp]"\nontograph setup`}</code>
           <CopyButton client:load text={QUICK_CMD} label="Copy" compact />
         </div>
-        <p style="margin: -0.8rem 0 0; font-size: 0.78rem; color: var(--text-muted);">
-          Pre-publication preview (0.1.0rc1) · Linux verified · WSL recommended on Windows · MIT license
-        </p>
+        <div data-hero-stagger style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-top: -0.6rem;">
+          <p style="margin: 0; font-size: 0.78rem; color: var(--text-muted);">
+            Pre-publication preview (0.1.0rc1) · Linux verified · WSL recommended on Windows · MIT license
+          </p>
+          <a href="#editors" class="og-scroll-cue">
+            <span>Scroll</span>
+            <ArrowDown size={13} aria-hidden="true" className="og-scroll-bob" />
+          </a>
+        </div>
       </div>
 
-      <HeroGraph client:load />
+      <div style={{ position: "relative" }}>
+        <ThreeHeroGraph client:load />
+      </div>
     </div>
   </section>
 
   <!-- Editor Compatibility -->
-  <section class="og-section" id="editors">
+  <section class="og-section" id="editors" data-reveal>
     <div class="og-container" style="display: grid; gap: 1.5rem;">
       <div style="max-width: 60ch;">
         <h2 style="font-size: var(--text-h2); margin: 0 0 0.5rem;">One local server, every MCP editor</h2>
@@ -69,7 +81,7 @@ const QUICK_CMD = `git clone https://github.com/itslokeshx/OntoGraph.git && cd O
   </section>
 
   <!-- Interactive Installer -->
-  <section class="og-section" id="install">
+  <section class="og-section" id="install" data-reveal>
     <div class="og-container" style="display: grid; gap: 1.5rem;">
       <div style="max-width: 60ch;">
         <h2 style="font-size: var(--text-h2); margin: 0 0 0.5rem;">Install in minutes</h2>
@@ -82,7 +94,7 @@ const QUICK_CMD = `git clone https://github.com/itslokeshx/OntoGraph.git && cd O
   </section>
 
   <!-- How It Works -->
-  <section class="og-section" id="how-it-works">
+  <section class="og-section" id="how-it-works" data-reveal>
     <div class="og-container" style="display: grid; gap: 1.5rem;">
       <div style="max-width: 62ch;">
         <h2 style="font-size: var(--text-h2); margin: 0 0 0.5rem;">How OntoGraph works</h2>
@@ -95,7 +107,7 @@ const QUICK_CMD = `git clone https://github.com/itslokeshx/OntoGraph.git && cd O
   </section>
 
   <!-- Interactive Playground -->
-  <section class="og-section" id="playground">
+  <section class="og-section" id="playground" data-reveal>
     <div class="og-container" style="display: grid; gap: 1.5rem;">
       <div style="max-width: 62ch;">
         <h2 style="font-size: var(--text-h2); margin: 0 0 0.5rem;">See what your agent receives</h2>
@@ -108,7 +120,7 @@ const QUICK_CMD = `git clone https://github.com/itslokeshx/OntoGraph.git && cd O
   </section>
 
   <!-- Token Efficiency Comparison -->
-  <section class="og-section" id="efficiency">
+  <section class="og-section" id="efficiency" data-reveal>
     <div class="og-container" style="display: grid; gap: 1.5rem;">
       <div style="max-width: 64ch;">
         <h2 style="font-size: var(--text-h2); margin: 0 0 0.5rem;">Bounded context, zero silent drops</h2>
@@ -121,7 +133,7 @@ const QUICK_CMD = `git clone https://github.com/itslokeshx/OntoGraph.git && cd O
   </section>
 
   <!-- Benchmarks -->
-  <section class="og-section" id="benchmarks">
+  <section class="og-section" id="benchmarks" data-reveal>
     <div class="og-container" style="display: grid; gap: 1.5rem;">
       <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap;">
         <div style="max-width: 60ch;">
@@ -137,7 +149,7 @@ const QUICK_CMD = `git clone https://github.com/itslokeshx/OntoGraph.git && cd O
   </section>
 
   <!-- Privacy -->
-  <section class="og-section" id="privacy">
+  <section class="og-section" id="privacy" data-reveal>
     <div class="og-container" style="display: grid; gap: 1.5rem;">
       <div style="max-width: 60ch;">
         <h2 style="font-size: var(--text-h2); margin: 0 0 0.5rem;">Local by design</h2>
@@ -146,40 +158,40 @@ const QUICK_CMD = `git clone https://github.com/itslokeshx/OntoGraph.git && cd O
         </p>
       </div>
       <div style="display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));">
-        <div class="og-panel" style="padding: 1.15rem; display: grid; gap: 0.45rem;">
+        <SpotlightCard client:visible style={{ padding: "1.15rem", display: "grid", gap: "0.45rem" }}>
           <Lock size={18} aria-hidden="true" style={{ color: "var(--accent-text)" }} />
           <h3 style="margin: 0; font-size: 1.15rem;">Read-only analysis</h3>
           <p style="margin: 0; font-size: 0.88rem; color: var(--text-muted);">
             Indexes live under <code>~/.cache/ontograph/</code>. Source files are never modified and repository code is never executed.
           </p>
-        </div>
-        <div class="og-panel" style="padding: 1.15rem; display: grid; gap: 0.45rem;">
+        </SpotlightCard>
+        <SpotlightCard client:visible style={{ padding: "1.15rem", display: "grid", gap: "0.45rem" }}>
           <EyeOff size={18} aria-hidden="true" style={{ color: "var(--accent-text)" }} />
           <h3 style="margin: 0; font-size: 1.15rem;">Zero external LLM calls</h3>
           <p style="margin: 0; font-size: 0.88rem; color: var(--text-muted);">
             No API keys, no telemetry, no analytics cookies, and no automatic model downloads.
           </p>
-        </div>
-        <div class="og-panel" style="padding: 1.15rem; display: grid; gap: 0.45rem;">
+        </SpotlightCard>
+        <SpotlightCard client:visible style={{ padding: "1.15rem", display: "grid", gap: "0.45rem" }}>
           <ShieldCheck size={18} aria-hidden="true" style={{ color: "var(--accent-text)" }} />
           <h3 style="margin: 0; font-size: 1.15rem;">Workspace isolation</h3>
           <p style="margin: 0; font-size: 0.88rem; color: var(--text-muted);">
             Confined reads reject traversal, symlinks, secret files, and unknown MCP arguments. Pattern redaction scrubs common credentials, though it cannot guarantee universal secret detection.
           </p>
-        </div>
-        <div class="og-panel" style="padding: 1.15rem; display: grid; gap: 0.45rem;">
+        </SpotlightCard>
+        <SpotlightCard client:visible style={{ padding: "1.15rem", display: "grid", gap: "0.45rem" }}>
           <HardDrive size={18} aria-hidden="true" style={{ color: "var(--accent-text)" }} />
           <h3 style="margin: 0; font-size: 1.15rem;">Consented setup edits</h3>
           <p style="margin: 0; font-size: 0.88rem; color: var(--text-muted);">
             <code>ontograph setup</code> previews changes, merges safely without deleting other servers, and stores backups outside your repo.
           </p>
-        </div>
+        </SpotlightCard>
       </div>
     </div>
   </section>
 
   <!-- FAQ -->
-  <section class="og-section" id="faq">
+  <section class="og-section" id="faq" data-reveal>
     <div class="og-container" style="display: grid; gap: 1.5rem; max-width: 820px;">
       <h2 style="font-size: var(--text-h2); margin: 0;">Frequently asked questions</h2>
       <FaqSection />
