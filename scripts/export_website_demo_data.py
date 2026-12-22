@@ -29,7 +29,8 @@ export function CheckoutButton({ orderId }: { orderId: string }) {
   return <button onClick={handleClick}>Pay now</button>;
 }
 """,
-    "src/api/payment.ts": """export async function createPayment(orderId: string): Promise<{ ok: boolean }> {
+    "src/api/payment.ts": """\
+export async function createPayment(orderId: string): Promise<{ ok: boolean }> {
   const res = await fetch("/api/payments", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -39,7 +40,8 @@ export function CheckoutButton({ orderId }: { orderId: string }) {
   return res.json();
 }
 """,
-    "src/controllers/paymentController.ts": """import { chargeOrder, authenticateUser } from "../services/paymentService";
+    "src/controllers/paymentController.ts": """\
+import { chargeOrder, authenticateUser } from "../services/paymentService";
 
 export async function handleCreatePayment(req: {
   headers: { authorization?: string };
@@ -82,13 +84,15 @@ export async function chargeOrder(userId: string, orderId: string) {
   async save(): Promise<void> {}
 }
 """,
-    "src/routes/payments.ts": """import { handleCreatePayment } from "../controllers/paymentController";
+    "src/routes/payments.ts": """\
+import { handleCreatePayment } from "../controllers/paymentController";
 
 export function registerRoutes(app: { post: (path: string, fn: unknown) => void }) {
   app.post("/api/payments", handleCreatePayment);
 }
 """,
-    "tests/payment.test.ts": """import { authenticateUser, chargeOrder } from "../src/services/paymentService";
+    "tests/payment.test.ts": """\
+import { authenticateUser, chargeOrder } from "../src/services/paymentService";
 
 export async function testChargeOrder() {
   const user = authenticateUser("Bearer user_demo");
@@ -149,7 +153,10 @@ def main() -> None:
             fp.parent.mkdir(parents=True, exist_ok=True)
             fp.write_text(body, encoding="utf-8")
 
-        sync(demo_repo, SyncOptions(policy=IndexPolicy(cochange_enabled=False), cache_dir=cache_dir))
+        sync(
+            demo_repo,
+            SyncOptions(policy=IndexPolicy(cochange_enabled=False), cache_dir=cache_dir),
+        )
         cfg = MCPServerConfig(workspace=demo_repo, cache_dir=cache_dir, default_bug_mode="light")
         srv, _state = build_mcp_server(cfg)
 

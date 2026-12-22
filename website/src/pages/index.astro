@@ -38,14 +38,12 @@ const QUICK_CMD = `git clone https://github.com/itslokeshx/OntoGraph.git && cd O
 
         <div
           class="og-panel"
-          style="padding: 0.6rem 0.65rem 0.6rem 0.9rem; display: flex; align-items: center; justify-content: space-between; gap: 0.65rem; min-width: 0;"
+          style="padding: 0.7rem 0.75rem 0.7rem 0.95rem; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-width: 0;"
         >
           <code
             class="font-mono"
-            style="font-size: 0.78rem; color: var(--text); white-space: nowrap; overflow-x: auto; min-width: 0;"
-          >
-            uv tool install "dist/ontograph-0.1.0rc1-py3-none-any.whl[mcp]" &amp;&amp; ontograph setup
-          </code>
+            style="font-size: 0.76rem; line-height: 1.5; color: var(--text); overflow-x: auto; min-width: 0; white-space: pre;"
+          >{`uv build && uv tool install "dist/ontograph-0.1.0rc1-py3-none-any.whl[mcp]"\nontograph setup`}</code>
           <CopyButton client:load text={QUICK_CMD} label="Copy" compact />
         </div>
         <p style="margin: -0.8rem 0 0; font-size: 0.78rem; color: var(--text-muted);">

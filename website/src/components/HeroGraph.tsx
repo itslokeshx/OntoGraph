@@ -114,7 +114,8 @@ export default function HeroGraph() {
       // Subtle architectural graticule ring
       const cx = width * 0.5;
       const cy = height * 0.48;
-      const scale = Math.min(width, height) * 0.255;
+      const narrow = width < 480;
+      const scale = Math.min(width, height) * (narrow ? 0.195 : 0.24);
       ctx.save();
       ctx.strokeStyle = border;
       ctx.lineWidth = 1;
@@ -228,12 +229,27 @@ export default function HeroGraph() {
         }
 
         if (isActive || isNeighbor || n.focal) {
-          ctx.font = `${isActive ? "500" : "400"} 11px ${mono}`;
+          const shortLabel = narrow ? (n.label.split("/").pop() ?? n.label) : n.label;
+          ctx.font = `${isActive ? "500" : "400"} ${narrow ? 10 : 11}px ${mono}`;
           ctx.textBaseline = "middle";
+          const tw = ctx.measureText(shortLabel).width;
+          const goRight = n.sx <= cx;
+          let lx = goRight ? n.sx + n.r + 7 : n.sx - n.r - 7;
+          let align: CanvasTextAlign = goRight ? "left" : "right";
+          if (align === "left" && lx + tw > width - 8) {
+            align = "right";
+            lx = Math.max(tw + 8, n.sx - n.r - 7);
+          } else if (align === "right" && lx - tw < 8) {
+            align = "left";
+            lx = Math.min(width - tw - 8, n.sx + n.r + 7);
+          }
+          ctx.textAlign = align;
+          ctx.lineJoin = "round";
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = surface;
+          ctx.strokeText(shortLabel, lx, n.sy);
           ctx.fillStyle = isActive ? ink : muted;
-          const offset = n.sx > cx ? n.r + 8 : -(n.r + 8);
-          ctx.textAlign = n.sx > cx ? "left" : "right";
-          ctx.fillText(n.label, n.sx + offset, n.sy);
+          ctx.fillText(shortLabel, lx, n.sy);
         }
       }
     };
