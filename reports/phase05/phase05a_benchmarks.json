@@ -1,0 +1,182 @@
+{
+  "schema_version": "ontograph-phase05a-bench-v1",
+  "workspace": "/home/loki/Desktop/testing/ontograph_500k_suite/aegis-cloud",
+  "cache_dir": "/home/loki/.cache/ontograph/6ae5ec7cb3450f53",
+  "index_counts": {
+    "files": 165000,
+    "nodes": 330007,
+    "edges": 440000,
+    "refs": 219999
+  },
+  "cold_index": {
+    "mode": "isolated_subset_1000",
+    "isolated_cache": true,
+    "existing_index_untouched": true,
+    "indexed_files": 1000,
+    "partial_files": 0,
+    "symbols_count": 751,
+    "trusted_edges": 2749,
+    "index_db_mib": 6.04,
+    "wall_ms": 655.65,
+    "stage_timings_ms": {
+      "discovery_and_hash": 94.35,
+      "source_cas": 93.24,
+      "parse_and_extract": 153.66,
+      "resolve": 29.01,
+      "cochange": 0.0,
+      "sqlite_stage": 101.98,
+      "graph_compile": 41.77,
+      "total": 647.89
+    }
+  },
+  "microbenchmarks": {
+    "sqlite_file_join_ms": 0.075,
+    "graph_semantic_neighbors_ms": {
+      "n": 7,
+      "min_ms": 0.0,
+      "p50_ms": 0.0,
+      "p95_ms": 0.05,
+      "max_ms": 0.05,
+      "mean_ms": 0.01
+    },
+    "packing_ms": {
+      "codebase_context": {
+        "n": 20,
+        "min_ms": 0.11,
+        "p50_ms": 0.13,
+        "p95_ms": 0.27,
+        "max_ms": 0.32,
+        "mean_ms": 0.15
+      },
+      "task_context": {
+        "n": 20,
+        "min_ms": 0.04,
+        "p50_ms": 0.05,
+        "p95_ms": 0.09,
+        "max_ms": 0.09,
+        "mean_ms": 0.06
+      },
+      "symbol_lookup": {
+        "n": 20,
+        "min_ms": 0.03,
+        "p50_ms": 0.04,
+        "p95_ms": 0.05,
+        "max_ms": 0.06,
+        "mean_ms": 0.04
+      },
+      "dependency_trace": {
+        "n": 20,
+        "min_ms": 0.03,
+        "p50_ms": 0.03,
+        "p95_ms": 0.08,
+        "max_ms": 0.25,
+        "mean_ms": 0.05
+      }
+    }
+  },
+  "first_call_ms": {
+    "get_index_status": 133.32,
+    "get_codebase_context": 1273.66,
+    "get_task_context": 413.29,
+    "locate_bug_light": 564.96,
+    "find_symbol": 2.56,
+    "trace_dependencies_symbol": 32.05,
+    "trace_dependencies_file": 32.65,
+    "expand_context_symbol_neighbors": 2.05
+  },
+  "warm_tools": {
+    "get_index_status": {
+      "bytes": 428,
+      "status": "OK",
+      "n": 7,
+      "min_ms": 133.45,
+      "p50_ms": 136.11,
+      "p95_ms": 138.56,
+      "max_ms": 138.56,
+      "mean_ms": 135.61
+    },
+    "get_codebase_context": {
+      "bytes": 3259,
+      "status": "OK",
+      "n": 7,
+      "min_ms": 1.29,
+      "p50_ms": 1.8,
+      "p95_ms": 2.63,
+      "max_ms": 2.63,
+      "mean_ms": 1.75
+    },
+    "get_task_context": {
+      "bytes": 1086,
+      "status": "OK",
+      "n": 7,
+      "min_ms": 212.88,
+      "p50_ms": 215.14,
+      "p95_ms": 216.92,
+      "max_ms": 216.92,
+      "mean_ms": 214.88
+    },
+    "locate_bug_light": {
+      "bytes": 1216,
+      "status": "OK",
+      "n": 7,
+      "min_ms": 495.99,
+      "p50_ms": 511.74,
+      "p95_ms": 578.9,
+      "max_ms": 578.9,
+      "mean_ms": 522.26
+    },
+    "find_symbol": {
+      "bytes": 513,
+      "status": "OK",
+      "n": 7,
+      "min_ms": 1.45,
+      "p50_ms": 1.53,
+      "p95_ms": 2.13,
+      "max_ms": 2.13,
+      "mean_ms": 1.64
+    },
+    "trace_dependencies_symbol": {
+      "bytes": 499,
+      "status": "OK",
+      "n": 7,
+      "min_ms": 31.33,
+      "p50_ms": 34.96,
+      "p95_ms": 38.28,
+      "max_ms": 38.28,
+      "mean_ms": 34.72
+    },
+    "trace_dependencies_file": {
+      "bytes": 513,
+      "status": "OK",
+      "n": 7,
+      "min_ms": 30.64,
+      "p50_ms": 32.57,
+      "p95_ms": 33.28,
+      "max_ms": 33.28,
+      "mean_ms": 32.25
+    },
+    "expand_context_symbol_neighbors": {
+      "bytes": 367,
+      "status": "OK",
+      "n": 7,
+      "min_ms": 1.23,
+      "p50_ms": 1.34,
+      "p95_ms": 2.4,
+      "max_ms": 2.4,
+      "mean_ms": 1.49
+    }
+  },
+  "concurrency": {
+    "find_symbol_seq_8_ms": 15.05,
+    "find_symbol_par_4w_8req_ms": 14.18,
+    "find_symbol_par_8w_8req_ms": 16.94
+  },
+  "memory": {
+    "steady_rss_mib": 173.33,
+    "peak_rss_mib": 332.08
+  },
+  "zero_ml_loaded": {
+    "torch_loaded": false,
+    "lightgbm_loaded": false
+  }
+}

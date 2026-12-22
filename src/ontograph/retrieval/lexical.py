@@ -6,6 +6,8 @@ import math
 import posixpath
 import re
 import sqlite3
+import threading
+from collections import OrderedDict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
@@ -228,6 +230,32 @@ def _normalize_bm25_scores(raw_scores: list[float]) -> list[float]:
     return [max(0.0, min(1.0, (m - lo) / (hi - lo))) for m in mags]
 
 
+_FTS_READINESS_LOCK = threading.Lock()
+_FTS_READINESS_CACHE: OrderedDict[tuple[str, int, str], tuple[int, int, int]] = OrderedDict()
+_FTS_READINESS_MAX = 16
+
+
+def _cached_fts_readiness(snap: SnapshotHandle) -> tuple[int, int, int]:
+    """Return exact `(files_n, docs_n, missing)`, cached per immutable published snapshot."""
+    snap_id = str(getattr(snap, "snapshot_id", ""))
+    cdir = getattr(snap, "cache_dir", None)
+    gen = int(getattr(snap, "generation", 0))
+    if not snap_id.startswith("gen:") or cdir is None or gen <= 0:
+        return check_fts_readiness(snap.conn)
+    key = (str(cdir), gen, snap_id)
+    with _FTS_READINESS_LOCK:
+        hit = _FTS_READINESS_CACHE.get(key)
+        if hit is not None:
+            _FTS_READINESS_CACHE.move_to_end(key)
+            return hit
+    res = check_fts_readiness(snap.conn)
+    with _FTS_READINESS_LOCK:
+        while len(_FTS_READINESS_CACHE) >= _FTS_READINESS_MAX:
+            _FTS_READINESS_CACHE.popitem(last=False)
+        _FTS_READINESS_CACHE[key] = res
+    return res
+
+
 def run_fts_bm25(
     snap: SnapshotHandle,
     query_text: str,
@@ -243,7 +271,7 @@ def run_fts_bm25(
     import time
 
     t0 = time.perf_counter()
-    files_n, docs_n, missing = check_fts_readiness(snap.conn)
+    files_n, docs_n, missing = _cached_fts_readiness(snap)
     terms = relaxed_terms if relaxed_terms is not None else tokenize_query_terms(query_text)
     fts_expr = build_literal_safe_fts_expr(terms, operator=operator)
     if limit <= 0 or not fts_expr:
@@ -383,18 +411,19 @@ def resolve_exact_anchors(
     out: list[ExactMatch] = []
     overflowed = False
 
-    # Load file index lookup (exact normalized relative path + basename index)
-    all_files = conn.execute(
-        "SELECT file_id, path, language, sha256, parse_status FROM files ORDER BY path ASC"
-    ).fetchall()
+    # Load file index lookup only when path or stack-frame anchors actually require it.
     by_path: dict[str, sqlite3.Row] = {}
     by_lower: dict[str, list[sqlite3.Row]] = {}
     by_base: dict[str, list[sqlite3.Row]] = {}
-    for fr in all_files:
-        p = str(fr["path"])
-        by_path[p] = fr
-        by_lower.setdefault(p.lower(), []).append(fr)
-        by_base.setdefault(posixpath.basename(p).lower(), []).append(fr)
+    if explicit_paths or stack_frames:
+        all_files = conn.execute(
+            "SELECT file_id, path, language, sha256, parse_status FROM files ORDER BY path ASC"
+        ).fetchall()
+        for fr in all_files:
+            p = str(fr["path"])
+            by_path[p] = fr
+            by_lower.setdefault(p.lower(), []).append(fr)
+            by_base.setdefault(posixpath.basename(p).lower(), []).append(fr)
 
     def _match_path_string(raw: str) -> list[sqlite3.Row]:
         norm = raw.strip().replace("\\", "/")

@@ -143,7 +143,11 @@ def pack_codebase_context(
     ]
     mans_all = [m["path"] for m in ctx.manifests]
     tests_all = [t["path"] for t in ctx.tests]
-    bounds_all = {k: list(v[:6]) for k, v in ctx.boundaries.items()}
+    bounds_all = {
+        k: list(v[:4])
+        for k, v in ctx.boundaries.items()
+        if k != "tests" or not tests_all
+    }
 
     caps = [
         (24, 16, 12, 16, 12, 16, 8, 12, 10, True, True),
@@ -343,6 +347,8 @@ def pack_task_context(
 def pack_bug_localization(
     res: LocateResult,
     budget: BudgetPolicy | str | int | None = None,
+    *,
+    top_excerpt: tuple[int, str, bool] | None = None,
 ) -> tuple[dict[str, Any], bytes, int]:
     """Pack `LocateResult` prioritizing errors/tests -> frames/causes -> ranked suspect files."""
     pol = _policy(budget)
@@ -356,17 +362,19 @@ def pack_bug_localization(
     cands_all = list(res.candidates)
     rm = res.ranking
 
-    # Progressive shedding preserving critical bug evidence first.
+    # Progressive shedding preserving critical bug evidence first; optional rank-#1 excerpt
+    # is attached only when the budget comfortably fits higher-priority evidence.
     ladder = [
-        (len(cands_all), 6, 6, 4, 4, 4, True),
-        (min(len(cands_all), 8), 5, 5, 3, 3, 2, True),
-        (min(len(cands_all), 5), 4, 4, 2, 2, 0, True),
-        (min(len(cands_all), 3), 2, 2, 1, 1, 0, False),
-        (min(len(cands_all), 1), 1, 1, 0, 0, 0, False),
-        (0, 1, 1, 0, 0, 0, False),
-        (0, 0, 0, 0, 0, 0, False),
+        (len(cands_all), 6, 6, 4, 4, 4, True, True),
+        (len(cands_all), 6, 6, 4, 4, 4, True, False),
+        (min(len(cands_all), 8), 5, 5, 3, 3, 2, True, False),
+        (min(len(cands_all), 5), 4, 4, 2, 2, 0, True, False),
+        (min(len(cands_all), 3), 2, 2, 1, 1, 0, False, False),
+        (min(len(cands_all), 1), 1, 1, 0, 0, 0, False, False),
+        (0, 1, 1, 0, 0, 0, False, False),
+        (0, 0, 0, 0, 0, 0, False, False),
     ]
-    for nc, ne, nf, ncau, ntst, nhttp, keep_meta in ladder:
+    for nc, ne, nf, ncau, ntst, nhttp, keep_meta, keep_top_ex in ladder:
         pt = PathTable()
         err_out = [
             drop_empty(
@@ -391,8 +399,10 @@ def pack_bug_localization(
             )
             for f in frames_raw[:nf]
         ]
-        cand_out = [
-            drop_empty(
+        cand_out = []
+        top_ex_red = False
+        for c in cands_all[:nc]:
+            item_d = drop_empty(
                 {
                     "rk": c.rank,
                     "p": pt.ref(c.path),
@@ -402,8 +412,15 @@ def pack_bug_localization(
                     "ch": list(c.channels[:3]),
                 }
             )
-            for c in cands_all[:nc]
-        ]
+            if keep_top_ex and top_excerpt is not None and c.rank == 1:
+                ls, ex_raw, ex_r = top_excerpt
+                safe_ex, rc_ex, _ = redact_production_text(ex_raw)
+                clipped_ex, _ = clip_text_unicode_safe(safe_ex, 360)
+                if clipped_ex:
+                    item_d["ls"] = ls
+                    item_d["ex"] = clipped_ex
+                    top_ex_red = ex_r or rc_ex > 0
+            cand_out.append(item_d)
         causes_out = [redact_production_text(str(c)[:140])[0] for c in causes_raw[:ncau]]
         tests_out = [str(t)[:120] for t in tests_raw[:ntst]]
         http_out = [
@@ -430,7 +447,7 @@ def pack_bug_localization(
             env["anc_prot"] = rm.protect_direct_anchors
             env["ev_str"] = res.evidence_strength
             env["pool"] = res.total_pool_size
-        if isum.get("redacted"):
+        if isum.get("redacted") or top_ex_red:
             env["red"] = True
         if pt.values:
             env["paths"] = pt.values
@@ -599,7 +616,11 @@ def pack_dependency_trace(
             env["cycles"] = [list(c[:8]) for c in all_cycles[:nc]]
         if unres_out:
             env["unres"] = unres_out
-        env["note"] = "static_only_not_exhaustive"
+        env["note"] = (
+            "no_verified_dependencies_static_only"
+            if not ordered_edges
+            else "static_only_not_exhaustive"
+        )
         cand = _finish(
             env,
             trunc=res.truncated or ne < len(ordered_edges) or nu < len(all_unres),

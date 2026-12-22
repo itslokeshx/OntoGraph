@@ -36,6 +36,38 @@ SUPPORTED_EXPANSION_KINDS: frozenset[str] = frozenset(
         "diagnostic_evidence",
     }
 )
+_SEMANTIC_EXPANSION_RELATIONS: frozenset[RelationFamily] = frozenset(
+    {
+        RelationFamily.IMPORTS,
+        RelationFamily.CALLS,
+        RelationFamily.INHERITS,
+        RelationFamily.UI_LINK,
+        RelationFamily.HTTP_LINK,
+        RelationFamily.ACCESSES_DATA,
+        RelationFamily.TESTS,
+    }
+)
+
+
+def _resolve_graph_node(
+    snapshot: SnapshotHandle,
+    target_key: str,
+) -> tuple[int | None, str]:
+    """Resolve canonical symbol_key (or legacy digit node_id) to `(db_node_id, canonical_key)`."""
+    nid = snapshot.resolve_node_id(target_key)
+    canon_key = target_key
+    if nid is None and target_key.isdigit():
+        nid = snapshot.resolve_node_id(int(target_key))
+    if nid is None:
+        return None, canon_key
+    row = snapshot.conn.execute(
+        "SELECT symbol_key FROM nodes WHERE node_id = ?", (nid,)
+    ).fetchone()
+    if row is not None and row[0]:
+        canon_key = str(row[0])
+    if snapshot.graph is None or snapshot.graph.dense_index(nid) is None:
+        return None, canon_key
+    return nid, canon_key
 
 
 @dataclass(frozen=True)
@@ -191,8 +223,9 @@ class BudgetedExpansionStore:
             syms: list[dict[str, Any]] = []
             if h.target_kind == "file_detail":
                 for sr in snapshot.conn.execute(
-                    "SELECT qualname, subtype, line_start, line_end FROM nodes "
-                    "WHERE file_path = ? AND kind = ? ORDER BY line_start ASC LIMIT ?",
+                    "SELECT n.qualname, n.subtype, n.line_start, n.line_end "
+                    "FROM files f JOIN nodes n ON n.file_id = f.file_id "
+                    "WHERE f.path = ? AND n.kind = ? ORDER BY n.line_start ASC LIMIT ?",
                     (h.target_key, int(NodeKind.SYMBOL), cap),
                 ).fetchall():
                     syms.append(
@@ -214,11 +247,25 @@ class BudgetedExpansionStore:
         elif h.target_kind in ("symbol_neighbors", "dependency_edges"):
             if snapshot.graph is None:
                 return self._not_found(t0, token, workspace_id, snapshot, h, "graph_unavailable")
-            nid = snapshot.resolve_node_id(h.target_key)
+            nid, canon_key = _resolve_graph_node(snapshot, h.target_key)
             if nid is None:
                 return self._not_found(t0, token, workspace_id, snapshot, h, "node_not_in_graph")
             direction = str(entry.meta.get("direction", "both"))
-            nbrs = neighbors_for_node(snapshot.graph, nid, direction=direction, limit=cap)
+            raw_rels = entry.meta.get("relations")
+            if isinstance(raw_rels, (list, tuple, set, frozenset)) and raw_rels:
+                rel_filter: set[RelationFamily] = {
+                    r if isinstance(r, RelationFamily) else RelationFamily[str(r)]
+                    for r in raw_rels
+                }
+            else:
+                rel_filter = set(_SEMANTIC_EXPANSION_RELATIONS)
+            nbrs = neighbors_for_node(
+                snapshot.graph,
+                nid,
+                direction=direction,
+                relations=rel_filter,
+                limit=cap,
+            )
             ids = sorted({n.dst_db_id for n in nbrs})
             nmap: dict[int, tuple[str, str | None]] = {}
             if ids:
@@ -228,25 +275,40 @@ class BudgetedExpansionStore:
                     ids,
                 ).fetchall():
                     nmap[int(nr[0])] = (str(nr[1]), str(nr[2]) if nr[2] else None)
-            payload = {
-                "edges": [
-                    {
-                        "s": nmap.get(n.dst_db_id, (str(n.dst_db_id), None))[0],
-                        "p": nmap.get(n.dst_db_id, ("", None))[1],
-                        "r": n.relation_name,
-                        "d": n.direction,
-                        "c": round(n.confidence, 3),
-                        "ev": "c",
-                    }
-                    for n in nbrs
-                ]
-            }
+            edges_list = [
+                {
+                    "s": nmap.get(n.dst_db_id, (str(n.dst_db_id), None))[0],
+                    "p": nmap.get(n.dst_db_id, ("", None))[1],
+                    "r": n.relation_name,
+                    "d": n.direction,
+                    "c": round(n.confidence, 3),
+                    "ev": "c",
+                }
+                for n in nbrs
+            ]
+            payload = {"edges": edges_list}
+            if not edges_list:
+                payload["note"] = "no_verified_dependencies"
+            return ExpandedContextResult(
+                status="OK",
+                handle_token=token,
+                workspace_id=workspace_id,
+                generation=snapshot.generation,
+                snapshot_id=snapshot.snapshot_id,
+                target_kind=h.target_kind,
+                target_key=canon_key,
+                payload=payload,
+                redacted=redacted_any,
+                reason=None,
+                elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+            )
 
         elif h.target_kind == "related_tests":
             seen: set[str] = set()
             tests_out: list[dict[str, str]] = []
             fnode = snapshot.conn.execute(
-                "SELECT node_id FROM nodes WHERE file_path = ? AND kind = ? LIMIT 1",
+                "SELECT n.node_id FROM files f JOIN nodes n ON n.file_id = f.file_id "
+                "WHERE f.path = ? AND n.kind = ? LIMIT 1",
                 (h.target_key, int(NodeKind.FILE)),
             ).fetchone()
             if fnode is not None and snapshot.graph is not None:
@@ -301,6 +363,26 @@ class BudgetedExpansionStore:
             redacted=redacted_any,
             reason=None,
             elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+        )
+
+    def resolve_and_expand(
+        self,
+        snapshot: SnapshotHandle,
+        *,
+        token: str,
+        workspace_id: str,
+        max_excerpt_lines: int = 40,
+        principal_id: str | None = None,
+    ) -> ExpandedContextResult:
+        """Backward-compatible Phase 4C interface delegating to `expand()`."""
+        return self.expand(
+            snapshot,
+            token=token,
+            workspace_id=workspace_id,
+            principal_id=principal_id,
+            line_start=1,
+            line_end=max(1, min(80, int(max_excerpt_lines))),
+            max_items=24,
         )
 
     def _not_found(

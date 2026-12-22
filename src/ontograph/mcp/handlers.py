@@ -127,11 +127,7 @@ def handle_get_codebase_context(
     pol = state.budget_policy(args.budget)
     mode = output_mode or state.config.output_mode
     try:
-        ctx = state.intelligence.get_codebase_context(
-            state.authorizer.root,
-            cache_dir=state.cache_dir,
-            check_live=args.check_live,
-        )
+        ctx = state.get_codebase_context_cached(check_live=args.check_live)
         principal = _authorize_caller(state, ctx.workspace_id)
         entries: list[tuple[str, str, str, dict[str, Any] | None]] = [
             ("file_detail", str(ep["path"]), f"entry:{ep['path']}", None)
@@ -196,6 +192,7 @@ def handle_get_task_context(
             use_graph=args.use_graph,
             use_bug_ranker=False,
             include_excerpts=args.include_excerpts,
+            principal_id=principal,
             limit=args.limit,
             deadline_ms=state.config.request_timeout_s * 1000.0,
             cache_dir=state.cache_dir,
@@ -203,11 +200,13 @@ def handle_get_task_context(
         )
         if res.workspace_id:
             _authorize_caller(state, res.workspace_id)
-        entries: list[tuple[str, str, str, dict[str, Any] | None]] = [
-            ("source_excerpt", it.path, f"excerpt:{it.path}", None)
-            for it in res.items[:4]
-            if it.path and not is_secret_relative_path(it.path)
-        ]
+        entries: list[tuple[str, str, str, dict[str, Any] | None]] = []
+        if not args.include_excerpts:
+            entries.extend(
+                ("source_excerpt", it.path, f"excerpt:{it.path}", None)
+                for it in res.items[:2]
+                if it.path and not is_secret_relative_path(it.path)
+            )
         if res.items:
             p0 = res.items[0].path
             if p0 and not is_secret_relative_path(p0):
@@ -320,7 +319,40 @@ def handle_locate_bug(
             if loc.snapshot_id
             else []
         )
-        doc, raw, _ = pack_bug_localization(loc, pol)
+        top_excerpt: tuple[int, str, bool] | None = None
+        if loc.candidates and loc.snapshot_id:
+            c0 = loc.candidates[0]
+            if c0.path and not is_secret_relative_path(c0.path):
+                try:
+                    snap_ex, _st_ex = state.open_snapshot(check_live=False)
+                    try:
+                        l_start = 1
+                        ext = (
+                            loc.input_summary.get("extracted", {})
+                            if isinstance(loc.input_summary, dict)
+                            else {}
+                        )
+                        for fr in ext.get("frames", ()):
+                            if str(fr.get("path", "")) == c0.path and fr.get("line"):
+                                l_start = max(1, int(fr["line"]) - 4)
+                                break
+                        sl = snap_ex.read_source(
+                            c0.path, line_start=l_start, line_end=l_start + 15
+                        )
+                        if sl.text:
+                            from ontograph.context_packing.excerpts import clip_text_unicode_safe
+                            from ontograph.inputs.security import redact_production_text
+
+                            safe_t, rc_t, _ = redact_production_text(sl.text)
+                            clipped_t, _ = clip_text_unicode_safe(safe_t, 360)
+                            if clipped_t:
+                                top_excerpt = (l_start, clipped_t, rc_t > 0)
+                    finally:
+                        snap_ex.close()
+                except Exception:
+                    top_excerpt = None
+
+        doc, raw, _ = pack_bug_localization(loc, pol, top_excerpt=top_excerpt)
         doc, raw = _attach_continuation(doc, raw, cont, pol)
         log_event(
             state.logger,
@@ -372,9 +404,9 @@ def handle_find_symbol(
         )
         principal = _authorize_caller(state, res.workspace_id)
         entries: list[tuple[str, str, str, dict[str, Any] | None]] = [
-            ("symbol_neighbors", str(m.node_id), f"neighbors:{m.qualname}", None)
+            ("symbol_neighbors", m.symbol_key, f"neighbors:{m.qualname}", None)
             for m in res.matches[:4]
-            if not (m.file_path and is_secret_relative_path(m.file_path))
+            if m.symbol_key and not (m.file_path and is_secret_relative_path(m.file_path))
         ]
         cont = (
             state.register_handles(
@@ -472,10 +504,14 @@ def handle_trace_dependencies(
                 check_live=args.check_live,
             )
             principal = _authorize_caller(state, tr.workspace_id)
+            edge_meta: dict[str, Any] | None = (
+                {"relations": [r.name for r in rels]} if rels else None
+            )
             edge_entries: list[tuple[str, str, str, dict[str, Any] | None]] = [
-                ("dependency_edges", str(sm["node_id"]), "extra edges", None)
+                ("dependency_edges", str(sm["symbol_key"]), "extra edges", edge_meta)
                 for sm in tr.seed_matches[:1]
-                if sm.get("node_id") is not None
+                if sm.get("symbol_key")
+                and not (sm.get("file_path") and is_secret_relative_path(str(sm["file_path"])))
             ]
             cont = (
                 state.register_handles(

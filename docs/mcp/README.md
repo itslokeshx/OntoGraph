@@ -24,5 +24,6 @@ All clients connect to **one universal OntoGraph MCP server** (`ontograph serve`
 - **Protocol-tested:** Exercised end-to-end with real `mcp==2.4.0` clients over both STDIO subprocess and live loopback Streamable HTTP in `tests/phase04/test_mcp_server.py`.
 - **Documentation-verified:** Config schema checked against official documentation as of 2026-12-22; **not** yet smoke-tested inside the vendor's proprietary GUI/binary.
 - **Native Windows:** Config generation handles paths cleanly; native Windows symlink/reparse-point security parity is **unverified** until tested on Windows CI.
+- **Phase 5A updates (on `phase5a`):** All 7 tools share one unified `BudgetedExpansionStore`, `symbol_neighbors` / `dependency_edges` resolve canonical `symbol_key` handles, `trace_dependencies` excludes `CONTAINS` by default (pass `relations: ["CONTAINS"]` explicitly when needed), and tool descriptions steer agents toward progressive `balanced` → `expand_context` retrieval.
 
 See [`clients.md`](clients.md) for copy-paste setup instructions.

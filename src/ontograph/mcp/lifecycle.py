@@ -6,7 +6,7 @@ import logging
 import sys
 import threading
 import time
-from collections import deque
+from collections import OrderedDict, deque
 from pathlib import Path
 from typing import Any
 
@@ -17,13 +17,20 @@ from ontograph.config import default_workspace_cache_dir, workspace_id_for
 from ontograph.context_packing.budget import BudgetPolicy, resolve_budget_policy
 from ontograph.context_packing.expansion import BudgetedExpansionStore
 from ontograph.errors import SnapshotNotFoundError
+from ontograph.graph.reader import GraphReader
 from ontograph.inputs.contracts import InputLimits
 from ontograph.inputs.processor import InputProcessor
+from ontograph.intelligence.contracts import CodebaseContext
 from ontograph.intelligence.service import CodebaseIntelligenceService
 from ontograph.mcp.auth import WorkspaceAuthorizer
 from ontograph.mcp.config import MCPServerConfig
 from ontograph.mcp.observability import ServerMetrics, configure_mcp_logger
-from ontograph.snapshots import SnapshotHandle, pin_snapshot
+from ontograph.snapshots import (
+    SnapshotHandle,
+    _acquire_generation_lease,
+    _release_generation_lease,
+    pin_snapshot,
+)
 
 
 class SlidingWindowRateLimiter:
@@ -73,13 +80,23 @@ class MCPAppState:
         self.input_processor = InputProcessor(
             limits=InputLimits(max_inline_log_bytes=config.effective_inline_log_max_bytes)
         )
-        self.intelligence = CodebaseIntelligenceService(
-            expansion_ttl_s=config.expansion_ttl_s,
-            max_expansion_handles=config.max_expansion_handles,
-        )
         self.expansions = BudgetedExpansionStore(
             max_handles=config.max_expansion_handles,
             ttl_s=config.expansion_ttl_s,
+        )
+        self._graph_cache_lock = threading.Lock()
+        self._cached_graph_key: tuple[int, str, str] | None = None
+        self._cached_graph: GraphReader | None = None
+        self._cached_graph_lease: tuple[Path, Any] | None = None
+        self._context_cache_lock = threading.Lock()
+        self._context_cache: OrderedDict[tuple[str, int, str, str, int], CodebaseContext] = (
+            OrderedDict()
+        )
+        self.intelligence = CodebaseIntelligenceService(
+            expansion_store=self.expansions,
+            expansion_ttl_s=config.expansion_ttl_s,
+            max_expansion_handles=config.max_expansion_handles,
+            snapshot_opener=self._open_cached_snapshot,
         )
         self.metrics = ServerMetrics()
         self.rate_limiter = SlidingWindowRateLimiter(max_per_minute=config.rate_limit_per_minute)
@@ -103,6 +120,79 @@ class MCPAppState:
             check_live=check_live,
         )
 
+    def _get_cached_graph(
+        self,
+        cache_dir: Path,
+        generation: int,
+        manifest_sha: str,
+        graph_dir: Path,
+        validate_checksums: bool,
+    ) -> GraphReader:
+        """Cache the immutable mmap OGCSR v1 GraphReader pinned by a reader lease."""
+        key = (generation, manifest_sha, str(graph_dir))
+        with self._graph_cache_lock:
+            if self._cached_graph is not None and self._cached_graph_key == key:
+                return self._cached_graph
+            lease = _acquire_generation_lease(cache_dir, generation)
+            try:
+                reader = GraphReader(graph_dir, validate_checksums=validate_checksums)
+            except Exception:
+                _release_generation_lease(*lease)
+                raise
+            old_graph = self._cached_graph
+            old_lease = self._cached_graph_lease
+            self._cached_graph_key = key
+            self._cached_graph = reader
+            self._cached_graph_lease = lease
+        if old_graph is not None:
+            old_graph.close()
+        if old_lease is not None:
+            _release_generation_lease(*old_lease)
+        return reader
+
+    def _open_cached_snapshot(
+        self, workspace: str | Path, *, cache_dir: Path | None = None
+    ) -> SnapshotHandle:
+        return pin_snapshot(
+            workspace,
+            cache_dir=cache_dir,
+            validate_checksums=True,
+            cached_graph_provider=self._get_cached_graph,
+        )
+
+    def get_codebase_context_cached(self, *, check_live: bool = False) -> CodebaseContext:
+        """Return snapshot-keyed cached `CodebaseContext` (invalidated on gen/freshness change)."""
+        snap, status = self.open_snapshot(check_live=check_live)
+        try:
+            key = (
+                str(status["workspace_id"]),
+                snap.generation,
+                snap.snapshot_id,
+                str(status["freshness"]),
+                int(status["dirty_count"]),
+            )
+            with self._context_cache_lock:
+                cached = self._context_cache.get(key)
+                if cached is not None:
+                    self._context_cache.move_to_end(key)
+                    return cached
+            from ontograph.intelligence.architecture import build_codebase_context
+
+            ctx = build_codebase_context(
+                snap,
+                workspace_id=key[0],
+                freshness=key[3],
+                dirty_count=key[4],
+                degraded_reasons=tuple(str(x) for x in status.get("degraded_reasons", ())),
+            )
+            with self._context_cache_lock:
+                while len(self._context_cache) >= 2:
+                    self._context_cache.popitem(last=False)
+                self._context_cache[key] = ctx
+            return ctx
+        finally:
+            snap.close()
+
     def open_snapshot(self, *, check_live: bool = False) -> tuple[SnapshotHandle, dict[str, Any]]:
         status = (
             self.index_status(check_live=True)
@@ -114,7 +204,7 @@ class MCPAppState:
                 f"Workspace index not ready: {status.get('reason', 'not_indexed')}. "
                 "Run `ontograph index <workspace>` first."
             )
-        snap = pin_snapshot(self.authorizer.root, cache_dir=self.cache_dir)
+        snap = self._open_cached_snapshot(self.authorizer.root, cache_dir=self.cache_dir)
         return snap, status
 
     def get_bug_engine(self) -> Any:
@@ -192,6 +282,18 @@ class MCPAppState:
 
     def close(self) -> None:
         self._bug_engine = None
+        with self._graph_cache_lock:
+            old_graph = self._cached_graph
+            old_lease = self._cached_graph_lease
+            self._cached_graph = None
+            self._cached_graph_key = None
+            self._cached_graph_lease = None
+        with self._context_cache_lock:
+            self._context_cache.clear()
+        if old_graph is not None:
+            old_graph.close()
+        if old_lease is not None:
+            _release_generation_lease(*old_lease)
 
 
 __all__ = ["MCPAppState", "SlidingWindowRateLimiter"]

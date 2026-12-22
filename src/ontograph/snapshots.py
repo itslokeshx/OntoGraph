@@ -9,6 +9,7 @@ import shutil
 import sqlite3
 import sys
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -266,6 +267,7 @@ class SnapshotHandle:
     source_scope: str = "saved_files"
     parent_generation: int = 0
     _closed: bool = False
+    _owns_graph: bool = True
 
     def resolve_node_id(self, node_or_key: int | str) -> int | None:
         if isinstance(node_or_key, int):
@@ -374,8 +376,9 @@ class SnapshotHandle:
         if self._closed:
             return
         self._closed = True
-        with contextlib.suppress(Exception):
-            self.graph.close()
+        if self._owns_graph:
+            with contextlib.suppress(Exception):
+                self.graph.close()
         with contextlib.suppress(Exception):
             self.conn.close()
         _release_generation_lease(self._lease_path, self._lease_fh)
@@ -392,6 +395,7 @@ def pin_snapshot(
     *,
     cache_dir: Path | None = None,
     validate_checksums: bool = True,
+    cached_graph_provider: Callable[[Path, int, str, Path, bool], GraphReader] | None = None,
 ) -> SnapshotHandle:
     """Open a coherent, lease-pinned read-only snapshot matching SQLite ready_gen and OGCSR."""
     jail = WorkspaceJail(workspace)
@@ -442,8 +446,14 @@ def pin_snapshot(
                     continue
                 raise SnapshotNotFoundError(f"Generation {gen} rotated during pin")
 
+            owns_graph = True
+            msha = str(gen_row["manifest_sha256"] or "")
             try:
-                reader = GraphReader(gdir, validate_checksums=validate_checksums)
+                if cached_graph_provider is not None:
+                    reader = cached_graph_provider(cdir, gen, msha, gdir, validate_checksums)
+                    owns_graph = False
+                else:
+                    reader = GraphReader(gdir, validate_checksums=validate_checksums)
             except Exception:
                 _release_generation_lease(lpath, lfh)
                 raise
@@ -467,6 +477,7 @@ def pin_snapshot(
                 freshness=str(ws_row["freshness"] or "verified"),
                 source_scope=str(ws_row["source_scope"] or "saved_files"),
                 parent_generation=int(gen_row["parent_gen"] or 0),
+                _owns_graph=owns_graph,
             )
         except Exception:
             with contextlib.suppress(Exception):
