@@ -1,0 +1,31 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import BenchmarksView from "../components/BenchmarksView";
+import TokenComparison from "../components/TokenComparison";
+---
+
+<BaseLayout title="Benchmarks — OntoGraph">
+  <section class="og-container" style="padding-block: clamp(2.5rem, 5vw, 4rem); display: grid; gap: 2rem;">
+    <div style="max-width: 65ch;">
+      <h1 style="font-size: var(--text-h2); margin: 0 0 0.6rem;">Benchmarks &amp; methodology</h1>
+      <p style="margin: 0; font-size: var(--text-lead); color: var(--text-muted);">
+        Every figure below traces directly to frozen reports in <code>reports/phase03/</code> and <code>reports/phase04/</code>.
+      </p>
+    </div>
+    <BenchmarksView />
+    <div style="display: grid; gap: 1rem;">
+      <h2 style="font-size: 1.75rem; margin: 0;">Context packing reduction (Phase 4D)</h2>
+      <TokenComparison client:visible />
+    </div>
+    <div class="og-panel og-prose" style="padding: 1.5rem; max-width: none;">
+      <h2 style="margin-top: 0;">Explicit limitations</h2>
+      <ul>
+        <li><strong>Single seed (<code>seed=42</code>):</strong> Multi-seed Gate G3 (≥ 3 seeds) has not yet been completed.</li>
+        <li><strong>Homogenized GNN skipped:</strong> No claim is made that typed relations outperform untyped relations.</li>
+        <li><strong>Anchor-protection asymmetry:</strong> Native LightGBM uses <code>protect_direct_anchors=False</code>; neural bundles use <code>True</code>.</li>
+        <li><strong>End-to-end LLM token savings:</strong> Payload byte reductions measure OntoGraph JSON shrinkage only; formal paired agent experiments belong to Phase 5.</li>
+        <li><strong>Synthetic scale vs real quality:</strong> The 50,000-file fixture evaluates throughput and RSS, not bug-localization accuracy.</li>
+      </ul>
+    </div>
+  </section>
+</BaseLayout>

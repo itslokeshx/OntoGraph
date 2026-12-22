@@ -1,0 +1,27 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Installer from "../components/Installer";
+---
+
+<BaseLayout title="Install OntoGraph — Setup Wizard & Platforms">
+  <section class="og-container" style="padding-block: clamp(2.5rem, 5vw, 4rem); display: grid; gap: 1.75rem;">
+    <div style="max-width: 62ch;">
+      <h1 style="font-size: var(--text-h2); margin: 0 0 0.6rem;">Install OntoGraph</h1>
+      <p style="margin: 0; font-size: var(--text-lead); color: var(--text-muted);">
+        Install once globally, then run <code>ontograph setup</code> in each project you want to connect to your coding agent.
+      </p>
+    </div>
+    <Installer client:load />
+    <div class="og-panel og-prose" style="padding: 1.5rem; max-width: none;">
+      <h2 style="margin-top: 0;">Target public release workflow (not yet published)</h2>
+      <p>
+        Once a final PyPI package name is chosen and approved (the bare name <code>ontograph</code> is already occupied on PyPI by an unrelated <code>0.4.0</code> project), installation will simplify to a single command followed by the interactive wizard:
+      </p>
+      <pre><code>uv tool install "&lt;published-package-name&gt;[mcp]"
+ontograph setup</code></pre>
+      <p>
+        Until then, use the verified local wheel commands above — never copy unpublished registry URLs.
+      </p>
+    </div>
+  </section>
+</BaseLayout>

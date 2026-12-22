@@ -1,0 +1,67 @@
+---
+const FAQS = [
+  {
+    q: "What is OntoGraph?",
+    a: "A local-first, read-only codebase intelligence engine and MCP server that maps files, symbols, routes, data models, and tests into a dependency graph so AI coding agents get compact, evidence-backed context instead of grepping blindly.",
+  },
+  {
+    q: "Does it work without a GPU?",
+    a: "Yes. Core indexing, general codebase intelligence, and deterministic bug localization (light) run on CPU with zero ML dependencies. Even the optional fast (LightGBM) and graph (compact Rel-GATv2) rankers run on ordinary laptop CPUs.",
+  },
+  {
+    q: "Does it require an API key?",
+    a: "No. OntoGraph itself makes zero external LLM calls and requires no API keys or cloud account.",
+  },
+  {
+    q: "Does it modify my repository?",
+    a: "No. Indexes live outside your repository under ~/.cache/ontograph/. OntoGraph never edits source files or executes repo code. During `ontograph setup`, editor config changes require explicit preview and consent, with backups kept outside the repo.",
+  },
+  {
+    q: "How do I connect my editor?",
+    a: "Run `ontograph setup` and pick your editor (or pass `--client vscode`, `cursor`, `antigravity`, `opencode`, `claude-code`, `codex`, or `gemini-cli`). It indexes your workspace, safely merges config, and verifies a live local STDIO handshake.",
+  },
+  {
+    q: "Can I use it with multiple repositories?",
+    a: "Yes. Install OntoGraph once globally (`uv tool install`), then run `ontograph setup --workspace /path/to/each-project`. Every repository receives its own isolated index.",
+  },
+  {
+    q: "Does it automatically update the index?",
+    a: "Incremental sync (`ontograph index <repo>`) updates only changed files, and `get_index_status` detects stale snapshots. An opt-in debounced watcher (`ontograph watch`) is also available.",
+  },
+  {
+    q: "Which programming languages are supported?",
+    a: "Deep Tree-sitter AST extraction covers Python, JavaScript, JSX, TypeScript, and TSX. Java, PHP, Rust, Go, SQL, config, and other text files are indexed via weighted lexical search.",
+  },
+  {
+    q: "How do I enable GNN ranking?",
+    a: "Install optional CPU `torch` and `safetensors` alongside the checksum-verified compact model bundle (`artifacts/models/compact_typed_s42_full_v1/`), then pass `--mode graph`. Without them, `locate_bug` falls back explicitly to deterministic `light`.",
+  },
+  {
+    q: "Where is my data stored?",
+    a: "All indexes, CAS snapshots, and setup config backups stay locally under `~/.cache/ontograph/<workspace_id>/`. Note that whatever context you ask your external AI coding agent to fetch is governed by that client's own privacy policy.",
+  },
+  {
+    q: "How do I uninstall it?",
+    a: "Run `ontograph setup --client <id> --workspace <repo> --disconnect` to remove only OntoGraph's MCP entry, then `uv tool uninstall ontograph && rm -rf ~/.cache/ontograph`.",
+  },
+  {
+    q: "How do I troubleshoot MCP connection failures?",
+    a: "Run `ontograph doctor --mcp --workspace /path/to/repo` for actionable diagnostics, verify the index exists (`ontograph index`), and ensure the absolute executable path is valid for editors that do not inherit your shell PATH.",
+  },
+];
+---
+
+<div style="display: grid; gap: 0.5rem;">
+  {FAQS.map((item) => (
+    <details
+      style="background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 0.9rem 1.15rem;"
+    >
+      <summary style="cursor: pointer; font-weight: 500; font-size: 0.96rem; min-height: 28px;">
+        {item.q}
+      </summary>
+      <p style="margin: 0.65rem 0 0; font-size: 0.9rem; color: var(--text-muted); max-width: 72ch;">
+        {item.a}
+      </p>
+    </details>
+  ))}
+</div>

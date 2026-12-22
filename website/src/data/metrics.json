@@ -1,0 +1,359 @@
+{
+  "source_reports": [
+    "reports/phase03/test_final_evaluation.json",
+    "reports/phase04/phase04d_benchmarks.json",
+    "reports/phase04/phase04f_scalability.json"
+  ],
+  "held_out": {
+    "denominator": 1892,
+    "succeeded": 1890,
+    "failed": 2,
+    "seed": 42,
+    "total_generated_graphs": 17068,
+    "models": [
+      {
+        "id": "light",
+        "name": "Light (C1 deterministic)",
+        "ndcg10": 0.549,
+        "hit10": 0.8462,
+        "mrr": 0.5717,
+        "size_kb": 0,
+        "p95_ms": null,
+        "deps": "Core only (zero ML)"
+      },
+      {
+        "id": "fast",
+        "name": "Fast (tuned LightGBM)",
+        "ndcg10": 0.6051,
+        "hit10": 0.8774,
+        "mrr": 0.6327,
+        "size_kb": 976.5,
+        "p95_ms": 1.31,
+        "deps": "lightgbm (no PyTorch)"
+      },
+      {
+        "id": "graph",
+        "name": "Graph (compact Rel-GATv2)",
+        "ndcg10": 0.6116,
+        "hit10": 0.8916,
+        "mrr": 0.6345,
+        "size_kb": 511.6,
+        "p95_ms": 8.2,
+        "deps": "torch (126,151 params)"
+      }
+    ],
+    "native_ci_gnn_vs_lgb": "+0.0065 [-0.0001, +0.0129]",
+    "hardware_note": "Single-query CPU latency measured on Intel Core i5-1135G7 (4C/8T) over 1,890 succeeded held-out graphs. Not end-to-end MCP round-trip latency."
+  },
+  "packing_examples": {
+    "bug_locate_50000_lines": {
+      "case": "bug_locate_50000_lines",
+      "original_bytes": 6484,
+      "original_est_tokens": 2162,
+      "all_profiles_compliant": true,
+      "profiles": {
+        "minimal": {
+          "packed_bytes": 1589,
+          "packed_est_tokens": 530,
+          "byte_reduction_pct": 75.49,
+          "budget_compliant": true,
+          "truncated": false,
+          "dropped": {},
+          "has_continuation": false,
+          "has_provenance": true,
+          "relevant_file_retention": null,
+          "latency": {
+            "n": 30,
+            "mean_ms": 0.1167,
+            "p50_ms": 0.1111,
+            "p95_ms": 0.1521,
+            "max_ms": 0.1643
+          }
+        },
+        "balanced": {
+          "packed_bytes": 1591,
+          "packed_est_tokens": 531,
+          "byte_reduction_pct": 75.46,
+          "budget_compliant": true,
+          "truncated": false,
+          "dropped": {},
+          "has_continuation": false,
+          "has_provenance": true,
+          "relevant_file_retention": null,
+          "latency": {
+            "n": 30,
+            "mean_ms": 0.1121,
+            "p50_ms": 0.1093,
+            "p95_ms": 0.1291,
+            "max_ms": 0.1369
+          }
+        },
+        "deep": {
+          "packed_bytes": 1587,
+          "packed_est_tokens": 529,
+          "byte_reduction_pct": 75.52,
+          "budget_compliant": true,
+          "truncated": false,
+          "dropped": {},
+          "has_continuation": false,
+          "has_provenance": true,
+          "relevant_file_retention": null,
+          "latency": {
+            "n": 30,
+            "mean_ms": 0.112,
+            "p50_ms": 0.1103,
+            "p95_ms": 0.1244,
+            "max_ms": 0.1258
+          }
+        }
+      },
+      "balanced_retains_error": true,
+      "balanced_retains_frame": true,
+      "original_log_bytes": 2161592
+    },
+    "ontograph_400f:codebase_context": {
+      "case": "ontograph_400f:codebase_context",
+      "original_bytes": 22609,
+      "original_est_tokens": 7537,
+      "all_profiles_compliant": true,
+      "profiles": {
+        "minimal": {
+          "packed_bytes": 2074,
+          "packed_est_tokens": 692,
+          "byte_reduction_pct": 90.83,
+          "budget_compliant": true,
+          "truncated": true,
+          "dropped": {
+            "mods": 5,
+            "entry": 9,
+            "models": 22,
+            "rels": 17,
+            "tests": 20
+          },
+          "has_continuation": false,
+          "has_provenance": true,
+          "relevant_file_retention": null,
+          "latency": {
+            "n": 30,
+            "mean_ms": 0.5217,
+            "p50_ms": 0.4977,
+            "p95_ms": 0.7184,
+            "max_ms": 0.8745
+          }
+        },
+        "balanced": {
+          "packed_bytes": 2972,
+          "packed_est_tokens": 991,
+          "byte_reduction_pct": 86.85,
+          "budget_compliant": true,
+          "truncated": true,
+          "dropped": {
+            "mods": 3,
+            "entry": 7,
+            "models": 20,
+            "rels": 14,
+            "tests": 17
+          },
+          "has_continuation": false,
+          "has_provenance": true,
+          "relevant_file_retention": null,
+          "latency": {
+            "n": 30,
+            "mean_ms": 0.4381,
+            "p50_ms": 0.4221,
+            "p95_ms": 0.572,
+            "max_ms": 0.6314
+          }
+        },
+        "deep": {
+          "packed_bytes": 7053,
+          "packed_est_tokens": 2351,
+          "byte_reduction_pct": 68.8,
+          "budget_compliant": true,
+          "truncated": true,
+          "dropped": {
+            "entry": 1,
+            "models": 12,
+            "rels": 4,
+            "tests": 10
+          },
+          "has_continuation": false,
+          "has_provenance": true,
+          "relevant_file_retention": null,
+          "latency": {
+            "n": 30,
+            "mean_ms": 0.2041,
+            "p50_ms": 0.1954,
+            "p95_ms": 0.2987,
+            "max_ms": 0.4085
+          }
+        }
+      }
+    },
+    "ontograph_400f:dependency_trace": {
+      "case": "ontograph_400f:dependency_trace",
+      "original_bytes": 144339,
+      "original_est_tokens": 48113,
+      "all_profiles_compliant": true,
+      "profiles": {
+        "minimal": {
+          "packed_bytes": 1313,
+          "packed_est_tokens": 438,
+          "byte_reduction_pct": 99.09,
+          "budget_compliant": true,
+          "truncated": true,
+          "dropped": {
+            "edges": 248,
+            "unres": 46,
+            "cycles": 7
+          },
+          "has_continuation": false,
+          "has_provenance": true,
+          "relevant_file_retention": null,
+          "latency": {
+            "n": 30,
+            "mean_ms": 1.3112,
+            "p50_ms": 1.275,
+            "p95_ms": 1.7461,
+            "max_ms": 2.0857
+          }
+        },
+        "balanced": {
+          "packed_bytes": 2463,
+          "packed_est_tokens": 821,
+          "byte_reduction_pct": 98.29,
+          "budget_compliant": true,
+          "truncated": true,
+          "dropped": {
+            "edges": 240,
+            "unres": 44,
+            "cycles": 6
+          },
+          "has_continuation": false,
+          "has_provenance": true,
+          "relevant_file_retention": null,
+          "latency": {
+            "n": 30,
+            "mean_ms": 1.1968,
+            "p50_ms": 1.1425,
+            "p95_ms": 1.4889,
+            "max_ms": 1.5546
+          }
+        },
+        "deep": {
+          "packed_bytes": 4987,
+          "packed_est_tokens": 1663,
+          "byte_reduction_pct": 96.54,
+          "budget_compliant": true,
+          "truncated": true,
+          "dropped": {
+            "edges": 224,
+            "unres": 40,
+            "cycles": 4
+          },
+          "has_continuation": false,
+          "has_provenance": true,
+          "relevant_file_retention": null,
+          "latency": {
+            "n": 30,
+            "mean_ms": 1.1437,
+            "p50_ms": 1.1025,
+            "p95_ms": 1.42,
+            "max_ms": 1.6052
+          }
+        }
+      }
+    }
+  },
+  "packing_meta": {
+    "estimator": "est_utf8_div3 (ceil(utf8_bytes / 3), approximate)",
+    "budget_compliance_pct": 100.0,
+    "max_p95_ms": 1.7461
+  },
+  "conformance": {
+    "tool": "@modelcontextprotocol/conformance@0.2.0",
+    "passed": 32,
+    "failed": 0,
+    "warnings": 0,
+    "scope": "2026-07-28 (tools-list 4/4, caching 7/7, http-header-validation 14/14, dns-rebinding-protection 2/2) and 2025-11-25 (tools-list 3/3, dns-rebinding-protection 2/2)"
+  },
+  "scalability": [
+    {
+      "label": "ontograph_real_400f",
+      "kind": "real_repo",
+      "files": 452,
+      "cold_index_ms": 3424.66,
+      "task_context_p95_ms": null,
+      "find_symbol_p95_ms": null,
+      "rss_mib": null,
+      "hwm_mib": null,
+      "budget_ok_pct": 100.0
+    },
+    {
+      "label": "synthetic_100f",
+      "kind": "synthetic_scale_stress",
+      "files": 100,
+      "cold_index_ms": 101.99,
+      "task_context_p95_ms": null,
+      "find_symbol_p95_ms": null,
+      "rss_mib": null,
+      "hwm_mib": null,
+      "budget_ok_pct": 100.0
+    },
+    {
+      "label": "synthetic_1000f",
+      "kind": "synthetic_scale_stress",
+      "files": 1000,
+      "cold_index_ms": 587.04,
+      "task_context_p95_ms": null,
+      "find_symbol_p95_ms": null,
+      "rss_mib": null,
+      "hwm_mib": null,
+      "budget_ok_pct": 100.0
+    },
+    {
+      "label": "synthetic_5000f",
+      "kind": "synthetic_scale_stress",
+      "files": 5000,
+      "cold_index_ms": 2611.1,
+      "task_context_p95_ms": null,
+      "find_symbol_p95_ms": null,
+      "rss_mib": null,
+      "hwm_mib": null,
+      "budget_ok_pct": 100.0
+    },
+    {
+      "label": "synthetic_10000f",
+      "kind": "synthetic_scale_stress",
+      "files": 10000,
+      "cold_index_ms": 5302.11,
+      "task_context_p95_ms": null,
+      "find_symbol_p95_ms": null,
+      "rss_mib": null,
+      "hwm_mib": null,
+      "budget_ok_pct": 100.0
+    },
+    {
+      "label": "synthetic_25000f",
+      "kind": "synthetic_scale_stress",
+      "files": 25000,
+      "cold_index_ms": 13862.34,
+      "task_context_p95_ms": null,
+      "find_symbol_p95_ms": null,
+      "rss_mib": null,
+      "hwm_mib": null,
+      "budget_ok_pct": 100.0
+    },
+    {
+      "label": "synthetic_50000f",
+      "kind": "synthetic_scale_stress",
+      "files": 50000,
+      "cold_index_ms": 33152.36,
+      "task_context_p95_ms": null,
+      "find_symbol_p95_ms": null,
+      "rss_mib": null,
+      "hwm_mib": null,
+      "budget_ok_pct": 100.0
+    }
+  ]
+}

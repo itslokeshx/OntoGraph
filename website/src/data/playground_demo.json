@@ -1,0 +1,664 @@
+{
+  "precomputed": true,
+  "engine_version": "0.1.0rc1",
+  "mode_note": "Precomputed with real OntoGraph 0.1.0rc1 (deterministic light mode).",
+  "files": [
+    "src/components/CheckoutButton.tsx",
+    "src/api/payment.ts",
+    "src/controllers/paymentController.ts",
+    "src/services/paymentService.ts",
+    "src/models/Order.ts",
+    "src/routes/payments.ts",
+    "tests/payment.test.ts"
+  ],
+  "tasks": [
+    {
+      "id": "checkout-location",
+      "prompt": "Where is checkout implemented?",
+      "tool": "get_task_context",
+      "args": {
+        "query": "Where is checkout implemented?",
+        "budget": "balanced"
+      },
+      "active_files": [
+        "src/components/CheckoutButton.tsx",
+        "src/api/payment.ts",
+        "tests/payment.test.ts"
+      ],
+      "related_tests": [
+        "tests/payment.test.ts"
+      ],
+      "packed": {
+        "v": "ontograph-pack-v1",
+        "type": "task_context",
+        "prof": "balanced",
+        "st": "OK",
+        "ws": "d08b8d5805b561c0",
+        "snap": "gen:1:6f6f9d5f2c4d",
+        "gen": 1,
+        "untrusted": true,
+        "intent": "code_navigation",
+        "rmode": "ontology_assisted",
+        "paths": [
+          "src/components/CheckoutButton.tsx",
+          "src/api/payment.ts",
+          "tests/payment.test.ts"
+        ],
+        "items": [
+          {
+            "rk": 1,
+            "p": 0,
+            "rl": "ui_component",
+            "sc": 3.862,
+            "rs": [
+              "lexical_bm25[path,identifiers,body]",
+              "symbol_match:CheckoutButton(partial)",
+              "path_token_match:1"
+            ],
+            "sym": [
+              "CheckoutButton"
+            ],
+            "ge": [
+              [
+                1,
+                "UI_LINK",
+                "CheckoutButton.handleClick"
+              ]
+            ],
+            "exp": "exp_S7cfuZNdaDw0NkrX"
+          },
+          {
+            "rk": 2,
+            "p": 1,
+            "rl": "module",
+            "sc": 1.125,
+            "rs": [
+              "graph_hop1:IMPORTS",
+              "graph_hop2:CALLS"
+            ],
+            "ge": [
+              [
+                1,
+                "IMPORTS",
+                "src/api/payment.ts"
+              ],
+              [
+                2,
+                "CALLS",
+                "createPayment"
+              ]
+            ],
+            "exp": "exp_v5L2jLL55cxED9lk"
+          }
+        ],
+        "tests": [
+          {
+            "p": 2,
+            "ev": "?"
+          }
+        ],
+        "unc": [
+          "low_lexical_term_coverage:0.33"
+        ],
+        "tok": {
+          "m": "est_utf8_div3",
+          "x": false,
+          "t": 325,
+          "tcap": 1600,
+          "b": 973,
+          "bcap": 4800
+        },
+        "cont": [
+          "exp_EZLuYkodVDnLb2Ag",
+          "exp_EyxceMZR0Wjm4sxJ",
+          "exp_E6UexxfO8kM142x6"
+        ]
+      },
+      "expansion": {
+        "v": "ontograph-pack-v1",
+        "type": "expansion",
+        "prof": "minimal",
+        "st": "OK",
+        "ws": "d08b8d5805b561c0",
+        "snap": "gen:1:6f6f9d5f2c4d",
+        "gen": 1,
+        "untrusted": true,
+        "kind": "source_excerpt",
+        "key": "src/components/CheckoutButton.tsx",
+        "data": {
+          "path": "src/components/CheckoutButton.tsx",
+          "lang": "tsx",
+          "parse": "PARSED",
+          "lines": [
+            1,
+            40
+          ],
+          "excerpt": "import React from \"react\";\nimport { createPayment } from \"../api/payment\";\n\nexport function CheckoutButton({ orderId }: { orderId: string }) {\n  async function handleClick() {\n    await createPayment(orderId);\n  }\n  return <button onClick={handleClick}>Pay now</button>;\n}\n"
+        },
+        "tok": {
+          "m": "est_utf8_div3",
+          "x": false,
+          "t": 229,
+          "tcap": 800,
+          "b": 687,
+          "bcap": 2400
+        }
+      }
+    },
+    {
+      "id": "payment-failure",
+      "prompt": "Why does payment fail after clicking checkout?",
+      "tool": "locate_bug",
+      "args": {
+        "query": "Why does payment fail after clicking checkout?",
+        "stack": "Error: Payment failed: HTTP 500\n    at createPayment (src/api/payment.ts:7:22)\n    at handleClick (src/components/CheckoutButton.tsx:6:11)\n",
+        "mode": "light",
+        "budget": "balanced"
+      },
+      "active_files": [
+        "src/api/payment.ts",
+        "src/components/CheckoutButton.tsx",
+        "src/controllers/paymentController.ts",
+        "src/routes/payments.ts",
+        "src/models/Order.ts",
+        "src/services/paymentService.ts",
+        "tests/payment.test.ts"
+      ],
+      "related_tests": [
+        "tests/payment.test.ts"
+      ],
+      "packed": {
+        "v": "ontograph-pack-v1",
+        "type": "bug_localization",
+        "prof": "balanced",
+        "st": "OK",
+        "ws": "d08b8d5805b561c0",
+        "snap": "gen:1:6f6f9d5f2c4d",
+        "gen": 1,
+        "untrusted": true,
+        "ranker": "light_c1",
+        "mode": "light",
+        "anc_ret": true,
+        "anc_prot": true,
+        "ev_str": "strong",
+        "pool": 7,
+        "paths": [
+          "src/api/payment.ts",
+          "src/components/CheckoutButton.tsx",
+          "src/controllers/paymentController.ts",
+          "src/routes/payments.ts",
+          "src/models/Order.ts",
+          "src/services/paymentService.ts",
+          "tests/payment.test.ts"
+        ],
+        "errs": [
+          {
+            "k": "error_code",
+            "t": "HTTP 500",
+            "m": "HTTP 500",
+            "x": 1
+          }
+        ],
+        "frames": [
+          {
+            "p": 0,
+            "ln": 7,
+            "s": "createPayment"
+          },
+          {
+            "p": 1,
+            "ln": 6,
+            "s": "handleClick"
+          }
+        ],
+        "items": [
+          {
+            "rk": 1,
+            "p": 1,
+            "sc": 2.9091,
+            "c1": 1,
+            "anc": true,
+            "ch": [
+              "exact",
+              "lexical"
+            ]
+          },
+          {
+            "rk": 2,
+            "p": 0,
+            "sc": 2.8333,
+            "c1": 2,
+            "anc": true,
+            "ch": [
+              "exact",
+              "lexical"
+            ]
+          },
+          {
+            "rk": 3,
+            "p": 2,
+            "sc": 0.7692,
+            "c1": 3,
+            "ch": [
+              "lexical"
+            ]
+          },
+          {
+            "rk": 4,
+            "p": 3,
+            "sc": 0.7143,
+            "c1": 4,
+            "ch": [
+              "lexical"
+            ]
+          },
+          {
+            "rk": 5,
+            "p": 4,
+            "sc": 0.6667,
+            "c1": 5,
+            "ch": [
+              "graph"
+            ]
+          },
+          {
+            "rk": 6,
+            "p": 5,
+            "sc": 0.625,
+            "c1": 6,
+            "ch": [
+              "lexical"
+            ]
+          },
+          {
+            "rk": 7,
+            "p": 6,
+            "sc": 0.5882,
+            "c1": 7,
+            "ch": [
+              "graph"
+            ]
+          }
+        ],
+        "tok": {
+          "m": "est_utf8_div3",
+          "x": false,
+          "t": 402,
+          "tcap": 1600,
+          "b": 1205,
+          "bcap": 4800
+        },
+        "cont": [
+          "exp_IX0dQqlRKYOilKdW",
+          "exp_-Y2MmWDh0MP7g6uo",
+          "exp_AfqeYn_XUhhyOMF8",
+          "exp_02O1usaPCofCMf-o",
+          "exp_M1UH8JWRB2S_vuSs"
+        ]
+      },
+      "expansion": {
+        "v": "ontograph-pack-v1",
+        "type": "expansion",
+        "prof": "minimal",
+        "st": "OK",
+        "ws": "d08b8d5805b561c0",
+        "snap": "gen:1:6f6f9d5f2c4d",
+        "gen": 1,
+        "untrusted": true,
+        "kind": "source_excerpt",
+        "key": "src/components/CheckoutButton.tsx",
+        "data": {
+          "path": "src/components/CheckoutButton.tsx",
+          "lang": "tsx",
+          "parse": "PARSED",
+          "lines": [
+            1,
+            40
+          ],
+          "excerpt": "import React from \"react\";\nimport { createPayment } from \"../api/payment\";\n\nexport function CheckoutButton({ orderId }: { orderId: string }) {\n  async function handleClick() {\n    await createPayment(orderId);\n  }\n  return <button onClick={handleClick}>Pay now</button>;\n}\n"
+        },
+        "tok": {
+          "m": "est_utf8_div3",
+          "x": false,
+          "t": 229,
+          "tcap": 800,
+          "b": 687,
+          "bcap": 2400
+        }
+      }
+    },
+    {
+      "id": "add-google-auth",
+      "prompt": "Add Google authentication",
+      "tool": "get_task_context",
+      "args": {
+        "query": "Add Google authentication",
+        "budget": "balanced"
+      },
+      "active_files": [],
+      "related_tests": [
+        "tests/payment.test.ts"
+      ],
+      "packed": {
+        "v": "ontograph-pack-v1",
+        "type": "task_context",
+        "prof": "balanced",
+        "st": "NO_MATCH",
+        "ws": "d08b8d5805b561c0",
+        "snap": "gen:1:6f6f9d5f2c4d",
+        "gen": 1,
+        "untrusted": true,
+        "intent": "feature_implementation",
+        "rmode": "ontology_assisted",
+        "unc": [
+          "no_relevant_files_matched_query"
+        ],
+        "tok": {
+          "m": "est_utf8_div3",
+          "x": false,
+          "t": 114,
+          "tcap": 1600,
+          "b": 340,
+          "bcap": 4800
+        }
+      },
+      "expansion": null
+    },
+    {
+      "id": "payment-service-impact",
+      "prompt": "What breaks if I change paymentService?",
+      "tool": "trace_dependencies",
+      "args": {
+        "mode": "impact",
+        "target": "src/services/paymentService.ts",
+        "max_depth": 2,
+        "budget": "balanced"
+      },
+      "active_files": [
+        "src/controllers/paymentController.ts",
+        "tests/payment.test.ts",
+        "src/routes/payments.ts"
+      ],
+      "related_tests": [
+        "tests/payment.test.ts"
+      ],
+      "packed": {
+        "v": "ontograph-pack-v1",
+        "type": "change_impact",
+        "prof": "balanced",
+        "st": "OK",
+        "ws": "d08b8d5805b561c0",
+        "snap": "gen:1:6f6f9d5f2c4d",
+        "gen": 1,
+        "untrusted": true,
+        "targets": [
+          "src/services/paymentService.ts"
+        ],
+        "paths": [
+          "src/controllers/paymentController.ts",
+          "tests/payment.test.ts",
+          "src/routes/payments.ts"
+        ],
+        "direct": [
+          {
+            "q": "src/controllers/paymentController.ts",
+            "p": 0,
+            "r": "REV_IMPORTS",
+            "ev": "c"
+          },
+          {
+            "q": "tests/payment.test.ts",
+            "p": 1,
+            "r": "REV_IMPORTS",
+            "ev": "c"
+          }
+        ],
+        "tests": [
+          {
+            "p": 1,
+            "ev": "c"
+          }
+        ],
+        "trans": [
+          {
+            "q": "src/routes/payments.ts",
+            "p": 2,
+            "h": 2,
+            "ev": "c"
+          }
+        ],
+        "risk": [
+          "unresolved_or_external_refs:6"
+        ],
+        "note": "static_only_not_exhaustive",
+        "tok": {
+          "m": "est_utf8_div3",
+          "x": false,
+          "t": 249,
+          "tcap": 1600,
+          "b": 747,
+          "bcap": 4800
+        },
+        "cont": [
+          "exp_NQusw4ZVFsbcXHwA",
+          "exp_LVRkix8_gCQkqdSA"
+        ]
+      },
+      "expansion": {
+        "v": "ontograph-pack-v1",
+        "type": "expansion",
+        "prof": "minimal",
+        "st": "OK",
+        "ws": "d08b8d5805b561c0",
+        "snap": "gen:1:6f6f9d5f2c4d",
+        "gen": 1,
+        "untrusted": true,
+        "kind": "source_excerpt",
+        "key": "src/controllers/paymentController.ts",
+        "data": {
+          "path": "src/controllers/paymentController.ts",
+          "lang": "typescript",
+          "parse": "PARSED",
+          "lines": [
+            1,
+            40
+          ],
+          "excerpt": "import { chargeOrder, authenticateUser } from \"../services/paymentService\";\n\nexport async function handleCreatePayment(req: {\n  headers: { authorization?: string };\n  body: { orderId: string };\n}) {\n  const user = authenticateUser(req.headers.authorization);\n  return chargeOrder(user.id, req.body.orderId);\n}\n"
+        },
+        "tok": {
+          "m": "est_utf8_div3",
+          "x": false,
+          "t": 245,
+          "tcap": 800,
+          "b": 735,
+          "bcap": 2400
+        }
+      }
+    },
+    {
+      "id": "callers-authenticate-user",
+      "prompt": "Find all callers of authenticateUser",
+      "tool": "trace_dependencies",
+      "args": {
+        "mode": "trace",
+        "target": "authenticateUser",
+        "direction": "in",
+        "max_depth": 2,
+        "budget": "balanced"
+      },
+      "active_files": [
+        "src/services/paymentService.ts",
+        "src/controllers/paymentController.ts",
+        "tests/payment.test.ts"
+      ],
+      "related_tests": [
+        "tests/payment.test.ts"
+      ],
+      "packed": {
+        "v": "ontograph-pack-v1",
+        "type": "dependency_trace",
+        "prof": "balanced",
+        "st": "OK",
+        "ws": "d08b8d5805b561c0",
+        "snap": "gen:1:6f6f9d5f2c4d",
+        "gen": 1,
+        "untrusted": true,
+        "seed": "authenticateUser",
+        "dir": "in",
+        "depth": 2,
+        "paths": [
+          "src/services/paymentService.ts",
+          "src/controllers/paymentController.ts",
+          "tests/payment.test.ts"
+        ],
+        "edges": [
+          [
+            "authenticateUser",
+            0,
+            "REV_CONTAINS",
+            "src/services/paymentService.ts",
+            0,
+            1,
+            1.0,
+            "c"
+          ],
+          [
+            "authenticateUser",
+            0,
+            "REV_CALLS",
+            "handleCreatePayment",
+            1,
+            1,
+            0.9,
+            "c"
+          ],
+          [
+            "authenticateUser",
+            0,
+            "REV_TESTS",
+            "testChargeOrder",
+            2,
+            1,
+            0.9,
+            "c"
+          ],
+          [
+            "src/services/paymentService.ts",
+            0,
+            "REV_CONTAINS",
+            "root",
+            null,
+            2,
+            1.0,
+            "c"
+          ],
+          [
+            "handleCreatePayment",
+            1,
+            "REV_CONTAINS",
+            "src/controllers/paymentController.ts",
+            1,
+            2,
+            1.0,
+            "c"
+          ],
+          [
+            "testChargeOrder",
+            2,
+            "REV_CONTAINS",
+            "tests/payment.test.ts",
+            2,
+            2,
+            1.0,
+            "c"
+          ],
+          [
+            "src/services/paymentService.ts",
+            0,
+            "REV_IMPORTS",
+            "src/controllers/paymentController.ts",
+            1,
+            2,
+            0.9,
+            "c"
+          ],
+          [
+            "src/services/paymentService.ts",
+            0,
+            "REV_IMPORTS",
+            "tests/payment.test.ts",
+            2,
+            2,
+            0.9,
+            "c"
+          ]
+        ],
+        "unres": [
+          [
+            0,
+            "authHeader.startsWith(\"Bearer \")",
+            "UNRESOLVED"
+          ],
+          [
+            0,
+            "new Error(\"Unauthorized\")",
+            "UNRESOLVED"
+          ],
+          [
+            0,
+            "authHeader.slice(7)",
+            "UNRESOLVED"
+          ],
+          [
+            0,
+            "Order.findById(orderId)",
+            "UNRESOLVED"
+          ],
+          [
+            0,
+            "new Error(\"Order not found\")",
+            "UNRESOLVED"
+          ],
+          [
+            0,
+            "order.save()",
+            "UNRESOLVED"
+          ]
+        ],
+        "note": "static_only_not_exhaustive",
+        "tok": {
+          "m": "est_utf8_div3",
+          "x": false,
+          "t": 462,
+          "tcap": 1600,
+          "b": 1386,
+          "bcap": 4800
+        },
+        "cont": [
+          "exp_ferDTSKCC47imwsh"
+        ]
+      },
+      "expansion": {
+        "v": "ontograph-pack-v1",
+        "type": "expansion",
+        "prof": "minimal",
+        "st": "NOT_FOUND",
+        "ws": "d08b8d5805b561c0",
+        "snap": "gen:1:6f6f9d5f2c4d",
+        "gen": 1,
+        "untrusted": true,
+        "kind": "dependency_edges",
+        "key": "18",
+        "reason": "node_not_in_graph",
+        "tok": {
+          "m": "est_utf8_div3",
+          "x": false,
+          "t": 99,
+          "tcap": 800,
+          "b": 297,
+          "bcap": 2400
+        }
+      }
+    }
+  ]
+}

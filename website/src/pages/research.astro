@@ -1,0 +1,41 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout title="Research — OntoGraph">
+  <article class="og-container og-prose" style="padding-block: clamp(2.5rem, 5vw, 4rem);">
+    <h1>Research foundations &amp; ontology</h1>
+    <p>
+      OntoGraph began with a core empirical question: does a deterministic, full-stack typed dependency graph improve repository localization and context efficiency without heavyweight cloud embeddings?
+    </p>
+
+    <h2>Canonical 6 / 9 / 18 ontology</h2>
+    <ul>
+      <li><strong>6 node kinds:</strong> <code>PACKAGE</code>, <code>FILE</code>, <code>SYMBOL</code>, <code>ROUTE</code>, <code>DATA_ENTITY</code>, and <code>UNRESOLVED</code>.</li>
+      <li><strong>9 forward relation families:</strong> <code>CONTAINS</code>, <code>IMPORTS</code>, <code>CALLS</code>, <code>INHERITS</code>, <code>UI_LINK</code>, <code>HTTP_LINK</code>, <code>ACCESSES_DATA</code>, <code>TESTS</code>, and <code>CO_CHANGE</code> (disabled in v1).</li>
+      <li><strong>18 directional message types:</strong> reverse edges stored at <code>family + 9</code> inside immutable <code>OGCSR v1</code> binary arrays.</li>
+    </ul>
+
+    <h2>Frozen 40-slot feature schema (<code>features-v1</code>)</h2>
+    <p>
+      All ranking modes share a single schema (SHA-256 <code>1347d8e6...552bb2</code>): lexical/BM25 (slots 0–7), exact &amp; diagnostic anchors (8–15), disabled semantic placeholders (16–21), graph structure (22–31), file properties (32–37), and meta/history (38–39, with slot 39 disabled).
+    </p>
+
+    <h2>Dataset &amp; split isolation (<code>OntoGraph-20K v1.1</code>)</h2>
+    <p>
+      Across <code>17,124</code> eligible cases, <strong><code>17,068</code></strong> pre-fix graphs were generated (<code>13,227</code> train, <code>1,951</code> validation, <code>1,890</code> held-out test) with zero cross-split overlap across repository, owner, family, commit, statement hash, and patch hash.
+    </p>
+    <p>
+      <strong>Privacy &amp; licensing note:</strong> Because <code>license_commit_verified=False</code> on upstream rows in <code>OntoGraph-20K v1.1</code>, all raw corpora and generated graph releases remain strictly private and excluded from this repository. Trained ranking weights stay outside the MIT-licensed wheel pending upstream dataset-term review.
+    </p>
+
+    <h2>Upcoming: Phase 5 (Gate G5)</h2>
+    <p>
+      Formal controlled paired coding-agent evaluation measuring real task success, fix rate non-inferiority (<code>LCB_0.95 &gt; -3 pp</code>), and provider-reported end-to-end token savings.
+    </p>
+
+    <p>
+      Read the full <a href="https://github.com/itslokeshx/OntoGraph/blob/main/docs/TECHNICAL_OVERVIEW.md" target="_blank" rel="noreferrer" class="og-link">Technical Overview on GitHub</a>.
+    </p>
+  </article>
+</BaseLayout>
