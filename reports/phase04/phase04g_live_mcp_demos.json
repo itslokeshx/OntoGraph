@@ -1,0 +1,877 @@
+{
+  "transport": "stdio",
+  "protocol_mode": "auto (2026-07-28)",
+  "workspace": "OntoGraph (read-only)",
+  "demos": {
+    "architecture": {
+      "v": "ontograph-pack-v1",
+      "type": "codebase_context",
+      "prof": "balanced",
+      "st": "OK",
+      "ws": "f870ded7104b44eb",
+      "snap": "gen:1:2a3b008976f2",
+      "gen": 1,
+      "untrusted": true,
+      "langs": {
+        "config": 1,
+        "html": 1,
+        "javascript": 9,
+        "json": 145,
+        "jsonc": 1,
+        "markdown": 77,
+        "python": 186,
+        "text": 28,
+        "toml": 1,
+        "tsx": 6,
+        "typescript": 8,
+        "yaml": 4
+      },
+      "fw": [
+        {
+          "n": "lightgbm",
+          "c": "ml",
+          "ev": "v"
+        },
+        {
+          "n": "pytorch",
+          "c": "ml",
+          "ev": "v"
+        },
+        {
+          "n": "numpy",
+          "c": "scientific",
+          "ev": "v"
+        },
+        {
+          "n": "pytest",
+          "c": "testing",
+          "ev": "v"
+        }
+      ],
+      "mods": [
+        {
+          "m": "reports",
+          "n": 147,
+          "l": "json",
+          "ev": "v"
+        },
+        {
+          "m": "src/ontograph",
+          "n": 106,
+          "l": "python",
+          "ev": "v"
+        },
+        {
+          "m": "tests",
+          "n": 70,
+          "l": "python",
+          "ev": "v"
+        },
+        {
+          "m": "artifacts",
+          "n": 69,
+          "l": "json",
+          "ev": "v"
+        },
+        {
+          "m": "docs",
+          "n": 27,
+          "l": "markdown",
+          "ev": "v"
+        },
+        {
+          "m": "scripts",
+          "n": 27,
+          "l": "python",
+          "ev": "v"
+        },
+        {
+          "m": "configs",
+          "n": 5,
+          "l": "yaml",
+          "ev": "v"
+        },
+        {
+          "m": "eval",
+          "n": 5,
+          "l": "python",
+          "ev": "v"
+        }
+      ],
+      "entry": [
+        {
+          "p": "src/ontograph/__main__.py",
+          "l": "python",
+          "ev": "h"
+        },
+        {
+          "p": "src/ontograph/cli.py",
+          "l": "python",
+          "ev": "h"
+        },
+        {
+          "p": "src/ontograph/mcp/server.py",
+          "l": "python",
+          "ev": "h"
+        },
+        {
+          "p": "tests/fixtures/full_stack_web/python_api/main.py",
+          "l": "python",
+          "ev": "h"
+        },
+        {
+          "p": "tests/fixtures/full_stack_web/server/main.js",
+          "l": "javascript",
+          "ev": "h"
+        },
+        {
+          "p": "tests/fixtures/full_stack_web/server/orders/index.js",
+          "l": "javascript",
+          "ev": "h"
+        }
+      ],
+      "routes": [
+        {
+          "r": "GET /api/stock/:param",
+          "p": "tests/fixtures/full_stack_web/next/app/api/stock/[sku]/route.ts",
+          "ln": 1
+        },
+        {
+          "r": "PUT /api/archive/orders/:param",
+          "p": "tests/fixtures/full_stack_web/python_api/orders.py",
+          "ln": 5
+        },
+        {
+          "r": "POST /api/orders/:param",
+          "p": "tests/fixtures/full_stack_web/server/orders/index.js",
+          "ln": 5
+        }
+      ],
+      "models": [
+        {
+          "n": "json:arm_comparison.json:compact",
+          "p": "artifacts/experiments/compact_typed_s42_full_v1/arm_comparison.json",
+          "ev": "v"
+        },
+        {
+          "n": "json:arm_comparison.json:compact_graph_disabled_G",
+          "p": "artifacts/experiments/compact_typed_s42_full_v1/arm_comparison.json",
+          "ev": "v"
+        },
+        {
+          "n": "json:arm_comparison.json:mlp_control",
+          "p": "artifacts/experiments/mlp_control_typed_s42_full_v1/arm_comparison.json",
+          "ev": "v"
+        },
+        {
+          "n": "json:arm_comparison.json:primary",
+          "p": "artifacts/experiments/primary_typed_s42/arm_comparison.json",
+          "ev": "v"
+        }
+      ],
+      "rels": [
+        [
+          "tests",
+          "TESTS",
+          "src/ontograph",
+          506
+        ],
+        [
+          "scripts",
+          "CALLS",
+          "src/ontograph",
+          234
+        ],
+        [
+          "tests",
+          "IMPORTS",
+          "src/ontograph",
+          195
+        ],
+        [
+          "scripts",
+          "IMPORTS",
+          "src/ontograph",
+          95
+        ],
+        [
+          "tests",
+          "CALLS",
+          "src/ontograph",
+          82
+        ],
+        [
+          "src/ontograph",
+          "ACCESSES_DATA",
+          "benchmarks",
+          40
+        ]
+      ],
+      "integ": [
+        {
+          "r": "ACCESSES_DATA",
+          "n": 1350
+        },
+        {
+          "r": "TESTS",
+          "n": 651
+        },
+        {
+          "r": "HTTP_LINK",
+          "n": 6
+        },
+        {
+          "r": "UI_LINK",
+          "n": 2
+        }
+      ],
+      "manifests": [
+        "pyproject.toml",
+        "tests/fixtures/full_stack_web/web/tsconfig.json"
+      ],
+      "tests": [
+        "reports/phase01/test_results.txt",
+        "reports/phase03/test_evaluation_protocol.md",
+        "reports/phase03/test_failure_report.md"
+      ],
+      "lim": [
+        "parse_incomplete:partial=14,failed=0"
+      ],
+      "unk": [
+        "unresolved_or_ambiguous_refs:14063",
+        "speculative_refs:1",
+        "unclassified_boundary_files:16"
+      ],
+      "trunc": true,
+      "drop": {
+        "mods": 3,
+        "entry": 8,
+        "models": 20,
+        "rels": 14,
+        "tests": 17
+      },
+      "tok": {
+        "m": "est_utf8_div3",
+        "x": false,
+        "t": 1020,
+        "tcap": 1600,
+        "b": 3060,
+        "bcap": 4800
+      },
+      "cont": [
+        "exp_606VBHJM2XZHaYcN",
+        "exp_z7-LCGbFeBIVxpkm",
+        "exp_NBstBeQ4ri-_rpgQ",
+        "exp_wKLMsTKqfCLCsw4f"
+      ]
+    },
+    "new_feature": {
+      "v": "ontograph-pack-v1",
+      "type": "task_context",
+      "prof": "balanced",
+      "st": "OK",
+      "ws": "f870ded7104b44eb",
+      "snap": "gen:1:2a3b008976f2",
+      "gen": 1,
+      "untrusted": true,
+      "intent": "feature_implementation",
+      "rmode": "ontology_assisted",
+      "paths": [
+        "src/ontograph/mcp/handlers.py",
+        "scripts/phase03_resilience.py",
+        "src/ontograph/mcp/server.py",
+        "src/ontograph/cli.py",
+        "src/ontograph/mcp/lifecycle.py",
+        "scripts/benchmark_phase04e_mcp.py",
+        "src/ontograph/mcp/config.py",
+        "src/ontograph/mcp/observability.py",
+        "src/ontograph/mcp/auth.py",
+        "src/ontograph/context_packing/expansion.py",
+        "tests/phase04/test_phase04f_hardening.py",
+        "tests/phase04/test_mcp_server.py",
+        "tests/phase04/test_context_packing.py",
+        "tests/phase04/test_codebase_intelligence.py",
+        "tests/phase04/test_inference_engine.py",
+        "pyproject.toml",
+        "tests/fixtures/full_stack_web/web/tsconfig.json"
+      ],
+      "items": [
+        {
+          "rk": 4,
+          "p": 0,
+          "rl": "controller",
+          "sc": 2.891,
+          "rs": [
+            "lexical_bm25[path,identifiers,literals,body]",
+            "graph_hop1:REV_CALLS",
+            "graph_hop1:REV_IMPORTS"
+          ],
+          "ge": [
+            [
+              1,
+              "REV_CALLS",
+              "_authorize_caller"
+            ],
+            [
+              1,
+              "REV_IMPORTS",
+              "src/ontograph/mcp/handlers.py"
+            ]
+          ],
+          "hub": true,
+          "exp": "exp_N5MlIC2l5gLPDlf3"
+        },
+        {
+          "rk": 1,
+          "p": 1,
+          "rl": "module",
+          "sc": 6.225,
+          "rs": [
+            "lexical_bm25[identifiers,literals,body]",
+            "symbol_match:persist(partial)",
+            "graph_hop1:CALLS"
+          ],
+          "sym": [
+            "persist",
+            "pages_per_sec"
+          ],
+          "ge": [
+            [
+              1,
+              "CALLS",
+              "SwapSampler._read_vmstat"
+            ],
+            [
+              1,
+              "REV_CALLS",
+              "NetworkController.__init__"
+            ]
+          ],
+          "hub": true,
+          "exp": "exp_-59kTuuZV8bm1YRQ"
+        },
+        {
+          "rk": 2,
+          "p": 2,
+          "rl": "module",
+          "sc": 3.435,
+          "rs": [
+            "lexical_bm25[path,identifiers,literals,body]",
+            "symbol_match:_RateLimitAndHeaderGuard(partial)",
+            "path_token_match:1"
+          ],
+          "sym": [
+            "_RateLimitAndHeaderGuard",
+            "run_streamable_http"
+          ],
+          "ge": [
+            [
+              1,
+              "CALLS",
+              "build_http_app"
+            ]
+          ],
+          "hub": true,
+          "exp": "exp_IPZVNlOdsvpgpB6m"
+        },
+        {
+          "rk": 3,
+          "p": 3,
+          "rl": "module",
+          "sc": 3.103,
+          "rs": [
+            "lexical_bm25[path,identifiers,literals,body]",
+            "symbol_match:_persist_cli_cursor(partial)",
+            "graph_hop1:REV_CALLS"
+          ],
+          "sym": [
+            "_persist_cli_cursor"
+          ],
+          "ge": [
+            [
+              1,
+              "REV_CALLS",
+              "_cmd_serve"
+            ],
+            [
+              1,
+              "CALLS",
+              "_cursor_cache_path"
+            ]
+          ],
+          "hub": true,
+          "exp": "exp_0JMIBy_3bBgw1Ex-"
+        },
+        {
+          "rk": 5,
+          "p": 4,
+          "rl": "module",
+          "sc": 2.606,
+          "rs": [
+            "lexical_bm25[path,identifiers,literals,body]",
+            "symbol_match:SlidingWindowRateLimiter(partial)"
+          ],
+          "sym": [
+            "SlidingWindowRateLimiter"
+          ],
+          "exp": "exp_SC4t9Sh0jUQmqVgk"
+        },
+        {
+          "rk": 6,
+          "p": 5,
+          "rl": "module",
+          "sc": 2.597,
+          "rs": [
+            "lexical_bm25[identifiers,literals,body]",
+            "graph_hop1:CALLS",
+            "graph_hop1:REV_CALLS"
+          ],
+          "ge": [
+            [
+              1,
+              "CALLS",
+              "main"
+            ],
+            [
+              1,
+              "REV_CALLS",
+              "_bench_repo"
+            ]
+          ],
+          "hub": true,
+          "exp": "exp_EeeIC7dZ7QdeLihx"
+        },
+        {
+          "rk": 7,
+          "p": 6,
+          "rl": "module",
+          "sc": 2.312,
+          "rs": [
+            "lexical_bm25[path,identifiers,literals,body]",
+            "symbol_match:MCPServerConfig(partial)"
+          ],
+          "sym": [
+            "MCPServerConfig"
+          ],
+          "exp": "exp_AWLiKJTOPrJ_DLy6"
+        },
+        {
+          "rk": 8,
+          "p": 7,
+          "rl": "module",
+          "sc": 2.064,
+          "rs": [
+            "lexical_bm25[path,identifiers,literals,body]",
+            "symbol_match:record_rate_limited(partial)",
+            "graph_hop1:CALLS"
+          ],
+          "sym": [
+            "record_rate_limited",
+            "ServerMetricsSnapshot"
+          ],
+          "ge": [
+            [
+              1,
+              "CALLS",
+              "log_event"
+            ],
+            [
+              1,
+              "IMPORTS",
+              "src/ontograph/mcp/observability.py"
+            ]
+          ],
+          "hub": true,
+          "exp": "exp_Ke7CPlS4lStttf_a"
+        },
+        {
+          "rk": 9,
+          "p": 8,
+          "rl": "module",
+          "sc": 2.002,
+          "rs": [
+            "lexical_bm25[path,identifiers,literals,body]",
+            "symbol_match:resolve_principal_and_authorize_workspace(partial)"
+          ],
+          "sym": [
+            "resolve_principal_and_authorize_workspace"
+          ],
+          "exp": "exp_pgpXSQByFVIhHAVU"
+        },
+        {
+          "rk": 10,
+          "p": 9,
+          "rl": "module",
+          "sc": 1.948,
+          "rs": [
+            "lexical_bm25[path,identifiers,literals,body]",
+            "graph_hop1:IMPORTS"
+          ],
+          "ge": [
+            [
+              1,
+              "IMPORTS",
+              "src/ontograph/context_packing/expansion.py"
+            ]
+          ],
+          "exp": "exp_G1jrCK6-mx-NTk6d"
+        }
+      ],
+      "tests": [
+        {
+          "p": 10,
+          "ev": "?"
+        },
+        {
+          "p": 11,
+          "ev": "?"
+        },
+        {
+          "p": 12,
+          "ev": "?"
+        },
+        {
+          "p": 13,
+          "ev": "?"
+        },
+        {
+          "p": 14,
+          "ev": "?"
+        }
+      ],
+      "cfg": [
+        15,
+        16
+      ],
+      "trunc": true,
+      "drop": {
+        "tests": 3
+      },
+      "tok": {
+        "m": "est_utf8_div3",
+        "x": false,
+        "t": 1257,
+        "tcap": 1600,
+        "b": 3771,
+        "bcap": 4800
+      },
+      "cont": [
+        "exp_4IODkwyn7eZ2jvhy",
+        "exp_w_ONZF6alfLvFfJd",
+        "exp_VqEk8bHs_krqukk5",
+        "exp_C9ZGpew4r1E8DyKP",
+        "exp_TfJF7P9NvZn3ej1F"
+      ]
+    },
+    "locate_bug": {
+      "v": "ontograph-pack-v1",
+      "type": "bug_localization",
+      "prof": "balanced",
+      "st": "OK",
+      "ws": "f870ded7104b44eb",
+      "snap": "gen:1:2a3b008976f2",
+      "gen": 1,
+      "untrusted": true,
+      "ranker": "light_c1",
+      "mode": "light",
+      "anc_ret": true,
+      "anc_prot": true,
+      "ev_str": "strong",
+      "pool": 80,
+      "paths": [
+        "src/ontograph/workspace.py",
+        "src/ontograph/mcp/auth.py",
+        "src/ontograph/inputs/security.py",
+        "src/ontograph/intelligence/symbols.py",
+        "src/ontograph/retrieval/diagnostics.py",
+        "src/ontograph/inference/artifacts.py",
+        "src/ontograph/intelligence/context.py",
+        "src/ontograph/context_packing/expansion.py",
+        "src/ontograph/inputs/processor.py",
+        "src/ontograph/index/inventory.py"
+      ],
+      "frames": [
+        {
+          "p": 0,
+          "ln": 40,
+          "s": "normalize_relative_path"
+        }
+      ],
+      "items": [
+        {
+          "rk": 1,
+          "p": 0,
+          "sc": 2.9091,
+          "c1": 1,
+          "anc": true,
+          "ch": [
+            "exact",
+            "lexical"
+          ]
+        },
+        {
+          "rk": 2,
+          "p": 1,
+          "sc": 0.8333,
+          "c1": 2,
+          "ch": [
+            "lexical"
+          ]
+        },
+        {
+          "rk": 3,
+          "p": 2,
+          "sc": 0.7692,
+          "c1": 3,
+          "ch": [
+            "lexical"
+          ]
+        },
+        {
+          "rk": 4,
+          "p": 3,
+          "sc": 0.7143,
+          "c1": 4,
+          "ch": [
+            "lexical"
+          ]
+        },
+        {
+          "rk": 5,
+          "p": 4,
+          "sc": 0.6667,
+          "c1": 5,
+          "ch": [
+            "lexical"
+          ]
+        },
+        {
+          "rk": 6,
+          "p": 5,
+          "sc": 0.625,
+          "c1": 6,
+          "ch": [
+            "lexical"
+          ]
+        },
+        {
+          "rk": 7,
+          "p": 6,
+          "sc": 0.5882,
+          "c1": 7,
+          "ch": [
+            "lexical"
+          ]
+        },
+        {
+          "rk": 8,
+          "p": 7,
+          "sc": 0.5556,
+          "c1": 8,
+          "ch": [
+            "lexical"
+          ]
+        },
+        {
+          "rk": 9,
+          "p": 8,
+          "sc": 0.5263,
+          "c1": 9,
+          "ch": [
+            "lexical"
+          ]
+        },
+        {
+          "rk": 10,
+          "p": 9,
+          "sc": 0.5,
+          "c1": 10,
+          "ch": [
+            "lexical"
+          ]
+        }
+      ],
+      "tok": {
+        "m": "est_utf8_div3",
+        "x": false,
+        "t": 475,
+        "tcap": 1600,
+        "b": 1425,
+        "bcap": 4800
+      },
+      "cont": [
+        "exp_8yb06igqsCWIZQ2g",
+        "exp_RMp6jvUtiZblKHU2",
+        "exp_eOEtOF-0IxxAglyq",
+        "exp_RoxkSwBoz5ddt4fV",
+        "exp_M8PVpWxmfOq4cwsY"
+      ]
+    },
+    "trace_dependencies": {
+      "v": "ontograph-pack-v1",
+      "type": "change_impact",
+      "prof": "balanced",
+      "st": "OK",
+      "ws": "f870ded7104b44eb",
+      "snap": "gen:1:2a3b008976f2",
+      "gen": 1,
+      "untrusted": true,
+      "targets": [
+        "normalize_relative_path"
+      ],
+      "paths": [
+        "src/ontograph/index/git_cochange.py",
+        "src/ontograph/index/inventory.py",
+        "src/ontograph/mcp/auth.py",
+        "src/ontograph/workspace.py",
+        "tests/security/test_workspace_jail.py",
+        "src/ontograph/index/pipeline.py",
+        "src/ontograph/snapshots.py",
+        "tests/integration/test_snapshots_incremental_and_cochange.py"
+      ],
+      "direct": [
+        {
+          "q": "mine_git_cochange",
+          "p": 0,
+          "r": "REV_CALLS",
+          "ev": "c"
+        },
+        {
+          "q": "_git_tracked_paths",
+          "p": 1,
+          "r": "REV_CALLS",
+          "ev": "c"
+        },
+        {
+          "q": "WorkspaceAuthorizer.validate_relative_path",
+          "p": 2,
+          "r": "REV_CALLS",
+          "ev": "c"
+        },
+        {
+          "q": "WorkspaceJail.resolve_inside",
+          "p": 3,
+          "r": "REV_CALLS",
+          "ev": "c"
+        },
+        {
+          "q": "WorkspaceJail.safe_open_read",
+          "p": 3,
+          "r": "REV_CALLS",
+          "ev": "c"
+        },
+        {
+          "q": "test_normalize_relative_path_rejects_traversal_and_unsafe_paths",
+          "p": 4,
+          "r": "REV_TESTS",
+          "ev": "c"
+        }
+      ],
+      "tests": [
+        {
+          "p": 4,
+          "ev": "c"
+        },
+        {
+          "p": 7,
+          "ev": "c"
+        }
+      ],
+      "trans": [
+        {
+          "q": "discover_inventory",
+          "p": 1,
+          "h": 2,
+          "ev": "c"
+        },
+        {
+          "q": "sync_workspace",
+          "p": 5,
+          "h": 2,
+          "ev": "c"
+        },
+        {
+          "q": "WorkspaceAuthorizer.authorize_log_path",
+          "p": 2,
+          "h": 2,
+          "ev": "c"
+        },
+        {
+          "q": "SnapshotHandle.read_source",
+          "p": 6,
+          "h": 2,
+          "ev": "c"
+        },
+        {
+          "q": "test_git_cochange_strict_base_commit_no_future_leakage",
+          "p": 7,
+          "h": 2,
+          "ev": "c"
+        },
+        {
+          "q": "test_workspace_jail_blocks_symlink_escapes",
+          "p": 4,
+          "h": 2,
+          "ev": "c"
+        }
+      ],
+      "risk": [
+        "unresolved_or_external_refs:32"
+      ],
+      "note": "static_only_not_exhaustive",
+      "tok": {
+        "m": "est_utf8_div3",
+        "x": false,
+        "t": 543,
+        "tcap": 1600,
+        "b": 1628,
+        "bcap": 4800
+      },
+      "cont": [
+        "exp_5Z8GZVzf2k0u0_VA",
+        "exp_n2mCtrgIAXd2atdI",
+        "exp_EqqArAqbp7JZezZY",
+        "exp_sP7LIYdu64h4nStf"
+      ]
+    },
+    "expand_context": {
+      "v": "ontograph-pack-v1",
+      "type": "expansion",
+      "prof": "minimal",
+      "st": "OK",
+      "ws": "f870ded7104b44eb",
+      "snap": "gen:1:2a3b008976f2",
+      "gen": 1,
+      "untrusted": true,
+      "kind": "source_excerpt",
+      "key": "scripts/phase03_resilience.py",
+      "data": {
+        "path": "scripts/phase03_resilience.py",
+        "lang": "python",
+        "parse": "PARSED",
+        "lines": [
+          1,
+          20
+        ],
+        "excerpt": "\"\"\"Resilience, telemetry, network outage, power, and adaptive concurrency helpers for Phase 3C.\n\nPure stdlib module shared by run_phase03_batch.py and phase03_ctl.py so all outage,\nthermal, swap, battery, rolling-throughput, and adaptive-scaling rules can be unit-tested\nwithout disconnecting the host network or touching Phase 1/2 code.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport email.utils\nimport json\nimport os\nimport random\nimport re\nimport time\nimport urllib.error\nimport urllib.request\nfrom collections import deque\nfrom collections.abc import Callable\nfrom contextlib import suppress\n"
+      },
+      "tok": {
+        "m": "est_utf8_div3",
+        "x": false,
+        "t": 340,
+        "tcap": 800,
+        "b": 1020,
+        "bcap": 2400
+      }
+    }
+  },
+  "discovered_tools": [
+    "get_codebase_context",
+    "get_task_context",
+    "locate_bug",
+    "find_symbol",
+    "trace_dependencies",
+    "expand_context",
+    "get_index_status"
+  ]
+}
