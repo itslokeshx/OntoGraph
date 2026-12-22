@@ -1,0 +1,169 @@
+{
+  "candidates_per_case": {
+    "count": 1890,
+    "max": 327.0,
+    "mean": 78.14,
+    "min": 1.0,
+    "p50": 67.0,
+    "p90": 160.0,
+    "p95": 181.0
+  },
+  "created_at_utc": "2026-12-22T10:29:12.865460+00:00",
+  "edges_per_graph": {
+    "count": 1890,
+    "max": 4322.0,
+    "mean": 620.25,
+    "min": 0.0,
+    "p50": 389.0,
+    "p90": 1556.2,
+    "p95": 1778.4
+  },
+  "eligible_total": 1892,
+  "failed_count": 2,
+  "gold_files_lost_in_projection": 0,
+  "gold_in_pool_total": 4273,
+  "gold_in_projection_total": 4273,
+  "gold_micro_recall_pool": 0.943475,
+  "gold_micro_recall_proj": 0.943475,
+  "integrity_checks": {
+    "asymmetric_edge_cases": 0,
+    "corrupt_shards": 0,
+    "disabled_slot_nonzero_cases": 0,
+    "duplicate_succeeded_ids": 0,
+    "extra_ids": 0,
+    "member_errors": 0,
+    "missing_eligible_ids": 0,
+    "nan_inf_cases": 0,
+    "secret_pattern_hits": 1,
+    "split_mismatches": 0,
+    "succ_fail_overlap": 0,
+    "train_val_id_overlap": 0,
+    "train_val_owner_overlap": 0
+  },
+  "model_compatibility": {
+    "all_compatible": true,
+    "models": {
+      "compact_typed_s42_full_v1": {
+        "bundle_type": "neural",
+        "checks": {
+          "input_dim_match": true,
+          "num_node_kinds_match": true,
+          "num_relations_match": true,
+          "ontology_hash_match": true,
+          "schema_digest_match": true,
+          "train_release_digest_match": true
+        },
+        "compatible": true
+      },
+      "lightgbm_lambdamart_s42": {
+        "bundle_type": "lightgbm",
+        "checks": {
+          "input_dim_match": true,
+          "ontology_hash_match": true,
+          "schema_digest_match": true,
+          "train_release_digest_match": true
+        },
+        "compatible": true
+      },
+      "lightgbm_lambdamart_s42_tuned": {
+        "bundle_type": "lightgbm",
+        "checks": {
+          "input_dim_match": true,
+          "ontology_hash_match": true,
+          "schema_digest_match": true,
+          "train_release_digest_match": true
+        },
+        "compatible": true
+      },
+      "mlp_control_typed_s42_full_v1": {
+        "bundle_type": "neural",
+        "checks": {
+          "input_dim_match": true,
+          "num_node_kinds_match": true,
+          "num_relations_match": true,
+          "ontology_hash_match": true,
+          "schema_digest_match": true,
+          "train_release_digest_match": true
+        },
+        "compatible": true
+      },
+      "primary_typed_s42_full_v1": {
+        "bundle_type": "neural",
+        "checks": {
+          "input_dim_match": true,
+          "num_node_kinds_match": true,
+          "num_relations_match": true,
+          "ontology_hash_match": true,
+          "schema_digest_match": true,
+          "train_release_digest_match": true
+        },
+        "compatible": true
+      }
+    }
+  },
+  "nodes_per_graph": {
+    "count": 1890,
+    "max": 512.0,
+    "mean": 183.37,
+    "min": 1.0,
+    "p50": 150.5,
+    "p90": 355.0,
+    "p95": 384.65
+  },
+  "performance": {
+    "cases_per_minute_session": 36.33,
+    "network_outages": 0,
+    "network_requeued": 0,
+    "peak_system_ram_gb": 10.204,
+    "persistent_shards_mb": 20.757,
+    "rolling_10m_cpm_final": 55.4,
+    "vm_hwm_mib": {
+      "count": 1892,
+      "max": 2772.91,
+      "mean": 88.79,
+      "min": 0.0,
+      "p50": 53.05,
+      "p90": 128.62,
+      "p95": 209.84
+    },
+    "wall_elapsed_min": 52.08,
+    "wall_elapsed_s": 3124.948,
+    "worker_elapsed_ms": {
+      "count": 1892,
+      "max": 300441.43,
+      "mean": 4145.06,
+      "min": 1018.67,
+      "p50": 1948.67,
+      "p90": 6881.4,
+      "p95": 11077.43
+    },
+    "workers_final": 3,
+    "workers_max": 3
+  },
+  "positive_ratio": 0.028934,
+  "shard_count": 91,
+  "succeeded_count": 1890,
+  "success_rate_pct": 99.8943,
+  "total_candidates": 147679,
+  "total_compressed_bytes": 20596308,
+  "total_gold_files": 4529,
+  "total_positive_candidates": 4273,
+  "unflushed_reconciliation": {
+    "batch_work_root_leftovers": {
+      "caches": 0,
+      "graphs": 0,
+      "repos": 0,
+      "staging": 0,
+      "tmp_rows": 0
+    },
+    "exact_match": true,
+    "explanation": "test_state.json captured telemetry.unflushed_sealed_graphs=13 at 2026-12-22T10:17:57.98Z (right after shard_test_0089 flushed) and those exact 13 graphs flushed durably into final shard_test_0090 at 2026-12-22T10:18:10.96Z with 0 leftover files in data/phase03_test_batch/.",
+    "final_shard_created_at_utc": "2026-12-22T10:18:10.955018+00:00",
+    "final_shard_failed_count": 0,
+    "final_shard_manifest": "shard_test_0090.manifest.json",
+    "final_shard_succeeded_count": 13,
+    "state_json_reported_unflushed_sealed_graphs": 13,
+    "state_json_telemetry_last_flush_utc": "2026-12-22T10:17:57.981644+00:00"
+  },
+  "zero_positive_in_pool_cases": 29
+}
