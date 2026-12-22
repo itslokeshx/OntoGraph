@@ -373,7 +373,9 @@ def _run_full_parity(cpu_threads: int) -> dict[str, Any]:
 
     # 1. LightGBM parity across ALL 1,951 validation cases
     lgb_dir = MODELS_ROOT / "lightgbm_lambdamart_s42_tuned"
-    lgb_ranker = LightGBMRanker(InferenceConfig(lightgbm_bundle_dir=lgb_dir, cpu_threads=cpu_threads))
+    lgb_ranker = LightGBMRanker(
+        InferenceConfig(lightgbm_bundle_dir=lgb_dir, cpu_threads=cpu_threads)
+    )
     lgb_bundle = lgb_ranker.load()
     ref_booster = lgb.Booster(model_file=str(lgb_dir / "lightgbm_model.txt"))
     saved_lgb_rows = {

@@ -29,7 +29,7 @@
     "rank_mismatches_npz_vs_ref": 0,
     "rank_mismatches_npz_vs_safetensors": 0,
     "val_succeeded_reproduced": {
-      "ndcg@10": 0.636,
+      "ndcg@10": 0.6286,
       "mrr": 0.6586,
       "hit@1": 0.5238,
       "hit@3": 0.7596,

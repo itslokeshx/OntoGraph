@@ -331,6 +331,7 @@ OntoGraph/
 │   ├── extractors/                  # Tree-sitter parsers (JS/JSX/TS/TSX/Python)
 │   ├── graph/                       # 6-node / 18-edge ontology & OGCSR v1 binary graph
 │   ├── index/                       # Inventory, incremental sync, delta, watcher
+│   ├── inference/                   # Phase 4A local CPU inference (fast|graph|light, safe loaders)
 │   ├── resolve/                     # Scope/binding/route/data edge resolution
 │   ├── retrieval/                   # Lanes A–D, diagnostics, compaction, features-v1, projection
 │   ├── storage/                     # SQLite WAL + FTS5, SHA-256 CAS
