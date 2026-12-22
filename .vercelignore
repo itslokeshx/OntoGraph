@@ -1,0 +1,11 @@
+# Exclude everything except the isolated static website when deploying from repo root.
+/*
+!/website/
+!/vercel.json
+website/node_modules/
+website/dist/
+website/.astro/
+website/.vercel/
+website/.env
+website/.env.*
+website/*.log

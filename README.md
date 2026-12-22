@@ -53,7 +53,7 @@ Call OntoGraph's get_index_status and get_codebase_context for this repository.
 
 - **[Technical Overview](docs/TECHNICAL_OVERVIEW.md)** — Architecture, tech stack, frozen 40-slot feature schema, dataset statistics, held-out benchmarks, validation gates (`G1`–`G5`), phase progress, limitations, and repository layout.
 - **[Client Setup Guides](docs/mcp/clients.md)** · **[Compatibility Matrix](docs/mcp/README.md)** · **[Optional `AGENTS.md` Snippet](docs/mcp/AGENT_INSTRUCTIONS.md)**
-- **[Design System & DX Docs](docs/design/DESIGN_SYSTEM.md)** · **[Threat Model](docs/security/threat_model.md)** · **[Release Notes](docs/release/release_notes_v0.1.0.md)** · **[Licensing Review](docs/release/licensing_review.md)**
+- **[Design System & DX Docs](docs/design/DESIGN_SYSTEM.md)** · **[Website & Vercel Hosting](website/README.md)** · **[Threat Model](docs/security/threat_model.md)** · **[Release Notes](docs/release/release_notes_v0.1.0.md)** · **[Licensing Review](docs/release/licensing_review.md)**
 
 ---
 

@@ -11,6 +11,9 @@ Scripts remain flat in `scripts/` so historical reproduction commands in `report
 - `benchmark_phase04f_scalability.py` — Concurrency and `100`–`50,000`-file scalability stress suite.
 - `evaluate_phase04g_workflows.py` — Representative coding-workflow and IDE lifecycle evaluation.
 
+## Website Data Export
+- `export_website_demo_data.py` — Exports real MCP responses, install manifest, and benchmark metrics to `website/src/data/`.
+
 ## Phase 3 — Graph Generation, Packaging & Held-Out Evaluation
 - `phase03_resilience.py` — Shared atomic staging, network backoff, thermal, swap, and battery guards.
 - `build_phase03_eligibility_manifest.py` — Build split eligibility manifests from frozen corpus.

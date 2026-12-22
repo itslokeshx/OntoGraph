@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  python:
+    name: Python (${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Sync locked dependencies
+        run: uv sync --locked --extra dev --extra mcp
+      - name: Lint with Ruff
+        run: uv run --offline --locked --extra dev --extra mcp ruff check
+      - name: Type-check with mypy
+        run: uv run --offline --locked --extra dev --extra mcp mypy
+      - name: Run test suite
+        run: uv run --offline --locked --extra dev --extra mcp pytest -q
+
+  website:
+    name: Website (Node 22)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - name: Install website dependencies
+        run: npm ci
+      - name: Type-check website
+        run: npm run typecheck
+      - name: Build static site
+        run: npm run build

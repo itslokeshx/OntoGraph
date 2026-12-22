@@ -1,0 +1,27 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout
+  title="Page not found — OntoGraph"
+  description="The requested OntoGraph page could not be found."
+>
+  <section class="og-container" style="padding-block: clamp(4.5rem, 12vw, 8rem);">
+    <div style="max-width: 34rem;">
+      <p class="font-mono" style="margin: 0 0 0.75rem; font-size: 0.85rem; color: var(--accent-text);">
+        404
+      </p>
+      <h1 style="margin: 0 0 0.85rem; font-size: var(--text-h2); line-height: 1.1;">
+        Page not found.
+      </h1>
+      <p style="margin: 0 0 1.75rem; color: var(--text-muted);">
+        That route does not exist in this build. Head back to the overview, installation guide, or documentation.
+      </p>
+      <div style="display: flex; flex-wrap: wrap; gap: 0.75rem;">
+        <a href="/" class="og-btn og-btn-primary">Back home</a>
+        <a href="/docs" class="og-btn og-btn-secondary">Documentation</a>
+        <a href="/install" class="og-btn og-btn-secondary">Install</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

@@ -1,7 +1,17 @@
 import metrics from "../data/metrics.json";
 
+type ScalabilityRow = {
+  label: string;
+  kind: string;
+  files: number;
+  task_context_p95_ms: number | null;
+  find_symbol_p95_ms: number | null;
+  budget_ok_pct: number;
+};
+
 export default function BenchmarksView({ compact = false }: { compact?: boolean }) {
   const { held_out, conformance, packing_meta, scalability } = metrics;
+  const scaleRows = scalability as ScalabilityRow[];
   const maxNdcg = 0.7;
 
   return (
@@ -96,7 +106,7 @@ export default function BenchmarksView({ compact = false }: { compact?: boolean 
               </tr>
             </thead>
             <tbody>
-              {scalability.map((s) => (
+              {scaleRows.map((s) => (
                 <tr key={s.label} style={{ borderBottom: "1px solid var(--border)" }}>
                   <td className="font-mono" style={{ padding: "0.55rem 0.65rem" }}>{s.label}</td>
                   <td style={{ padding: "0.55rem 0.65rem", color: "var(--text-muted)" }}>{s.kind}</td>

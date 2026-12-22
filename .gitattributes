@@ -1,0 +1,20 @@
+# Normalize text line endings across Linux, macOS, and Windows checkouts.
+* text=auto eol=lf
+
+# Binary assets and ML/data artifacts
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.npz binary
+*.npy binary
+*.parquet binary
+*.pt binary
+*.ckpt binary
+*.safetensors binary
+*.whl binary
+*.tar.gz binary

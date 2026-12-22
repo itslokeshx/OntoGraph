@@ -14,6 +14,11 @@
 - [`release/licensing_review.md`](release/licensing_review.md) — MIT license adoption, dataset compliance findings, and model redistribution notes.
 - [`release/model_provenance.md`](release/model_provenance.md) — Production model bundle digests and verification rules.
 
+## Website & Design System
+- [`../website/README.md`](../website/README.md) — Static Astro website local dev, demo-data export, and Vercel deployment guide.
+- [`design/DESIGN_SYSTEM.md`](design/DESIGN_SYSTEM.md) · [`design/INTERACTION_GUIDELINES.md`](design/INTERACTION_GUIDELINES.md) · [`design/EFFECTS_ARCHITECTURE.md`](design/EFFECTS_ARCHITECTURE.md) — Visual tokens, motion rules, and WebGL/effect architecture.
+- [`design/DESIGN_RESEARCH.md`](design/DESIGN_RESEARCH.md) · [`design/DX_IMPLEMENTATION_PLAN.md`](design/DX_IMPLEMENTATION_PLAN.md) — Design research notes and DX rollout plan.
+
 ## Contracts, ADRs & Security
 - [`adr/README.md`](adr/README.md) — Architecture Decision Records (`A1`–`A9`).
 - [`security/threat_model.md`](security/threat_model.md) — Local-first security boundaries and threat model.
