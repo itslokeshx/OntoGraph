@@ -1,0 +1,30 @@
+{
+  "v": "ontograph-pack-v1",
+  "type": "expansion",
+  "prof": "balanced",
+  "st": "OK",
+  "ws": "1ea7b188bba8aa8d",
+  "snap": "gen:1:60f94e634319",
+  "gen": 1,
+  "untrusted": true,
+  "kind": "source_excerpt",
+  "key": "web/src/features/orders/submit.ts",
+  "data": {
+    "path": "web/src/features/orders/submit.ts",
+    "lang": "typescript",
+    "parse": "PARSED",
+    "lines": [
+      1,
+      15
+    ],
+    "excerpt": "import axios from \"axios\";\n\nexport const submitOrder = (id: string) => axios.post(`/api/orders/${id}`, { priority: true });\n\nexport function reviseOrder(id: string) {\n  return fetch(`/api/archive/orders/${id}`, { method: \"PUT\", body: \"{}\" });\n}\n\nexport function readStock(sku: string) {\n  return fetch(`/api/stock/${sku}`);\n}\n"
+  },
+  "tok": {
+    "m": "est_utf8_div3",
+    "x": false,
+    "t": 251,
+    "tcap": 1600,
+    "b": 753,
+    "bcap": 4800
+  }
+}

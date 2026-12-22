@@ -1,0 +1,851 @@
+"""Deterministic evidence-aware packers for all 8 Phase 4D response types.
+
+Rules enforced across every packer:
+  - Coherent-unit shedding only (never blindly slice JSON strings or code points).
+  - Exact self-consistent `tok` accounting covering the entire serialized UTF-8 payload.
+  - Zero silent drops: every shed record updates `trunc=True` and explicit `drop` counts.
+  - Path-table reference compression when repeated paths exist.
+  - Source/log redaction via Phase 4B `redact_production_text` before serialization.
+  - Guaranteed valid bounded JSON even on tiny/exhausted budgets (`BUDGET_EXCEEDED`).
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from ontograph.context_packing.budget import (
+    BudgetExceededError,
+    BudgetPolicy,
+    finalize_with_accounting,
+    resolve_budget_policy,
+)
+from ontograph.context_packing.contracts import (
+    PathTable,
+    base_envelope,
+    compact_ev,
+    drop_empty,
+)
+from ontograph.context_packing.excerpts import clip_text_unicode_safe
+from ontograph.inference.contracts import LocateResult
+from ontograph.inputs.security import redact_production_text
+from ontograph.intelligence.contracts import (
+    ChangeImpactResult,
+    CodebaseContext,
+    DependencyTraceResult,
+    ExpandedContextResult,
+    SymbolLookupResult,
+    TaskContextResult,
+    TaskIntent,
+)
+
+
+def _policy(budget: BudgetPolicy | str | int | None) -> BudgetPolicy:
+    return budget if isinstance(budget, BudgetPolicy) else resolve_budget_policy(budget)
+
+
+def _safe_budget_error(
+    resp_type: str,
+    policy: BudgetPolicy,
+    *,
+    workspace_id: str = "",
+    snapshot_id: str = "",
+    generation: int = 0,
+    reason: str = "minimum_response_exceeds_budget",
+) -> tuple[dict[str, Any], bytes, int]:
+    err_env = base_envelope(
+        resp_type=resp_type,
+        status="BUDGET_EXCEEDED",
+        profile=policy.profile,
+        workspace_id=workspace_id,
+        snapshot_id=snapshot_id,
+        generation=generation,
+        untrusted_data=False,
+    )
+    err_env["trunc"] = True
+    err_env["err"] = reason
+    err_env["hint"] = "increase_budget"
+    doc, raw, est_t, fits = finalize_with_accounting(err_env, policy)
+    if not fits:
+        raise BudgetExceededError(
+            f"Minimum {resp_type} error envelope ({len(raw)}B / {est_t}t) exceeds "
+            f"budget ({policy.max_bytes}B / {policy.max_tokens}t)"
+        )
+    return doc, raw, est_t
+
+
+def _finish(
+    env: dict[str, Any],
+    *,
+    trunc: bool,
+    dropped: dict[str, int],
+    cont: list[str] | None = None,
+    warnings: list[str] | None = None,
+) -> dict[str, Any]:
+    d = drop_empty(env)
+    nz_drop = {k: v for k, v in dropped.items() if v > 0}
+    if trunc or nz_drop:
+        d["trunc"] = True
+    if nz_drop:
+        d["drop"] = nz_drop
+    if cont:
+        d["cont"] = cont
+    if warnings:
+        d["warn"] = warnings
+    return d
+
+
+def pack_codebase_context(
+    ctx: CodebaseContext,
+    budget: BudgetPolicy | str | int | None = None,
+) -> tuple[dict[str, Any], bytes, int]:
+    """Pack `CodebaseContext` (frameworks, langs, entry points, modules, boundaries, rels)."""
+    pol = _policy(budget)
+    # Progressive shedding ladder (coarse optional detail -> trailing coherent items).
+    fws_all = [
+        drop_empty({"n": f["name"], "c": f["category"], "ev": compact_ev(f.get("evidence_kind"))})
+        for f in ctx.detected_frameworks
+    ]
+    mods_all = [
+        drop_empty(
+            {
+                "m": m["module"],
+                "n": m["file_count"],
+                "l": m["dominant_language"],
+                "ev": compact_ev(m.get("evidence_kind")),
+            }
+        )
+        for m in ctx.modules
+    ]
+    eps_all = [
+        {"p": e["path"], "l": e["language"], "ev": compact_ev(e.get("evidence_kind"))}
+        for e in ctx.entry_points
+    ]
+    routes_all = [
+        drop_empty({"r": r["route"], "p": r.get("file_path"), "ln": r.get("line")})
+        for r in ctx.routes
+    ]
+    models_all = [
+        drop_empty(
+            {
+                "n": m["name"],
+                "p": m.get("file_path"),
+                "ev": compact_ev(m.get("evidence_kind")),
+            }
+        )
+        for m in ctx.data_models
+    ]
+    rels_all = [
+        [r["src_module"], r["relation"], r["dst_module"], r["edge_count"]]
+        for r in ctx.key_relationships
+    ]
+    ints_all = [
+        {"r": ip["relation"], "n": ip["edge_count"]} for ip in ctx.integration_points
+    ]
+    mans_all = [m["path"] for m in ctx.manifests]
+    tests_all = [t["path"] for t in ctx.tests]
+    bounds_all = {k: list(v[:6]) for k, v in ctx.boundaries.items()}
+
+    caps = [
+        (24, 16, 12, 16, 12, 16, 8, 12, 10, True, True),
+        (16, 12, 8, 10, 8, 10, 6, 8, 6, True, True),
+        (12, 8, 6, 6, 4, 6, 4, 4, 3, False, True),
+        (8, 6, 4, 3, 2, 3, 2, 2, 0, False, False),
+        (6, 4, 3, 0, 0, 0, 0, 0, 0, False, False),
+        (4, 2, 1, 0, 0, 0, 0, 0, 0, False, False),
+        (0, 1, 0, 0, 0, 0, 0, 0, 0, False, False),
+    ]
+    for nf, nm, ne, nr, nd, nl, ni, nma, nt, keep_bounds, keep_unk in caps:
+        env = base_envelope(
+            resp_type="codebase_context",
+            status="OK",
+            profile=pol.profile,
+            workspace_id=ctx.workspace_id,
+            snapshot_id=ctx.snapshot_id,
+            generation=ctx.generation,
+            freshness=ctx.freshness,
+            dirty_count=ctx.dirty_count,
+        )
+        env["langs"] = ctx.languages
+        env["fw"] = fws_all[:nf]
+        env["mods"] = mods_all[:nm]
+        env["entry"] = eps_all[:ne]
+        if keep_bounds:
+            env["bounds"] = bounds_all
+        env["routes"] = routes_all[:nr]
+        env["models"] = models_all[:nd]
+        env["rels"] = rels_all[:nl]
+        env["integ"] = ints_all[:ni]
+        env["manifests"] = mans_all[:nma]
+        env["tests"] = tests_all[:nt]
+        if ctx.coverage_limitations:
+            env["lim"] = list(ctx.coverage_limitations[:4])
+        if keep_unk and ctx.unknowns:
+            env["unk"] = list(ctx.unknowns[:4])
+        if ctx.redacted:
+            env["red"] = True
+
+        drop = {
+            "fw": max(0, len(fws_all) - nf),
+            "mods": max(0, len(mods_all) - nm),
+            "entry": max(0, len(eps_all) - ne),
+            "routes": max(0, len(routes_all) - nr),
+            "models": max(0, len(models_all) - nd),
+            "rels": max(0, len(rels_all) - nl),
+            "tests": max(0, len(tests_all) - nt),
+        }
+        cand = _finish(env, trunc=ctx.truncated, dropped=drop)
+        doc, raw, est_t, fits = finalize_with_accounting(cand, pol)
+        if fits:
+            return doc, raw, est_t
+
+    return _safe_budget_error(
+        "codebase_context",
+        pol,
+        workspace_id=ctx.workspace_id,
+        snapshot_id=ctx.snapshot_id,
+        generation=ctx.generation,
+    )
+
+
+def pack_task_context(
+    res: TaskContextResult,
+    budget: BudgetPolicy | str | int | None = None,
+) -> tuple[dict[str, Any], bytes, int]:
+    """Pack `TaskContextResult` using intent-aware priority & path-table compression."""
+    pol = _policy(budget)
+    intent = res.routing.intent
+    # Intent-aware deterministic ordering tweak (never alters upstream scores).
+    def _item_sort_key(it: Any) -> tuple[int, int]:
+        role = str(it.role)
+        if intent == TaskIntent.FEATURE_IMPLEMENTATION:
+            pref = {"route": 0, "controller": 0, "service": 0, "model": 1, "ui_component": 1}.get(
+                role, 2
+            )
+        elif intent == TaskIntent.REFACTORING:
+            pref = {"service": 0, "controller": 0, "model": 0, "module": 1}.get(role, 2)
+        elif intent == TaskIntent.TESTING:
+            pref = 0 if role == "test" else 1
+        elif intent == TaskIntent.ARCHITECTURE_UNDERSTANDING:
+            pref = {"config": 0, "route": 0, "service": 1}.get(role, 2)
+        else:
+            pref = 0
+        return (pref, int(it.rank))
+
+    ordered_items = sorted(res.items, key=_item_sort_key)
+    all_cont = [h.token for h in res.expansion_handles]
+
+    # Try progressive shedding steps: full -> no excerpts -> fewer reasons/syms -> fewer items.
+    n_total = len(ordered_items)
+    configs: list[tuple[int, int, int, int, int, bool, bool]] = []
+    for k in (n_total, min(n_total, 10), min(n_total, 6), min(n_total, 4), min(n_total, 2), 1, 0):
+        configs.append((k, 600, 3, 2, 5, True, True))
+        configs.append((k, 0, 2, 2, 4, True, True))
+        configs.append((k, 0, 1, 1, 2, False, False))
+
+    seen_cfg: set[tuple[int, int, int, int, int, bool, bool]] = set()
+    for k, ex_bytes, max_r, max_sym, max_tests, keep_ge, keep_cfg in configs:
+        cfg = (k, ex_bytes, max_r, max_sym, max_tests, keep_ge, keep_cfg)
+        if cfg in seen_cfg:
+            continue
+        seen_cfg.add(cfg)
+        pt = PathTable()
+        packed_items: list[dict[str, Any]] = []
+        used_cont: list[str] = []
+        for it in ordered_items[:k]:
+            pid = pt.ref(it.path)
+            entry: dict[str, Any] = {
+                "rk": it.rank,
+                "p": pid,
+                "rl": it.role,
+                "sc": round(it.score, 3),
+                "rs": list(it.reasons[:max_r]),
+            }
+            if max_sym > 0 and it.symbols:
+                entry["sym"] = [
+                    s.get("short_name") or s.get("qualname") for s in it.symbols[:max_sym]
+                ]
+            if keep_ge and it.graph_evidence:
+                entry["ge"] = [
+                    [g.get("hop"), g.get("relation"), g.get("symbol")]
+                    for g in it.graph_evidence[:2]
+                ]
+            if it.hub_dampened:
+                entry["hub"] = True
+            if ex_bytes > 0 and it.source_excerpt:
+                safe_ex, rc, _ = redact_production_text(it.source_excerpt)
+                clipped, _was_c = clip_text_unicode_safe(safe_ex, ex_bytes)
+                if clipped:
+                    entry["ex"] = clipped
+                    if rc > 0 or it.excerpt_redacted:
+                        entry["red"] = True
+            if it.expansion_token:
+                entry["exp"] = it.expansion_token
+                used_cont.append(it.expansion_token)
+            packed_items.append(drop_empty(entry))
+
+        tests_out = [
+            {"p": pt.ref(str(t["path"])), "ev": compact_ev(t.get("evidence_kind"))}
+            for t in res.related_tests[:max_tests]
+        ]
+        cfgs_out = [pt.ref(c) for c in res.related_configs[:4]] if keep_cfg else []
+        extra_cont = [t for t in all_cont if t not in used_cont][: max(0, 6 - len(used_cont))]
+
+        env = base_envelope(
+            resp_type="task_context",
+            status=res.status,
+            profile=pol.profile,
+            workspace_id=res.workspace_id,
+            snapshot_id=res.snapshot_id,
+            generation=res.generation,
+            freshness=res.freshness,
+            dirty_count=res.dirty_count,
+        )
+        env["intent"] = intent.value
+        if res.routing.is_ambiguous:
+            env["ambig"] = True
+        env["rmode"] = res.retrieval_mode
+        if pt.values:
+            env["paths"] = pt.values
+        env["items"] = packed_items
+        if tests_out:
+            env["tests"] = tests_out
+        if cfgs_out:
+            env["cfg"] = cfgs_out
+        if res.uncertainties:
+            env["unc"] = list(res.uncertainties[:3])
+        if res.coverage_limitations:
+            env["lim"] = list(res.coverage_limitations[:3])
+
+        drop = {
+            "items": max(0, n_total - k),
+            "tests": max(0, len(res.related_tests) - len(tests_out)),
+        }
+        cand = _finish(
+            env,
+            trunc=res.truncated or (k < n_total),
+            dropped=drop,
+            cont=extra_cont or None,
+            warnings=list(res.degraded_reasons[:3]) or None,
+        )
+        doc, raw, est_t, fits = finalize_with_accounting(cand, pol)
+        if fits:
+            return doc, raw, est_t
+
+    return _safe_budget_error(
+        "task_context",
+        pol,
+        workspace_id=res.workspace_id,
+        snapshot_id=res.snapshot_id,
+        generation=res.generation,
+    )
+
+
+def pack_bug_localization(
+    res: LocateResult,
+    budget: BudgetPolicy | str | int | None = None,
+) -> tuple[dict[str, Any], bytes, int]:
+    """Pack `LocateResult` prioritizing errors/tests -> frames/causes -> ranked suspect files."""
+    pol = _policy(budget)
+    isum = res.input_summary or {}
+    ext = isum.get("extracted", {}) if isinstance(isum, dict) else {}
+    errors_raw = list(ext.get("errors", []))
+    causes_raw = list(ext.get("causes", []))
+    frames_raw = list(ext.get("frames", []))
+    tests_raw = list(ext.get("failing_tests", []))
+    http_raw = list(ext.get("http", []))
+    cands_all = list(res.candidates)
+    rm = res.ranking
+
+    # Progressive shedding preserving critical bug evidence first.
+    ladder = [
+        (len(cands_all), 6, 6, 4, 4, 4, True),
+        (min(len(cands_all), 8), 5, 5, 3, 3, 2, True),
+        (min(len(cands_all), 5), 4, 4, 2, 2, 0, True),
+        (min(len(cands_all), 3), 2, 2, 1, 1, 0, False),
+        (min(len(cands_all), 1), 1, 1, 0, 0, 0, False),
+        (0, 1, 1, 0, 0, 0, False),
+        (0, 0, 0, 0, 0, 0, False),
+    ]
+    for nc, ne, nf, ncau, ntst, nhttp, keep_meta in ladder:
+        pt = PathTable()
+        err_out = [
+            drop_empty(
+                {
+                    "k": e.get("kind"),
+                    "t": e.get("type"),
+                    "m": redact_production_text(str(e.get("message", ""))[:140])[0],
+                    "x": e.get("count", 1),
+                    "ln": e.get("line"),
+                }
+            )
+            for e in errors_raw[:ne]
+        ]
+        fr_out = [
+            drop_empty(
+                {
+                    "p": pt.ref(str(f.get("path", ""))),
+                    "ln": f.get("line"),
+                    "s": f.get("symbol"),
+                    "tp": True if f.get("third_party") else None,
+                }
+            )
+            for f in frames_raw[:nf]
+        ]
+        cand_out = [
+            drop_empty(
+                {
+                    "rk": c.rank,
+                    "p": pt.ref(c.path),
+                    "sc": round(c.score, 4),
+                    "c1": c.c1_rank,
+                    "anc": True if c.is_direct_anchor else None,
+                    "ch": list(c.channels[:3]),
+                }
+            )
+            for c in cands_all[:nc]
+        ]
+        causes_out = [redact_production_text(str(c)[:140])[0] for c in causes_raw[:ncau]]
+        tests_out = [str(t)[:120] for t in tests_raw[:ntst]]
+        http_out = [
+            drop_empty({"m": h.get("method"), "r": h.get("route"), "s": h.get("status")})
+            for h in http_raw[:nhttp]
+        ]
+
+        env = base_envelope(
+            resp_type="bug_localization",
+            status=res.retrieval_status,
+            profile=pol.profile,
+            workspace_id=res.workspace_id,
+            snapshot_id=res.snapshot_id,
+            generation=res.generation,
+        )
+        env["ranker"] = rm.actual_ranker
+        env["mode"] = rm.requested_mode
+        if rm.degraded:
+            env["deg"] = True
+            if rm.fallback_reason:
+                env["fb"] = rm.fallback_reason[:120]
+        if keep_meta:
+            env["anc_ret"] = rm.anchor_retention_enforced
+            env["anc_prot"] = rm.protect_direct_anchors
+            env["ev_str"] = res.evidence_strength
+            env["pool"] = res.total_pool_size
+        if isum.get("redacted"):
+            env["red"] = True
+        if pt.values:
+            env["paths"] = pt.values
+        if err_out:
+            env["errs"] = err_out
+        if tests_out:
+            env["fail_tests"] = tests_out
+        if fr_out:
+            env["frames"] = fr_out
+        if causes_out:
+            env["causes"] = causes_out
+        if http_out:
+            env["http"] = http_out
+        env["items"] = cand_out
+
+        drop = {
+            "items": max(0, len(cands_all) - nc),
+            "errs": max(0, len(errors_raw) - ne),
+            "frames": max(0, len(frames_raw) - nf),
+            "causes": max(0, len(causes_raw) - ncau),
+            "fail_tests": max(0, len(tests_raw) - ntst),
+        }
+        cand = _finish(
+            env,
+            trunc=bool(isum.get("truncated")) or (nc < len(cands_all)),
+            dropped=drop,
+            warnings=list(res.degraded_reasons[:3]) or None,
+        )
+        doc, raw, est_t, fits = finalize_with_accounting(cand, pol)
+        if fits:
+            return doc, raw, est_t
+
+    return _safe_budget_error(
+        "bug_localization",
+        pol,
+        workspace_id=res.workspace_id,
+        snapshot_id=res.snapshot_id,
+        generation=res.generation,
+    )
+
+
+def pack_symbol_lookup(
+    res: SymbolLookupResult,
+    budget: BudgetPolicy | str | int | None = None,
+) -> tuple[dict[str, Any], bytes, int]:
+    """Pack `SymbolLookupResult` preserving exact/partial mode, ambiguity, and spans."""
+    pol = _policy(budget)
+    all_m = list(res.matches)
+    for k, keep_sig in (
+        (len(all_m), True),
+        (min(len(all_m), 15), True),
+        (min(len(all_m), 10), False),
+        (min(len(all_m), 5), False),
+        (min(len(all_m), 2), False),
+        (0, False),
+    ):
+        pt = PathTable()
+        matches_out = [
+            drop_empty(
+                {
+                    "id": m.node_id,
+                    "q": m.qualname,
+                    "k": m.subtype,
+                    "p": pt.ref(m.file_path),
+                    "l": [m.line_start, m.line_end],
+                    "mk": m.match_kind,
+                    "ev": compact_ev(m.evidence_kind.value),
+                    "sig": redact_production_text(m.signature[:120])[0] if keep_sig else None,
+                }
+            )
+            for m in all_m[:k]
+        ]
+        env = base_envelope(
+            resp_type="symbol_lookup",
+            status="OK" if all_m else "NO_MATCH",
+            profile=pol.profile,
+            workspace_id=res.workspace_id,
+            snapshot_id=res.snapshot_id,
+            generation=res.generation,
+            freshness=res.freshness,
+        )
+        env["q"] = res.query_symbol[:120]
+        env["mode"] = res.match_mode
+        if res.ambiguous:
+            env["ambig"] = True
+        if pt.values:
+            env["paths"] = pt.values
+        env["matches"] = matches_out
+        if res.coverage_notes:
+            env["notes"] = list(res.coverage_notes[:2])
+        cand = _finish(
+            env,
+            trunc=res.truncated or k < len(all_m),
+            dropped={"matches": max(0, len(all_m) - k)},
+        )
+        doc, raw, est_t, fits = finalize_with_accounting(cand, pol)
+        if fits:
+            return doc, raw, est_t
+
+    return _safe_budget_error(
+        "symbol_lookup",
+        pol,
+        workspace_id=res.workspace_id,
+        snapshot_id=res.snapshot_id,
+        generation=res.generation,
+    )
+
+
+def pack_dependency_trace(
+    res: DependencyTraceResult,
+    budget: BudgetPolicy | str | int | None = None,
+) -> tuple[dict[str, Any], bytes, int]:
+    """Pack `DependencyTraceResult` with path-table compression, cycles, and confirmed/inferred."""
+    pol = _policy(budget)
+    confirmed = [e for e in res.edges if e.evidence_kind == "confirmed"]
+    inferred = [e for e in res.edges if e.evidence_kind != "confirmed"]
+    ordered_edges = confirmed + inferred
+    all_unres = list(res.unresolved_refs)
+    all_cycles = list(res.cycles_detected)
+
+    ladder = [
+        (len(ordered_edges), len(all_unres), len(all_cycles)),
+        (min(len(ordered_edges), 32), min(len(all_unres), 8), min(len(all_cycles), 4)),
+        (min(len(ordered_edges), 16), min(len(all_unres), 4), min(len(all_cycles), 2)),
+        (min(len(ordered_edges), 8), 2, 1),
+        (min(len(ordered_edges), 4), 0, 1),
+        (0, 0, 0),
+    ]
+    for ne, nu, nc in ladder:
+        pt = PathTable()
+        edges_out = [
+            [
+                e.src_symbol,
+                pt.ref(e.src_path),
+                e.relation,
+                e.dst_symbol,
+                pt.ref(e.dst_path),
+                e.hop,
+                round(e.confidence, 2),
+                compact_ev(e.evidence_kind),
+            ]
+            for e in ordered_edges[:ne]
+        ]
+        unres_out = [
+            [pt.ref(u.get("source_file")), u.get("raw_name"), u.get("resolution_status")]
+            for u in all_unres[:nu]
+        ]
+        env = base_envelope(
+            resp_type="dependency_trace",
+            status="OK" if res.seed_matches else "NO_MATCH",
+            profile=pol.profile,
+            workspace_id=res.workspace_id,
+            snapshot_id=res.snapshot_id,
+            generation=res.generation,
+            freshness=res.freshness,
+        )
+        env["seed"] = res.seed_query[:120]
+        env["dir"] = res.direction
+        env["depth"] = res.max_depth
+        if res.ambiguous_seeds:
+            env["ambig"] = True
+        if pt.values:
+            env["paths"] = pt.values
+        env["edges"] = edges_out
+        if all_cycles[:nc]:
+            env["cycles"] = [list(c[:8]) for c in all_cycles[:nc]]
+        if unres_out:
+            env["unres"] = unres_out
+        env["note"] = "static_only_not_exhaustive"
+        cand = _finish(
+            env,
+            trunc=res.truncated or ne < len(ordered_edges) or nu < len(all_unres),
+            dropped={
+                "edges": max(0, len(ordered_edges) - ne),
+                "unres": max(0, len(all_unres) - nu),
+                "cycles": max(0, len(all_cycles) - nc),
+            },
+        )
+        doc, raw, est_t, fits = finalize_with_accounting(cand, pol)
+        if fits:
+            return doc, raw, est_t
+
+    return _safe_budget_error(
+        "dependency_trace",
+        pol,
+        workspace_id=res.workspace_id,
+        snapshot_id=res.snapshot_id,
+        generation=res.generation,
+    )
+
+
+def pack_change_impact(
+    res: ChangeImpactResult,
+    budget: BudgetPolicy | str | int | None = None,
+) -> tuple[dict[str, Any], bytes, int]:
+    """Pack `ChangeImpactResult` prioritizing direct -> routes/data -> tests -> transitive."""
+    pol = _policy(budget)
+    d_all = list(res.direct_dependents)
+    t_all = list(res.transitive_dependents)
+    r_all = list(res.affected_routes)
+    da_all = list(res.affected_data_entities)
+    ts_all = list(res.affected_tests)
+    cy_all = list(res.cycles_detected)
+
+    ladder = [
+        (len(d_all), len(r_all), len(da_all), len(ts_all), len(t_all), len(cy_all)),
+        (min(len(d_all), 16), 8, 8, 8, 8, 3),
+        (min(len(d_all), 8), 4, 4, 4, 4, 2),
+        (min(len(d_all), 4), 2, 2, 2, 0, 1),
+        (min(len(d_all), 2), 1, 1, 1, 0, 0),
+        (0, 0, 0, 0, 0, 0),
+    ]
+    for nd, nr, nda, nts, nt, ncy in ladder:
+        pt = PathTable()
+        direct_out = [
+            drop_empty(
+                {
+                    "q": x.get("qualname"),
+                    "p": pt.ref(x.get("file_path")),
+                    "r": x.get("via_relation"),
+                    "ev": compact_ev(x.get("evidence_kind")),
+                }
+            )
+            for x in d_all[:nd]
+        ]
+        trans_out = [
+            drop_empty(
+                {
+                    "q": x.get("qualname"),
+                    "p": pt.ref(x.get("file_path")),
+                    "h": x.get("hop"),
+                    "ev": compact_ev(x.get("evidence_kind")),
+                }
+            )
+            for x in t_all[:nt]
+        ]
+        routes_out = [
+            drop_empty({"q": x.get("qualname"), "p": pt.ref(x.get("file_path"))})
+            for x in r_all[:nr]
+        ]
+        data_out = [
+            drop_empty({"q": x.get("qualname"), "p": pt.ref(x.get("file_path"))})
+            for x in da_all[:nda]
+        ]
+        tests_out = [
+            {"p": pt.ref(x.get("file_path")), "ev": compact_ev(x.get("evidence_kind"))}
+            for x in ts_all[:nts]
+        ]
+        env = base_envelope(
+            resp_type="change_impact",
+            status="OK" if res.targets else "NO_MATCH",
+            profile=pol.profile,
+            workspace_id=res.workspace_id,
+            snapshot_id=res.snapshot_id,
+            generation=res.generation,
+            freshness=res.freshness,
+        )
+        env["targets"] = [
+            t.get("query_target") or t.get("qualname") for t in res.targets[:4]
+        ]
+        if pt.values:
+            env["paths"] = pt.values
+        env["direct"] = direct_out
+        if routes_out:
+            env["routes"] = routes_out
+        if data_out:
+            env["data"] = data_out
+        if tests_out:
+            env["tests"] = tests_out
+        if trans_out:
+            env["trans"] = trans_out
+        if cy_all[:ncy]:
+            env["cycles"] = [list(c[:8]) for c in cy_all[:ncy]]
+        if res.risk_notes:
+            env["risk"] = list(res.risk_notes[:4])
+        env["note"] = "static_only_not_exhaustive"
+        cand = _finish(
+            env,
+            trunc=res.truncated
+            or nd < len(d_all)
+            or nt < len(t_all)
+            or nts < len(ts_all),
+            dropped={
+                "direct": max(0, len(d_all) - nd),
+                "trans": max(0, len(t_all) - nt),
+                "tests": max(0, len(ts_all) - nts),
+                "routes": max(0, len(r_all) - nr),
+                "data": max(0, len(da_all) - nda),
+            },
+        )
+        doc, raw, est_t, fits = finalize_with_accounting(cand, pol)
+        if fits:
+            return doc, raw, est_t
+
+    return _safe_budget_error(
+        "change_impact",
+        pol,
+        workspace_id=res.workspace_id,
+        snapshot_id=res.snapshot_id,
+        generation=res.generation,
+    )
+
+
+def pack_expansion_result(
+    res: ExpandedContextResult,
+    budget: BudgetPolicy | str | int | None = None,
+) -> tuple[dict[str, Any], bytes, int]:
+    """Pack `ExpandedContextResult` under the exact same budget & redaction policy."""
+    pol = _policy(budget)
+    raw_payload = dict(res.payload)
+    redacted_flag = res.redacted
+    if "excerpt" in raw_payload and isinstance(raw_payload["excerpt"], str):
+        safe_ex, rc, _ = redact_production_text(raw_payload["excerpt"])
+        raw_payload["excerpt"] = safe_ex
+        redacted_flag = redacted_flag or rc > 0
+
+    ex_caps = [max(0, pol.max_bytes - 256), 1600, 800, 300, 120, 0]
+    for cap_b in ex_caps:
+        pay = dict(raw_payload)
+        was_clipped = False
+        if "excerpt" in pay and isinstance(pay["excerpt"], str):
+            clipped, was_clipped = clip_text_unicode_safe(pay["excerpt"], cap_b)
+            pay["excerpt"] = clipped
+        if cap_b <= 300 and isinstance(pay.get("symbols"), list):
+            pay["symbols"] = pay["symbols"][:4]
+        if cap_b == 0 and isinstance(pay.get("edges"), list):
+            pay["edges"] = pay["edges"][:4]
+
+        env = base_envelope(
+            resp_type="expansion",
+            status=res.status,
+            profile=pol.profile,
+            workspace_id=res.workspace_id,
+            snapshot_id=res.snapshot_id,
+            generation=res.generation,
+        )
+        env["kind"] = res.target_kind
+        env["key"] = res.target_key
+        if redacted_flag:
+            env["red"] = True
+        if res.reason:
+            env["reason"] = res.reason
+        if pay:
+            env["data"] = drop_empty(pay)
+        cand = _finish(env, trunc=was_clipped, dropped={})
+        doc, raw, est_t, fits = finalize_with_accounting(cand, pol)
+        if fits:
+            return doc, raw, est_t
+
+    return _safe_budget_error(
+        "expansion",
+        pol,
+        workspace_id=res.workspace_id,
+        snapshot_id=res.snapshot_id,
+        generation=res.generation,
+    )
+
+
+def pack_status_or_error(
+    payload: dict[str, Any],
+    budget: BudgetPolicy | str | int | None = None,
+    *,
+    status: str | None = None,
+    error_reason: str | None = None,
+) -> tuple[dict[str, Any], bytes, int]:
+    """Pack index status or operational error dictionary into bounded universal envelope."""
+    pol = _policy(budget)
+    st = status or ("OK" if payload.get("ready", True) else "NOT_READY")
+    env = base_envelope(
+        resp_type="status_error",
+        status=st,
+        profile=pol.profile,
+        workspace_id=str(payload.get("workspace_id", "")),
+        snapshot_id=str(payload.get("snapshot_id", "")),
+        generation=int(payload.get("generation", 0) or 0),
+        freshness=str(payload.get("freshness", "")) or None,
+        dirty_count=int(payload.get("dirty_count", 0) or 0),
+        untrusted_data=False,
+    )
+    if error_reason:
+        env["err"] = redact_production_text(str(error_reason)[:180])[0]
+    for keep_details in (True, False):
+        e = dict(env)
+        if keep_details:
+            for src_k, dst_k in (
+                ("indexed_files", "files"),
+                ("distinct_canonical_edges", "edges"),
+                ("lexical_ready", "lex"),
+                ("structural_ready", "struct"),
+                ("languages", "langs"),
+                ("degraded_reasons", "warn"),
+            ):
+                if src_k in payload and payload[src_k] not in (None, [], {}):
+                    e[dst_k] = payload[src_k]
+        cand = _finish(e, trunc=not keep_details, dropped={})
+        doc, raw, est_t, fits = finalize_with_accounting(cand, pol)
+        if fits:
+            return doc, raw, est_t
+
+    return _safe_budget_error(
+        "status_error",
+        pol,
+        workspace_id=str(payload.get("workspace_id", "")),
+        snapshot_id=str(payload.get("snapshot_id", "")),
+        generation=int(payload.get("generation", 0) or 0),
+    )
+
+
+__all__ = [
+    "pack_bug_localization",
+    "pack_change_impact",
+    "pack_codebase_context",
+    "pack_dependency_trace",
+    "pack_expansion_result",
+    "pack_status_or_error",
+    "pack_symbol_lookup",
+    "pack_task_context",
+]

@@ -1,0 +1,38 @@
+{
+  "v": "ontograph-pack-v1",
+  "type": "symbol_lookup",
+  "prof": "minimal",
+  "st": "OK",
+  "ws": "1ea7b188bba8aa8d",
+  "snap": "gen:1:60f94e634319",
+  "gen": 1,
+  "untrusted": true,
+  "q": "submitOrder",
+  "mode": "exact",
+  "paths": [
+    "web/src/features/orders/submit.ts"
+  ],
+  "matches": [
+    {
+      "id": 26,
+      "q": "submitOrder",
+      "k": "function",
+      "p": 0,
+      "l": [
+        3,
+        3
+      ],
+      "mk": "exact_qualname",
+      "ev": "v",
+      "sig": "(id: string)"
+    }
+  ],
+  "tok": {
+    "m": "est_utf8_div3",
+    "x": false,
+    "t": 144,
+    "tcap": 800,
+    "b": 431,
+    "bcap": 2400
+  }
+}

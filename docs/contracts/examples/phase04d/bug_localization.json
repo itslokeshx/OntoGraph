@@ -1,0 +1,137 @@
+{
+  "v": "ontograph-pack-v1",
+  "type": "bug_localization",
+  "prof": "balanced",
+  "st": "OK",
+  "ws": "1ea7b188bba8aa8d",
+  "snap": "gen:1:60f94e634319",
+  "gen": 1,
+  "untrusted": true,
+  "ranker": "light_c1",
+  "mode": "light",
+  "anc_ret": true,
+  "anc_prot": true,
+  "ev_str": "strong",
+  "pool": 12,
+  "paths": [
+    "web/src/features/orders/submit.ts",
+    "web/src/features/orders/orders-panel.tsx",
+    "web/src/app.tsx",
+    "web/src/features/orders/index.ts",
+    "server/orders/index.js",
+    "server/services/orders.js",
+    "server/controllers/orders.js",
+    "python_api/orders.py",
+    "web/src/features/index.ts",
+    "server/main.js"
+  ],
+  "frames": [
+    {
+      "p": 0,
+      "ln": 10,
+      "s": "submitOrder"
+    }
+  ],
+  "items": [
+    {
+      "rk": 1,
+      "p": 0,
+      "sc": 2.9091,
+      "c1": 1,
+      "anc": true,
+      "ch": [
+        "exact",
+        "lexical"
+      ]
+    },
+    {
+      "rk": 2,
+      "p": 1,
+      "sc": 0.8333,
+      "c1": 2,
+      "ch": [
+        "lexical"
+      ]
+    },
+    {
+      "rk": 3,
+      "p": 2,
+      "sc": 0.7692,
+      "c1": 3,
+      "ch": [
+        "lexical"
+      ]
+    },
+    {
+      "rk": 4,
+      "p": 3,
+      "sc": 0.7143,
+      "c1": 4,
+      "ch": [
+        "lexical"
+      ]
+    },
+    {
+      "rk": 5,
+      "p": 4,
+      "sc": 0.6667,
+      "c1": 5,
+      "ch": [
+        "lexical"
+      ]
+    },
+    {
+      "rk": 6,
+      "p": 5,
+      "sc": 0.625,
+      "c1": 6,
+      "ch": [
+        "lexical"
+      ]
+    },
+    {
+      "rk": 7,
+      "p": 6,
+      "sc": 0.5882,
+      "c1": 7,
+      "ch": [
+        "lexical"
+      ]
+    },
+    {
+      "rk": 8,
+      "p": 7,
+      "sc": 0.5556,
+      "c1": 8,
+      "ch": [
+        "lexical"
+      ]
+    },
+    {
+      "rk": 9,
+      "p": 8,
+      "sc": 0.5263,
+      "c1": 9,
+      "ch": [
+        "lexical"
+      ]
+    },
+    {
+      "rk": 10,
+      "p": 9,
+      "sc": 0.5,
+      "c1": 10,
+      "ch": [
+        "lexical"
+      ]
+    }
+  ],
+  "tok": {
+    "m": "est_utf8_div3",
+    "x": false,
+    "t": 402,
+    "tcap": 1600,
+    "b": 1205,
+    "bcap": 4800
+  }
+}

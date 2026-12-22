@@ -123,9 +123,36 @@ def _cmd_index(args: argparse.Namespace) -> int:
     return 0
 
 
+def _emit_budgeted(raw_json: bytes, *, as_json: bool, fallback_human: str) -> None:
+    if as_json:
+        print(raw_json.decode("utf-8"))
+    else:
+        print(fallback_human + f"\n[packed: {len(raw_json)} B]")
+
+
+def _resolve_cli_budget(args: argparse.Namespace) -> Any:
+    from ontograph.context_packing.budget import resolve_budget_policy
+
+    return resolve_budget_policy(args.budget, max_bytes=args.budget_bytes)
+
+
 def _cmd_stats(args: argparse.Namespace) -> int:
     cdir = Path(args.cache_dir) if args.cache_dir else None
     status = get_index_status(args.repo, cache_dir=cdir, check_live=args.check_live)
+    if args.budget is not None or args.budget_bytes is not None:
+        from ontograph.context_packing.packers import pack_status_or_error
+
+        pol = _resolve_cli_budget(args)
+        _doc, raw, _tok = pack_status_or_error(status, pol)
+        _emit_budgeted(
+            raw,
+            as_json=args.json,
+            fallback_human=(
+                f"Stats {status['workspace_root']} ready={status.get('ready')} "
+                f"gen={status.get('generation')}"
+            ),
+        )
+        return 0 if status.get("ready") else 1
     if not status.get("ready"):
         _emit(status, as_json=args.json, human_text=f"Not ready: {status.get('reason')}")
         return 1
@@ -259,6 +286,20 @@ def _cmd_trace(args: argparse.Namespace) -> int:
             cache_dir=Path(args.cache_dir) if args.cache_dir else None,
             check_live=args.check_live,
         )
+        if args.budget is not None or args.budget_bytes is not None:
+            from ontograph.context_packing.packers import pack_dependency_trace
+
+            pol = _resolve_cli_budget(args)
+            _doc, raw, _tok = pack_dependency_trace(res, pol)
+            _emit_budgeted(
+                raw,
+                as_json=args.json,
+                fallback_human=(
+                    f"Trace symbol={res.seed_query!r} edges={len(res.edges)} "
+                    f"cycles={len(res.cycles_detected)}"
+                ),
+            )
+            return 0
         payload = asdict(res)
         lines = [
             f"Trace symbol={res.seed_query!r} dir={res.direction} depth={res.max_depth} "
@@ -767,6 +808,22 @@ def _cmd_locate(args: argparse.Namespace) -> int:
         limit=int(args.limit),
     )
     rm = result.ranking
+    if args.budget is not None or args.budget_bytes is not None:
+        from ontograph.context_packing.packers import pack_bug_localization
+
+        pol = _resolve_cli_budget(args)
+        _doc, raw, _tok = pack_bug_localization(result, pol)
+        _emit_budgeted(
+            raw,
+            as_json=args.json,
+            fallback_human=(
+                f"Locate [{result.retrieval_status}] ranker={rm.actual_ranker} "
+                f"cands={len(result.candidates)}"
+            ),
+        )
+        return (
+            0 if result.retrieval_status in ("OK", "WEAK_EVIDENCE", "NO_MATCH", "PARTIAL") else 1
+        )
     payload = asdict(result)
     lines = [
         f"Locate [{result.retrieval_status}] mode={rm.requested_mode} -> "
@@ -823,6 +880,20 @@ def _cmd_context(args: argparse.Namespace) -> int:
         cache_dir=Path(args.cache_dir) if args.cache_dir else None,
         check_live=bool(args.check_live),
     )
+    if args.budget is not None or args.budget_bytes is not None:
+        from ontograph.context_packing.packers import pack_codebase_context
+
+        pol = _resolve_cli_budget(args)
+        _doc, raw, _tok = pack_codebase_context(ctx, pol)
+        _emit_budgeted(
+            raw,
+            as_json=args.json,
+            fallback_human=(
+                f"Context {ctx.workspace_root} mods={len(ctx.modules)} "
+                f"fw={len(ctx.detected_frameworks)}"
+            ),
+        )
+        return 0
     payload = asdict(ctx)
     fws = ", ".join(f["name"] for f in ctx.detected_frameworks) or "none verified"
     lines = [
@@ -875,6 +946,20 @@ def _cmd_task_context(args: argparse.Namespace) -> int:
         cache_dir=Path(args.cache_dir) if args.cache_dir else None,
         check_live=bool(args.check_live),
     )
+    if args.budget is not None or args.budget_bytes is not None:
+        from ontograph.context_packing.packers import pack_task_context
+
+        pol = _resolve_cli_budget(args)
+        _doc, raw, _tok = pack_task_context(res, pol)
+        _emit_budgeted(
+            raw,
+            as_json=args.json,
+            fallback_human=(
+                f"TaskContext [{res.status}] intent={res.routing.intent.value} "
+                f"items={len(res.items)}"
+            ),
+        )
+        return 0 if res.status in ("OK", "WEAK_EVIDENCE", "NO_MATCH", "PARTIAL") else 1
     payload = asdict(res)
     rt = res.routing
     lines = [
@@ -911,6 +996,20 @@ def _cmd_find_symbol_v4(args: argparse.Namespace) -> int:
         cache_dir=Path(args.cache_dir) if args.cache_dir else None,
         check_live=bool(args.check_live),
     )
+    if args.budget is not None or args.budget_bytes is not None:
+        from ontograph.context_packing.packers import pack_symbol_lookup
+
+        pol = _resolve_cli_budget(args)
+        _doc, raw, _tok = pack_symbol_lookup(res, pol)
+        _emit_budgeted(
+            raw,
+            as_json=args.json,
+            fallback_human=(
+                f"FindSymbol {res.query_symbol!r} matches={len(res.matches)} "
+                f"ambig={res.ambiguous}"
+            ),
+        )
+        return 0
     payload = asdict(res)
     lines = [
         f"FindSymbol {res.query_symbol!r} mode={res.match_mode} ambiguous={res.ambiguous} "
@@ -937,6 +1036,20 @@ def _cmd_impact(args: argparse.Namespace) -> int:
         cache_dir=Path(args.cache_dir) if args.cache_dir else None,
         check_live=bool(args.check_live),
     )
+    if args.budget is not None or args.budget_bytes is not None:
+        from ontograph.context_packing.packers import pack_change_impact
+
+        pol = _resolve_cli_budget(args)
+        _doc, raw, _tok = pack_change_impact(res, pol)
+        _emit_budgeted(
+            raw,
+            as_json=args.json,
+            fallback_human=(
+                f"Impact direct={len(res.direct_dependents)} "
+                f"trans={len(res.transitive_dependents)}"
+            ),
+        )
+        return 0
     payload = asdict(res)
     lines = [
         f"Impact targets={args.target} direct={len(res.direct_dependents)} "
@@ -980,6 +1093,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_stats.add_argument("repo")
     p_stats.add_argument("--check-live", action="store_true")
     p_stats.add_argument("--cache-dir", default=None)
+    p_stats.add_argument("--budget", default=None, help="Phase 4D minimal|balanced|deep|<tokens>")
+    p_stats.add_argument("--budget-bytes", type=int, default=None)
     p_stats.add_argument("--json", action="store_true")
     p_stats.set_defaults(func=_cmd_stats)
 
@@ -1035,6 +1150,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_tr.add_argument("--no-inferred", action="store_true")
     p_tr.add_argument("--check-live", action="store_true")
     p_tr.add_argument("--cache-dir", default=None)
+    p_tr.add_argument("--budget", default=None, help="Phase 4D minimal|balanced|deep|<tokens>")
+    p_tr.add_argument("--budget-bytes", type=int, default=None)
     p_tr.add_argument("--json", action="store_true")
     p_tr.set_defaults(func=_cmd_trace)
 
@@ -1189,6 +1306,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_loc.add_argument("--limit", type=int, default=10)
     p_loc.add_argument("--deadline-ms", type=float, default=1500.0)
     p_loc.add_argument("--cache-dir", default=None)
+    p_loc.add_argument("--budget", default=None, help="Phase 4D minimal|balanced|deep|<tokens>")
+    p_loc.add_argument("--budget-bytes", type=int, default=None)
     p_loc.add_argument("--json", action="store_true")
     p_loc.set_defaults(func=_cmd_locate)
 
@@ -1198,6 +1317,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_ctx.add_argument("repo")
     p_ctx.add_argument("--check-live", action="store_true")
     p_ctx.add_argument("--cache-dir", default=None)
+    p_ctx.add_argument("--budget", default=None, help="Phase 4D minimal|balanced|deep|<tokens>")
+    p_ctx.add_argument("--budget-bytes", type=int, default=None)
     p_ctx.add_argument("--json", action="store_true")
     p_ctx.set_defaults(func=_cmd_context)
 
@@ -1224,6 +1345,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_tc.add_argument("--deadline-ms", type=float, default=1500.0)
     p_tc.add_argument("--check-live", action="store_true")
     p_tc.add_argument("--cache-dir", default=None)
+    p_tc.add_argument("--budget", default=None, help="Phase 4D minimal|balanced|deep|<tokens>")
+    p_tc.add_argument("--budget-bytes", type=int, default=None)
     p_tc.add_argument("--json", action="store_true")
     p_tc.set_defaults(func=_cmd_task_context)
 
@@ -1238,6 +1361,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_fs.add_argument("--limit", type=int, default=25)
     p_fs.add_argument("--check-live", action="store_true")
     p_fs.add_argument("--cache-dir", default=None)
+    p_fs.add_argument("--budget", default=None, help="Phase 4D minimal|balanced|deep|<tokens>")
+    p_fs.add_argument("--budget-bytes", type=int, default=None)
     p_fs.add_argument("--json", action="store_true")
     p_fs.set_defaults(func=_cmd_find_symbol_v4)
 
@@ -1250,6 +1375,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_imp.add_argument("--max-nodes", type=int, default=128)
     p_imp.add_argument("--check-live", action="store_true")
     p_imp.add_argument("--cache-dir", default=None)
+    p_imp.add_argument("--budget", default=None, help="Phase 4D minimal|balanced|deep|<tokens>")
+    p_imp.add_argument("--budget-bytes", type=int, default=None)
     p_imp.add_argument("--json", action="store_true")
     p_imp.set_defaults(func=_cmd_impact)
 

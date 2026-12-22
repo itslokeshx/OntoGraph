@@ -1,0 +1,247 @@
+{
+  "v": "ontograph-pack-v1",
+  "type": "dependency_trace",
+  "prof": "balanced",
+  "st": "OK",
+  "ws": "1ea7b188bba8aa8d",
+  "snap": "gen:1:60f94e634319",
+  "gen": 1,
+  "untrusted": true,
+  "seed": "submitOrder",
+  "dir": "both",
+  "depth": 2,
+  "paths": [
+    "web/src/features/orders/submit.ts",
+    "server/orders/index.js",
+    "web/src/app.tsx",
+    "web/src/features/orders/orders-panel.tsx",
+    "server/controllers/orders.js",
+    "web/tsconfig.json",
+    "web/src/features/orders/index.ts"
+  ],
+  "edges": [
+    [
+      "submitOrder",
+      0,
+      "HTTP_LINK",
+      "POST /api/orders/:param",
+      1,
+      1,
+      0.85,
+      "c"
+    ],
+    [
+      "submitOrder",
+      0,
+      "REV_CONTAINS",
+      "web/src/features/orders/submit.ts",
+      0,
+      1,
+      1.0,
+      "c"
+    ],
+    [
+      "submitOrder",
+      0,
+      "REV_CALLS",
+      "retryOrder",
+      2,
+      1,
+      0.9,
+      "c"
+    ],
+    [
+      "submitOrder",
+      0,
+      "REV_CALLS",
+      "OrdersPanel.sendOrder",
+      3,
+      1,
+      0.9,
+      "c"
+    ],
+    [
+      "web/src/features/orders/submit.ts",
+      0,
+      "CONTAINS",
+      "readStock",
+      0,
+      2,
+      1.0,
+      "c"
+    ],
+    [
+      "web/src/features/orders/submit.ts",
+      0,
+      "CONTAINS",
+      "reviseOrder",
+      0,
+      2,
+      1.0,
+      "c"
+    ],
+    [
+      "web/src/features/orders/submit.ts",
+      0,
+      "CONTAINS",
+      "submitOrder",
+      0,
+      2,
+      1.0,
+      "c"
+    ],
+    [
+      "retryOrder",
+      2,
+      "CALLS",
+      "submitOrder",
+      0,
+      2,
+      0.9,
+      "c"
+    ],
+    [
+      "OrdersPanel.sendOrder",
+      3,
+      "CALLS",
+      "submitOrder",
+      0,
+      2,
+      0.9,
+      "c"
+    ],
+    [
+      "POST /api/orders/:param",
+      1,
+      "HTTP_LINK",
+      "save",
+      4,
+      2,
+      0.85,
+      "c"
+    ],
+    [
+      "web/src/features/orders/submit.ts",
+      0,
+      "REV_CONTAINS",
+      "web",
+      5,
+      2,
+      1.0,
+      "c"
+    ],
+    [
+      "retryOrder",
+      2,
+      "REV_CONTAINS",
+      "web/src/app.tsx",
+      2,
+      2,
+      1.0,
+      "c"
+    ],
+    [
+      "OrdersPanel.sendOrder",
+      3,
+      "REV_CONTAINS",
+      "OrdersPanel",
+      3,
+      2,
+      1.0,
+      "c"
+    ],
+    [
+      "web/src/features/orders/submit.ts",
+      0,
+      "REV_IMPORTS",
+      "web/src/features/orders/index.ts",
+      6,
+      2,
+      0.9,
+      "c"
+    ],
+    [
+      "web/src/features/orders/submit.ts",
+      0,
+      "REV_IMPORTS",
+      "web/src/features/orders/orders-panel.tsx",
+      3,
+      2,
+      0.9,
+      "c"
+    ],
+    [
+      "OrdersPanel.sendOrder",
+      3,
+      "REV_UI_LINK",
+      "OrdersPanel",
+      3,
+      2,
+      0.95,
+      "c"
+    ],
+    [
+      "POST /api/orders/:param",
+      1,
+      "REV_HTTP_LINK",
+      "submitOrder",
+      0,
+      2,
+      0.85,
+      "c"
+    ]
+  ],
+  "cycles": [
+    [
+      "file:web/src/features/orders/submit.ts",
+      "sym:web/src/features/orders/submit.ts:submitOrder:function",
+      "file:web/src/features/orders/submit.ts"
+    ],
+    [
+      "sym:web/src/app.tsx:retryOrder:function",
+      "sym:web/src/features/orders/submit.ts:submitOrder:function",
+      "sym:web/src/app.tsx:retryOrder:function"
+    ],
+    [
+      "sym:web/src/features/orders/orders-panel.tsx:OrdersPanel.sendOrder:function",
+      "sym:web/src/features/orders/submit.ts:submitOrder:function",
+      "sym:web/src/features/orders/orders-panel.tsx:OrdersPanel.sendOrder:function"
+    ],
+    [
+      "route:root::server/main.js#app:POST:/api/orders/:param",
+      "sym:web/src/features/orders/submit.ts:submitOrder:function",
+      "route:root::server/main.js#app:POST:/api/orders/:param"
+    ]
+  ],
+  "unres": [
+    [
+      0,
+      "axios",
+      "EXTERNAL"
+    ],
+    [
+      0,
+      "axios.post(`/api/orders/${id}`, { priority: true })",
+      "EXTERNAL"
+    ],
+    [
+      0,
+      "fetch(`/api/archive/orders/${id}`, { method: \"PUT\", body: \"{}\" })",
+      "UNRESOLVED"
+    ],
+    [
+      0,
+      "fetch(`/api/stock/${sku}`)",
+      "UNRESOLVED"
+    ]
+  ],
+  "note": "static_only_not_exhaustive",
+  "tok": {
+    "m": "est_utf8_div3",
+    "x": false,
+    "t": 904,
+    "tcap": 1600,
+    "b": 2710,
+    "bcap": 4800
+  }
+}

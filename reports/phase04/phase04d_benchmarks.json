@@ -1,0 +1,889 @@
+{
+  "hardware": {
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "python": "3.12.3"
+  },
+  "estimator": "est_utf8_div3 (conservative UTF-8 bytes/3; exact=False)",
+  "target_warm_packing_p95_ms": 20.0,
+  "observed_max_p95_ms": 1.7461,
+  "meets_latency_target": true,
+  "budget_compliance_pct": 100.0,
+  "note": "Packing overhead only (excludes indexing, retrieval, and inference). Conservative byte-estimated reference tokens do NOT establish end-to-end LLM token savings or task-completion improvements (Phase 5).",
+  "suites": {
+    "small": {
+      "label": "full_stack_web_13f",
+      "cases": [
+        {
+          "case": "full_stack_web_13f:codebase_context",
+          "original_bytes": 4723,
+          "original_est_tokens": 1575,
+          "all_profiles_compliant": true,
+          "profiles": {
+            "minimal": {
+              "packed_bytes": 1900,
+              "packed_est_tokens": 634,
+              "byte_reduction_pct": 59.77,
+              "budget_compliant": true,
+              "truncated": false,
+              "dropped": {},
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.0763,
+                "p50_ms": 0.0727,
+                "p95_ms": 0.0896,
+                "max_ms": 0.1448
+              }
+            },
+            "balanced": {
+              "packed_bytes": 1902,
+              "packed_est_tokens": 634,
+              "byte_reduction_pct": 59.73,
+              "budget_compliant": true,
+              "truncated": false,
+              "dropped": {},
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.0797,
+                "p50_ms": 0.0731,
+                "p95_ms": 0.0952,
+                "max_ms": 0.1798
+              }
+            },
+            "deep": {
+              "packed_bytes": 1898,
+              "packed_est_tokens": 633,
+              "byte_reduction_pct": 59.81,
+              "budget_compliant": true,
+              "truncated": false,
+              "dropped": {},
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.0725,
+                "p50_ms": 0.0713,
+                "p95_ms": 0.0803,
+                "max_ms": 0.0904
+              }
+            }
+          }
+        },
+        {
+          "case": "full_stack_web_13f:task_context",
+          "original_bytes": 8861,
+          "original_est_tokens": 2954,
+          "all_profiles_compliant": true,
+          "profiles": {
+            "minimal": {
+              "packed_bytes": 2229,
+              "packed_est_tokens": 743,
+              "byte_reduction_pct": 74.84,
+              "budget_compliant": true,
+              "truncated": true,
+              "dropped": {},
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": 1.0,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.3272,
+                "p50_ms": 0.3137,
+                "p95_ms": 0.4029,
+                "max_ms": 0.5849
+              }
+            },
+            "balanced": {
+              "packed_bytes": 3341,
+              "packed_est_tokens": 1114,
+              "byte_reduction_pct": 62.3,
+              "budget_compliant": true,
+              "truncated": true,
+              "dropped": {},
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": 1.0,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.1876,
+                "p50_ms": 0.1796,
+                "p95_ms": 0.2537,
+                "max_ms": 0.2803
+              }
+            },
+            "deep": {
+              "packed_bytes": 3337,
+              "packed_est_tokens": 1113,
+              "byte_reduction_pct": 62.34,
+              "budget_compliant": true,
+              "truncated": true,
+              "dropped": {},
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": 1.0,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.2126,
+                "p50_ms": 0.1912,
+                "p95_ms": 0.3558,
+                "max_ms": 0.5135
+              }
+            }
+          }
+        },
+        {
+          "case": "full_stack_web_13f:symbol_lookup",
+          "original_bytes": 660,
+          "original_est_tokens": 220,
+          "all_profiles_compliant": true,
+          "profiles": {
+            "minimal": {
+              "packed_bytes": 431,
+              "packed_est_tokens": 144,
+              "byte_reduction_pct": 34.7,
+              "budget_compliant": true,
+              "truncated": false,
+              "dropped": {},
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.037,
+                "p50_ms": 0.037,
+                "p95_ms": 0.047,
+                "max_ms": 0.0717
+              }
+            },
+            "balanced": {
+              "packed_bytes": 433,
+              "packed_est_tokens": 145,
+              "byte_reduction_pct": 34.39,
+              "budget_compliant": true,
+              "truncated": false,
+              "dropped": {},
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.0319,
+                "p50_ms": 0.0316,
+                "p95_ms": 0.0403,
+                "max_ms": 0.0506
+              }
+            },
+            "deep": {
+              "packed_bytes": 429,
+              "packed_est_tokens": 143,
+              "byte_reduction_pct": 35.0,
+              "budget_compliant": true,
+              "truncated": false,
+              "dropped": {},
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.031,
+                "p50_ms": 0.0306,
+                "p95_ms": 0.0378,
+                "max_ms": 0.0436
+              }
+            }
+          }
+        },
+        {
+          "case": "full_stack_web_13f:dependency_trace",
+          "original_bytes": 11182,
+          "original_est_tokens": 3728,
+          "all_profiles_compliant": true,
+          "profiles": {
+            "minimal": {
+              "packed_bytes": 2282,
+              "packed_est_tokens": 761,
+              "byte_reduction_pct": 79.59,
+              "budget_compliant": true,
+              "truncated": true,
+              "dropped": {
+                "edges": 1,
+                "cycles": 2
+              },
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.2773,
+                "p50_ms": 0.2671,
+                "p95_ms": 0.3201,
+                "max_ms": 0.5026
+              }
+            },
+            "balanced": {
+              "packed_bytes": 2710,
+              "packed_est_tokens": 904,
+              "byte_reduction_pct": 75.76,
+              "budget_compliant": true,
+              "truncated": false,
+              "dropped": {},
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.0963,
+                "p50_ms": 0.0945,
+                "p95_ms": 0.1195,
+                "max_ms": 0.1323
+              }
+            },
+            "deep": {
+              "packed_bytes": 2706,
+              "packed_est_tokens": 902,
+              "byte_reduction_pct": 75.8,
+              "budget_compliant": true,
+              "truncated": false,
+              "dropped": {},
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.0885,
+                "p50_ms": 0.0849,
+                "p95_ms": 0.1015,
+                "max_ms": 0.1235
+              }
+            }
+          }
+        },
+        {
+          "case": "full_stack_web_13f:change_impact",
+          "original_bytes": 1485,
+          "original_est_tokens": 495,
+          "all_profiles_compliant": true,
+          "profiles": {
+            "minimal": {
+              "packed_bytes": 551,
+              "packed_est_tokens": 184,
+              "byte_reduction_pct": 62.9,
+              "budget_compliant": true,
+              "truncated": false,
+              "dropped": {},
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.0314,
+                "p50_ms": 0.0302,
+                "p95_ms": 0.0403,
+                "max_ms": 0.0505
+              }
+            },
+            "balanced": {
+              "packed_bytes": 553,
+              "packed_est_tokens": 185,
+              "byte_reduction_pct": 62.76,
+              "budget_compliant": true,
+              "truncated": false,
+              "dropped": {},
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.0313,
+                "p50_ms": 0.0309,
+                "p95_ms": 0.0336,
+                "max_ms": 0.0384
+              }
+            },
+            "deep": {
+              "packed_bytes": 549,
+              "packed_est_tokens": 183,
+              "byte_reduction_pct": 63.03,
+              "budget_compliant": true,
+              "truncated": false,
+              "dropped": {},
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.0317,
+                "p50_ms": 0.0293,
+                "p95_ms": 0.0442,
+                "max_ms": 0.0459
+              }
+            }
+          }
+        },
+        {
+          "case": "bug_locate_500_lines",
+          "original_bytes": 6472,
+          "original_est_tokens": 2158,
+          "all_profiles_compliant": true,
+          "profiles": {
+            "minimal": {
+              "packed_bytes": 1589,
+              "packed_est_tokens": 530,
+              "byte_reduction_pct": 75.45,
+              "budget_compliant": true,
+              "truncated": false,
+              "dropped": {},
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.117,
+                "p50_ms": 0.111,
+                "p95_ms": 0.1614,
+                "max_ms": 0.1818
+              }
+            },
+            "balanced": {
+              "packed_bytes": 1591,
+              "packed_est_tokens": 531,
+              "byte_reduction_pct": 75.42,
+              "budget_compliant": true,
+              "truncated": false,
+              "dropped": {},
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.1055,
+                "p50_ms": 0.0995,
+                "p95_ms": 0.1269,
+                "max_ms": 0.1475
+              }
+            },
+            "deep": {
+              "packed_bytes": 1587,
+              "packed_est_tokens": 529,
+              "byte_reduction_pct": 75.48,
+              "budget_compliant": true,
+              "truncated": false,
+              "dropped": {},
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.1019,
+                "p50_ms": 0.1012,
+                "p95_ms": 0.1072,
+                "max_ms": 0.1344
+              }
+            }
+          },
+          "balanced_retains_error": true,
+          "balanced_retains_frame": true,
+          "original_log_bytes": 21671
+        },
+        {
+          "case": "bug_locate_5000_lines",
+          "original_bytes": 6479,
+          "original_est_tokens": 2160,
+          "all_profiles_compliant": true,
+          "profiles": {
+            "minimal": {
+              "packed_bytes": 1589,
+              "packed_est_tokens": 530,
+              "byte_reduction_pct": 75.47,
+              "budget_compliant": true,
+              "truncated": false,
+              "dropped": {},
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.236,
+                "p50_ms": 0.2155,
+                "p95_ms": 0.3087,
+                "max_ms": 0.5058
+              }
+            },
+            "balanced": {
+              "packed_bytes": 1591,
+              "packed_est_tokens": 531,
+              "byte_reduction_pct": 75.44,
+              "budget_compliant": true,
+              "truncated": false,
+              "dropped": {},
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.1303,
+                "p50_ms": 0.1163,
+                "p95_ms": 0.2217,
+                "max_ms": 0.295
+              }
+            },
+            "deep": {
+              "packed_bytes": 1587,
+              "packed_est_tokens": 529,
+              "byte_reduction_pct": 75.51,
+              "budget_compliant": true,
+              "truncated": false,
+              "dropped": {},
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.1274,
+                "p50_ms": 0.121,
+                "p95_ms": 0.1415,
+                "max_ms": 0.2571
+              }
+            }
+          },
+          "balanced_retains_error": true,
+          "balanced_retains_frame": true,
+          "original_log_bytes": 216209
+        },
+        {
+          "case": "bug_locate_50000_lines",
+          "original_bytes": 6484,
+          "original_est_tokens": 2162,
+          "all_profiles_compliant": true,
+          "profiles": {
+            "minimal": {
+              "packed_bytes": 1589,
+              "packed_est_tokens": 530,
+              "byte_reduction_pct": 75.49,
+              "budget_compliant": true,
+              "truncated": false,
+              "dropped": {},
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.1167,
+                "p50_ms": 0.1111,
+                "p95_ms": 0.1521,
+                "max_ms": 0.1643
+              }
+            },
+            "balanced": {
+              "packed_bytes": 1591,
+              "packed_est_tokens": 531,
+              "byte_reduction_pct": 75.46,
+              "budget_compliant": true,
+              "truncated": false,
+              "dropped": {},
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.1121,
+                "p50_ms": 0.1093,
+                "p95_ms": 0.1291,
+                "max_ms": 0.1369
+              }
+            },
+            "deep": {
+              "packed_bytes": 1587,
+              "packed_est_tokens": 529,
+              "byte_reduction_pct": 75.52,
+              "budget_compliant": true,
+              "truncated": false,
+              "dropped": {},
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.112,
+                "p50_ms": 0.1103,
+                "p95_ms": 0.1244,
+                "max_ms": 0.1258
+              }
+            }
+          },
+          "balanced_retains_error": true,
+          "balanced_retains_frame": true,
+          "original_log_bytes": 2161592
+        }
+      ],
+      "memory_mib": {
+        "VmHWM": 52.867,
+        "VmRSS": 50.645
+      }
+    },
+    "medium_ontograph_self": {
+      "label": "ontograph_400f",
+      "cases": [
+        {
+          "case": "ontograph_400f:codebase_context",
+          "original_bytes": 22609,
+          "original_est_tokens": 7537,
+          "all_profiles_compliant": true,
+          "profiles": {
+            "minimal": {
+              "packed_bytes": 2074,
+              "packed_est_tokens": 692,
+              "byte_reduction_pct": 90.83,
+              "budget_compliant": true,
+              "truncated": true,
+              "dropped": {
+                "mods": 5,
+                "entry": 9,
+                "models": 22,
+                "rels": 17,
+                "tests": 20
+              },
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.5217,
+                "p50_ms": 0.4977,
+                "p95_ms": 0.7184,
+                "max_ms": 0.8745
+              }
+            },
+            "balanced": {
+              "packed_bytes": 2972,
+              "packed_est_tokens": 991,
+              "byte_reduction_pct": 86.85,
+              "budget_compliant": true,
+              "truncated": true,
+              "dropped": {
+                "mods": 3,
+                "entry": 7,
+                "models": 20,
+                "rels": 14,
+                "tests": 17
+              },
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.4381,
+                "p50_ms": 0.4221,
+                "p95_ms": 0.572,
+                "max_ms": 0.6314
+              }
+            },
+            "deep": {
+              "packed_bytes": 7053,
+              "packed_est_tokens": 2351,
+              "byte_reduction_pct": 68.8,
+              "budget_compliant": true,
+              "truncated": true,
+              "dropped": {
+                "entry": 1,
+                "models": 12,
+                "rels": 4,
+                "tests": 10
+              },
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.2041,
+                "p50_ms": 0.1954,
+                "p95_ms": 0.2987,
+                "max_ms": 0.4085
+              }
+            }
+          }
+        },
+        {
+          "case": "ontograph_400f:task_context",
+          "original_bytes": 16428,
+          "original_est_tokens": 5476,
+          "all_profiles_compliant": true,
+          "profiles": {
+            "minimal": {
+              "packed_bytes": 2274,
+              "packed_est_tokens": 758,
+              "byte_reduction_pct": 86.16,
+              "budget_compliant": true,
+              "truncated": true,
+              "dropped": {
+                "tests": 7
+              },
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": 0.5,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.7469,
+                "p50_ms": 0.695,
+                "p95_ms": 0.9781,
+                "max_ms": 1.2205
+              }
+            },
+            "balanced": {
+              "packed_bytes": 3497,
+              "packed_est_tokens": 1166,
+              "byte_reduction_pct": 78.71,
+              "budget_compliant": true,
+              "truncated": true,
+              "dropped": {
+                "tests": 5
+              },
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": 0.5,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.6409,
+                "p50_ms": 0.601,
+                "p95_ms": 0.8391,
+                "max_ms": 0.9069
+              }
+            },
+            "deep": {
+              "packed_bytes": 6785,
+              "packed_est_tokens": 2262,
+              "byte_reduction_pct": 58.7,
+              "budget_compliant": true,
+              "truncated": true,
+              "dropped": {
+                "tests": 4
+              },
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": 0.5,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.4216,
+                "p50_ms": 0.4061,
+                "p95_ms": 0.5016,
+                "max_ms": 0.6516
+              }
+            }
+          }
+        },
+        {
+          "case": "ontograph_400f:symbol_lookup",
+          "original_bytes": 672,
+          "original_est_tokens": 224,
+          "all_profiles_compliant": true,
+          "profiles": {
+            "minimal": {
+              "packed_bytes": 425,
+              "packed_est_tokens": 142,
+              "byte_reduction_pct": 36.76,
+              "budget_compliant": true,
+              "truncated": false,
+              "dropped": {},
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.0347,
+                "p50_ms": 0.0262,
+                "p95_ms": 0.041,
+                "max_ms": 0.2468
+              }
+            },
+            "balanced": {
+              "packed_bytes": 427,
+              "packed_est_tokens": 143,
+              "byte_reduction_pct": 36.46,
+              "budget_compliant": true,
+              "truncated": false,
+              "dropped": {},
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.0405,
+                "p50_ms": 0.0288,
+                "p95_ms": 0.1117,
+                "max_ms": 0.2254
+              }
+            },
+            "deep": {
+              "packed_bytes": 423,
+              "packed_est_tokens": 141,
+              "byte_reduction_pct": 37.05,
+              "budget_compliant": true,
+              "truncated": false,
+              "dropped": {},
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.0348,
+                "p50_ms": 0.0349,
+                "p95_ms": 0.0417,
+                "max_ms": 0.0545
+              }
+            }
+          }
+        },
+        {
+          "case": "ontograph_400f:dependency_trace",
+          "original_bytes": 144339,
+          "original_est_tokens": 48113,
+          "all_profiles_compliant": true,
+          "profiles": {
+            "minimal": {
+              "packed_bytes": 1313,
+              "packed_est_tokens": 438,
+              "byte_reduction_pct": 99.09,
+              "budget_compliant": true,
+              "truncated": true,
+              "dropped": {
+                "edges": 248,
+                "unres": 46,
+                "cycles": 7
+              },
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 1.3112,
+                "p50_ms": 1.275,
+                "p95_ms": 1.7461,
+                "max_ms": 2.0857
+              }
+            },
+            "balanced": {
+              "packed_bytes": 2463,
+              "packed_est_tokens": 821,
+              "byte_reduction_pct": 98.29,
+              "budget_compliant": true,
+              "truncated": true,
+              "dropped": {
+                "edges": 240,
+                "unres": 44,
+                "cycles": 6
+              },
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 1.1968,
+                "p50_ms": 1.1425,
+                "p95_ms": 1.4889,
+                "max_ms": 1.5546
+              }
+            },
+            "deep": {
+              "packed_bytes": 4987,
+              "packed_est_tokens": 1663,
+              "byte_reduction_pct": 96.54,
+              "budget_compliant": true,
+              "truncated": true,
+              "dropped": {
+                "edges": 224,
+                "unres": 40,
+                "cycles": 4
+              },
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 1.1437,
+                "p50_ms": 1.1025,
+                "p95_ms": 1.42,
+                "max_ms": 1.6052
+              }
+            }
+          }
+        },
+        {
+          "case": "ontograph_400f:change_impact",
+          "original_bytes": 19577,
+          "original_est_tokens": 6526,
+          "all_profiles_compliant": true,
+          "profiles": {
+            "minimal": {
+              "packed_bytes": 2010,
+              "packed_est_tokens": 670,
+              "byte_reduction_pct": 89.73,
+              "budget_compliant": true,
+              "truncated": true,
+              "dropped": {
+                "direct": 5,
+                "trans": 3,
+                "tests": 6
+              },
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.3005,
+                "p50_ms": 0.2841,
+                "p95_ms": 0.4078,
+                "max_ms": 0.5492
+              }
+            },
+            "balanced": {
+              "packed_bytes": 2965,
+              "packed_est_tokens": 989,
+              "byte_reduction_pct": 84.85,
+              "budget_compliant": true,
+              "truncated": false,
+              "dropped": {},
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.1103,
+                "p50_ms": 0.1053,
+                "p95_ms": 0.1318,
+                "max_ms": 0.2509
+              }
+            },
+            "deep": {
+              "packed_bytes": 2961,
+              "packed_est_tokens": 987,
+              "byte_reduction_pct": 84.88,
+              "budget_compliant": true,
+              "truncated": false,
+              "dropped": {},
+              "has_continuation": false,
+              "has_provenance": true,
+              "relevant_file_retention": null,
+              "latency": {
+                "n": 30,
+                "mean_ms": 0.1083,
+                "p50_ms": 0.1019,
+                "p95_ms": 0.1121,
+                "max_ms": 0.3042
+              }
+            }
+          }
+        }
+      ],
+      "memory_mib": {
+        "VmHWM": 143.82,
+        "VmRSS": 121.336
+      }
+    }
+  }
+}
