@@ -246,6 +246,95 @@ Security guardrails: file-descriptor workspace jail (blocks `..` traversal and s
 
 Only **`2` gold files** were lost when capping graphs to `512` nodes across all `15,178` cases (micro gold recall `91.73%` candidate pool → `91.72%` projected graph).
 
+### Phase 3C Local Graph Generation Run (Dec 21–22, 2026)
+
+Generated end-to-end on a single laptop (**Acer TravelMate P214-53**, local CPU, no GPU) in **~12h 56m** (average full-run throughput **~19.4 graphs/min**, peaking at **56 graphs/min** early on), accounting for all **15,232** eligible train/validation cases (**15,178 succeeded / 99.65%**, **54 documented exclusions**).
+
+**Major milestones**
+
+| Milestone | First Observed (IST) | Elapsed Since Daemon Launch |
+| --- | --- | ---: |
+| `10%` | Dec 21, 7:17 PM | `43m` |
+| `25%` | Dec 21, 8:51 PM | `2h 17m` |
+| `33%` | Dec 21, 9:55 PM | `3h 21m` |
+| `50%` | Dec 22, 12:02 AM | `5h 28m` |
+| `75%` | Dec 22, 2:37 AM | `8h 03m` |
+| `99.65%` | Dec 22, 7:30 AM | `12h 56m` |
+
+<details>
+<summary><strong>Full timestamped run log (Dec 21–22, 2026)</strong></summary>
+
+| Date & Time (IST) | Saved Graphs | Progress | Event |
+| --- | ---: | ---: | --- |
+| Dec 21 — Initial | `0` | `0.00%` | Generation preparation |
+| Pilot stage | `99` | `0.65%` | Pilot validation completed |
+| 6:34 PM | `149` | `0.98%` | Full local generation launched |
+| 6:42 PM | `503` | `3.30%` | Generation progressing |
+| 6:48 PM | `867` | `5.69%` | Throughput improving |
+| 6:53 PM | `1,171` | `7.69%` | `56` graphs/min |
+| 7:17 PM | `1,722` | `11.31%` | Initial slowdown |
+| 7:20 PM | `1,884` | `12.37%` | Validation approaching completion |
+| 7:54 PM | `2,938` | `19.29%` | Training split generation active |
+| 8:35 PM | `3,431` | `22.52%` | Thermal throttling |
+| 8:40 PM | `3,461` | `22.72%` | Stuck at two workers |
+| 8:51 PM | `3,911` | `25.68%` | Adaptive recovery implemented |
+| 9:22 PM | `4,782` | `31.39%` | Four workers active |
+| 9:31 PM | `4,807` | `31.56%` | Heavy swap activity |
+| 9:34 PM | `4,832` | `31.72%` | Throughput slowdown |
+| 9:39 PM | `4,832` | `31.72%` | Stale progress telemetry |
+| Recovery | `4,864` | `31.93%` | Memory-aware scheduling implemented |
+| 9:49 PM | `4,956` | `32.54%` | Stable three-worker configuration |
+| 9:55 PM | `5,179` | `34.00%` | Speed recovering |
+| 9:58 PM | `5,246` | `34.44%` | `33.6` graphs/min |
+| 10:01 PM | `5,351` | `35.13%` | `37.2` graphs/min |
+| 10:03 PM | `5,414` | `35.54%` | Stable generation |
+| 10:07 PM | `5,504` | `36.13%` | Temperature reduced to `66°C` |
+| 10:10 PM | `5,569` | `36.56%` | Temperature reduced to `61°C` |
+| 10:23 PM | `5,872` | `38.55%` | Continued generation |
+| 10:30 PM | `5,891` | `38.68%` | Temporary I/O slowdown |
+| 11:01 PM | `6,966` | `45.73%` | Recovered to `41.3` graphs/min |
+| 11:22 PM | `7,405` | `48.61%` | Approaching halfway |
+| Dec 22 — 12:02 AM | `8,234` | **`54.06%`** | Halfway milestone crossed |
+| 12:28 AM | `8,499` | `55.80%` | Overnight generation |
+| 2:37 AM | `12,132` | **`79.65%`** | Final 20% remaining |
+| 7:30 AM | `15,178` | **`99.65%`** | Final repository scale limit |
+| Final acceptance | `15,178` | **`100%` accounted for** | Integrity audit and packaging completed |
+
+*Note: The 6:34 PM daemon launch time is approximate; other timestamped entries come from monitoring screenshots. The exact final audit completion timestamp was not recorded.*
+
+</details>
+
+**Problems overcome during the run**
+
+| Problem | Solution Implemented |
+| --- | --- |
+| Colab CPU bottleneck (`2` cores) | Migrated generation to local laptop CPU |
+| Slow repeat Git downloads | Pinned local commit refs for delta `depth=1` exact-commit fetches |
+| Orphaned Git subprocesses | Process-group (`killpg`) watchdog cleanup |
+| Stale `.git/*.lock` files | Automatic lock detection and cleanup |
+| CPU reaching `95°C` | Adaptive thermal concurrency throttling |
+| Workers permanently stuck at `2` | Cooldown reset & sustained-cool recovery logic |
+| Multiple large monorepos running at once | Memory-aware repository scheduling (max `1` heavy repo concurrently) |
+| Stale progress reporting | Live `15`-second telemetry updates |
+| Network interruptions | Shared `NetworkController` with exponential backoff & recovery |
+| Risk of losing hours of work | Atomic `20`-case / `60s` fsynced checkpoints and resume support |
+| Final monorepo exceeding laptop capacity | Documented exclusion (`open-mercato`) without weakening integrity checks |
+
+**End-to-end dataset & ML pipeline checklist**
+
+- [x] Corpus collection & dataset construction (`OntoGraph-20K v1.1`)
+- [x] Leakage prevention & benchmark isolation
+- [x] Graph generation pipeline & 99-case pilot validation
+- [x] Full-scale local graph generation (`15,178 / 15,232`, `99.65%`)
+- [x] Failure investigation (`54` documented exclusions)
+- [x] Dataset integrity verification (`0` critical errors, `1,222 / 1,222` checksums, `130 / 130` tests)
+- [x] Final release packaging (`198.83 MB` compressed across `607` shards)
+- [ ] Google Drive upload *(for cloud training)*
+- [ ] LightGBM (`C4`) training
+- [ ] `Rel-GATv2-Res` (`C3`) GNN training *(blueprint starting target `~0.1M` params; final count recorded at training time)*
+- [ ] Independent model evaluation (held-out `1,892` test split)
+- [ ] Production MCP integration
+
 ---
 
 ## Validation Gates (`G1`–`G5`) & Targets
