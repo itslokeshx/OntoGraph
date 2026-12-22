@@ -282,30 +282,45 @@ def _build_schema_md() -> str:
         "",
         f"- **Feature Schema Version:** `{FEATURE_SCHEMA_VERSION}` (`FEATURE_DIM={FEATURE_DIM}`)",
         f"- **Feature Schema Digest:** `{FEATURE_SCHEMA_DIGEST}`",
-        f"- **Ontology Schema Hash:** `{ONTOLOGY_SCHEMA_HASH}` (`{NUM_DIRECTIONAL_RELATIONS}` directional relations)",
-        f"- **Graph Caps:** `MAX_PROJECTION_NODES={MAX_PROJECTION_NODES}`, `MAX_PROJECTION_EDGES={MAX_PROJECTION_EDGES}`",
-        "- **Serialization:** Pickle-free NumPy `.npz` (`allow_pickle=False`) + JSON inside `.tar.gz` shards",
-        "- **Embeddings / Co-change:** Bulk embeddings disabled; `cochange_verified_prebase=False`",
+        f"- **Ontology Schema Hash:** `{ONTOLOGY_SCHEMA_HASH}` "
+        f"(`{NUM_DIRECTIONAL_RELATIONS}` directional relations)",
+        f"- **Graph Caps:** `MAX_PROJECTION_NODES={MAX_PROJECTION_NODES}`, "
+        f"`MAX_PROJECTION_EDGES={MAX_PROJECTION_EDGES}`",
+        "- **Serialization:** Pickle-free NumPy `.npz` (`allow_pickle=False`) + "
+        "JSON inside `.tar.gz` shards",
+        "- **Embeddings / Co-change:** Bulk embeddings disabled; "
+        "`cochange_verified_prebase=False`",
         "",
         "## Per-Case Archive Layout (`<instance_id>/`)",
         "1. `features.npz`:",
-        "   - `features` `(N, 40)` `float32` — ordered candidate-file feature matrix (slots `0..39`).",
+        "   - `features` `(N, 40)` `float32` — "
+        "ordered candidate-file feature matrix (slots `0..39`).",
         "   - `file_ids` `(N,)` `int64` — Phase 1 snapshot file IDs aligned with rows `0..N-1`.",
         "   - `node_db_ids` `(M,)` `int64` — dense graph node DB IDs (`M <= 512`).",
-        "   - `node_kinds` `(M,)` `int8` — node kind enum distinguishing file vs context nodes.",
+        "   - `node_kinds` `(M,)` `int8` — "
+        "node kind enum distinguishing file vs context nodes.",
         "   - `file_mask` `(M,)` `int8` — `1` for file nodes, `0` for context nodes.",
-        "   - `selected_file_ids` `(F,)` `int64` — file IDs for the `F` file nodes (`file_mask == 1`).",
+        "   - `selected_file_ids` `(F,)` `int64` — "
+        "file IDs for the `F` file nodes (`file_mask == 1`).",
         "   - `node_file_ids` `(M,)` `int64` — owning file ID per graph node.",
-        "   - `edge_src` `(E,)` `int32`, `edge_dst` `(E,)` `int32` — directed endpoints (`0 <= idx < M`, `E <= 8192`).",
+        "   - `edge_src` `(E,)` `int32`, `edge_dst` `(E,)` `int32` — "
+        "directed endpoints (`0 <= idx < M`, `E <= 8192`).",
         "   - `edge_rel` `(E,)` `int8` — directional relation ID (`0..17`).",
         "   - `edge_conf` `(E,)` `float32` — finite edge confidence in `[0, 1]`.",
-        "2. `alignment_and_labels.npz` (ground-truth kept strictly separate from retrieval inputs):",
-        "   - `cand_to_proj_node` `(N,)` `int32` — candidate row → dense graph node index (`-1` if truncated).",
-        "   - `node_to_cand_idx` `(M,)` `int32` — graph node index → candidate row (`-1` for context/non-cand).",
+        "2. `alignment_and_labels.npz` "
+        "(ground-truth kept strictly separate from retrieval inputs):",
+        "   - `cand_to_proj_node` `(N,)` `int32` — "
+        "candidate row → dense graph node index (`-1` if truncated).",
+        "   - `node_to_cand_idx` `(M,)` `int32` — "
+        "graph node index → candidate row (`-1` for context/non-cand).",
         "   - `gt_cand_label` `(N,)` `int8` — post-hoc binary gold label on candidates.",
         "   - `gt_node_label` `(M,)` `int8` — post-hoc binary gold label on file nodes.",
-        "3. `features.manifest.json` — `schema_version`, `schema_digest`, `paths`, `file_ids`, `node_keys`, `selected_file_ids`, `include_reverse_edges`, `cochange_verified_prebase`, truncation counts.",
-        "4. `metadata.json` — provenance (`canonical_repo`, `base_commit`, `split`, `license`, `statement_origin`), `request_fields_sent=[\"query_text\"]`, `ground_truth_post_hoc`, `bm25_baseline`, `determinism`, `validation`, timings & resource telemetry.",
+        "3. `features.manifest.json` — `schema_version`, `schema_digest`, `paths`, `file_ids`, "
+        "`node_keys`, `selected_file_ids`, `include_reverse_edges`, `cochange_verified_prebase`, "
+        "truncation counts.",
+        "4. `metadata.json` — provenance (`canonical_repo`, `base_commit`, `split`, `license`, "
+        "`statement_origin`), `request_fields_sent=[\"query_text\"]`, `ground_truth_post_hoc`, "
+        "`bm25_baseline`, `determinism`, `validation`, timings & resource telemetry.",
         "",
         "## 18 Directional Relations",
         "| ID | Name | Reverse ID |",
@@ -758,7 +773,11 @@ def run_acceptance_and_package() -> dict[str, Any]:
     for slot in FEATURE_SCHEMA_V1:
         i = slot.index
         mean = float(feat_sum[i] / feat_rows_total) if feat_rows_total else 0.0
-        var = max(0.0, float(feat_sq[i] / feat_rows_total) - mean * mean) if feat_rows_total else 0.0
+        var = (
+            max(0.0, float(feat_sq[i] / feat_rows_total) - mean * mean)
+            if feat_rows_total
+            else 0.0
+        )
         std = math.sqrt(var)
         is_const = (float(feat_max[i]) - float(feat_min[i])) < 1e-12 if feat_rows_total else True
         if is_const:
@@ -802,8 +821,12 @@ def run_acceptance_and_package() -> dict[str, Any]:
             "held_out_test_touched": False,
         },
         "overall_end_to_end": {
-            "weighted_bm25": _agg_metrics(all_eval, arm="weighted_bm25", extra_failures=total_unresolved),
-            "graph_assisted": _agg_metrics(all_eval, arm="graph_assisted", extra_failures=total_unresolved),
+            "weighted_bm25": _agg_metrics(
+                all_eval, arm="weighted_bm25", extra_failures=total_unresolved
+            ),
+            "graph_assisted": _agg_metrics(
+                all_eval, arm="graph_assisted", extra_failures=total_unresolved
+            ),
         },
         "overall_succeeded_only": {
             "weighted_bm25": _agg_metrics(all_eval, arm="weighted_bm25", extra_failures=0),
@@ -815,7 +838,9 @@ def run_acceptance_and_package() -> dict[str, Any]:
                     eval_records_by_split[sp], arm="weighted_bm25", extra_failures=fail_by_split[sp]
                 ),
                 "graph_assisted": _agg_metrics(
-                    eval_records_by_split[sp], arm="graph_assisted", extra_failures=fail_by_split[sp]
+                    eval_records_by_split[sp],
+                    arm="graph_assisted",
+                    extra_failures=fail_by_split[sp],
                 ),
             }
             for sp in ("train", "validation")
@@ -872,7 +897,10 @@ def run_acceptance_and_package() -> dict[str, Any]:
         dst_sdir = RELEASE_DIR / "shards" / sp
         dst_sdir.mkdir(parents=True, exist_ok=True)
         for ent in shard_entries[sp]:
-            shutil.copy2(src_sdir / Path(ent["shard_file"]).name, dst_sdir / Path(ent["shard_file"]).name)
+            shutil.copy2(
+                src_sdir / Path(ent["shard_file"]).name,
+                dst_sdir / Path(ent["shard_file"]).name,
+            )
             shutil.copy2(
                 src_sdir / Path(ent["manifest_file"]).name,
                 dst_sdir / Path(ent["manifest_file"]).name,
@@ -951,9 +979,12 @@ def run_acceptance_and_package() -> dict[str, Any]:
     fail_lines = [
         "# OntoGraph Phase 3C — Failure & Exclusion Report",
         "",
-        f"- **Total Eligible Target:** `{total_target:,}` (`train={len(elig_by_split['train']):,}`, `validation={len(elig_by_split['validation']):,}`)",
+        f"- **Total Eligible Target:** `{total_target:,}` "
+        f"(`train={len(elig_by_split['train']):,}`, "
+        f"`validation={len(elig_by_split['validation']):,}`)",
         f"- **Succeeded Valid Graphs:** `{total_ok:,}` (`{total_ok/total_target*100:.2f}%`)",
-        f"- **Unresolved / Excluded Failures:** `{total_unresolved:,}` (`train={fail_by_split['train']}`, `validation={fail_by_split['validation']}`)",
+        f"- **Unresolved / Excluded Failures:** `{total_unresolved:,}` "
+        f"(`train={fail_by_split['train']}`, `validation={fail_by_split['validation']}`)",
         "",
         "## Root Cause Breakdown",
         "| Root Cause | Cases | Share of Target |",
@@ -976,9 +1007,12 @@ def run_acceptance_and_package() -> dict[str, Any]:
         [
             "",
             "## Notes",
-            "- No integrity check was bypassed. `protected_anchors_truncated` cases exceed the hard `MAX_PROJECTION_NODES=512` cap.",
-            "- All `10` HTTP-404 repositories were verified against both `canonical_repo` and `original_repo` (`repo_was_renamed=False`).",
-            "- All `5` backslash fixture-path errors reflect Phase 1 `WorkspaceSecurityError` policy.",
+            "- No integrity check was bypassed. `protected_anchors_truncated` cases exceed "
+            "the hard `MAX_PROJECTION_NODES=512` cap.",
+            "- All `10` HTTP-404 repositories were verified against both `canonical_repo` and "
+            "`original_repo` (`repo_was_renamed=False`).",
+            "- All `5` backslash fixture-path errors reflect Phase 1 "
+            "`WorkspaceSecurityError` policy.",
             "- `direct-phonology__dphon-366` reflects a Phase 1 FTS surrogate-Unicode limitation.",
         ]
     )
@@ -992,22 +1026,45 @@ def run_acceptance_and_package() -> dict[str, Any]:
         "# OntoGraph Phase 3C — Dataset Quality Report",
         "",
         f"- **Generated (UTC):** `{t_now}`",
-        f"- **Succeeded / Target:** `{total_ok:,} / {total_target:,}` (`{total_ok/total_target*100:.2f}%`)",
+        f"- **Succeeded / Target:** `{total_ok:,} / {total_target:,}` "
+        f"(`{total_ok/total_target*100:.2f}%`)",
         f"- **Unresolved failures included in end-to-end denominators:** `{total_unresolved}`",
         "",
         "## Retrieval Quality (End-to-End vs Succeeded-Only)",
-        "| Arm (Scope) | Any-Gold | All-Gold | Proj Any-Gold | Hit@1 | Hit@5 | Hit@10 | MRR | nDCG@10 |",
+        "| Arm (Scope) | Any-Gold | All-Gold | Proj Any-Gold | "
+        "Hit@1 | Hit@5 | Hit@10 | MRR | nDCG@10 |",
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
-        f"| Weighted BM25 (E2E `n={total_target:,}`) | {e2e_bm['candidate_any_gold_recall']:.4f} | {e2e_bm['candidate_all_gold_recall']:.4f} | — | {e2e_bm['hit@1']:.4f} | {e2e_bm['hit@5']:.4f} | {e2e_bm['hit@10']:.4f} | {e2e_bm['mrr']:.4f} | {e2e_bm['ndcg@10']:.4f} |",
-        f"| Graph-Assisted (E2E `n={total_target:,}`) | {e2e_ga['candidate_any_gold_recall']:.4f} | {e2e_ga['candidate_all_gold_recall']:.4f} | {e2e_ga['projected_graph_any_gold_recall']:.4f} | {e2e_ga['hit@1']:.4f} | {e2e_ga['hit@5']:.4f} | {e2e_ga['hit@10']:.4f} | {e2e_ga['mrr']:.4f} | {e2e_ga['ndcg@10']:.4f} |",
-        f"| Graph-Assisted (Succeeded `n={total_ok:,}`) | {suc_ga['candidate_any_gold_recall']:.4f} | {suc_ga['candidate_all_gold_recall']:.4f} | {suc_ga['projected_graph_any_gold_recall']:.4f} | {suc_ga['hit@1']:.4f} | {suc_ga['hit@5']:.4f} | {suc_ga['hit@10']:.4f} | {suc_ga['mrr']:.4f} | {suc_ga['ndcg@10']:.4f} |",
+        f"| Weighted BM25 (E2E `n={total_target:,}`) | "
+        f"{e2e_bm['candidate_any_gold_recall']:.4f} | "
+        f"{e2e_bm['candidate_all_gold_recall']:.4f} | — | {e2e_bm['hit@1']:.4f} | "
+        f"{e2e_bm['hit@5']:.4f} | {e2e_bm['hit@10']:.4f} | "
+        f"{e2e_bm['mrr']:.4f} | {e2e_bm['ndcg@10']:.4f} |",
+        f"| Graph-Assisted (E2E `n={total_target:,}`) | "
+        f"{e2e_ga['candidate_any_gold_recall']:.4f} | "
+        f"{e2e_ga['candidate_all_gold_recall']:.4f} | "
+        f"{e2e_ga['projected_graph_any_gold_recall']:.4f} | {e2e_ga['hit@1']:.4f} | "
+        f"{e2e_ga['hit@5']:.4f} | {e2e_ga['hit@10']:.4f} | "
+        f"{e2e_ga['mrr']:.4f} | {e2e_ga['ndcg@10']:.4f} |",
+        f"| Graph-Assisted (Succeeded `n={total_ok:,}`) | "
+        f"{suc_ga['candidate_any_gold_recall']:.4f} | "
+        f"{suc_ga['candidate_all_gold_recall']:.4f} | "
+        f"{suc_ga['projected_graph_any_gold_recall']:.4f} | {suc_ga['hit@1']:.4f} | "
+        f"{suc_ga['hit@5']:.4f} | {suc_ga['hit@10']:.4f} | "
+        f"{suc_ga['mrr']:.4f} | {suc_ga['ndcg@10']:.4f} |",
         "",
         f"- **Gold files lost in projection:** `{e2e_ga['gold_files_lost_in_projection']}`",
-        f"- **Candidate rows:** `{feat_rows_total:,}` (pos `{total_pos_cand:,}`, neg `{total_neg_cand:,}`, ratio `{quality['candidate_and_label_distribution']['pos_to_neg_ratio']}`)",
-        f"- **Zero-positive cases:** candidates `{zero_pos_cand:,}`, graph nodes `{zero_pos_node:,}`",
+        f"- **Candidate rows:** `{feat_rows_total:,}` (pos `{total_pos_cand:,}`, "
+        f"neg `{total_neg_cand:,}`, "
+        f"ratio `{quality['candidate_and_label_distribution']['pos_to_neg_ratio']}`)",
+        f"- **Zero-positive cases:** candidates `{zero_pos_cand:,}`, "
+        f"graph nodes `{zero_pos_node:,}`",
         f"- **Constant features:** `{constant_features}`",
-        f"- **Nodes / graph:** p50 `{quality['graph_distribution']['nodes_per_graph']['p50']}`, mean `{quality['graph_distribution']['nodes_per_graph']['mean']}`, max `{quality['graph_distribution']['nodes_per_graph']['max']}`",
-        f"- **Edges / graph:** p50 `{quality['graph_distribution']['edges_per_graph']['p50']}`, mean `{quality['graph_distribution']['edges_per_graph']['mean']}`, max `{quality['graph_distribution']['edges_per_graph']['max']}`",
+        f"- **Nodes / graph:** p50 `{quality['graph_distribution']['nodes_per_graph']['p50']}`, "
+        f"mean `{quality['graph_distribution']['nodes_per_graph']['mean']}`, "
+        f"max `{quality['graph_distribution']['nodes_per_graph']['max']}`",
+        f"- **Edges / graph:** p50 `{quality['graph_distribution']['edges_per_graph']['p50']}`, "
+        f"mean `{quality['graph_distribution']['edges_per_graph']['mean']}`, "
+        f"max `{quality['graph_distribution']['edges_per_graph']['max']}`",
     ]
     (RELEASE_DIR / "QUALITY_REPORT.md").write_text("\n".join(qual_lines) + "\n", encoding="utf-8")
 
@@ -1024,25 +1081,42 @@ def run_acceptance_and_package() -> dict[str, Any]:
         "",
         "> **Do NOT upload publicly without owner review of upstream repository license terms.**",
         "",
-        f"- **Train graphs:** `{len(seen_ids['train']):,}` / `{len(elig_by_split['train']):,}` eligible",
-        f"- **Validation graphs:** `{len(seen_ids['validation']):,}` / `{len(elig_by_split['validation']):,}` eligible",
-        f"- **Total valid graphs:** `{total_ok:,}` / `{total_target:,}` (`{total_ok/total_target*100:.2f}%`)",
-        f"- **Held-out test split (`1,892` eligible):** **NOT INCLUDED** (strictly isolated)",
-        f"- **Compressed shard size:** `{total_shard_bytes/1e6:.2f} MB` (`{total_shard_bytes/(1024**2):.2f} MiB`)",
+        f"- **Train graphs:** `{len(seen_ids['train']):,}` / "
+        f"`{len(elig_by_split['train']):,}` eligible",
+        f"- **Validation graphs:** `{len(seen_ids['validation']):,}` / "
+        f"`{len(elig_by_split['validation']):,}` eligible",
+        f"- **Total valid graphs:** `{total_ok:,}` / `{total_target:,}` "
+        f"(`{total_ok/total_target*100:.2f}%`)",
+        "- **Held-out test split (`1,892` eligible):** **NOT INCLUDED** (strictly isolated)",
+        f"- **Compressed shard size:** `{total_shard_bytes/1e6:.2f} MB` "
+        f"(`{total_shard_bytes/(1024**2):.2f} MiB`)",
         f"- **Feature schema:** `{FEATURE_SCHEMA_VERSION}` (`{FEATURE_SCHEMA_DIGEST}`)",
-        f"- **Ontology schema:** `{NUM_DIRECTIONAL_RELATIONS}` directional relations (`{ONTOLOGY_SCHEMA_HASH}`)",
-        f"- **Recovered pilot provenance:** `{len(pilot_cases)}` graphs (`80` train, `19` validation) from Phase 3B Step 4 (`07ee4a2/efe6f3d`), verified identical `src/ontograph` tree SHA `{src_tree_sha}`.",
+        f"- **Ontology schema:** `{NUM_DIRECTIONAL_RELATIONS}` directional relations "
+        f"(`{ONTOLOGY_SCHEMA_HASH}`)",
+        f"- **Recovered pilot provenance:** `{len(pilot_cases)}` graphs (`80` train, "
+        "`19` validation) from Phase 3B Step 4 (`07ee4a2/efe6f3d`), verified identical "
+        f"`src/ontograph` tree SHA `{src_tree_sha}`.",
         "",
         "## Redistribution & Sensitive Metadata Notice",
-        f"- `license_commit_verified`: `{dict(license_verified_counts)}` — not every upstream repository license was independently verified at the historical commit; review before external redistribution.",
-        f"- Automated scan across packaged JSON/JSONL/MD: `secret_token_hits={len(sens['secret_token_hits'])}`, `email_pattern_hits={sens['email_pattern_hits_in_manifests_docs']}`, `files_with_local_home_path={sens['files_with_local_home_path']}`.",
-        "- Note: inner shard `metadata.json` files contain local build paths (`artifact_dir`) from generation; no GitHub/HF credentials were passed to workers or written to shards.",
+        f"- `license_commit_verified`: `{dict(license_verified_counts)}` — not every upstream "
+        "repository license was independently verified at the historical commit; review before "
+        "external redistribution.",
+        "- Automated scan across packaged JSON/JSONL/MD: "
+        f"`secret_token_hits={len(sens['secret_token_hits'])}`, "
+        f"`email_pattern_hits={sens['email_pattern_hits_in_manifests_docs']}`, "
+        f"`files_with_local_home_path={sens['files_with_local_home_path']}`.",
+        "- Note: inner shard `metadata.json` files contain local build paths (`artifact_dir`) "
+        "from generation; no GitHub/HF credentials were passed to workers or written to shards.",
         "",
         "## Loading on Google Colab",
-        "1. Upload `release_OntoGraph_20K_graphs_v1/` to private Google Drive (e.g., `MyDrive/OntoGraph/graphs_v1/`).",
-        "2. Verify integrity in Colab: `cd /content/drive/MyDrive/OntoGraph/graphs_v1 && sha256sum -c SHA256SUMS`.",
-        "3. Iterate shards using `manifests/training_dataset_index.json`; load `.npz` arrays strictly with `np.load(..., allow_pickle=False)`.",
-        "4. Use `alignment_and_labels.npz` (`gt_cand_label`, `gt_node_label`) ONLY as training/eval targets; never feed `ground_truth_post_hoc` into model inputs.",
+        "1. Upload `release_OntoGraph_20K_graphs_v1/` to private Google Drive "
+        "(e.g., `MyDrive/OntoGraph/graphs_v1/`).",
+        "2. Verify integrity in Colab: "
+        "`cd /content/drive/MyDrive/OntoGraph/graphs_v1 && sha256sum -c SHA256SUMS`.",
+        "3. Iterate shards using `manifests/training_dataset_index.json`; load `.npz` arrays "
+        "strictly with `np.load(..., allow_pickle=False)`.",
+        "4. Use `alignment_and_labels.npz` (`gt_cand_label`, `gt_node_label`) ONLY as "
+        "training/eval targets; never feed `ground_truth_post_hoc` into model inputs.",
     ]
     (RELEASE_DIR / "README.md").write_text("\n".join(readme_lines) + "\n", encoding="utf-8")
 
@@ -1098,11 +1172,14 @@ def run_acceptance_and_package() -> dict[str, Any]:
         "sensitive_scan": sens,
         "recovered_pilot_count": len(pilot_cases),
         "warnings": [
-            f"{total_unresolved} eligible cases unresolved/excluded ({dict(fail_by_root.most_common())})",
-            f"{len(pilot_cases)} recovered pilot graphs originated in 07ee4a2/efe6f3d (src/ontograph tree identical)",
+            f"{total_unresolved} eligible cases unresolved/excluded "
+            f"({dict(fail_by_root.most_common())})",
+            f"{len(pilot_cases)} recovered pilot graphs originated in 07ee4a2/efe6f3d "
+            "(src/ontograph tree identical)",
             f"license_commit_verified=False on {license_verified_counts.get('False', 0)} cases",
             f"constant features across corpus: {constant_features}",
-            f"inner shard metadata.json files retain local artifact_dir paths; 0 secret tokens detected",
+            "inner shard metadata.json files retain local artifact_dir paths; "
+            "0 secret tokens detected",
         ],
     }
 
@@ -1135,16 +1212,22 @@ def run_acceptance_and_package() -> dict[str, Any]:
         f"- **Generated (UTC):** `{t_now}`",
         f"- **Status:** **`{status}`**",
         f"- **HEAD:** `{head_sha}` (`src/ontograph` tree: `{src_tree_sha}`)",
-        f"- **Release Package:** `{RELEASE_DIR.relative_to(REPO_ROOT)}` (`{total_shard_bytes/1e6:.2f} MB` compressed shards)",
+        f"- **Release Package:** `{RELEASE_DIR.relative_to(REPO_ROOT)}` "
+        f"(`{total_shard_bytes/1e6:.2f} MB` compressed shards)",
         f"- **Original Artifacts Untouched:** `{RAW_DIR.relative_to(REPO_ROOT)}`",
         "",
         "## Counts & Integrity",
-        f"- Train: **`{len(seen_ids['train']):,} / {len(elig_by_split['train']):,}`** (`{fail_by_split['train']}` unresolved)",
-        f"- Validation: **`{len(seen_ids['validation']):,} / {len(elig_by_split['validation']):,}`** (`{fail_by_split['validation']}` unresolved)",
-        f"- Total valid: **`{total_ok:,} / {total_target:,}`** (`{total_ok/total_target*100:.2f}%`)",
-        f"- Held-out test (`1,892` eligible): **isolated, untouched**",
-        f"- Bad shards / Dup IDs / Audit errors: **`{len(bad_shards)}` / `{dup_ids}` / `{len(audit_errors)}`**",
-        f"- Train-val overlap (ID / Owner / Family): **`{cross_id_overlap}` / `{cross_owner_overlap}` / `{cross_family_overlap}`**",
+        f"- Train: **`{len(seen_ids['train']):,} / {len(elig_by_split['train']):,}`** "
+        f"(`{fail_by_split['train']}` unresolved)",
+        f"- Validation: **`{len(seen_ids['validation']):,} / "
+        f"{len(elig_by_split['validation']):,}`** (`{fail_by_split['validation']}` unresolved)",
+        f"- Total valid: **`{total_ok:,} / {total_target:,}`** "
+        f"(`{total_ok/total_target*100:.2f}%`)",
+        "- Held-out test (`1,892` eligible): **isolated, untouched**",
+        f"- Bad shards / Dup IDs / Audit errors: **`{len(bad_shards)}` / `{dup_ids}` / "
+        f"`{len(audit_errors)}`**",
+        f"- Train-val overlap (ID / Owner / Family): **`{cross_id_overlap}` / "
+        f"`{cross_owner_overlap}` / `{cross_family_overlap}`**",
         f"- Secret token hits: **`{len(sens['secret_token_hits'])}`**",
         "",
         "## Key Warnings",

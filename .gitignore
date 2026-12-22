@@ -19,17 +19,48 @@ build/
 dist/
 *.egg-info/
 
-# Local databases and environment secrets
+# Local databases, logs, PIDs, and secrets
 .cache.db*
+*.db
 *.db-wal
 *.db-shm
+*.sqlite
+*.sqlite3
+*.log
+*.pid
 .env
 .env.*
 !.env.example
+!.env.sample
+!.env.template
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.kdbx
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+*credentials*.json
+*.secret
+*.secrets
+.npmrc
+.pypirc
+.netrc
 
-# Downloaded evaluation corpora and generated Phase 3 artifacts
+# Downloaded corpora, generated graph releases, checkpoints, and model artifacts
 Corpus/
 data/
+artifacts/
+*.pt
+*.pt.prev
+*.safetensors
+*.ckpt
+*.parquet
+*.tar.gz
 
 # OS/editor noise
 .DS_Store

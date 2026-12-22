@@ -910,12 +910,22 @@ def main() -> None:
     }
     if all(
         gnn_wins["compact_gnn"][k]
-        for k in ("beats_c1_95", "beats_lgb_tuned_95", "beats_mlp_control_95", "beats_graph_disabled_95")
+        for k in (
+            "beats_c1_95",
+            "beats_lgb_tuned_95",
+            "beats_mlp_control_95",
+            "beats_graph_disabled_95",
+        )
     ):
         recommendation = "PROVISIONAL_SINGLE_SEED_COMPACT_GNN_PENDING_MULTISEED_G3"
     elif all(
         gnn_wins["primary_gnn"][k]
-        for k in ("beats_c1_95", "beats_lgb_tuned_95", "beats_mlp_control_95", "beats_graph_disabled_95")
+        for k in (
+            "beats_c1_95",
+            "beats_lgb_tuned_95",
+            "beats_mlp_control_95",
+            "beats_graph_disabled_95",
+        )
     ):
         recommendation = "PROVISIONAL_SINGLE_SEED_PRIMARY_GNN_PENDING_MULTISEED_G3"
     elif _ci_pos("lgb_tuned", "graph_assisted_c1"):
@@ -965,15 +975,22 @@ def main() -> None:
         "gnn_promotion_checks": gnn_wins,
         "deployment_recommendation": recommendation,
         "explicit_limitations": [
-            "Single random seed (seed=42) across all 5 full models; Blueprint Gate G3 (>=3 seeds) is NOT yet satisfied.",
-            "Homogenized (untyped) GNN experiment was intentionally skipped; DO NOT claim typed relations outperform untyped relations.",
-            "No retrained edge-shuffled GNN control exists; edge_shuffled_diag and graph_disabled_G are inference-time diagnostics only.",
+            "Single random seed (seed=42) across all 5 full models; "
+            "Blueprint Gate G3 (>=3 seeds) is NOT yet satisfied.",
+            "Homogenized (untyped) GNN experiment was intentionally skipped; "
+            "DO NOT claim typed relations outperform untyped relations.",
+            "No retrained edge-shuffled GNN control exists; "
+            "edge_shuffled_diag and graph_disabled_G are inference-time diagnostics only.",
             "lgb_default stopped at best_iteration=2 (underfit default hyperparameters).",
-            "Native anchor protection differs: LightGBM=False vs neural=True; matched checks reported separately.",
-            "All 1,892 eligible test cases carry license_commit_verified=False; 1,216 lack source_url; 1,888 lack issue_url.",
-            "Runtime skew vs Colab training: torch 2.14.1+cu130 -> 2.16.0+cpu, lightgbm 4.6.0 -> 4.7.0 (0.00e+00 parity verified).",
+            "Native anchor protection differs: LightGBM=False vs neural=True; "
+            "matched checks reported separately.",
+            "All 1,892 eligible test cases carry license_commit_verified=False; "
+            "1,216 lack source_url; 1,888 lack issue_url.",
+            "Runtime skew vs Colab training: torch 2.14.1+cu130 -> 2.16.0+cpu, "
+            "lightgbm 4.6.0 -> 4.7.0 (0.00e+00 parity verified).",
             "primary_gnn (4.31 MB) and mlp_control (2.13 MB) exceed the <2 MB weight target.",
-            "Deep AST extractors cover Python/TS/TSX/JS/JSX (~68.8%); remaining languages use lexical/basic extraction.",
+            "Deep AST extractors cover Python/TS/TSX/JS/JSX (~68.8%); "
+            "remaining languages use lexical/basic extraction.",
         ],
     }
 
@@ -989,8 +1006,11 @@ def main() -> None:
         f"- **Evaluated (UTC):** `{payload['evaluated_at_utc']}`",
         f"- **Protocol:** `{payload['protocol_path']}` (`SHA-256`: `{proto_sha}`)",
         f"- **Test Release `SHA256SUMS`:** `{rel_sums_sha}`",
-        f"- **Denominator:** **`{n_e2e}` eligible** (`{n_succ}` succeeded, `{n_fail}` failed counted as `0.0` misses; `{len(set(cluster_by_id.values()))}` `repo_family_id` clusters)",
-        f"- **Runtime:** Python `{sys.version.split()[0]}`, NumPy `{np.__version__}`, PyTorch `{torch.__version__}`, LightGBM `{lgb.__version__}`",
+        f"- **Denominator:** **`{n_e2e}` eligible** (`{n_succ}` succeeded, "
+        f"`{n_fail}` failed counted as `0.0` misses; "
+        f"`{len(set(cluster_by_id.values()))}` `repo_family_id` clusters)",
+        f"- **Runtime:** Python `{sys.version.split()[0]}`, NumPy `{np.__version__}`, "
+        f"PyTorch `{torch.__version__}`, LightGBM `{lgb.__version__}`",
         f"- **Top Model (pre-registered tie-break):** **`{top_model}`**",
         f"- **Deployment Recommendation:** **`{recommendation}`**",
         "",
@@ -1001,10 +1021,21 @@ def main() -> None:
         "",
         "## 1. Main Results — End-to-End (`n=1,892`, Native Exported Policies)",
         "",
-        "| System | E2E `nDCG@10` | `MRR` | `Hit@1` | `Hit@3` | `Hit@5` | `Hit@10` | `Any-Gold` | `All-Gold` | Succ `nDCG@10` | Anchor Prot |",
+        "| System | E2E `nDCG@10` | `MRR` | `Hit@1` | `Hit@3` | `Hit@5` | `Hit@10` | "
+        "`Any-Gold` | `All-Gold` | Succ `nDCG@10` | Anchor Prot |",
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
-        _fmt_table_row("weighted_bm25", systems_e2e["weighted_bm25"], systems_succ["weighted_bm25"], "n/a"),
-        _fmt_table_row("graph_assisted_c1", systems_e2e["graph_assisted_c1"], systems_succ["graph_assisted_c1"], "`True` (band)"),
+        _fmt_table_row(
+            "weighted_bm25",
+            systems_e2e["weighted_bm25"],
+            systems_succ["weighted_bm25"],
+            "n/a",
+        ),
+        _fmt_table_row(
+            "graph_assisted_c1",
+            systems_e2e["graph_assisted_c1"],
+            systems_succ["graph_assisted_c1"],
+            "`True` (band)",
+        ),
     ]
     for s in MODEL_SPECS:
         mid = s["id"]
@@ -1018,7 +1049,8 @@ def main() -> None:
         )
     md_lines.extend(["", "### Inference-Time Diagnostic Ablations *(NOT retrained controls)*", ""])
     md_lines.append(
-        "| Diagnostic | E2E `nDCG@10` | `MRR` | `Hit@1` | `Hit@3` | `Hit@5` | `Hit@10` | `Any-Gold` | `All-Gold` | Succ `nDCG@10` | Type |"
+        "| Diagnostic | E2E `nDCG@10` | `MRR` | `Hit@1` | `Hit@3` | `Hit@5` | `Hit@10` | "
+        "`Any-Gold` | `All-Gold` | Succ `nDCG@10` | Type |"
     )
     md_lines.append("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |")
     for dk in (
@@ -1032,9 +1064,11 @@ def main() -> None:
     md_lines.extend(
         [
             "",
-            "## 2. Paired Repository-Family-Clustered Bootstrap 95% CIs (`E2E n=1,892`, `2,000` resamples)",
+            "## 2. Paired Repository-Family-Clustered Bootstrap 95% CIs "
+            "(`E2E n=1,892`, `2,000` resamples)",
             "",
-            "| Comparison (`A - B`) | `Δ nDCG@10` | 95% CI | Sig `+`? | `Δ MRR` [CI] | `Δ Hit@1` [CI] |",
+            "| Comparison (`A - B`) | `Δ nDCG@10` | 95% CI | Sig `+`? | "
+            "`Δ MRR` [CI] | `Δ Hit@1` [CI] |",
             "| --- | ---: | --- | --- | --- | --- |",
         ]
     )
@@ -1061,7 +1095,8 @@ def main() -> None:
         c_m = paired_cis[pkey]["mrr"]
         c_h = paired_cis[pkey]["hit@1"]
         md_lines.append(
-            f"| `{pkey}` | `{c_n['mean_diff']:+.4f}` | `[{c_n['ci_low']:+.4f}, {c_n['ci_high']:+.4f}]` | "
+            f"| `{pkey}` | `{c_n['mean_diff']:+.4f}` | "
+            f"`[{c_n['ci_low']:+.4f}, {c_n['ci_high']:+.4f}]` | "
             f"`{c_n['statistically_positive_95']}` | "
             f"`{c_m['mean_diff']:+.4f}` `[{c_m['ci_low']:+.4f}, {c_m['ci_high']:+.4f}]` | "
             f"`{c_h['mean_diff']:+.4f}` `[{c_h['ci_low']:+.4f}, {c_h['ci_high']:+.4f}]` |"
@@ -1115,7 +1150,8 @@ def main() -> None:
         l5 = mm["latency_512_nodes_ms"]
         l5_str = f"{l5['p95']:.2f} (`n={int(l5['count'])}`)" if l5["count"] > 0 else "n/a"
         md_lines.append(
-            f"| `{mid}` | `{mm['artifact_size_bytes'] / 1024:.1f} KB` | `{mm['meets_2mb_target']}` | "
+            f"| `{mid}` | `{mm['artifact_size_bytes'] / 1024:.1f} KB` | "
+            f"`{mm['meets_2mb_target']}` | "
             f"`{ls['mean']:.2f} / {ls['p50']:.2f} / {ls['p95']:.2f} / {ls['max']:.2f}` | "
             f"{l5_str} | `{mm['latency_batched_ms_per_case']:.4f}` | "
             f"`{mm['isolated_rss_probe']['peak_rss_mib']:.1f}` |"
@@ -1126,7 +1162,8 @@ def main() -> None:
             "",
             "## 5. Language Slices (`nDCG@10`, Succeeded `n=1,890`)",
             "",
-            "| Language | `n` | `C1` | `lgb_tuned` | `mlp_control` | `compact_gnn` | `primary_gnn` | Low `n`? |",
+            "| Language | `n` | `C1` | `lgb_tuned` | `mlp_control` | "
+            "`compact_gnn` | `primary_gnn` | Low `n`? |",
             "| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
         ]
     )
