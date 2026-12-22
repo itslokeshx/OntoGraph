@@ -82,6 +82,63 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
             "Level A grammars: " + ", ".join(level_a),
         ]
     )
+    if getattr(args, "mcp", False):
+        import importlib.metadata as _md
+        import importlib.util as _iu
+
+        from ontograph.mcp.client_configs import ALL_CLIENTS
+
+        mcp_ver: str | None = None
+        proto_ver: str | None = None
+        try:
+            mcp_ver = _md.version("mcp")
+            import mcp.types as _mt
+
+            proto_ver = getattr(_mt, "LATEST_PROTOCOL_VERSION", None)
+        except Exception:
+            mcp_ver = None
+        ws_info: dict[str, Any] | None = None
+        if getattr(args, "workspace", None):
+            cdir = Path(args.cache_dir) if args.cache_dir else None
+            ws_info = get_index_status(args.workspace, cache_dir=cdir, check_live=False)
+        mcp_info: dict[str, Any] = {
+            "installed": mcp_ver is not None,
+            "sdk_version": mcp_ver,
+            "latest_protocol_version": proto_ver,
+            "transports": ["stdio", "streamable-http"],
+            "tools": [
+                "get_codebase_context",
+                "get_task_context",
+                "locate_bug",
+                "find_symbol",
+                "trace_dependencies",
+                "expand_context",
+                "get_index_status",
+            ],
+            "supported_config_clients": list(ALL_CLIENTS),
+            "optional_ml": {
+                "lightgbm": _iu.find_spec("lightgbm") is not None,
+                "torch": _iu.find_spec("torch") is not None,
+            },
+            "workspace_status": {
+                "ready": bool(ws_info.get("ready")) if ws_info else None,
+                "freshness": ws_info.get("freshness") if ws_info else None,
+            }
+            if ws_info is not None
+            else None,
+        }
+        payload["mcp"] = mcp_info
+        payload["ok"] = bool(payload["ok"]) and (mcp_ver is not None)
+        human += "\n" + "\n".join(
+            [
+                f"MCP SDK: {mcp_ver or 'NOT INSTALLED (install ontograph[mcp])'}"
+                f" | latest_protocol={proto_ver or 'n/a'}",
+                "MCP transports: stdio (default), streamable-http (loopback default)",
+                f"MCP tools: {len(mcp_info['tools'])} read-only | "
+                f"optional ML: lgb={mcp_info['optional_ml']['lightgbm']}, "
+                f"torch={mcp_info['optional_ml']['torch']}",
+            ]
+        )
     _emit(payload, as_json=args.json, human_text=human)
     return 0 if payload["ok"] else 1
 
@@ -1068,11 +1125,101 @@ def _cmd_impact(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_serve(args: argparse.Namespace) -> int:
+    try:
+        import mcp as _mcp  # noqa: F401
+    except ImportError:
+        print(
+            "error: MCP SDK not installed. Install optional extra: `pip install 'ontograph[mcp]'` "
+            "or `uv sync --extra mcp`.",
+            file=sys.stderr,
+        )
+        return 2
+    from ontograph.mcp.config import MCPServerConfig
+    from ontograph.mcp.server import run_stdio, run_streamable_http
+
+    budget_val: str | int = args.budget
+    if isinstance(budget_val, str) and budget_val.isdigit():
+        budget_val = int(budget_val)
+    cfg = MCPServerConfig(
+        workspace=Path(args.workspace),
+        cache_dir=Path(args.cache_dir) if args.cache_dir else None,
+        transport=args.transport,
+        host=args.host,
+        port=args.port,
+        streamable_http_path=args.http_path,
+        allowed_hosts=tuple(args.allowed_host or ()),
+        allowed_origins=tuple(args.allowed_origin or ()),
+        output_mode=args.output_mode,
+        default_budget=budget_val,
+        default_bug_mode=args.bug_mode,
+        model_root=Path(args.model_dir) if args.model_dir else None,
+        lightgbm_dir=Path(args.lightgbm_dir) if args.lightgbm_dir else None,
+        gnn_dir=Path(args.gnn_dir) if args.gnn_dir else None,
+        cpu_threads=args.cpu_threads,
+        max_request_body_bytes=args.max_request_body_bytes,
+        max_concurrent_requests=args.max_concurrent_requests,
+        rate_limit_per_minute=args.rate_limit_per_minute,
+        request_timeout_s=args.request_timeout_s,
+        log_file=Path(args.log_file) if args.log_file else None,
+        bearer_token_env=args.token_env,
+        issuer_url=args.issuer_url,
+        resource_server_url=args.resource_server_url,
+        required_scopes=tuple(args.required_scope or ()),
+        jwks_url=args.jwks_url,
+        jwt_public_key_pem_env=args.jwt_public_key_env,
+        workspace_claim=args.workspace_claim,
+        allow_non_loopback=bool(args.allow_non_loopback),
+        tls_terminated=bool(args.tls_terminated),
+        require_auth=bool(args.require_auth),
+    )
+    if cfg.transport == "stdio":
+        run_stdio(cfg)
+    else:
+        run_streamable_http(cfg)
+    return 0
+
+
+def _cmd_mcp_config(args: argparse.Namespace) -> int:
+    from ontograph.mcp.client_configs import generate_client_config
+
+    try:
+        out = generate_client_config(
+            args.client,
+            args.workspace,
+            command=args.command_bin,
+            transport=args.transport,
+            url=args.url,
+            server_name=args.server_name,
+            bug_mode=args.bug_mode,
+            budget=args.budget,
+            auth_header_env=args.auth_header_env,
+        )
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    payload = asdict(out)
+    human = "\n".join(
+        [
+            f"# Client: {out.client} ({out.verification_status})",
+            f"# Target: {out.target_path} ({out.fmt})",
+            out.content,
+            "",
+            *[f"# Note: {n}" for n in out.notes],
+        ]
+    )
+    _emit(payload, as_json=args.json, human_text=human)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ontograph", description="OntoGraph Phase 1 CLI")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_doc = sub.add_parser("doctor", help="Check runtime, SQLite FTS5, and Tree-sitter ABIs")
+    p_doc.add_argument("--mcp", action="store_true", help="Include MCP SDK and server readiness")
+    p_doc.add_argument("--workspace", default=None, help="Optional workspace to inspect with --mcp")
+    p_doc.add_argument("--cache-dir", default=None)
     p_doc.add_argument("--json", action="store_true")
     p_doc.set_defaults(func=_cmd_doctor)
 
@@ -1379,6 +1526,58 @@ def build_parser() -> argparse.ArgumentParser:
     p_imp.add_argument("--budget-bytes", type=int, default=None)
     p_imp.add_argument("--json", action="store_true")
     p_imp.set_defaults(func=_cmd_impact)
+
+    p_srv = sub.add_parser(
+        "serve", help="Phase 4E universal read-only MCP server (stdio | streamable-http)"
+    )
+    p_srv.add_argument("--workspace", required=True)
+    p_srv.add_argument("--transport", choices=("stdio", "streamable-http"), default="stdio")
+    p_srv.add_argument("--host", default="127.0.0.1")
+    p_srv.add_argument("--port", type=int, default=8765)
+    p_srv.add_argument("--http-path", default="/mcp")
+    p_srv.add_argument("--allowed-host", action="append", default=None)
+    p_srv.add_argument("--allowed-origin", action="append", default=None)
+    p_srv.add_argument("--output-mode", choices=("auto", "structured", "text"), default="auto")
+    p_srv.add_argument("--budget", default="balanced")
+    p_srv.add_argument("--bug-mode", choices=("fast", "graph", "light"), default="fast")
+    p_srv.add_argument("--model-dir", default=None)
+    p_srv.add_argument("--lightgbm-dir", default=None)
+    p_srv.add_argument("--gnn-dir", default=None)
+    p_srv.add_argument("--cpu-threads", type=int, default=2)
+    p_srv.add_argument("--max-request-body-bytes", type=int, default=2_097_152)
+    p_srv.add_argument("--max-concurrent-requests", type=int, default=8)
+    p_srv.add_argument("--rate-limit-per-minute", type=int, default=120)
+    p_srv.add_argument("--request-timeout-s", type=float, default=30.0)
+    p_srv.add_argument("--cache-dir", default=None)
+    p_srv.add_argument("--log-file", default=None)
+    p_srv.add_argument("--token-env", default=None, help="Loopback-only bearer token env var name")
+    p_srv.add_argument("--issuer-url", default=None)
+    p_srv.add_argument("--resource-server-url", default=None)
+    p_srv.add_argument("--jwks-url", default=None)
+    p_srv.add_argument("--jwt-public-key-env", default=None)
+    p_srv.add_argument("--required-scope", action="append", default=None)
+    p_srv.add_argument("--workspace-claim", default="workspaces")
+    p_srv.add_argument("--allow-non-loopback", action="store_true")
+    p_srv.add_argument("--tls-terminated", action="store_true")
+    p_srv.add_argument("--require-auth", action="store_true")
+    p_srv.set_defaults(func=_cmd_serve)
+
+    from ontograph.mcp.client_configs import ALL_CLIENTS
+
+    p_cfg = sub.add_parser(
+        "mcp-config", help="Print MCP client configuration snippet (never overwrites files)"
+    )
+    p_cfg.add_argument("--client", choices=ALL_CLIENTS, required=True)
+    p_cfg.add_argument("--workspace", required=True)
+    p_cfg.add_argument("--command", dest="command_bin", default="ontograph")
+    p_cfg.add_argument("--transport", choices=("stdio", "streamable-http"), default="stdio")
+    p_cfg.add_argument("--url", default="http://127.0.0.1:8765/mcp")
+    p_cfg.add_argument("--server-name", default="ontograph")
+    p_cfg.add_argument("--bug-mode", choices=("fast", "graph", "light"), default="fast")
+    p_cfg.add_argument("--budget", default="balanced")
+    p_cfg.add_argument("--auth-header-env", default=None)
+    p_cfg.add_argument("--json", action="store_true")
+    p_cfg.set_defaults(func=_cmd_mcp_config)
 
     return parser
 

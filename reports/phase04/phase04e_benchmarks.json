@@ -1,0 +1,268 @@
+{
+  "hardware": {
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "python": "3.12.3"
+  },
+  "sdk": {
+    "mcp": "2.4.0",
+    "mcp_types": "2.4.0",
+    "latest_protocol_version": "2026-07-28",
+    "default_legacy_version": "2025-03-26"
+  },
+  "target_incremental_mcp_p95_ms": 50.0,
+  "observed_max_incremental_p95_ms": 33.768,
+  "meets_overhead_target": true,
+  "suites": {
+    "small": {
+      "label": "full_stack_web_13f",
+      "cold_stdio_startup_ms": 949.853,
+      "concurrent_8_find_symbol_http_ms": 75.751,
+      "tools": {
+        "get_codebase_context": {
+          "direct": {
+            "n": 20,
+            "mean_ms": 3.805,
+            "p50_ms": 3.701,
+            "p95_ms": 4.285,
+            "max_ms": 4.714
+          },
+          "mcp_inprocess": {
+            "n": 20,
+            "mean_ms": 5.59,
+            "p50_ms": 5.321,
+            "p95_ms": 7.167,
+            "max_ms": 7.681
+          },
+          "mcp_http_loopback": {
+            "n": 20,
+            "mean_ms": 7.551,
+            "p50_ms": 7.547,
+            "p95_ms": 8.554,
+            "max_ms": 8.63
+          },
+          "incremental_inprocess_p95_ms": 2.882,
+          "incremental_http_p95_ms": 4.269,
+          "sizes": {
+            "app_payload_bytes": 2003,
+            "mcp_auto_wire_bytes": 2292,
+            "hypothetical_duplicated_both_bytes": 4295,
+            "content_blocks": 0
+          }
+        },
+        "get_task_context": {
+          "direct": {
+            "n": 20,
+            "mean_ms": 5.602,
+            "p50_ms": 5.35,
+            "p95_ms": 6.572,
+            "max_ms": 6.705
+          },
+          "mcp_inprocess": {
+            "n": 20,
+            "mean_ms": 7.287,
+            "p50_ms": 6.98,
+            "p95_ms": 8.74,
+            "max_ms": 9.498
+          },
+          "mcp_http_loopback": {
+            "n": 20,
+            "mean_ms": 9.546,
+            "p50_ms": 9.461,
+            "p95_ms": 10.38,
+            "max_ms": 10.425
+          },
+          "incremental_inprocess_p95_ms": 2.168,
+          "incremental_http_p95_ms": 3.808,
+          "sizes": {
+            "app_payload_bytes": 2621,
+            "mcp_auto_wire_bytes": 2910,
+            "hypothetical_duplicated_both_bytes": 5531,
+            "content_blocks": 0
+          }
+        },
+        "find_symbol": {
+          "direct": {
+            "n": 20,
+            "mean_ms": 3.458,
+            "p50_ms": 3.31,
+            "p95_ms": 4.232,
+            "max_ms": 4.398
+          },
+          "mcp_inprocess": {
+            "n": 20,
+            "mean_ms": 4.631,
+            "p50_ms": 4.618,
+            "p95_ms": 5.328,
+            "max_ms": 5.39
+          },
+          "mcp_http_loopback": {
+            "n": 20,
+            "mean_ms": 6.7,
+            "p50_ms": 6.546,
+            "p95_ms": 7.744,
+            "max_ms": 8.495
+          },
+          "incremental_inprocess_p95_ms": 1.096,
+          "incremental_http_p95_ms": 3.512,
+          "sizes": {
+            "app_payload_bytes": 465,
+            "mcp_auto_wire_bytes": 754,
+            "hypothetical_duplicated_both_bytes": 1219,
+            "content_blocks": 0
+          }
+        }
+      },
+      "ml_loaded": {
+        "torch": false,
+        "lightgbm": false
+      },
+      "memory_mib": {
+        "VmHWM": 107.207,
+        "VmRSS": 107.207
+      }
+    },
+    "medium_ontograph_self": {
+      "label": "ontograph_400f",
+      "cold_stdio_startup_ms": 976.656,
+      "concurrent_8_find_symbol_http_ms": 2706.328,
+      "tools": {
+        "get_codebase_context": {
+          "direct": {
+            "n": 20,
+            "mean_ms": 91.077,
+            "p50_ms": 89.03,
+            "p95_ms": 93.794,
+            "max_ms": 124.286
+          },
+          "mcp_inprocess": {
+            "n": 20,
+            "mean_ms": 93.435,
+            "p50_ms": 91.939,
+            "p95_ms": 99.306,
+            "max_ms": 100.502
+          },
+          "mcp_http_loopback": {
+            "n": 20,
+            "mean_ms": 99.584,
+            "p50_ms": 96.347,
+            "p95_ms": 125.078,
+            "max_ms": 128.583
+          },
+          "incremental_inprocess_p95_ms": 5.512,
+          "incremental_http_p95_ms": 31.284,
+          "sizes": {
+            "app_payload_bytes": 3060,
+            "mcp_auto_wire_bytes": 3349,
+            "hypothetical_duplicated_both_bytes": 6409,
+            "content_blocks": 0
+          }
+        },
+        "get_task_context": {
+          "direct": {
+            "n": 20,
+            "mean_ms": 92.86,
+            "p50_ms": 92.082,
+            "p95_ms": 95.27,
+            "max_ms": 102.341
+          },
+          "mcp_inprocess": {
+            "n": 20,
+            "mean_ms": 100.212,
+            "p50_ms": 97.861,
+            "p95_ms": 129.038,
+            "max_ms": 130.271
+          },
+          "mcp_http_loopback": {
+            "n": 20,
+            "mean_ms": 98.398,
+            "p50_ms": 97.827,
+            "p95_ms": 102.107,
+            "max_ms": 103.621
+          },
+          "incremental_inprocess_p95_ms": 33.768,
+          "incremental_http_p95_ms": 6.837,
+          "sizes": {
+            "app_payload_bytes": 3761,
+            "mcp_auto_wire_bytes": 4050,
+            "hypothetical_duplicated_both_bytes": 7811,
+            "content_blocks": 0
+          }
+        },
+        "find_symbol": {
+          "direct": {
+            "n": 20,
+            "mean_ms": 35.059,
+            "p50_ms": 34.833,
+            "p95_ms": 36.265,
+            "max_ms": 37.31
+          },
+          "mcp_inprocess": {
+            "n": 20,
+            "mean_ms": 39.903,
+            "p50_ms": 37.177,
+            "p95_ms": 64.768,
+            "max_ms": 70.943
+          },
+          "mcp_http_loopback": {
+            "n": 20,
+            "mean_ms": 39.022,
+            "p50_ms": 39.278,
+            "p95_ms": 40.717,
+            "max_ms": 43.335
+          },
+          "incremental_inprocess_p95_ms": 28.503,
+          "incremental_http_p95_ms": 4.452,
+          "sizes": {
+            "app_payload_bytes": 443,
+            "mcp_auto_wire_bytes": 732,
+            "hypothetical_duplicated_both_bytes": 1175,
+            "content_blocks": 0
+          }
+        }
+      },
+      "ml_loaded": {
+        "torch": false,
+        "lightgbm": false
+      },
+      "memory_mib": {
+        "VmHWM": 228.348,
+        "VmRSS": 225.008
+      }
+    }
+  },
+  "estimator_discrepancies": [
+    {
+      "category": "ascii_python",
+      "chars": 105,
+      "utf8_bytes": 105,
+      "est_utf8_div3": 35,
+      "est_per_char": 0.333,
+      "note": "Conservative byte/3 over-counts multi-byte UTF-8 and heavy JSON escapes relative to typical ASCII word ratios; not an exact BPE token count."
+    },
+    {
+      "category": "unicode_cjk_emoji",
+      "chars": 35,
+      "utf8_bytes": 96,
+      "est_utf8_div3": 32,
+      "est_per_char": 0.914,
+      "note": "Conservative byte/3 over-counts multi-byte UTF-8 and heavy JSON escapes relative to typical ASCII word ratios; not an exact BPE token count."
+    },
+    {
+      "category": "minified_js",
+      "chars": 64,
+      "utf8_bytes": 64,
+      "est_utf8_div3": 22,
+      "est_per_char": 0.344,
+      "note": "Conservative byte/3 over-counts multi-byte UTF-8 and heavy JSON escapes relative to typical ASCII word ratios; not an exact BPE token count."
+    },
+    {
+      "category": "json_escaped",
+      "chars": 159,
+      "utf8_bytes": 159,
+      "est_utf8_div3": 53,
+      "est_per_char": 0.333,
+      "note": "Conservative byte/3 over-counts multi-byte UTF-8 and heavy JSON escapes relative to typical ASCII word ratios; not an exact BPE token count."
+    }
+  ],
+  "note": "Incremental p95 compares MCP call p95 against direct service call p95. Conservative est_utf8_div3 (exact=False) is NOT an exact LLM token count."
+}

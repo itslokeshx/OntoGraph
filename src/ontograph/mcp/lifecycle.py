@@ -1,0 +1,197 @@
+"""Application lifecycle, concurrency bounds, rate limiting, and expansion state."""
+
+from __future__ import annotations
+
+import logging
+import sys
+import threading
+import time
+from collections import deque
+from pathlib import Path
+from typing import Any
+
+import anyio
+
+from ontograph.api import get_index_status
+from ontograph.config import default_workspace_cache_dir, workspace_id_for
+from ontograph.context_packing.budget import BudgetPolicy, resolve_budget_policy
+from ontograph.context_packing.expansion import BudgetedExpansionStore
+from ontograph.errors import SnapshotNotFoundError
+from ontograph.inputs.contracts import InputLimits
+from ontograph.inputs.processor import InputProcessor
+from ontograph.intelligence.service import CodebaseIntelligenceService
+from ontograph.mcp.auth import WorkspaceAuthorizer
+from ontograph.mcp.config import MCPServerConfig
+from ontograph.mcp.observability import ServerMetrics, configure_mcp_logger
+from ontograph.snapshots import SnapshotHandle, pin_snapshot
+
+
+class SlidingWindowRateLimiter:
+    """Thread-safe bounded in-memory sliding-window rate limiter for HTTP requests."""
+
+    def __init__(self, *, max_per_minute: int, max_keys: int = 256) -> None:
+        self._limit = max(1, int(max_per_minute))
+        self._max_keys = max(16, int(max_keys))
+        self._buckets: dict[str, deque[float]] = {}
+        self._lock = threading.Lock()
+
+    def allow(self, key: str) -> bool:
+        now = time.monotonic()
+        cutoff = now - 60.0
+        with self._lock:
+            q = self._buckets.get(key)
+            if q is None:
+                if len(self._buckets) >= self._max_keys:
+                    oldest_key = next(iter(self._buckets))
+                    del self._buckets[oldest_key]
+                q = deque()
+                self._buckets[key] = q
+            while q and q[0] < cutoff:
+                q.popleft()
+            if len(q) >= self._limit:
+                return False
+            q.append(now)
+            return True
+
+
+class MCPAppState:
+    """Long-lived read-only application state shared across STDIO & Streamable HTTP transports.
+
+    ML rankers (`lightgbm`, `torch`) remain lazily unloaded until `locate_bug` actually runs.
+    """
+
+    def __init__(self, config: MCPServerConfig, *, logger: logging.Logger | None = None) -> None:
+        self.config = config
+        self.logger = logger or configure_mcp_logger(log_file=config.log_file)
+        self.authorizer = WorkspaceAuthorizer(config.workspace)
+        self.workspace_id: str = workspace_id_for(self.authorizer.root)
+        self.cache_dir: Path = (
+            config.cache_dir
+            if config.cache_dir is not None
+            else default_workspace_cache_dir(self.authorizer.root)
+        )
+        self.input_processor = InputProcessor(
+            limits=InputLimits(
+                max_inline_log_bytes=min(
+                    config.max_request_body_bytes, InputLimits().max_inline_log_bytes
+                )
+            )
+        )
+        self.intelligence = CodebaseIntelligenceService(
+            expansion_ttl_s=config.expansion_ttl_s,
+            max_expansion_handles=config.max_expansion_handles,
+        )
+        self.expansions = BudgetedExpansionStore(
+            max_handles=config.max_expansion_handles,
+            ttl_s=config.expansion_ttl_s,
+        )
+        self.metrics = ServerMetrics()
+        self.rate_limiter = SlidingWindowRateLimiter(max_per_minute=config.rate_limit_per_minute)
+        self._concurrency: anyio.Semaphore | None = None
+        self._bug_engine: Any = None
+        self._bug_engine_lock = threading.Lock()
+
+    def get_semaphore(self) -> anyio.Semaphore:
+        if self._concurrency is None:
+            self._concurrency = anyio.Semaphore(self.config.max_concurrent_requests)
+        return self._concurrency
+
+    def budget_policy(self, requested: str | int | None) -> BudgetPolicy:
+        target = requested if requested is not None else self.config.default_budget
+        return resolve_budget_policy(target)
+
+    def index_status(self, *, check_live: bool = False) -> dict[str, Any]:
+        return get_index_status(
+            self.authorizer.root,
+            cache_dir=self.cache_dir,
+            check_live=check_live,
+        )
+
+    def open_snapshot(self, *, check_live: bool = False) -> tuple[SnapshotHandle, dict[str, Any]]:
+        status = self.index_status(check_live=check_live)
+        if not status.get("ready"):
+            raise SnapshotNotFoundError(
+                f"Workspace index not ready: {status.get('reason', 'not_indexed')}. "
+                "Run `ontograph index <workspace>` first."
+            )
+        snap = pin_snapshot(self.authorizer.root, cache_dir=self.cache_dir)
+        return snap, status
+
+    def get_bug_engine(self) -> Any:
+        """Lazy initializer for Phase 4A `InferenceEngine` — never called for non-bug tools."""
+        with self._bug_engine_lock:
+            if self._bug_engine is not None:
+                return self._bug_engine
+            from ontograph.inference.config import InferenceConfig, RankingMode
+            from ontograph.inference.engine import InferenceEngine
+
+            cfg = InferenceConfig(
+                default_mode=RankingMode(self.config.default_bug_mode),
+                model_root=self.config.model_root,
+                lightgbm_bundle_dir=self.config.lightgbm_dir,
+                compact_gnn_bundle_dir=self.config.gnn_dir,
+                cpu_threads=self.config.cpu_threads,
+            )
+            self._bug_engine = InferenceEngine(cfg)
+            return self._bug_engine
+
+    def register_handles(
+        self,
+        *,
+        workspace_id: str,
+        generation: int,
+        snapshot_id: str,
+        principal_id: str | None,
+        entries: list[tuple[str, str, str, dict[str, Any] | None]],
+    ) -> list[str]:
+        """Issue bounded opaque `BudgetedExpansionStore` handles scoped to caller principal."""
+        tokens: list[str] = []
+        for kind, key, label, meta in entries[:8]:
+            try:
+                h = self.expansions.register(
+                    workspace_id=workspace_id,
+                    generation=generation,
+                    snapshot_id=snapshot_id,
+                    target_kind=kind,
+                    target_key=key,
+                    label=label,
+                    principal_id=principal_id,
+                    meta=meta,
+                )
+                tokens.append(h.token)
+            except ValueError:
+                continue
+        return tokens
+
+    def health_snapshot(self) -> dict[str, Any]:
+        """Non-sensitive readiness and capability snapshot (zero secrets/source/host paths)."""
+        try:
+            st = self.index_status(check_live=False)
+            ready = bool(st.get("ready", False))
+            freshness = str(st.get("freshness", "unknown"))
+        except Exception:
+            ready = False
+            freshness = "error"
+        ms = self.metrics.snapshot()
+        return {
+            "ok": True,
+            "ready": ready,
+            "freshness": freshness,
+            "transport": self.config.transport,
+            "auth_enabled": self.config.has_auth,
+            "default_budget": self.config.default_budget,
+            "default_bug_mode": self.config.default_bug_mode,
+            "torch_loaded": "torch" in sys.modules,
+            "lightgbm_loaded": "lightgbm" in sys.modules,
+            "requests_total": ms.requests_total,
+            "requests_active": ms.requests_active,
+            "errors_total": ms.errors_total,
+            "timeouts_total": ms.timeouts_total,
+            "degraded_fallbacks": ms.degraded_fallbacks,
+        }
+
+    def close(self) -> None:
+        self._bug_engine = None
+
+
+__all__ = ["MCPAppState", "SlidingWindowRateLimiter"]
