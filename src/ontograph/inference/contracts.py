@@ -75,7 +75,8 @@ class CandidateGraphInputs:
         n_nodes = int(self.node_kinds.shape[0])
         if n_nodes > MAX_PROJECTION_NODES:
             raise ValueError(
-                f"Projected node count {n_nodes} exceeds MAX_PROJECTION_NODES={MAX_PROJECTION_NODES}"
+                f"Projected node count {n_nodes} exceeds "
+                f"MAX_PROJECTION_NODES={MAX_PROJECTION_NODES}"
             )
         if self.node_file_mask.shape != (n_nodes,) or self.node_to_cand.shape != (n_nodes,):
             raise ValueError("node_file_mask and node_to_cand must match node count")
@@ -97,7 +98,8 @@ class CandidateGraphInputs:
         n_edges = int(self.edge_src.shape[0])
         if n_edges > MAX_PROJECTION_EDGES:
             raise ValueError(
-                f"Projected edge count {n_edges} exceeds MAX_PROJECTION_EDGES={MAX_PROJECTION_EDGES}"
+                f"Projected edge count {n_edges} exceeds "
+                f"MAX_PROJECTION_EDGES={MAX_PROJECTION_EDGES}"
             )
         if (
             self.edge_dst.shape != (n_edges,)
@@ -112,7 +114,10 @@ class CandidateGraphInputs:
                 raise ValueError("edge_src out of bounds")
             if int(self.edge_dst.min()) < 0 or int(self.edge_dst.max()) >= n_nodes:
                 raise ValueError("edge_dst out of bounds")
-            if int(self.edge_rel.min()) < 0 or int(self.edge_rel.max()) >= NUM_DIRECTIONAL_RELATIONS:
+            if (
+                int(self.edge_rel.min()) < 0
+                or int(self.edge_rel.max()) >= NUM_DIRECTIONAL_RELATIONS
+            ):
                 raise ValueError(f"edge_rel out of range [0, {NUM_DIRECTIONAL_RELATIONS - 1}]")
             if not np.all(np.isfinite(self.edge_conf)):
                 raise ValueError("Non-finite edge_conf detected")

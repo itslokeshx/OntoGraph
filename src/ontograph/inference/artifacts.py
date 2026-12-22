@@ -230,7 +230,9 @@ def verify_lightgbm_bundle(
         max_file_bytes=max(config.max_artifact_bytes, 512 * 1024),
     )
 
-    fschema = _parse_json_bytes("lightgbm_feature_schema.json", files["lightgbm_feature_schema.json"])
+    fschema = _parse_json_bytes(
+        "lightgbm_feature_schema.json", files["lightgbm_feature_schema.json"]
+    )
     cfg = _parse_json_bytes("lightgbm_config.json", files["lightgbm_config.json"])
     try:
         assert_schema_compatibility(
@@ -374,7 +376,9 @@ def verify_compact_gnn_bundle(
     npz_candidates = [k for k in files if k.endswith(".npz")]
     st_candidates = [k for k in files if k.endswith(".safetensors")]
     if not npz_candidates and not st_candidates:
-        raise ArtifactVerificationError("GNN manifest contains no safe .npz or .safetensors weights")
+        raise ArtifactVerificationError(
+            "GNN manifest contains no safe .npz or .safetensors weights"
+        )
 
     if config.prefer_safetensors and st_candidates:
         weights_name = sorted(st_candidates)[0]
@@ -401,14 +405,20 @@ def verify_compact_gnn_bundle(
         sidecar = _parse_json_bytes(sidecar_name, sidecar_raw)
         if isinstance(sidecar.get("tensors"), list):
             expected_tensors = tuple(dict(t) for t in sidecar["tensors"])
-        if weights_format == "npz" and "npz_sha256" in sidecar:
-            if sha256_bytes(files[weights_name]) != str(sidecar["npz_sha256"]).lower():
-                raise ArtifactVerificationError("NPZ SHA-256 disagrees with *_tensors.json sidecar")
-        if weights_format == "safetensors" and "safetensors_sha256" in sidecar:
-            if sha256_bytes(files[weights_name]) != str(sidecar["safetensors_sha256"]).lower():
-                raise ArtifactVerificationError(
-                    "Safetensors SHA-256 disagrees with *_tensors.json sidecar"
-                )
+        if (
+            weights_format == "npz"
+            and "npz_sha256" in sidecar
+            and sha256_bytes(files[weights_name]) != str(sidecar["npz_sha256"]).lower()
+        ):
+            raise ArtifactVerificationError("NPZ SHA-256 disagrees with *_tensors.json sidecar")
+        if (
+            weights_format == "safetensors"
+            and "safetensors_sha256" in sidecar
+            and sha256_bytes(files[weights_name]) != str(sidecar["safetensors_sha256"]).lower()
+        ):
+            raise ArtifactVerificationError(
+                "Safetensors SHA-256 disagrees with *_tensors.json sidecar"
+            )
 
     return VerifiedGNNBundle(
         bundle_dir=root,
