@@ -1,0 +1,217 @@
+import { useEffect, useState } from "react";
+import { Menu, Moon, Sun, X } from "lucide-react";
+
+const NAV_LINKS = [
+  { href: "/#how-it-works", label: "How it works" },
+  { href: "/#playground", label: "Playground" },
+  { href: "/docs", label: "Documentation" },
+  { href: "/benchmarks", label: "Benchmarks" },
+  { href: "https://github.com/itslokeshx/OntoGraph", label: "GitHub", external: true },
+];
+
+export default function Navbar() {
+  const [scrolled, setScrolled] = useState(false);
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const cur = document.documentElement.getAttribute("data-theme");
+    setTheme(cur === "dark" ? "dark" : "light");
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    document.documentElement.setAttribute("data-theme", next);
+    try {
+      localStorage.setItem("og-theme", next);
+    } catch {
+      // ignore storage failure
+    }
+  }
+
+  return (
+    <header
+      style={{
+        position: "sticky",
+        top: 0,
+        zIndex: 40,
+        height: "var(--header-h)",
+        backgroundColor: scrolled ? "var(--header-bg)" : "transparent",
+        backdropFilter: scrolled ? "blur(10px)" : "none",
+        borderBottom: scrolled ? "1px solid var(--border)" : "1px solid transparent",
+        transition: "background-color 180ms cubic-bezier(0.2,0,0,1), border-color 180ms cubic-bezier(0.2,0,0,1)",
+      }}
+    >
+      <div
+        className="og-container"
+        style={{
+          height: "100%",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: "1rem",
+        }}
+      >
+        <a
+          href="/"
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "0.55rem",
+            textDecoration: "none",
+            fontFamily: "var(--font-display)",
+            fontSize: "1.2rem",
+            fontWeight: 500,
+            letterSpacing: "-0.015em",
+            minHeight: "40px",
+          }}
+        >
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M18.2 7.2A8 8 0 1 0 19.5 14" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+            <line x1="8.2" y1="15.2" x2="12.2" y2="9.2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+            <line x1="12.2" y1="9.2" x2="16.4" y2="14.2" stroke="var(--accent)" strokeWidth="1.4" strokeLinecap="round" />
+            <line x1="8.2" y1="15.2" x2="16.4" y2="14.2" stroke="currentColor" strokeWidth="1.05" strokeDasharray="1.5 1.8" opacity="0.7" />
+            <circle cx="8.2" cy="15.2" r="2" fill="currentColor" />
+            <circle cx="12.2" cy="9.2" r="2" fill="currentColor" />
+            <circle cx="16.4" cy="14.2" r="2.2" fill="var(--accent)" />
+          </svg>
+          <span>OntoGraph</span>
+        </a>
+
+        <nav aria-label="Primary" className="hidden lg:flex" style={{ alignItems: "center", gap: "1.25rem" }}>
+          {NAV_LINKS.map((item) => (
+            <a
+              key={item.href}
+              href={item.href}
+              target={item.external ? "_blank" : undefined}
+              rel={item.external ? "noreferrer" : undefined}
+              style={{
+                fontSize: "0.9rem",
+                color: "var(--text-muted)",
+                textDecoration: "none",
+                minHeight: "40px",
+                display: "inline-flex",
+                alignItems: "center",
+                transition: "color 150ms cubic-bezier(0.2,0,0,1)",
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.color = "var(--text)")}
+              onMouseLeave={(e) => (e.currentTarget.style.color = "var(--text-muted)")}
+            >
+              {item.label}
+            </a>
+          ))}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+            style={{
+              width: "40px",
+              height: "40px",
+              borderRadius: "var(--radius-md)",
+              border: "1px solid var(--border)",
+              background: "var(--surface)",
+              color: "var(--text)",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              cursor: "pointer",
+            }}
+          >
+            {theme === "dark" ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
+          </button>
+          <a href="/install" className="og-btn og-btn-primary" style={{ minHeight: "38px", paddingInline: "1rem" }}>
+            Get started
+          </a>
+        </nav>
+
+        <div className="flex lg:hidden" style={{ alignItems: "center", gap: "0.5rem" }}>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+            style={{
+              width: "44px",
+              height: "44px",
+              borderRadius: "var(--radius-md)",
+              border: "1px solid var(--border)",
+              background: "var(--surface)",
+              color: "var(--text)",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              cursor: "pointer",
+            }}
+          >
+            {theme === "dark" ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-expanded={menuOpen}
+            style={{
+              width: "44px",
+              height: "44px",
+              borderRadius: "var(--radius-md)",
+              border: "1px solid var(--border)",
+              background: "var(--surface)",
+              color: "var(--text)",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              cursor: "pointer",
+            }}
+          >
+            {menuOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
+          </button>
+        </div>
+      </div>
+
+      {menuOpen && (
+        <div
+          className="lg:hidden"
+          style={{
+            backgroundColor: "var(--surface)",
+            borderBottom: "1px solid var(--border)",
+            padding: "0.75rem 1.25rem 1.25rem",
+          }}
+        >
+          <nav aria-label="Mobile" style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+            {NAV_LINKS.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                target={item.external ? "_blank" : undefined}
+                rel={item.external ? "noreferrer" : undefined}
+                onClick={() => setMenuOpen(false)}
+                style={{
+                  minHeight: "44px",
+                  display: "flex",
+                  alignItems: "center",
+                  color: "var(--text)",
+                  textDecoration: "none",
+                  borderBottom: "1px solid var(--border)",
+                }}
+              >
+                {item.label}
+              </a>
+            ))}
+            <a
+              href="/install"
+              onClick={() => setMenuOpen(false)}
+              className="og-btn og-btn-primary"
+              style={{ marginTop: "0.75rem" }}
+            >
+              Get started
+            </a>
+          </nav>
+        </div>
+      )}
+    </header>
+  );
+}
