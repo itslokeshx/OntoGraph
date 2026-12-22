@@ -178,15 +178,21 @@ export default function ThreeHeroGraph() {
 
     const readThemeColors = () => {
       const s = getComputedStyle(document.documentElement);
-      const ink = new THREE.Color(s.getPropertyValue("--text").trim() || "#24231F");
-      const muted = new THREE.Color(s.getPropertyValue("--text-muted").trim() || "#5F5D56");
-      const border = new THREE.Color(s.getPropertyValue("--border").trim() || "#E1DED5");
-      const accent = new THREE.Color(s.getPropertyValue("--accent").trim() || "#B94F32");
-      const surface = s.getPropertyValue("--surface").trim() || "#FFFEFA";
-      const textCss = s.getPropertyValue("--text").trim() || "#24231F";
-      const mutedCss = s.getPropertyValue("--text-muted").trim() || "#5F5D56";
+      const ink = new THREE.Color(s.getPropertyValue("--text").trim() || "#141413");
+      const muted = new THREE.Color(s.getPropertyValue("--text-muted").trim() || "#5E5D59");
+      const border = new THREE.Color(s.getPropertyValue("--border").trim() || "#E6E4DD");
+      const accent = new THREE.Color(s.getPropertyValue("--accent-clay").trim() || "#D97757");
+      const surface = s.getPropertyValue("--surface").trim() || "#FFFFFF";
+      const textCss = s.getPropertyValue("--text").trim() || "#141413";
+      const mutedCss = s.getPropertyValue("--text-muted").trim() || "#5E5D59";
       return { ink, muted, border, accent, surface, textCss, mutedCss };
     };
+    // Cache colors and refresh only on theme toggle — never call getComputedStyle inside rAF!
+    let cachedColors = readThemeColors();
+    const themeObs = new MutationObserver(() => {
+      cachedColors = readThemeColors();
+    });
+    themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
     const raycaster = new THREE.Raycaster();
     const ptr = new THREE.Vector2();
@@ -278,7 +284,7 @@ export default function ThreeHeroGraph() {
         group.rotation.x += (rotRef.current.x + targetParallaxRef.current.x - group.rotation.x) * 0.08;
         group.rotation.y += (rotRef.current.y + targetParallaxRef.current.y - group.rotation.y) * 0.08;
 
-        const c = readThemeColors();
+        const c = cachedColors;
         ringMat.color.copy(c.border);
         (ringB.material as THREE.MeshBasicMaterial).color.copy(c.border);
 
@@ -354,6 +360,7 @@ export default function ThreeHeroGraph() {
       window.cancelAnimationFrame(raf);
       ro.disconnect();
       io.disconnect();
+      themeObs.disconnect();
       mount.removeEventListener("pointermove", onPointerMove);
       mount.removeEventListener("pointerdown", onPointerDown);
       mount.removeEventListener("pointerup", onPointerUp);

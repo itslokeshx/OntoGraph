@@ -7,7 +7,7 @@ void main() {
 }
 `;
 
-// Calm Anthropic-editorial topographic contour lines & subtle terracotta field.
+// Fast single-pass 3-octave FBM topographic shader (zero nested double-FBM for locked 60fps scroll).
 const FRAG = `
 precision mediump float;
 uniform vec2 u_res;
@@ -17,7 +17,7 @@ uniform float u_scroll;
 uniform float u_dark;
 
 float hash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
 float noise(vec2 p) {
@@ -25,7 +25,7 @@ float noise(vec2 p) {
   vec2 f = fract(p);
   vec2 u = f * f * (3.0 - 2.0 * f);
   return mix(
-    mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
+    mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
     mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
     u.y
   );
@@ -34,9 +34,9 @@ float noise(vec2 p) {
 float fbm(vec2 p) {
   float v = 0.0;
   float a = 0.5;
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < 3; i++) {
     v += a * noise(p);
-    p *= 2.03;
+    p *= 2.02;
     a *= 0.5;
   }
   return v;
@@ -49,38 +49,29 @@ void main() {
 
   vec2 m = vec2((u_mouse.x - 0.5) * aspect, (1.0 - u_mouse.y) - 0.5);
   float dist = length(p - m);
-  float pull = exp(-dist * 3.1) * 0.14;
-  p += normalize(p - m + vec2(0.0001)) * pull;
+  p += normalize(p - m + vec2(0.0001)) * (exp(-dist * 3.0) * 0.11);
 
-  float t = u_time * 0.055;
-  vec2 q = p * 2.1 + vec2(t * 0.45, -u_scroll * 0.65);
-  float field = fbm(q + fbm(q * 1.15 - vec2(0.0, t * 0.35)));
+  float t = u_time * 0.038;
+  float field = fbm(p * 2.15 + vec2(t * 0.5, -u_scroll * 0.55));
+  float contour = abs(fract(field * 9.0) - 0.5);
+  float line = 1.0 - smoothstep(0.0, 0.034, contour);
 
-  // Delicate cartographic contour lines
-  float contour = abs(fract(field * 10.5) - 0.5);
-  float line = 1.0 - smoothstep(0.0, 0.032, contour);
+  float warmth = exp(-dist * 2.2) * 0.042 + exp(-length(p - vec2(0.36 * aspect, 0.22)) * 1.9) * 0.028;
 
-  // Very soft terracotta warmth near pointer & upper-right graph quadrant
-  float glow = exp(-dist * 2.4) * 0.055 + exp(-length(p - vec2(0.38 * aspect, 0.22)) * 1.9) * 0.038;
+  // Formal Anthropic Ivory (#FAF9F5) & Obsidian (#141413) with subtle Clay (#D97757)
+  vec3 bgLight = vec3(0.9804, 0.9765, 0.9608);
+  vec3 lineLight = vec3(0.885, 0.875, 0.843);
+  vec3 clay = vec3(0.8510, 0.4667, 0.3412);
 
-  vec3 bgLight = vec3(0.9725, 0.9686, 0.9490);    // #F8F7F2
-  vec3 lineLight = vec3(0.86, 0.84, 0.79);
-  vec3 accentLight = vec3(0.7255, 0.3098, 0.1961); // #B94F32
-
-  vec3 bgDark = vec3(0.0980, 0.0980, 0.0902);      // #191917
-  vec3 lineDark = vec3(0.24, 0.23, 0.21);
-  vec3 accentDark = vec3(0.8980, 0.5412, 0.4078);  // #E58A68
+  vec3 bgDark = vec3(0.0784, 0.0784, 0.0745);
+  vec3 lineDark = vec3(0.185, 0.182, 0.172);
 
   vec3 col = mix(bgLight, bgDark, u_dark);
   vec3 lCol = mix(lineLight, lineDark, u_dark);
-  vec3 aCol = mix(accentLight, accentDark, u_dark);
+  col = mix(col, lCol, line * (u_dark > 0.5 ? 0.55 : 0.46));
+  col = mix(col, clay, warmth + line * exp(-dist * 2.5) * 0.09);
 
-  col = mix(col, lCol, line * (u_dark > 0.5 ? 0.52 : 0.48));
-  col = mix(col, aCol, glow + line * exp(-dist * 2.6) * 0.14);
-
-  // Subtle paper grain
-  float grain = (hash(gl_FragCoord.xy + fract(u_time)) - 0.5) * 0.012;
-  gl_FragColor = vec4(clamp(col + grain, 0.0, 1.0), 1.0);
+  gl_FragColor = vec4(col, 1.0);
 }
 `;
 
@@ -130,15 +121,17 @@ export default function AmbientShader() {
     let targetMouse = { x: 0.65, y: 0.35 };
     let mouse = { x: 0.65, y: 0.35 };
     let scrollNorm = 0;
+    let targetScroll = 0;
+    let maxScroll = 1;
     let isDark = document.documentElement.getAttribute("data-theme") === "dark" ? 1 : 0;
     let raf = 0;
     let running = !document.hidden;
 
-    const resize = () => {
-      // Render at capped resolution for whisper-quiet GPU/battery draw.
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
-      const w = Math.max(1, Math.floor(window.innerWidth * dpr * 0.75));
-      const h = Math.max(1, Math.floor(window.innerHeight * dpr * 0.75));
+    const updateBounds = () => {
+      maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      // 0.5x bilinear resolution gives velvety smooth lines with ~4x less GPU load.
+      const w = Math.max(1, Math.floor(window.innerWidth * 0.5));
+      const h = Math.max(1, Math.floor(window.innerHeight * 0.5));
       canvas.width = w;
       canvas.height = h;
       gl.viewport(0, 0, w, h);
@@ -149,30 +142,31 @@ export default function AmbientShader() {
       targetMouse.y = e.clientY / Math.max(1, window.innerHeight);
     };
     const onScroll = () => {
-      const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      scrollNorm = Math.min(1, window.scrollY / max);
+      targetScroll = Math.min(1, window.scrollY / maxScroll);
     };
     const onVis = () => {
       running = !document.hidden;
     };
 
+    const ro = new ResizeObserver(updateBounds);
+    ro.observe(document.documentElement);
     const themeObs = new MutationObserver(() => {
       isDark = document.documentElement.getAttribute("data-theme") === "dark" ? 1 : 0;
     });
     themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
-    window.addEventListener("resize", resize);
     window.addEventListener("pointermove", onMove, { passive: true });
     window.addEventListener("scroll", onScroll, { passive: true });
     document.addEventListener("visibilitychange", onVis);
-    resize();
+    updateBounds();
     onScroll();
 
     const t0 = performance.now();
     const render = (now: number) => {
       if (running) {
-        mouse.x += (targetMouse.x - mouse.x) * 0.05;
-        mouse.y += (targetMouse.y - mouse.y) * 0.05;
+        mouse.x += (targetMouse.x - mouse.x) * 0.045;
+        mouse.y += (targetMouse.y - mouse.y) * 0.045;
+        scrollNorm += (targetScroll - scrollNorm) * 0.08;
         gl.uniform2f(uRes, canvas.width, canvas.height);
         gl.uniform1f(uTime, (now - t0) * 0.001);
         gl.uniform2f(uMouse, mouse.x, mouse.y);
@@ -186,7 +180,7 @@ export default function AmbientShader() {
 
     return () => {
       window.cancelAnimationFrame(raf);
-      window.removeEventListener("resize", resize);
+      ro.disconnect();
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("scroll", onScroll);
       document.removeEventListener("visibilitychange", onVis);

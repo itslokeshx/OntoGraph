@@ -42,9 +42,8 @@ export default function Navbar() {
         zIndex: 40,
         height: "var(--header-h)",
         backgroundColor: scrolled ? "var(--header-bg)" : "transparent",
-        backdropFilter: scrolled ? "blur(10px)" : "none",
         borderBottom: scrolled ? "1px solid var(--border)" : "1px solid transparent",
-        transition: "background-color 180ms cubic-bezier(0.2,0,0,1), border-color 180ms cubic-bezier(0.2,0,0,1)",
+        transition: "background-color 160ms cubic-bezier(0.22,1,0.36,1), border-color 160ms cubic-bezier(0.22,1,0.36,1)",
       }}
     >
       <div

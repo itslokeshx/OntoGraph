@@ -68,9 +68,9 @@ export default function Installer() {
                   borderRadius: "var(--radius-md)",
                   fontSize: "0.84rem",
                   fontWeight: active ? 500 : 400,
-                  border: `1px solid ${active ? "var(--accent)" : "var(--border)"}`,
-                  background: active ? "var(--accent)" : "var(--surface)",
-                  color: active ? "var(--accent-ink)" : "var(--text)",
+                  border: `1px solid ${active ? "var(--btn-primary-bg)" : "var(--border)"}`,
+                  background: active ? "var(--btn-primary-bg)" : "var(--surface)",
+                  color: active ? "var(--btn-primary-fg)" : "var(--text)",
                   cursor: "pointer",
                   transition: "background-color 150ms cubic-bezier(0.2,0,0,1), color 150ms cubic-bezier(0.2,0,0,1)",
                 }}

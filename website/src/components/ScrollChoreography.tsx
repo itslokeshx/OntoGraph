@@ -37,16 +37,16 @@ export default function ScrollChoreography() {
 
       const heroItems = gsap.utils.toArray<HTMLElement>("[data-hero-stagger]");
       if (heroItems.length) {
+        // Keep hero content opaque at first paint for instant LCP and zero flash.
         gsap.fromTo(
           heroItems,
-          { opacity: 0.01, y: 12 },
+          { y: 10 },
           {
-            opacity: 1,
             y: 0,
-            duration: 0.48,
-            stagger: 0.06,
-            ease: "power3.out",
-            clearProps: "transform,opacity",
+            duration: 0.42,
+            stagger: 0.045,
+            ease: "power2.out",
+            clearProps: "transform",
           }
         );
       }
