@@ -1,36 +1,36 @@
-/* OntoGraph — Exact Anthropic-balanced Color System */
+/* OntoGraph — Eye-Comfort Warm Paper (Light) & Obsidian (Dark) Color System */
 /* WCAG 2.2 AA/AAA verified; #080808 graph showcase across both modes */
 
 :root {
   color-scheme: light;
-  --bg: #faf9f5;
-  --surface: #f3f2ed;
-  --surface-sunk: #eceae2;
-  --text: #141413;
-  --text-muted: #5e5d59;
-  --nav-pill: #f4f3ee;
-  --border: #e8e7e2;
-  --border-control: #8c8981;
-  --btn-primary-bg: #141413;
-  --btn-primary-hover: #2c2b28;
-  --btn-primary-fg: #faf9f5;
+  --bg: #ece8df;
+  --surface: #f3f0e8;
+  --surface-sunk: #e2ddd2;
+  --text: #1e1d1a;
+  --text-muted: #54514a;
+  --nav-pill: #e3dfd5;
+  --border: #d2ccc0;
+  --border-control: #7e7a70;
+  --btn-primary-bg: #1e1d1a;
+  --btn-primary-hover: #312f2a;
+  --btn-primary-fg: #f3f0e8;
   --graph-bg: #080808;
   --graph-ink: #faf9f5;
   --graph-muted: #b8b7b0;
   --graph-border: #2c2c29;
-  --accent: #c4613f;
+  --accent: #bd5a38;
   --accent-clay: #d97757;
-  --accent-text: #a84d2e;
-  --accent-hover: #8c3d22;
-  --accent-ink: #faf9f5;
-  --accent-soft: rgba(217, 119, 87, 0.12);
-  --spotlight-tint: rgba(217, 119, 87, 0.08);
-  --focus-ring: #a84d2e;
-  --header-bg: rgba(250, 249, 245, 0.94);
-  --ok-text: #2a5939;
-  --ok-soft: rgba(42, 89, 57, 0.1);
-  --warn-text: #7a4b10;
-  --warn-soft: rgba(122, 75, 16, 0.1);
+  --accent-text: #9a4326;
+  --accent-hover: #7d341c;
+  --accent-ink: #f3f0e8;
+  --accent-soft: rgba(196, 97, 63, 0.12);
+  --spotlight-tint: rgba(196, 97, 63, 0.075);
+  --focus-ring: #9a4326;
+  --header-bg: rgba(236, 232, 223, 0.94);
+  --ok-text: #245435;
+  --ok-soft: rgba(36, 84, 53, 0.1);
+  --warn-text: #73460d;
+  --warn-soft: rgba(115, 70, 13, 0.1);
 
   --font-display: "Newsreader", Georgia, "Times New Roman", serif;
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;

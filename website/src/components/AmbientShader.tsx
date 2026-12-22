@@ -58,9 +58,9 @@ void main() {
 
   float warmth = exp(-dist * 2.2) * 0.042 + exp(-length(p - vec2(0.36 * aspect, 0.22)) * 1.9) * 0.028;
 
-  // Formal Anthropic Ivory (#FAF9F5) & Obsidian (#141413) with subtle Clay (#D97757)
-  vec3 bgLight = vec3(0.9804, 0.9765, 0.9608);    // #FAF9F5
-  vec3 lineLight = vec3(0.9098, 0.9059, 0.8863);  // #E8E7E2
+  // Eye-comfort Warm Paper (#ECE8DF) & Obsidian (#141413) with subtle Clay (#D97757)
+  vec3 bgLight = vec3(0.9255, 0.9098, 0.8745);    // #ECE8DF
+  vec3 lineLight = vec3(0.8235, 0.8000, 0.7529);  // #D2CCC0
   vec3 clay = vec3(0.8510, 0.4667, 0.3412);       // #D97757
 
   vec3 bgDark = vec3(0.0784, 0.0784, 0.0745);     // #141413
@@ -68,7 +68,7 @@ void main() {
 
   vec3 col = mix(bgLight, bgDark, u_dark);
   vec3 lCol = mix(lineLight, lineDark, u_dark);
-  col = mix(col, lCol, line * (u_dark > 0.5 ? 0.55 : 0.46));
+  col = mix(col, lCol, line * (u_dark > 0.5 ? 0.55 : 0.52));
   col = mix(col, clay, warmth + line * exp(-dist * 2.5) * 0.09);
 
   gl_FragColor = vec4(col, 1.0);
