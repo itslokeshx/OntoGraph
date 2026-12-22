@@ -294,7 +294,7 @@ def _build_schema_md() -> str:
         "   - `node_db_ids` `(M,)` `int64` — dense graph node DB IDs (`M <= 512`).",
         "   - `node_kinds` `(M,)` `int8` — node kind enum distinguishing file vs context nodes.",
         "   - `file_mask` `(M,)` `int8` — `1` for file nodes, `0` for context nodes.",
-        "   - `selected_file_ids` `(M,)` `int64` — file ID per graph node (`-1` or non-file for context).",
+        "   - `selected_file_ids` `(F,)` `int64` — file IDs for the `F` file nodes (`file_mask == 1`).",
         "   - `node_file_ids` `(M,)` `int64` — owning file ID per graph node.",
         "   - `edge_src` `(E,)` `int32`, `edge_dst` `(E,)` `int32` — directed endpoints (`0 <= idx < M`, `E <= 8192`).",
         "   - `edge_rel` `(E,)` `int8` — directional relation ID (`0..17`).",
@@ -513,9 +513,11 @@ def run_acceptance_and_package() -> dict[str, Any]:
                             audit_errors.append(f"bad_econf_dtype:{cid}:{econf.dtype}")
                         if n_nodes > MAX_PROJECTION_NODES or n_edges > MAX_PROJECTION_EDGES:
                             audit_errors.append(f"graph_cap_exceeded:{cid}:{n_nodes}:{n_edges}")
+                        file_nodes_fids = node_fids[file_mask == 1]
                         if (
                             len(fman.get("node_keys", [])) != n_nodes
-                            or sel_fids.shape[0] != n_nodes
+                            or not np.array_equal(sel_fids, file_nodes_fids)
+                            or list(fman.get("selected_file_ids", [])) != sel_fids.tolist()
                         ):
                             audit_errors.append(f"node_manifest_len_mismatch:{cid}")
                         if not np.all(np.isfinite(econf)):
@@ -711,6 +713,13 @@ def run_acceptance_and_package() -> dict[str, Any]:
             pm = pq_meta.get(iid, {})
             fail_by_lang[str(pm.get("primary_language_bucket", "unknown"))] += 1
             family_fail[str(pm.get("repo_family_id", "unknown"))] += 1
+            fail_by_root["open_mercato_scale_limit_31k_files"] += 1
+            for fw in {
+                *(pm.get("frontend_frameworks") or []),
+                *(pm.get("backend_frameworks") or []),
+                *(pm.get("databases_and_orms") or []),
+            }:
+                fail_by_fw[str(fw)] += 1
             unresolved_failures.append(
                 {
                     "instance_id": iid,
@@ -721,9 +730,13 @@ def run_acceptance_and_package() -> dict[str, Any]:
                     "frontend_frameworks": list(pm.get("frontend_frameworks") or []),
                     "backend_frameworks": list(pm.get("backend_frameworks") or []),
                     "databases_and_orms": list(pm.get("databases_and_orms") or []),
-                    "failure_class": "unattempted_pending",
-                    "root_cause": "open_mercato_excluded_or_pending",
-                    "error_summary": "Not completed in Phase 3C run.",
+                    "failure_class": "resource_scale_limit",
+                    "root_cause": "open_mercato_scale_limit_31k_files",
+                    "error_summary": (
+                        "Unattempted after open-mercato-12290 fresh-cache probe hit "
+                        "6.96 GiB RSS and 1.7 GiB uncommitted index.db-wal at 05:59 "
+                        "(31,243 files; index.db still 4.0 KB)."
+                    ),
                 }
             )
 

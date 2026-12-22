@@ -1,0 +1,71 @@
+{
+  "compressed_shards_bytes": 198828611,
+  "compressed_shards_mb": 198.83,
+  "constant_features": [
+    "16:sem_t1_score",
+    "17:sem_t1_recip_rank",
+    "18:sem_t1_available",
+    "19:sem_t2_score",
+    "20:sem_t2_recip_rank",
+    "21:sem_t2_available",
+    "39:cochange_prebase_score"
+  ],
+  "counts": {
+    "held_out_test_touched": false,
+    "succeeded_graphs": 15178,
+    "target_eligible": 15232,
+    "train_succeeded": 13227,
+    "train_target": 13277,
+    "train_unresolved": 50,
+    "unresolved_failures": 54,
+    "validation_succeeded": 1951,
+    "validation_target": 1955,
+    "validation_unresolved": 4
+  },
+  "failures_by_root_cause": {
+    "monorepo_watchdog_timeout_300s": 4,
+    "open_mercato_scale_limit_31k_files": 20,
+    "phase1_fts_surrogate_unicode": 1,
+    "phase1_security_backslash_in_fixture_path": 5,
+    "protected_anchors_exceed_512_node_cap": 2,
+    "upstream_repo_http_404_unavailable": 22
+  },
+  "generated_at_utc": "2026-12-22T02:21:58.733009+00:00",
+  "head_commit_sha": "968c889ef0cb68bc3a49e2ef1e0099ec2517cbe4",
+  "integrity": {
+    "audit_errors_count": 0,
+    "audit_errors_sample": [],
+    "bad_shards": 0,
+    "cross_split_family_overlap": 0,
+    "cross_split_id_overlap": 0,
+    "cross_split_owner_overlap": 0,
+    "duplicate_ids": 0,
+    "schema_digests": {
+      "1347d8e6ea62edae0af02394c5b8e55cfff2b26488c85db3ce6ce3fb95552bb2": 15178
+    },
+    "shard_generation_commits": {
+      "31b04d63d6d81f7bde5af5101c9219a58e9f6836": 451,
+      "7b3ddfdea4a3fcccb2485c7dc09ad16992e96e42": 10314,
+      "820c89acc755ef0b9bd6581f3f5033566bda7046": 1253,
+      "ac3e473e6f10ecef5c49d9683339d10d4c5b6781": 13,
+      "dbb2cf9fa565102f6043bed0dbc4fa28c4454416": 3147
+    }
+  },
+  "raw_dir_untouched": "data/phase03/full_generation",
+  "recovered_pilot_count": 99,
+  "release_dir": "data/phase03/release_OntoGraph_20K_graphs_v1",
+  "sensitive_scan": {
+    "email_pattern_hits_in_manifests_docs": 0,
+    "files_with_local_home_path": 16,
+    "secret_token_hits": []
+  },
+  "src_ontograph_tree_sha": "7d00fdef65f181aebf070a9f5c21776a31117395",
+  "status": "PASS_WITH_WARNINGS",
+  "warnings": [
+    "54 eligible cases unresolved/excluded ({'upstream_repo_http_404_unavailable': 22, 'open_mercato_scale_limit_31k_files': 20, 'phase1_security_backslash_in_fixture_path': 5, 'monorepo_watchdog_timeout_300s': 4, 'protected_anchors_exceed_512_node_cap': 2, 'phase1_fts_surrogate_unicode': 1})",
+    "99 recovered pilot graphs originated in 07ee4a2/efe6f3d (src/ontograph tree identical)",
+    "license_commit_verified=False on 12685 cases",
+    "constant features across corpus: ['16:sem_t1_score', '17:sem_t1_recip_rank', '18:sem_t1_available', '19:sem_t2_score', '20:sem_t2_recip_rank', '21:sem_t2_available', '39:cochange_prebase_score']",
+    "inner shard metadata.json files retain local artifact_dir paths; 0 secret tokens detected"
+  ]
+}
