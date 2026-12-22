@@ -22,6 +22,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from ontograph import __version__
 from ontograph.mcp.auth import build_token_verifier
 from ontograph.mcp.config import MCPServerConfig
 from ontograph.mcp.errors import pack_error_response
@@ -174,7 +175,7 @@ def build_mcp_server(
         title="OntoGraph Code Intelligence",
         description="Local-first, read-only, budget-packed codebase intelligence MCP server.",
         instructions=SERVER_INSTRUCTIONS,
-        version="0.1.0",
+        version=__version__,
         token_verifier=verifier if auth_cfg is not None else None,
         auth=auth_cfg,
         log_level="WARNING",
