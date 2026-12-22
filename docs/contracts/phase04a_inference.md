@@ -51,7 +51,8 @@ Use `--mode graph` to invoke `compact_gnn` (and optionally `--prefer-safetensors
 - Rejects `.pkl`, `.pickle`, `.joblib`, `.pt`, `.pth`, `.ckpt`, and `.bin` files anywhere in a bundle directory.
 - Verifies manifest SHA-256 digests for every required file, runtime `features-v1` schema digest, `ONTOLOGY_SCHEMA_HASH`, and expected Phase 3 training `dataset_digest` (`c48d1f6c...`).
 - Enforces `max_artifact_bytes` (`2 MiB` default) on weights.
-- Re-reads GNN weights with `O_NOFOLLOW`, checks SHA-256 against the verified manifest (TOCTOU-safe), parses NPZ with `allow_pickle=False` or Safetensors in-memory, verifies optional `*_tensors.json` names/shapes/dtypes, checks exact `126,151` parameter count, checks `train_config.relation_mode == "typed"`, validates `float32` finiteness, sets `model.eval()`, and disables gradients.
+- LightGBM decodes the exact SHA-256-verified `lightgbm_model.txt` bytes strictly as UTF-8 and initializes `lgb.Booster(model_str=...)` in memory without reopening the file (TOCTOU-safe).
+- GNN weights are re-read with `O_NOFOLLOW`, checks SHA-256 against the verified manifest (TOCTOU-safe), parses NPZ with `allow_pickle=False` or Safetensors in-memory, verifies optional `*_tensors.json` names/shapes/dtypes, checks exact `126,151` parameter count, checks `train_config.relation_mode == "typed"`, validates `float32` finiteness, sets `model.eval()`, and disables gradients.
 - LightGBM receives raw unnormalized `features-v1` `(N, 40)` arrays; Compact GNN applies the exported train-fitted `FeaturePreprocessor` (`digest=0021ca07...`) without refitting.
 - Production inference never loads `PackedGraphDataset`, benchmark Parquet corpora, ground-truth labels, or training checkpoints.
 

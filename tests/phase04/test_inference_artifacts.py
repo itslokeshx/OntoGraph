@@ -53,11 +53,15 @@ def _rehash_manifest(bundle_dir: Path, manifest_name: str, extra_updates: dict[s
 def test_real_lightgbm_bundle_verifies() -> None:
     cfg = InferenceConfig()
     bundle = verify_lightgbm_bundle(LGB_BUNDLE, cfg)
+    raw = (LGB_BUNDLE / "lightgbm_model.txt").read_bytes()
     assert bundle.best_iteration == EXPECTED_LIGHTGBM_BEST_ITERATION
     assert bundle.protect_direct_anchors is False
     assert bundle.dataset_digest == EXPECTED_TRAINING_DATASET_DIGEST
     assert bundle.model_size_bytes == 999_910
     assert bundle.model_size_bytes < cfg.max_artifact_bytes
+    assert bundle.model_sha256 == sha256_bytes(raw)
+    assert bundle.model_text == raw.decode("utf-8", errors="strict")
+    assert "tree\nversion=" not in repr(bundle)
 
 
 @pytest.mark.skipif(not GNN_BUNDLE.is_dir(), reason="Compact GNN bundle not present locally")
@@ -195,9 +199,118 @@ def test_lightgbm_tampering_and_security_rejections(tmp_path: Path) -> None:
     with pytest.raises(ArtifactVerificationError, match="tree header"):
         verify_lightgbm_bundle(b_notree, cfg)
 
+    # Invalid UTF-8 byte beyond byte 512 (manifest rehashed so strict full decode triggers)
+    b_utf8 = _copy_bundle(LGB_BUNDLE, tmp_path / "lgb_utf8")
+    m_utf8 = b_utf8 / "lightgbm_model.txt"
+    m_utf8.write_bytes(m_utf8.read_bytes() + b"\xff\xfe")
+    _rehash_manifest(b_utf8, "lightgbm_model_manifest.json", {})
+    with pytest.raises(ArtifactVerificationError, match="valid UTF-8"):
+        verify_lightgbm_bundle(b_utf8, cfg)
+
     # Oversized artifact rejected by max_artifact_bytes / size cap
     with pytest.raises(ArtifactVerificationError, match="max_artifact_bytes|exceeds size cap"):
         verify_lightgbm_bundle(LGB_BUNDLE, InferenceConfig(max_artifact_bytes=1024))
+
+
+@pytest.mark.skipif(not LGB_BUNDLE.is_dir(), reason="LightGBM bundle not present locally")
+def test_lightgbm_toctou_file_replacement_uses_verified_bytes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lgb = pytest.importorskip("lightgbm")
+    from ontograph.inference import lightgbm_ranker as lgb_mod
+    from ontograph.inference.contracts import CandidateGraphInputs
+    from ontograph.training.schema import (
+        DISABLED_FEATURE_INDICES,
+        FEATURE_DIM,
+        SLOT_BM25_NORM,
+        SLOT_BM25_RECIP_RANK,
+    )
+
+    ref_booster = lgb.Booster(model_file=str(LGB_BUNDLE / "lightgbm_model.txt"))
+    feats = np.zeros((6, FEATURE_DIM), dtype=np.float32)
+    feats[:, SLOT_BM25_NORM] = np.linspace(1.0, 0.1, 6, dtype=np.float32)
+    feats[:, SLOT_BM25_RECIP_RANK] = 1.0 / np.arange(1, 7, dtype=np.float32)
+    for d in DISABLED_FEATURE_INDICES:
+        feats[:, d] = 0.0
+    sample = CandidateGraphInputs(
+        query_id="toctou_q0",
+        features=feats,
+        file_ids=tuple(range(1, 7)),
+        paths=tuple(f"src/f{i}.py" for i in range(6)),
+        cand_to_node=np.arange(6, dtype=np.int32),
+        node_kinds=np.zeros(6, dtype=np.int8),
+        node_file_mask=np.ones(6, dtype=np.int8),
+        node_to_cand=np.arange(6, dtype=np.int32),
+        edge_src=np.zeros(0, dtype=np.int32),
+        edge_dst=np.zeros(0, dtype=np.int32),
+        edge_rel=np.zeros(0, dtype=np.int8),
+        edge_conf=np.zeros(0, dtype=np.float32),
+    )
+    expected_scores = np.asarray(
+        ref_booster.predict(feats, num_iteration=EXPECTED_LIGHTGBM_BEST_ITERATION, num_threads=2),
+        dtype=np.float32,
+    )
+
+    orig_verify = lgb_mod.verify_lightgbm_bundle
+    orig_booster = lgb.Booster
+    seen_calls: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
+
+    def _spy_booster(*args: Any, **kwargs: Any) -> Any:
+        seen_calls.append((args, dict(kwargs)))
+        assert "model_file" not in kwargs, "LightGBM must not reopen model_file after verify"
+        assert "model_str" in kwargs, "LightGBM must initialize from verified model_str"
+        return orig_booster(*args, **kwargs)
+
+    monkeypatch.setattr(lgb, "Booster", _spy_booster)
+
+    # Case 1: file overwritten with corrupt payload between verify and lgb.Booster init
+    b_swap = _copy_bundle(LGB_BUNDLE, tmp_path / "lgb_swap")
+
+    def _verify_then_corrupt(bundle_dir: Path, config: InferenceConfig) -> Any:
+        res = orig_verify(bundle_dir, config)
+        (bundle_dir / "lightgbm_model.txt").write_bytes(b"corrupted post-verify payload\n")
+        return res
+
+    monkeypatch.setattr(lgb_mod, "verify_lightgbm_bundle", _verify_then_corrupt)
+    ranker_swap = lgb_mod.LightGBMRanker(InferenceConfig(lightgbm_bundle_dir=b_swap))
+    ranker_swap.load()
+    np.testing.assert_allclose(ranker_swap.score(sample), expected_scores, atol=0.0, rtol=0.0)
+    assert len(seen_calls) == 1
+    assert sha256_bytes(seen_calls[0][1]["model_str"].encode("utf-8")) == sha256_bytes(
+        (LGB_BUNDLE / "lightgbm_model.txt").read_bytes()
+    )
+
+    # Case 2: file deleted between verify and lgb.Booster init
+    b_del = _copy_bundle(LGB_BUNDLE, tmp_path / "lgb_del")
+
+    def _verify_then_unlink(bundle_dir: Path, config: InferenceConfig) -> Any:
+        res = orig_verify(bundle_dir, config)
+        (bundle_dir / "lightgbm_model.txt").unlink()
+        return res
+
+    monkeypatch.setattr(lgb_mod, "verify_lightgbm_bundle", _verify_then_unlink)
+    ranker_del = lgb_mod.LightGBMRanker(InferenceConfig(lightgbm_bundle_dir=b_del))
+    ranker_del.load()
+    np.testing.assert_allclose(ranker_del.score(sample), expected_scores, atol=0.0, rtol=0.0)
+    assert len(seen_calls) == 2
+
+    # Case 3: Booster(model_str=...) failure triggers explicit degraded fast -> light fallback
+    from ontograph.inference.config import RankingMode
+    from ontograph.inference.contracts import ModelHealth
+    from ontograph.inference.engine import InferenceEngine
+
+    def _fail_booster(*_args: Any, **_kwargs: Any) -> Any:
+        raise RuntimeError("simulated Booster model_str parse failure")
+
+    monkeypatch.setattr(lgb_mod, "verify_lightgbm_bundle", orig_verify)
+    monkeypatch.setattr(lgb, "Booster", _fail_booster)
+    eng = InferenceEngine(InferenceConfig(lightgbm_bundle_dir=LGB_BUNDLE))
+    _scores, meta = eng.rank(sample, mode=RankingMode.FAST)
+    assert meta.requested_mode == "fast"
+    assert meta.actual_ranker == "light_c1"
+    assert meta.degraded is True
+    assert meta.health_status == ModelHealth.DEGRADED
+    assert meta.fallback_reason is not None and "fast_unavailable:" in meta.fallback_reason
 
 
 @pytest.mark.skipif(not GNN_BUNDLE.is_dir(), reason="Compact GNN bundle not present locally")

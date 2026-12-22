@@ -16,7 +16,7 @@ import json
 import os
 import stat
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -74,7 +74,9 @@ class VerifiedLightGBMBundle:
     ontology_schema_hash: str
     dataset_digest: str
     model_size_bytes: int
+    model_sha256: str
     lightgbm_version_trained: str
+    model_text: str = field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -261,10 +263,10 @@ def verify_lightgbm_bundle(
             f"{config.max_artifact_bytes})"
         )
     try:
-        header = model_bytes[:512].decode("utf-8")
+        model_text = model_bytes.decode("utf-8", errors="strict")
     except UnicodeDecodeError as exc:
         raise ArtifactVerificationError("lightgbm_model.txt is not valid UTF-8 text") from exc
-    if "tree" not in header.splitlines()[:5]:
+    if "tree" not in model_text.splitlines()[:5]:
         raise ArtifactVerificationError("lightgbm_model.txt missing expected LightGBM tree header")
 
     best_iter = int(mf.get("best_iteration", 0))
@@ -287,7 +289,9 @@ def verify_lightgbm_bundle(
         ontology_schema_hash=str(mf["ontology_schema_hash"]),
         dataset_digest=ds_digest,
         model_size_bytes=len(model_bytes),
+        model_sha256=sha256_bytes(model_bytes),
         lightgbm_version_trained=lgb_ver,
+        model_text=model_text,
     )
 
 

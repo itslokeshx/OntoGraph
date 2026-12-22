@@ -53,11 +53,16 @@ class LightGBMRanker:
                 "Optional dependency 'lightgbm' is not installed"
             ) from exc
 
+        if not bundle.model_text:
+            raise ArtifactVerificationError(
+                "Verified LightGBM bundle missing in-memory model text "
+                f"for {bundle.model_path.name}"
+            )
         try:
-            booster = lgb.Booster(model_file=str(bundle.model_path))
+            booster = lgb.Booster(model_str=bundle.model_text)
         except Exception as exc:
             raise ArtifactVerificationError(
-                f"Failed to load LightGBM model file {bundle.model_path.name}: {exc}"
+                f"Failed to load LightGBM model string for {bundle.model_path.name}: {exc}"
             ) from exc
 
         if int(booster.num_feature()) != FEATURE_DIM:

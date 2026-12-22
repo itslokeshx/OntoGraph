@@ -17,7 +17,7 @@
 | All three ranking modes operational | **PASS** | `fast` (default, `lgb_tuned`), `graph` (optional, `compact_gnn`), and `light` (deterministic `C1` floor) verified via Python API and `ontograph locate` CLI (`text` and `--json`). |
 | Fallback chains & PyTorch isolation verified | **PASS** | `fast -> light`, `graph -> fast -> light`, `graph -> light`, and non-finite prediction fallback explicitly report `degraded=True` and `fallback_reason`. Fresh subprocess checks confirm `"torch" not in sys.modules` for `import ontograph.inference`, `light`, and `fast`, and `"lightgbm" not in sys.modules` for `light`. |
 | Live fixture smoke test (unmodified repo) | **PASS** | `tests/fixtures/full_stack_web` (13 files, query `"orders submit route handler fails"`) succeeded deterministically in all 3 modes with SHA-256 + `mtime_ns` snapshots unchanged before and after. |
-| No regression in Phase 1–3 tests | **PASS** | Core `.venv`: **`147 passed, 8 skipped`** (`19.32s`). Offline ML (`tests/phase04 tests/phase03`): **`25 passed`** (`10.71s`). |
+| No regression in Phase 1–3 tests | **PASS** | Core `.venv`: `147 passed, 8 skipped` (`19.32s`) prior full run; affected core `tests/phase04 tests/security` after TOCTOU fix: **`22 passed, 5 skipped`** (`2.27s`). Offline ML (`tests/phase04 tests/phase03`): **`26 passed`** (`7.37s`). |
 | Ruff & `mypy` clean | **PASS** | `ruff check src tests eval benchmarks scripts` → `All checks passed!`. `mypy src/ontograph` → `Success: no issues found in 78 source files`. |
 | Phase 4A performance targets | **PASS** | Weights `< 2 MiB` (`976.5 KB`, `511.6 KB`, `498.6 KB`). Compact GNN CPU p95 = `7.94 ms` across `1,951` real validation graphs and `22.34 ms` (`.npz`) / `38.72 ms` (`.safetensors`) on synthetic `512`-node / `8,192`-edge stress graphs (`< 50 ms` target). 500-query RSS delta `0.000 MiB` (`light`/`graph`), `+0.050 MiB` (`fast`). |
 | No repository / benchmark corruption | **PASS** | Zero diff vs `main` across `src/ontograph/{extractors,graph,index,resolve,retrieval,storage,training}`. Frozen SHA-256 digests unchanged (see Section 5). |
@@ -91,7 +91,9 @@ Because **`0` real validation graphs reach `512` nodes** (max real = `446` nodes
 ## 4. Security & Isolation Verification
 
 - Bundle loading (`src/ontograph/inference/artifacts.py`) refuses symlinked bundle dirs, symlinked members (`O_NOFOLLOW`), non-regular files, path traversal, forbidden `.pkl`/`.pickle`/`.joblib`/`.pt`/`.pth`/`.ckpt`/`.bin` extensions, schema/ontology/dataset digest mismatches, wrong architecture/variant (`primary`/`mlp_control` rejected), wrong `parameter_count`, non-`typed` `relation_mode`, tampered preprocessing digest, `NaN`/`Inf` or non-`float32` tensors, sidecar SHA-256 mismatches, and files exceeding `max_artifact_bytes` (`2 MiB`).
-- GNN weights are re-read with `O_NOFOLLOW`, SHA-256 re-verified against the manifest (TOCTOU-safe), and loaded strictly in memory (`io.BytesIO` with `allow_pickle=False` for NPZ; `safetensors.numpy.load(raw)` for Safetensors).
+- Both production rankers are TOCTOU-safe between verification and model initialization:
+  - LightGBM decodes the exact SHA-256-verified `lightgbm_model.txt` bytes strictly as UTF-8 (`errors="strict"`) in `verify_lightgbm_bundle()` (stored as `model_text` with `repr=False` alongside `model_sha256`) and initializes `lgb.Booster(model_str=...)` in memory without reopening the file. Regression tests cover post-verify overwrite, post-verify deletion, `model_file` non-use, invalid UTF-8 beyond byte 512, and `Booster(model_str=...)` failure fallback (`fast -> light`).
+  - GNN weights are re-read with `O_NOFOLLOW`, SHA-256 re-verified against the manifest, and loaded strictly in memory (`io.BytesIO` with `allow_pickle=False` for NPZ; `safetensors.numpy.load(raw)` for Safetensors).
 - Static isolation test verifies `src/ontograph/inference/*.py` contains zero references to `Corpus/`, `*.parquet`, `best_checkpoint.pt`, `gt_cand_label`, `gt_node_label`, or hardcoded personal paths (`/home/loki`).
 - Anchor policy asymmetry preserved verbatim: `anchor_retention_enforced=True` (Lane A pool retention) is explicitly reported separately from `protect_direct_anchors` (`False` natively for `lgb_tuned`, `True` for `compact_gnn` and `light_c1`).
 
@@ -115,7 +117,7 @@ Because **`0` real validation graphs reach `512` nodes** (max real = `446` nodes
 5. **50K-file latency/RAM & context packing deferred:** Live fixture timing reflects a 13-file repo; progressive context packing, token budgets, secret redaction of returned spans, 50K-file steady-state RAM, and the read-only MCP `stdio` server belong to Phase 4B–4G.
 6. **Optional ML dependencies not pinned in core `uv.lock`:** Core `.venv` keeps zero ML deps; `lightgbm`, `torch`, and `safetensors` are supplied via offline-cached extras (`docs/contracts/phase04a_inference.md`).
 7. **Artifact tracking note:** `artifacts/` is gitignored since Phase 3 cleanup, though previously committed files remain tracked in Git history (`208c6fc`); Phase 4A does not add or modify any model artifact or dataset file.
-8. **LightGBM `model_file` load:** LightGBM loads the verified native text model via `lgb.Booster(model_file=...)` after bundle SHA-256 verification (unlike GNN weights, which are re-read in-memory as bytes).
+8. **LightGBM `model_text` retention:** `VerifiedLightGBMBundle` retains the verified ~976.5 KB `model_text` string in memory on the cached ranker instance (`repr=False`); `health()` discards it immediately after verification.
 
 ---
 
