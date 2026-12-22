@@ -158,6 +158,6 @@ Source receipt: [`phase04g_workflow_evaluation.json`](phase04g_workflow_evaluati
    - **Frozen Phase 1–3 & artifact integrity:** `git diff --stat` empty across frozen source directories and `artifacts/`; SHA-256 digests unchanged (`94cc6ef1...` protocol, `91fd7a46...` train/val `SHA256SUMS`, `ff299b79...` test `SHA256SUMS`).
 8. **Remaining items requiring explicit user approval / GUI interaction:**
    - Global IDE settings for **Google Antigravity `agy 1.6.1`**, **VS Code `1.151.1`**, and **OpenCode `v2.6.6`** were NOT modified without permission, and no paid LLM turns were executed. Run/approve those interactive sessions if full LLM-driven tool execution badges are desired.
-   - Repository owner decision required on `LICENSE` selection before public distribution.
+   - Repository owner selected the **MIT License** (`LICENSE`, `pyproject.toml` metadata updated) for OntoGraph source code; `Corpus/`/`data/phase03*` remain private and trained weights stay outside the wheel pending upstream dataset-term verification.
 
 **Stopping on `phase4` before merging into `main` or publishing. Waiting for final approval.**

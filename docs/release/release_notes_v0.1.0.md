@@ -1,6 +1,6 @@
 # OntoGraph `v0.1.0rc1` Release Notes (Phase 4 Complete on `phase4`)
 
-> **Pre-publication release candidate:** Package version aligned to PEP 440 **`0.1.0rc1`** (`pyproject.toml`, `ontograph.__version__`, MCP server version, and built wheel `ontograph-0.1.0rc1-py3-none-any.whl`). OntoGraph is **not** published to PyPI yet and `phase4` has **not** been merged into `main`. No `LICENSE` file is committed yet — see [`licensing_review.md`](licensing_review.md).
+> **Pre-publication release candidate:** Package version aligned to PEP 440 **`0.1.0rc1`** (`pyproject.toml`, `ontograph.__version__`, MCP server version, and built wheel `ontograph-0.1.0rc1-py3-none-any.whl`). OntoGraph is **not** published to PyPI yet and `phase4` has **not** been merged into `main`. Repository source code is licensed under the **MIT License** ([`LICENSE`](../../LICENSE)); see [`licensing_review.md`](licensing_review.md) for dataset/model boundaries.
 
 ## Highlights
 
@@ -36,4 +36,4 @@
 | `cryptography` | `51.0.1` | Apache-2.0 OR BSD-3-Clause | Transitive `[mcp]` |
 | `opentelemetry-api` / `python-multipart` | `1.46.2` / `0.0.37` | Apache-2.0 | Transitive `[mcp]` |
 
-*(Repository license: **unspecified — no `LICENSE` file yet**; add before public release.)*
+*(Repository code license: **MIT License** — see [`LICENSE`](../../LICENSE). Private datasets `Corpus/` and `data/phase03*` remain excluded; trained weights stay outside the wheel pending upstream dataset-license review.)*

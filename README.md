@@ -18,7 +18,7 @@ When you give an AI coding agent a bug report or a noisy error log, it normally 
 >   - **Optional graph ranker:** **`compact_gnn`** (`compact_typed_s42_full_v1`, `126,151` params, `511.6 KB` `.npz`, `8.20 ms` p95, #1 overall held-out E2E `nDCG@10 = 0.6116`, missed native 95% CI vs `lgb_tuned` by `0.0001`: `[-0.0001, +0.0129]`).
 >   - **Deterministic fallback:** **`graph_assisted_c1`** (`C1`, zero ML dependency, always available, held-out E2E `nDCG@10 = 0.5490`).
 > - **Upcoming:** **Phase 5** end-to-end paired agent evaluation (**Gate G5**).
-> - **Key scientific & release caveats:** Single-seed `seed=42` models (Gate G3 `≥ 3` seeds pending); homogenized GNN ablation skipped; remote non-loopback OAuth IdP & native Windows/macOS runners unverified (use WSL on Windows); not published to PyPI yet; no `LICENSE` file committed yet.
+> - **Key scientific & release caveats:** Single-seed `seed=42` models (Gate G3 `≥ 3` seeds pending); homogenized GNN ablation skipped; remote non-loopback OAuth IdP & native Windows/macOS runners unverified (use WSL on Windows); not published to PyPI yet; repository source code is MIT-licensed ([`LICENSE`](LICENSE)) while `Corpus/` and `data/phase03*` remain private.
 
 - **Binding specification:** [`docs/blueprints/v1-final-architecture.pdf`](docs/blueprints/v1-final-architecture.pdf) *(overrides earlier drafts)*
 - **Documentation index:** [`docs/README.md`](docs/README.md) · **ADRs:** [`docs/adr/README.md`](docs/adr/README.md) · **Threat model:** [`docs/security/threat_model.md`](docs/security/threat_model.md)
@@ -295,7 +295,7 @@ ontograph serve --workspace <repo> --transport stdio            # default local 
 - Contributions: work on a feature branch, run `ruff check`, `mypy src/ontograph`, `pytest -q`, and preserve frozen Phase 1–3 digests.
 
 ### License & Artifact Provenance
-- **License:** No `LICENSE` file is committed yet — see [`docs/release/licensing_review.md`](docs/release/licensing_review.md) for dependency/dataset/model compliance notes and standard license options (owner decision required before public distribution).
+- **License:** **MIT License** ([`LICENSE`](LICENSE)) for OntoGraph source code. Core/MCP dependencies are permissive; `Corpus/` and `data/phase03*` remain private and trained weights stay outside the wheel pending upstream dataset-license review — see [`docs/release/licensing_review.md`](docs/release/licensing_review.md).
 - **Model & Dataset Provenance:** [`docs/release/model_provenance.md`](docs/release/model_provenance.md).
 
 ### Phase 3 Operations & Evaluation Commands

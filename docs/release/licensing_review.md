@@ -1,6 +1,6 @@
 # OntoGraph License, Dataset Attribution & Model Redistribution Review
 
-> **Decision required from repository owner:** No `LICENSE` file is committed yet. This document presents factual findings and standard license options **without selecting a license on your behalf**.
+> **Selected license:** The repository owner selected the **MIT License** ([`LICENSE`](../../LICENSE)) for OntoGraph's source code (`src/ontograph` and repository tooling). Private research datasets (`Corpus/`, `data/phase03*`) remain **excluded** from public redistribution, and trained model weights stay outside the wheel pending upstream dataset-term verification below.
 
 ## 1. Software Dependency Licenses (Core + Optional `[mcp]`)
 
@@ -33,7 +33,7 @@ Upstream sources recorded in `Corpus/OntoGraph-20K-v1.1/source_manifest.json`:
 
 Production bundles (`lightgbm_lambdamart_s42_tuned` `976.5 KB` text, `compact_typed_s42_full_v1` `511.6 KB` `.npz` / `498.6 KB` `.safetensors`) contain **derived numerical ranking parameters only** (no copied source code or raw issues). However, because they were trained on `OntoGraph-20K v1.1` where `license_commit_verified=False` for many upstream repositories, review whether any upstream dataset terms restrict commercial redistribution of derived model weights before publishing them alongside the code wheel. Keep weights **outside** the lean Python wheel until cleared.
 
-## 4. Project License Options (Owner Choice Required)
+## 4. Project License Selection (Adopted: MIT)
 
 | Option | Summary | Best Fit |
 | --- | --- | --- |
@@ -42,4 +42,4 @@ Production bundles (`lightgbm_lambdamart_s42_tuned` `976.5 KB` text, `compact_ty
 | **BSD-3-Clause** | Permissive with non-endorsement clause (matches `numpy`/`scipy`/`starlette`/`uvicorn`). | Academic / research-first Python tooling. |
 | **Dual / Proprietary (code open, weights restricted)** | Permissive license (MIT/Apache-2.0) for `src/ontograph`, separate research/non-commercial terms for trained weights until upstream dataset licenses are audited. | Conservative option while `license_commit_verified=False` remains unresolved. |
 
-*(No `LICENSE` file has been created — waiting for the repository owner to select one.)*
+*(Adopted: **MIT License** in [`LICENSE`](../../LICENSE) for OntoGraph source code. Upstream datasets with `license_commit_verified=False` are not relicensed by this file and remain private.)*
