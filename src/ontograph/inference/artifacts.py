@@ -134,7 +134,12 @@ def _safe_read_regular_bytes(root: Path, filename: str, *, max_bytes: int) -> by
     candidate = root / clean
     if not candidate.resolve().is_relative_to(root):
         raise ArtifactVerificationError(f"Artifact path escapes bundle directory: {filename!r}")
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+        | getattr(os, "O_BINARY", 0)
+    )
     try:
         fd = os.open(candidate, flags)
     except OSError as exc:

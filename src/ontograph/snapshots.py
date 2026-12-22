@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import contextlib
-import fcntl
 import json
 import os
 import shutil
 import sqlite3
+import sys
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,9 +28,44 @@ from ontograph.storage.database import open_database
 from ontograph.storage.source_store import SourceStore, slice_by_lines
 from ontograph.workspace import WorkspaceJail, ensure_private_dir
 
+if sys.platform == "win32":
+    import errno
+    import msvcrt
+    import time
+
+    def _lock_fd(fd: int, *, exclusive: bool, blocking: bool) -> None:
+        del exclusive  # msvcrt provides exclusive byte-range locks; leases use per-reader files.
+        os.lseek(fd, 0, os.SEEK_SET)
+        if blocking:
+            while True:
+                try:
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                    return
+                except OSError as exc:
+                    if exc.errno in (errno.EACCES, errno.EDEADLK):
+                        time.sleep(0.01)
+                        continue
+                    raise
+        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+
+    def _unlock_fd(fd: int) -> None:
+        os.lseek(fd, 0, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+else:
+    import fcntl
+
+    def _lock_fd(fd: int, *, exclusive: bool, blocking: bool) -> None:
+        mode = fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH
+        if not blocking:
+            mode |= fcntl.LOCK_NB
+        fcntl.flock(fd, mode)
+
+    def _unlock_fd(fd: int) -> None:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+
 
 class WriterLock:
-    """Exclusive workspace-specific writer lock using POSIX flock."""
+    """Exclusive workspace-specific writer lock (POSIX flock / Windows msvcrt)."""
 
     def __init__(self, cache_dir: Path, *, blocking: bool = True) -> None:
         ensure_private_dir(cache_dir)
@@ -42,9 +77,8 @@ class WriterLock:
         self._fh = self.lock_path.open("a+b")
         with contextlib.suppress(OSError):
             os.chmod(self.lock_path, 0o600)
-        flags = fcntl.LOCK_EX | (0 if self.blocking else fcntl.LOCK_NB)
         try:
-            fcntl.flock(self._fh.fileno(), flags)
+            _lock_fd(self._fh.fileno(), exclusive=True, blocking=self.blocking)
         except OSError as exc:
             self._fh.close()
             self._fh = None
@@ -56,7 +90,7 @@ class WriterLock:
     def __exit__(self, *_exc: object) -> None:
         if self._fh is not None:
             with contextlib.suppress(OSError):
-                fcntl.flock(self._fh.fileno(), fcntl.LOCK_UN)
+                _unlock_fd(self._fh.fileno())
             self._fh.close()
             self._fh = None
 
@@ -66,27 +100,27 @@ def _lease_dir(cache_dir: Path) -> Path:
 
 
 def _acquire_generation_lease(cache_dir: Path, generation: int) -> tuple[Path, Any]:
-    """Acquire a shared flock lease on generation N so cleanup never deletes mapped files."""
+    """Acquire a reader lease on generation N so cleanup never deletes mapped files."""
     ldir = _lease_dir(cache_dir)
     lpath = ldir / f"gen_{generation}.{os.getpid()}.{uuid.uuid4().hex[:8]}.lease"
     fh = lpath.open("w+b")
     with contextlib.suppress(OSError):
         os.chmod(lpath, 0o600)
-    fcntl.flock(fh.fileno(), fcntl.LOCK_SH)
+    _lock_fd(fh.fileno(), exclusive=False, blocking=True)
     return lpath, fh
 
 
 def _release_generation_lease(lpath: Path, fh: Any) -> None:
     if fh is not None:
         with contextlib.suppress(OSError):
-            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+            _unlock_fd(fh.fileno())
         fh.close()
     with contextlib.suppress(OSError):
         lpath.unlink()
 
 
 def has_active_leases(cache_dir: Path, generation: int) -> bool:
-    """Return True if any live process holds a shared reader lease for `generation`."""
+    """Return True if any live process holds a reader lease for `generation`."""
     ldir = cache_dir / "leases"
     if not ldir.is_dir():
         return False
@@ -97,11 +131,11 @@ def has_active_leases(cache_dir: Path, generation: int) -> bool:
         try:
             with lpath.open("r+b") as fh:
                 try:
-                    fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    _lock_fd(fh.fileno(), exclusive=True, blocking=False)
                 except OSError:
                     return True
                 else:
-                    fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+                    _unlock_fd(fh.fileno())
             # No live reader owns this stale lease file; safe to clean it up
             with contextlib.suppress(OSError):
                 lpath.unlink()

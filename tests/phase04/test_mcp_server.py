@@ -12,6 +12,7 @@ import subprocess
 import sys
 import threading
 import time
+import tomllib
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -586,7 +587,13 @@ def test_missing_index_stale_handle_symlink_escape_and_non_ml_isolation(tmp_path
     (empty_repo / "a.py").write_text("def hi(): return 1\n", encoding="utf-8")
     outside = tmp_path / "outside_secret.txt"
     outside.write_text("TOP_SECRET", encoding="utf-8")
-    os.symlink(outside, empty_repo / "escape_link.log")
+    symlink_created = True
+    try:
+        os.symlink(outside, empty_repo / "escape_link.log")
+    except OSError:
+        if sys.platform != "win32":
+            raise
+        symlink_created = False
 
     cfg = MCPServerConfig(workspace=empty_repo, cache_dir=tmp_path / "empty_cache")
     from ontograph.mcp.server import build_mcp_server
@@ -599,9 +606,12 @@ def test_missing_index_stale_handle_symlink_escape_and_non_ml_isolation(tmp_path
             assert res.is_error is True
             assert _extract_payload(res, expect_structured=True)["st"] == "NOT_INDEXED"
 
-            esc = await c.call_tool("locate_bug", {"log_path": "escape_link.log", "mode": "light"})
-            assert esc.is_error is True
-            assert _extract_payload(esc, expect_structured=True)["st"] == "UNAUTHORIZED_PATH"
+            if symlink_created:
+                esc = await c.call_tool(
+                    "locate_bug", {"log_path": "escape_link.log", "mode": "light"}
+                )
+                assert esc.is_error is True
+                assert _extract_payload(esc, expect_structured=True)["st"] == "UNAUTHORIZED_PATH"
 
     asyncio.run(_edge_checks())
 
@@ -667,12 +677,23 @@ def test_client_configs_cli_doctor_and_estimator_discrepancy(
     before_files = set(ws.iterdir())
     for cid in ALL_CLIENTS:
         out_stdio = generate_client_config(cid, ws, transport="stdio")
-        assert str(ws) in out_stdio.content
         if out_stdio.fmt == "json":
             parsed = json.loads(out_stdio.content)
-            assert isinstance(parsed, dict)
         else:
             assert "[mcp_servers.ontograph]" in out_stdio.content
+            parsed = tomllib.loads(out_stdio.content)
+        assert isinstance(parsed, dict)
+        ws_found = False
+        stack: list[object] = [parsed]
+        while stack and not ws_found:
+            cur = stack.pop()
+            if isinstance(cur, str) and str(ws) in cur:
+                ws_found = True
+            elif isinstance(cur, dict):
+                stack.extend(cur.values())
+            elif isinstance(cur, list):
+                stack.extend(cur)
+        assert ws_found
         out_http = generate_client_config(
             cid, ws, transport="streamable-http", url="http://127.0.0.1:8765/mcp"
         )

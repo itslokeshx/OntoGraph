@@ -54,7 +54,9 @@ class WorkspaceJail:
             raise WorkspaceSecurityError(f"Workspace root is not a directory: {resolved}")
         self.root: Path = resolved
         self._root_str = str(resolved)
-        self._root_prefix = self._root_str if self._root_str == "/" else self._root_str + os.sep
+        self._root_prefix = (
+            self._root_str if self._root_str.endswith(os.sep) else self._root_str + os.sep
+        )
 
     def contains_real_path(self, candidate: str | Path) -> bool:
         """Return True iff the canonicalized path is the workspace root or inside it."""
@@ -112,7 +114,12 @@ class WorkspaceJail:
                 raise WorkspaceSecurityError(f"Non-directory path component: {norm}")
 
         target = current / parts[-1]
-        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        flags = (
+            os.O_RDONLY
+            | getattr(os, "O_NOFOLLOW", 0)
+            | getattr(os, "O_NONBLOCK", 0)
+            | getattr(os, "O_BINARY", 0)
+        )
 
         last_err: OSError | None = None
         for _ in range(max(1, retries)):

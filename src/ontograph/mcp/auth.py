@@ -102,7 +102,7 @@ class WorkspaceAuthorizer:
             raise WorkspaceSecurityError(f"Authorized log file not found: {norm}")
         if not resolved.is_file():
             raise WorkspaceSecurityError(f"Authorized log path is not a regular file: {norm}")
-        return str(resolved)
+        return norm
 
 
 class StaticEnvTokenVerifier(TokenVerifier):

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import contextlib
-import fcntl
 import os
 import threading
 import time
@@ -16,6 +15,7 @@ from ontograph.api import mark_workspace_dirty
 from ontograph.config import IndexPolicy, default_workspace_cache_dir
 from ontograph.errors import StorageLockError
 from ontograph.index.pipeline import SyncOptions, SyncReport, sync_workspace
+from ontograph.snapshots import _lock_fd, _unlock_fd
 from ontograph.workspace import WorkspaceJail, ensure_private_dir
 
 
@@ -64,7 +64,7 @@ class WatcherLock:
         with contextlib.suppress(OSError):
             os.chmod(self.lock_path, 0o600)
         try:
-            fcntl.flock(self._fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            _lock_fd(self._fh.fileno(), exclusive=True, blocking=False)
         except OSError as exc:
             self._fh.close()
             self._fh = None
@@ -75,7 +75,7 @@ class WatcherLock:
     def release(self) -> None:
         if self._fh is not None:
             with contextlib.suppress(OSError):
-                fcntl.flock(self._fh.fileno(), fcntl.LOCK_UN)
+                _unlock_fd(self._fh.fileno())
             self._fh.close()
             self._fh = None
 

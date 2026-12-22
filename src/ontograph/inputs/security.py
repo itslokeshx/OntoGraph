@@ -6,6 +6,7 @@ import errno
 import os
 import re
 import stat
+import sys
 from pathlib import Path, PurePosixPath
 
 from ontograph.errors import WorkspaceSecurityError
@@ -185,6 +186,50 @@ def _walk_open_regular_under_root(
                 f"Path traversal or invalid segment in log_path: {raw_display!r}"
             )
 
+    if sys.platform == "win32":
+        # Windows does not support os.open(..., dir_fd=...); walk with lstat + reparse check.
+        # Note: NTFS reparse-point TOCTOU parity with POSIX openat(O_NOFOLLOW) is NOT claimed.
+        reparse_flag = 0x0400  # FILE_ATTRIBUTE_REPARSE_POINT
+        root_str = str(root)
+        root_prefix = root_str if root_str.endswith(os.sep) else root_str + os.sep
+        cur = root
+        for part in rel_parts:
+            cur = cur / part
+            try:
+                lst = os.lstat(cur)
+            except OSError as exc:
+                safe_err = sanitize_error_message(exc.strerror or str(exc))
+                raise WorkspaceSecurityError(
+                    f"Cannot safely access log_path component: {safe_err}"
+                ) from exc
+            attrs = int(getattr(lst, "st_file_attributes", 0))
+            if stat.S_ISLNK(lst.st_mode) or (attrs & reparse_flag):
+                safe_p = sanitize_error_message(raw_display)
+                raise WorkspaceSecurityError(
+                    f"Symlink or reparse point rejected for log_path: {safe_p!r}"
+                )
+        real_cur = os.path.realpath(cur)
+        if not (real_cur == root_str or real_cur.startswith(root_prefix)):
+            safe_p = sanitize_error_message(raw_display)
+            raise WorkspaceSecurityError(f"log_path escapes authorized root: {safe_p!r}")
+        win_flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
+        try:
+            file_fd = os.open(cur, win_flags)
+        except OSError as exc:
+            raise WorkspaceSecurityError(
+                f"Cannot safely open log_path: {sanitize_error_message(exc.strerror or str(exc))}"
+            ) from exc
+        try:
+            st = os.fstat(file_fd)
+            if not stat.S_ISREG(st.st_mode):
+                raise WorkspaceSecurityError(
+                    f"Non-regular log file rejected: {sanitize_error_message(raw_display)!r}"
+                )
+            return file_fd, real_cur, int(st.st_size)
+        except Exception:
+            os.close(file_fd)
+            raise
+
     dir_flags = (
         os.O_RDONLY
         | getattr(os, "O_DIRECTORY", 0)
@@ -196,6 +241,7 @@ def _walk_open_regular_under_root(
         | getattr(os, "O_NOFOLLOW", 0)
         | getattr(os, "O_NONBLOCK", 0)
         | getattr(os, "O_CLOEXEC", 0)
+        | getattr(os, "O_BINARY", 0)
     )
 
     try:

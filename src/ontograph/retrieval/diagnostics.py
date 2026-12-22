@@ -295,14 +295,19 @@ def _open_authorized_log(
     allowed = False
     for r in authorized_roots:
         rr = os.path.realpath(r)
-        prefix = rr if rr == "/" else rr + os.sep
+        prefix = rr if rr.endswith(os.sep) else rr + os.sep
         if real_target.startswith(prefix):
             allowed = True
             break
     if not allowed:
         raise WorkspaceSecurityError(f"log_path outside authorized roots: {log_path!r}")
 
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+        | getattr(os, "O_BINARY", 0)
+    )
     fd = os.open(real_target, flags)
     try:
         st = os.fstat(fd)
