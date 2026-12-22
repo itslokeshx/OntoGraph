@@ -1,0 +1,129 @@
+{
+  "generated_at": "2026-12-22",
+  "sdk": "mcp==2.4.0",
+  "spec_versions": [
+    "2026-07-28",
+    "2025-11-25"
+  ],
+  "conformance_tool": "@modelcontextprotocol/conformance@0.2.0",
+  "clients": [
+    {
+      "id": "generic-mcp-sdk-v2",
+      "name": "Generic MCP SDK v2 Client (2026-07-28)",
+      "installed_version": "mcp==2.4.0",
+      "transports_tested": ["stdio", "streamable-http"],
+      "status": "protocol_and_conformance_tested",
+      "notes": "All 7 tools, structured output (zero duplication), unknown-arg rejection, progressive expansion, restart/reconnect, OAuth/JWT isolation, and conformance@0.2.0 (tools-list 4/4, caching 7/7, http-header-validation 14/14, dns-rebinding-protection 2/2) passed on Linux."
+    },
+    {
+      "id": "generic-mcp-legacy",
+      "name": "Generic MCP Legacy Client (2025-11-25)",
+      "installed_version": "mcp==2.4.0 (mode='legacy')",
+      "transports_tested": ["stdio", "streamable-http"],
+      "status": "protocol_and_conformance_tested",
+      "notes": "conformance@0.2.0 tools-list 3/3 and dns-rebinding-protection 2/2 passed; output_mode='text' verified for 2025-03-26-style text-only hosts."
+    },
+    {
+      "id": "opencode",
+      "name": "OpenCode",
+      "installed_version": "v2.6.6",
+      "transports_tested": [],
+      "status": "config_cli_verified_headless_unverified",
+      "notes": "Discovered real v2.6.6 schema via `opencode mcp add`: uses `mcp.servers.<name>` (not `mcp.<name>`). Updated `client_configs.py` to match verbatim. Headless `opencode mcp list` returned 'No MCP servers configured' in isolated temp dir, so live tool discovery inside OpenCode UI/session is NOT marked passed."
+    },
+    {
+      "id": "vscode",
+      "name": "VS Code / GitHub Copilot",
+      "installed_version": "1.151.1",
+      "transports_tested": [],
+      "status": "installed_not_gui_tested",
+      "notes": "Binary present with `--add-mcp` flag. Global IDE settings were NOT modified without permission and no paid Copilot session was invoked. Config generator schema verified against official docs."
+    },
+    {
+      "id": "antigravity",
+      "name": "Google Antigravity",
+      "installed_version": "agy 1.6.1",
+      "transports_tested": [],
+      "status": "installed_not_ui_tested",
+      "notes": "Binary present (`~/.gemini/antigravity/mcp_config.json` absent). User config was NOT modified without permission. Config generator emits standard `mcpServers` JSON matching official schema."
+    },
+    {
+      "id": "cursor",
+      "name": "Cursor",
+      "installed_version": null,
+      "transports_tested": [],
+      "status": "untested_not_installed",
+      "notes": "Documentation-verified config generator (`.cursor/mcp.json`). Not installed on this machine."
+    },
+    {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "installed_version": null,
+      "transports_tested": [],
+      "status": "untested_not_installed",
+      "notes": "Documentation-verified config generator (`.mcp.json` + `claude mcp add`). Not installed on this machine."
+    },
+    {
+      "id": "codex",
+      "name": "OpenAI Codex",
+      "installed_version": null,
+      "transports_tested": [],
+      "status": "untested_not_installed",
+      "notes": "Documentation-verified TOML config generator (`~/.codex/config.toml`). Not installed on this machine."
+    },
+    {
+      "id": "gemini-cli",
+      "name": "Google Gemini CLI",
+      "installed_version": null,
+      "transports_tested": [],
+      "status": "untested_not_installed",
+      "notes": "Documentation-verified config generator (`~/.gemini/settings.json`). Not installed on this machine."
+    },
+    {
+      "id": "windsurf",
+      "name": "Windsurf",
+      "installed_version": null,
+      "transports_tested": [],
+      "status": "untested_not_installed",
+      "notes": "Documentation-verified config generator (`~/.codeium/windsurf/mcp_config.json`). Not installed on this machine."
+    },
+    {
+      "id": "cline",
+      "name": "Cline",
+      "installed_version": null,
+      "transports_tested": [],
+      "status": "untested_not_installed",
+      "notes": "Documentation-verified config generator (`cline_mcp_settings.json`). Not installed on this machine."
+    },
+    {
+      "id": "roo-code",
+      "name": "Roo Code",
+      "installed_version": null,
+      "transports_tested": [],
+      "status": "untested_not_installed",
+      "notes": "Documentation-verified config generator (`.roo/mcp.json`). Not installed on this machine."
+    },
+    {
+      "id": "jetbrains",
+      "name": "JetBrains AI Assistant",
+      "installed_version": null,
+      "transports_tested": [],
+      "status": "untested_not_installed",
+      "notes": "Documentation-verified config generator (`type: 'streamable-http'` for HTTP). Not installed on this machine."
+    },
+    {
+      "id": "devin",
+      "name": "Devin / Cloud Agents",
+      "installed_version": null,
+      "transports_tested": [],
+      "status": "untested_not_installed",
+      "notes": "Cloud agents cannot reach private `127.0.0.1`. Requires running OntoGraph inside the agent container or behind HTTPS + OAuth/JWT."
+    }
+  ],
+  "platforms": {
+    "linux": "verified_local (Linux Mint, x86_64, Python 3.12.3)",
+    "macos": "unverified (CI workflow defined in .github/workflows/mcp-compat.yml)",
+    "wsl": "expected_compatible_untested_here (run inside Linux filesystem)",
+    "windows_native": "unverified_restricted (NTFS reparse-point/ACL parity not verified)"
+  }
+}

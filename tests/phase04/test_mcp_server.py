@@ -705,7 +705,7 @@ def test_client_configs_cli_doctor_and_estimator_discrepancy(
     )
     cfg_doc = json.loads(capsys.readouterr().out)
     assert cfg_doc["client"] == "opencode"
-    assert json.loads(cfg_doc["content"])["mcp"]["ontograph"]["type"] == "local"
+    assert json.loads(cfg_doc["content"])["mcp"]["servers"]["ontograph"]["type"] == "local"
 
     # Verify conservative estimator behaves deterministically across Unicode/escaped/minified text
     for sample in (

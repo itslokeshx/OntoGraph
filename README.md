@@ -4,15 +4,21 @@
 
 When you give an AI coding agent a bug report or a noisy error log, it normally wastes turns and tokens grepping blindly across your repository—and still misses indirect links (for example, a React component calling an API route handled in Express or FastAPI that queries a database model). OntoGraph indexes a repository locally into SQLite/FTS5 plus an immutable binary dependency graph (`OGCSR v1`), runs deterministic multi-channel retrieval (`C1`), and extracts a frozen 40-feature schema (`features-v1`) for learned reranking (`LightGBM` LambdaMART or sparse `Rel-GATv2-Res`).
 
-> **Current Status (2026-12-22):**
-> - **Completed:** Phase 1 (indexer, SQLite/FTS5 & `OGCSR v1` graph store), Phase 2 (diagnostic retrieval & frozen 40-feature schema), Phase 3C (train/val graph release: **`15,178 / 15,232`**, `99.65%`), Phase 3D–3F training & Colab infrastructure, and **Phase 3 final held-out test generation & frozen evaluation** (**`1,890 / 1,892`**, `99.89%`; `E2E n = 1,892`).
+> **Current Status (2026-12-22 — Release Candidate `v0.1.0-rc1` on `phase4`):**
+> - **Completed (Phases 1–3):** Phase 1 (indexer, SQLite/FTS5 & `OGCSR v1` graph store), Phase 2 (diagnostic retrieval & frozen 40-feature schema), Phase 3C (train/val graph release: **`15,178 / 15,232`**, `99.65%`), Phase 3D–3F training & **held-out test evaluation** (**`1,890 / 1,892`**, `99.89%`; `E2E n = 1,892`).
+> - **Completed (Phase 4A–4G on branch `phase4`, pre-merge / pre-publication):**
+>   - **4A** local CPU inference (`src/ontograph/inference/`, `fast`/`graph`/`light`, TOCTOU-hardened pickle-free loaders, `1,951`-case parity `0.0` drift).
+>   - **4B** deterministic diagnostic distillation (`src/ontograph/inputs/`, UTF-8 byte limits, `ProductionRedactor`, `50K`-line `< 0.5s`).
+>   - **4C** general codebase intelligence (`src/ontograph/intelligence/`, 9-intent router, architecture/task/symbol/trace/impact, zero ML on non-bug tasks).
+>   - **4D** `ontograph-pack-v1` token-budgeted context packing (`src/ontograph/context_packing/`, `minimal=800` / `balanced=1600` / `deep=3200` conservative `est_utf8_div3` estimates + byte caps).
+>   - **4E–4F** universal read-only MCP server (`src/ontograph/mcp/`, **`mcp==2.4.0`**, spec `2026-07-28` + `2025-11-25`, **`stdio`** default + loopback **`streamable-http`**, **`32/32`** applicable `@modelcontextprotocol/conformance@0.2.0` checks, `proxy_headers=False`, `additionalProperties: false`, `52×` concurrency speedup, `50,000`-file stress test).
+>   - **4G** release candidate polish, `pathspec` core wheel fix, clean wheel/`uvx`/`pipx` install checks, `>11×` `5K`-file metadata-scan optimization, `doctor --mcp` bundle integrity checks, OpenCode v2.6.6 `mcp.servers` schema fix, workflow eval, and release docs.
 > - **Provisional Ranking Hierarchy (single seed `seed=42`, pending multi-seed Gate G3):**
 >   - **Provisional default learned ranker:** **`lgb_tuned`** (`lightgbm_lambdamart_s42_tuned`, `366` trees, `976.5 KB`, `1.31 ms` p95, zero PyTorch dependency, held-out E2E `nDCG@10 = 0.6051`).
 >   - **Optional graph ranker:** **`compact_gnn`** (`compact_typed_s42_full_v1`, `126,151` params, `511.6 KB` `.npz`, `8.20 ms` p95, #1 overall held-out E2E `nDCG@10 = 0.6116`, missed native 95% CI vs `lgb_tuned` by `0.0001`: `[-0.0001, +0.0129]`).
 >   - **Deterministic fallback:** **`graph_assisted_c1`** (`C1`, zero ML dependency, always available, held-out E2E `nDCG@10 = 0.5490`).
-> - **In progress (branch `phase4`):** **Phase 4A** local CPU production inference (`src/ontograph/inference/`, `ontograph locate --mode fast|graph|light`) is implemented and verified ([`docs/contracts/phase04a_inference.md`](docs/contracts/phase04a_inference.md), [`reports/phase04/phase04a_acceptance.md`](reports/phase04/phase04a_acceptance.md)).
-> - **Upcoming (not started):** **Phase 4B–4G** context packer, read-only MCP server, security/timeout conformance, and live IDE smoke tests (**Gate G4**), followed by **Phase 5** end-to-end paired agent evaluation (**Gate G5**).
-> - **Key scientific caveats:** All 5 full models use a **single seed (`seed=42`)**, so Blueprint Gate G3 (`≥ 3` seeds) is **not** satisfied. The **homogenized (untyped) GNN experiment was intentionally skipped**—no claim is made that typed relations outperform untyped relations. No retrained edge-shuffled GNN control exists.
+> - **Upcoming:** **Phase 5** end-to-end paired agent evaluation (**Gate G5**).
+> - **Key scientific & release caveats:** Single-seed `seed=42` models (Gate G3 `≥ 3` seeds pending); homogenized GNN ablation skipped; remote non-loopback OAuth IdP & native Windows/macOS runners unverified (use WSL on Windows); not published to PyPI yet; no `LICENSE` file committed yet.
 
 - **Binding specification:** [`docs/blueprints/v1-final-architecture.pdf`](docs/blueprints/v1-final-architecture.pdf) *(overrides earlier drafts)*
 - **Documentation index:** [`docs/README.md`](docs/README.md) · **ADRs:** [`docs/adr/README.md`](docs/adr/README.md) · **Threat model:** [`docs/security/threat_model.md`](docs/security/threat_model.md)
@@ -225,55 +231,72 @@ Under the pre-registered native primary comparison, `compact_gnn − lgb_tuned` 
 
 ---
 
-## Upcoming: Phase 4 — Read-Only MCP Server & Security *(Not Started)*
+## Phase 4 — Read-Only Universal MCP Server (`mcp==2.4.0`, Spec `2026-07-28`)
 
-Phase 4 has **not** been implemented yet. Once started, it will expose a local read-only MCP `stdio` server (strict JSON-RPC on `stdout`, logs on `stderr`, single locked workspace root per process, `readOnlyHint=True`, bounded token packing defaulting to `1,600` tokens, workspace jail, secret redaction, and untrusted-evidence framing).
+OntoGraph exposes **7 focused read-only MCP tools** (`read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False`), all passing through Phase 4D `ontograph-pack-v1` budget packing (`balanced` default = `1,600` conservative `est_utf8_div3` tokens; zero duplication between `structured_content` and `content` on `2026-07-28`).
 
-> **Tool-surface note:** The binding specification ([`v1-final-architecture.pdf`](docs/blueprints/v1-final-architecture.pdf)) and [`ontograph-research.pdf`](docs/research/ontograph-research.pdf) define **5** read-only MCP tools below (with standalone log distillation exposed via CLI `ontograph distill`). Earlier draft [`v1-blueprint-gemini.pdf`](docs/blueprints/v1-blueprint-gemini.pdf) used `distill_logs` and `repo_health` (alias of `get_index_status`). If **7** distinct tools are desired for Phase 4, the final 2 tool contracts should be specified before implementation.
+| Tool | Purpose |
+| --- | --- |
+| `get_codebase_context` | Compact architecture overview (languages, manifest-verified frameworks, entry points, modules, routes, boundaries) |
+| `get_task_context` | Task-aware relevant files, symbols, integration points, dependencies & tests (zero ML imports on non-bug tasks) |
+| `locate_bug` | Diagnostic distillation + lazy `fast`/`graph`/`light` ranking with explicit `deg`/`ranker` fallback reporting |
+| `find_symbol` | Exact/partial symbol definitions with explicit ambiguity metadata |
+| `trace_dependencies` | Bounded cycle-safe `trace` (neighborhood) or `impact` (incoming blast radius & related tests) |
+| `expand_context` | Progressive expansion of opaque TTL/workspace/snapshot/principal-bound handles |
+| `get_index_status` | Readiness, freshness, revision, coverage, and available inference modes (`caps.modes`) |
 
-| Planned Tool | Status | Purpose |
-| --- | --- | --- |
-| `locate_bug` | Upcoming | Ranked files/verbatim spans, reasons, `snapshot_id`, confidence, and degraded/truncated flags (`token_budget=1600`) |
-| `expand_context` | Upcoming | Exact requested spans or `mode=broaden_candidates` pinned to the same `snapshot_id` |
-| `find_symbol` | Upcoming | Sub-5 ms definitions & locations with explicit ambiguity flagging |
-| `trace_dependencies` | Upcoming | Bounded 1–2 hop typed dependency paths with confidence & provenance |
-| `get_index_status` | Upcoming | Index readiness, counts, generation ID, schema/model versions, and warnings |
-
-Planned Phase 4B–4G CLI additions: `ontograph serve` and `ontograph distill` (`ontograph locate` is implemented in Phase 4A; see [`docs/contracts/phase04a_inference.md`](docs/contracts/phase04a_inference.md)).
+- **Transports:** `stdio` (default, zero open ports) and loopback `streamable-http` (`127.0.0.1:8765/mcp`; non-loopback refused without `--allow-non-loopback --tls-terminated` + OAuth/JWT RS/ES config).
+- **Docs & guides:** [`docs/mcp/README.md`](docs/mcp/README.md) (compatibility matrix), [`docs/mcp/clients.md`](docs/mcp/clients.md) (setup guides), [`docs/mcp/AGENT_INSTRUCTIONS.md`](docs/mcp/AGENT_INSTRUCTIONS.md) (optional `AGENTS.md` snippet), [`docs/contracts/phase04e_mcp.md`](docs/contracts/phase04e_mcp.md), [`docs/contracts/phase04f_production_hardening.md`](docs/contracts/phase04f_production_hardening.md), [`docs/contracts/phase04g_release.md`](docs/contracts/phase04g_release.md), [`docs/release/model_provenance.md`](docs/release/model_provenance.md), and [`docs/release/release_notes_v0.1.0.md`](docs/release/release_notes_v0.1.0.md).
 
 ---
 
 ## Installation & Quick Start
 
-Requires Git, Python `3.12` (Linux/WSL; uses Unix `fcntl`), and [`uv`](https://docs.astral.sh/uv/).
+Requires Git, Python `3.11+` (`3.12` tested on Linux; WSL recommended on Windows), and [`uv`](https://docs.astral.sh/uv/) (or `pip` / `pipx`).
 
 ```bash
+# Development checkout (core + MCP server, zero GPU / PyTorch / LightGBM required)
 git clone https://github.com/itslokeshx/OntoGraph.git OntoGraph
 cd OntoGraph
-uv sync --locked --python 3.12 --extra dev
-uv run --locked --extra dev ontograph doctor --json
-uv run --locked --extra dev pytest -q
+uv sync --locked --python 3.12 --extra dev --extra mcp
+uv run --locked --extra dev --extra mcp ontograph doctor --mcp --model-dir artifacts/models
+
+# First-run MCP workflow
+ontograph index /path/to/repo
+ontograph mcp-config --client vscode --workspace /path/to/repo
+ontograph serve --workspace /path/to/repo --transport stdio
 ```
 
-- Zero `.env`, API key, GPU, or internet connection required after cloning.
-- Core runtime dependencies stay lean (`numpy`, `scipy`, `tree-sitter*`); `torch`, `lightgbm`, `safetensors`, and `pyarrow` are optional and only used for training/evaluation scripts.
+- **Local wheel / `uvx` / `pipx` (not yet published to PyPI):** build via `uv build`, then install `dist/ontograph-0.1.0-py3-none-any.whl[mcp]` with `pip`, `pipx`, or `uvx --from`.
+- **Zero `.env`, API key, GPU, or external LLM call required.** Learned bug-localization bundles live outside the lean wheel (`docs/release/model_provenance.md`).
 
-### Implemented CLI Commands (Phases 1–2 & Phase 4A)
+### Key Implemented CLI Commands
 
 ```bash
-uv run --locked --extra dev ontograph doctor --json            # runtime, FTS5 & parser check
-uv run --locked --extra dev ontograph index <repo>             # build or incrementally update index
-uv run --locked --extra dev ontograph stats <repo>             # file, node, edge & failure counts
-uv run --locked --extra dev ontograph search <repo> "<query>"  # weighted FTS5 keyword search
-uv run --locked --extra dev ontograph symbol <repo> "<name>"   # symbol lookup with ambiguity flags
-uv run --locked --extra dev ontograph neighbors <repo> <node>  # 1-hop typed graph links
-uv run --locked --extra dev ontograph trace <repo> <node>      # bounded multi-hop traversal
-uv run --locked --extra dev ontograph retrieve <repo> --query "<bug report>"
-uv run --locked --extra dev ontograph locate <repo> --query "<bug report>" --mode fast|graph|light
-uv run --locked --extra dev ontograph audit <repo>             # DB, FTS5, OGCSR & CAS check
+ontograph doctor --mcp --model-dir artifacts/models --json      # runtime, SDK, bundles & hints
+ontograph index <repo>                                          # build / incremental sync
+ontograph stats <repo> --budget minimal                         # bounded index status
+ontograph context <repo> --budget balanced --json               # architecture overview
+ontograph task-context <repo> --query "<task>" --budget 1600    # task-aware context
+ontograph find-symbol <repo> --symbol <name> --json             # symbol lookup
+ontograph trace <repo> --symbol <name> --depth 2 --json         # dependency trace
+ontograph impact <repo> --target <path> --json                  # incoming blast radius
+ontograph locate <repo> --query "<bug>" --log-stdin --mode fast # fast|graph|light localization
+ontograph mcp-config --client opencode --workspace <repo>       # safe snippet generator (13 clients)
+ontograph serve --workspace <repo> --transport stdio            # default local MCP server
 ```
 
-*(Also available: `watch`, `verify-source`, `sample-edges`, `handcheck`, `storage`, `export`, `retrieve-page`, `retrieve-broaden`, `retrieve-eval`.)*
+*(Also available: `watch`, `search`, `symbol`, `neighbors`, `audit`, `verify-source`, `sample-edges`, `handcheck`, `storage`, `export`, `retrieve`, `retrieve-page`, `retrieve-broaden`, `retrieve-eval`.)*
+
+### Troubleshooting & Contributing
+- Run `ontograph doctor --mcp --workspace <repo> --model-dir artifacts/models` for actionable setup hints.
+- If `ontograph serve` reports missing index, run `ontograph index <repo>` first (read-only afterward).
+- If `locate_bug` shows `deg: true`, check optional `lightgbm`/`torch` packages and bundle SHA-256 checksums.
+- Contributions: work on a feature branch, run `ruff check`, `mypy src/ontograph`, `pytest -q`, and preserve frozen Phase 1–3 digests.
+
+### License & Artifact Provenance
+- **License:** No `LICENSE` file is committed yet — the repository owner must select and add one prior to public distribution. Core/MCP third-party license inventory lives in [`docs/release/release_notes_v0.1.0.md`](docs/release/release_notes_v0.1.0.md).
+- **Model & Dataset Provenance:** [`docs/release/model_provenance.md`](docs/release/model_provenance.md).
 
 ### Phase 3 Operations & Evaluation Commands
 
@@ -304,7 +327,7 @@ uv run --offline --locked --extra dev \
 | **G1** | Phase 1 — Indexer & Graph Store | Inventory, CAS recovery, incremental equivalence, crash safety, `≥95%` sampled edge precision | Complete ([`reports/phase01/`](reports/phase01/)) |
 | **G2** | Phase 2 — Diagnostic Retrieval | Protected-anchor retention, `≥90%` any-gold dev coverage, `50K`-line log distill `≤1.5s`, frozen config | Complete ([`reports/phase02/`](reports/phase02/)) |
 | **G3** | Phase 3 — Ranking & Holdout | Zero leakage, `≥3` seeds, `.npz` parity `≤1e-5`, paired CI over `C4`/MLP/controls | **Partial (single seed `seed=42` complete; multi-seed & homogenized control pending)** |
-| **G4** | Phase 4 — MCP Server | Read-only stdio tools, cancel/timeout, budget, byte-fidelity, workspace jail, live IDE smoke | **Upcoming** |
+| **G4** | Phase 4 — MCP Server | Read-only MCP tools, cancel/timeout, budget, byte-fidelity, workspace jail, conformance, 50K scale | **`PASS_WITH_WARNINGS`** *(local Linux complete; remote OAuth IdP & Windows/macOS CI unverified; [`reports/phase04/`](reports/phase04/))* |
 | **G5** | Phase 5 — Paired Agent Eval | Non-inferior fix rate (`LCB_0.95 > -3 pp`), end-to-end token/cost savings, release candidate | **Upcoming** |
 
 ### Roadmap
@@ -313,8 +336,7 @@ uv run --offline --locked --extra dev \
 - [x] **Phase 3B/3C:** Preflight, 99-case pilot, and `15,178 / 15,232` train/val graph release (`PASS_WITH_WARNINGS`).
 - [x] **Phase 3D–3F (single seed):** Training infrastructure, Colab notebooks, 5 verified full model bundles (`seed=42`), isolated held-out test release (`1,890 / 1,892`), and frozen test evaluation.
 - [ ] **Phase 3 (multi-seed follow-up, optional):** `≥ 3` seeds for `compact_gnn` vs `lgb_tuned`, retrained edge-shuffled control, and optional homogenized GNN ablation to close **G3**.
-- [x] **Phase 4A (branch `phase4`):** Local CPU production inference (`src/ontograph/inference/`), verified pickle-free model loaders, `fast`/`graph`/`light` routing with explicit fallbacks, `ontograph locate` CLI, `1,951`-case parity & CPU benchmarks.
-- [ ] **Phase 4B–4G (upcoming):** Progressive context packer, read-only MCP `stdio` server, security/timeout conformance suite, and live IDE smoke test (**G4**).
+- [x] **Phase 4A–4G (branch `phase4`, `v0.1.0-rc1`):** Local CPU inference, diagnostic distillation, general codebase intelligence, `ontograph-pack-v1` budget packing, universal read-only MCP server (`mcp==2.4.0`, `stdio` + loopback `streamable-http`, `32/32` applicable conformance checks), security audit, `50,000`-file scaling, clean wheel/`uvx`/`pipx` install verification, and release docs (**G4 `PASS_WITH_WARNINGS`**).
 - [ ] **Phase 5 (upcoming):** Full paired agent benchmark, regression checks, release candidate (**G5**).
 
 ---

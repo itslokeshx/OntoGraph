@@ -10,7 +10,7 @@ All clients connect to **one universal OntoGraph MCP server** (`ontograph serve`
 | **Cursor** | `cursor` | `.cursor/mcp.json` or `~/.cursor/mcp.json` | `mcpServers` (JSON) | `stdio`, `streamable-http` | **Documentation-verified** *(not GUI-tested here)* |
 | **Google Antigravity** | `antigravity` | `mcp_config.json` | `mcpServers` (JSON) | `stdio`, `streamable-http` | **Documentation-verified** *(not UI-tested here)* |
 | **Google Gemini CLI** | `gemini-cli` | `~/.gemini/settings.json` | `mcpServers` (JSON) | `stdio`, `streamable-http` | **Documentation-verified** *(not CLI-tested here)* |
-| **OpenCode** | `opencode` | `opencode.json` | `mcp` (`type: "local"`, `command: [...]` array / `type: "remote"`) | `stdio`, `streamable-http` | **Documentation-verified** *(not CLI-tested here)* |
+| **OpenCode** | `opencode` | `opencode.json` | `mcp.servers.<name>` (`type: "local"`, `command: [...]` array / `type: "remote"`) | `stdio`, `streamable-http` | **Config-CLI verified** (`opencode v2.6.6` `mcp add` exact schema match; live tool discovery unverified in headless mode) |
 | **Claude Code** | `claude-code` | `.mcp.json` / `~/.claude.json` (`claude mcp add`) | `mcpServers` (JSON) | `stdio`, `streamable-http` | **Documentation-verified** *(not CLI-tested here)* |
 | **OpenAI Codex** | `codex` | `~/.codex/config.toml` | `[mcp_servers.ontograph]` (TOML) | `stdio`, `streamable-http` | **Documentation-verified** *(not CLI-tested here)* |
 | **Windsurf** | `windsurf` | `~/.codeium/windsurf/mcp_config.json` | `mcpServers` (JSON) | `stdio`, `streamable-http` | **Documentation-verified** *(not GUI-tested here)* |

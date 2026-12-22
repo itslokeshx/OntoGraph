@@ -126,27 +126,42 @@ _GO_MOD_RE = re.compile(
 
 
 def _module_of(path: str) -> str:
-    parts = PurePosixPath(path).parts
-    if len(parts) <= 1:
+    idx1 = path.find("/")
+    if idx1 < 0:
         return "."
-    if parts[0] in ("src", "packages", "apps", "lib") and len(parts) >= 3:
-        return f"{parts[0]}/{parts[1]}"
-    return parts[0]
+    head = path[:idx1]
+    if head in ("src", "packages", "apps", "lib"):
+        idx2 = path.find("/", idx1 + 1)
+        if idx2 > idx1:
+            return path[:idx2]
+    return head
 
 
 def _classify_boundary(path: str, lang: str) -> str:
     low = path.lower()
-    parts = {p for p in PurePosixPath(low).parts[:-1]}
-    base = PurePosixPath(low).name
-    if parts & _TEST_SEGMENTS or base.startswith("test_") or ".test." in base or ".spec." in base:
+    idx = low.rfind("/")
+    if idx < 0:
+        base = low
+        parents: tuple[str, ...] = ()
+    else:
+        base = low[idx + 1 :]
+        parents = tuple(low[:idx].split("/"))
+    if (
+        (parents and any(p in _TEST_SEGMENTS for p in parents))
+        or base.startswith("test_")
+        or ".test." in base
+        or ".spec." in base
+    ):
         return "tests"
-    if base in _MANIFEST_NAMES or parts & _CONFIG_SEGMENTS:
+    if base in _MANIFEST_NAMES or (parents and any(p in _CONFIG_SEGMENTS for p in parents)):
         return "config"
-    if lang in ("tsx", "jsx", "css", "scss", "html", "vue", "svelte") or (parts & _FRONTEND_SEGS):
+    if lang in ("tsx", "jsx", "css", "scss", "html", "vue", "svelte") or (
+        parents and any(p in _FRONTEND_SEGS for p in parents)
+    ):
         return "frontend"
-    if parts & _BACKEND_SEGS:
+    if parents and any(p in _BACKEND_SEGS for p in parents):
         return "backend"
-    if parts & _SHARED_SEGS:
+    if parents and any(p in _SHARED_SEGS for p in parents):
         return "shared"
     if lang in ("markdown", "text") or low.startswith("docs/"):
         return "docs"
@@ -271,7 +286,8 @@ def build_codebase_context(
             boundaries[bname].append(fpath)
 
         low_p = fpath.lower()
-        base = PurePosixPath(low_p).name
+        slash_i = low_p.rfind("/")
+        base = low_p[slash_i + 1 :] if slash_i >= 0 else low_p
         if base in _MANIFEST_NAMES or base.endswith(".toml") or base.startswith("tsconfig"):
             manifest_paths.append(fpath)
             if len(manifests) < 20:

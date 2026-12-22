@@ -103,7 +103,7 @@ def generate_client_config(
                 entry["headers"] = {"Authorization": f"Bearer {{env:{auth_header_env}}}"}
             payload: dict[str, object] = {
                 "$schema": "https://opencode.ai/config.json",
-                "mcp": {server_name: entry},
+                "mcp": {"servers": {server_name: entry}},
             }
             return ClientConfigOutput(
                 client="opencode",
@@ -187,10 +187,11 @@ def generate_client_config(
         payload = {
             "$schema": "https://opencode.ai/config.json",
             "mcp": {
-                server_name: {
-                    "type": "local",
-                    "command": [command, *args],
-                    "enabled": True,
+                "servers": {
+                    server_name: {
+                        "type": "local",
+                        "command": [command, *args],
+                    }
                 }
             },
         }

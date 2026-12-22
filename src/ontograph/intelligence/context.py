@@ -272,12 +272,27 @@ class ContextExpansionStore:
             del self._entries[k]
 
 
+def _split_base_stem(low_path: str) -> tuple[str, str, tuple[str, ...]]:
+    idx = low_path.rfind("/")
+    if idx < 0:
+        base = low_path
+        parents: tuple[str, ...] = ()
+    else:
+        base = low_path[idx + 1 :]
+        parents = tuple(low_path[:idx].split("/"))
+    dot = base.rfind(".")
+    stem = base[:dot] if dot > 0 else base
+    return base, stem, parents
+
+
+_TEST_DIRS: frozenset[str] = frozenset({"test", "tests", "__tests__", "spec"})
+
+
 def _infer_file_role(path: str, lang: str) -> str:
     low = path.lower()
-    parts = set(PurePosixPath(low).parts[:-1])
-    base = PurePosixPath(low).name
+    base, stem, parents = _split_base_stem(low)
     if (
-        parts & {"test", "tests", "__tests__", "spec"}
+        (parents and any(seg in _TEST_DIRS for seg in parents))
         or base.startswith("test_")
         or ".test." in base
     ):
@@ -294,7 +309,7 @@ def _infer_file_role(path: str, lang: str) -> str:
         return "model"
     if lang in ("tsx", "jsx", "vue", "svelte") or "component" in low:
         return "ui_component"
-    if PurePosixPath(low).stem in _GENERIC_HUB_STEMS:
+    if stem in _GENERIC_HUB_STEMS:
         return "utility"
     return "module"
 
@@ -456,16 +471,28 @@ def retrieve_task_context(
         tag = "" if has_exact else "(partial)"
         _add_reason(fp, f"symbol_match:{syms[0]['short_name']}{tag}")
 
-    # 5. Path/directory & task-role relevance heuristic.
-    tok_set = {t.lower() for t in tokens if len(t) >= 3}
+    # 5. Path/directory & task-role relevance heuristic (single pass, no PurePosixPath).
+    tok_list = [t.lower() for t in tokens if len(t) >= 3]
+    test_candidates: list[tuple[str, str]] = []
+    config_candidates: list[str] = []
     for fp, (_fid, lang, _ps) in file_meta.items():
         low_fp = fp.lower()
-        path_matches = sum(1 for t in tok_set if t in low_fp)
-        if path_matches:
-            scores[fp] += min(1.2, 0.35 * path_matches)
-            _add_reason(fp, f"path_token_match:{path_matches}")
-        role = _infer_file_role(fp, lang)
+        base, stem, parents = _split_base_stem(low_fp)
+        if base in _CONFIG_BASENAMES:
+            config_candidates.append(fp)
+        if (
+            (parents and any(seg in _TEST_DIRS for seg in parents))
+            or base.startswith("test_")
+            or ".test." in base
+        ):
+            test_candidates.append((fp, stem))
+        if tok_list:
+            path_matches = sum(1 for t in tok_list if t in low_fp)
+            if path_matches:
+                scores[fp] += min(1.2, 0.35 * path_matches)
+                _add_reason(fp, f"path_token_match:{path_matches}")
         if fp in scores:
+            role = _infer_file_role(fp, lang)
             if routing.intent == TaskIntent.TESTING and role == "test":
                 scores[fp] += 0.6
                 _add_reason(fp, "role_bonus:test")
@@ -596,25 +623,19 @@ def retrieve_task_context(
             seen_t.add(tp)
             related_tests.append({"path": tp, "evidence_kind": "verified_graph_edge"})
     for fp in top_impl_paths[:6]:
-        stem = PurePosixPath(fp).stem.lower()
+        _base, stem, _parents = _split_base_stem(fp.lower())
         if len(stem) < 3:
             continue
-        for cand_fp in file_meta:
+        for cand_fp, cand_stem in test_candidates:
             if cand_fp in seen_t:
                 continue
-            low_c = cand_fp.lower()
-            if (
-                _infer_file_role(cand_fp, file_meta[cand_fp][1]) == "test"
-                and stem in PurePosixPath(low_c).stem
-            ):
+            if stem in cand_stem:
                 seen_t.add(cand_fp)
                 related_tests.append({"path": cand_fp, "evidence_kind": "heuristic_name_match"})
                 if len(related_tests) >= 10:
                     break
 
-    related_configs = sorted(
-        fp for fp in file_meta if PurePosixPath(fp.lower()).name in _CONFIG_BASENAMES
-    )[:8]
+    related_configs = sorted(config_candidates)[:8]
 
     # 8. Rank, dampen hub scores once more against direct matches, build items + handles.
     ranked_paths = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))

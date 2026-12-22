@@ -101,6 +101,72 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         if getattr(args, "workspace", None):
             cdir = Path(args.cache_dir) if args.cache_dir else None
             ws_info = get_index_status(args.workspace, cache_dir=cdir, check_live=False)
+
+        # Safely verify production model bundle integrity without importing torch/lightgbm.
+        from ontograph.inference.artifacts import (
+            verify_compact_gnn_bundle,
+            verify_lightgbm_bundle,
+        )
+        from ontograph.inference.config import (
+            DEFAULT_COMPACT_GNN_BUNDLE_REL,
+            DEFAULT_LIGHTGBM_BUNDLE_REL,
+            InferenceConfig,
+        )
+
+        mroot_arg = getattr(args, "model_dir", None)
+        mroot = Path(mroot_arg) if mroot_arg else Path("artifacts/models")
+        inf_cfg = InferenceConfig(model_root=mroot)
+        bundle_health: dict[str, Any] = {}
+        for key, rel, fn in (
+            ("lightgbm_tuned", DEFAULT_LIGHTGBM_BUNDLE_REL, verify_lightgbm_bundle),
+            ("compact_gnn", DEFAULT_COMPACT_GNN_BUNDLE_REL, verify_compact_gnn_bundle),
+        ):
+            bdir = mroot / rel
+            if not bdir.is_dir():
+                bundle_health[key] = {"present": False, "verified": False, "status": "missing"}
+                continue
+            try:
+                ver_obj: Any = fn(bdir, inf_cfg)
+                bundle_health[key] = {
+                    "present": True,
+                    "verified": True,
+                    "status": "ok",
+                    "model_version": ver_obj.model_version,
+                }
+            except Exception as exc:
+                bundle_health[key] = {
+                    "present": True,
+                    "verified": False,
+                    "status": "invalid",
+                    "error": str(exc)[:160],
+                }
+
+        lgb_pkg = _iu.find_spec("lightgbm") is not None
+        torch_pkg = _iu.find_spec("torch") is not None
+        troubleshooting: list[str] = []
+        if mcp_ver is None:
+            troubleshooting.append(
+                "Install MCP extra: `uv sync --extra mcp` or `pip install '.[mcp]'`."
+            )
+        if ws_info is not None and not ws_info.get("ready"):
+            troubleshooting.append(
+                f"Index workspace first: `ontograph index {args.workspace}`."
+            )
+        if not bundle_health["lightgbm_tuned"]["verified"]:
+            troubleshooting.append(
+                "Tuned LightGBM bundle missing/invalid; `locate_bug` will fall back cleanly "
+                "to `light` (C1)."
+            )
+        if not lgb_pkg:
+            troubleshooting.append(
+                "Optional `lightgbm` not installed; `fast` mode falls back to deterministic "
+                "`light` (C1)."
+            )
+        if not torch_pkg:
+            troubleshooting.append(
+                "Optional `torch` not installed; `graph` mode falls back to `fast` or `light` (C1)."
+            )
+
         mcp_info: dict[str, Any] = {
             "installed": mcp_ver is not None,
             "sdk_version": mcp_ver,
@@ -117,15 +183,17 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
             ],
             "supported_config_clients": list(ALL_CLIENTS),
             "optional_ml": {
-                "lightgbm": _iu.find_spec("lightgbm") is not None,
-                "torch": _iu.find_spec("torch") is not None,
+                "lightgbm": lgb_pkg,
+                "torch": torch_pkg,
             },
+            "model_bundles": bundle_health,
             "workspace_status": {
                 "ready": bool(ws_info.get("ready")) if ws_info else None,
                 "freshness": ws_info.get("freshness") if ws_info else None,
             }
             if ws_info is not None
             else None,
+            "troubleshooting": troubleshooting,
         }
         payload["mcp"] = mcp_info
         payload["ok"] = bool(payload["ok"]) and (mcp_ver is not None)
@@ -135,8 +203,10 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
                 f" | latest_protocol={proto_ver or 'n/a'}",
                 "MCP transports: stdio (default), streamable-http (loopback default)",
                 f"MCP tools: {len(mcp_info['tools'])} read-only | "
-                f"optional ML: lgb={mcp_info['optional_ml']['lightgbm']}, "
-                f"torch={mcp_info['optional_ml']['torch']}",
+                f"optional ML: lgb={lgb_pkg}, torch={torch_pkg}",
+                f"Model bundles ({mroot}): lgb_tuned={bundle_health['lightgbm_tuned']['status']}, "
+                f"compact_gnn={bundle_health['compact_gnn']['status']}",
+                *[f"Hint: {t}" for t in troubleshooting],
             ]
         )
     _emit(payload, as_json=args.json, human_text=human)
@@ -1220,6 +1290,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_doc = sub.add_parser("doctor", help="Check runtime, SQLite FTS5, and Tree-sitter ABIs")
     p_doc.add_argument("--mcp", action="store_true", help="Include MCP SDK and server readiness")
     p_doc.add_argument("--workspace", default=None, help="Optional workspace to inspect with --mcp")
+    p_doc.add_argument("--model-dir", default=None, help="Optional model bundle root for --mcp")
     p_doc.add_argument("--cache-dir", default=None)
     p_doc.add_argument("--json", action="store_true")
     p_doc.set_defaults(func=_cmd_doctor)
