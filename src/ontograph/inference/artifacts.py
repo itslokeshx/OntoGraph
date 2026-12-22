@@ -11,6 +11,7 @@ Enforces:
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import stat
@@ -92,6 +93,7 @@ class VerifiedGNNBundle:
     ontology_schema_hash: str
     dataset_digest: str
     weights_size_bytes: int
+    weights_sha256: str
     torch_version_trained: str
     expected_tensors: tuple[dict[str, Any], ...] | None
 
@@ -349,6 +351,11 @@ def verify_compact_gnn_bundle(
         raise ArtifactVerificationError("gnn_config.json num_relations mismatch")
     if int(model_cfg.get("num_node_kinds", -1)) != NUM_NODE_KINDS:
         raise ArtifactVerificationError("gnn_config.json num_node_kinds mismatch")
+    train_cfg = cfg_doc.get("train_config")
+    if isinstance(train_cfg, dict) and str(train_cfg.get("relation_mode", "typed")) != "typed":
+        raise ArtifactVerificationError(
+            f"Unsupported GNN relation_mode: {train_cfg.get('relation_mode')!r} (expected 'typed')"
+        )
 
     param_count = int(mf.get("parameter_count", -1))
     if config.require_compact_param_count and param_count != EXPECTED_COMPACT_GNN_PARAM_COUNT:
@@ -419,6 +426,7 @@ def verify_compact_gnn_bundle(
         ontology_schema_hash=str(mf["ontology_schema_hash"]),
         dataset_digest=ds_digest,
         weights_size_bytes=weights_size,
+        weights_sha256=sha256_bytes(files[weights_name]),
         torch_version_trained=str(mf.get("torch_version", "unknown")),
         expected_tensors=expected_tensors,
     )
@@ -426,17 +434,31 @@ def verify_compact_gnn_bundle(
 
 def load_gnn_weights_numpy(bundle: VerifiedGNNBundle) -> dict[str, np.ndarray]:
     """Load verified GNN weights into NumPy strictly without pickle and validate values."""
+    raw = _safe_read_regular_bytes(
+        bundle.bundle_dir,
+        bundle.weights_path.name,
+        max_bytes=bundle.weights_size_bytes,
+    )
+    if sha256_bytes(raw) != bundle.weights_sha256:
+        raise ArtifactVerificationError(
+            f"Weight file {bundle.weights_path.name!r} changed between verify and load"
+        )
     if bundle.weights_format == "safetensors":
         try:
-            from safetensors.numpy import load_file as st_load
+            from safetensors.numpy import load as st_load
         except ImportError as exc:
             raise ArtifactVerificationError(
                 "safetensors package is required to load .safetensors weights"
             ) from exc
-        arrays = {k: np.asarray(v) for k, v in st_load(str(bundle.weights_path)).items()}
+        try:
+            arrays = {k: np.asarray(v) for k, v in st_load(raw).items()}
+        except Exception as exc:
+            raise ArtifactVerificationError(
+                f"Failed to safely load Safetensors weights {bundle.weights_path.name}: {exc}"
+            ) from exc
     else:
         try:
-            with np.load(bundle.weights_path, allow_pickle=False) as z:
+            with np.load(io.BytesIO(raw), allow_pickle=False) as z:
                 arrays = {k: z[k].copy() for k in z.files}
         except Exception as exc:
             raise ArtifactVerificationError(

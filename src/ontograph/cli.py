@@ -675,6 +675,64 @@ def _cmd_retrieve_eval(args: argparse.Namespace) -> int:
     return 0 if res["valid"] else 1
 
 
+def _cmd_locate(args: argparse.Namespace) -> int:
+    from ontograph.inference.config import InferenceConfig, RankingMode
+    from ontograph.inference.engine import InferenceEngine
+
+    mode = RankingMode(args.mode)
+    cfg = InferenceConfig(
+        default_mode=mode,
+        model_root=Path(args.model_dir) if args.model_dir else None,
+        lightgbm_bundle_dir=Path(args.lightgbm_dir) if args.lightgbm_dir else None,
+        compact_gnn_bundle_dir=Path(args.gnn_dir) if args.gnn_dir else None,
+        prefer_safetensors=bool(args.prefer_safetensors),
+        cpu_threads=int(args.cpu_threads),
+    )
+    engine = InferenceEngine(cfg)
+    result = engine.locate(
+        args.repo,
+        query=args.query or "",
+        mode=mode,
+        cache_dir=Path(args.cache_dir) if args.cache_dir else None,
+        explicit_paths=tuple(args.path or ()),
+        explicit_symbols=tuple(args.symbol or ()),
+        explicit_routes=tuple(args.route or ()),
+        stack_text=args.stack or "",
+        log_path=args.log_path,
+        authorized_log_roots=tuple(args.authorized_log_root or ()),
+        include_tests=bool(args.include_tests),
+        include_docs=bool(args.include_docs),
+        deadline_ms=float(args.deadline_ms),
+        limit=int(args.limit),
+    )
+    rm = result.ranking
+    payload = asdict(result)
+    lines = [
+        f"Locate [{result.retrieval_status}] mode={rm.requested_mode} -> "
+        f"ranker={rm.actual_ranker} ({rm.model_version}) "
+        f"health={rm.health_status.value} degraded={rm.degraded}",
+        f"Snapshot: {result.snapshot_id} (gen={result.generation}) | "
+        f"pool={result.total_pool_size} nodes={result.projected_nodes} "
+        f"edges={result.projected_edges}",
+        f"Timing: retrieval={result.retrieval_ms:.2f}ms ranking={rm.ranking_ms:.2f}ms "
+        f"(weights_load={rm.weights_load_ms:.2f}ms) total={result.total_ms:.2f}ms",
+        f"Anchors: retention={rm.anchor_retention_enforced} "
+        f"final_protect={rm.protect_direct_anchors}",
+    ]
+    if rm.fallback_reason:
+        lines.append(f"Fallback: {rm.fallback_reason}")
+    if result.degraded_reasons:
+        lines.append("Degraded: " + ", ".join(result.degraded_reasons))
+    for c in result.candidates:
+        anc = "anchor" if c.is_direct_anchor else "-"
+        lines.append(
+            f"  #{c.rank:<2} {c.score:.4f} (c1=#{c.c1_rank:<2} base={c.base_score:.4f}) "
+            f"{c.path} [{','.join(c.channels)}] {anc}"
+        )
+    _emit(payload, as_json=args.json, human_text="\n".join(lines))
+    return 0 if result.retrieval_status in ("OK", "WEAK_EVIDENCE", "NO_MATCH", "PARTIAL") else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ontograph", description="OntoGraph Phase 1 CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -870,6 +928,32 @@ def build_parser() -> argparse.ArgumentParser:
     p_re.add_argument("report_dir")
     p_re.add_argument("--json", action="store_true")
     p_re.set_defaults(func=_cmd_retrieve_eval)
+
+    p_loc = sub.add_parser(
+        "locate",
+        help="Phase 4A local CPU bug localization (fast|graph|light ranker modes)",
+    )
+    p_loc.add_argument("repo")
+    p_loc.add_argument("--query", default="")
+    p_loc.add_argument("--mode", choices=("fast", "graph", "light"), default="fast")
+    p_loc.add_argument("--model-dir", default=None)
+    p_loc.add_argument("--lightgbm-dir", default=None)
+    p_loc.add_argument("--gnn-dir", default=None)
+    p_loc.add_argument("--prefer-safetensors", action="store_true")
+    p_loc.add_argument("--cpu-threads", type=int, default=2)
+    p_loc.add_argument("--path", action="append", default=None)
+    p_loc.add_argument("--symbol", action="append", default=None)
+    p_loc.add_argument("--route", action="append", default=None)
+    p_loc.add_argument("--stack", default="")
+    p_loc.add_argument("--log-path", default=None)
+    p_loc.add_argument("--authorized-log-root", action="append", default=None)
+    p_loc.add_argument("--include-tests", action="store_true")
+    p_loc.add_argument("--include-docs", action="store_true")
+    p_loc.add_argument("--limit", type=int, default=10)
+    p_loc.add_argument("--deadline-ms", type=float, default=1500.0)
+    p_loc.add_argument("--cache-dir", default=None)
+    p_loc.add_argument("--json", action="store_true")
+    p_loc.set_defaults(func=_cmd_locate)
 
     return parser
 
