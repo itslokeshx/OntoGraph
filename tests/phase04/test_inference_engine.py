@@ -313,7 +313,7 @@ def test_cli_locate_smoke_all_modes_and_repo_untouched(
                 "locate",
                 str(FIXTURE_REPO),
                 "--query",
-                "login authentication handler fails",
+                "orders submit route handler fails",
                 "--mode",
                 mode,
                 "--model-dir",
@@ -330,6 +330,7 @@ def test_cli_locate_smoke_all_modes_and_repo_untouched(
         assert out["ranking"]["requested_mode"] == mode
         assert out["ranking"]["degraded"] is False
         assert out["total_pool_size"] > 0
+        assert out["projected_edges"] > 0
         assert len(out["candidates"]) > 0
         if expect_light:
             assert out["ranking"]["actual_ranker"] == "light_c1"
@@ -347,7 +348,7 @@ def test_cli_locate_smoke_all_modes_and_repo_untouched(
                 "locate",
                 str(FIXTURE_REPO),
                 "--query",
-                "login authentication handler fails",
+                "orders submit route handler fails",
                 "--mode",
                 mode,
                 "--model-dir",
@@ -368,7 +369,7 @@ def test_cli_locate_smoke_all_modes_and_repo_untouched(
                 "locate",
                 str(FIXTURE_REPO),
                 "--query",
-                "login authentication handler fails",
+                "orders submit route handler fails",
                 "--mode",
                 mode,
                 "--model-dir",

@@ -10,7 +10,8 @@ When you give an AI coding agent a bug report or a noisy error log, it normally 
 >   - **Provisional default learned ranker:** **`lgb_tuned`** (`lightgbm_lambdamart_s42_tuned`, `366` trees, `976.5 KB`, `1.31 ms` p95, zero PyTorch dependency, held-out E2E `nDCG@10 = 0.6051`).
 >   - **Optional graph ranker:** **`compact_gnn`** (`compact_typed_s42_full_v1`, `126,151` params, `511.6 KB` `.npz`, `8.20 ms` p95, #1 overall held-out E2E `nDCG@10 = 0.6116`, missed native 95% CI vs `lgb_tuned` by `0.0001`: `[-0.0001, +0.0129]`).
 >   - **Deterministic fallback:** **`graph_assisted_c1`** (`C1`, zero ML dependency, always available, held-out E2E `nDCG@10 = 0.5490`).
-> - **Upcoming (not started):** **Phase 4 MCP server**, context packer, and live IDE smoke tests (**Gate G4**), followed by **Phase 5** end-to-end paired agent evaluation (**Gate G5**).
+> - **In progress (branch `phase4`):** **Phase 4A** local CPU production inference (`src/ontograph/inference/`, `ontograph locate --mode fast|graph|light`) is implemented and verified ([`docs/contracts/phase04a_inference.md`](docs/contracts/phase04a_inference.md), [`reports/phase04/phase04a_acceptance.md`](reports/phase04/phase04a_acceptance.md)).
+> - **Upcoming (not started):** **Phase 4B–4G** context packer, read-only MCP server, security/timeout conformance, and live IDE smoke tests (**Gate G4**), followed by **Phase 5** end-to-end paired agent evaluation (**Gate G5**).
 > - **Key scientific caveats:** All 5 full models use a **single seed (`seed=42`)**, so Blueprint Gate G3 (`≥ 3` seeds) is **not** satisfied. The **homogenized (untyped) GNN experiment was intentionally skipped**—no claim is made that typed relations outperform untyped relations. No retrained edge-shuffled GNN control exists.
 
 - **Binding specification:** [`docs/blueprints/v1-final-architecture.pdf`](docs/blueprints/v1-final-architecture.pdf) *(overrides earlier drafts)*
@@ -238,7 +239,7 @@ Phase 4 has **not** been implemented yet. Once started, it will expose a local r
 | `trace_dependencies` | Upcoming | Bounded 1–2 hop typed dependency paths with confidence & provenance |
 | `get_index_status` | Upcoming | Index readiness, counts, generation ID, schema/model versions, and warnings |
 
-Planned Phase 4 CLI additions: `ontograph locate`, `ontograph serve`, and `ontograph distill`.
+Planned Phase 4B–4G CLI additions: `ontograph serve` and `ontograph distill` (`ontograph locate` is implemented in Phase 4A; see [`docs/contracts/phase04a_inference.md`](docs/contracts/phase04a_inference.md)).
 
 ---
 
@@ -257,7 +258,7 @@ uv run --locked --extra dev pytest -q
 - Zero `.env`, API key, GPU, or internet connection required after cloning.
 - Core runtime dependencies stay lean (`numpy`, `scipy`, `tree-sitter*`); `torch`, `lightgbm`, `safetensors`, and `pyarrow` are optional and only used for training/evaluation scripts.
 
-### Implemented CLI Commands (Phases 1–2)
+### Implemented CLI Commands (Phases 1–2 & Phase 4A)
 
 ```bash
 uv run --locked --extra dev ontograph doctor --json            # runtime, FTS5 & parser check
@@ -268,6 +269,7 @@ uv run --locked --extra dev ontograph symbol <repo> "<name>"   # symbol lookup w
 uv run --locked --extra dev ontograph neighbors <repo> <node>  # 1-hop typed graph links
 uv run --locked --extra dev ontograph trace <repo> <node>      # bounded multi-hop traversal
 uv run --locked --extra dev ontograph retrieve <repo> --query "<bug report>"
+uv run --locked --extra dev ontograph locate <repo> --query "<bug report>" --mode fast|graph|light
 uv run --locked --extra dev ontograph audit <repo>             # DB, FTS5, OGCSR & CAS check
 ```
 
@@ -311,7 +313,8 @@ uv run --offline --locked --extra dev \
 - [x] **Phase 3B/3C:** Preflight, 99-case pilot, and `15,178 / 15,232` train/val graph release (`PASS_WITH_WARNINGS`).
 - [x] **Phase 3D–3F (single seed):** Training infrastructure, Colab notebooks, 5 verified full model bundles (`seed=42`), isolated held-out test release (`1,890 / 1,892`), and frozen test evaluation.
 - [ ] **Phase 3 (multi-seed follow-up, optional):** `≥ 3` seeds for `compact_gnn` vs `lgb_tuned`, retrained edge-shuffled control, and optional homogenized GNN ablation to close **G3**.
-- [ ] **Phase 4 (upcoming):** Progressive context packer, read-only MCP `stdio` server, security/timeout conformance suite, and live IDE smoke test (**G4**).
+- [x] **Phase 4A (branch `phase4`):** Local CPU production inference (`src/ontograph/inference/`), verified pickle-free model loaders, `fast`/`graph`/`light` routing with explicit fallbacks, `ontograph locate` CLI, `1,951`-case parity & CPU benchmarks.
+- [ ] **Phase 4B–4G (upcoming):** Progressive context packer, read-only MCP `stdio` server, security/timeout conformance suite, and live IDE smoke test (**G4**).
 - [ ] **Phase 5 (upcoming):** Full paired agent benchmark, regression checks, release candidate (**G5**).
 
 ---

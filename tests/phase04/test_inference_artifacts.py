@@ -144,14 +144,25 @@ def test_lightgbm_tampering_and_security_rejections(tmp_path: Path) -> None:
     with pytest.raises(ArtifactVerificationError, match="Unsafe manifest filename"):
         verify_lightgbm_bundle(b_trav, cfg)
 
-    # Symlinked member file inside bundle
+    # Symlinked member file inside bundle (pointing outside)
     b_symf = _copy_bundle(LGB_BUNDLE, tmp_path / "lgb_symf")
     outside = tmp_path / "outside_model.txt"
     outside.write_bytes((b_symf / "lightgbm_model.txt").read_bytes())
     (b_symf / "lightgbm_model.txt").unlink()
     os.symlink(outside, b_symf / "lightgbm_model.txt")
-    with pytest.raises(ArtifactVerificationError, match="Cannot safely open"):
+    with pytest.raises(
+        ArtifactVerificationError, match="escapes bundle directory|Cannot safely open"
+    ):
         verify_lightgbm_bundle(b_symf, cfg)
+
+    # In-bundle symlink member (caught by O_NOFOLLOW)
+    b_symin = _copy_bundle(LGB_BUNDLE, tmp_path / "lgb_symin")
+    in_target = b_symin / "lightgbm_model_real.txt"
+    in_target.write_bytes((b_symin / "lightgbm_model.txt").read_bytes())
+    (b_symin / "lightgbm_model.txt").unlink()
+    os.symlink(in_target, b_symin / "lightgbm_model.txt")
+    with pytest.raises(ArtifactVerificationError, match="Cannot safely open"):
+        verify_lightgbm_bundle(b_symin, cfg)
 
     # Schema digest mismatch
     b_schema = _copy_bundle(LGB_BUNDLE, tmp_path / "lgb_schema")
@@ -184,8 +195,8 @@ def test_lightgbm_tampering_and_security_rejections(tmp_path: Path) -> None:
     with pytest.raises(ArtifactVerificationError, match="tree header"):
         verify_lightgbm_bundle(b_notree, cfg)
 
-    # Oversized artifact rejected by max_artifact_bytes
-    with pytest.raises(ArtifactVerificationError, match="max_artifact_bytes"):
+    # Oversized artifact rejected by max_artifact_bytes / size cap
+    with pytest.raises(ArtifactVerificationError, match="max_artifact_bytes|exceeds size cap"):
         verify_lightgbm_bundle(LGB_BUNDLE, InferenceConfig(max_artifact_bytes=1024))
 
 

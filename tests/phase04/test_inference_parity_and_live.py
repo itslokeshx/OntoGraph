@@ -115,7 +115,7 @@ def test_live_feature_and_graph_parity_matches_phase03_pipeline(tmp_path: Path) 
         FIXTURE_REPO,
         SyncOptions(policy=IndexPolicy(cochange_enabled=False), cache_dir=cache_dir),
     )
-    query = "login authentication route handler error"
+    query = "orders submit route handler"
     compacted = compact_query_text(query).text
 
     # Frozen Phase 3 graph generation call path
@@ -153,6 +153,9 @@ def test_live_feature_and_graph_parity_matches_phase03_pipeline(tmp_path: Path) 
     from ontograph.inference.contracts import build_inputs_from_retrieval
 
     prod_inputs = build_inputs_from_retrieval(query_id=resp.request_id, feature_bundle=feat_bundle)
+    assert prod_inputs.num_candidates > 0
+    assert prod_inputs.num_nodes > 0
+    assert prod_inputs.num_edges > 0
     np.testing.assert_array_equal(prod_inputs.features, ref_feats)
     assert prod_inputs.file_ids == tuple(int(x) for x in ref_fman["file_ids"])
     assert prod_inputs.paths == tuple(str(p) for p in ref_fman["paths"])

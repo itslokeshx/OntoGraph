@@ -1,0 +1,49 @@
+{
+  "split": "validation",
+  "cases_checked": 1951,
+  "candidates_checked": 144074,
+  "atol": 1e-05,
+  "lightgbm_version_runtime": "4.7.0",
+  "torch_version_runtime": "2.16.0+cpu",
+  "lightgbm": {
+    "model_id": "lightgbm_lambdamart_s42_tuned",
+    "best_iteration": 366,
+    "max_abs_diff_vs_ref_booster": 0.0,
+    "rank_mismatches_vs_ref_booster": 0,
+    "max_metric_drift_vs_saved_val_per_case": 0.0,
+    "val_succeeded_reproduced": {
+      "ndcg@10": 0.6241,
+      "mrr": 0.6585,
+      "hit@1": 0.5284,
+      "hit@3": 0.7504,
+      "hit@5": 0.8319,
+      "hit@10": 0.8934
+    },
+    "passed": true
+  },
+  "compact_gnn": {
+    "model_id": "compact_typed_s42_full_v1",
+    "parameter_count": 126151,
+    "max_abs_diff_npz_vs_ref": 0.0,
+    "max_abs_diff_npz_vs_safetensors": 0.0,
+    "rank_mismatches_npz_vs_ref": 0,
+    "rank_mismatches_npz_vs_safetensors": 0,
+    "val_succeeded_reproduced": {
+      "ndcg@10": 0.636,
+      "mrr": 0.6586,
+      "hit@1": 0.5238,
+      "hit@3": 0.7596,
+      "hit@5": 0.8396,
+      "hit@10": 0.9047
+    },
+    "val_succeeded_saved_manifest": {
+      "ndcg@10": 0.6286,
+      "mrr": 0.6586,
+      "hit@1": 0.5238,
+      "hit@3": 0.7596,
+      "hit@5": 0.8396,
+      "hit@10": 0.9047
+    },
+    "passed": true
+  }
+}
