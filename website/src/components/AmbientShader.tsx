@@ -59,12 +59,12 @@ void main() {
   float warmth = exp(-dist * 2.2) * 0.042 + exp(-length(p - vec2(0.36 * aspect, 0.22)) * 1.9) * 0.028;
 
   // Formal Anthropic Ivory (#FAF9F5) & Obsidian (#141413) with subtle Clay (#D97757)
-  vec3 bgLight = vec3(0.9804, 0.9765, 0.9608);
-  vec3 lineLight = vec3(0.885, 0.875, 0.843);
-  vec3 clay = vec3(0.8510, 0.4667, 0.3412);
+  vec3 bgLight = vec3(0.9804, 0.9765, 0.9608);    // #FAF9F5
+  vec3 lineLight = vec3(0.9098, 0.9059, 0.8863);  // #E8E7E2
+  vec3 clay = vec3(0.8510, 0.4667, 0.3412);       // #D97757
 
-  vec3 bgDark = vec3(0.0784, 0.0784, 0.0745);
-  vec3 lineDark = vec3(0.185, 0.182, 0.172);
+  vec3 bgDark = vec3(0.0784, 0.0784, 0.0745);     // #141413
+  vec3 lineDark = vec3(0.2000, 0.2000, 0.1882);   // #333330
 
   vec3 col = mix(bgLight, bgDark, u_dark);
   vec3 lCol = mix(lineLight, lineDark, u_dark);

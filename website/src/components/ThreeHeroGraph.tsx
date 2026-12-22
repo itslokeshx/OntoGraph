@@ -195,15 +195,16 @@ export default function ThreeHeroGraph() {
       labelEls.set(n.id, span);
     }
 
+    // Graph showcase is intentionally #080808 in both modes, so always use crisp light graph tokens.
     const readThemeColors = () => {
       const s = getComputedStyle(document.documentElement);
-      const ink = new THREE.Color(s.getPropertyValue("--text").trim() || "#141413");
-      const muted = new THREE.Color(s.getPropertyValue("--text-muted").trim() || "#5E5D59");
-      const border = new THREE.Color(s.getPropertyValue("--border").trim() || "#E6E4DD");
+      const ink = new THREE.Color(s.getPropertyValue("--graph-ink").trim() || "#FAF9F5");
+      const muted = new THREE.Color(s.getPropertyValue("--graph-muted").trim() || "#B8B7B0");
+      const border = new THREE.Color(s.getPropertyValue("--graph-border").trim() || "#2C2C29");
       const accent = new THREE.Color(s.getPropertyValue("--accent-clay").trim() || "#D97757");
-      const surface = s.getPropertyValue("--surface").trim() || "#FFFFFF";
-      const textCss = s.getPropertyValue("--text").trim() || "#141413";
-      const mutedCss = s.getPropertyValue("--text-muted").trim() || "#5E5D59";
+      const surface = s.getPropertyValue("--graph-bg").trim() || "#080808";
+      const textCss = s.getPropertyValue("--graph-ink").trim() || "#FAF9F5";
+      const mutedCss = s.getPropertyValue("--graph-muted").trim() || "#B8B7B0";
       return { ink, muted, border, accent, surface, textCss, mutedCss };
     };
     // Cache colors and refresh only on theme toggle — never call getComputedStyle inside rAF!
@@ -432,7 +433,7 @@ export default function ThreeHeroGraph() {
           position: "relative",
           width: "100%",
           height: "clamp(300px, 35vw, 405px)",
-          background: "var(--surface)",
+          background: "var(--graph-bg)",
         }}
       >
         <div
@@ -457,9 +458,9 @@ export default function ThreeHeroGraph() {
               width: "34px",
               height: "34px",
               borderRadius: "var(--radius-md)",
-              border: "1px solid var(--border)",
-              background: "var(--surface)",
-              color: "var(--text)",
+              border: "1px solid var(--graph-border)",
+              background: "rgba(31, 31, 29, 0.85)",
+              color: "var(--graph-ink)",
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
@@ -479,9 +480,9 @@ export default function ThreeHeroGraph() {
               width: "34px",
               height: "34px",
               borderRadius: "var(--radius-md)",
-              border: "1px solid var(--border)",
-              background: "var(--surface)",
-              color: "var(--text)",
+              border: "1px solid var(--graph-border)",
+              background: "rgba(31, 31, 29, 0.85)",
+              color: "var(--graph-ink)",
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",

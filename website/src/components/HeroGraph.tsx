@@ -102,11 +102,11 @@ export default function HeroGraph() {
 
     const draw = () => {
       const styles = getComputedStyle(document.documentElement);
-      const ink = styles.getPropertyValue("--text").trim() || "#24231F";
-      const muted = styles.getPropertyValue("--text-muted").trim() || "#5F5D56";
-      const border = styles.getPropertyValue("--border").trim() || "#E1DED5";
-      const surface = styles.getPropertyValue("--surface").trim() || "#FFFEFA";
-      const accent = styles.getPropertyValue("--accent").trim() || "#B94F32";
+      const ink = styles.getPropertyValue("--graph-ink").trim() || "#FAF9F5";
+      const muted = styles.getPropertyValue("--graph-muted").trim() || "#B8B7B0";
+      const border = styles.getPropertyValue("--graph-border").trim() || "#2C2C29";
+      const surface = styles.getPropertyValue("--graph-bg").trim() || "#080808";
+      const accent = styles.getPropertyValue("--accent-clay").trim() || "#D97757";
       const mono = styles.getPropertyValue("--font-mono").trim() || "monospace";
 
       ctx.clearRect(0, 0, width, height);
@@ -376,7 +376,7 @@ export default function HeroGraph() {
           width: "100%",
           height: "clamp(290px, 34vw, 390px)",
           cursor: dragRef.current.active ? "grabbing" : "grab",
-          background: "var(--surface)",
+          background: "var(--graph-bg)",
           touchAction: "none",
         }}
       >
@@ -407,9 +407,9 @@ export default function HeroGraph() {
               width: "34px",
               height: "34px",
               borderRadius: "var(--radius-md)",
-              border: "1px solid var(--border)",
-              background: "var(--surface)",
-              color: "var(--text)",
+              border: "1px solid var(--graph-border)",
+              background: "rgba(31, 31, 29, 0.85)",
+              color: "var(--graph-ink)",
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
@@ -429,9 +429,9 @@ export default function HeroGraph() {
               width: "34px",
               height: "34px",
               borderRadius: "var(--radius-md)",
-              border: "1px solid var(--border)",
-              background: "var(--surface)",
-              color: "var(--text)",
+              border: "1px solid var(--graph-border)",
+              background: "rgba(31, 31, 29, 0.85)",
+              color: "var(--graph-ink)",
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",

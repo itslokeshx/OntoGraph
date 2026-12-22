@@ -1,31 +1,36 @@
-/* OntoGraph — Formal Anthropic-inspired Editorial Color System */
-/* WCAG 2.2 AA/AAA audited: light ink 17.5:1, dark ink 16.7:1, clay text >= 5.29:1 */
+/* OntoGraph — Exact Anthropic-balanced Color System */
+/* WCAG 2.2 AA/AAA verified; #080808 graph showcase across both modes */
 
 :root {
   color-scheme: light;
-  --bg: #faf9f5;           /* Ivory Canvas */
-  --surface: #ffffff;      /* Crisp Elevated Card */
-  --surface-sunk: #f2f0e8; /* Warm Stone Inset */
-  --text: #141413;         /* Slate Ink */
-  --text-muted: #5e5d59;   /* Formal Warm Gray (6.26:1) */
-  --accent: #c4613f;       /* Restrained Clay for marks, bars & hairline */
-  --accent-clay: #d97757;  /* Signature Anthropic Clay for graph graphics */
-  --accent-text: #a84d2e;  /* Accessible inline accent text (5.29:1) */
-  --accent-hover: #8c3d22; /* Deep Clay hover (7.10:1) */
-  --accent-ink: #faf9f5;
-  --accent-soft: rgba(217, 119, 87, 0.11);
-  --spotlight-tint: rgba(217, 119, 87, 0.08);
+  --bg: #faf9f5;
+  --surface: #f3f2ed;
+  --surface-sunk: #eceae2;
+  --text: #141413;
+  --text-muted: #5e5d59;
+  --nav-pill: #f4f3ee;
+  --border: #e8e7e2;
+  --border-control: #8c8981;
   --btn-primary-bg: #141413;
   --btn-primary-hover: #2c2b28;
   --btn-primary-fg: #faf9f5;
-  --border: #e6e4dd;
-  --border-control: #8c8981;
+  --graph-bg: #080808;
+  --graph-ink: #faf9f5;
+  --graph-muted: #b8b7b0;
+  --graph-border: #2c2c29;
+  --accent: #c4613f;
+  --accent-clay: #d97757;
+  --accent-text: #a84d2e;
+  --accent-hover: #8c3d22;
+  --accent-ink: #faf9f5;
+  --accent-soft: rgba(217, 119, 87, 0.12);
+  --spotlight-tint: rgba(217, 119, 87, 0.08);
   --focus-ring: #a84d2e;
   --header-bg: rgba(250, 249, 245, 0.94);
   --ok-text: #2a5939;
-  --ok-soft: rgba(42, 89, 57, 0.09);
+  --ok-soft: rgba(42, 89, 57, 0.1);
   --warn-text: #7a4b10;
-  --warn-soft: rgba(122, 75, 16, 0.09);
+  --warn-soft: rgba(122, 75, 16, 0.1);
 
   --font-display: "Newsreader", Georgia, "Times New Roman", serif;
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
@@ -49,27 +54,32 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #141413;           /* Obsidian Canvas */
-  --surface: #1d1d1b;      /* Warm Charcoal Card */
-  --surface-sunk: #0e0e0d; /* Deep Ink Well */
-  --text: #f5f4ee;         /* Warm Alabaster (16.73:1) */
-  --text-muted: #a8a69e;   /* Balanced Muted Stone (7.56:1) */
-  --accent: #d97757;       /* Signature Anthropic Clay (5.90:1) */
+  --bg: #141413;
+  --surface: #1f1f1d;
+  --surface-sunk: #10100f;
+  --text: #faf9f5;
+  --text-muted: #b8b7b0;
+  --nav-pill: #252523;
+  --border: #333330;
+  --border-control: #73716a;
+  --btn-primary-bg: #faf9f5;
+  --btn-primary-hover: #e5e3da;
+  --btn-primary-fg: #141413;
+  --graph-bg: #080808;
+  --graph-ink: #faf9f5;
+  --graph-muted: #b8b7b0;
+  --graph-border: #2c2c29;
+  --accent: #d97757;
   --accent-clay: #d97757;
   --accent-text: #d97757;
   --accent-hover: #e49072;
   --accent-ink: #141413;
   --accent-soft: rgba(217, 119, 87, 0.14);
   --spotlight-tint: rgba(217, 119, 87, 0.11);
-  --btn-primary-bg: #f5f4ee;
-  --btn-primary-hover: #e3e1d8;
-  --btn-primary-fg: #141413;
-  --border: #2e2d2a;
-  --border-control: #73716a;
   --focus-ring: #d97757;
   --header-bg: rgba(20, 20, 19, 0.94);
   --ok-text: #8cd1a1;
-  --ok-soft: rgba(140, 209, 161, 0.11);
+  --ok-soft: rgba(140, 209, 161, 0.12);
   --warn-text: #e8b976;
-  --warn-soft: rgba(232, 185, 118, 0.11);
+  --warn-soft: rgba(232, 185, 118, 0.12);
 }

@@ -81,26 +81,46 @@ export default function Navbar() {
           <span>OntoGraph</span>
         </a>
 
-        <nav aria-label="Primary" className="hidden lg:flex" style={{ alignItems: "center", gap: "1.25rem" }}>
-          {NAV_LINKS.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              style={{
-                fontSize: "0.9rem",
-                color: "var(--text-muted)",
-                textDecoration: "none",
-                minHeight: "40px",
-                display: "inline-flex",
-                alignItems: "center",
-                transition: "color 150ms cubic-bezier(0.2,0,0,1)",
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.color = "var(--text)")}
-              onMouseLeave={(e) => (e.currentTarget.style.color = "var(--text-muted)")}
-            >
-              {item.label}
-            </a>
-          ))}
+        <nav aria-label="Primary" className="hidden lg:flex" style={{ alignItems: "center", gap: "0.75rem" }}>
+          <div
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "0.2rem",
+              padding: "0.22rem",
+              borderRadius: "var(--radius-md)",
+              background: "var(--nav-pill)",
+              border: "1px solid var(--border)",
+            }}
+          >
+            {NAV_LINKS.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                style={{
+                  fontSize: "0.86rem",
+                  color: "var(--text-muted)",
+                  textDecoration: "none",
+                  minHeight: "32px",
+                  paddingInline: "0.7rem",
+                  borderRadius: "var(--radius-sm)",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  transition: "color 140ms cubic-bezier(0.22,1,0.36,1), background-color 140ms cubic-bezier(0.22,1,0.36,1)",
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.color = "var(--text)";
+                  e.currentTarget.style.backgroundColor = "var(--surface)";
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.color = "var(--text-muted)";
+                  e.currentTarget.style.backgroundColor = "transparent";
+                }}
+              >
+                {item.label}
+              </a>
+            ))}
+          </div>
           <a
             href="https://github.com/itslokeshx/OntoGraph"
             target="_blank"
@@ -110,6 +130,7 @@ export default function Navbar() {
               minHeight: "36px",
               paddingInline: "0.75rem",
               fontSize: "0.82rem",
+              background: "var(--nav-pill)",
               display: "inline-flex",
               alignItems: "center",
               gap: "0.35rem",
@@ -127,7 +148,7 @@ export default function Navbar() {
               height: "36px",
               borderRadius: "var(--radius-md)",
               border: "1px solid var(--border)",
-              background: "var(--surface)",
+              background: "var(--nav-pill)",
               color: "var(--text)",
               display: "inline-flex",
               alignItems: "center",
