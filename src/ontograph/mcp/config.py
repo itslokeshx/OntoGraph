@@ -17,8 +17,11 @@ LOOPBACK_HOSTS: frozenset[str] = frozenset({"127.0.0.1", "localhost", "::1"})
 DEFAULT_HTTP_HOST = "127.0.0.1"
 DEFAULT_HTTP_PORT = 8765
 DEFAULT_HTTP_PATH = "/mcp"
-DEFAULT_MAX_REQUEST_BODY_BYTES = 2 * 1024 * 1024  # 2 MiB
-HARD_MAX_REQUEST_BODY_BYTES = 8 * 1024 * 1024  # 8 MiB
+DEFAULT_MAX_REQUEST_BODY_BYTES = 8 * 1024 * 1024  # 8 MiB HTTP body (fits 50K logs + JSON)
+HARD_MAX_REQUEST_BODY_BYTES = 20 * 1024 * 1024  # 20 MiB (16 MiB inline log + 4 MiB JSON framing)
+DEFAULT_STDIO_INLINE_LOG_MAX_BYTES = 16 * 1024 * 1024  # Matches Phase 4B inline limit
+DEFAULT_HTTP_INLINE_LOG_MAX_BYTES = 4 * 1024 * 1024  # Leaves JSON escaping headroom inside 8 MiB
+REQUEST_FRAMING_RESERVE_BYTES = 1 * 1024 * 1024  # Reserve 1 MiB for JSON wrapper/framing
 DEFAULT_MAX_CONCURRENT_REQUESTS = 8
 HARD_MAX_CONCURRENT_REQUESTS = 64
 DEFAULT_RATE_LIMIT_PER_MIN = 120
@@ -106,6 +109,7 @@ class MCPServerConfig:
     gnn_dir: Path | None = None
     cpu_threads: int = 2
     max_request_body_bytes: int = DEFAULT_MAX_REQUEST_BODY_BYTES
+    inline_log_max_bytes: int | None = None
     max_concurrent_requests: int = DEFAULT_MAX_CONCURRENT_REQUESTS
     rate_limit_per_minute: int = DEFAULT_RATE_LIMIT_PER_MIN
     request_timeout_s: float = DEFAULT_REQUEST_TIMEOUT_S
@@ -148,7 +152,11 @@ class MCPServerConfig:
                 f"Invalid streamable_http_path: {self.streamable_http_path!r}"
             )
         if not (1024 <= int(self.max_request_body_bytes) <= HARD_MAX_REQUEST_BODY_BYTES):
-            raise OntoGraphError("max_request_body_bytes outside safe bounds [1024, 8 MiB]")
+            raise OntoGraphError("max_request_body_bytes outside safe bounds [1024, 20 MiB]")
+        if self.inline_log_max_bytes is not None and not (
+            1024 <= int(self.inline_log_max_bytes) <= DEFAULT_STDIO_INLINE_LOG_MAX_BYTES
+        ):
+            raise OntoGraphError("inline_log_max_bytes outside safe bounds [1024, 16 MiB]")
         if not (1 <= int(self.max_concurrent_requests) <= HARD_MAX_CONCURRENT_REQUESTS):
             raise OntoGraphError("max_concurrent_requests outside safe bounds [1, 64]")
         if not (1 <= int(self.rate_limit_per_minute) <= HARD_MAX_RATE_LIMIT_PER_MIN):
@@ -198,6 +206,19 @@ class MCPServerConfig:
     def has_auth(self) -> bool:
         return self.has_oauth or bool(self.bearer_token_env)
 
+    @property
+    def effective_inline_log_max_bytes(self) -> int:
+        """Coherent transport-aware UTF-8 inline log cap aligned with Phase 4B (<=16 MiB)."""
+        if self.inline_log_max_bytes is not None:
+            if self.transport == "streamable-http":
+                headroom = max(1024, self.max_request_body_bytes - REQUEST_FRAMING_RESERVE_BYTES)
+                return min(int(self.inline_log_max_bytes), headroom)
+            return int(self.inline_log_max_bytes)
+        if self.transport == "stdio":
+            return DEFAULT_STDIO_INLINE_LOG_MAX_BYTES
+        headroom = max(1024, self.max_request_body_bytes - REQUEST_FRAMING_RESERVE_BYTES)
+        return min(DEFAULT_HTTP_INLINE_LOG_MAX_BYTES, headroom)
+
     def effective_allowed_hosts(self) -> list[str]:
         if self.allowed_hosts:
             return list(self.allowed_hosts)
@@ -214,7 +235,18 @@ class MCPServerConfig:
         return [f"{h}:{self.port}", h]
 
     def effective_allowed_origins(self) -> list[str]:
-        return list(self.allowed_origins)
+        if self.allowed_origins:
+            return list(self.allowed_origins)
+        if is_loopback_host(self.host):
+            return [
+                f"http://127.0.0.1:{self.port}",
+                f"http://localhost:{self.port}",
+                f"http://[::1]:{self.port}",
+                "http://127.0.0.1",
+                "http://localhost",
+                "http://[::1]",
+            ]
+        return []
 
 
 __all__ = [
@@ -222,6 +254,7 @@ __all__ = [
     "BLOCKED_SECRET_SUFFIXES",
     "DEFAULT_EXPANSION_TTL_S",
     "DEFAULT_HTTP_HOST",
+    "DEFAULT_HTTP_INLINE_LOG_MAX_BYTES",
     "DEFAULT_HTTP_PATH",
     "DEFAULT_HTTP_PORT",
     "DEFAULT_MAX_CONCURRENT_REQUESTS",
@@ -229,11 +262,13 @@ __all__ = [
     "DEFAULT_MAX_REQUEST_BODY_BYTES",
     "DEFAULT_RATE_LIMIT_PER_MIN",
     "DEFAULT_REQUEST_TIMEOUT_S",
+    "DEFAULT_STDIO_INLINE_LOG_MAX_BYTES",
     "HARD_MAX_CONCURRENT_REQUESTS",
     "HARD_MAX_RATE_LIMIT_PER_MIN",
     "HARD_MAX_REQUEST_BODY_BYTES",
     "HARD_MAX_REQUEST_TIMEOUT_S",
     "LOOPBACK_HOSTS",
+    "REQUEST_FRAMING_RESERVE_BYTES",
     "MCPServerConfig",
     "OutputMode",
     "TransportKind",

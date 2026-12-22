@@ -419,11 +419,55 @@ def build_mcp_server(
             budget=budget,
         )
 
+    # Strictly forbid unknown tool arguments both in advertised JSON Schema and at runtime.
+    allowed_args_by_tool: dict[str, frozenset[str]] = {}
+    for tool_name in TOOL_DESCRIPTIONS:
+        tool_obj = mcp._tool_manager.get_tool(tool_name)
+        if tool_obj is not None:
+            tool_obj.parameters["additionalProperties"] = False
+            props = tool_obj.parameters.get("properties", {})
+            allowed_args_by_tool[tool_name] = frozenset(props.keys())
+
+    class _RejectUnknownArgsMiddleware:
+        async def __call__(self, req_ctx: Any, call_next: Any) -> Any:
+            if req_ctx.method == "tools/call" and isinstance(req_ctx.params, dict):
+                tname = str(req_ctx.params.get("name", ""))
+                raw_args = req_ctx.params.get("arguments")
+                allowed = allowed_args_by_tool.get(tname)
+                if allowed is not None and isinstance(raw_args, dict):
+                    extra = sorted(set(raw_args.keys()) - allowed)
+                    if extra:
+                        app_state.metrics.record_error()
+                        pol = app_state.budget_policy(None)
+                        doc, raw, _ = pack_error_response(
+                            ValueError(
+                                f"Unknown argument(s) for tool {tname}: {', '.join(extra[:8])}"
+                            ),
+                            pol,
+                        )
+                        return format_call_tool_result(
+                            doc,
+                            raw,
+                            output_mode=app_state.config.output_mode,
+                            protocol_version=str(req_ctx.protocol_version)
+                            if req_ctx.protocol_version
+                            else None,
+                            is_error=True,
+                        )
+            return await call_next(req_ctx)
+
+    mcp._lowlevel_server.middleware.append(_RejectUnknownArgsMiddleware())  # type: ignore[arg-type]
+
     return mcp, app_state
 
 
 class _RateLimitAndHeaderGuard:
-    """Lightweight ASGI middleware enforcing sliding-window rate limits & safe headers."""
+    """Lightweight ASGI middleware enforcing sliding-window rate limits & safe headers.
+
+    Security invariant: forwarded proxy headers (`X-Forwarded-For`, `X-Forwarded-Host`,
+    `X-Forwarded-Proto`, `Forwarded`) are NEVER trusted for rate limiting, host validation,
+    or origin checks; only direct socket `scope["client"]` and raw `Host`/`Origin` are used.
+    """
 
     def __init__(self, app: ASGIApp, state: MCPAppState) -> None:
         self._app = app
@@ -572,6 +616,8 @@ def run_streamable_http(config: MCPServerConfig) -> None:
         port=config.port,
         log_level="warning",
         access_log=False,
+        proxy_headers=False,
+        server_header=False,
         timeout_graceful_shutdown=5,
     )
     server = uvicorn.Server(uv_cfg)

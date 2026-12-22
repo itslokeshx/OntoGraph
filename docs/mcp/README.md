@@ -4,8 +4,8 @@ All clients connect to **one universal OntoGraph MCP server** (`ontograph serve`
 
 | Client | `mcp-config` ID | Default Config Path | Root Key / Format | Primary Transport | Verification Status |
 | --- | --- | --- | --- | --- | --- |
-| **Generic MCP SDK v2 (`2026-07-28`)** | `generic` | `mcp.json` | `mcpServers` (JSON) | `stdio`, `streamable-http` | **Protocol-tested** (`mcp==2.4.0` automated tests) |
-| **Generic MCP Legacy Handshake (`2025-11-25`)** | `generic` | `mcp.json` | `mcpServers` (JSON) | `stdio`, `streamable-http` | **Protocol-tested** (`mode="legacy"` automated tests; `output_mode="text"` also tested for `2025-03-26`-style text-only adapters) |
+| **Generic MCP SDK v2 (`2026-07-28`)** | `generic` | `mcp.json` | `mcpServers` (JSON) | `stdio`, `streamable-http` | **Protocol + Conformance-tested** (`mcp==2.4.0` + `@modelcontextprotocol/conformance@0.2.0`: `tools-list` 4/4, `caching` 7/7, `http-header-validation` 14/14, `dns-rebinding-protection` 2/2) |
+| **Generic MCP Legacy Handshake (`2025-11-25`)** | `generic` | `mcp.json` | `mcpServers` (JSON) | `stdio`, `streamable-http` | **Protocol + Conformance-tested** (`mode="legacy"` + `@modelcontextprotocol/conformance@0.2.0`: `tools-list` 3/3, `dns-rebinding-protection` 2/2; `output_mode="text"` tested for `2025-03-26`-style adapters) |
 | **VS Code / GitHub Copilot** | `vscode` | `.vscode/mcp.json` *(portable: `~/.copilot/mcp-config.json` / `.mcp.json`)* | `servers` (VS Code) / `mcpServers` (portable) | `stdio`, `streamable-http` | **Documentation-verified** *(not GUI-tested here)* |
 | **Cursor** | `cursor` | `.cursor/mcp.json` or `~/.cursor/mcp.json` | `mcpServers` (JSON) | `stdio`, `streamable-http` | **Documentation-verified** *(not GUI-tested here)* |
 | **Google Antigravity** | `antigravity` | `mcp_config.json` | `mcpServers` (JSON) | `stdio`, `streamable-http` | **Documentation-verified** *(not UI-tested here)* |

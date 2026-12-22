@@ -12,7 +12,7 @@ from typing import Any
 
 import anyio
 
-from ontograph.api import get_index_status
+from ontograph.api import get_index_ready_meta, get_index_status
 from ontograph.config import default_workspace_cache_dir, workspace_id_for
 from ontograph.context_packing.budget import BudgetPolicy, resolve_budget_policy
 from ontograph.context_packing.expansion import BudgetedExpansionStore
@@ -71,11 +71,7 @@ class MCPAppState:
             else default_workspace_cache_dir(self.authorizer.root)
         )
         self.input_processor = InputProcessor(
-            limits=InputLimits(
-                max_inline_log_bytes=min(
-                    config.max_request_body_bytes, InputLimits().max_inline_log_bytes
-                )
-            )
+            limits=InputLimits(max_inline_log_bytes=config.effective_inline_log_max_bytes)
         )
         self.intelligence = CodebaseIntelligenceService(
             expansion_ttl_s=config.expansion_ttl_s,
@@ -108,7 +104,11 @@ class MCPAppState:
         )
 
     def open_snapshot(self, *, check_live: bool = False) -> tuple[SnapshotHandle, dict[str, Any]]:
-        status = self.index_status(check_live=check_live)
+        status = (
+            self.index_status(check_live=True)
+            if check_live
+            else get_index_ready_meta(self.authorizer.root, cache_dir=self.cache_dir)
+        )
         if not status.get("ready"):
             raise SnapshotNotFoundError(
                 f"Workspace index not ready: {status.get('reason', 'not_indexed')}. "

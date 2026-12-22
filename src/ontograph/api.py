@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import random
-from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -437,22 +436,36 @@ def get_index_status(
             except json.JSONDecodeError:
                 degraded_ws = []
 
-        inv_counts = Counter(
-            str(r[0]) for r in conn.execute("SELECT status FROM inventory").fetchall()
-        )
-        parse_counts = Counter(
-            str(r[0]) for r in conn.execute("SELECT parse_status FROM inventory").fetchall()
-        )
-        lang_counts = Counter(
-            str(r[0]) for r in conn.execute("SELECT language FROM files").fetchall()
-        )
-        node_counts = Counter(
-            NodeKind(int(r[0])).name
-            for r in conn.execute("SELECT kind FROM nodes").fetchall()
-        )
-        ref_counts = Counter(
-            str(r[0]) for r in conn.execute("SELECT resolution_status FROM refs").fetchall()
-        )
+        inv_counts = {
+            str(r[0]): int(r[1])
+            for r in conn.execute(
+                "SELECT status, COUNT(*) FROM inventory GROUP BY status"
+            ).fetchall()
+        }
+        parse_counts = {
+            str(r[0]): int(r[1])
+            for r in conn.execute(
+                "SELECT parse_status, COUNT(*) FROM inventory GROUP BY parse_status"
+            ).fetchall()
+        }
+        lang_counts = {
+            str(r[0]): int(r[1])
+            for r in conn.execute(
+                "SELECT language, COUNT(*) FROM files GROUP BY language"
+            ).fetchall()
+        }
+        node_counts = {
+            NodeKind(int(r[0])).name: int(r[1])
+            for r in conn.execute(
+                "SELECT kind, COUNT(*) FROM nodes GROUP BY kind"
+            ).fetchall()
+        }
+        ref_counts = {
+            str(r[0]): int(r[1])
+            for r in conn.execute(
+                "SELECT resolution_status, COUNT(*) FROM refs GROUP BY resolution_status"
+            ).fetchall()
+        }
         trusted_edges = int(
             conn.execute("SELECT COUNT(*) FROM edges WHERE trusted = 1").fetchone()[0]
         )
@@ -536,6 +549,86 @@ def get_index_status(
             "distinct_canonical_edges": trusted_edges,
             "total_stored_edges": total_edges,
             "directional_graph_edges": 2 * trusted_edges,
+        }
+    finally:
+        conn.close()
+
+
+def get_index_ready_meta(
+    workspace: str | Path,
+    *,
+    cache_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Fast O(1) readiness/freshness/generation lookup (avoids full-table status counts)."""
+    from ontograph.config import workspace_id_for
+
+    jail = WorkspaceJail(workspace)
+    cdir = cache_dir if cache_dir is not None else default_workspace_cache_dir(jail.root)
+    db_path = cdir / "index.db"
+    ws_id_default = workspace_id_for(jail.root)
+    if not db_path.is_file():
+        return {
+            "ready": False,
+            "workspace_root": str(jail.root),
+            "workspace_id": ws_id_default,
+            "generation": 0,
+            "freshness": "unknown",
+            "dirty_count": 0,
+            "degraded_reasons": ["not_indexed"],
+            "reason": "not_indexed",
+        }
+    conn = open_database(db_path, readonly=True)
+    try:
+        ws = conn.execute(
+            "SELECT workspace_id, ready_gen, freshness, dirty_count, degraded_reasons "
+            "FROM workspaces WHERE canonical_root = ?",
+            (str(jail.root),),
+        ).fetchone()
+        if ws is None:
+            return {
+                "ready": False,
+                "workspace_root": str(jail.root),
+                "workspace_id": ws_id_default,
+                "generation": 0,
+                "freshness": "unknown",
+                "dirty_count": 0,
+                "degraded_reasons": ["workspace_not_registered"],
+                "reason": "workspace_not_registered",
+            }
+        ready_gen = int(ws["ready_gen"])
+        gen_row = conn.execute(
+            "SELECT state, manifest_sha256, capabilities_json FROM generations WHERE gen = ?",
+            (ready_gen,),
+        ).fetchone()
+        is_ready = bool(ready_gen > 0 and gen_row is not None and gen_row["state"] == "READY")
+        degraded_ws: list[str] = []
+        if ws["degraded_reasons"]:
+            try:
+                parsed_dr = json.loads(str(ws["degraded_reasons"]))
+                if isinstance(parsed_dr, list):
+                    degraded_ws = [str(x) for x in parsed_dr]
+            except json.JSONDecodeError:
+                degraded_ws = []
+        cap_degraded: list[str] = []
+        if gen_row is not None and gen_row["capabilities_json"]:
+            try:
+                loaded = json.loads(str(gen_row["capabilities_json"]))
+                if isinstance(loaded, dict):
+                    cap_degraded = [str(x) for x in loaded.get("degraded_reasons", [])]
+            except json.JSONDecodeError:
+                cap_degraded = []
+        msha = str(gen_row["manifest_sha256"]) if gen_row and gen_row["manifest_sha256"] else ""
+        return {
+            "ready": is_ready,
+            "workspace_root": str(jail.root),
+            "workspace_id": str(ws["workspace_id"]),
+            "generation": ready_gen,
+            "manifest_hash": msha,
+            "snapshot_id": f"gen:{ready_gen}:{msha[:12]}" if is_ready else "",
+            "freshness": str(ws["freshness"] or ("verified" if is_ready else "pending")),
+            "dirty_count": int(ws["dirty_count"]),
+            "degraded_reasons": list(dict.fromkeys([*degraded_ws, *cap_degraded])),
+            "reason": "" if is_ready else "index_not_ready",
         }
     finally:
         conn.close()

@@ -32,6 +32,19 @@ RelationArg = Literal[
 ]
 
 
+QUERY_MAX_UTF8_BYTES = 16 * 1024
+STACK_MAX_UTF8_BYTES = 256 * 1024
+INLINE_LOG_HARD_MAX_UTF8_BYTES = 16 * 1024 * 1024
+
+
+def _check_utf8_bytes(v: str, *, field: str, max_bytes: int, hint: str = "") -> str:
+    n = len(v.encode("utf-8", "surrogatepass"))
+    if n > max_bytes:
+        extra = f" {hint}" if hint else ""
+        raise ValueError(f"{field} exceeds {max_bytes} UTF-8 bytes (got {n}).{extra}")
+    return v
+
+
 def _validate_budget(v: str | int | None) -> str | int | None:
     if v is None or isinstance(v, str):
         if isinstance(v, str) and v not in ("minimal", "balanced", "deep"):
@@ -99,6 +112,11 @@ class TaskContextArgs(_StrictInput):
     )
     check_live: bool = Field(default=False, description="Check live files for index staleness.")
 
+    @field_validator("query")
+    @classmethod
+    def _chk_query_bytes(cls, v: str) -> str:
+        return _check_utf8_bytes(v, field="query", max_bytes=QUERY_MAX_UTF8_BYTES)
+
     @field_validator("budget")
     @classmethod
     def _chk_budget(cls, v: str | int | None) -> str | int | None:
@@ -113,12 +131,15 @@ class LocateBugArgs(_StrictInput):
     )
     log: str = Field(
         default="",
-        max_length=2_097_152,
-        description="Optional inline terminal/log output (distilled locally, never echoed raw).",
+        max_length=INLINE_LOG_HARD_MAX_UTF8_BYTES,
+        description=(
+            "Optional inline terminal/log output (distilled locally, never echoed raw). "
+            "Use workspace-relative log_path for logs exceeding transport inline limits."
+        ),
     )
     stack: str = Field(
         default="",
-        max_length=262_144,
+        max_length=STACK_MAX_UTF8_BYTES,
         description="Optional inline stack trace or exception traceback.",
     )
     log_path: str | None = Field(
@@ -152,6 +173,26 @@ class LocateBugArgs(_StrictInput):
         default=None,
         description="Context budget profile (minimal=800, balanced=1600, deep=3200) or int.",
     )
+
+    @field_validator("query")
+    @classmethod
+    def _chk_query_bytes(cls, v: str) -> str:
+        return _check_utf8_bytes(v, field="query", max_bytes=QUERY_MAX_UTF8_BYTES)
+
+    @field_validator("stack")
+    @classmethod
+    def _chk_stack_bytes(cls, v: str) -> str:
+        return _check_utf8_bytes(v, field="stack", max_bytes=STACK_MAX_UTF8_BYTES)
+
+    @field_validator("log")
+    @classmethod
+    def _chk_log_bytes(cls, v: str) -> str:
+        return _check_utf8_bytes(
+            v,
+            field="log",
+            max_bytes=INLINE_LOG_HARD_MAX_UTF8_BYTES,
+            hint="Use an authorized workspace-relative log_path (up to 64 MiB).",
+        )
 
     @field_validator("budget")
     @classmethod

@@ -110,7 +110,15 @@ def _noisy_log(n_lines: int) -> str:
 def _run_http_server(
     app: Any, host: str, port: int
 ) -> Iterator[str]:
-    cfg = uvicorn.Config(app=app, host=host, port=port, log_level="critical", access_log=False)
+    cfg = uvicorn.Config(
+        app=app,
+        host=host,
+        port=port,
+        log_level="critical",
+        access_log=False,
+        proxy_headers=False,
+        server_header=False,
+    )
     srv = uvicorn.Server(cfg)
     th = threading.Thread(target=srv.run, daemon=True)
     th.start()

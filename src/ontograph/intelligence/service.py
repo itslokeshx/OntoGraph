@@ -13,7 +13,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from ontograph.api import get_index_status
+from ontograph.api import get_index_ready_meta, get_index_status
 from ontograph.config import default_workspace_cache_dir
 from ontograph.errors import OntoGraphError, SnapshotNotFoundError, WorkspaceSecurityError
 from ontograph.graph.ontology import RelationFamily
@@ -77,7 +77,11 @@ class CodebaseIntelligenceService:
     ) -> tuple[SnapshotHandle, dict[str, Any]]:
         canon_ws = self._validate_workspace(workspace)
         cdir = Path(cache_dir) if cache_dir is not None else default_workspace_cache_dir(canon_ws)
-        status = get_index_status(canon_ws, cache_dir=cdir, check_live=check_live)
+        status = (
+            get_index_status(canon_ws, cache_dir=cdir, check_live=True)
+            if check_live
+            else get_index_ready_meta(canon_ws, cache_dir=cdir)
+        )
         if not status.get("ready"):
             raise SnapshotNotFoundError(
                 f"Workspace index not ready for {canon_ws}: {status.get('reason', 'not_indexed')}"

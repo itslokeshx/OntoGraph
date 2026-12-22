@@ -1158,6 +1158,7 @@ def _cmd_serve(args: argparse.Namespace) -> int:
         gnn_dir=Path(args.gnn_dir) if args.gnn_dir else None,
         cpu_threads=args.cpu_threads,
         max_request_body_bytes=args.max_request_body_bytes,
+        inline_log_max_bytes=args.inline_log_max_bytes,
         max_concurrent_requests=args.max_concurrent_requests,
         rate_limit_per_minute=args.rate_limit_per_minute,
         request_timeout_s=args.request_timeout_s,
@@ -1544,7 +1545,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_srv.add_argument("--lightgbm-dir", default=None)
     p_srv.add_argument("--gnn-dir", default=None)
     p_srv.add_argument("--cpu-threads", type=int, default=2)
-    p_srv.add_argument("--max-request-body-bytes", type=int, default=2_097_152)
+    p_srv.add_argument("--max-request-body-bytes", type=int, default=8_388_608)
+    p_srv.add_argument("--inline-log-max-bytes", type=int, default=None)
     p_srv.add_argument("--max-concurrent-requests", type=int, default=8)
     p_srv.add_argument("--rate-limit-per-minute", type=int, default=120)
     p_srv.add_argument("--request-timeout-s", type=float, default=30.0)

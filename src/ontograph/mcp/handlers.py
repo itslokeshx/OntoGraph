@@ -258,6 +258,15 @@ def handle_locate_bug(
     try:
         principal = _authorize_caller(state, state.workspace_id)
         safe_paths = _filter_paths(state, args.paths)
+        if args.log:
+            log_bytes = len(args.log.encode("utf-8", "surrogatepass"))
+            max_b = state.config.effective_inline_log_max_bytes
+            if log_bytes > max_b:
+                raise ValueError(
+                    f"Inline log ({log_bytes} UTF-8 bytes) exceeds {state.config.transport} "
+                    f"inline limit ({max_b} bytes). Supply an authorized workspace-relative "
+                    "log_path (up to 64 MiB) instead."
+                )
         auth_log_path: str | None = None
         if args.log_path:
             auth_log_path = state.authorizer.authorize_log_path(args.log_path)
