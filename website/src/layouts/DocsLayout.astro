@@ -1,0 +1,86 @@
+---
+import BaseLayout from "./BaseLayout.astro";
+import DocsSearch from "../components/DocsSearch";
+
+interface NavItem {
+  href: string;
+  label: string;
+}
+
+const SIDEBAR: NavItem[] = [
+  { href: "/docs", label: "Overview" },
+  { href: "/docs/quickstart", label: "Quickstart" },
+  { href: "/docs/editors", label: "Editors" },
+  { href: "/docs/editors/antigravity", label: "Antigravity" },
+  { href: "/docs/editors/vscode", label: "VS Code" },
+  { href: "/docs/editors/cursor", label: "Cursor" },
+  { href: "/docs/editors/opencode", label: "OpenCode" },
+  { href: "/docs/tools", label: "MCP Tools" },
+  { href: "/docs/models", label: "Ranking Models" },
+  { href: "/docs/security", label: "Security & Privacy" },
+  { href: "/docs/troubleshooting", label: "Troubleshooting" },
+];
+
+interface Props {
+  title: string;
+  current: string;
+  prev?: NavItem;
+  next?: NavItem;
+}
+
+const { title, current, prev, next } = Astro.props;
+---
+
+<BaseLayout title={`${title} — OntoGraph Docs`}>
+  <div
+    class="og-container og-docs-grid"
+    style="display: grid; gap: clamp(1.5rem, 3vw, 3rem); grid-template-columns: minmax(0, 230px) minmax(0, 1fr); padding-block: clamp(2rem, 4vw, 3.25rem); align-items: start;"
+  >
+    <aside
+      aria-label="Documentation navigation"
+      style="position: sticky; top: calc(var(--header-h) + 20px); display: grid; gap: 1rem;"
+    >
+      <DocsSearch client:load />
+      <nav style="display: grid; gap: 0.15rem;">
+        {SIDEBAR.map((item) => {
+          const active = current === item.href;
+          return (
+            <a
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              style={`padding: 0.42rem 0.65rem; border-radius: var(--radius-sm); text-decoration: none; font-size: 0.88rem; border-left: 2px solid ${active ? "var(--accent)" : "transparent"}; background: ${active ? "var(--accent-soft)" : "transparent"}; color: ${active ? "var(--accent-text)" : "var(--text-muted)"}; font-weight: ${active ? "500" : "400"};`}
+            >
+              {item.label}
+            </a>
+          );
+        })}
+      </nav>
+    </aside>
+
+    <article class="og-prose" style="min-width: 0;">
+      <slot />
+      {(prev || next) && (
+        <nav
+          aria-label="Previous and next page"
+          style="display: flex; justify-content: space-between; gap: 1rem; margin-top: 3rem; padding-top: 1.25rem; border-top: 1px solid var(--border); flex-wrap: wrap;"
+        >
+          {prev ? <a href={prev.href} class="og-link">← {prev.label}</a> : <span />}
+          {next ? <a href={next.href} class="og-link">{next.label} →</a> : <span />}
+        </nav>
+      )}
+    </article>
+  </div>
+
+  <style>
+    @media (max-width: 820px) {
+      .og-docs-grid {
+        grid-template-columns: minmax(0, 1fr) !important;
+      }
+      .og-docs-grid aside {
+        position: static !important;
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 1rem;
+      }
+    }
+  </style>
+</BaseLayout>

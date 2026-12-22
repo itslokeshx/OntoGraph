@@ -1,0 +1,39 @@
+---
+import DocsLayout from "../../../layouts/DocsLayout.astro";
+import manifest from "../../../data/install_manifest.json";
+---
+
+<DocsLayout
+  title="Editor Compatibility"
+  current="/docs/editors"
+  prev={{ href: "/docs/quickstart", label: "Quickstart" }}
+  next={{ href: "/docs/editors/antigravity", label: "Antigravity" }}
+>
+  <h1>Editor Compatibility</h1>
+  <p>
+    Every client connects to the same universal read-only OntoGraph MCP server (<code>ontograph serve</code>). Dedicated guides exist for <a href="/docs/editors/antigravity" class="og-link">Antigravity</a>, <a href="/docs/editors/vscode" class="og-link">VS Code</a>, <a href="/docs/editors/cursor" class="og-link">Cursor</a>, and <a href="/docs/editors/opencode" class="og-link">OpenCode</a>.
+  </p>
+
+  <div style="overflow-x: auto;">
+    <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
+      <thead>
+        <tr style="border-bottom: 1px solid var(--border-control); text-align: left;">
+          <th style="padding: 0.5rem;">Client</th>
+          <th style="padding: 0.5rem;">Config path</th>
+          <th style="padding: 0.5rem;">Root key</th>
+          <th style="padding: 0.5rem;">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {manifest.clients.map((c) => (
+          <tr style="border-bottom: 1px solid var(--border);">
+            <td style="padding: 0.5rem; font-weight: 500;">{c.name}</td>
+            <td style="padding: 0.5rem;"><code>{c.project_path ?? c.global_path}</code></td>
+            <td style="padding: 0.5rem;"><code>{c.root_key}</code></td>
+            <td style="padding: 0.5rem;">{c.status_label}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</DocsLayout>

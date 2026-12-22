@@ -1,0 +1,47 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+---
+
+<DocsLayout
+  title="Quickstart"
+  current="/docs/quickstart"
+  prev={{ href: "/docs", label: "Overview" }}
+  next={{ href: "/docs/editors", label: "Editors" }}
+>
+  <h1>Quickstart</h1>
+  <p>
+    Target: first verified local MCP handshake in under two minutes for a small repository (excluding slow downloads).
+  </p>
+
+  <h2>1. Install (pre-publication preview)</h2>
+  <p>
+    OntoGraph <code>0.1.0rc1</code> is not published to PyPI yet (the bare name <code>ontograph</code> is occupied by an unrelated project). Build and install from your local clone:
+  </p>
+  <pre><code>git clone https://github.com/itslokeshx/OntoGraph.git
+cd OntoGraph
+uv build
+uv tool install "dist/ontograph-0.1.0rc1-py3-none-any.whl[mcp]"</code></pre>
+
+  <h2>2. Connect a project</h2>
+  <pre><code>cd /path/to/your/project
+ontograph setup</code></pre>
+  <p>
+    Or run non-interactively:
+  </p>
+  <pre><code>ontograph setup --client antigravity --workspace . --dry-run
+ontograph setup --client antigravity --workspace .</code></pre>
+  <p>
+    <code>ontograph setup</code> checks Python and dependencies, builds the local index under <code>~/.cache/ontograph/</code>, previews editor config changes before writing (keeping backups outside the repo), and runs a real temporary STDIO MCP handshake checking <code>tools/list</code> and <code>get_index_status</code>.
+  </p>
+
+  <h2>3. Try your first prompt</h2>
+  <p>
+    Reload your editor, approve OntoGraph when prompted, and ask:
+  </p>
+  <pre><code>Call OntoGraph's get_index_status and get_codebase_context for this repository.</code></pre>
+
+  <h2>Multiple repositories</h2>
+  <p>
+    Install OntoGraph once globally. For each additional repository, run <code>ontograph setup --workspace /path/to/other-repo</code>. Every repository gets an isolated index.
+  </p>
+</DocsLayout>

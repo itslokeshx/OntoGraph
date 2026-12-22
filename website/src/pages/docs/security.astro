@@ -1,0 +1,21 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+---
+
+<DocsLayout
+  title="Security & Privacy"
+  current="/docs/security"
+  prev={{ href: "/docs/models", label: "Ranking Models" }}
+  next={{ href: "/docs/troubleshooting", label: "Troubleshooting" }}
+>
+  <h1>Security &amp; Privacy</h1>
+  <ul>
+    <li><strong>Local-first &amp; read-only:</strong> Indexes live under <code>~/.cache/ontograph/</code>. Source files are never modified and repository code is never executed.</li>
+    <li><strong>Zero open ports by default:</strong> STDIO is the default transport. Loopback Streamable HTTP enforces Host/Origin DNS-rebinding checks and disables proxy header trust (<code>proxy_headers=False</code>).</li>
+    <li><strong>Workspace confinement:</strong> Rejects path traversal, symlink escapes, non-regular files, and secret config files (<code>.env</code>, private keys, credentials).</li>
+    <li><strong>Redaction limitations:</strong> Pattern-based redaction scrubs common tokens, JWTs, API keys, passwords, and PEM blocks, but cannot guarantee universal secret detection.</li>
+    <li><strong>Setup consent &amp; backups:</strong> <code>ontograph setup</code> previews changes, merges safely without deleting other MCP servers, and saves backups outside the repository.</li>
+    <li><strong>External agent boundary:</strong> Context returned to an external AI coding client is handled under that client's own privacy and retention terms.</li>
+    <li><strong>Restricted deployments:</strong> Non-loopback remote HTTP/OAuth IdP is disabled by default and unverified against a live public IdP. Native Windows NTFS reparse-point/TOCTOU parity is unverified (use WSL2 on Windows).</li>
+  </ul>
+</DocsLayout>

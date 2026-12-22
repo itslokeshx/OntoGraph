@@ -1,0 +1,19 @@
+---
+import DocsLayout from "../../../layouts/DocsLayout.astro";
+---
+
+<DocsLayout
+  title="Cursor"
+  current="/docs/editors/cursor"
+  prev={{ href: "/docs/editors/vscode", label: "VS Code" }}
+  next={{ href: "/docs/editors/opencode", label: "OpenCode" }}
+>
+  <h1>Cursor</h1>
+  <p>
+    <strong>Status:</strong> Config generated (schema and official <code>cursor://anysphere.cursor-deeplink/mcp/install</code> verified against docs; Cursor is not installed on the test machine).
+  </p>
+  <h2>Project config (<code>.cursor/mcp.json</code>)</h2>
+  <pre><code>ontograph setup --client cursor --workspace /path/to/repo</code></pre>
+  <p>For global config across repositories, pass <code>--scope global</code> to target <code>~/.cursor/mcp.json</code>.</p>
+  <p>Reload Cursor Settings → MCP, enable OntoGraph, and approve the server.</p>
+</DocsLayout>

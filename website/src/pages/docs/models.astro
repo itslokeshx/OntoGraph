@@ -1,0 +1,26 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+---
+
+<DocsLayout
+  title="Ranking Modes & Models"
+  current="/docs/models"
+  prev={{ href: "/docs/tools", label: "MCP Tools" }}
+  next={{ href: "/docs/security", label: "Security & Privacy" }}
+>
+  <h1>Ranking Modes &amp; Models</h1>
+  <p>
+    Default onboarding uses <strong><code>light</code></strong> so OntoGraph installs cleanly with zero GPU and zero ML packages. General codebase tools never import PyTorch or LightGBM.
+  </p>
+  <ul>
+    <li><strong><code>light</code> (<code>graph_assisted_c1</code>):</strong> Zero-ML deterministic floor. Held-out E2E <code>nDCG@10 = 0.5490</code> (<code>n = 1,892</code>).</li>
+    <li><strong><code>fast</code> (<code>lgb_tuned</code>, provisional default learned ranker):</strong> 366-tree LightGBM LambdaMART (<code>976.5 KB</code>, <code>1.31 ms</code> single-query CPU p95, no PyTorch). Held-out E2E <code>nDCG@10 = 0.6051</code>.</li>
+    <li><strong><code>graph</code> (<code>compact_gnn</code>, optional):</strong> 2-layer sparse typed <code>RelGATv2Reranker</code> (<code>126,151</code> params, <code>511.6 KB</code> <code>.npz</code>, <code>8.20 ms</code> p95). Held-out E2E <code>nDCG@10 = 0.6116</code>.</li>
+  </ul>
+  <p>
+    Fallback chain: <code>graph → fast → light</code>; <code>fast → light</code>. Every fallback is explicitly reported (<code>deg: true</code>, actual <code>ranker</code>, reason).
+  </p>
+  <p>
+    Trained bundles stay outside the MIT-licensed wheel pending upstream dataset-license review. The research <code>primary_gnn</code> (<code>1,070,088</code> params) is preserved for reproducibility and excluded from production routing.
+  </p>
+</DocsLayout>

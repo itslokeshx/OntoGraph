@@ -1,0 +1,29 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+---
+
+<DocsLayout
+  title="Overview"
+  current="/docs"
+  next={{ href: "/docs/quickstart", label: "Quickstart" }}
+>
+  <h1>OntoGraph Documentation</h1>
+  <p>
+    OntoGraph is a local-first, read-only codebase intelligence engine and MCP server for AI coding agents. It indexes your repository offline into SQLite/FTS5 and an immutable binary dependency graph (<code>OGCSR v1</code>), delivering compact, evidence-backed context without external LLM calls.
+  </p>
+
+  <h2>Where to start</h2>
+  <ul>
+    <li><a href="/docs/quickstart" class="og-link">Quickstart</a> — install once, run <code>ontograph setup</code>, verify your local handshake.</li>
+    <li><a href="/docs/editors" class="og-link">Editor compatibility</a> — honest verification status across 13 MCP clients.</li>
+    <li><a href="/docs/tools" class="og-link">MCP tools reference</a> — the 7 read-only tools and <code>ontograph-pack-v1</code> budgets.</li>
+    <li><a href="/docs/models" class="og-link">Ranking modes &amp; models</a> — <code>light</code> (zero ML), <code>fast</code> (LightGBM), and <code>graph</code> (compact <code>Rel-GATv2</code>).</li>
+    <li><a href="/docs/security" class="og-link">Security &amp; privacy</a> — workspace confinement, redaction limits, and network defaults.</li>
+    <li><a href="/docs/troubleshooting" class="og-link">Troubleshooting</a> — fixes for common setup and editor issues.</li>
+  </ul>
+
+  <h2>Deep engineering documentation</h2>
+  <p>
+    Full architecture, frozen 40-slot feature schema, dataset statistics, validation gates (<code>G1</code>–<code>G5</code>), and phase-by-phase progress live in <a href="https://github.com/itslokeshx/OntoGraph/blob/main/docs/TECHNICAL_OVERVIEW.md" target="_blank" rel="noreferrer" class="og-link">docs/TECHNICAL_OVERVIEW.md</a>.
+  </p>
+</DocsLayout>

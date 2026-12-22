@@ -1,0 +1,23 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import manifest from "../../data/install_manifest.json";
+---
+
+<DocsLayout
+  title="Troubleshooting"
+  current="/docs/troubleshooting"
+  prev={{ href: "/docs/security", label: "Security & Privacy" }}
+>
+  <h1>Troubleshooting</h1>
+  <p>Start with the built-in diagnostic command:</p>
+  <pre><code>ontograph doctor --mcp --workspace /path/to/repo</code></pre>
+  <h2>Common issues</h2>
+  <ul>
+    {manifest.troubleshooting.map((t) => (
+      <li><strong>{t.symptom}:</strong> {t.fix}</li>
+    ))}
+  </ul>
+  <h2>Repair or disconnect</h2>
+  <pre><code>ontograph setup --client vscode --workspace /path/to/repo --repair
+ontograph setup --client vscode --workspace /path/to/repo --disconnect</code></pre>
+</DocsLayout>

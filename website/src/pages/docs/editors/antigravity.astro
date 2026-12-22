@@ -1,0 +1,25 @@
+---
+import DocsLayout from "../../../layouts/DocsLayout.astro";
+---
+
+<DocsLayout
+  title="Google Antigravity"
+  current="/docs/editors/antigravity"
+  prev={{ href: "/docs/editors", label: "Editors" }}
+  next={{ href: "/docs/editors/vscode", label: "VS Code" }}
+>
+  <h1>Google Antigravity</h1>
+  <p>
+    <strong>Status:</strong> Config CLI verified on <code>agy 1.6.1</code> in an isolated temp <code>HOME</code>. Live GUI/LLM turn untested without user approval.
+  </p>
+  <h2>Config location</h2>
+  <p>
+    <code>agy mcp add</code> writes <code>~/.gemini/config/mcp_config.json</code> (mode <code>0600</code>, <code>"disabled": false</code>). Project-local <code>.antigravitycli/mcp_config.json</code> is ignored by the CLI.
+  </p>
+  <h2>Setup</h2>
+  <pre><code>ontograph setup --client antigravity --workspace /path/to/repo</code></pre>
+  <p>Or register directly with <code>agy</code>:</p>
+  <pre><code>agy mcp add ontograph /full/path/to/ontograph serve --workspace /path/to/repo --transport stdio --bug-mode light --budget balanced
+agy mcp list</code></pre>
+  <p>Reload Antigravity, confirm OntoGraph appears in MCP settings, and ask it to call <code>get_index_status</code>.</p>
+</DocsLayout>

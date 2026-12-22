@@ -1,0 +1,27 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+---
+
+<DocsLayout
+  title="MCP Tools"
+  current="/docs/tools"
+  prev={{ href: "/docs/editors/opencode", label: "OpenCode" }}
+  next={{ href: "/docs/models", label: "Ranking Models" }}
+>
+  <h1>MCP Tools Reference</h1>
+  <p>
+    All seven tools are read-only, idempotent, non-destructive, and packed under <code>ontograph-pack-v1</code> (<code>balanced</code> default = 1,600 conservative estimated tokens).
+  </p>
+  <ul>
+    <li><strong><code>get_codebase_context</code></strong> — languages, manifest-verified frameworks, entry points, modules, routes, and boundaries.</li>
+    <li><strong><code>get_task_context</code></strong> — prioritized files, symbols, dependencies, and tests for feature implementation or refactoring. Zero ML imports.</li>
+    <li><strong><code>locate_bug</code></strong> — deterministic error/log distillation plus <code>light</code>, <code>fast</code>, or <code>graph</code> localization. Reports fallback explicitly via <code>deg: true</code>.</li>
+    <li><strong><code>find_symbol</code></strong> — exact and partial symbol definitions with explicit ambiguity metadata.</li>
+    <li><strong><code>trace_dependencies</code></strong> — bounded, cycle-safe neighborhood traversal (<code>mode="trace"</code>) or incoming blast radius (<code>mode="impact"</code>). Uses <code>max_depth</code> (default <code>2</code>).</li>
+    <li><strong><code>expand_context</code></strong> — progressive expansion from opaque, TTL/workspace/snapshot-bound continuation handles.</li>
+    <li><strong><code>get_index_status</code></strong> — index readiness, freshness, revision, coverage, and available ranking modes.</li>
+  </ul>
+  <p>
+    Unknown tool arguments are rejected explicitly with <code>INVALID_INPUT</code>.
+  </p>
+</DocsLayout>

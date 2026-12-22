@@ -300,3 +300,16 @@ def test_setup_cli_end_to_end_unicode_spaces_dry_run_repair_disconnect(
     # Interrupted input handled cleanly.
     with patch("builtins.input", side_effect=EOFError):
         assert cli_main(["setup", "--workspace", str(ws)]) == 1
+
+
+def test_website_manifest_and_readme_stay_synced() -> None:
+    repo_root = Path(__file__).resolve().parents[2]
+    src_manifest = (repo_root / "src/ontograph/data/install_manifest.json").read_text("utf-8")
+    web_manifest = (repo_root / "website/src/data/install_manifest.json").read_text("utf-8")
+    assert web_manifest == src_manifest
+    readme = (repo_root / "README.md").read_text("utf-8")
+    manifest = json.loads(src_manifest)
+    assert manifest["wheel_filename"] in readme
+    assert "ontograph setup" in readme
+    assert manifest["version"] in readme
+

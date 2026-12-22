@@ -1,0 +1,22 @@
+---
+import DocsLayout from "../../../layouts/DocsLayout.astro";
+---
+
+<DocsLayout
+  title="VS Code"
+  current="/docs/editors/vscode"
+  prev={{ href: "/docs/editors/antigravity", label: "Antigravity" }}
+  next={{ href: "/docs/editors/cursor", label: "Cursor" }}
+>
+  <h1>VS Code / GitHub Copilot</h1>
+  <p>
+    <strong>Status:</strong> Partially verified (<code>1.151.1</code> installed locally with <code>--add-mcp</code> and official <code>vscode:mcp/install</code> deep link). GUI Copilot LLM turn untested.
+  </p>
+  <h2>Workspace config (<code>.vscode/mcp.json</code>)</h2>
+  <pre><code>ontograph setup --client vscode --workspace /path/to/repo</code></pre>
+  <p>
+    VS Code workspace configs use the top-level <code>servers</code> key, whereas portable Copilot configs (<code>~/.copilot/mcp-config.json</code> / <code>.mcp.json</code>) use <code>mcpServers</code>.
+  </p>
+  <h2>Verify</h2>
+  <p>Reload the VS Code window, approve the MCP trust prompt, switch Copilot Chat to Agent mode, and call <code>get_index_status</code>.</p>
+</DocsLayout>
