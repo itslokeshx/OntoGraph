@@ -181,11 +181,23 @@ Both **LightGBM (`C4`)** and **`Rel-GATv2-Res` (`C3`)** receive the exact same *
 
 *(Exact math transforms, null handling, value ranges, and `.npz` array layouts are documented in [`reports/phase03/phase03c_schema.md`](reports/phase03/phase03c_schema.md).)*
 
-- **Upcoming `Rel-GATv2-Res` (`C3`) architecture:** 2 layers, hidden size `96`, `4` attention heads (`24` dim each), `18` directional edge types with confidence log-prior weighting, gated residual updates (so the network learns to refine `base_i` scores instead of overwriting them), targeting `< 2 MB` exported weights and `p95 < 50 ms` CPU inference at `512` nodes.
-  $$H_0 = \operatorname{LayerNorm}(\operatorname{GELU}(XW_{\text{in}} + b_{\text{in}}))$$
-  $$z_{ij}^{(h)} = Q_{i,h} + K_{j,h} + R_{r,h}, \quad a_{ij}^{(h)} = a_h^\top \operatorname{LeakyReLU}(z_{ij}^{(h)}) + \log(\text{conf}_{ij} + \varepsilon)$$
-  $$H \leftarrow \operatorname{LayerNorm}\!\left(H + \sigma(G([H, M])) \odot \operatorname{GELU}(M)\right), \quad s_i = \text{base}_i + \eta \cdot \text{gate}_i \cdot \tanh(\delta_i)$$
-- **Planned training & fairness controls:** Train offline across `≥ 3` random seeds using multi-positive listwise cross-entropy + hard-negative margin (`0.2`) + no-gold abstention (`0.1`). Compare **`C1`**, **`C4` (LightGBM)**, a **parameter-matched MLP** (no edges), **real-edge `C3`**, and **edge-shuffled `C3`** (same degree/types, randomized wiring) to prove whether real code relationships actually help.
+- **Upcoming `Rel-GATv2-Res` (`C3`) architecture** uses 2 layers, a hidden size of `96`, and `4` attention heads of dimension `24` each. Attention uses `18` directional edge types and a log-confidence prior. Gated residual updates refine the base scores `base_i`. The targets are `< 2 MB` for exported weights and `p95 < 50 ms` for CPU inference at `512` nodes.
+
+  ```math
+  H_0 = \mathrm{LayerNorm}(\mathrm{GELU}(XW_{\mathrm{in}} + b_{\mathrm{in}}))
+  ```
+
+  ```math
+  z_{ij}^{(h)} = Q_{i,h} + K_{j,h} + R_{r,h}, \quad
+  a_{ij}^{(h)} = a_h^\top \mathrm{LeakyReLU}(z_{ij}^{(h)}) + \log(\mathrm{conf}_{ij} + \varepsilon)
+  ```
+
+  ```math
+  H \leftarrow \mathrm{LayerNorm}\!\left(H + \sigma(G([H, M])) \odot \mathrm{GELU}(M)\right), \quad
+  s_i = \mathrm{base}_i + \eta \cdot \mathrm{gate}_i \cdot \tanh(\delta_i)
+  ```
+
+- **Planned training and fairness controls** use at least `3` random seeds for offline training with multi-positive listwise cross-entropy, a hard-negative margin (`0.2`), and no-gold abstention (`0.1`). To test whether real code relationships improve ranking, compare **`C1`**, **`C4` (LightGBM)**, a **parameter-matched MLP** (no edges), **real-edge `C3`**, and **edge-shuffled `C3`** (same degrees and edge types, randomized wiring).
 - **Safe deployment:** Export to plain NumPy `.npz` (`allow_pickle=False`) and require numerical parity within `1e-5` against PyTorch/LightGBM across `≥ 100` cases before shipping.
 - **Leakage prevention:** Every graph is built strictly from the repository state **before** the bug fix (`base_commit`). Fix patches, PR descriptions, added tests, and gold file labels are attached **only after** retrieval and feature extraction finish—never fed into model inputs. Train, validation, and held-out test splits share **zero** repository owners or fork families.
 
