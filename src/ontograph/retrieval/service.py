@@ -308,6 +308,7 @@ class RetrievalService:
         emit_features: bool = False,
         include_reverse_edges: bool = False,
         deterministic_offline: bool = False,
+        precompiled_diagnostics: CompiledDiagnostics | None = None,
     ) -> tuple[RetrievalResponse, dict[str, Any], dict[str, Any] | None]:
         """Run one immutable-snapshot retrieval request.
 
@@ -446,6 +447,12 @@ class RetrievalService:
             t_s = time.perf_counter()
             if request.profile in (RetrievalProfile.DIAGNOSTIC_OFF, RetrievalProfile.PLAIN_BM25):
                 diag = CompiledDiagnostics()
+            elif precompiled_diagnostics is not None:
+                diag = precompiled_diagnostics
+                if diag.truncated:
+                    degraded.append("diagnostics_truncated")
+                if request.session_id:
+                    self._sessions.put(request.session_id, ws_id, diag)
             else:
                 try:
                     diag = compile_diagnostics(

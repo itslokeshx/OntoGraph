@@ -295,6 +295,7 @@ class LocateResult:
     projected_edges: int
     total_pool_size: int
     query_compacted: bool
+    input_summary: dict[str, Any] | None = None
 
 
 __all__ = [

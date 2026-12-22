@@ -530,7 +530,9 @@ def _cmd_retrieve(args: argparse.Namespace) -> int:
 
     auth_roots = tuple(args.authorized_log_root) if args.authorized_log_root else ()
     if args.log_path and not auth_roots:
-        auth_roots = (str(Path(args.log_path).resolve().parent),)
+        from ontograph.workspace import WorkspaceJail
+
+        auth_roots = (str(WorkspaceJail(args.repo).root),)
     req = RetrievalRequest(
         workspace_root=args.repo,
         query_text=args.query or "",
@@ -678,6 +680,24 @@ def _cmd_retrieve_eval(args: argparse.Namespace) -> int:
 def _cmd_locate(args: argparse.Namespace) -> int:
     from ontograph.inference.config import InferenceConfig, RankingMode
     from ontograph.inference.engine import InferenceEngine
+    from ontograph.inputs.contracts import DEFAULT_INLINE_LOG_MAX_BYTES, InputLimits
+
+    if args.log and args.log_stdin:
+        print("error: pass either --log or --log-stdin, not both", file=sys.stderr)
+        return 2
+
+    max_inline = (
+        int(args.max_inline_log_bytes)
+        if args.max_inline_log_bytes is not None
+        else DEFAULT_INLINE_LOG_MAX_BYTES
+    )
+    limits = InputLimits(max_inline_log_bytes=max_inline)
+    limits.validate()
+
+    inline_log = args.log or ""
+    if args.log_stdin:
+        raw_stdin = sys.stdin.buffer.read(limits.max_inline_log_bytes + 1)
+        inline_log = raw_stdin.decode("utf-8", errors="replace")
 
     mode = RankingMode(args.mode)
     cfg = InferenceConfig(
@@ -688,10 +708,11 @@ def _cmd_locate(args: argparse.Namespace) -> int:
         prefer_safetensors=bool(args.prefer_safetensors),
         cpu_threads=int(args.cpu_threads),
     )
-    engine = InferenceEngine(cfg)
+    engine = InferenceEngine(cfg, input_limits=limits)
     result = engine.locate(
         args.repo,
         query=args.query or "",
+        log=inline_log,
         mode=mode,
         cache_dir=Path(args.cache_dir) if args.cache_dir else None,
         explicit_paths=tuple(args.path or ()),
@@ -700,6 +721,7 @@ def _cmd_locate(args: argparse.Namespace) -> int:
         stack_text=args.stack or "",
         log_path=args.log_path,
         authorized_log_roots=tuple(args.authorized_log_root or ()),
+        session_id=args.session_id,
         include_tests=bool(args.include_tests),
         include_docs=bool(args.include_docs),
         deadline_ms=float(args.deadline_ms),
@@ -719,6 +741,26 @@ def _cmd_locate(args: argparse.Namespace) -> int:
         f"Anchors: retention={rm.anchor_retention_enforced} "
         f"final_protect={rm.protect_direct_anchors}",
     ]
+    if args.show_diagnostics and result.input_summary is not None:
+        isum = result.input_summary
+        ext = isum["extracted"]
+        lines.append(
+            f"Diagnostics: mode={isum['input_mode']} status={isum['status']} "
+            f"bytes={isum['input_bytes']} lines={isum['input_lines']} "
+            f"distilled={isum['distilled_bytes']}B "
+            f"dup_collapsed={isum['duplicate_lines_collapsed']} "
+            f"redactions={isum['redactions_applied']} truncated={isum['truncated']}"
+        )
+        for err in ext["errors"][:5]:
+            lines.append(
+                f"  error[{err['kind']} x{err['count']} L{err['line']}]: {err['message'][:120]}"
+            )
+        for fr in ext["frames"][:5]:
+            tp_note = f" (tp:{fr['kept_reason']})" if fr["third_party"] else ""
+            lines.append(
+                f"  frame[{fr['lang']}]: {fr['path']}:{fr['line']} "
+                f"{fr['symbol'] or ''}{tp_note}"
+            )
     if rm.fallback_reason:
         lines.append(f"Fallback: {rm.fallback_reason}")
     if result.degraded_reasons:
@@ -945,8 +987,19 @@ def build_parser() -> argparse.ArgumentParser:
     p_loc.add_argument("--symbol", action="append", default=None)
     p_loc.add_argument("--route", action="append", default=None)
     p_loc.add_argument("--stack", default="")
+    p_loc.add_argument("--log", default="", help="Inline terminal/log text (never written to disk)")
+    p_loc.add_argument(
+        "--log-stdin", action="store_true", help="Read bounded inline log from stdin (in-memory)"
+    )
     p_loc.add_argument("--log-path", default=None)
     p_loc.add_argument("--authorized-log-root", action="append", default=None)
+    p_loc.add_argument("--session-id", default=None)
+    p_loc.add_argument("--max-inline-log-bytes", type=int, default=None)
+    p_loc.add_argument(
+        "--show-diagnostics",
+        action="store_true",
+        help="Include compact redacted diagnostic summary in text output",
+    )
     p_loc.add_argument("--include-tests", action="store_true")
     p_loc.add_argument("--include-docs", action="store_true")
     p_loc.add_argument("--limit", type=int, default=10)
