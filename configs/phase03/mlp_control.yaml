@@ -1,0 +1,45 @@
+# OntoGraph Phase 3 — Feature-Only Residual MLP Control (zero graph message passing, arm D)
+model:
+  variant: mlp_control
+  input_dim: 40
+  struct_dim: 4
+  num_node_kinds: 6
+  num_relations: 18
+  hidden_dim: 192
+  num_layers: 3
+  num_heads: 1
+  ffn_mult: 2
+  dropout: 0.15
+  attn_dropout: 0.0
+  use_edge_conf: false
+  use_ffn: true
+  initial_eta: 0.25
+  max_residual: 1.5
+  anchor_safe_max_residual: 0.9
+  protect_direct_anchors: true
+  enable_message_passing: false
+
+train:
+  experiment_id: mlp_control_s42
+  seed: 42
+  epochs: 50
+  early_stopping_patience: 8
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  warmup_epochs: 2
+  gradient_clip_norm: 1.0
+  max_graphs_per_batch: 32
+  max_nodes_per_batch: 12288
+  max_edges_per_batch: 98304
+  gradient_accumulation_steps: 1
+  use_amp_fp16: true
+  preprocess_mode: standardize
+  relation_mode: drop_edges
+  use_edge_conf: false
+  w_listwise: 1.0
+  w_pairwise: 0.2
+  w_residual_reg: 0.005
+  w_no_answer: 0.0
+  pairwise_margin: 0.2
+  top_k_hard_negatives: 16
+  checkpoint_every_steps: 0

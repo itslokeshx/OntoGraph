@@ -1,0 +1,44 @@
+# OntoGraph Phase 3D — LightGBM LambdaMART Baseline Configuration
+experiment_id: lightgbm_lambdamart_s42
+seed: 42
+drop_zero_pos_train: true
+protect_direct_anchors: false
+
+params:
+  objective: lambdarank
+  metric: ndcg
+  eval_at: [1, 5, 10]
+  learning_rate: 0.03
+  num_leaves: 31
+  max_depth: 8
+  min_data_in_leaf: 30
+  feature_fraction: 0.85
+  bagging_fraction: 0.85
+  bagging_freq: 1
+  lambda_l1: 0.1
+  lambda_l2: 1.0
+  num_boost_round: 1000
+  early_stopping_rounds: 75
+  deterministic: true
+  force_row_wise: true
+  verbosity: -1
+  n_jobs: 2
+
+# Small, bounded search alternatives (intentionally limited to avoid validation overfitting).
+bounded_search:
+  - name: default_d8_l31
+    learning_rate: 0.03
+    num_leaves: 31
+    max_depth: 8
+    min_data_in_leaf: 30
+  - name: shallower_d6_l23
+    learning_rate: 0.03
+    num_leaves: 23
+    max_depth: 6
+    min_data_in_leaf: 40
+  - name: regularized_d7_l31
+    learning_rate: 0.02
+    num_leaves: 31
+    max_depth: 7
+    min_data_in_leaf: 50
+    lambda_l2: 5.0
