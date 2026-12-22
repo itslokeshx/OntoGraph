@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import shlex
+import urllib.parse
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -159,9 +161,13 @@ def generate_client_config(
                 "Deploy behind HTTPS + OAuth/JWT or run OntoGraph locally inside the agent "
                 "environment."
             )
+        if cid == "antigravity":
+            remote_srv = {"serverUrl": url}
+            if headers:
+                remote_srv["headers"] = headers
         target_map = {
             "cursor": ".cursor/mcp.json",
-            "antigravity": "mcp_config.json",
+            "antigravity": "~/.gemini/config/mcp_config.json",
             "gemini-cli": "~/.gemini/settings.json",
             "claude-code": ".mcp.json",
             "windsurf": "~/.codeium/windsurf/mcp_config.json",
@@ -255,14 +261,14 @@ def generate_client_config(
         stdio_entry["disabled"] = False
         stdio_entry["alwaysAllow"] = []
     if cid == "antigravity":
-        notes.append(
-            "Place in your workspace/agent MCP config (mcp_config.json) or add via the "
-            "Antigravity MCP configuration panel."
-        )
+        stdio_entry["disabled"] = False
+        joined_cmd = " ".join(shlex.quote(x) for x in [command, *args])
+        notes.append(f"CLI equivalent: agy mcp add {server_name} {joined_cmd}")
+        notes.append("agy 1.6.1 writes ~/.gemini/config/mcp_config.json (mode 0600).")
 
     target_map = {
         "cursor": ".cursor/mcp.json",
-        "antigravity": "mcp_config.json",
+        "antigravity": "~/.gemini/config/mcp_config.json",
         "gemini-cli": "~/.gemini/settings.json",
         "claude-code": ".mcp.json",
         "windsurf": "~/.codeium/windsurf/mcp_config.json",
@@ -284,4 +290,40 @@ def generate_client_config(
     )
 
 
-__all__ = ["ALL_CLIENTS", "ClientConfigOutput", "ClientId", "generate_client_config"]
+def generate_deeplink(
+    client: str,
+    workspace: str | Path,
+    *,
+    command: str = "ontograph",
+    server_name: str = "ontograph",
+    bug_mode: str = "light",
+    budget: str = "balanced",
+) -> str | None:
+    """Return an officially documented one-click install URI where supported, else None."""
+    cid = client.strip().lower()
+    ws = Path(os.path.realpath(Path(workspace)))
+    args = _stdio_args(ws, mode=bug_mode, budget=budget)
+    if cid == "vscode":
+        cfg = {"name": server_name, "type": "stdio", "command": command, "args": args}
+        return "vscode:mcp/install?" + urllib.parse.quote(
+            json.dumps(cfg, separators=(",", ":"), ensure_ascii=False), safe=""
+        )
+    if cid == "cursor":
+        cfg_b64 = base64.b64encode(
+            json.dumps(
+                {"command": command, "args": args}, separators=(",", ":"), ensure_ascii=False
+            ).encode("utf-8")
+        ).decode("ascii")
+        q_name = urllib.parse.quote(server_name, safe="")
+        q_cfg = urllib.parse.quote(cfg_b64, safe="")
+        return f"cursor://anysphere.cursor-deeplink/mcp/install?name={q_name}&config={q_cfg}"
+    return None
+
+
+__all__ = [
+    "ALL_CLIENTS",
+    "ClientConfigOutput",
+    "ClientId",
+    "generate_client_config",
+    "generate_deeplink",
+]

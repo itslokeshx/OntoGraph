@@ -78,6 +78,9 @@ Cloud agents running outside your machine **cannot** reach `http://127.0.0.1:876
 1. Run `ontograph serve --transport stdio` **inside** the agent's execution container with the repo checked out there, **or**
 2. Deploy behind an external HTTPS terminator with OAuth 2.1/OIDC JWT verification (`--allow-non-loopback --tls-terminated --issuer-url ... --resource-server-url ... --jwks-url ...`). Non-loopback binding without all of those controls is refused at startup.
 
+- **`antigravity` (`agy 1.6.1`):** Writes **`~/.gemini/config/mcp_config.json`** (`mode 0600`, `"disabled": false`). Use `ontograph setup --client antigravity` or `agy mcp add`.
+- **`vscode` / `cursor` official one-click URIs:** `generate_deeplink("vscode", ...)` emits `vscode:mcp/install?...`; `generate_deeplink("cursor", ...)` emits `cursor://anysphere.cursor-deeplink/mcp/install?...`. No unverified URI schemes are used.
+
 ### OpenCode `v2.6.6` Note
 OpenCode initializes MCP servers asynchronously (`~1–3s` after server boot). Running `opencode mcp list --standalone` immediately exits before async initialization finishes and prints `No MCP servers configured`; similarly, `opencode mcp list --server <url>` may omit `location[directory]`. Check `GET /api/mcp?location[directory]=<abs_workspace>` or wait a few seconds in a running OpenCode session to confirm `✓ ontograph  connected`.
 

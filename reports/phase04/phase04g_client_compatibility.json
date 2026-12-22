@@ -44,8 +44,8 @@
       "name": "Google Antigravity",
       "installed_version": "agy 1.6.1",
       "transports_tested": [],
-      "status": "installed_awaiting_user_approval_or_gui_test",
-      "notes": "`agy mcp add|list|enable|disable|remove` available (currently 'No MCP servers configured.'); `agy --settings` rejects `mcpServers`. User config NOT modified without approval."
+      "status": "config_cli_verified_llm_turn_untested",
+      "notes": "Verified in isolated temp HOME: `agy mcp add` writes `~/.gemini/config/mcp_config.json` (mode 0600, `disabled: false`). `setup_ux.py` and `client_configs.py` updated to match verbatim; user config untouched and live GUI/LLM turn untested."
     },
     {
       "id": "cursor",
