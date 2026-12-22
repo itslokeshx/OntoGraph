@@ -52,9 +52,9 @@ id_ed25519.*
 .netrc
 
 # Downloaded corpora, generated graph releases, checkpoints, and model artifacts
-Corpus/
-data/
-artifacts/
+/Corpus/
+/data/
+/artifacts/
 *.pt
 *.pt.prev
 *.safetensors

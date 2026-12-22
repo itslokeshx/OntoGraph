@@ -1,0 +1,306 @@
+{
+  "schema_version": "ontograph-install-v1",
+  "version": "0.1.0rc1",
+  "channel": "private_preview",
+  "pypi_published": false,
+  "pypi_name_collision": {
+    "name": "ontograph",
+    "status": "taken_by_unrelated_project",
+    "owner_note": "PyPI package 'ontograph' (0.4.0) is unrelated; choose a distinct name before publishing.",
+    "candidates": ["ontograph-mcp", "ontograph-code", "ontograph-intel"]
+  },
+  "repo_url": "https://github.com/itslokeshx/OntoGraph",
+  "git_install_ref": "git+https://github.com/itslokeshx/OntoGraph.git",
+  "wheel_filename": "ontograph-0.1.0rc1-py3-none-any.whl",
+  "python_min": "3.11",
+  "platforms": {
+    "linux": {
+      "label": "Linux",
+      "support": "VERIFIED",
+      "note": "Primary tested platform (Ubuntu/Linux Mint x86_64, Python 3.12.3).",
+      "prerequisites": [
+        "Python 3.11 or newer",
+        "Git",
+        "uv (recommended) or pipx / pip"
+      ],
+      "install": {
+        "recommended": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\nuv build\nuv tool install \"dist/ontograph-0.1.0rc1-py3-none-any.whl[mcp]\"\nontograph setup",
+        "advanced": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\nuv sync --locked --python 3.12 --extra mcp\nuv run --extra mcp ontograph setup"
+      },
+      "uninstall": "uv tool uninstall ontograph\nrm -rf ~/.cache/ontograph"
+    },
+    "macos": {
+      "label": "macOS",
+      "support": "UNVERIFIED",
+      "note": "POSIX paths and O_NOFOLLOW are expected to work; macOS CI runner execution is still pending.",
+      "prerequisites": [
+        "Python 3.11 or newer (Homebrew or python.org)",
+        "Git (Xcode Command Line Tools)",
+        "uv (recommended) or pipx / pip"
+      ],
+      "install": {
+        "recommended": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\nuv build\nuv tool install \"dist/ontograph-0.1.0rc1-py3-none-any.whl[mcp]\"\nontograph setup",
+        "advanced": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\nuv sync --locked --extra mcp\nuv run --extra mcp ontograph setup"
+      },
+      "uninstall": "uv tool uninstall ontograph\nrm -rf ~/.cache/ontograph"
+    },
+    "windows_wsl": {
+      "label": "Windows / WSL",
+      "support": "PARTIALLY VERIFIED",
+      "note": "Recommended: run OntoGraph inside WSL2 (Ubuntu) on the Linux filesystem. Native Windows fcntl/O_BINARY fixes are in main, but NTFS reparse-point/TOCTOU parity is not yet verified on Windows CI.",
+      "prerequisites": [
+        "WSL2 with Ubuntu (recommended) or Python 3.11+",
+        "Git inside WSL",
+        "uv (recommended) inside WSL"
+      ],
+      "install": {
+        "recommended": "# Inside WSL2 terminal (keep your repo on the Linux filesystem)\ngit clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\nuv build\nuv tool install \"dist/ontograph-0.1.0rc1-py3-none-any.whl[mcp]\"\nontograph setup",
+        "advanced": "# Inside WSL2 terminal (editable developer setup)\ngit clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\nuv sync --locked --extra mcp\nuv run --extra mcp ontograph setup"
+      },
+      "uninstall": "uv tool uninstall ontograph\nrm -rf ~/.cache/ontograph"
+    }
+  },
+  "public_preview_target_command": "uv tool install \"<published-package-name>[mcp]\"\nontograph setup",
+  "verify_command": "ontograph doctor --mcp --workspace /path/to/your/project",
+  "troubleshooting": [
+    {
+      "symptom": "command not found: ontograph",
+      "fix": "Ensure uv's tool bin directory (~/.local/bin) is on your PATH, or pass --command /full/path/to/ontograph."
+    },
+    {
+      "symptom": "NOT_INDEXED in editor",
+      "fix": "Run ontograph setup --workspace /path/to/your/project (or ontograph index /path/to/your/project) before reloading."
+    },
+    {
+      "symptom": "deg: true on locate_bug",
+      "fix": "Expected in lightweight mode (zero ML). Install optional lightgbm or CPU torch + safetensors and model bundles only if you want fast/graph bug ranking."
+    },
+    {
+      "symptom": "OpenCode shows 'No MCP servers configured'",
+      "fix": "OpenCode v2.6.6 initializes MCP servers asynchronously (~1-3s after boot). Wait briefly in a live session or check /api/mcp?location[directory]=<workspace>."
+    }
+  ],
+  "clients": [
+    {
+      "id": "antigravity",
+      "name": "Google Antigravity",
+      "category": "primary",
+      "default_scope": "global",
+      "project_path": null,
+      "global_path": "~/.gemini/config/mcp_config.json",
+      "format": "json",
+      "root_key": "mcpServers",
+      "transports": ["stdio", "streamable-http"],
+      "deeplink_scheme": null,
+      "cli_template": "agy mcp add {name} {command} serve --workspace {workspace} --transport stdio --bug-mode {mode} --budget {budget}",
+      "verification_status": "PARTIALLY VERIFIED",
+      "status_label": "Config CLI verified",
+      "status_note": "agy 1.6.1 writes ~/.gemini/config/mcp_config.json (0600, disabled: false) via `agy mcp add`. Verified in isolated temp HOME; live GUI/LLM turn untested.",
+      "reload_hint": "Restart or reload Antigravity and confirm OntoGraph appears in MCP settings."
+    },
+    {
+      "id": "vscode",
+      "name": "VS Code",
+      "category": "primary",
+      "default_scope": "project",
+      "project_path": ".vscode/mcp.json",
+      "global_path": "~/.copilot/mcp-config.json",
+      "format": "json",
+      "root_key": "servers",
+      "transports": ["stdio", "streamable-http"],
+      "deeplink_scheme": "vscode:mcp/install",
+      "cli_template": "code --add-mcp '{json_entry}'",
+      "verification_status": "PARTIALLY VERIFIED",
+      "status_label": "Config generated",
+      "status_note": "VS Code 1.151.1 installed locally with --add-mcp and official vscode:mcp/install deep link. Live Copilot/GUI LLM turn untested.",
+      "reload_hint": "Reload the window, trust the MCP server when prompted, and switch Copilot Chat to Agent mode."
+    },
+    {
+      "id": "cursor",
+      "name": "Cursor",
+      "category": "primary",
+      "default_scope": "project",
+      "project_path": ".cursor/mcp.json",
+      "global_path": "~/.cursor/mcp.json",
+      "format": "json",
+      "root_key": "mcpServers",
+      "transports": ["stdio", "streamable-http"],
+      "deeplink_scheme": "cursor://anysphere.cursor-deeplink/mcp/install",
+      "cli_template": null,
+      "verification_status": "UNVERIFIED",
+      "status_label": "Config generated",
+      "status_note": "Schema and cursor:// deeplink verified against official docs. Cursor is not installed on this machine.",
+      "reload_hint": "Open Cursor Settings -> MCP, enable OntoGraph, and approve the workspace server."
+    },
+    {
+      "id": "opencode",
+      "name": "OpenCode",
+      "category": "primary",
+      "default_scope": "project",
+      "project_path": "opencode.json",
+      "global_path": "~/.config/opencode/opencode.json",
+      "format": "json",
+      "root_key": "mcp.servers",
+      "transports": ["stdio", "streamable-http"],
+      "deeplink_scheme": null,
+      "cli_template": null,
+      "verification_status": "VERIFIED",
+      "status_label": "Integration verified",
+      "status_note": "OpenCode v2.6.6 live-connected over both stdio and streamable-http, disconnect/reconnect (204), and `✓ ontograph connected`. LLM-driven turn untested.",
+      "reload_hint": "Restart OpenCode, wait ~1-3s for async MCP startup, and run a prompt calling get_index_status."
+    },
+    {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "category": "primary",
+      "default_scope": "project",
+      "project_path": ".mcp.json",
+      "global_path": "~/.claude.json",
+      "format": "json",
+      "root_key": "mcpServers",
+      "transports": ["stdio", "streamable-http"],
+      "deeplink_scheme": null,
+      "cli_template": "claude mcp add --transport stdio {name} -- {command} serve --workspace {workspace} --transport stdio --bug-mode {mode} --budget {budget}",
+      "verification_status": "UNVERIFIED",
+      "status_label": "Config generated",
+      "status_note": "Schema and `claude mcp add` verified against official docs. Not installed on this machine.",
+      "reload_hint": "Approve the project .mcp.json prompt in Claude Code and run /mcp to confirm status."
+    },
+    {
+      "id": "codex",
+      "name": "OpenAI Codex",
+      "category": "primary",
+      "default_scope": "global",
+      "project_path": ".codex/config.toml",
+      "global_path": "~/.codex/config.toml",
+      "format": "toml",
+      "root_key": "mcp_servers",
+      "transports": ["stdio", "streamable-http"],
+      "deeplink_scheme": null,
+      "cli_template": "codex mcp add {name} -- {command} serve --workspace {workspace} --transport stdio --bug-mode {mode} --budget {budget}",
+      "verification_status": "PARTIALLY VERIFIED",
+      "status_label": "Config CLI verified",
+      "status_note": "codex-cli 0.179.0 (bundled in VS Code openai.chatgpt) matched TOML output verbatim and listed `enabled` in isolated CODEX_HOME. Live LLM turn untested.",
+      "reload_hint": "Restart Codex or reload VS Code and run `codex mcp list` to verify."
+    },
+    {
+      "id": "gemini-cli",
+      "name": "Gemini CLI",
+      "category": "primary",
+      "default_scope": "global",
+      "project_path": ".gemini/settings.json",
+      "global_path": "~/.gemini/settings.json",
+      "format": "json",
+      "root_key": "mcpServers",
+      "transports": ["stdio", "streamable-http"],
+      "deeplink_scheme": null,
+      "cli_template": null,
+      "verification_status": "UNVERIFIED",
+      "status_label": "Config generated",
+      "status_note": "Schema verified against official Gemini CLI docs. Not installed on this machine.",
+      "reload_hint": "Launch Gemini CLI and run /mcp list to confirm OntoGraph tools are loaded."
+    },
+    {
+      "id": "windsurf",
+      "name": "Windsurf",
+      "category": "secondary",
+      "default_scope": "global",
+      "project_path": null,
+      "global_path": "~/.codeium/windsurf/mcp_config.json",
+      "format": "json",
+      "root_key": "mcpServers",
+      "transports": ["stdio", "streamable-http"],
+      "deeplink_scheme": null,
+      "cli_template": null,
+      "verification_status": "UNVERIFIED",
+      "status_label": "Manual setup",
+      "status_note": "Schema checked against published Windsurf docs; not tested on this machine.",
+      "reload_hint": "Refresh MCP servers in Windsurf settings."
+    },
+    {
+      "id": "cline",
+      "name": "Cline",
+      "category": "secondary",
+      "default_scope": "global",
+      "project_path": null,
+      "global_path": "~/.cline/data/settings/cline_mcp_settings.json",
+      "format": "json",
+      "root_key": "mcpServers",
+      "transports": ["stdio", "streamable-http"],
+      "deeplink_scheme": null,
+      "cli_template": null,
+      "verification_status": "UNVERIFIED",
+      "status_label": "Manual setup",
+      "status_note": "Schema checked against published Cline docs; not tested on this machine.",
+      "reload_hint": "Reopen Cline MCP Servers view and confirm OntoGraph connects."
+    },
+    {
+      "id": "roo-code",
+      "name": "Roo Code",
+      "category": "secondary",
+      "default_scope": "project",
+      "project_path": ".roo/mcp.json",
+      "global_path": null,
+      "format": "json",
+      "root_key": "mcpServers",
+      "transports": ["stdio", "streamable-http"],
+      "deeplink_scheme": null,
+      "cli_template": null,
+      "verification_status": "UNVERIFIED",
+      "status_label": "Manual setup",
+      "status_note": "Schema checked against published Roo Code docs; not tested on this machine.",
+      "reload_hint": "Reload Roo Code MCP settings to activate the workspace server."
+    },
+    {
+      "id": "jetbrains",
+      "name": "JetBrains AI",
+      "category": "secondary",
+      "default_scope": "global",
+      "project_path": null,
+      "global_path": "Settings | Tools | AI Assistant | Model Context Protocol (MCP)",
+      "format": "json",
+      "root_key": "mcpServers",
+      "transports": ["stdio", "streamable-http"],
+      "deeplink_scheme": null,
+      "cli_template": null,
+      "verification_status": "UNVERIFIED",
+      "status_label": "Manual setup",
+      "status_note": "Paste the generated JSON snippet into JetBrains MCP settings; not IDE-tested here.",
+      "reload_hint": "Apply settings inside JetBrains AI Assistant MCP panel."
+    },
+    {
+      "id": "devin",
+      "name": "Devin / Cloud",
+      "category": "secondary",
+      "default_scope": "project",
+      "project_path": ".devin/mcp_config.json",
+      "global_path": null,
+      "format": "json",
+      "root_key": "mcpServers",
+      "transports": ["streamable-http", "stdio"],
+      "deeplink_scheme": null,
+      "cli_template": null,
+      "verification_status": "UNVERIFIED",
+      "status_label": "Remote config required",
+      "status_note": "Cloud agents cannot reach localhost (127.0.0.1). Run OntoGraph inside the agent container or deploy behind HTTPS + OAuth/JWT.",
+      "reload_hint": "Configure HTTPS + OAuth/JWT or run STDIO inside the agent sandbox."
+    },
+    {
+      "id": "generic",
+      "name": "Generic MCP",
+      "category": "secondary",
+      "default_scope": "project",
+      "project_path": "mcp.json",
+      "global_path": null,
+      "format": "json",
+      "root_key": "mcpServers",
+      "transports": ["stdio", "streamable-http"],
+      "deeplink_scheme": null,
+      "cli_template": null,
+      "verification_status": "VERIFIED",
+      "status_label": "Integration verified",
+      "status_note": "Verified with official mcp==2.4.0 Client over STDIO and loopback Streamable HTTP plus 32/32 applicable conformance@0.2.0 checks.",
+      "reload_hint": "Merge into your MCP host's configuration and restart the host."
+    }
+  ]
+}
