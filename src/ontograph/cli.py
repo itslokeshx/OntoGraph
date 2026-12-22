@@ -1652,6 +1652,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_cfg.add_argument("--json", action="store_true")
     p_cfg.set_defaults(func=_cmd_mcp_config)
 
+    from ontograph.setup_ux import register_setup
+
+    register_setup(sub.add_parser("setup", help="Index a project and connect an MCP client"))
     return parser
 
 
