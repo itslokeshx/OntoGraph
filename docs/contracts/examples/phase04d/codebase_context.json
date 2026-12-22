@@ -1,0 +1,170 @@
+{
+  "v": "ontograph-pack-v1",
+  "type": "codebase_context",
+  "prof": "balanced",
+  "st": "OK",
+  "ws": "1ea7b188bba8aa8d",
+  "snap": "gen:1:60f94e634319",
+  "gen": 1,
+  "untrusted": true,
+  "langs": {
+    "javascript": 4,
+    "jsonc": 1,
+    "python": 2,
+    "tsx": 2,
+    "typescript": 4
+  },
+  "mods": [
+    {
+      "m": "web",
+      "n": 6,
+      "l": "typescript",
+      "ev": "v"
+    },
+    {
+      "m": "server",
+      "n": 4,
+      "l": "javascript",
+      "ev": "v"
+    },
+    {
+      "m": "python_api",
+      "n": 2,
+      "l": "python",
+      "ev": "v"
+    },
+    {
+      "m": "next",
+      "n": 1,
+      "l": "typescript",
+      "ev": "v"
+    }
+  ],
+  "entry": [
+    {
+      "p": "python_api/main.py",
+      "l": "python",
+      "ev": "h"
+    },
+    {
+      "p": "server/main.js",
+      "l": "javascript",
+      "ev": "h"
+    },
+    {
+      "p": "server/orders/index.js",
+      "l": "javascript",
+      "ev": "h"
+    },
+    {
+      "p": "web/src/app.tsx",
+      "l": "tsx",
+      "ev": "h"
+    },
+    {
+      "p": "web/src/features/index.ts",
+      "l": "typescript",
+      "ev": "h"
+    },
+    {
+      "p": "web/src/features/orders/index.ts",
+      "l": "typescript",
+      "ev": "h"
+    }
+  ],
+  "bounds": {
+    "backend": [
+      "python_api/main.py",
+      "python_api/orders.py",
+      "server/controllers/orders.js",
+      "server/main.js",
+      "server/orders/index.js",
+      "server/services/orders.js"
+    ],
+    "config": [
+      "web/tsconfig.json"
+    ],
+    "frontend": [
+      "next/app/api/stock/[sku]/route.ts",
+      "web/src/app.tsx",
+      "web/src/features/index.ts",
+      "web/src/features/orders/index.ts",
+      "web/src/features/orders/orders-panel.tsx",
+      "web/src/features/orders/submit.ts"
+    ]
+  },
+  "routes": [
+    {
+      "r": "GET /api/stock/:param",
+      "p": "next/app/api/stock/[sku]/route.ts",
+      "ln": 1
+    },
+    {
+      "r": "PUT /api/archive/orders/:param",
+      "p": "python_api/orders.py",
+      "ln": 5
+    },
+    {
+      "r": "POST /api/orders/:param",
+      "p": "server/orders/index.js",
+      "ln": 5
+    }
+  ],
+  "models": [
+    {
+      "n": "json:tsconfig.json:compilerOptions",
+      "p": "web/tsconfig.json",
+      "ev": "v"
+    }
+  ],
+  "rels": [
+    [
+      "web",
+      "HTTP_LINK",
+      "server",
+      1
+    ],
+    [
+      "web",
+      "HTTP_LINK",
+      "python_api",
+      1
+    ],
+    [
+      "web",
+      "HTTP_LINK",
+      "next",
+      1
+    ]
+  ],
+  "integ": [
+    {
+      "r": "HTTP_LINK",
+      "n": 6
+    },
+    {
+      "r": "UI_LINK",
+      "n": 2
+    },
+    {
+      "r": "ACCESSES_DATA",
+      "n": 1
+    }
+  ],
+  "manifests": [
+    "web/tsconfig.json"
+  ],
+  "unk": [
+    "unresolved_or_ambiguous_refs:6",
+    "no_frameworks_verified_from_manifests",
+    "no_test_files_detected_by_path_convention"
+  ],
+  "tok": {
+    "m": "est_utf8_div3",
+    "x": false,
+    "t": 634,
+    "tcap": 1600,
+    "b": 1902,
+    "bcap": 4800
+  }
+}

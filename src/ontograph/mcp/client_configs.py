@@ -1,0 +1,287 @@
+"""Deterministic MCP client configuration generators (read-only; never overwrites files)."""
+
+from __future__ import annotations
+
+import json
+import os
+import shlex
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal
+
+ClientId = Literal[
+    "vscode",
+    "cursor",
+    "antigravity",
+    "gemini-cli",
+    "opencode",
+    "claude-code",
+    "codex",
+    "windsurf",
+    "cline",
+    "roo-code",
+    "jetbrains",
+    "devin",
+    "generic",
+]
+
+ALL_CLIENTS: tuple[ClientId, ...] = (
+    "vscode",
+    "cursor",
+    "antigravity",
+    "gemini-cli",
+    "opencode",
+    "claude-code",
+    "codex",
+    "windsurf",
+    "cline",
+    "roo-code",
+    "jetbrains",
+    "devin",
+    "generic",
+)
+
+
+@dataclass(frozen=True)
+class ClientConfigOutput:
+    client: ClientId
+    target_path: str
+    fmt: Literal["json", "toml"]
+    content: str
+    notes: tuple[str, ...]
+    verification_status: str
+
+
+def _stdio_args(workspace: Path, *, mode: str = "fast", budget: str = "balanced") -> list[str]:
+    return [
+        "serve",
+        "--workspace",
+        str(workspace),
+        "--transport",
+        "stdio",
+        "--bug-mode",
+        mode,
+        "--budget",
+        budget,
+    ]
+
+
+def _toml_str(s: str) -> str:
+    return json.dumps(s, ensure_ascii=False)
+
+
+def generate_client_config(
+    client: str,
+    workspace: str | Path,
+    *,
+    command: str = "ontograph",
+    transport: Literal["stdio", "streamable-http"] = "stdio",
+    url: str = "http://127.0.0.1:8765/mcp",
+    server_name: str = "ontograph",
+    bug_mode: str = "fast",
+    budget: str = "balanced",
+    auth_header_env: str | None = None,
+) -> ClientConfigOutput:
+    """Generate client-specific config text using one universal OntoGraph MCP server."""
+    cid = client.strip().lower()
+    if cid not in ALL_CLIENTS:
+        raise ValueError(f"Unsupported client {client!r}. Choose from: {', '.join(ALL_CLIENTS)}")
+    ws = Path(os.path.realpath(Path(workspace)))
+    args = _stdio_args(ws, mode=bug_mode, budget=budget)
+    notes: list[str] = [
+        "Copy or merge this snippet manually — OntoGraph never overwrites existing IDE configs.",
+        "Paths containing spaces or Unicode are preserved as discrete JSON/TOML array elements.",
+    ]
+
+    if transport == "streamable-http":
+        headers: dict[str, str] = {}
+        if auth_header_env:
+            headers["Authorization"] = f"Bearer ${{{auth_header_env}}}"
+        if cid == "opencode":
+            entry: dict[str, object] = {"type": "remote", "url": url}
+            if auth_header_env:
+                entry["headers"] = {"Authorization": f"Bearer {{env:{auth_header_env}}}"}
+            payload: dict[str, object] = {
+                "$schema": "https://opencode.ai/config.json",
+                "mcp": {"servers": {server_name: entry}},
+            }
+            return ClientConfigOutput(
+                client="opencode",
+                target_path="opencode.json",
+                fmt="json",
+                content=json.dumps(payload, indent=2, ensure_ascii=False),
+                notes=tuple(notes),
+                verification_status="documentation-verified",
+            )
+        if cid == "codex":
+            lines = [f"[mcp_servers.{server_name}]", f"url = {_toml_str(url)}"]
+            if auth_header_env:
+                lines.append(f'bearer_token_env_var = {_toml_str(auth_header_env)}')
+            return ClientConfigOutput(
+                client="codex",
+                target_path="~/.codex/config.toml",
+                fmt="toml",
+                content="\n".join(lines),
+                notes=tuple(notes),
+                verification_status="documentation-verified",
+            )
+        if cid == "vscode":
+            srv: dict[str, object] = {"type": "http", "url": url}
+            if headers:
+                srv["headers"] = headers
+            payload = {"servers": {server_name: srv}}
+            return ClientConfigOutput(
+                client="vscode",
+                target_path=".vscode/mcp.json",
+                fmt="json",
+                content=json.dumps(payload, indent=2, ensure_ascii=False),
+                notes=(
+                    *notes,
+                    "For portable GitHub Copilot config (~/.copilot/mcp-config.json or .mcp.json), "
+                    "use root key 'mcpServers' instead of 'servers'.",
+                ),
+                verification_status="documentation-verified",
+            )
+        remote_srv: dict[str, object] = {"url": url}
+        if cid in ("cline", "roo-code"):
+            remote_srv["type"] = "streamableHttp"
+        elif cid == "jetbrains":
+            remote_srv["type"] = "streamable-http"
+        elif cid == "claude-code":
+            remote_srv["type"] = "http"
+            cli_hint = f"claude mcp add -s project -t http {server_name} {shlex.quote(url)}"
+            notes.append(f"CLI equivalent: {cli_hint}")
+        if headers:
+            remote_srv["headers"] = headers
+        if cid == "devin":
+            notes.append(
+                "Cloud agents (Devin) cannot reach private localhost (127.0.0.1). "
+                "Deploy behind HTTPS + OAuth/JWT or run OntoGraph locally inside the agent "
+                "environment."
+            )
+        target_map = {
+            "cursor": ".cursor/mcp.json",
+            "antigravity": "mcp_config.json",
+            "gemini-cli": "~/.gemini/settings.json",
+            "claude-code": ".mcp.json",
+            "windsurf": "~/.codeium/windsurf/mcp_config.json",
+            "cline": "~/.cline/data/settings/cline_mcp_settings.json",
+            "roo-code": ".roo/mcp.json",
+            "jetbrains": "Settings | Tools | AI Assistant | Model Context Protocol (MCP)",
+            "devin": ".devin/mcp_config.json",
+            "generic": "mcp.json",
+        }
+        return ClientConfigOutput(
+            client=cid,
+            target_path=target_map[cid],
+            fmt="json",
+            content=json.dumps(
+                {"mcpServers": {server_name: remote_srv}}, indent=2, ensure_ascii=False
+            ),
+            notes=tuple(notes),
+            verification_status="documentation-verified",
+        )
+
+    # STDIO local transport configs
+    if cid == "opencode":
+        payload = {
+            "$schema": "https://opencode.ai/config.json",
+            "mcp": {
+                "servers": {
+                    server_name: {
+                        "type": "local",
+                        "command": [command, *args],
+                    }
+                }
+            },
+        }
+        return ClientConfigOutput(
+            client="opencode",
+            target_path="opencode.json",
+            fmt="json",
+            content=json.dumps(payload, indent=2, ensure_ascii=False),
+            notes=tuple(notes),
+            verification_status="documentation-verified",
+        )
+
+    if cid == "codex":
+        lines = [
+            f"[mcp_servers.{server_name}]",
+            f"command = {_toml_str(command)}",
+            "args = [" + ", ".join(_toml_str(a) for a in args) + "]",
+        ]
+        return ClientConfigOutput(
+            client="codex",
+            target_path="~/.codex/config.toml",
+            fmt="toml",
+            content="\n".join(lines),
+            notes=tuple(notes),
+            verification_status="documentation-verified",
+        )
+
+    if cid == "vscode":
+        payload = {
+            "servers": {
+                server_name: {
+                    "type": "stdio",
+                    "command": command,
+                    "args": args,
+                }
+            }
+        }
+        return ClientConfigOutput(
+            client="vscode",
+            target_path=".vscode/mcp.json",
+            fmt="json",
+            content=json.dumps(payload, indent=2, ensure_ascii=False),
+            notes=(
+                *notes,
+                "For portable GitHub Copilot config (~/.copilot/mcp-config.json or .mcp.json), "
+                "use root key 'mcpServers' instead of 'servers'.",
+            ),
+            verification_status="documentation-verified",
+        )
+
+    stdio_entry: dict[str, object] = {"command": command, "args": args}
+    if cid == "claude-code":
+        joined_cmd = " ".join(shlex.quote(x) for x in [command, *args])
+        notes.append(f"CLI equivalent: claude mcp add -s project {server_name} -- {joined_cmd}")
+    if cid == "devin":
+        notes.append(
+            "STDIO only works inside Devin's execution environment where this repo and `ontograph` "
+            "are installed. Cloud Devin cannot reach your private laptop workspace."
+        )
+    if cid in ("cline", "roo-code"):
+        stdio_entry["disabled"] = False
+        stdio_entry["alwaysAllow"] = []
+    if cid == "antigravity":
+        notes.append(
+            "Place in your workspace/agent MCP config (mcp_config.json) or add via the "
+            "Antigravity MCP configuration panel."
+        )
+
+    target_map = {
+        "cursor": ".cursor/mcp.json",
+        "antigravity": "mcp_config.json",
+        "gemini-cli": "~/.gemini/settings.json",
+        "claude-code": ".mcp.json",
+        "windsurf": "~/.codeium/windsurf/mcp_config.json",
+        "cline": "~/.cline/data/settings/cline_mcp_settings.json",
+        "roo-code": ".roo/mcp.json",
+        "jetbrains": "Settings | Tools | AI Assistant | Model Context Protocol (MCP)",
+        "devin": ".devin/mcp_config.json",
+        "generic": "mcp.json",
+    }
+    return ClientConfigOutput(
+        client=cid,
+        target_path=target_map[cid],
+        fmt="json",
+        content=json.dumps(
+            {"mcpServers": {server_name: stdio_entry}}, indent=2, ensure_ascii=False
+        ),
+        notes=tuple(notes),
+        verification_status="documentation-verified",
+    )
+
+
+__all__ = ["ALL_CLIENTS", "ClientConfigOutput", "ClientId", "generate_client_config"]

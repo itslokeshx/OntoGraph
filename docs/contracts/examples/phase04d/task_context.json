@@ -1,0 +1,197 @@
+{
+  "v": "ontograph-pack-v1",
+  "type": "task_context",
+  "prof": "balanced",
+  "st": "OK",
+  "ws": "1ea7b188bba8aa8d",
+  "snap": "gen:1:60f94e634319",
+  "gen": 1,
+  "untrusted": true,
+  "intent": "feature_implementation",
+  "rmode": "ontology_assisted",
+  "paths": [
+    "server/services/orders.js",
+    "server/controllers/orders.js",
+    "web/src/features/orders/orders-panel.tsx",
+    "web/src/app.tsx",
+    "web/src/features/orders/submit.ts",
+    "server/orders/index.js",
+    "web/src/features/orders/index.ts",
+    "python_api/orders.py",
+    "server/main.js",
+    "python_api/main.py",
+    "web/tsconfig.json"
+  ],
+  "items": [
+    {
+      "rk": 2,
+      "p": 0,
+      "rl": "service",
+      "sc": 2.4,
+      "rs": [
+        "lexical_bm25[path]",
+        "path_token_match:1"
+      ],
+      "exp": "exp_ve1_D2U16sKGEAWT"
+    },
+    {
+      "rk": 4,
+      "p": 1,
+      "rl": "controller",
+      "sc": 2.307,
+      "rs": [
+        "lexical_bm25[path,identifiers,body]",
+        "path_token_match:1"
+      ],
+      "exp": "exp_DbRB4NkvDj_mIzLV"
+    },
+    {
+      "rk": 1,
+      "p": 2,
+      "rl": "ui_component",
+      "sc": 4.112,
+      "rs": [
+        "lexical_bm25[path,identifiers,body]",
+        "symbol_match:OrdersPanel(partial)",
+        "path_token_match:1"
+      ],
+      "sym": [
+        "OrdersPanel"
+      ],
+      "ge": [
+        [
+          1,
+          "UI_LINK",
+          "OrdersPanel.sendOrder"
+        ]
+      ],
+      "exp": "exp_TA54Gn2Vvt2vj6_l"
+    },
+    {
+      "rk": 8,
+      "p": 3,
+      "rl": "ui_component",
+      "sc": 1.573,
+      "rs": [
+        "graph_hop1:REV_UI_LINK",
+        "graph_hop1:REV_IMPORTS"
+      ],
+      "ge": [
+        [
+          1,
+          "REV_UI_LINK",
+          "App"
+        ],
+        [
+          1,
+          "REV_IMPORTS",
+          "web/src/app.tsx"
+        ]
+      ],
+      "exp": "exp_w3gHk-AvneQyXqfs"
+    },
+    {
+      "rk": 3,
+      "p": 4,
+      "rl": "module",
+      "sc": 2.324,
+      "rs": [
+        "lexical_bm25[path,literals,body]",
+        "path_token_match:1",
+        "graph_hop2:CALLS"
+      ],
+      "ge": [
+        [
+          2,
+          "CALLS",
+          "submitOrder"
+        ]
+      ],
+      "exp": "exp_ooVIVuhDFsJF945x"
+    },
+    {
+      "rk": 5,
+      "p": 5,
+      "rl": "utility",
+      "sc": 2.239,
+      "rs": [
+        "lexical_bm25[path,literals,body]",
+        "path_token_match:1"
+      ],
+      "exp": "exp_0sP5glaIDNC6HDPi"
+    },
+    {
+      "rk": 6,
+      "p": 6,
+      "rl": "utility",
+      "sc": 2.187,
+      "rs": [
+        "lexical_bm25[path,body]",
+        "path_token_match:1"
+      ],
+      "exp": "exp_NpFc10VEttm-3CtS"
+    },
+    {
+      "rk": 7,
+      "p": 7,
+      "rl": "module",
+      "sc": 2.007,
+      "rs": [
+        "lexical_bm25[path,body]",
+        "path_token_match:1"
+      ],
+      "exp": "exp_sR9VMiMb65yawUQE"
+    },
+    {
+      "rk": 9,
+      "p": 8,
+      "rl": "module",
+      "sc": 1.081,
+      "rs": [
+        "lexical_bm25[body]",
+        "graph_hop1:REV_IMPORTS"
+      ],
+      "ge": [
+        [
+          1,
+          "REV_IMPORTS",
+          "server/main.js"
+        ]
+      ],
+      "exp": "exp_uPqVYVCSHTFtuWmO"
+    },
+    {
+      "rk": 10,
+      "p": 9,
+      "rl": "module",
+      "sc": 1.015,
+      "rs": [
+        "lexical_bm25[body]",
+        "graph_hop1:REV_IMPORTS"
+      ],
+      "ge": [
+        [
+          1,
+          "REV_IMPORTS",
+          "python_api/main.py"
+        ]
+      ],
+      "exp": "exp_YtH2YGZyrmE9PS3i"
+    }
+  ],
+  "cfg": [
+    10
+  ],
+  "unc": [
+    "low_lexical_term_coverage:0.25"
+  ],
+  "trunc": true,
+  "tok": {
+    "m": "est_utf8_div3",
+    "x": false,
+    "t": 757,
+    "tcap": 1600,
+    "b": 2271,
+    "bcap": 4800
+  }
+}

@@ -1,0 +1,125 @@
+"""Typed configuration and provenance constants for Phase 4A production inference."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from enum import StrEnum
+from pathlib import Path
+
+# Frozen training provenance recorded from Phase 3 exports.
+# Runtime schema compatibility is always derived from actual code constants in
+# `ontograph.retrieval.features`, `ontograph.graph.ontology`, and `ontograph.training.schema`.
+EXPECTED_TRAINING_COMMIT = "ddcfaf36e4d2451731d166d799b989f1b950115d"
+EXPECTED_TRAINING_DATASET_DIGEST = (
+    "c48d1f6c8771c38b3717c037f9575b109b7522cbae59ad2210b5516e29a8ecb1"
+)
+
+DEFAULT_LIGHTGBM_BUNDLE_REL = Path("lightgbm_lambdamart_s42_tuned")
+DEFAULT_COMPACT_GNN_BUNDLE_REL = Path("compact_typed_s42_full_v1")
+DEFAULT_MODELS_SUBDIR = Path("artifacts/models")
+
+EXPECTED_LIGHTGBM_MODEL_FAMILY = "lightgbm_lambdamart"
+EXPECTED_LIGHTGBM_MODEL_ID = "lightgbm_lambdamart_s42_tuned"
+EXPECTED_LIGHTGBM_BEST_ITERATION = 366
+
+EXPECTED_COMPACT_GNN_MODEL_ID = "compact_typed_s42_full_v1"
+EXPECTED_COMPACT_GNN_ARCH = "RelGATv2Reranker"
+EXPECTED_COMPACT_GNN_VARIANT = "compact"
+EXPECTED_COMPACT_GNN_PARAM_COUNT = 126_151
+EXPECTED_COMPACT_GNN_WEIGHTS_SIZE_BYTES = 523_908
+
+DEFAULT_MAX_ARTIFACT_BYTES = 2 * 1024 * 1024  # 2 MiB target per selected production model
+DEFAULT_CPU_THREADS = 2
+
+
+class RankingMode(StrEnum):
+    """Production ranking modes supported by OntoGraph Phase 4A."""
+
+    FAST = "fast"  # Tuned LightGBM LambdaMART -> light fallback (default, no PyTorch)
+    GRAPH = "graph"  # Compact Rel-GATv2-Res -> fast -> light fallback
+    LIGHT = "light"  # Deterministic C1 retrieval and graph-assisted floor (zero ML)
+
+
+@dataclass(frozen=True)
+class InferenceConfig:
+    """Configuration for lazy, verified local CPU ranker inference."""
+
+    default_mode: RankingMode = RankingMode.FAST
+    model_root: Path | None = None
+    lightgbm_bundle_dir: Path | None = None
+    compact_gnn_bundle_dir: Path | None = None
+    prefer_safetensors: bool = False
+    cpu_threads: int = DEFAULT_CPU_THREADS
+    require_expected_training_digest: bool = True
+    require_compact_param_count: bool = True
+    max_artifact_bytes: int = DEFAULT_MAX_ARTIFACT_BYTES
+
+    def validate(self) -> None:
+        if self.cpu_threads < 1 or self.cpu_threads > 32:
+            raise ValueError(f"cpu_threads must be in [1, 32], got {self.cpu_threads}")
+        if self.max_artifact_bytes < 1024:
+            raise ValueError(
+                f"max_artifact_bytes must be >= 1024, got {self.max_artifact_bytes}"
+            )
+
+
+def _find_default_models_root(explicit_root: Path | None) -> Path | None:
+    if explicit_root is not None:
+        return explicit_root
+    env_root = os.environ.get("ONTOGRAPH_MODELS_DIR")
+    if env_root:
+        return Path(env_root).expanduser()
+    cwd_cand = Path.cwd() / DEFAULT_MODELS_SUBDIR
+    if cwd_cand.is_dir():
+        return cwd_cand
+    return None
+
+
+def resolve_lightgbm_bundle_dir(config: InferenceConfig) -> Path | None:
+    """Resolve the tuned LightGBM bundle directory without hardcoded personal paths."""
+    if config.lightgbm_bundle_dir is not None:
+        return config.lightgbm_bundle_dir
+    env_dir = os.environ.get("ONTOGRAPH_LIGHTGBM_MODEL_DIR")
+    if env_dir:
+        return Path(env_dir).expanduser()
+    root = _find_default_models_root(config.model_root)
+    if root is not None:
+        return root / DEFAULT_LIGHTGBM_BUNDLE_REL
+    return None
+
+
+def resolve_compact_gnn_bundle_dir(config: InferenceConfig) -> Path | None:
+    """Resolve the Compact Rel-GATv2 bundle directory without hardcoded personal paths."""
+    if config.compact_gnn_bundle_dir is not None:
+        return config.compact_gnn_bundle_dir
+    env_dir = os.environ.get("ONTOGRAPH_COMPACT_GNN_MODEL_DIR")
+    if env_dir:
+        return Path(env_dir).expanduser()
+    root = _find_default_models_root(config.model_root)
+    if root is not None:
+        return root / DEFAULT_COMPACT_GNN_BUNDLE_REL
+    return None
+
+
+__all__ = [
+    "DEFAULT_COMPACT_GNN_BUNDLE_REL",
+    "DEFAULT_CPU_THREADS",
+    "DEFAULT_LIGHTGBM_BUNDLE_REL",
+    "DEFAULT_MAX_ARTIFACT_BYTES",
+    "DEFAULT_MODELS_SUBDIR",
+    "EXPECTED_COMPACT_GNN_ARCH",
+    "EXPECTED_COMPACT_GNN_MODEL_ID",
+    "EXPECTED_COMPACT_GNN_PARAM_COUNT",
+    "EXPECTED_COMPACT_GNN_VARIANT",
+    "EXPECTED_COMPACT_GNN_WEIGHTS_SIZE_BYTES",
+    "EXPECTED_LIGHTGBM_BEST_ITERATION",
+    "EXPECTED_LIGHTGBM_MODEL_FAMILY",
+    "EXPECTED_LIGHTGBM_MODEL_ID",
+    "EXPECTED_TRAINING_COMMIT",
+    "EXPECTED_TRAINING_DATASET_DIGEST",
+    "InferenceConfig",
+    "RankingMode",
+    "resolve_compact_gnn_bundle_dir",
+    "resolve_lightgbm_bundle_dir",
+]

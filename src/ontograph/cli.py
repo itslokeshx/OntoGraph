@@ -82,6 +82,133 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
             "Level A grammars: " + ", ".join(level_a),
         ]
     )
+    if getattr(args, "mcp", False):
+        import importlib.metadata as _md
+        import importlib.util as _iu
+
+        from ontograph.mcp.client_configs import ALL_CLIENTS
+
+        mcp_ver: str | None = None
+        proto_ver: str | None = None
+        try:
+            mcp_ver = _md.version("mcp")
+            import mcp.types as _mt
+
+            proto_ver = getattr(_mt, "LATEST_PROTOCOL_VERSION", None)
+        except Exception:
+            mcp_ver = None
+        ws_info: dict[str, Any] | None = None
+        if getattr(args, "workspace", None):
+            cdir = Path(args.cache_dir) if args.cache_dir else None
+            ws_info = get_index_status(args.workspace, cache_dir=cdir, check_live=False)
+
+        # Safely verify production model bundle integrity without importing torch/lightgbm.
+        from ontograph.inference.artifacts import (
+            verify_compact_gnn_bundle,
+            verify_lightgbm_bundle,
+        )
+        from ontograph.inference.config import (
+            DEFAULT_COMPACT_GNN_BUNDLE_REL,
+            DEFAULT_LIGHTGBM_BUNDLE_REL,
+            InferenceConfig,
+        )
+
+        mroot_arg = getattr(args, "model_dir", None)
+        mroot = Path(mroot_arg) if mroot_arg else Path("artifacts/models")
+        inf_cfg = InferenceConfig(model_root=mroot)
+        bundle_health: dict[str, Any] = {}
+        for key, rel, fn in (
+            ("lightgbm_tuned", DEFAULT_LIGHTGBM_BUNDLE_REL, verify_lightgbm_bundle),
+            ("compact_gnn", DEFAULT_COMPACT_GNN_BUNDLE_REL, verify_compact_gnn_bundle),
+        ):
+            bdir = mroot / rel
+            if not bdir.is_dir():
+                bundle_health[key] = {"present": False, "verified": False, "status": "missing"}
+                continue
+            try:
+                ver_obj: Any = fn(bdir, inf_cfg)
+                bundle_health[key] = {
+                    "present": True,
+                    "verified": True,
+                    "status": "ok",
+                    "model_version": ver_obj.model_version,
+                }
+            except Exception as exc:
+                bundle_health[key] = {
+                    "present": True,
+                    "verified": False,
+                    "status": "invalid",
+                    "error": str(exc)[:160],
+                }
+
+        lgb_pkg = _iu.find_spec("lightgbm") is not None
+        torch_pkg = _iu.find_spec("torch") is not None
+        troubleshooting: list[str] = []
+        if mcp_ver is None:
+            troubleshooting.append(
+                "Install MCP extra: `uv sync --extra mcp` or `pip install '.[mcp]'`."
+            )
+        if ws_info is not None and not ws_info.get("ready"):
+            troubleshooting.append(
+                f"Index workspace first: `ontograph index {args.workspace}`."
+            )
+        if not bundle_health["lightgbm_tuned"]["verified"]:
+            troubleshooting.append(
+                "Tuned LightGBM bundle missing/invalid; `locate_bug` will fall back cleanly "
+                "to `light` (C1)."
+            )
+        if not lgb_pkg:
+            troubleshooting.append(
+                "Optional `lightgbm` not installed; `fast` mode falls back to deterministic "
+                "`light` (C1)."
+            )
+        if not torch_pkg:
+            troubleshooting.append(
+                "Optional `torch` not installed; `graph` mode falls back to `fast` or `light` (C1)."
+            )
+
+        mcp_info: dict[str, Any] = {
+            "installed": mcp_ver is not None,
+            "sdk_version": mcp_ver,
+            "latest_protocol_version": proto_ver,
+            "transports": ["stdio", "streamable-http"],
+            "tools": [
+                "get_codebase_context",
+                "get_task_context",
+                "locate_bug",
+                "find_symbol",
+                "trace_dependencies",
+                "expand_context",
+                "get_index_status",
+            ],
+            "supported_config_clients": list(ALL_CLIENTS),
+            "optional_ml": {
+                "lightgbm": lgb_pkg,
+                "torch": torch_pkg,
+            },
+            "model_bundles": bundle_health,
+            "workspace_status": {
+                "ready": bool(ws_info.get("ready")) if ws_info else None,
+                "freshness": ws_info.get("freshness") if ws_info else None,
+            }
+            if ws_info is not None
+            else None,
+            "troubleshooting": troubleshooting,
+        }
+        payload["mcp"] = mcp_info
+        payload["ok"] = bool(payload["ok"]) and (mcp_ver is not None)
+        human += "\n" + "\n".join(
+            [
+                f"MCP SDK: {mcp_ver or 'NOT INSTALLED (install ontograph[mcp])'}"
+                f" | latest_protocol={proto_ver or 'n/a'}",
+                "MCP transports: stdio (default), streamable-http (loopback default)",
+                f"MCP tools: {len(mcp_info['tools'])} read-only | "
+                f"optional ML: lgb={lgb_pkg}, torch={torch_pkg}",
+                f"Model bundles ({mroot}): lgb_tuned={bundle_health['lightgbm_tuned']['status']}, "
+                f"compact_gnn={bundle_health['compact_gnn']['status']}",
+                *[f"Hint: {t}" for t in troubleshooting],
+            ]
+        )
     _emit(payload, as_json=args.json, human_text=human)
     return 0 if payload["ok"] else 1
 
@@ -123,9 +250,36 @@ def _cmd_index(args: argparse.Namespace) -> int:
     return 0
 
 
+def _emit_budgeted(raw_json: bytes, *, as_json: bool, fallback_human: str) -> None:
+    if as_json:
+        print(raw_json.decode("utf-8"))
+    else:
+        print(fallback_human + f"\n[packed: {len(raw_json)} B]")
+
+
+def _resolve_cli_budget(args: argparse.Namespace) -> Any:
+    from ontograph.context_packing.budget import resolve_budget_policy
+
+    return resolve_budget_policy(args.budget, max_bytes=args.budget_bytes)
+
+
 def _cmd_stats(args: argparse.Namespace) -> int:
     cdir = Path(args.cache_dir) if args.cache_dir else None
     status = get_index_status(args.repo, cache_dir=cdir, check_live=args.check_live)
+    if args.budget is not None or args.budget_bytes is not None:
+        from ontograph.context_packing.packers import pack_status_or_error
+
+        pol = _resolve_cli_budget(args)
+        _doc, raw, _tok = pack_status_or_error(status, pol)
+        _emit_budgeted(
+            raw,
+            as_json=args.json,
+            fallback_human=(
+                f"Stats {status['workspace_root']} ready={status.get('ready')} "
+                f"gen={status.get('generation')}"
+            ),
+        )
+        return 0 if status.get("ready") else 1
     if not status.get("ready"):
         _emit(status, as_json=args.json, human_text=f"Not ready: {status.get('reason')}")
         return 1
@@ -242,6 +396,59 @@ def _cmd_neighbors(args: argparse.Namespace) -> int:
 
 
 def _cmd_trace(args: argparse.Namespace) -> int:
+    if args.symbol:
+        from ontograph.intelligence.service import CodebaseIntelligenceService
+
+        rels = _parse_relations(args.relation)
+        svc = CodebaseIntelligenceService()
+        res = svc.trace_dependencies(
+            args.repo,
+            args.symbol,
+            direction=args.direction,
+            relations=rels,
+            max_depth=args.depth,
+            max_nodes=args.max_nodes,
+            max_edges=args.max_edges,
+            include_inferred=not args.no_inferred,
+            cache_dir=Path(args.cache_dir) if args.cache_dir else None,
+            check_live=args.check_live,
+        )
+        if args.budget is not None or args.budget_bytes is not None:
+            from ontograph.context_packing.packers import pack_dependency_trace
+
+            pol = _resolve_cli_budget(args)
+            _doc, raw, _tok = pack_dependency_trace(res, pol)
+            _emit_budgeted(
+                raw,
+                as_json=args.json,
+                fallback_human=(
+                    f"Trace symbol={res.seed_query!r} edges={len(res.edges)} "
+                    f"cycles={len(res.cycles_detected)}"
+                ),
+            )
+            return 0
+        payload = asdict(res)
+        lines = [
+            f"Trace symbol={res.seed_query!r} dir={res.direction} depth={res.max_depth} "
+            f"ambiguous={res.ambiguous_seeds} truncated={res.truncated} ({res.elapsed_ms:.2f}ms)",
+            f"Snapshot: {res.snapshot_id} | nodes={len(res.nodes)} edges={len(res.edges)} "
+            f"cycles={len(res.cycles_detected)} unresolved={len(res.unresolved_refs)}",
+        ]
+        for ed in res.edges[:20]:
+            lines.append(
+                f"  [{ed.evidence_kind}/{ed.relation} hop={ed.hop} conf={ed.confidence:.2f}] "
+                f"{ed.src_symbol} -> {ed.dst_symbol} ({ed.dst_path or 'unresolved'})"
+            )
+        if res.cycles_detected:
+            lines.append(f"Cycles: {[' -> '.join(c) for c in res.cycles_detected[:3]]}")
+        lines.append(f"Note: {res.exhaustiveness_note}")
+        _emit(payload, as_json=args.json, human_text="\n".join(lines))
+        return 0
+
+    if not args.node:
+        print("error: provide positional <node> or --symbol <name>", file=sys.stderr)
+        return 2
+
     cdir = Path(args.cache_dir) if args.cache_dir else None
     node_arg: int | str = int(args.node) if args.node.isdigit() else args.node
     rels = _parse_relations(args.relation)
@@ -530,7 +737,9 @@ def _cmd_retrieve(args: argparse.Namespace) -> int:
 
     auth_roots = tuple(args.authorized_log_root) if args.authorized_log_root else ()
     if args.log_path and not auth_roots:
-        auth_roots = (str(Path(args.log_path).resolve().parent),)
+        from ontograph.workspace import WorkspaceJail
+
+        auth_roots = (str(WorkspaceJail(args.repo).root),)
     req = RetrievalRequest(
         workspace_root=args.repo,
         query_text=args.query or "",
@@ -675,11 +884,414 @@ def _cmd_retrieve_eval(args: argparse.Namespace) -> int:
     return 0 if res["valid"] else 1
 
 
+def _cmd_locate(args: argparse.Namespace) -> int:
+    from ontograph.inference.config import InferenceConfig, RankingMode
+    from ontograph.inference.engine import InferenceEngine
+    from ontograph.inputs.contracts import DEFAULT_INLINE_LOG_MAX_BYTES, InputLimits
+
+    if args.log and args.log_stdin:
+        print("error: pass either --log or --log-stdin, not both", file=sys.stderr)
+        return 2
+
+    max_inline = (
+        int(args.max_inline_log_bytes)
+        if args.max_inline_log_bytes is not None
+        else DEFAULT_INLINE_LOG_MAX_BYTES
+    )
+    limits = InputLimits(max_inline_log_bytes=max_inline)
+    limits.validate()
+
+    inline_log = args.log or ""
+    if args.log_stdin:
+        raw_stdin = sys.stdin.buffer.read(limits.max_inline_log_bytes + 1)
+        inline_log = raw_stdin.decode("utf-8", errors="replace")
+
+    mode = RankingMode(args.mode)
+    cfg = InferenceConfig(
+        default_mode=mode,
+        model_root=Path(args.model_dir) if args.model_dir else None,
+        lightgbm_bundle_dir=Path(args.lightgbm_dir) if args.lightgbm_dir else None,
+        compact_gnn_bundle_dir=Path(args.gnn_dir) if args.gnn_dir else None,
+        prefer_safetensors=bool(args.prefer_safetensors),
+        cpu_threads=int(args.cpu_threads),
+    )
+    engine = InferenceEngine(cfg, input_limits=limits)
+    result = engine.locate(
+        args.repo,
+        query=args.query or "",
+        log=inline_log,
+        mode=mode,
+        cache_dir=Path(args.cache_dir) if args.cache_dir else None,
+        explicit_paths=tuple(args.path or ()),
+        explicit_symbols=tuple(args.symbol or ()),
+        explicit_routes=tuple(args.route or ()),
+        stack_text=args.stack or "",
+        log_path=args.log_path,
+        authorized_log_roots=tuple(args.authorized_log_root or ()),
+        session_id=args.session_id,
+        include_tests=bool(args.include_tests),
+        include_docs=bool(args.include_docs),
+        deadline_ms=float(args.deadline_ms),
+        limit=int(args.limit),
+    )
+    rm = result.ranking
+    if args.budget is not None or args.budget_bytes is not None:
+        from ontograph.context_packing.packers import pack_bug_localization
+
+        pol = _resolve_cli_budget(args)
+        _doc, raw, _tok = pack_bug_localization(result, pol)
+        _emit_budgeted(
+            raw,
+            as_json=args.json,
+            fallback_human=(
+                f"Locate [{result.retrieval_status}] ranker={rm.actual_ranker} "
+                f"cands={len(result.candidates)}"
+            ),
+        )
+        return (
+            0 if result.retrieval_status in ("OK", "WEAK_EVIDENCE", "NO_MATCH", "PARTIAL") else 1
+        )
+    payload = asdict(result)
+    lines = [
+        f"Locate [{result.retrieval_status}] mode={rm.requested_mode} -> "
+        f"ranker={rm.actual_ranker} ({rm.model_version}) "
+        f"health={rm.health_status.value} degraded={rm.degraded}",
+        f"Snapshot: {result.snapshot_id} (gen={result.generation}) | "
+        f"pool={result.total_pool_size} nodes={result.projected_nodes} "
+        f"edges={result.projected_edges}",
+        f"Timing: retrieval={result.retrieval_ms:.2f}ms ranking={rm.ranking_ms:.2f}ms "
+        f"(weights_load={rm.weights_load_ms:.2f}ms) total={result.total_ms:.2f}ms",
+        f"Anchors: retention={rm.anchor_retention_enforced} "
+        f"final_protect={rm.protect_direct_anchors}",
+    ]
+    if args.show_diagnostics and result.input_summary is not None:
+        isum = result.input_summary
+        ext = isum["extracted"]
+        lines.append(
+            f"Diagnostics: mode={isum['input_mode']} status={isum['status']} "
+            f"bytes={isum['input_bytes']} lines={isum['input_lines']} "
+            f"distilled={isum['distilled_bytes']}B "
+            f"dup_collapsed={isum['duplicate_lines_collapsed']} "
+            f"redactions={isum['redactions_applied']} truncated={isum['truncated']}"
+        )
+        for err in ext["errors"][:5]:
+            lines.append(
+                f"  error[{err['kind']} x{err['count']} L{err['line']}]: {err['message'][:120]}"
+            )
+        for fr in ext["frames"][:5]:
+            tp_note = f" (tp:{fr['kept_reason']})" if fr["third_party"] else ""
+            lines.append(
+                f"  frame[{fr['lang']}]: {fr['path']}:{fr['line']} "
+                f"{fr['symbol'] or ''}{tp_note}"
+            )
+    if rm.fallback_reason:
+        lines.append(f"Fallback: {rm.fallback_reason}")
+    if result.degraded_reasons:
+        lines.append("Degraded: " + ", ".join(result.degraded_reasons))
+    for c in result.candidates:
+        anc = "anchor" if c.is_direct_anchor else "-"
+        lines.append(
+            f"  #{c.rank:<2} {c.score:.4f} (c1=#{c.c1_rank:<2} base={c.base_score:.4f}) "
+            f"{c.path} [{','.join(c.channels)}] {anc}"
+        )
+    _emit(payload, as_json=args.json, human_text="\n".join(lines))
+    return 0 if result.retrieval_status in ("OK", "WEAK_EVIDENCE", "NO_MATCH", "PARTIAL") else 1
+
+
+def _cmd_context(args: argparse.Namespace) -> int:
+    from ontograph.intelligence.service import CodebaseIntelligenceService
+
+    svc = CodebaseIntelligenceService()
+    ctx = svc.get_codebase_context(
+        args.repo,
+        cache_dir=Path(args.cache_dir) if args.cache_dir else None,
+        check_live=bool(args.check_live),
+    )
+    if args.budget is not None or args.budget_bytes is not None:
+        from ontograph.context_packing.packers import pack_codebase_context
+
+        pol = _resolve_cli_budget(args)
+        _doc, raw, _tok = pack_codebase_context(ctx, pol)
+        _emit_budgeted(
+            raw,
+            as_json=args.json,
+            fallback_human=(
+                f"Context {ctx.workspace_root} mods={len(ctx.modules)} "
+                f"fw={len(ctx.detected_frameworks)}"
+            ),
+        )
+        return 0
+    payload = asdict(ctx)
+    fws = ", ".join(f["name"] for f in ctx.detected_frameworks) or "none verified"
+    lines = [
+        f"Context {ctx.workspace_root} ({ctx.snapshot_id}, freshness={ctx.freshness}, "
+        f"dirty={ctx.dirty_count}, {ctx.elapsed_ms:.2f}ms)",
+        f"Languages: {ctx.languages}",
+        f"Frameworks (manifest-verified): {fws}",
+        f"Modules ({len(ctx.modules)}): "
+        + ", ".join(f"{m['module']}({m['file_count']})" for m in ctx.modules[:8]),
+        f"Routes={len(ctx.routes)} Controllers={len(ctx.controllers)} "
+        f"Services={len(ctx.services)} DataModels={len(ctx.data_models)} Tests={len(ctx.tests)}",
+    ]
+    if ctx.unknowns:
+        lines.append("Unknowns: " + ", ".join(ctx.unknowns[:6]))
+    if ctx.coverage_limitations:
+        lines.append("Limitations: " + ", ".join(ctx.coverage_limitations[:6]))
+    _emit(payload, as_json=args.json, human_text="\n".join(lines))
+    return 0
+
+
+def _cmd_task_context(args: argparse.Namespace) -> int:
+    from ontograph.inputs.contracts import DiagnosticInput
+    from ontograph.intelligence.service import CodebaseIntelligenceService
+
+    svc = CodebaseIntelligenceService()
+    d_inp = DiagnosticInput(
+        query=args.query or "",
+        log=args.log or "",
+        log_path=args.log_path,
+        stack=args.stack or "",
+        paths=tuple(args.path or ()),
+        symbols=tuple(args.symbol or ()),
+        routes=tuple(args.route or ()),
+        authorized_log_roots=tuple(args.authorized_log_root or ()),
+        include_tests=bool(args.include_tests),
+        include_docs=bool(args.include_docs),
+        deadline_ms=float(args.deadline_ms),
+        limit=int(args.limit),
+    )
+    res = svc.get_task_context(
+        args.repo,
+        diagnostic_input=d_inp,
+        intent_override=args.intent,
+        use_graph=not bool(args.no_graph),
+        bug_mode=args.mode,
+        model_root=Path(args.model_dir) if args.model_dir else None,
+        include_excerpts=bool(args.include_excerpts),
+        limit=int(args.limit),
+        deadline_ms=float(args.deadline_ms),
+        cache_dir=Path(args.cache_dir) if args.cache_dir else None,
+        check_live=bool(args.check_live),
+    )
+    if args.budget is not None or args.budget_bytes is not None:
+        from ontograph.context_packing.packers import pack_task_context
+
+        pol = _resolve_cli_budget(args)
+        _doc, raw, _tok = pack_task_context(res, pol)
+        _emit_budgeted(
+            raw,
+            as_json=args.json,
+            fallback_human=(
+                f"TaskContext [{res.status}] intent={res.routing.intent.value} "
+                f"items={len(res.items)}"
+            ),
+        )
+        return 0 if res.status in ("OK", "WEAK_EVIDENCE", "NO_MATCH", "PARTIAL") else 1
+    payload = asdict(res)
+    rt = res.routing
+    lines = [
+        f"TaskContext [{res.status}] intent={rt.intent.value} (ambig={rt.is_ambiguous}) "
+        f"route={rt.route_target} retrieval={res.retrieval_mode} ({res.elapsed_ms:.2f}ms)",
+        f"Snapshot: {res.snapshot_id} (freshness={res.freshness}, dirty={res.dirty_count})",
+    ]
+    for it in res.items:
+        lines.append(
+            f"  #{it.rank:<2} {it.score:.4f} [{it.role}] {it.path} "
+            f"({', '.join(it.reasons[:3])})"
+        )
+    if res.related_tests:
+        lines.append(
+            "Related tests: " + ", ".join(t["path"] for t in res.related_tests[:5])
+        )
+    if res.uncertainties:
+        lines.append("Uncertainties: " + ", ".join(res.uncertainties))
+    _emit(payload, as_json=args.json, human_text="\n".join(lines))
+    return 0 if res.status in ("OK", "WEAK_EVIDENCE", "NO_MATCH", "PARTIAL") else 1
+
+
+def _cmd_find_symbol_v4(args: argparse.Namespace) -> int:
+    from ontograph.intelligence.service import CodebaseIntelligenceService
+
+    svc = CodebaseIntelligenceService()
+    res = svc.find_symbol(
+        args.repo,
+        args.symbol,
+        kind=args.kind,
+        path_hint=args.path,
+        allow_partial=not bool(args.no_partial),
+        limit=int(args.limit),
+        cache_dir=Path(args.cache_dir) if args.cache_dir else None,
+        check_live=bool(args.check_live),
+    )
+    if args.budget is not None or args.budget_bytes is not None:
+        from ontograph.context_packing.packers import pack_symbol_lookup
+
+        pol = _resolve_cli_budget(args)
+        _doc, raw, _tok = pack_symbol_lookup(res, pol)
+        _emit_budgeted(
+            raw,
+            as_json=args.json,
+            fallback_human=(
+                f"FindSymbol {res.query_symbol!r} matches={len(res.matches)} "
+                f"ambig={res.ambiguous}"
+            ),
+        )
+        return 0
+    payload = asdict(res)
+    lines = [
+        f"FindSymbol {res.query_symbol!r} mode={res.match_mode} ambiguous={res.ambiguous} "
+        f"matches={len(res.matches)} truncated={res.truncated} ({res.elapsed_ms:.2f}ms)"
+    ]
+    for m in res.matches:
+        lines.append(
+            f"  [{m.node_id}] {m.subtype} {m.qualname} @ "
+            f"{m.file_path}:{m.line_start}-{m.line_end} ({m.match_kind})"
+        )
+    _emit(payload, as_json=args.json, human_text="\n".join(lines))
+    return 0
+
+
+def _cmd_impact(args: argparse.Namespace) -> int:
+    from ontograph.intelligence.service import CodebaseIntelligenceService
+
+    svc = CodebaseIntelligenceService()
+    res = svc.analyze_change_impact(
+        args.repo,
+        tuple(args.target),
+        max_depth=int(args.depth),
+        max_nodes=int(args.max_nodes),
+        cache_dir=Path(args.cache_dir) if args.cache_dir else None,
+        check_live=bool(args.check_live),
+    )
+    if args.budget is not None or args.budget_bytes is not None:
+        from ontograph.context_packing.packers import pack_change_impact
+
+        pol = _resolve_cli_budget(args)
+        _doc, raw, _tok = pack_change_impact(res, pol)
+        _emit_budgeted(
+            raw,
+            as_json=args.json,
+            fallback_human=(
+                f"Impact direct={len(res.direct_dependents)} "
+                f"trans={len(res.transitive_dependents)}"
+            ),
+        )
+        return 0
+    payload = asdict(res)
+    lines = [
+        f"Impact targets={args.target} direct={len(res.direct_dependents)} "
+        f"transitive={len(res.transitive_dependents)} routes={len(res.affected_routes)} "
+        f"data={len(res.affected_data_entities)} tests={len(res.affected_tests)} "
+        f"cycles={len(res.cycles_detected)} truncated={res.truncated} ({res.elapsed_ms:.2f}ms)"
+    ]
+    for d in res.direct_dependents[:10]:
+        lines.append(
+            f"  [direct/{d['via_relation']}] {d['qualname']} ({d['file_path']})"
+        )
+    if res.risk_notes:
+        lines.append("Risk notes: " + ", ".join(res.risk_notes))
+    lines.append(f"Note: {res.exhaustiveness_note}")
+    _emit(payload, as_json=args.json, human_text="\n".join(lines))
+    return 0
+
+
+def _cmd_serve(args: argparse.Namespace) -> int:
+    try:
+        import mcp as _mcp  # noqa: F401
+    except ImportError:
+        print(
+            "error: MCP SDK not installed. Install optional extra: `pip install 'ontograph[mcp]'` "
+            "or `uv sync --extra mcp`.",
+            file=sys.stderr,
+        )
+        return 2
+    from ontograph.mcp.config import MCPServerConfig
+    from ontograph.mcp.server import run_stdio, run_streamable_http
+
+    budget_val: str | int = args.budget
+    if isinstance(budget_val, str) and budget_val.isdigit():
+        budget_val = int(budget_val)
+    cfg = MCPServerConfig(
+        workspace=Path(args.workspace),
+        cache_dir=Path(args.cache_dir) if args.cache_dir else None,
+        transport=args.transport,
+        host=args.host,
+        port=args.port,
+        streamable_http_path=args.http_path,
+        allowed_hosts=tuple(args.allowed_host or ()),
+        allowed_origins=tuple(args.allowed_origin or ()),
+        output_mode=args.output_mode,
+        default_budget=budget_val,
+        default_bug_mode=args.bug_mode,
+        model_root=Path(args.model_dir) if args.model_dir else None,
+        lightgbm_dir=Path(args.lightgbm_dir) if args.lightgbm_dir else None,
+        gnn_dir=Path(args.gnn_dir) if args.gnn_dir else None,
+        cpu_threads=args.cpu_threads,
+        max_request_body_bytes=args.max_request_body_bytes,
+        inline_log_max_bytes=args.inline_log_max_bytes,
+        max_concurrent_requests=args.max_concurrent_requests,
+        rate_limit_per_minute=args.rate_limit_per_minute,
+        request_timeout_s=args.request_timeout_s,
+        log_file=Path(args.log_file) if args.log_file else None,
+        bearer_token_env=args.token_env,
+        issuer_url=args.issuer_url,
+        resource_server_url=args.resource_server_url,
+        required_scopes=tuple(args.required_scope or ()),
+        jwks_url=args.jwks_url,
+        jwt_public_key_pem_env=args.jwt_public_key_env,
+        workspace_claim=args.workspace_claim,
+        allow_non_loopback=bool(args.allow_non_loopback),
+        tls_terminated=bool(args.tls_terminated),
+        require_auth=bool(args.require_auth),
+    )
+    if cfg.transport == "stdio":
+        run_stdio(cfg)
+    else:
+        run_streamable_http(cfg)
+    return 0
+
+
+def _cmd_mcp_config(args: argparse.Namespace) -> int:
+    from ontograph.mcp.client_configs import generate_client_config
+
+    try:
+        out = generate_client_config(
+            args.client,
+            args.workspace,
+            command=args.command_bin,
+            transport=args.transport,
+            url=args.url,
+            server_name=args.server_name,
+            bug_mode=args.bug_mode,
+            budget=args.budget,
+            auth_header_env=args.auth_header_env,
+        )
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    payload = asdict(out)
+    human = "\n".join(
+        [
+            f"# Client: {out.client} ({out.verification_status})",
+            f"# Target: {out.target_path} ({out.fmt})",
+            out.content,
+            "",
+            *[f"# Note: {n}" for n in out.notes],
+        ]
+    )
+    _emit(payload, as_json=args.json, human_text=human)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ontograph", description="OntoGraph Phase 1 CLI")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_doc = sub.add_parser("doctor", help="Check runtime, SQLite FTS5, and Tree-sitter ABIs")
+    p_doc.add_argument("--mcp", action="store_true", help="Include MCP SDK and server readiness")
+    p_doc.add_argument("--workspace", default=None, help="Optional workspace to inspect with --mcp")
+    p_doc.add_argument("--model-dir", default=None, help="Optional model bundle root for --mcp")
+    p_doc.add_argument("--cache-dir", default=None)
     p_doc.add_argument("--json", action="store_true")
     p_doc.set_defaults(func=_cmd_doctor)
 
@@ -700,6 +1312,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_stats.add_argument("repo")
     p_stats.add_argument("--check-live", action="store_true")
     p_stats.add_argument("--cache-dir", default=None)
+    p_stats.add_argument("--budget", default=None, help="Phase 4D minimal|balanced|deep|<tokens>")
+    p_stats.add_argument("--budget-bytes", type=int, default=None)
     p_stats.add_argument("--json", action="store_true")
     p_stats.set_defaults(func=_cmd_stats)
 
@@ -743,14 +1357,20 @@ def build_parser() -> argparse.ArgumentParser:
     p_nbr.add_argument("--json", action="store_true")
     p_nbr.set_defaults(func=_cmd_neighbors)
 
-    p_tr = sub.add_parser("trace", help="Bounded multi-hop graph traversal")
+    p_tr = sub.add_parser("trace", help="Bounded multi-hop graph or symbol dependency traversal")
     p_tr.add_argument("repo")
-    p_tr.add_argument("node")
+    p_tr.add_argument("node", nargs="?", default=None)
+    p_tr.add_argument("--symbol", default=None, help="Phase 4C confirmed+inferred symbol trace")
     p_tr.add_argument("--depth", type=int, default=2)
     p_tr.add_argument("--direction", choices=("both", "out", "in"), default="both")
     p_tr.add_argument("--relation", action="append", default=None)
     p_tr.add_argument("--max-nodes", type=int, default=128)
+    p_tr.add_argument("--max-edges", type=int, default=256)
+    p_tr.add_argument("--no-inferred", action="store_true")
+    p_tr.add_argument("--check-live", action="store_true")
     p_tr.add_argument("--cache-dir", default=None)
+    p_tr.add_argument("--budget", default=None, help="Phase 4D minimal|balanced|deep|<tokens>")
+    p_tr.add_argument("--budget-bytes", type=int, default=None)
     p_tr.add_argument("--json", action="store_true")
     p_tr.set_defaults(func=_cmd_trace)
 
@@ -870,6 +1490,167 @@ def build_parser() -> argparse.ArgumentParser:
     p_re.add_argument("report_dir")
     p_re.add_argument("--json", action="store_true")
     p_re.set_defaults(func=_cmd_retrieve_eval)
+
+    p_loc = sub.add_parser(
+        "locate",
+        help="Phase 4A local CPU bug localization (fast|graph|light ranker modes)",
+    )
+    p_loc.add_argument("repo")
+    p_loc.add_argument("--query", default="")
+    p_loc.add_argument("--mode", choices=("fast", "graph", "light"), default="fast")
+    p_loc.add_argument("--model-dir", default=None)
+    p_loc.add_argument("--lightgbm-dir", default=None)
+    p_loc.add_argument("--gnn-dir", default=None)
+    p_loc.add_argument("--prefer-safetensors", action="store_true")
+    p_loc.add_argument("--cpu-threads", type=int, default=2)
+    p_loc.add_argument("--path", action="append", default=None)
+    p_loc.add_argument("--symbol", action="append", default=None)
+    p_loc.add_argument("--route", action="append", default=None)
+    p_loc.add_argument("--stack", default="")
+    p_loc.add_argument("--log", default="", help="Inline terminal/log text (never written to disk)")
+    p_loc.add_argument(
+        "--log-stdin", action="store_true", help="Read bounded inline log from stdin (in-memory)"
+    )
+    p_loc.add_argument("--log-path", default=None)
+    p_loc.add_argument("--authorized-log-root", action="append", default=None)
+    p_loc.add_argument("--session-id", default=None)
+    p_loc.add_argument("--max-inline-log-bytes", type=int, default=None)
+    p_loc.add_argument(
+        "--show-diagnostics",
+        action="store_true",
+        help="Include compact redacted diagnostic summary in text output",
+    )
+    p_loc.add_argument("--include-tests", action="store_true")
+    p_loc.add_argument("--include-docs", action="store_true")
+    p_loc.add_argument("--limit", type=int, default=10)
+    p_loc.add_argument("--deadline-ms", type=float, default=1500.0)
+    p_loc.add_argument("--cache-dir", default=None)
+    p_loc.add_argument("--budget", default=None, help="Phase 4D minimal|balanced|deep|<tokens>")
+    p_loc.add_argument("--budget-bytes", type=int, default=None)
+    p_loc.add_argument("--json", action="store_true")
+    p_loc.set_defaults(func=_cmd_locate)
+
+    p_ctx = sub.add_parser(
+        "context", help="Phase 4C bounded repository architecture overview"
+    )
+    p_ctx.add_argument("repo")
+    p_ctx.add_argument("--check-live", action="store_true")
+    p_ctx.add_argument("--cache-dir", default=None)
+    p_ctx.add_argument("--budget", default=None, help="Phase 4D minimal|balanced|deep|<tokens>")
+    p_ctx.add_argument("--budget-bytes", type=int, default=None)
+    p_ctx.add_argument("--json", action="store_true")
+    p_ctx.set_defaults(func=_cmd_context)
+
+    p_tc = sub.add_parser(
+        "task-context", help="Phase 4C task-aware context retrieval (general & bug tasks)"
+    )
+    p_tc.add_argument("repo")
+    p_tc.add_argument("--query", default="")
+    p_tc.add_argument("--intent", default=None)
+    p_tc.add_argument("--mode", choices=("fast", "graph", "light"), default=None)
+    p_tc.add_argument("--model-dir", default=None)
+    p_tc.add_argument("--log", default="")
+    p_tc.add_argument("--log-path", default=None)
+    p_tc.add_argument("--authorized-log-root", action="append", default=None)
+    p_tc.add_argument("--stack", default="")
+    p_tc.add_argument("--path", action="append", default=None)
+    p_tc.add_argument("--symbol", action="append", default=None)
+    p_tc.add_argument("--route", action="append", default=None)
+    p_tc.add_argument("--no-graph", action="store_true")
+    p_tc.add_argument("--include-excerpts", action="store_true")
+    p_tc.add_argument("--include-tests", action="store_true")
+    p_tc.add_argument("--include-docs", action="store_true")
+    p_tc.add_argument("--limit", type=int, default=10)
+    p_tc.add_argument("--deadline-ms", type=float, default=1500.0)
+    p_tc.add_argument("--check-live", action="store_true")
+    p_tc.add_argument("--cache-dir", default=None)
+    p_tc.add_argument("--budget", default=None, help="Phase 4D minimal|balanced|deep|<tokens>")
+    p_tc.add_argument("--budget-bytes", type=int, default=None)
+    p_tc.add_argument("--json", action="store_true")
+    p_tc.set_defaults(func=_cmd_task_context)
+
+    p_fs = sub.add_parser(
+        "find-symbol", help="Phase 4C exact/partial symbol lookup with ambiguity flags"
+    )
+    p_fs.add_argument("repo")
+    p_fs.add_argument("--symbol", required=True)
+    p_fs.add_argument("--kind", default=None)
+    p_fs.add_argument("--path", default=None)
+    p_fs.add_argument("--no-partial", action="store_true")
+    p_fs.add_argument("--limit", type=int, default=25)
+    p_fs.add_argument("--check-live", action="store_true")
+    p_fs.add_argument("--cache-dir", default=None)
+    p_fs.add_argument("--budget", default=None, help="Phase 4D minimal|balanced|deep|<tokens>")
+    p_fs.add_argument("--budget-bytes", type=int, default=None)
+    p_fs.add_argument("--json", action="store_true")
+    p_fs.set_defaults(func=_cmd_find_symbol_v4)
+
+    p_imp = sub.add_parser(
+        "impact", help="Phase 4C bounded incoming change-impact analysis"
+    )
+    p_imp.add_argument("repo")
+    p_imp.add_argument("--target", action="append", required=True)
+    p_imp.add_argument("--depth", type=int, default=2)
+    p_imp.add_argument("--max-nodes", type=int, default=128)
+    p_imp.add_argument("--check-live", action="store_true")
+    p_imp.add_argument("--cache-dir", default=None)
+    p_imp.add_argument("--budget", default=None, help="Phase 4D minimal|balanced|deep|<tokens>")
+    p_imp.add_argument("--budget-bytes", type=int, default=None)
+    p_imp.add_argument("--json", action="store_true")
+    p_imp.set_defaults(func=_cmd_impact)
+
+    p_srv = sub.add_parser(
+        "serve", help="Phase 4E universal read-only MCP server (stdio | streamable-http)"
+    )
+    p_srv.add_argument("--workspace", required=True)
+    p_srv.add_argument("--transport", choices=("stdio", "streamable-http"), default="stdio")
+    p_srv.add_argument("--host", default="127.0.0.1")
+    p_srv.add_argument("--port", type=int, default=8765)
+    p_srv.add_argument("--http-path", default="/mcp")
+    p_srv.add_argument("--allowed-host", action="append", default=None)
+    p_srv.add_argument("--allowed-origin", action="append", default=None)
+    p_srv.add_argument("--output-mode", choices=("auto", "structured", "text"), default="auto")
+    p_srv.add_argument("--budget", default="balanced")
+    p_srv.add_argument("--bug-mode", choices=("fast", "graph", "light"), default="fast")
+    p_srv.add_argument("--model-dir", default=None)
+    p_srv.add_argument("--lightgbm-dir", default=None)
+    p_srv.add_argument("--gnn-dir", default=None)
+    p_srv.add_argument("--cpu-threads", type=int, default=2)
+    p_srv.add_argument("--max-request-body-bytes", type=int, default=8_388_608)
+    p_srv.add_argument("--inline-log-max-bytes", type=int, default=None)
+    p_srv.add_argument("--max-concurrent-requests", type=int, default=8)
+    p_srv.add_argument("--rate-limit-per-minute", type=int, default=120)
+    p_srv.add_argument("--request-timeout-s", type=float, default=30.0)
+    p_srv.add_argument("--cache-dir", default=None)
+    p_srv.add_argument("--log-file", default=None)
+    p_srv.add_argument("--token-env", default=None, help="Loopback-only bearer token env var name")
+    p_srv.add_argument("--issuer-url", default=None)
+    p_srv.add_argument("--resource-server-url", default=None)
+    p_srv.add_argument("--jwks-url", default=None)
+    p_srv.add_argument("--jwt-public-key-env", default=None)
+    p_srv.add_argument("--required-scope", action="append", default=None)
+    p_srv.add_argument("--workspace-claim", default="workspaces")
+    p_srv.add_argument("--allow-non-loopback", action="store_true")
+    p_srv.add_argument("--tls-terminated", action="store_true")
+    p_srv.add_argument("--require-auth", action="store_true")
+    p_srv.set_defaults(func=_cmd_serve)
+
+    from ontograph.mcp.client_configs import ALL_CLIENTS
+
+    p_cfg = sub.add_parser(
+        "mcp-config", help="Print MCP client configuration snippet (never overwrites files)"
+    )
+    p_cfg.add_argument("--client", choices=ALL_CLIENTS, required=True)
+    p_cfg.add_argument("--workspace", required=True)
+    p_cfg.add_argument("--command", dest="command_bin", default="ontograph")
+    p_cfg.add_argument("--transport", choices=("stdio", "streamable-http"), default="stdio")
+    p_cfg.add_argument("--url", default="http://127.0.0.1:8765/mcp")
+    p_cfg.add_argument("--server-name", default="ontograph")
+    p_cfg.add_argument("--bug-mode", choices=("fast", "graph", "light"), default="fast")
+    p_cfg.add_argument("--budget", default="balanced")
+    p_cfg.add_argument("--auth-header-env", default=None)
+    p_cfg.add_argument("--json", action="store_true")
+    p_cfg.set_defaults(func=_cmd_mcp_config)
 
     return parser
 

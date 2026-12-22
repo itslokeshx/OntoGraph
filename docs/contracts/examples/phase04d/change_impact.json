@@ -1,0 +1,45 @@
+{
+  "v": "ontograph-pack-v1",
+  "type": "change_impact",
+  "prof": "balanced",
+  "st": "OK",
+  "ws": "1ea7b188bba8aa8d",
+  "snap": "gen:1:60f94e634319",
+  "gen": 1,
+  "untrusted": true,
+  "targets": [
+    "server/services/orders.js"
+  ],
+  "paths": [
+    "server/controllers/orders.js",
+    "server/orders/index.js"
+  ],
+  "direct": [
+    {
+      "q": "server/controllers/orders.js",
+      "p": 0,
+      "r": "REV_IMPORTS",
+      "ev": "c"
+    }
+  ],
+  "trans": [
+    {
+      "q": "server/orders/index.js",
+      "p": 1,
+      "h": 2,
+      "ev": "c"
+    }
+  ],
+  "risk": [
+    "no_related_tests_detected"
+  ],
+  "note": "static_only_not_exhaustive",
+  "tok": {
+    "m": "est_utf8_div3",
+    "x": false,
+    "t": 185,
+    "tcap": 1600,
+    "b": 553,
+    "bcap": 4800
+  }
+}

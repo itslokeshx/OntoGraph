@@ -1,0 +1,171 @@
+{
+  "hardware": {
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "python": "3.12.3"
+  },
+  "target_50k_ms": 1500.0,
+  "phase4b_50k_file_meets_target": true,
+  "phase4b_50k_inline_meets_target": true,
+  "note": "Diagnostic distillation latency only (separate from retrieval/ranking). Distilled summary byte reduction does not represent measured end-to-end LLM token savings (scheduled for Phase 5).",
+  "sizes": {
+    "500": {
+      "lines": 500,
+      "original_bytes": 22274,
+      "phase2_file": {
+        "n": 20,
+        "mean_ms": 3.444,
+        "p50_ms": 2.973,
+        "p95_ms": 5.76,
+        "max_ms": 5.905,
+        "redactions_applied": 2,
+        "truncated": false,
+        "frames": 2
+      },
+      "phase4b_file": {
+        "n": 20,
+        "mean_ms": 4.728,
+        "p50_ms": 4.083,
+        "p95_ms": 7.966,
+        "max_ms": 8.048,
+        "distilled_bytes": 2544,
+        "duplicate_lines_collapsed": 476,
+        "redactions_applied": 2,
+        "redaction_categories": [
+          "phase2_header_or_credential"
+        ],
+        "truncated": false,
+        "critical_evidence_retained": {
+          "python_frame_checkout": true,
+          "ts_frame_submit": true,
+          "rare_early_error": true,
+          "exception_cause": true,
+          "http_500": true
+        },
+        "all_critical_retained": true
+      },
+      "phase4b_inline": {
+        "n": 20,
+        "mean_ms": 4.58,
+        "p50_ms": 3.845,
+        "p95_ms": 7.915,
+        "max_ms": 8.814,
+        "distilled_bytes": 2535,
+        "duplicate_lines_collapsed": 476,
+        "redactions_applied": 2,
+        "truncated": false
+      },
+      "memory": {
+        "tracemalloc_current_kib": 14.84,
+        "tracemalloc_peak_kib": 299.0,
+        "VmHWM": 38.199,
+        "VmRSS": 38.199
+      }
+    },
+    "5000": {
+      "lines": 5000,
+      "original_bytes": 222124,
+      "phase2_file": {
+        "n": 20,
+        "mean_ms": 28.824,
+        "p50_ms": 28.623,
+        "p95_ms": 29.98,
+        "max_ms": 31.233,
+        "redactions_applied": 2,
+        "truncated": false,
+        "frames": 2
+      },
+      "phase4b_file": {
+        "n": 20,
+        "mean_ms": 37.905,
+        "p50_ms": 37.474,
+        "p95_ms": 40.592,
+        "max_ms": 41.305,
+        "distilled_bytes": 2553,
+        "duplicate_lines_collapsed": 4976,
+        "redactions_applied": 2,
+        "redaction_categories": [
+          "phase2_header_or_credential"
+        ],
+        "truncated": false,
+        "critical_evidence_retained": {
+          "python_frame_checkout": true,
+          "ts_frame_submit": true,
+          "rare_early_error": true,
+          "exception_cause": true,
+          "http_500": true
+        },
+        "all_critical_retained": true
+      },
+      "phase4b_inline": {
+        "n": 20,
+        "mean_ms": 37.178,
+        "p50_ms": 37.169,
+        "p95_ms": 38.577,
+        "max_ms": 38.754,
+        "distilled_bytes": 2545,
+        "duplicate_lines_collapsed": 4976,
+        "redactions_applied": 2,
+        "truncated": false
+      },
+      "memory": {
+        "tracemalloc_current_kib": 15.37,
+        "tracemalloc_peak_kib": 494.73,
+        "VmHWM": 38.918,
+        "VmRSS": 38.918
+      }
+    },
+    "50000": {
+      "lines": 50000,
+      "original_bytes": 2220654,
+      "phase2_file": {
+        "n": 10,
+        "mean_ms": 291.197,
+        "p50_ms": 286.22,
+        "p95_ms": 310.946,
+        "max_ms": 319.008,
+        "redactions_applied": 2,
+        "truncated": false,
+        "frames": 2
+      },
+      "phase4b_file": {
+        "n": 10,
+        "mean_ms": 378.503,
+        "p50_ms": 370.219,
+        "p95_ms": 414.482,
+        "max_ms": 423.001,
+        "distilled_bytes": 2564,
+        "duplicate_lines_collapsed": 49976,
+        "redactions_applied": 2,
+        "redaction_categories": [
+          "phase2_header_or_credential"
+        ],
+        "truncated": false,
+        "critical_evidence_retained": {
+          "python_frame_checkout": true,
+          "ts_frame_submit": true,
+          "rare_early_error": true,
+          "exception_cause": true,
+          "http_500": true
+        },
+        "all_critical_retained": true
+      },
+      "phase4b_inline": {
+        "n": 10,
+        "mean_ms": 380.322,
+        "p50_ms": 372.179,
+        "p95_ms": 418.268,
+        "max_ms": 443.631,
+        "distilled_bytes": 2555,
+        "duplicate_lines_collapsed": 49976,
+        "redactions_applied": 2,
+        "truncated": false
+      },
+      "memory": {
+        "tracemalloc_current_kib": 12.35,
+        "tracemalloc_peak_kib": 529.94,
+        "VmHWM": 47.871,
+        "VmRSS": 45.602
+      }
+    }
+  }
+}

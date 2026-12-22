@@ -1,0 +1,28 @@
+{
+  "v": "ontograph-pack-v1",
+  "type": "status_error",
+  "prof": "minimal",
+  "st": "OK",
+  "ws": "1ea7b188bba8aa8d",
+  "snap": "gen:1:60f94e634319",
+  "gen": 1,
+  "files": 13,
+  "edges": 45,
+  "lex": true,
+  "struct": true,
+  "langs": {
+    "javascript": 4,
+    "jsonc": 1,
+    "python": 2,
+    "tsx": 2,
+    "typescript": 4
+  },
+  "tok": {
+    "m": "est_utf8_div3",
+    "x": false,
+    "t": 109,
+    "tcap": 800,
+    "b": 327,
+    "bcap": 2400
+  }
+}
