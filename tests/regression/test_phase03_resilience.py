@@ -48,6 +48,7 @@ def test_connectivity_vs_repo_error_classification_and_retry_after() -> None:
         "fatal: couldn't find remote ref abc123",
         "HEAD mismatch: expected aaa, got bbb",
         "fatal: Authentication failed",
+        "hard_watchdog_timeout_300.0s",
     ):
         assert res.is_connectivity_error(msg) is False, msg
 

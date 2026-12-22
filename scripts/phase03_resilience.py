@@ -126,8 +126,10 @@ def is_stale_git_lock_error(error_text: str) -> bool:
 
 
 def is_connectivity_error(error_text: str) -> bool:
-    """Return True for transient network/DNS/TLS/429/5xx failures (not repo 404/commit errors)."""
+    """Return True for transient network/DNS/TLS/429/5xx failures (not repo 404/commit/watchdog)."""
     low = error_text.lower()
+    if "hard_watchdog_timeout" in low or "watchdog_timeout" in low:
+        return False
     if any(tok in low for tok in _REPO_SPECIFIC_TOKENS):
         return False
     if "authentication failed" in low or "could not read username" in low:
