@@ -111,25 +111,49 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
             DEFAULT_COMPACT_GNN_BUNDLE_REL,
             DEFAULT_LIGHTGBM_BUNDLE_REL,
             InferenceConfig,
+            resolve_compact_gnn_bundle_dir,
+            resolve_lightgbm_bundle_dir,
         )
 
         mroot_arg = getattr(args, "model_dir", None)
-        mroot = Path(mroot_arg) if mroot_arg else Path("artifacts/models")
-        inf_cfg = InferenceConfig(model_root=mroot)
+        inf_cfg = InferenceConfig(model_root=Path(mroot_arg) if mroot_arg else None)
+        lgb_resolved = resolve_lightgbm_bundle_dir(inf_cfg)
+        gnn_resolved = resolve_compact_gnn_bundle_dir(inf_cfg)
+        mroot = (
+            Path(mroot_arg)
+            if mroot_arg
+            else (lgb_resolved.parent if lgb_resolved is not None else Path("artifacts/models"))
+        )
         bundle_health: dict[str, Any] = {}
-        for key, rel, fn in (
-            ("lightgbm_tuned", DEFAULT_LIGHTGBM_BUNDLE_REL, verify_lightgbm_bundle),
-            ("compact_gnn", DEFAULT_COMPACT_GNN_BUNDLE_REL, verify_compact_gnn_bundle),
+        for key, bdir_opt, rel, fn in (
+            (
+                "lightgbm_tuned",
+                lgb_resolved,
+                DEFAULT_LIGHTGBM_BUNDLE_REL,
+                verify_lightgbm_bundle,
+            ),
+            (
+                "compact_gnn",
+                gnn_resolved,
+                DEFAULT_COMPACT_GNN_BUNDLE_REL,
+                verify_compact_gnn_bundle,
+            ),
         ):
-            bdir = mroot / rel
+            bdir = bdir_opt if bdir_opt is not None else (mroot / rel)
             if not bdir.is_dir():
-                bundle_health[key] = {"present": False, "verified": False, "status": "missing"}
+                bundle_health[key] = {
+                    "present": False,
+                    "verified": False,
+                    "loaded": False,
+                    "status": "missing",
+                }
                 continue
             try:
                 ver_obj: Any = fn(bdir, inf_cfg)
                 bundle_health[key] = {
                     "present": True,
                     "verified": True,
+                    "loaded": False,
                     "status": "ok",
                     "model_version": ver_obj.model_version,
                 }
@@ -137,6 +161,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
                 bundle_health[key] = {
                     "present": True,
                     "verified": False,
+                    "loaded": False,
                     "status": "invalid",
                     "error": str(exc)[:160],
                 }

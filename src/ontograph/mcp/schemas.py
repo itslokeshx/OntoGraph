@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 BudgetArg = Literal["minimal", "balanced", "deep"] | int
 BugModeArg = Literal["fast", "graph", "light"]
@@ -210,8 +210,15 @@ class LocateBugArgs(_StrictInput):
 
 
 class FindSymbolArgs(_StrictInput):
-    symbol: str = Field(
-        ..., min_length=1, max_length=256, description="Exact or partial symbol name to locate."
+    symbol: str | None = Field(
+        default=None,
+        max_length=256,
+        description="Canonical symbol name to locate.",
+    )
+    query: str | None = Field(
+        default=None,
+        max_length=256,
+        description="Alias for symbol.",
     )
     kind: str | None = Field(
         default=None, max_length=64, description="Optional symbol kind filter."
@@ -227,6 +234,27 @@ class FindSymbolArgs(_StrictInput):
     limit: int = Field(default=25, ge=1, le=50, description="Max definitions to return.")
     budget: BudgetArg | None = Field(default=None)
     check_live: bool = Field(default=False)
+
+    @model_validator(mode="after")
+    def _chk_symbol_or_query(self) -> FindSymbolArgs:
+        s = self.symbol.strip() if isinstance(self.symbol, str) else ""
+        q = self.query.strip() if isinstance(self.query, str) else ""
+        if s and q and s != q:
+            raise ValueError(
+                "Conflicting arguments: 'symbol' and 'query' differ; pass only one or equal values."
+            )
+        resolved = s or q
+        if not resolved:
+            raise ValueError(
+                "Provide 'symbol' (or alias 'query'). "
+                'Example: {"symbol": "authenticateUser"}'
+            )
+        self.symbol = resolved
+        return self
+
+    @property
+    def resolved_symbol(self) -> str:
+        return self.symbol or ""
 
     @field_validator("budget")
     @classmethod
@@ -286,6 +314,9 @@ class ExpandContextArgs(_StrictInput):
         default=None, ge=1, description="Optional 1-based end line for source_excerpt handles."
     )
     max_items: int = Field(default=20, ge=1, le=50, description="Max expanded items to return.")
+    force: bool = Field(
+        default=False, description="Resend full content even if sent earlier in this session."
+    )
     budget: BudgetArg | None = Field(default=None)
 
 

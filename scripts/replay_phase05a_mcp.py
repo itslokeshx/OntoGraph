@@ -53,7 +53,9 @@ DEFAULT_WORKSPACE = Path(
 )
 DEFAULT_OUT = Path("reports/phase05/phase05a_replay.json")
 
-_CALL_RE = re.compile(r"tools\.ontograph\.([a-z_]+)\(\s*(\{[\s\S]*?\})\s*\)")
+_CALL_RE = re.compile(
+    r'tools(?:\.ontograph|\["ontograph"\])\.([a-z_]+)\(\s*(\{[\s\S]*?\})\s*\)'
+)
 _JS_KEY_RE = re.compile(r'([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:')
 _KNOWN_ARG_KEYS: dict[str, frozenset[str]] = {
     "get_codebase_context": frozenset(CodebaseContextArgs.model_fields.keys()),

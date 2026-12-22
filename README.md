@@ -1,27 +1,18 @@
 # OntoGraph
 
-**Local-first, read-only codebase intelligence and MCP server for AI coding agents.**
+**Local-first, read-only codebase intelligence MCP server for AI coding agents.**
 
-OntoGraph maps your repository locally into SQLite/FTS5 and a binary dependency graph (`OGCSR v1`), delivering compact, evidence-backed context over **STDIO** or loopback **Streamable HTTP** — with no API keys, no GPU, no external LLM calls, and no writes to your repo.
+Maps a repository locally into SQLite/FTS5 and a binary dependency graph (`OGCSR v1`), returning compact, evidence-backed context over **STDIO** or loopback **Streamable HTTP** — offline, zero API keys, zero GPU, zero repo writes.
 
 `0.1.0rc1` · `Python 3.11+` · `MIT License` · `MCP 2026-07-28`
 
 ---
 
-## Why OntoGraph
+## Install
 
-- **Local & read-only:** Runs offline inside a confined workspace jail. Never executes repo code or modifies source files.
-- **Full-stack dependency graph:** Tree-sitter ASTs (`Python`, `JS/JSX`, `TS/TSX`), lexical search across all languages, and typed links (`imports`, `calls`, `inherits`, routes, data access, tests).
-- **Token-budgeted context:** Packs every MCP response to `minimal` (`800`), `balanced` (`1,600`), or `deep` (`3,200`) estimated tokens with progressive expansion handles.
-- **Zero-ML core:** Architecture, task context, symbol, and trace tools need no ML stack. Optional CPU bug-localization rankers (`fast` LightGBM, `graph` compact `Rel-GATv2`) plug in with explicit fallback to deterministic `light`.
+Requires **Linux** (or **WSL2** on Windows), Git, Python `3.11+`, and [`uv`](https://docs.astral.sh/uv/).
 
----
-
-## Install & Connect
-
-Requires **Linux** (or **WSL2** on Windows), Git, Python `3.11+`, and [`uv`](https://docs.astral.sh/uv/) (or `pipx` / `pip`).
-
-> **Pre-publication preview:** `0.1.0rc1` is not published to PyPI yet (the bare name `ontograph` is occupied on PyPI by an unrelated `0.4.0` project). Install from a local clone below.
+> **Not on PyPI yet:** The bare name `ontograph` is occupied on PyPI by an unrelated `0.4.0` package. Install from a local clone below.
 
 ```bash
 git clone https://github.com/itslokeshx/OntoGraph.git
@@ -31,33 +22,70 @@ uv tool install "dist/ontograph-0.1.0rc1-py3-none-any.whl[mcp]"
 ontograph setup
 ```
 
-`ontograph setup` walks you through choosing your editor, indexing the approved project locally, previewing & safely merging config (keeping backups outside your repo), and verifying a live local STDIO handshake.
+`ontograph setup` selects an editor, indexes an approved workspace, merges config safely (backups kept outside the repo), and runs a local STDIO handshake. Diagnostics: `ontograph doctor --mcp --workspace /path/to/repo`.
 
-- Supported editors: `antigravity`, `vscode`, `cursor`, `opencode`, `claude-code`, `codex`, `gemini-cli`, `windsurf`, `cline`, `roo-code`, `jetbrains`, `devin`, `generic`.
-- Non-interactive flags: `--client <id> --workspace <path> --dry-run | --repair | --disconnect`.
-- Diagnostics: `ontograph doctor --mcp --workspace /path/to/repo`.
+### Minimal MCP Client Config Example
+
+```json
+{
+  "mcpServers": {
+    "ontograph": {
+      "command": "/path/to/ontograph",
+      "args": [
+        "serve",
+        "--workspace",
+        "/path/to/repo",
+        "--transport",
+        "stdio"
+      ]
+    }
+  }
+}
+```
+
+Use `ontograph mcp-config --client <id> --workspace /path/to/repo` for editor-specific formats (`antigravity`, `vscode`, `cursor`, `opencode`, `claude-code`, `codex`, `gemini-cli`, `windsurf`, `cline`, `roo-code`, `jetbrains`, `devin`, `generic`).
 
 ---
 
-## First Example Prompt
-
-After reloading your editor and approving OntoGraph when prompted, try:
+## First Example
 
 ```text
-Call OntoGraph's get_index_status and get_codebase_context for this repository.
+Call OntoGraph's locate_bug tool for this error, and stop once the returned code explains it.
 ```
+
+For general exploration: `get_codebase_context`, `get_task_context`, `find_symbol`, `trace_dependencies`, `expand_context`, `get_index_status`.
+
+---
+
+## Measured Results
+
+- **Held-out bug localization (`n = 1,892`, Python/JS/TS/mixed, [`test_final_evaluation.md`](reports/phase03/test_final_evaluation.md)):**
+  `light` deterministic `C1` floor; `fast` tuned LightGBM `nDCG@10 = 0.6051` / `Hit@10 = 0.8774`; `graph` compact `Rel-GATv2` `nDCG@10 = 0.6116` / `Hit@10 = 0.8916` *(not statistically significant over `fast` under the frozen primary test)*.
+- **MCP conformance (local Linux loopback HTTP):** `32/32` applicable checks passed with `@modelcontextprotocol/conformance@0.2.0` (`2026-07-28`: `tools-list` `4/4`, `caching` `7/7`, `http-header-validation` `14/14`, `dns-rebinding-protection` `2/2`; `2025-11-25`: `tools-list` `3/3`, `dns-rebinding-protection` `2/2`).
+- **Tool prompt overhead (measured `SERVER_INSTRUCTIONS` + 7 `TOOL_DESCRIPTIONS`):** reduced from `2,736` chars (`912` est. tokens) to `959` chars (`322` est. tokens sum / `320` whole div3) under `est_utf8_div3`.
+- **165K-file synthetic repo deterministic replay (`light` mode, debugging fixture only — not held-out):**
+  Earlier Phase 5A baseline ([`phase05a_acceptance.md`](reports/phase05/phase05a_acceptance.md)): `23/23` OK (was `18/23`, `4 INVALID_HANDLE`, `1 NOT_FOUND`), `0` containment edges (was `102`), `0` false cycles (was `9`), `36,655 B → 25,313 B`.
+  Pre-hardening live OpenCode session (`withmcp.json` vs `withoutmcp.json`, `deepseek-v4.1-flash-free`) found the same root cause in **more** tokens (`201,879` total input / `56.88s` vs `155,713` / `33.17s`); post-hardening live 3-run OpenCode measurement is **pending** (no live token-savings claim is made).
+- **CI:** `.github/workflows/ci.yml` runs Ruff, mypy, and pytest on Python `3.11`/`3.12` plus website typecheck/build on Node `22`.
+
+---
+
+## Limitations
+
+- **Token accounting:** Budgets (`minimal` `800`, `balanced` `1,600`, `deep` `3,200`) use the conservative offline `est_utf8_div3` estimator plus a hard UTF-8 byte ceiling; actual counts vary across LLM tokenizers.
+- **Optional ML packaging:** `pyproject.toml` does not yet define an ML extra (`lightgbm` / CPU `torch` / `safetensors` must be installed separately for `fast` / `graph` modes; without them, `locate_bug` falls back explicitly to deterministic `light`).
+- **Tracked artifacts in Git:** `artifacts/` currently tracks `93` files (`156M`), including checkpoints/weights, even though `.gitignore` excludes `/artifacts/` and wheels omit weights.
+- **Platform & transport scope:** Tested on local Linux (`stdio` default, loopback HTTP). Remote non-loopback HTTP/OAuth, macOS, and native Windows NTFS security parity remain restricted/unverified (use WSL2 on Windows).
+- **Static analysis:** `"no static callers found"` is not proof that no runtime callers exist. Tree-sitter ASTs cover `Python`, `JS/JSX`, `TS/TSX`; other languages use static/lexical indexing.
 
 ---
 
 ## Documentation
 
-- **[Technical Overview](docs/TECHNICAL_OVERVIEW.md)** — Architecture, tech stack, frozen 40-slot feature schema, dataset statistics, held-out benchmarks, validation gates (`G1`–`G5`), phase progress, limitations, and repository layout.
+- **[Technical Overview](docs/TECHNICAL_OVERVIEW.md)** — Architecture, ontology, 40-slot feature schema, datasets, held-out benchmarks, and phase history.
 - **[Client Setup Guides](docs/mcp/clients.md)** · **[Compatibility Matrix](docs/mcp/README.md)** · **[Optional `AGENTS.md` Snippet](docs/mcp/AGENT_INSTRUCTIONS.md)**
-- **[Design System & DX Docs](docs/design/DESIGN_SYSTEM.md)** · **[Website & Vercel Hosting](website/README.md)** · **[Threat Model](docs/security/threat_model.md)** · **[Release Notes](docs/release/release_notes_v0.1.0.md)** · **[Licensing Review](docs/release/licensing_review.md)**
+- **[Threat Model](docs/security/threat_model.md)** · **[Phase 5A Acceptance](reports/phase05/phase05a_acceptance.md)** · **[Release Notes](docs/release/release_notes_v0.1.0.md)** · **[Licensing Review](docs/release/licensing_review.md)**
 
----
+## License
 
-## Scope & License
-
-- **Tested scope:** Local Linux (`stdio` default, loopback HTTP). Remote non-loopback HTTP/OAuth and macOS/native Windows NTFS parity remain restricted/unverified (use WSL2 on Windows).
-- **License:** [MIT License](LICENSE) for OntoGraph source code. Research datasets (`Corpus/`, `data/phase03*`) remain private and trained weights stay outside the wheel pending upstream dataset-license review.
+[MIT License](LICENSE) for OntoGraph source code. Research datasets (`Corpus/`, `data/phase03*`) remain private.

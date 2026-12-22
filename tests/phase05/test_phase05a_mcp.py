@@ -92,7 +92,7 @@ def test_default_trace_excludes_containment_and_prevents_false_cycles(tmp_path: 
         assert d_iso["st"] == "OK"
         assert d_iso.get("edges", []) == []
         assert d_iso.get("cycles", []) == []
-        assert d_iso.get("note") == "no_verified_dependencies_static_only"
+        assert d_iso.get("note") == "no_static_callers_found_not_proof_of_none"
 
         # 2. Explicit structural traversal (CONTAINS) still works when explicitly requested.
         with pin_snapshot(repo, cache_dir=cache) as snap:

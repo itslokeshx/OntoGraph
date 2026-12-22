@@ -31,6 +31,17 @@ def classify_error_status(exc: BaseException) -> tuple[str, str]:
     return "INTERNAL_ERROR", "Internal error while processing request"
 
 
+_RECOVERY_HINTS: dict[str, str] = {
+    "BUDGET_EXCEEDED": "increase budget profile or pass a higher numeric budget",
+    "UNAUTHORIZED_PATH": "use a workspace-relative path to a non-secret file",
+    "NOT_INDEXED": "run `ontograph index <workspace>` first",
+    "TIMEOUT": "narrow query scope or reduce limit/max_depth",
+    "INVALID_INPUT": "check required tool arguments and retry",
+    "ERROR": "check `ontograph doctor --mcp` and retry",
+    "INTERNAL_ERROR": "retry once or inspect stderr logs",
+}
+
+
 def pack_error_response(
     exc: BaseException,
     policy: BudgetPolicy,
@@ -44,6 +55,7 @@ def pack_error_response(
         policy,
         status=status,
         error_reason=msg,
+        hint=_RECOVERY_HINTS.get(status),
     )
 
 

@@ -85,7 +85,44 @@ class BudgetedExpansionStore:
         self._max_handles = max(8, int(max_handles))
         self._ttl_s = max(0.05, float(ttl_s))
         self._entries: OrderedDict[str, _Entry] = OrderedDict()
+        self._sent: OrderedDict[tuple[str, str, str], tuple[int, int, float]] = OrderedDict()
         self._lock = threading.Lock()
+
+    def mark_sent(
+        self,
+        *,
+        workspace_id: str,
+        snapshot_id: str,
+        path: str,
+        line_start: int,
+        line_end: int,
+    ) -> None:
+        key = (workspace_id, snapshot_id, path)
+        now = time.monotonic()
+        with self._lock:
+            self._prune(now)
+            prev = self._sent.get(key)
+            if prev is not None and prev[2] > now:
+                ls = min(prev[0], line_start)
+                le = max(prev[1], line_end)
+            else:
+                ls, le = line_start, line_end
+            while len(self._sent) >= self._max_handles * 2:
+                self._sent.popitem(last=False)
+            self._sent[key] = (ls, le, now + self._ttl_s)
+            self._sent.move_to_end(key)
+
+    def _was_sent(
+        self, workspace_id: str, snapshot_id: str, path: str, ls: int, le: int
+    ) -> bool:
+        now = time.monotonic()
+        key = (workspace_id, snapshot_id, path)
+        with self._lock:
+            self._prune(now)
+            rec = self._sent.get(key)
+            if rec is None or rec[2] <= now:
+                return False
+            return rec[0] <= ls and rec[1] >= le
 
     def register(
         self,
@@ -136,6 +173,7 @@ class BudgetedExpansionStore:
         line_start: int | None = None,
         line_end: int | None = None,
         max_items: int = 20,
+        force: bool = False,
     ) -> ExpandedContextResult:
         t0 = time.perf_counter()
         now = time.monotonic()
@@ -213,13 +251,43 @@ class BudgetedExpansionStore:
                 return self._not_found(t0, token, workspace_id, snapshot, h, "file_not_in_snapshot")
             ls = max(1, int(line_start or entry.meta.get("line_start", 1)))
             le = max(ls, min(ls + 79, int(line_end or entry.meta.get("line_end", ls + 39))))
+            if not force and self._was_sent(
+                workspace_id, snapshot.snapshot_id, h.target_key, ls, le
+            ):
+                return ExpandedContextResult(
+                    status="OK",
+                    handle_token=token,
+                    workspace_id=workspace_id,
+                    generation=snapshot.generation,
+                    snapshot_id=snapshot.snapshot_id,
+                    target_kind=h.target_kind,
+                    target_key=h.target_key,
+                    payload={
+                        "already_sent": True,
+                        "path": h.target_key,
+                        "lines": [ls, le],
+                        "hint": "pass force=true to resend",
+                    },
+                    redacted=False,
+                    reason=None,
+                    elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+                )
             excerpt = ""
+            eff_le = le
             try:
                 sl = snapshot.read_source(h.target_key, line_start=ls, line_end=le)
                 excerpt, rc, _ = redact_production_text(sl.text or "")
+                eff_le = max(ls, ls + (sl.text or "").count("\n"))
                 redacted_any = rc > 0
             except Exception:
                 excerpt = ""
+            self.mark_sent(
+                workspace_id=workspace_id,
+                snapshot_id=snapshot.snapshot_id,
+                path=h.target_key,
+                line_start=ls,
+                line_end=max(le, eff_le),
+            )
             syms: list[dict[str, Any]] = []
             if h.target_kind == "file_detail":
                 for sr in snapshot.conn.execute(
@@ -288,7 +356,7 @@ class BudgetedExpansionStore:
             ]
             payload = {"edges": edges_list}
             if not edges_list:
-                payload["note"] = "no_verified_dependencies"
+                payload["note"] = "no_static_callers_found_not_proof_of_none"
             return ExpandedContextResult(
                 status="OK",
                 handle_token=token,
@@ -412,6 +480,9 @@ class BudgetedExpansionStore:
         expired = [k for k, v in self._entries.items() if v.expires_at <= now]
         for k in expired:
             del self._entries[k]
+        expired_sent = [sk for sk, v in self._sent.items() if v[2] <= now]
+        for sk in expired_sent:
+            del self._sent[sk]
 
 
 __all__ = ["SUPPORTED_EXPANSION_KINDS", "BudgetedExpansionStore"]

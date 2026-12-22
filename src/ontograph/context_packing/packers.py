@@ -344,11 +344,28 @@ def pack_task_context(
     )
 
 
+def _compact_fallback_reason(reason: str, actual_ranker: str) -> str:
+    low = reason.lower()
+    if "not installed" in low:
+        prefix = "fast_dep_missing" if "fast_unavailable" in low else "model_dep_missing"
+    elif "sha-256" in low or "corrupt" in low or "valid utf-8" in low or "tree header" in low:
+        prefix = "model_corrupt"
+    elif "schema" in low or "ontology" in low or "digest" in low:
+        prefix = "model_schema_mismatch"
+    elif "not configured" in low or "not found" in low or "does not exist" in low:
+        prefix = "model_not_found"
+    elif "graph_unavailable" in low:
+        prefix = "graph_model_unavailable"
+    else:
+        prefix = "model_unavailable"
+    return f"{prefix}_using_{actual_ranker}"
+
+
 def pack_bug_localization(
     res: LocateResult,
     budget: BudgetPolicy | str | int | None = None,
     *,
-    top_excerpt: tuple[int, str, bool] | None = None,
+    top_excerpt: tuple[int, int, str, bool, bool] | None = None,
 ) -> tuple[dict[str, Any], bytes, int]:
     """Pack `LocateResult` prioritizing errors/tests -> frames/causes -> ranked suspect files."""
     pol = _policy(budget)
@@ -413,12 +430,15 @@ def pack_bug_localization(
                 }
             )
             if keep_top_ex and top_excerpt is not None and c.rank == 1:
-                ls, ex_raw, ex_r = top_excerpt
+                ls, le, ex_raw, ex_r, is_complete = top_excerpt
                 safe_ex, rc_ex, _ = redact_production_text(ex_raw)
-                clipped_ex, _ = clip_text_unicode_safe(safe_ex, 360)
+                clipped_ex, was_clipped = clip_text_unicode_safe(safe_ex, 360)
                 if clipped_ex:
                     item_d["ls"] = ls
+                    item_d["le"] = le
                     item_d["ex"] = clipped_ex
+                    if is_complete and not was_clipped:
+                        item_d["complete"] = True
                     top_ex_red = ex_r or rc_ex > 0
             cand_out.append(item_d)
         causes_out = [redact_production_text(str(c)[:140])[0] for c in causes_raw[:ncau]]
@@ -441,7 +461,7 @@ def pack_bug_localization(
         if rm.degraded:
             env["deg"] = True
             if rm.fallback_reason:
-                env["fb"] = rm.fallback_reason[:120]
+                env["fb"] = _compact_fallback_reason(rm.fallback_reason, rm.actual_ranker)
         if keep_meta:
             env["anc_ret"] = rm.anchor_retention_enforced
             env["anc_prot"] = rm.protect_direct_anchors
@@ -470,11 +490,17 @@ def pack_bug_localization(
             "causes": max(0, len(causes_raw) - ncau),
             "fail_tests": max(0, len(tests_raw) - ntst),
         }
+        quality_warnings = [
+            w
+            for w in res.degraded_reasons[:3]
+            if not w.startswith(("fast_unavailable:", "graph_unavailable:"))
+            and w != rm.fallback_reason
+        ]
         cand = _finish(
             env,
             trunc=bool(isum.get("truncated")) or (nc < len(cands_all)),
             dropped=drop,
-            warnings=list(res.degraded_reasons[:3]) or None,
+            warnings=quality_warnings or None,
         )
         doc, raw, est_t, fits = finalize_with_accounting(cand, pol)
         if fits:
@@ -617,7 +643,7 @@ def pack_dependency_trace(
         if unres_out:
             env["unres"] = unres_out
         env["note"] = (
-            "no_verified_dependencies_static_only"
+            "no_static_callers_found_not_proof_of_none"
             if not ordered_edges
             else "static_only_not_exhaustive"
         )
@@ -816,6 +842,7 @@ def pack_status_or_error(
     *,
     status: str | None = None,
     error_reason: str | None = None,
+    hint: str | None = None,
 ) -> tuple[dict[str, Any], bytes, int]:
     """Pack index status or operational error dictionary into bounded universal envelope."""
     pol = _policy(budget)
@@ -833,6 +860,8 @@ def pack_status_or_error(
     )
     if error_reason:
         env["err"] = redact_production_text(str(error_reason)[:180])[0]
+    if hint:
+        env["hint"] = str(hint)[:120]
     for keep_details in (True, False):
         e = dict(env)
         if keep_details:

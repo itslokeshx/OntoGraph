@@ -294,10 +294,80 @@ def handle_locate_bug(
         if loc.ranking.degraded:
             state.metrics.record_degraded_fallback()
 
+        top_excerpt: tuple[int, int, str, bool, bool] | None = None
+        complete_top_path: str | None = None
+        if loc.candidates and loc.snapshot_id:
+            c0 = loc.candidates[0]
+            if c0.path and not is_secret_relative_path(c0.path):
+                try:
+                    snap_ex, _st_ex = state.open_snapshot(check_live=False)
+                    try:
+                        l_start = 1
+                        frame_line: int | None = None
+                        ext = (
+                            loc.input_summary.get("extracted", {})
+                            if isinstance(loc.input_summary, dict)
+                            else {}
+                        )
+                        for fr in ext.get("frames", ()):
+                            if str(fr.get("path", "")) == c0.path and fr.get("line"):
+                                frame_line = int(fr["line"])
+                                l_start = max(1, frame_line - 4)
+                                break
+                        full_sl = snap_ex.read_source(c0.path)
+                        total_lines = max(1, (full_sl.text or "").count("\n") + 1)
+                        req_end = min(total_lines, l_start + 15)
+                        sl = snap_ex.read_source(
+                            c0.path, line_start=l_start, line_end=req_end
+                        )
+                        if sl.text:
+                            from ontograph.context_packing.excerpts import clip_text_unicode_safe
+                            from ontograph.inputs.security import redact_production_text
+
+                            safe_t, rc_t, _ = redact_production_text(sl.text)
+                            clipped_t, was_clipped = clip_text_unicode_safe(safe_t, 360)
+                            if clipped_t:
+                                covers_file = l_start == 1 and req_end >= total_lines
+                                covers_fn = False
+                                if not covers_file and not was_clipped:
+                                    from ontograph.graph.ontology import NodeKind
+
+                                    srows = snap_ex.conn.execute(
+                                        "SELECT n.line_start, n.line_end FROM files f "
+                                        "JOIN nodes n ON n.file_id = f.file_id "
+                                        "WHERE f.path = ? AND n.kind = ? "
+                                        "ORDER BY n.line_start ASC LIMIT 24",
+                                        (c0.path, int(NodeKind.SYMBOL)),
+                                    ).fetchall()
+                                    for sr in srows:
+                                        s_ls, s_le = int(sr[0]), int(sr[1])
+                                        if s_ls >= l_start and s_le <= req_end and (
+                                            frame_line is None or s_ls <= frame_line <= s_le
+                                        ):
+                                            covers_fn = True
+                                            break
+                                is_complete = (covers_file or covers_fn) and not was_clipped
+                                top_excerpt = (l_start, req_end, clipped_t, rc_t > 0, is_complete)
+                                if is_complete:
+                                    complete_top_path = c0.path
+                                    state.expansions.mark_sent(
+                                        workspace_id=loc.workspace_id,
+                                        snapshot_id=loc.snapshot_id,
+                                        path=c0.path,
+                                        line_start=l_start,
+                                        line_end=req_end,
+                                    )
+                    finally:
+                        snap_ex.close()
+                except Exception:
+                    top_excerpt = None
+
         entries: list[tuple[str, str, str, dict[str, Any] | None]] = [
             ("source_excerpt", c.path, f"suspect:{c.path}", None)
             for c in loc.candidates[:4]
-            if c.path and not is_secret_relative_path(c.path)
+            if c.path
+            and not is_secret_relative_path(c.path)
+            and c.path != complete_top_path
         ]
         if loc.input_summary:
             entries.append(
@@ -319,38 +389,6 @@ def handle_locate_bug(
             if loc.snapshot_id
             else []
         )
-        top_excerpt: tuple[int, str, bool] | None = None
-        if loc.candidates and loc.snapshot_id:
-            c0 = loc.candidates[0]
-            if c0.path and not is_secret_relative_path(c0.path):
-                try:
-                    snap_ex, _st_ex = state.open_snapshot(check_live=False)
-                    try:
-                        l_start = 1
-                        ext = (
-                            loc.input_summary.get("extracted", {})
-                            if isinstance(loc.input_summary, dict)
-                            else {}
-                        )
-                        for fr in ext.get("frames", ()):
-                            if str(fr.get("path", "")) == c0.path and fr.get("line"):
-                                l_start = max(1, int(fr["line"]) - 4)
-                                break
-                        sl = snap_ex.read_source(
-                            c0.path, line_start=l_start, line_end=l_start + 15
-                        )
-                        if sl.text:
-                            from ontograph.context_packing.excerpts import clip_text_unicode_safe
-                            from ontograph.inputs.security import redact_production_text
-
-                            safe_t, rc_t, _ = redact_production_text(sl.text)
-                            clipped_t, _ = clip_text_unicode_safe(safe_t, 360)
-                            if clipped_t:
-                                top_excerpt = (l_start, clipped_t, rc_t > 0)
-                    finally:
-                        snap_ex.close()
-                except Exception:
-                    top_excerpt = None
 
         doc, raw, _ = pack_bug_localization(loc, pol, top_excerpt=top_excerpt)
         doc, raw = _attach_continuation(doc, raw, cont, pol)
@@ -394,7 +432,7 @@ def handle_find_symbol(
             )
         res = state.intelligence.find_symbol(
             state.authorizer.root,
-            args.symbol,
+            args.resolved_symbol,
             kind=args.kind,
             path_hint=safe_hint,
             allow_partial=args.allow_partial,
@@ -570,6 +608,7 @@ def handle_expand_context(
                 line_start=args.line_start,
                 line_end=args.line_end,
                 max_items=args.max_items,
+                force=args.force,
             )
         finally:
             snap.close()
@@ -604,18 +643,69 @@ def _available_inference_modes(state: MCPAppState) -> dict[str, Any]:
         except (ImportError, ValueError):
             return False
 
-    lgb_ok = _present("lightgbm")
-    torch_ok = _present("torch")
+    from ontograph.inference.artifacts import (
+        verify_compact_gnn_bundle,
+        verify_lightgbm_bundle,
+    )
+    from ontograph.inference.config import (
+        InferenceConfig,
+        RankingMode,
+        resolve_compact_gnn_bundle_dir,
+        resolve_lightgbm_bundle_dir,
+    )
+
+    lgb_pkg = _present("lightgbm")
+    torch_pkg = _present("torch")
+    cfg = InferenceConfig(
+        default_mode=RankingMode(state.config.default_bug_mode),
+        model_root=state.config.model_root,
+        lightgbm_bundle_dir=state.config.lightgbm_dir,
+        compact_gnn_bundle_dir=state.config.gnn_dir,
+        cpu_threads=state.config.cpu_threads,
+    )
+
+    def _check_ranker(mode_name: str, pkg_ok: bool, pkg_name: str) -> dict[str, Any]:
+        loaded = False
+        if state._bug_engine is not None:
+            if mode_name == "fast":
+                loaded = bool(state._bug_engine._lgb.loaded)
+            elif mode_name == "graph":
+                loaded = bool(state._bug_engine._gnn.loaded)
+        if not pkg_ok:
+            return {"loaded": False, "available": False, "reason": f"{pkg_name}_not_installed"}
+        bdir = (
+            resolve_lightgbm_bundle_dir(cfg)
+            if mode_name == "fast"
+            else resolve_compact_gnn_bundle_dir(cfg)
+        )
+        if bdir is None or not bdir.is_dir():
+            return {"loaded": False, "available": False, "reason": "bundle_not_found"}
+        try:
+            if mode_name == "fast":
+                verify_lightgbm_bundle(bdir, cfg)
+            else:
+                verify_compact_gnn_bundle(bdir, cfg)
+            return {"loaded": loaded, "available": True, "reason": None}
+        except Exception as exc:
+            return {"loaded": False, "available": False, "reason": str(exc)[:80]}
+
+    fast_info = _check_ranker("fast", lgb_pkg, "lightgbm")
+    graph_info = _check_ranker("graph", torch_pkg, "torch")
     modes = ["light"]
-    if lgb_ok:
+    if fast_info["available"]:
         modes.append("fast")
-    if torch_ok:
+    if graph_info["available"]:
         modes.append("graph")
     return {
         "modes": modes,
         "default": state.config.default_bug_mode,
-        "lgb": lgb_ok,
-        "torch": torch_ok,
+        "lgb": lgb_pkg,
+        "torch": torch_pkg,
+        "rankers": {
+            "light": {"loaded": True, "available": True, "reason": None},
+            "fast": fast_info,
+            "graph": graph_info,
+        },
     }
 
 

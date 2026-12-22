@@ -73,6 +73,9 @@ def _find_default_models_root(explicit_root: Path | None) -> Path | None:
     cwd_cand = Path.cwd() / DEFAULT_MODELS_SUBDIR
     if cwd_cand.is_dir():
         return cwd_cand
+    pkg_root = Path(__file__).resolve().parents[3] / DEFAULT_MODELS_SUBDIR
+    if pkg_root.is_dir():
+        return pkg_root
     return None
 
 
