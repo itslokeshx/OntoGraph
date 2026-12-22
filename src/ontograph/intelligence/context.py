@@ -1,0 +1,709 @@
+"""Task-aware context retrieval and progressive snapshot-scoped expansion handles (Phase 4C)."""
+
+from __future__ import annotations
+
+import math
+import secrets
+import threading
+import time
+from collections import OrderedDict, defaultdict
+from dataclasses import dataclass
+from pathlib import PurePosixPath
+from typing import Any
+
+from ontograph.graph.ontology import NodeKind, RelationFamily
+from ontograph.graph.traversal import bounded_traverse, neighbors_for_node
+from ontograph.inputs.contracts import ProcessedInput
+from ontograph.inputs.security import redact_production_text
+from ontograph.intelligence.contracts import (
+    ExpandedContextResult,
+    ExpansionHandle,
+    RoutingDecision,
+    TaskContextItem,
+    TaskContextResult,
+    TaskIntent,
+)
+from ontograph.retrieval.lexical import WEIGHTED_BM25_WEIGHTS, run_fts_bm25, tokenize_query_terms
+from ontograph.snapshots import SnapshotHandle
+
+_GENERIC_HUB_STEMS: frozenset[str] = frozenset(
+    {"utils", "util", "helpers", "helper", "common", "constants", "index", "types", "shared"}
+)
+_CONFIG_BASENAMES: frozenset[str] = frozenset(
+    {"package.json", "pyproject.toml", "tsconfig.json", "go.mod", "cargo.toml", "requirements.txt"}
+)
+_DEFAULT_EXPANSION_TTL_S = 900.0
+_MAX_EXPANSION_HANDLES = 128
+
+
+@dataclass(frozen=True)
+class _StoredHandle:
+    handle: ExpansionHandle
+    expires_at: float
+
+
+class ContextExpansionStore:
+    """Bounded TTL, workspace- and snapshot-pinned store for progressive context expansion."""
+
+    def __init__(
+        self,
+        *,
+        max_handles: int = _MAX_EXPANSION_HANDLES,
+        ttl_s: float = _DEFAULT_EXPANSION_TTL_S,
+    ) -> None:
+        self._max_handles = max(8, int(max_handles))
+        self._ttl_s = max(1.0, float(ttl_s))
+        self._entries: OrderedDict[str, _StoredHandle] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def register(
+        self,
+        *,
+        workspace_id: str,
+        generation: int,
+        snapshot_id: str,
+        target_kind: str,
+        target_key: str,
+        label: str,
+    ) -> ExpansionHandle:
+        token = f"exp_{secrets.token_urlsafe(12)}"
+        handle = ExpansionHandle(
+            token=token,
+            workspace_id=workspace_id,
+            generation=generation,
+            snapshot_id=snapshot_id,
+            target_kind=target_kind,
+            target_key=target_key,
+            label=label[:120],
+        )
+        now = time.monotonic()
+        with self._lock:
+            self._prune(now)
+            while len(self._entries) >= self._max_handles:
+                self._entries.popitem(last=False)
+            self._entries[token] = _StoredHandle(handle=handle, expires_at=now + self._ttl_s)
+        return handle
+
+    def resolve_and_expand(
+        self,
+        snapshot: SnapshotHandle,
+        *,
+        token: str,
+        workspace_id: str,
+        max_excerpt_lines: int = 40,
+    ) -> ExpandedContextResult:
+        t0 = time.perf_counter()
+        now = time.monotonic()
+        with self._lock:
+            self._prune(now)
+            entry = self._entries.get(token)
+        if entry is None:
+            return ExpandedContextResult(
+                status="INVALID_HANDLE",
+                handle_token=token,
+                workspace_id=workspace_id,
+                generation=snapshot.generation,
+                snapshot_id=snapshot.snapshot_id,
+                target_kind="",
+                target_key="",
+                payload={},
+                redacted=False,
+                reason="handle_unknown_or_expired",
+                elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+            )
+        h = entry.handle
+        if h.workspace_id != workspace_id:
+            return ExpandedContextResult(
+                status="INVALID_HANDLE",
+                handle_token=token,
+                workspace_id=workspace_id,
+                generation=snapshot.generation,
+                snapshot_id=snapshot.snapshot_id,
+                target_kind=h.target_kind,
+                target_key=h.target_key,
+                payload={},
+                redacted=False,
+                reason="handle_workspace_mismatch",
+                elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+            )
+        if h.generation != snapshot.generation or h.snapshot_id != snapshot.snapshot_id:
+            return ExpandedContextResult(
+                status="STALE_HANDLE",
+                handle_token=token,
+                workspace_id=workspace_id,
+                generation=snapshot.generation,
+                snapshot_id=snapshot.snapshot_id,
+                target_kind=h.target_kind,
+                target_key=h.target_key,
+                payload={},
+                redacted=False,
+                reason=(
+                    f"handle_pinned_to_{h.snapshot_id}_active_{snapshot.snapshot_id}"
+                ),
+                elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+            )
+
+        redacted_any = False
+        payload: dict[str, Any] = {}
+        if h.target_kind in ("file_detail", "source_excerpt"):
+            row = snapshot.conn.execute(
+                "SELECT file_id, path, language, size, parse_status FROM files WHERE path = ?",
+                (h.target_key,),
+            ).fetchone()
+            if row is None:
+                return ExpandedContextResult(
+                    status="NOT_FOUND",
+                    handle_token=token,
+                    workspace_id=workspace_id,
+                    generation=snapshot.generation,
+                    snapshot_id=snapshot.snapshot_id,
+                    target_kind=h.target_kind,
+                    target_key=h.target_key,
+                    payload={},
+                    redacted=False,
+                    reason="target_file_missing_in_snapshot",
+                    elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+                )
+            sym_rows = snapshot.conn.execute(
+                "SELECT qualname, subtype, line_start, line_end, signature "
+                "FROM nodes WHERE file_path = ? AND kind = ? "
+                "ORDER BY line_start ASC LIMIT 24",
+                (h.target_key, int(NodeKind.SYMBOL)),
+            ).fetchall()
+            syms = []
+            for sr in sym_rows:
+                sig_safe, rc, _ = redact_production_text(str(sr["signature"])[:180])
+                redacted_any = redacted_any or rc > 0
+                syms.append(
+                    {
+                        "qualname": str(sr["qualname"]),
+                        "subtype": str(sr["subtype"]),
+                        "line_start": int(sr["line_start"]),
+                        "line_end": int(sr["line_end"]),
+                        "signature": sig_safe,
+                    }
+                )
+            excerpt = ""
+            try:
+                sl = snapshot.read_source(
+                    h.target_key, line_start=1, line_end=max(1, min(80, max_excerpt_lines))
+                )
+                excerpt, rc_ex, _ = redact_production_text(sl.text or "")
+                redacted_any = redacted_any or rc_ex > 0
+            except Exception:
+                excerpt = ""
+            payload = {
+                "path": str(row["path"]),
+                "language": str(row["language"]),
+                "parse_status": str(row["parse_status"]),
+                "symbols": syms,
+                "excerpt": excerpt[:4096],
+            }
+        elif h.target_kind == "symbol_neighbors" and snapshot.graph is not None:
+            nid = snapshot.resolve_node_id(h.target_key)
+            if nid is None:
+                return ExpandedContextResult(
+                    status="NOT_FOUND",
+                    handle_token=token,
+                    workspace_id=workspace_id,
+                    generation=snapshot.generation,
+                    snapshot_id=snapshot.snapshot_id,
+                    target_kind=h.target_kind,
+                    target_key=h.target_key,
+                    payload={},
+                    redacted=False,
+                    reason="target_symbol_not_in_graph",
+                    elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+                )
+            nbrs = neighbors_for_node(snapshot.graph, nid, direction="both", limit=24)
+            ids = sorted({n.dst_db_id for n in nbrs})
+            nmap: dict[int, tuple[str, str | None]] = {}
+            if ids:
+                ph = ",".join("?" for _ in ids)
+                for nr in snapshot.conn.execute(
+                    f"SELECT node_id, qualname, file_path FROM nodes WHERE node_id IN ({ph})",
+                    ids,
+                ).fetchall():
+                    nmap[int(nr[0])] = (str(nr[1]), str(nr[2]) if nr[2] else None)
+            payload = {
+                "neighbors": [
+                    {
+                        "symbol": nmap.get(n.dst_db_id, (str(n.dst_db_id), None))[0],
+                        "file_path": nmap.get(n.dst_db_id, ("", None))[1],
+                        "relation": n.relation_name,
+                        "direction": n.direction,
+                        "confidence": round(n.confidence, 4),
+                    }
+                    for n in nbrs
+                ]
+            }
+        else:
+            return ExpandedContextResult(
+                status="NOT_FOUND",
+                handle_token=token,
+                workspace_id=workspace_id,
+                generation=snapshot.generation,
+                snapshot_id=snapshot.snapshot_id,
+                target_kind=h.target_kind,
+                target_key=h.target_key,
+                payload={},
+                redacted=False,
+                reason="unsupported_target_kind_or_graph_unavailable",
+                elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+            )
+
+        return ExpandedContextResult(
+            status="OK",
+            handle_token=token,
+            workspace_id=workspace_id,
+            generation=snapshot.generation,
+            snapshot_id=snapshot.snapshot_id,
+            target_kind=h.target_kind,
+            target_key=h.target_key,
+            payload=payload,
+            redacted=redacted_any,
+            reason=None,
+            elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+        )
+
+    def _prune(self, now: float) -> None:
+        expired = [k for k, v in self._entries.items() if v.expires_at <= now]
+        for k in expired:
+            del self._entries[k]
+
+
+def _infer_file_role(path: str, lang: str) -> str:
+    low = path.lower()
+    parts = set(PurePosixPath(low).parts[:-1])
+    base = PurePosixPath(low).name
+    if (
+        parts & {"test", "tests", "__tests__", "spec"}
+        or base.startswith("test_")
+        or ".test." in base
+    ):
+        return "test"
+    if base in _CONFIG_BASENAMES or base.endswith(".toml") or base.startswith("tsconfig"):
+        return "config"
+    if "route" in low or "router" in low:
+        return "route"
+    if "controller" in low or "handler" in low:
+        return "controller"
+    if "service" in low or "usecase" in low:
+        return "service"
+    if "model" in low or "schema" in low or "entit" in low:
+        return "model"
+    if lang in ("tsx", "jsx", "vue", "svelte") or "component" in low:
+        return "ui_component"
+    if PurePosixPath(low).stem in _GENERIC_HUB_STEMS:
+        return "utility"
+    return "module"
+
+
+def _file_degree_total(snapshot: SnapshotHandle, file_node_id: int) -> int:
+    if snapshot.graph is None:
+        return 0
+    dense = snapshot.graph.dense_index(file_node_id)
+    if dense is None:
+        return 0
+    return int(snapshot.graph.out_degree(dense) + snapshot.graph.in_degree(dense))
+
+
+def _collect_symbol_hits(
+    snapshot: SnapshotHandle,
+    tokens: tuple[str, ...] | list[str],
+    *,
+    explicit_symbols: tuple[str, ...],
+) -> dict[str, list[dict[str, Any]]]:
+    by_file: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    terms = list(dict.fromkeys([*explicit_symbols[:16], *tokens[:12]]))
+    for term in terms:
+        if len(term) < 3:
+            continue
+        esc = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        rows = snapshot.conn.execute(
+            "SELECT node_id, qualname, short_name, subtype, file_path, line_start, line_end "
+            "FROM nodes WHERE kind = ? AND file_path IS NOT NULL "
+            "AND (short_name = ? OR qualname = ? OR short_name LIKE ? ESCAPE '\\') "
+            "ORDER BY (short_name = ?) DESC, file_path ASC, line_start ASC LIMIT 12",
+            (int(NodeKind.SYMBOL), term, term, f"%{esc}%", term),
+        ).fetchall()
+        for r in rows:
+            fp = str(r["file_path"])
+            entry = {
+                "node_id": int(r["node_id"]),
+                "qualname": str(r["qualname"]),
+                "short_name": str(r["short_name"]),
+                "subtype": str(r["subtype"]),
+                "line_start": int(r["line_start"]),
+                "line_end": int(r["line_end"]),
+                "exact": str(r["short_name"]) == term or str(r["qualname"]) == term,
+            }
+            if (
+                not any(e["node_id"] == entry["node_id"] for e in by_file[fp])
+                and len(by_file[fp]) < 6
+            ):
+                by_file[fp].append(entry)
+    return by_file
+
+
+def retrieve_task_context(
+    snapshot: SnapshotHandle,
+    processed: ProcessedInput,
+    routing: RoutingDecision,
+    expansion_store: ContextExpansionStore,
+    *,
+    workspace_id: str,
+    freshness: str,
+    dirty_count: int,
+    limit: int = 10,
+    use_graph: bool = True,
+    include_excerpts: bool = False,
+    degraded_reasons: tuple[str, ...] = (),
+    deadline_monotonic: float | None = None,
+) -> TaskContextResult:
+    """Retrieve task-aware context via lexical + symbol + hub-dampened ontology expansion."""
+    t0 = time.perf_counter()
+    cap = max(1, min(50, int(limit)))
+    query = processed.normalized_query.strip()
+    tokens = tokenize_query_terms(query)
+    if not tokens and not processed.user_assertions.explicit_paths and (
+        not processed.user_assertions.explicit_symbols
+        and not processed.user_assertions.explicit_routes
+    ):
+        return TaskContextResult(
+            workspace_id=workspace_id,
+            snapshot_id=snapshot.snapshot_id,
+            generation=snapshot.generation,
+            freshness=freshness,
+            dirty_count=dirty_count,
+            routing=routing,
+            items=(),
+            related_tests=(),
+            related_configs=(),
+            dependencies_summary={"graph_enabled": use_graph, "seed_files": 0, "expanded": 0},
+            uncertainties=("empty_or_non_informative_query",),
+            coverage_limitations=degraded_reasons,
+            degraded_reasons=degraded_reasons,
+            input_summary=processed.to_compact_summary(),
+            retrieval_mode="ontology_assisted" if use_graph else "lexical_only",
+            status="NO_MATCH",
+            truncated=False,
+            elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+        )
+
+    # 1. File metadata index (one lightweight SQLite query; never touches disk files).
+    file_meta = {
+        str(r["path"]): (int(r["file_id"]), str(r["language"]), str(r["parse_status"]))
+        for r in snapshot.conn.execute(
+            "SELECT file_id, path, language, parse_status FROM files"
+        ).fetchall()
+    }
+    file_node_ids = {
+        str(r["file_path"]): int(r["node_id"])
+        for r in snapshot.conn.execute(
+            "SELECT node_id, file_path FROM nodes WHERE kind = ? AND file_path IS NOT NULL",
+            (int(NodeKind.FILE),),
+        ).fetchall()
+    }
+    scores: dict[str, float] = defaultdict(float)
+    reasons: dict[str, list[str]] = defaultdict(list)
+    graph_ev: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    hub_flags: dict[str, bool] = {}
+
+    def _add_reason(fp: str, msg: str) -> None:
+        if msg not in reasons[fp] and len(reasons[fp]) < 6:
+            reasons[fp].append(msg)
+
+    # 2. Explicit user assertions (paths / symbols / routes).
+    for ep in processed.user_assertions.explicit_paths:
+        if ep in file_meta:
+            scores[ep] += 3.0
+            _add_reason(ep, "user_explicit_path")
+    for er in processed.user_assertions.explicit_routes:
+        rrows = snapshot.conn.execute(
+            "SELECT file_path, qualname FROM nodes WHERE kind = ? AND qualname LIKE ? LIMIT 8",
+            (int(NodeKind.ROUTE), f"%{er}%"),
+        ).fetchall()
+        for rr in rrows:
+            if rr[0]:
+                fp = str(rr[0])
+                scores[fp] += 2.5
+                _add_reason(fp, f"route_match:{rr[1]}")
+
+    # 3. Weighted BM25 lexical retrieval (reuses Phase 2 FTS5!).
+    include_tests = routing.intent == TaskIntent.TESTING
+    include_docs = routing.intent == TaskIntent.ARCHITECTURE_UNDERSTANDING
+    lex = run_fts_bm25(
+        snapshot,
+        query,
+        limit=max(24, cap * 3),
+        weights=WEIGHTED_BM25_WEIGHTS,
+        include_tests=include_tests,
+        include_docs=include_docs,
+    )
+    for rank_i, hit in enumerate(lex.hits, start=1):
+        scores[hit.path] += 1.5 * hit.norm_score + 0.5 / (1.0 + 0.1 * rank_i)
+        fields = ",".join(hit.matched_fields) if hit.matched_fields else "body"
+        _add_reason(hit.path, f"lexical_bm25[{fields}]")
+
+    # 4. Exact & partial symbol matching.
+    sym_hits = _collect_symbol_hits(
+        snapshot, tokens, explicit_symbols=processed.user_assertions.explicit_symbols
+    )
+    for fp, syms in sym_hits.items():
+        has_exact = any(s["exact"] for s in syms)
+        scores[fp] += 1.6 if has_exact else 0.75
+        tag = "" if has_exact else "(partial)"
+        _add_reason(fp, f"symbol_match:{syms[0]['short_name']}{tag}")
+
+    # 5. Path/directory & task-role relevance heuristic.
+    tok_set = {t.lower() for t in tokens if len(t) >= 3}
+    for fp, (_fid, lang, _ps) in file_meta.items():
+        low_fp = fp.lower()
+        path_matches = sum(1 for t in tok_set if t in low_fp)
+        if path_matches:
+            scores[fp] += min(1.2, 0.35 * path_matches)
+            _add_reason(fp, f"path_token_match:{path_matches}")
+        role = _infer_file_role(fp, lang)
+        if fp in scores:
+            if routing.intent == TaskIntent.TESTING and role == "test":
+                scores[fp] += 0.6
+                _add_reason(fp, "role_bonus:test")
+            elif routing.intent == TaskIntent.FEATURE_IMPLEMENTATION and role in (
+                "route",
+                "controller",
+                "service",
+                "model",
+                "ui_component",
+            ):
+                scores[fp] += 0.25
+            elif routing.intent == TaskIntent.ARCHITECTURE_UNDERSTANDING and role in (
+                "route",
+                "config",
+                "service",
+            ):
+                scores[fp] += 0.3
+
+    # 6. Optional ontology-assisted hub-dampened graph neighborhood expansion.
+    seed_files = [
+        fp
+        for fp, _sc in sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))[:8]
+        if fp in file_node_ids
+    ]
+    expanded_count = 0
+    truncated = False
+    if (
+        use_graph
+        and snapshot.graph is not None
+        and seed_files
+        and (deadline_monotonic is None or time.monotonic() < deadline_monotonic)
+    ):
+        seed_nids = [file_node_ids[fp] for fp in seed_files]
+        # Include top symbol nodes in seed files so symbol-level CALLS/UI_LINK/HTTP_LINK expand!
+        for fp in seed_files[:6]:
+            for s in sym_hits.get(fp, ())[:2]:
+                seed_nids.append(int(s["node_id"]))
+        expand_rels: set[RelationFamily] = {
+            RelationFamily.IMPORTS,
+            RelationFamily.CALLS,
+            RelationFamily.INHERITS,
+            RelationFamily.UI_LINK,
+            RelationFamily.HTTP_LINK,
+            RelationFamily.ACCESSES_DATA,
+            RelationFamily.TESTS,
+        }
+        steps = bounded_traverse(
+            snapshot.graph,
+            seed_nids,
+            depth=2,
+            direction="both",
+            relations=expand_rels,
+            max_nodes=96,
+            max_edges=512,
+            per_node_fanout=24,
+        )
+        step_ids = sorted({st.db_node_id for st in steps})
+        if step_ids:
+            ph = ",".join("?" for _ in step_ids)
+            nid_to_info = {
+                int(r[0]): (str(r[1]), str(r[2]))
+                for r in snapshot.conn.execute(
+                    f"SELECT node_id, file_path, qualname FROM nodes "
+                    f"WHERE node_id IN ({ph}) AND file_path IS NOT NULL",
+                    step_ids,
+                ).fetchall()
+            }
+            for st in steps:
+                info = nid_to_info.get(st.db_node_id)
+                if not info:
+                    continue
+                dst_fp, dst_q = info
+                if dst_fp not in file_meta:
+                    continue
+                deg = _file_degree_total(snapshot, file_node_ids.get(dst_fp, -1))
+                is_generic_hub = (
+                    PurePosixPath(dst_fp.lower()).stem in _GENERIC_HUB_STEMS
+                    and dst_fp not in scores
+                )
+                damp = 1.0
+                if deg > 10:
+                    damp /= math.sqrt(1.0 + deg / 10.0)
+                    hub_flags[dst_fp] = True
+                if is_generic_hub:
+                    damp *= 0.35
+                    hub_flags[dst_fp] = True
+                # Role filter: keep tests in related_tests unless TESTING intent.
+                dst_role = _infer_file_role(dst_fp, file_meta[dst_fp][1])
+                if dst_role == "test" and routing.intent != TaskIntent.TESTING:
+                    graph_ev[dst_fp].append(
+                        {
+                            "relation": st.relation_name,
+                            "hop": st.hop,
+                            "symbol": dst_q,
+                            "confidence": round(st.confidence, 4),
+                        }
+                    )
+                    continue
+                boost = (0.85 if st.hop == 1 else 0.40) * st.confidence * damp
+                if dst_fp not in scores:
+                    expanded_count += 1
+                scores[dst_fp] += boost
+                _add_reason(dst_fp, f"graph_hop{st.hop}:{st.relation_name}")
+                if len(graph_ev[dst_fp]) < 4:
+                    graph_ev[dst_fp].append(
+                        {
+                            "relation": st.relation_name,
+                            "hop": st.hop,
+                            "symbol": dst_q,
+                            "confidence": round(st.confidence, 4),
+                        }
+                    )
+
+    # 7. Collect related tests & configs (never crowding out top implementation files).
+    related_tests: list[dict[str, Any]] = []
+    seen_t: set[str] = set()
+    top_impl_paths = [
+        fp
+        for fp, _sc in sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))[: cap * 2]
+        if _infer_file_role(fp, file_meta[fp][1]) != "test"
+    ]
+    for tp in list(graph_ev.keys()):
+        if (
+            tp in file_meta
+            and _infer_file_role(tp, file_meta[tp][1]) == "test"
+            and tp not in seen_t
+        ):
+            seen_t.add(tp)
+            related_tests.append({"path": tp, "evidence_kind": "verified_graph_edge"})
+    for fp in top_impl_paths[:6]:
+        stem = PurePosixPath(fp).stem.lower()
+        if len(stem) < 3:
+            continue
+        for cand_fp in file_meta:
+            if cand_fp in seen_t:
+                continue
+            low_c = cand_fp.lower()
+            if (
+                _infer_file_role(cand_fp, file_meta[cand_fp][1]) == "test"
+                and stem in PurePosixPath(low_c).stem
+            ):
+                seen_t.add(cand_fp)
+                related_tests.append({"path": cand_fp, "evidence_kind": "heuristic_name_match"})
+                if len(related_tests) >= 10:
+                    break
+
+    related_configs = sorted(
+        fp for fp in file_meta if PurePosixPath(fp.lower()).name in _CONFIG_BASENAMES
+    )[:8]
+
+    # 8. Rank, dampen hub scores once more against direct matches, build items + handles.
+    ranked_paths = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))
+    if len(ranked_paths) > cap:
+        truncated = True
+    items: list[TaskContextItem] = []
+    handles: list[ExpansionHandle] = []
+
+    for idx, (fp, sc) in enumerate(ranked_paths[:cap], start=1):
+        _fid, lang, _ps = file_meta[fp]
+        role = _infer_file_role(fp, lang)
+        excerpt: str | None = None
+        ex_red = False
+        if include_excerpts and idx <= 5:
+            try:
+                sl = snapshot.read_source(fp, line_start=1, line_end=24)
+                ex_txt, rc, _ = redact_production_text(sl.text or "")
+                excerpt = ex_txt[:1500]
+                ex_red = rc > 0
+            except Exception:
+                excerpt = None
+        handle = expansion_store.register(
+            workspace_id=workspace_id,
+            generation=snapshot.generation,
+            snapshot_id=snapshot.snapshot_id,
+            target_kind="file_detail",
+            target_key=fp,
+            label=f"Details for {fp}",
+        )
+        handles.append(handle)
+        items.append(
+            TaskContextItem(
+                rank=idx,
+                path=fp,
+                language=lang,
+                role=role,
+                score=round(sc, 4),
+                reasons=tuple(reasons[fp]),
+                symbols=tuple(sym_hits.get(fp, ())[:4]),
+                graph_evidence=tuple(graph_ev.get(fp, ())[:4]),
+                source_excerpt=excerpt,
+                excerpt_redacted=ex_red,
+                hub_dampened=bool(hub_flags.get(fp, False)),
+                expansion_token=handle.token,
+            )
+        )
+
+    uncertainties: list[str] = []
+    limitations: list[str] = list(degraded_reasons)
+    if not items:
+        uncertainties.append("no_relevant_files_matched_query")
+    elif lex.matched_term_fraction < 0.35:
+        uncertainties.append(
+            f"low_lexical_term_coverage:{round(lex.matched_term_fraction, 2)}"
+        )
+    if routing.is_ambiguous:
+        uncertainties.append(f"ambiguous_mixed_intents:{','.join(routing.mixed_intents)}")
+    if not snapshot.structural_ready or snapshot.graph is None:
+        limitations.append("structural_graph_unavailable")
+    if freshness != "verified":
+        limitations.append(f"index_freshness:{freshness}(dirty={dirty_count})")
+
+    status = "OK" if items else "NO_MATCH"
+    return TaskContextResult(
+        workspace_id=workspace_id,
+        snapshot_id=snapshot.snapshot_id,
+        generation=snapshot.generation,
+        freshness=freshness,
+        dirty_count=dirty_count,
+        routing=routing,
+        items=tuple(items),
+        related_tests=tuple(related_tests[:10]),
+        related_configs=tuple(related_configs),
+        dependencies_summary={
+            "graph_enabled": use_graph,
+            "seed_files": len(seed_files),
+            "expanded_files": expanded_count,
+        },
+        uncertainties=tuple(uncertainties),
+        coverage_limitations=tuple(dict.fromkeys(limitations)),
+        expansion_handles=tuple(handles),
+        bug_ranking_meta=None,
+        degraded_reasons=degraded_reasons,
+        input_summary=processed.to_compact_summary(),
+        retrieval_mode="ontology_assisted" if use_graph else "lexical_only",
+        status=status,
+        truncated=truncated,
+        elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+    )
+
+
+__all__ = ["ContextExpansionStore", "retrieve_task_context"]

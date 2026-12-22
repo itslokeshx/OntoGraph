@@ -242,6 +242,45 @@ def _cmd_neighbors(args: argparse.Namespace) -> int:
 
 
 def _cmd_trace(args: argparse.Namespace) -> int:
+    if args.symbol:
+        from ontograph.intelligence.service import CodebaseIntelligenceService
+
+        rels = _parse_relations(args.relation)
+        svc = CodebaseIntelligenceService()
+        res = svc.trace_dependencies(
+            args.repo,
+            args.symbol,
+            direction=args.direction,
+            relations=rels,
+            max_depth=args.depth,
+            max_nodes=args.max_nodes,
+            max_edges=args.max_edges,
+            include_inferred=not args.no_inferred,
+            cache_dir=Path(args.cache_dir) if args.cache_dir else None,
+            check_live=args.check_live,
+        )
+        payload = asdict(res)
+        lines = [
+            f"Trace symbol={res.seed_query!r} dir={res.direction} depth={res.max_depth} "
+            f"ambiguous={res.ambiguous_seeds} truncated={res.truncated} ({res.elapsed_ms:.2f}ms)",
+            f"Snapshot: {res.snapshot_id} | nodes={len(res.nodes)} edges={len(res.edges)} "
+            f"cycles={len(res.cycles_detected)} unresolved={len(res.unresolved_refs)}",
+        ]
+        for ed in res.edges[:20]:
+            lines.append(
+                f"  [{ed.evidence_kind}/{ed.relation} hop={ed.hop} conf={ed.confidence:.2f}] "
+                f"{ed.src_symbol} -> {ed.dst_symbol} ({ed.dst_path or 'unresolved'})"
+            )
+        if res.cycles_detected:
+            lines.append(f"Cycles: {[' -> '.join(c) for c in res.cycles_detected[:3]]}")
+        lines.append(f"Note: {res.exhaustiveness_note}")
+        _emit(payload, as_json=args.json, human_text="\n".join(lines))
+        return 0
+
+    if not args.node:
+        print("error: provide positional <node> or --symbol <name>", file=sys.stderr)
+        return 2
+
     cdir = Path(args.cache_dir) if args.cache_dir else None
     node_arg: int | str = int(args.node) if args.node.isdigit() else args.node
     rels = _parse_relations(args.relation)
@@ -775,6 +814,147 @@ def _cmd_locate(args: argparse.Namespace) -> int:
     return 0 if result.retrieval_status in ("OK", "WEAK_EVIDENCE", "NO_MATCH", "PARTIAL") else 1
 
 
+def _cmd_context(args: argparse.Namespace) -> int:
+    from ontograph.intelligence.service import CodebaseIntelligenceService
+
+    svc = CodebaseIntelligenceService()
+    ctx = svc.get_codebase_context(
+        args.repo,
+        cache_dir=Path(args.cache_dir) if args.cache_dir else None,
+        check_live=bool(args.check_live),
+    )
+    payload = asdict(ctx)
+    fws = ", ".join(f["name"] for f in ctx.detected_frameworks) or "none verified"
+    lines = [
+        f"Context {ctx.workspace_root} ({ctx.snapshot_id}, freshness={ctx.freshness}, "
+        f"dirty={ctx.dirty_count}, {ctx.elapsed_ms:.2f}ms)",
+        f"Languages: {ctx.languages}",
+        f"Frameworks (manifest-verified): {fws}",
+        f"Modules ({len(ctx.modules)}): "
+        + ", ".join(f"{m['module']}({m['file_count']})" for m in ctx.modules[:8]),
+        f"Routes={len(ctx.routes)} Controllers={len(ctx.controllers)} "
+        f"Services={len(ctx.services)} DataModels={len(ctx.data_models)} Tests={len(ctx.tests)}",
+    ]
+    if ctx.unknowns:
+        lines.append("Unknowns: " + ", ".join(ctx.unknowns[:6]))
+    if ctx.coverage_limitations:
+        lines.append("Limitations: " + ", ".join(ctx.coverage_limitations[:6]))
+    _emit(payload, as_json=args.json, human_text="\n".join(lines))
+    return 0
+
+
+def _cmd_task_context(args: argparse.Namespace) -> int:
+    from ontograph.inputs.contracts import DiagnosticInput
+    from ontograph.intelligence.service import CodebaseIntelligenceService
+
+    svc = CodebaseIntelligenceService()
+    d_inp = DiagnosticInput(
+        query=args.query or "",
+        log=args.log or "",
+        log_path=args.log_path,
+        stack=args.stack or "",
+        paths=tuple(args.path or ()),
+        symbols=tuple(args.symbol or ()),
+        routes=tuple(args.route or ()),
+        authorized_log_roots=tuple(args.authorized_log_root or ()),
+        include_tests=bool(args.include_tests),
+        include_docs=bool(args.include_docs),
+        deadline_ms=float(args.deadline_ms),
+        limit=int(args.limit),
+    )
+    res = svc.get_task_context(
+        args.repo,
+        diagnostic_input=d_inp,
+        intent_override=args.intent,
+        use_graph=not bool(args.no_graph),
+        bug_mode=args.mode,
+        model_root=Path(args.model_dir) if args.model_dir else None,
+        include_excerpts=bool(args.include_excerpts),
+        limit=int(args.limit),
+        deadline_ms=float(args.deadline_ms),
+        cache_dir=Path(args.cache_dir) if args.cache_dir else None,
+        check_live=bool(args.check_live),
+    )
+    payload = asdict(res)
+    rt = res.routing
+    lines = [
+        f"TaskContext [{res.status}] intent={rt.intent.value} (ambig={rt.is_ambiguous}) "
+        f"route={rt.route_target} retrieval={res.retrieval_mode} ({res.elapsed_ms:.2f}ms)",
+        f"Snapshot: {res.snapshot_id} (freshness={res.freshness}, dirty={res.dirty_count})",
+    ]
+    for it in res.items:
+        lines.append(
+            f"  #{it.rank:<2} {it.score:.4f} [{it.role}] {it.path} "
+            f"({', '.join(it.reasons[:3])})"
+        )
+    if res.related_tests:
+        lines.append(
+            "Related tests: " + ", ".join(t["path"] for t in res.related_tests[:5])
+        )
+    if res.uncertainties:
+        lines.append("Uncertainties: " + ", ".join(res.uncertainties))
+    _emit(payload, as_json=args.json, human_text="\n".join(lines))
+    return 0 if res.status in ("OK", "WEAK_EVIDENCE", "NO_MATCH", "PARTIAL") else 1
+
+
+def _cmd_find_symbol_v4(args: argparse.Namespace) -> int:
+    from ontograph.intelligence.service import CodebaseIntelligenceService
+
+    svc = CodebaseIntelligenceService()
+    res = svc.find_symbol(
+        args.repo,
+        args.symbol,
+        kind=args.kind,
+        path_hint=args.path,
+        allow_partial=not bool(args.no_partial),
+        limit=int(args.limit),
+        cache_dir=Path(args.cache_dir) if args.cache_dir else None,
+        check_live=bool(args.check_live),
+    )
+    payload = asdict(res)
+    lines = [
+        f"FindSymbol {res.query_symbol!r} mode={res.match_mode} ambiguous={res.ambiguous} "
+        f"matches={len(res.matches)} truncated={res.truncated} ({res.elapsed_ms:.2f}ms)"
+    ]
+    for m in res.matches:
+        lines.append(
+            f"  [{m.node_id}] {m.subtype} {m.qualname} @ "
+            f"{m.file_path}:{m.line_start}-{m.line_end} ({m.match_kind})"
+        )
+    _emit(payload, as_json=args.json, human_text="\n".join(lines))
+    return 0
+
+
+def _cmd_impact(args: argparse.Namespace) -> int:
+    from ontograph.intelligence.service import CodebaseIntelligenceService
+
+    svc = CodebaseIntelligenceService()
+    res = svc.analyze_change_impact(
+        args.repo,
+        tuple(args.target),
+        max_depth=int(args.depth),
+        max_nodes=int(args.max_nodes),
+        cache_dir=Path(args.cache_dir) if args.cache_dir else None,
+        check_live=bool(args.check_live),
+    )
+    payload = asdict(res)
+    lines = [
+        f"Impact targets={args.target} direct={len(res.direct_dependents)} "
+        f"transitive={len(res.transitive_dependents)} routes={len(res.affected_routes)} "
+        f"data={len(res.affected_data_entities)} tests={len(res.affected_tests)} "
+        f"cycles={len(res.cycles_detected)} truncated={res.truncated} ({res.elapsed_ms:.2f}ms)"
+    ]
+    for d in res.direct_dependents[:10]:
+        lines.append(
+            f"  [direct/{d['via_relation']}] {d['qualname']} ({d['file_path']})"
+        )
+    if res.risk_notes:
+        lines.append("Risk notes: " + ", ".join(res.risk_notes))
+    lines.append(f"Note: {res.exhaustiveness_note}")
+    _emit(payload, as_json=args.json, human_text="\n".join(lines))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ontograph", description="OntoGraph Phase 1 CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -843,13 +1023,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_nbr.add_argument("--json", action="store_true")
     p_nbr.set_defaults(func=_cmd_neighbors)
 
-    p_tr = sub.add_parser("trace", help="Bounded multi-hop graph traversal")
+    p_tr = sub.add_parser("trace", help="Bounded multi-hop graph or symbol dependency traversal")
     p_tr.add_argument("repo")
-    p_tr.add_argument("node")
+    p_tr.add_argument("node", nargs="?", default=None)
+    p_tr.add_argument("--symbol", default=None, help="Phase 4C confirmed+inferred symbol trace")
     p_tr.add_argument("--depth", type=int, default=2)
     p_tr.add_argument("--direction", choices=("both", "out", "in"), default="both")
     p_tr.add_argument("--relation", action="append", default=None)
     p_tr.add_argument("--max-nodes", type=int, default=128)
+    p_tr.add_argument("--max-edges", type=int, default=256)
+    p_tr.add_argument("--no-inferred", action="store_true")
+    p_tr.add_argument("--check-live", action="store_true")
     p_tr.add_argument("--cache-dir", default=None)
     p_tr.add_argument("--json", action="store_true")
     p_tr.set_defaults(func=_cmd_trace)
@@ -1007,6 +1191,67 @@ def build_parser() -> argparse.ArgumentParser:
     p_loc.add_argument("--cache-dir", default=None)
     p_loc.add_argument("--json", action="store_true")
     p_loc.set_defaults(func=_cmd_locate)
+
+    p_ctx = sub.add_parser(
+        "context", help="Phase 4C bounded repository architecture overview"
+    )
+    p_ctx.add_argument("repo")
+    p_ctx.add_argument("--check-live", action="store_true")
+    p_ctx.add_argument("--cache-dir", default=None)
+    p_ctx.add_argument("--json", action="store_true")
+    p_ctx.set_defaults(func=_cmd_context)
+
+    p_tc = sub.add_parser(
+        "task-context", help="Phase 4C task-aware context retrieval (general & bug tasks)"
+    )
+    p_tc.add_argument("repo")
+    p_tc.add_argument("--query", default="")
+    p_tc.add_argument("--intent", default=None)
+    p_tc.add_argument("--mode", choices=("fast", "graph", "light"), default=None)
+    p_tc.add_argument("--model-dir", default=None)
+    p_tc.add_argument("--log", default="")
+    p_tc.add_argument("--log-path", default=None)
+    p_tc.add_argument("--authorized-log-root", action="append", default=None)
+    p_tc.add_argument("--stack", default="")
+    p_tc.add_argument("--path", action="append", default=None)
+    p_tc.add_argument("--symbol", action="append", default=None)
+    p_tc.add_argument("--route", action="append", default=None)
+    p_tc.add_argument("--no-graph", action="store_true")
+    p_tc.add_argument("--include-excerpts", action="store_true")
+    p_tc.add_argument("--include-tests", action="store_true")
+    p_tc.add_argument("--include-docs", action="store_true")
+    p_tc.add_argument("--limit", type=int, default=10)
+    p_tc.add_argument("--deadline-ms", type=float, default=1500.0)
+    p_tc.add_argument("--check-live", action="store_true")
+    p_tc.add_argument("--cache-dir", default=None)
+    p_tc.add_argument("--json", action="store_true")
+    p_tc.set_defaults(func=_cmd_task_context)
+
+    p_fs = sub.add_parser(
+        "find-symbol", help="Phase 4C exact/partial symbol lookup with ambiguity flags"
+    )
+    p_fs.add_argument("repo")
+    p_fs.add_argument("--symbol", required=True)
+    p_fs.add_argument("--kind", default=None)
+    p_fs.add_argument("--path", default=None)
+    p_fs.add_argument("--no-partial", action="store_true")
+    p_fs.add_argument("--limit", type=int, default=25)
+    p_fs.add_argument("--check-live", action="store_true")
+    p_fs.add_argument("--cache-dir", default=None)
+    p_fs.add_argument("--json", action="store_true")
+    p_fs.set_defaults(func=_cmd_find_symbol_v4)
+
+    p_imp = sub.add_parser(
+        "impact", help="Phase 4C bounded incoming change-impact analysis"
+    )
+    p_imp.add_argument("repo")
+    p_imp.add_argument("--target", action="append", required=True)
+    p_imp.add_argument("--depth", type=int, default=2)
+    p_imp.add_argument("--max-nodes", type=int, default=128)
+    p_imp.add_argument("--check-live", action="store_true")
+    p_imp.add_argument("--cache-dir", default=None)
+    p_imp.add_argument("--json", action="store_true")
+    p_imp.set_defaults(func=_cmd_impact)
 
     return parser
 

@@ -1,0 +1,788 @@
+"""Symbol lookup, cycle-safe dependency tracing, and change-impact analysis (Phase 4C)."""
+
+from __future__ import annotations
+
+import time
+from collections import deque
+from pathlib import PurePosixPath
+from typing import Any
+
+from ontograph.api import find_symbol as _p1_find_symbol
+from ontograph.graph.ontology import (
+    DIRECTIONAL_RELATION_NAMES,
+    NodeKind,
+    RelationFamily,
+    relation_family_from_directional,
+)
+from ontograph.graph.traversal import neighbors_for_node
+from ontograph.inputs.security import redact_production_text
+from ontograph.intelligence.contracts import (
+    ChangeImpactResult,
+    DependencyEdgeView,
+    DependencyTraceResult,
+    EvidenceConfidence,
+    SymbolDetail,
+    SymbolLookupResult,
+)
+from ontograph.snapshots import SnapshotHandle
+
+_MAX_DEPTH_CEILING = 5
+_MAX_NODES_CEILING = 256
+_MAX_EDGES_CEILING = 512
+_DEFAULT_FANOUT = 32
+_IMPACT_RELATIONS: set[RelationFamily] = {
+    RelationFamily.IMPORTS,
+    RelationFamily.CALLS,
+    RelationFamily.INHERITS,
+    RelationFamily.UI_LINK,
+    RelationFamily.HTTP_LINK,
+    RelationFamily.ACCESSES_DATA,
+    RelationFamily.TESTS,
+}
+
+
+def _escape_like(s: str) -> str:
+    return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _node_meta_map(snapshot: SnapshotHandle, node_ids: list[int]) -> dict[int, dict[str, Any]]:
+    if not node_ids:
+        return {}
+    uniq = sorted(set(node_ids))
+    placeholders = ",".join("?" for _ in uniq)
+    rows = snapshot.conn.execute(
+        f"SELECT node_id, symbol_key, kind, subtype, qualname, short_name, "
+        f"file_path, line_start, line_end FROM nodes WHERE node_id IN ({placeholders})",
+        uniq,
+    ).fetchall()
+    return {
+        int(r["node_id"]): {
+            "node_id": int(r["node_id"]),
+            "symbol_key": str(r["symbol_key"]),
+            "kind": NodeKind(int(r["kind"])).name,
+            "subtype": str(r["subtype"]),
+            "qualname": str(r["qualname"]),
+            "short_name": str(r["short_name"]),
+            "file_path": str(r["file_path"]) if r["file_path"] else None,
+            "line_start": int(r["line_start"]),
+            "line_end": int(r["line_end"]),
+        }
+        for r in rows
+    }
+
+
+def _file_lang_map(snapshot: SnapshotHandle, paths: list[str]) -> dict[str, str]:
+    uniq = sorted({p for p in paths if p})
+    if not uniq:
+        return {}
+    placeholders = ",".join("?" for _ in uniq)
+    rows = snapshot.conn.execute(
+        f"SELECT path, language FROM files WHERE path IN ({placeholders})",
+        uniq,
+    ).fetchall()
+    return {str(r["path"]): str(r["language"]) for r in rows}
+
+
+def find_symbols_detailed(
+    snapshot: SnapshotHandle,
+    query_symbol: str,
+    *,
+    workspace_id: str,
+    freshness: str,
+    kind: str | None = None,
+    path_hint: str | None = None,
+    allow_partial: bool = True,
+    limit: int = 25,
+) -> SymbolLookupResult:
+    """Find exact symbols via Phase 1 API with optional bounded partial fallback."""
+    t0 = time.perf_counter()
+    q = query_symbol.strip()
+    cap = max(1, min(100, int(limit)))
+    if not q:
+        return SymbolLookupResult(
+            workspace_id=workspace_id,
+            snapshot_id=snapshot.snapshot_id,
+            generation=snapshot.generation,
+            freshness=freshness,
+            query_symbol=q,
+            match_mode="none",
+            ambiguous=False,
+            matches=(),
+            truncated=False,
+            coverage_notes=("empty_symbol_query",),
+            elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+        )
+
+    exact = _p1_find_symbol(snapshot, q, kind=kind, path_hint=path_hint, limit=cap + 1)
+    truncated = len(exact) > cap
+    exact = exact[:cap]
+    match_mode = "exact" if exact else "none"
+    notes: list[str] = []
+
+    raw_rows: list[tuple[Any, str]] = []
+    if exact:
+        for m in exact:
+            mk = (
+                "exact_key"
+                if m.symbol_key == q
+                else ("exact_qualname" if m.qualname == q else "exact_short")
+            )
+            raw_rows.append((m, mk))
+    elif allow_partial and len(q) >= 2:
+        pat = f"%{_escape_like(q)}%"
+        sql = (
+            "SELECT node_id, symbol_key, kind, subtype, qualname, short_name, file_path, "
+            "signature, line_start, line_end, byte_start, byte_end FROM nodes "
+            "WHERE (qualname LIKE ? ESCAPE '\\' OR short_name LIKE ? ESCAPE '\\') AND kind != ?"
+        )
+        params: list[Any] = [pat, pat, int(NodeKind.UNRESOLVED)]
+        if kind is not None:
+            sql += " AND subtype = ?"
+            params.append(kind)
+        if path_hint is not None:
+            sql += " AND file_path LIKE ?"
+            params.append(f"%{path_hint}%")
+        sql += (
+            " ORDER BY (short_name LIKE ? ESCAPE '\\') DESC, file_path ASC, "
+            "line_start ASC LIMIT ?"
+        )
+        params.extend([f"{_escape_like(q)}%", cap + 1])
+        prows = snapshot.conn.execute(sql, params).fetchall()
+        truncated = len(prows) > cap
+        prows = prows[:cap]
+        if prows:
+            match_mode = "partial"
+            notes.append("no_exact_match_used_partial_substring")
+            from ontograph.api import SymbolMatch
+
+            amb = len(prows) > 1
+            for r in prows:
+                raw_rows.append(
+                    (
+                        SymbolMatch(
+                            node_id=int(r["node_id"]),
+                            symbol_key=str(r["symbol_key"]),
+                            kind=NodeKind(int(r["kind"])).name,
+                            subtype=str(r["subtype"]),
+                            qualname=str(r["qualname"]),
+                            short_name=str(r["short_name"]),
+                            file_path=str(r["file_path"]) if r["file_path"] else None,
+                            signature=str(r["signature"]),
+                            line_start=int(r["line_start"]),
+                            line_end=int(r["line_end"]),
+                            byte_start=int(r["byte_start"]),
+                            byte_end=int(r["byte_end"]),
+                            snapshot_id=snapshot.snapshot_id,
+                            ambiguous=amb,
+                        ),
+                        "partial",
+                    )
+                )
+
+    lang_map = _file_lang_map(
+        snapshot, [m.file_path for m, _mk in raw_rows if m.file_path]
+    )
+    ambiguous = len(raw_rows) > 1
+    details: list[SymbolDetail] = []
+    for m, mk in raw_rows:
+        sig_safe, _, _ = redact_production_text(m.signature[:240])
+        details.append(
+            SymbolDetail(
+                node_id=m.node_id,
+                symbol_key=m.symbol_key,
+                kind=m.kind,
+                subtype=m.subtype,
+                qualname=m.qualname,
+                short_name=m.short_name,
+                file_path=m.file_path,
+                language=lang_map.get(m.file_path or "", "unknown"),
+                signature=sig_safe,
+                line_start=m.line_start,
+                line_end=m.line_end,
+                byte_start=m.byte_start,
+                byte_end=m.byte_end,
+                match_kind=mk,
+                ambiguous=ambiguous,
+                evidence_kind=(
+                    EvidenceConfidence.VERIFIED_FACT
+                    if mk != "partial"
+                    else EvidenceConfidence.INFERRED_HEURISTIC
+                ),
+            )
+        )
+    if ambiguous:
+        notes.append(f"ambiguous_symbol_matched_{len(details)}_definitions")
+    if not details:
+        notes.append("no_matching_symbol_found_in_indexed_snapshot")
+    if freshness != "verified":
+        notes.append(f"index_freshness:{freshness}")
+
+    return SymbolLookupResult(
+        workspace_id=workspace_id,
+        snapshot_id=snapshot.snapshot_id,
+        generation=snapshot.generation,
+        freshness=freshness,
+        query_symbol=q,
+        match_mode=match_mode,
+        ambiguous=ambiguous,
+        matches=tuple(details),
+        truncated=truncated,
+        coverage_notes=tuple(notes),
+        elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+    )
+
+
+def _resolve_seed_nodes(
+    snapshot: SnapshotHandle,
+    target: str,
+    *,
+    max_seeds: int = 8,
+) -> tuple[list[dict[str, Any]], bool]:
+    """Resolve a symbol name, node ID, or repo-relative file path to node metadata."""
+    t = target.strip()
+    if not t:
+        return [], False
+    if t.isdigit():
+        nid = snapshot.resolve_node_id(int(t))
+        if nid is not None:
+            meta = _node_meta_map(snapshot, [nid])
+            return ([meta[nid]] if nid in meta else []), False
+
+    # Try exact file path first (if caller gave a file path).
+    f_row = snapshot.conn.execute(
+        "SELECT node_id FROM nodes WHERE file_path = ? AND kind = ? LIMIT 1",
+        (t, int(NodeKind.FILE)),
+    ).fetchone()
+    if f_row is not None:
+        nid = int(f_row[0])
+        meta = _node_meta_map(snapshot, [nid])
+        return ([meta[nid]] if nid in meta else []), False
+
+    syms = _p1_find_symbol(snapshot, t, limit=max_seeds + 1)
+    if not syms:
+        return [], False
+    ambig = len(syms) > 1
+    meta = _node_meta_map(snapshot, [s.node_id for s in syms[:max_seeds]])
+    return [meta[s.node_id] for s in syms[:max_seeds] if s.node_id in meta], ambig
+
+
+def _detect_cycles_bounded(
+    adjacency: dict[int, list[int]],
+    meta_map: dict[int, dict[str, Any]],
+    *,
+    max_cycles: int = 8,
+) -> tuple[tuple[str, ...], ...]:
+    """Find deterministic elementary cycles within the already-collected bounded subgraph."""
+    cycles: list[tuple[str, ...]] = []
+    seen_canon: set[tuple[str, ...]] = set()
+    state: dict[int, int] = {}  # 0=unvisited, 1=active, 2=done
+    stack: list[int] = []
+
+    def _label(nid: int) -> str:
+        m = meta_map.get(nid)
+        if not m:
+            return str(nid)
+        return str(m["symbol_key"]) if m["file_path"] else str(m["qualname"])
+
+    def _dfs(u: int) -> None:
+        if len(cycles) >= max_cycles:
+            return
+        state[u] = 1
+        stack.append(u)
+        for v in adjacency.get(u, ()):
+            if len(cycles) >= max_cycles:
+                break
+            st = state.get(v, 0)
+            if st == 1:
+                idx = stack.index(v)
+                raw_loop = [_label(x) for x in stack[idx:]]
+                if raw_loop:
+                    # Canonicalize rotation for deduplication.
+                    min_i = min(range(len(raw_loop)), key=lambda i: raw_loop[i])
+                    canon = tuple(raw_loop[min_i:] + raw_loop[:min_i])
+                    if canon not in seen_canon:
+                        seen_canon.add(canon)
+                        cycles.append((*canon, canon[0]))
+            elif st == 0:
+                _dfs(v)
+        stack.pop()
+        state[u] = 2
+
+    for start in sorted(adjacency.keys()):
+        if len(cycles) >= max_cycles:
+            break
+        if state.get(start, 0) == 0:
+            _dfs(start)
+    return tuple(cycles)
+
+
+def _query_refs_for_nodes(
+    snapshot: SnapshotHandle,
+    node_ids: list[int],
+    source_paths: list[str],
+    *,
+    limit: int = 64,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Return (inferred_refs, unresolved_refs) strictly separated from confirmed OGCSR edges."""
+    inferred: list[dict[str, Any]] = []
+    unresolved: list[dict[str, Any]] = []
+    if not node_ids and not source_paths:
+        return inferred, unresolved
+
+    clauses: list[str] = []
+    params: list[Any] = []
+    if node_ids:
+        ph = ",".join("?" for _ in node_ids[:64])
+        clauses.append(f"owner_node_id IN ({ph})")
+        params.extend(node_ids[:64])
+    if source_paths:
+        ph2 = ",".join("?" for _ in source_paths[:64])
+        clauses.append(f"source_file IN ({ph2})")
+        params.extend(source_paths[:64])
+    where = " OR ".join(clauses)
+    rows = snapshot.conn.execute(
+        f"SELECT source_file, raw_name, kind, line_start, resolution_status, "
+        f"target_key, confidence, provenance FROM refs "
+        f"WHERE ({where}) AND resolution_status IN "
+        f"('SPECULATIVE', 'AMBIGUOUS', 'EXTERNAL', 'UNRESOLVED') "
+        f"ORDER BY source_file ASC, line_start ASC, raw_name ASC LIMIT ?",
+        [*params, limit],
+    ).fetchall()
+    for r in rows:
+        item = {
+            "source_file": str(r["source_file"]),
+            "raw_name": str(r["raw_name"]),
+            "ref_kind": str(r["kind"]),
+            "line": int(r["line_start"]),
+            "resolution_status": str(r["resolution_status"]),
+            "target_key": str(r["target_key"]) if r["target_key"] else None,
+            "confidence": round(float(r["confidence"]), 4),
+            "provenance": str(r["provenance"]),
+        }
+        if item["resolution_status"] in ("SPECULATIVE", "AMBIGUOUS"):
+            inferred.append(item)
+        else:
+            unresolved.append(item)
+    return inferred, unresolved
+
+
+def trace_dependencies_detailed(
+    snapshot: SnapshotHandle,
+    seed_query: str,
+    *,
+    workspace_id: str,
+    freshness: str,
+    direction: str = "both",
+    relations: set[RelationFamily] | None = None,
+    max_depth: int = 2,
+    max_nodes: int = 128,
+    max_edges: int = 256,
+    per_node_fanout: int = _DEFAULT_FANOUT,
+    include_inferred: bool = True,
+    deadline_monotonic: float | None = None,
+) -> DependencyTraceResult:
+    """Bounded, cycle-safe dependency trace separating confirmed vs inferred/unresolved refs."""
+    t0 = time.perf_counter()
+    if direction not in ("out", "in", "both"):
+        raise ValueError(f"Unsupported direction: {direction!r}")
+    depth = max(1, min(_MAX_DEPTH_CEILING, int(max_depth)))
+    node_cap = max(1, min(_MAX_NODES_CEILING, int(max_nodes)))
+    edge_cap = max(1, min(_MAX_EDGES_CEILING, int(max_edges)))
+    fanout = max(1, min(64, int(per_node_fanout)))
+
+    seeds, ambig = _resolve_seed_nodes(snapshot, seed_query)
+    if not seeds or snapshot.graph is None:
+        note = (
+            "no_matching_seed_found"
+            if not seeds
+            else "structural_graph_unavailable_cannot_trace"
+        )
+        return DependencyTraceResult(
+            workspace_id=workspace_id,
+            snapshot_id=snapshot.snapshot_id,
+            generation=snapshot.generation,
+            freshness=freshness,
+            seed_query=seed_query,
+            ambiguous_seeds=ambig,
+            seed_matches=tuple(seeds),
+            direction=direction,
+            max_depth=depth,
+            nodes=tuple(seeds),
+            edges=(),
+            cycles_detected=(),
+            unresolved_refs=(),
+            truncated=False,
+            exhaustiveness_note=note,
+            elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+        )
+
+    visited: set[int] = {int(s["node_id"]) for s in seeds}
+    hop_map: dict[int, int] = {int(s["node_id"]): 0 for s in seeds}
+    queue: deque[tuple[int, int]] = deque((int(s["node_id"]), 0) for s in seeds)
+    raw_edges: list[tuple[int, int, int, str, str, int, float]] = []
+    seen_edges: set[tuple[int, int, int]] = set()
+    adj_dir: dict[int, list[int]] = {}
+    truncated = False
+
+    while queue:
+        if deadline_monotonic is not None and time.monotonic() >= deadline_monotonic:
+            truncated = True
+            break
+        cur, hop = queue.popleft()
+        if hop >= depth:
+            continue
+        nbrs = neighbors_for_node(
+            snapshot.graph,
+            cur,
+            direction=direction,
+            relations=relations,
+            limit=fanout,
+        )
+        if len(nbrs) >= fanout:
+            truncated = True
+        for h in nbrs:
+            if len(raw_edges) >= edge_cap:
+                truncated = True
+                break
+            dst = h.dst_db_id
+            ekey = (cur, dst, h.directional_id)
+            if ekey not in seen_edges:
+                seen_edges.add(ekey)
+                raw_edges.append(
+                    (
+                        cur,
+                        dst,
+                        h.directional_id,
+                        h.relation_name,
+                        h.direction,
+                        hop + 1,
+                        h.confidence,
+                    )
+                )
+                adj_dir.setdefault(cur, []).append(dst)
+            if dst not in visited:
+                if len(visited) >= node_cap:
+                    truncated = True
+                    continue
+                visited.add(dst)
+                hop_map[dst] = hop + 1
+                queue.append((dst, hop + 1))
+
+    meta_map = _node_meta_map(snapshot, list(visited))
+    # Sort adjacency deterministically for cycle detection.
+    for k in adj_dir:
+        adj_dir[k].sort()
+    cycles = _detect_cycles_bounded(adj_dir, meta_map)
+
+    nodes_out = tuple(
+        {**meta_map[nid], "hop": hop_map.get(nid, 0)}
+        for nid in sorted(visited, key=lambda i: (hop_map.get(i, 99), i))
+        if nid in meta_map
+    )
+    edges_out: list[DependencyEdgeView] = []
+    for src_id, dst_id, dir_id, rel_name, e_dir, e_hop, conf in sorted(
+        raw_edges, key=lambda x: (x[5], x[2], x[0], x[1])
+    ):
+        sm = meta_map.get(src_id, {})
+        dm = meta_map.get(dst_id, {})
+        fam = relation_family_from_directional(dir_id)
+        edges_out.append(
+            DependencyEdgeView(
+                src_node_id=src_id,
+                src_symbol=str(sm.get("qualname", src_id)),
+                src_path=sm.get("file_path"),
+                dst_node_id=dst_id,
+                dst_symbol=str(dm.get("qualname", dst_id)),
+                dst_path=dm.get("file_path"),
+                relation=rel_name if rel_name in DIRECTIONAL_RELATION_NAMES else fam.name,
+                direction=e_dir,
+                hop=e_hop,
+                confidence=round(conf, 4),
+                resolution_tier="TRUSTED_GRAPH",
+                evidence_kind="confirmed",
+            )
+        )
+
+    seed_paths = [str(s["file_path"]) for s in seeds if s.get("file_path")]
+    inferred_refs, unresolved_refs = _query_refs_for_nodes(
+        snapshot, [int(s["node_id"]) for s in seeds], seed_paths, limit=48
+    )
+    if include_inferred:
+        for ir in inferred_refs[:24]:
+            edges_out.append(
+                DependencyEdgeView(
+                    src_node_id=None,
+                    src_symbol=ir["source_file"],
+                    src_path=ir["source_file"],
+                    dst_node_id=None,
+                    dst_symbol=ir["raw_name"],
+                    dst_path=None,
+                    relation=ir["ref_kind"].upper(),
+                    direction="out",
+                    hop=1,
+                    confidence=ir["confidence"],
+                    resolution_tier=ir["resolution_status"],
+                    evidence_kind="inferred",
+                )
+            )
+
+    note = (
+        "Static analysis trace is not exhaustive for dynamic imports, reflection, "
+        "monkey-patching, or unresolved/external references."
+    )
+    if unresolved_refs:
+        note += f" {len(unresolved_refs)} unresolved/external ref(s) recorded."
+    if truncated:
+        note += " Results truncated by traversal bounds."
+
+    return DependencyTraceResult(
+        workspace_id=workspace_id,
+        snapshot_id=snapshot.snapshot_id,
+        generation=snapshot.generation,
+        freshness=freshness,
+        seed_query=seed_query,
+        ambiguous_seeds=ambig,
+        seed_matches=tuple(seeds),
+        direction=direction,
+        max_depth=depth,
+        nodes=nodes_out,
+        edges=tuple(edges_out),
+        cycles_detected=cycles,
+        unresolved_refs=tuple(unresolved_refs),
+        truncated=truncated,
+        exhaustiveness_note=note,
+        elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+    )
+
+
+def analyze_change_impact_detailed(
+    snapshot: SnapshotHandle,
+    targets: list[str],
+    *,
+    workspace_id: str,
+    freshness: str,
+    max_depth: int = 2,
+    max_nodes: int = 128,
+    max_edges: int = 256,
+    deadline_monotonic: float | None = None,
+) -> ChangeImpactResult:
+    """Compute bounded incoming change impact separating direct, transitive, routes, data, tests."""
+    t0 = time.perf_counter()
+    depth = max(1, min(_MAX_DEPTH_CEILING, int(max_depth)))
+    node_cap = max(1, min(_MAX_NODES_CEILING, int(max_nodes)))
+    edge_cap = max(1, min(_MAX_EDGES_CEILING, int(max_edges)))
+
+    resolved_targets: list[dict[str, Any]] = []
+    seed_ids: list[int] = []
+    target_paths: set[str] = set()
+    for t in targets[:16]:
+        matches, amb = _resolve_seed_nodes(snapshot, t, max_seeds=4)
+        for m in matches:
+            resolved_targets.append({**m, "query_target": t, "ambiguous": amb})
+            nid = int(m["node_id"])
+            if nid not in seed_ids:
+                seed_ids.append(nid)
+            if m.get("file_path"):
+                target_paths.add(str(m["file_path"]))
+
+    if not seed_ids or snapshot.graph is None:
+        return ChangeImpactResult(
+            workspace_id=workspace_id,
+            snapshot_id=snapshot.snapshot_id,
+            generation=snapshot.generation,
+            freshness=freshness,
+            targets=tuple(resolved_targets),
+            direct_dependents=(),
+            transitive_dependents=(),
+            affected_routes=(),
+            affected_data_entities=(),
+            affected_tests=(),
+            cycles_detected=(),
+            unresolved_refs=(),
+            risk_notes=("no_targets_resolved_or_graph_unavailable",),
+            truncated=False,
+            exhaustiveness_note="Impact could not be traced without resolved graph seeds.",
+            elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+        )
+
+    visited: set[int] = set(seed_ids)
+    hop_map: dict[int, int] = {nid: 0 for nid in seed_ids}
+    via_rel: dict[int, tuple[str, float]] = {}
+    queue: deque[tuple[int, int]] = deque((nid, 0) for nid in seed_ids)
+    adj_dir: dict[int, list[int]] = {}
+    edges_used = 0
+    truncated = False
+
+    while queue:
+        if deadline_monotonic is not None and time.monotonic() >= deadline_monotonic:
+            truncated = True
+            break
+        cur, hop = queue.popleft()
+        if hop >= depth:
+            continue
+        nbrs = neighbors_for_node(
+            snapshot.graph,
+            cur,
+            direction="in",
+            relations=_IMPACT_RELATIONS,
+            limit=_DEFAULT_FANOUT,
+        )
+        if len(nbrs) >= _DEFAULT_FANOUT:
+            truncated = True
+        for h in nbrs:
+            if edges_used >= edge_cap:
+                truncated = True
+                break
+            edges_used += 1
+            dst = h.dst_db_id
+            adj_dir.setdefault(cur, []).append(dst)
+            if dst not in visited:
+                if len(visited) >= node_cap:
+                    truncated = True
+                    continue
+                visited.add(dst)
+                hop_map[dst] = hop + 1
+                via_rel[dst] = (h.relation_name, round(h.confidence, 4))
+                queue.append((dst, hop + 1))
+
+    # Also check outgoing ACCESSES_DATA / HTTP_LINK from seeds to report connected routes/models.
+    related_extra_ids: set[int] = set()
+    for sid in seed_ids:
+        out_n = neighbors_for_node(
+            snapshot.graph,
+            sid,
+            direction="out",
+            relations={RelationFamily.ACCESSES_DATA, RelationFamily.HTTP_LINK},
+            limit=16,
+        )
+        for h in out_n:
+            related_extra_ids.add(h.dst_db_id)
+
+    meta_map = _node_meta_map(snapshot, list(visited | related_extra_ids))
+    for k in adj_dir:
+        adj_dir[k].sort()
+    cycles = _detect_cycles_bounded(adj_dir, meta_map)
+
+    direct: list[dict[str, Any]] = []
+    transitive: list[dict[str, Any]] = []
+    affected_routes: list[dict[str, Any]] = []
+    affected_data: list[dict[str, Any]] = []
+    affected_tests: list[dict[str, Any]] = []
+    seen_tests: set[str] = set()
+
+    for nid in sorted(visited - set(seed_ids), key=lambda i: (hop_map.get(i, 99), i)):
+        nm = meta_map.get(nid)
+        if not nm:
+            continue
+        hop = hop_map[nid]
+        rel_name, conf = via_rel.get(nid, ("UNKNOWN", 0.0))
+        entry = {
+            **nm,
+            "hop": hop,
+            "via_relation": rel_name,
+            "confidence": conf,
+            "evidence_kind": "confirmed",
+        }
+        if hop == 1:
+            direct.append(entry)
+        else:
+            transitive.append(entry)
+        if nm["kind"] == NodeKind.ROUTE.name:
+            affected_routes.append(entry)
+        elif nm["kind"] == NodeKind.DATA_ENTITY.name:
+            affected_data.append(entry)
+        fp_parts = (
+            set(PurePosixPath(str(nm["file_path"]).lower()).parts) if nm["file_path"] else set()
+        )
+        if rel_name in ("TESTS", "REV_TESTS") or (
+            fp_parts & {"test", "tests", "__tests__", "spec"}
+        ):
+            tp = str(nm["file_path"] or nm["qualname"])
+            if tp not in seen_tests:
+                seen_tests.add(tp)
+                affected_tests.append(entry)
+
+    for eid in sorted(related_extra_ids):
+        em = meta_map.get(eid)
+        if not em:
+            continue
+        if em["kind"] == NodeKind.ROUTE.name and not any(
+            r["node_id"] == eid for r in affected_routes
+        ):
+            affected_routes.append({**em, "hop": 1, "evidence_kind": "confirmed"})
+        elif em["kind"] == NodeKind.DATA_ENTITY.name and not any(
+            d["node_id"] == eid for d in affected_data
+        ):
+            affected_data.append({**em, "hop": 1, "evidence_kind": "confirmed"})
+
+    # Heuristic test-name fallback clearly tagged `heuristic_name_match`.
+    for tp in sorted(target_paths):
+        stem = PurePosixPath(tp).stem.lower()
+        if len(stem) < 3:
+            continue
+        trows = snapshot.conn.execute(
+            "SELECT path FROM files WHERE (LOWER(path) LIKE ? OR LOWER(path) LIKE ?) LIMIT 8",
+            (f"%test_{stem}%", f"%{stem}.test.%"),
+        ).fetchall()
+        for tr in trows:
+            p_str = str(tr[0])
+            if p_str not in seen_tests and p_str != tp:
+                seen_tests.add(p_str)
+                affected_tests.append(
+                    {
+                        "file_path": p_str,
+                        "evidence_kind": EvidenceConfidence.INFERRED_HEURISTIC.value,
+                        "reason": "heuristic_name_match",
+                    }
+                )
+
+    _inf_refs, unres_refs = _query_refs_for_nodes(
+        snapshot, seed_ids, sorted(target_paths), limit=32
+    )
+    risk_notes: list[str] = []
+    if len(direct) >= 10:
+        risk_notes.append(f"high_direct_fan_in:{len(direct)}")
+    if affected_routes:
+        risk_notes.append(f"touches_routes:{len(affected_routes)}")
+    if affected_data:
+        risk_notes.append(f"touches_data_entities:{len(affected_data)}")
+    if cycles:
+        risk_notes.append(f"cycles_in_neighborhood:{len(cycles)}")
+    if not affected_tests:
+        risk_notes.append("no_related_tests_detected")
+    if unres_refs:
+        risk_notes.append(f"unresolved_or_external_refs:{len(unres_refs)}")
+
+    note = (
+        "Change-impact analysis is not exhaustive; it reflects indexed static dependencies only. "
+        "Dynamic dispatch, reflection, runtime config, and unresolved references may widen "
+        "actual blast radius."
+    )
+    if truncated:
+        note += " Results truncated by traversal bounds."
+
+    return ChangeImpactResult(
+        workspace_id=workspace_id,
+        snapshot_id=snapshot.snapshot_id,
+        generation=snapshot.generation,
+        freshness=freshness,
+        targets=tuple(resolved_targets),
+        direct_dependents=tuple(direct),
+        transitive_dependents=tuple(transitive),
+        affected_routes=tuple(affected_routes),
+        affected_data_entities=tuple(affected_data),
+        affected_tests=tuple(affected_tests),
+        cycles_detected=cycles,
+        unresolved_refs=tuple(unres_refs),
+        risk_notes=tuple(risk_notes),
+        truncated=truncated,
+        exhaustiveness_note=note,
+        elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+    )
+
+
+__all__ = [
+    "analyze_change_impact_detailed",
+    "find_symbols_detailed",
+    "trace_dependencies_detailed",
+]

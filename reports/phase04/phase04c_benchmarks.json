@@ -1,0 +1,270 @@
+{
+  "hardware": {
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "python": "3.12.3"
+  },
+  "note": "Measured offline without PyTorch or LightGBM. Returned JSON byte sizes do not establish LLM token savings or coding-agent task completion gains (Phase 5).",
+  "task_context_eval": {
+    "tasks_evaluated": 6,
+    "dataset_note": "Small independently authored task-context evaluation (6 tasks across 2 repos). Not statistically powered and strictly separate from the frozen Phase 3 test split.",
+    "summary": {
+      "lexical_only": {
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "recall@5": 0.7361,
+        "recall@10": 0.7778,
+        "ndcg@10": 0.7736
+      },
+      "ontology_assisted": {
+        "hit@3": 1.0,
+        "hit@5": 1.0,
+        "recall@5": 0.8889,
+        "recall@10": 1.0,
+        "ndcg@10": 0.9575
+      }
+    },
+    "per_task": [
+      {
+        "repo": "saas_python",
+        "query": "Add tax calculation to charge_handler",
+        "gold_count": 3,
+        "lexical_only": {
+          "hit@3": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 0.3333,
+          "recall@10": 0.3333,
+          "ndcg@10": 0.4693
+        },
+        "ontology_assisted": {
+          "hit@3": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 0.6667,
+          "recall@10": 1.0,
+          "ndcg@10": 0.9325
+        }
+      },
+      {
+        "repo": "saas_python",
+        "query": "Implement avatar field for load_profile",
+        "gold_count": 3,
+        "lexical_only": {
+          "hit@3": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 0.6667,
+          "recall@10": 0.6667,
+          "ndcg@10": 0.7654
+        },
+        "ontology_assisted": {
+          "hit@3": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "ndcg@10": 1.0
+        }
+      },
+      {
+        "repo": "saas_python",
+        "query": "Refactor write_entry persistence logic",
+        "gold_count": 2,
+        "lexical_only": {
+          "hit@3": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "ndcg@10": 1.0
+        },
+        "ontology_assisted": {
+          "hit@3": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "ndcg@10": 1.0
+        }
+      },
+      {
+        "repo": "saas_python",
+        "query": "Add audit hook when issue_invoice runs",
+        "gold_count": 3,
+        "lexical_only": {
+          "hit@3": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 0.6667,
+          "recall@10": 0.6667,
+          "ndcg@10": 0.7654
+        },
+        "ontology_assisted": {
+          "hit@3": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "ndcg@10": 1.0
+        }
+      },
+      {
+        "repo": "full_stack_web",
+        "query": "Add validation before submitting orders",
+        "gold_count": 4,
+        "lexical_only": {
+          "hit@3": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 0.75,
+          "recall@10": 1.0,
+          "ndcg@10": 0.962
+        },
+        "ontology_assisted": {
+          "hit@3": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "ndcg@10": 1.0
+        }
+      },
+      {
+        "repo": "full_stack_web",
+        "query": "Expose stock availability in orders controller",
+        "gold_count": 3,
+        "lexical_only": {
+          "hit@3": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "ndcg@10": 0.6797
+        },
+        "ontology_assisted": {
+          "hit@3": 1.0,
+          "hit@5": 1.0,
+          "recall@5": 0.6667,
+          "recall@10": 1.0,
+          "ndcg@10": 0.8127
+        }
+      }
+    ]
+  },
+  "repo_benchmarks": {
+    "small": {
+      "label": "full_stack_web_13f",
+      "indexed_files": 13,
+      "canonical_edges": 45,
+      "cold_index_ms": 47.82,
+      "cold_context_ms": 5.55,
+      "warm_context": {
+        "n": 25,
+        "mean_ms": 4.285,
+        "p50_ms": 4.052,
+        "p95_ms": 5.929,
+        "max_ms": 7.261
+      },
+      "warm_task_context_lexical": {
+        "n": 25,
+        "mean_ms": 6.117,
+        "p50_ms": 5.982,
+        "p95_ms": 7.5,
+        "max_ms": 11.125
+      },
+      "warm_task_context_ontology": {
+        "n": 25,
+        "mean_ms": 6.718,
+        "p50_ms": 6.308,
+        "p95_ms": 8.467,
+        "max_ms": 13.524
+      },
+      "warm_find_symbol": {
+        "n": 25,
+        "mean_ms": 3.856,
+        "p50_ms": 3.698,
+        "p95_ms": 4.847,
+        "max_ms": 6.378
+      },
+      "warm_trace_dependencies": {
+        "n": 25,
+        "mean_ms": 4.532,
+        "p50_ms": 4.213,
+        "p95_ms": 6.538,
+        "max_ms": 6.84
+      },
+      "warm_change_impact": {
+        "n": 25,
+        "mean_ms": 3.99,
+        "p50_ms": 3.798,
+        "p95_ms": 5.283,
+        "max_ms": 5.647
+      },
+      "returned_context_json_bytes": 4723,
+      "returned_task_context_json_bytes": 7842,
+      "lexical_items": 10,
+      "ontology_items": 10,
+      "torch_imported": false,
+      "lightgbm_imported": false,
+      "detected_frameworks": [],
+      "memory_mib": {
+        "VmHWM": 44.891,
+        "VmRSS": 44.891
+      }
+    },
+    "medium_ontograph_self": {
+      "label": "ontograph_repo",
+      "indexed_files": 400,
+      "canonical_edges": 5980,
+      "cold_index_ms": 3345.66,
+      "cold_context_ms": 83.7,
+      "warm_context": {
+        "n": 25,
+        "mean_ms": 87.574,
+        "p50_ms": 85.338,
+        "p95_ms": 103.433,
+        "max_ms": 105.384
+      },
+      "warm_task_context_lexical": {
+        "n": 25,
+        "mean_ms": 95.801,
+        "p50_ms": 92.51,
+        "p95_ms": 118.18,
+        "max_ms": 132.622
+      },
+      "warm_task_context_ontology": {
+        "n": 25,
+        "mean_ms": 98.955,
+        "p50_ms": 94.558,
+        "p95_ms": 111.768,
+        "max_ms": 123.3
+      },
+      "warm_find_symbol": {
+        "n": 25,
+        "mean_ms": 35.366,
+        "p50_ms": 34.388,
+        "p95_ms": 41.657,
+        "max_ms": 42.424
+      },
+      "warm_trace_dependencies": {
+        "n": 25,
+        "mean_ms": 45.053,
+        "p50_ms": 42.859,
+        "p95_ms": 56.01,
+        "max_ms": 61.703
+      },
+      "warm_change_impact": {
+        "n": 25,
+        "mean_ms": 43.086,
+        "p50_ms": 42.326,
+        "p95_ms": 53.443,
+        "max_ms": 55.182
+      },
+      "returned_context_json_bytes": 22608,
+      "returned_task_context_json_bytes": 13342,
+      "lexical_items": 10,
+      "ontology_items": 10,
+      "torch_imported": false,
+      "lightgbm_imported": false,
+      "detected_frameworks": [
+        "lightgbm",
+        "pytorch",
+        "numpy",
+        "pytest"
+      ],
+      "memory_mib": {
+        "VmHWM": 140.598,
+        "VmRSS": 119.609
+      }
+    }
+  }
+}
