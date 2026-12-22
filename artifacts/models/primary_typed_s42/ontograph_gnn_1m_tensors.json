@@ -1,0 +1,692 @@
+{
+  "npz_file": "ontograph_gnn_1m.npz",
+  "npz_sha256": "dcb123363c7a2b7cc1a51b63393e6faad707f4bba2f74229f060bbc9f28485f1",
+  "npz_size_bytes": 4305650,
+  "safetensors_file": "ontograph_gnn_1m.safetensors",
+  "safetensors_sha256": "3ad12a4e306d53c5b93e2e9a256ec9144fc309586b5c6d1c476acd39129dae39",
+  "safetensors_size_bytes": 4288392,
+  "tensors": [
+    {
+      "dtype": "float32",
+      "name": "eta_raw",
+      "shape": []
+    },
+    {
+      "dtype": "float32",
+      "name": "file_encoder.0.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "file_encoder.0.weight",
+      "shape": [
+        160,
+        40
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "file_encoder.1.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "file_encoder.1.weight",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "file_encoder.4.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "file_encoder.4.weight",
+      "shape": [
+        160,
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "file_encoder.5.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "file_encoder.5.weight",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "gate_head.bias",
+      "shape": [
+        1
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "gate_head.weight",
+      "shape": [
+        1,
+        482
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.0.attn_vec",
+      "shape": [
+        4,
+        40
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.0.conf_weight",
+      "shape": []
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.0.ffn.0.bias",
+      "shape": [
+        320
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.0.ffn.0.weight",
+      "shape": [
+        320,
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.0.ffn.3.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.0.ffn.3.weight",
+      "shape": [
+        160,
+        320
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.0.gate_proj.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.0.gate_proj.weight",
+      "shape": [
+        160,
+        320
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.0.norm1.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.0.norm1.weight",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.0.norm2.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.0.norm2.weight",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.0.rel_k_proj.weight",
+      "shape": [
+        160,
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.0.rel_v_proj.weight",
+      "shape": [
+        160,
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.0.w_k.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.0.w_k.weight",
+      "shape": [
+        160,
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.0.w_out.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.0.w_out.weight",
+      "shape": [
+        160,
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.0.w_q.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.0.w_q.weight",
+      "shape": [
+        160,
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.0.w_v.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.0.w_v.weight",
+      "shape": [
+        160,
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.1.attn_vec",
+      "shape": [
+        4,
+        40
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.1.conf_weight",
+      "shape": []
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.1.ffn.0.bias",
+      "shape": [
+        320
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.1.ffn.0.weight",
+      "shape": [
+        320,
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.1.ffn.3.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.1.ffn.3.weight",
+      "shape": [
+        160,
+        320
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.1.gate_proj.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.1.gate_proj.weight",
+      "shape": [
+        160,
+        320
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.1.norm1.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.1.norm1.weight",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.1.norm2.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.1.norm2.weight",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.1.rel_k_proj.weight",
+      "shape": [
+        160,
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.1.rel_v_proj.weight",
+      "shape": [
+        160,
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.1.w_k.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.1.w_k.weight",
+      "shape": [
+        160,
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.1.w_out.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.1.w_out.weight",
+      "shape": [
+        160,
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.1.w_q.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.1.w_q.weight",
+      "shape": [
+        160,
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.1.w_v.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.1.w_v.weight",
+      "shape": [
+        160,
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.2.attn_vec",
+      "shape": [
+        4,
+        40
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.2.conf_weight",
+      "shape": []
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.2.ffn.0.bias",
+      "shape": [
+        320
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.2.ffn.0.weight",
+      "shape": [
+        320,
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.2.ffn.3.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.2.ffn.3.weight",
+      "shape": [
+        160,
+        320
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.2.gate_proj.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.2.gate_proj.weight",
+      "shape": [
+        160,
+        320
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.2.norm1.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.2.norm1.weight",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.2.norm2.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.2.norm2.weight",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.2.rel_k_proj.weight",
+      "shape": [
+        160,
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.2.rel_v_proj.weight",
+      "shape": [
+        160,
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.2.w_k.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.2.w_k.weight",
+      "shape": [
+        160,
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.2.w_out.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.2.w_out.weight",
+      "shape": [
+        160,
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.2.w_q.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.2.w_q.weight",
+      "shape": [
+        160,
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.2.w_v.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "layers.2.w_v.weight",
+      "shape": [
+        160,
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "node_kind_emb.weight",
+      "shape": [
+        6,
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "rel_emb.weight",
+      "shape": [
+        18,
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "score_head.0.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "score_head.0.weight",
+      "shape": [
+        160,
+        482
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "score_head.1.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "score_head.1.weight",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "score_head.4.bias",
+      "shape": [
+        1
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "score_head.4.weight",
+      "shape": [
+        1,
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "struct_encoder.0.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "struct_encoder.0.weight",
+      "shape": [
+        160,
+        4
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "struct_encoder.1.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "struct_encoder.1.weight",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "struct_encoder.3.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "struct_encoder.3.weight",
+      "shape": [
+        160,
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "struct_encoder.4.bias",
+      "shape": [
+        160
+      ]
+    },
+    {
+      "dtype": "float32",
+      "name": "struct_encoder.4.weight",
+      "shape": [
+        160
+      ]
+    }
+  ]
+}

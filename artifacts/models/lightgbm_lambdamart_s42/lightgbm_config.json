@@ -1,0 +1,31 @@
+{
+  "baseline_score_formula": "2.0*is_direct_anchor + 1.0/(1.0 + 0.1*c1_rank)",
+  "best_iteration": 2,
+  "example_baseline_sample_count": 2568,
+  "params": {
+    "bagging_fraction": 0.85,
+    "bagging_freq": 1,
+    "deterministic": true,
+    "early_stopping_rounds": 75,
+    "eval_at": [
+      1,
+      5,
+      10
+    ],
+    "feature_fraction": 0.85,
+    "force_row_wise": true,
+    "lambda_l1": 0.1,
+    "lambda_l2": 1.0,
+    "learning_rate": 0.03,
+    "max_depth": 8,
+    "metric": "ndcg",
+    "min_data_in_leaf": 30,
+    "n_jobs": 2,
+    "num_boost_round": 1000,
+    "num_leaves": 31,
+    "objective": "lambdarank",
+    "seed": 42,
+    "verbosity": -1
+  },
+  "protect_direct_anchors": false
+}

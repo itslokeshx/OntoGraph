@@ -1,0 +1,19 @@
+{
+  "best_iteration": 2,
+  "dataset_digest": "c48d1f6c8771c38b3717c037f9575b109b7522cbae59ad2210b5516e29a8ecb1",
+  "files": {
+    "lightgbm_config.json": "0fa7d6123d97f081ec3473e1e666e270dc956bb96d47aaaa615a99cf032afb4b",
+    "lightgbm_feature_schema.json": "9d364e513f77a9709a21751257376fb64dcac40f734eee781fa392469c775bda",
+    "lightgbm_model.txt": "987e2d1b1015a144100796637a3c58d63a590ed836ac0b405281d5af64e4a364",
+    "lightgbm_validation_metrics.json": "d548121adcd8ff47f77d4e9e64f7c1f8936d49c83a49900b9005b9f2cb4ee281"
+  },
+  "lightgbm_version": "4.6.0",
+  "model_family": "lightgbm_lambdamart",
+  "model_size_bytes": 11339,
+  "ontograph_commit_sha": "ddcfaf36e4d2451731d166d799b989f1b950115d",
+  "ontology_schema_hash": "9e4fbd6ff8a04394a55fc75d82e427ba8aed631e9998970db72043affbed1ebc",
+  "reload_max_abs_diff": 0.0,
+  "reload_verified": true,
+  "schema_digest": "1347d8e6ea62edae0af02394c5b8e55cfff2b26488c85db3ce6ce3fb95552bb2",
+  "seed": 42
+}
