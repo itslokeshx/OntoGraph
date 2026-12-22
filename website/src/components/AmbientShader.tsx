@@ -203,6 +203,9 @@ export default function AmbientShader() {
         height: "100%",
         zIndex: 0,
         pointerEvents: "none",
+        transform: "translateZ(0)",
+        willChange: "transform",
+        contain: "strict",
       }}
     />
   );

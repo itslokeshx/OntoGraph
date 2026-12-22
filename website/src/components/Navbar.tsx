@@ -1,22 +1,21 @@
 import { useEffect, useState } from "react";
-import { Menu, Moon, Sun, X } from "lucide-react";
+import { Menu, Moon, Star, Sun, X } from "lucide-react";
 
-const NAV_LINKS = [
+const NAV_LINKS: Array<{ href: string; label: string }> = [
   { href: "/#how-it-works", label: "How it works" },
   { href: "/#playground", label: "Playground" },
   { href: "/docs", label: "Documentation" },
   { href: "/benchmarks", label: "Benchmarks" },
-  { href: "https://github.com/itslokeshx/OntoGraph", label: "GitHub", external: true },
 ];
 
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [theme, setTheme] = useState<"light" | "dark">("dark");
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     const cur = document.documentElement.getAttribute("data-theme");
-    setTheme(cur === "dark" ? "dark" : "light");
+    setTheme(cur === "light" ? "light" : "dark");
     const onScroll = () => setScrolled(window.scrollY > 8);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -87,8 +86,6 @@ export default function Navbar() {
             <a
               key={item.href}
               href={item.href}
-              target={item.external ? "_blank" : undefined}
-              rel={item.external ? "noreferrer" : undefined}
               style={{
                 fontSize: "0.9rem",
                 color: "var(--text-muted)",
@@ -104,13 +101,30 @@ export default function Navbar() {
               {item.label}
             </a>
           ))}
+          <a
+            href="https://github.com/itslokeshx/OntoGraph"
+            target="_blank"
+            rel="noreferrer"
+            className="og-btn og-btn-secondary"
+            style={{
+              minHeight: "36px",
+              paddingInline: "0.75rem",
+              fontSize: "0.82rem",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "0.35rem",
+            }}
+          >
+            <Star size={14} aria-hidden="true" style={{ color: "var(--accent-clay)" }} />
+            <span>Star on GitHub</span>
+          </a>
           <button
             type="button"
             onClick={toggleTheme}
             aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
             style={{
-              width: "40px",
-              height: "40px",
+              width: "36px",
+              height: "36px",
               borderRadius: "var(--radius-md)",
               border: "1px solid var(--border)",
               background: "var(--surface)",
@@ -121,9 +135,9 @@ export default function Navbar() {
               cursor: "pointer",
             }}
           >
-            {theme === "dark" ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
+            {theme === "dark" ? <Sun size={15} aria-hidden="true" /> : <Moon size={15} aria-hidden="true" />}
           </button>
-          <a href="/install" className="og-btn og-btn-primary" style={{ minHeight: "38px", paddingInline: "1rem" }}>
+          <a href="/install" className="og-btn og-btn-primary og-magnetic" style={{ minHeight: "36px", paddingInline: "0.95rem" }}>
             Get started
           </a>
         </nav>
@@ -185,8 +199,6 @@ export default function Navbar() {
               <a
                 key={item.href}
                 href={item.href}
-                target={item.external ? "_blank" : undefined}
-                rel={item.external ? "noreferrer" : undefined}
                 onClick={() => setMenuOpen(false)}
                 style={{
                   minHeight: "44px",
@@ -201,10 +213,21 @@ export default function Navbar() {
               </a>
             ))}
             <a
+              href="https://github.com/itslokeshx/OntoGraph"
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => setMenuOpen(false)}
+              className="og-btn og-btn-secondary"
+              style={{ marginTop: "0.75rem" }}
+            >
+              <Star size={15} aria-hidden="true" style={{ color: "var(--accent-clay)" }} />
+              <span>Star on GitHub</span>
+            </a>
+            <a
               href="/install"
               onClick={() => setMenuOpen(false)}
               className="og-btn og-btn-primary"
-              style={{ marginTop: "0.75rem" }}
+              style={{ marginTop: "0.5rem" }}
             >
               Get started
             </a>

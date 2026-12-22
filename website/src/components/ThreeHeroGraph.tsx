@@ -97,6 +97,25 @@ export default function ThreeHeroGraph() {
     const group = new THREE.Group();
     scene.add(group);
 
+    // Subtle spatial architectural star-field/lattice points orbiting far behind the core graph
+    const dotCount = 110;
+    const dotPos = new Float32Array(dotCount * 3);
+    for (let i = 0; i < dotCount; i++) {
+      // Deterministic golden-spiral shell distribution (no Math.random SSR mismatch).
+      const t = i / dotCount;
+      const phi = Math.acos(1 - 2 * t);
+      const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+      const radius = 2.85 + ((i * 37) % 13) * 0.07;
+      dotPos[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+      dotPos[i * 3 + 1] = radius * Math.cos(phi) * 0.78;
+      dotPos[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
+    }
+    const dotGeo = new THREE.BufferGeometry();
+    dotGeo.setAttribute("position", new THREE.BufferAttribute(dotPos, 3));
+    const dotMat = new THREE.PointsMaterial({ size: 0.032, transparent: true, opacity: 0.28 });
+    const dotCloud = new THREE.Points(dotGeo, dotMat);
+    group.add(dotCloud);
+
     // Subtle scientific orbital rings
     const ringGeo = new THREE.RingGeometry(2.38, 2.392, 96);
     const ringMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, opacity: 0.35 });
@@ -276,15 +295,22 @@ export default function ThreeHeroGraph() {
     let raf = 0;
     const t0 = performance.now();
     const render = (now: number) => {
-      if (visibleRef.current) {
+      // Always render once when visible; avoid waking up heavy allocators on scroll-back.
+      if (visibleRef.current || !reduced) {
+        if (!visibleRef.current) {
+          raf = window.requestAnimationFrame(render);
+          return;
+        }
         const dtSec = (now - t0) * 0.001;
         if (!paused && !reduced && !dragRef.current.active) {
           rotRef.current.y += 0.0022;
+          dotCloud.rotation.y -= 0.0009;
         }
         group.rotation.x += (rotRef.current.x + targetParallaxRef.current.x - group.rotation.x) * 0.08;
         group.rotation.y += (rotRef.current.y + targetParallaxRef.current.y - group.rotation.y) * 0.08;
 
         const c = cachedColors;
+        dotMat.color.copy(c.muted);
         ringMat.color.copy(c.border);
         (ringB.material as THREE.MeshBasicMaterial).color.copy(c.border);
 
@@ -327,8 +353,8 @@ export default function ThreeHeroGraph() {
           span.textContent = txt;
           const sx = (tempV.x * 0.5 + 0.5) * width;
           const sy = (-tempV.y * 0.5 + 0.5) * height;
-          const flipLeft = n.id === "route" || sx > width * 0.66;
-          const yOffset = n.id === "model" ? 13 : n.id === "route" ? 14 : -9;
+          const flipLeft = n.id === "route" || n.id === "test" || sx > width * 0.66;
+          const yOffset = n.id === "model" ? 16 : n.id === "route" ? 14 : -9;
           const clampedY = Math.max(10, Math.min(height - 22, sy + yOffset));
           if (flipLeft) {
             span.style.left = "auto";

@@ -6,8 +6,9 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 gsap.registerPlugin(ScrollTrigger);
 
 /**
- * Silky-smooth inertial scroll synchronized on one GSAP ticker.
- * Automatically disabled for `prefers-reduced-motion: reduce`.
+ * Symmetric, stutter-free smooth scrolling in BOTH directions (top->bottom and bottom->top).
+ * Uses Lenis directly on rAF (no competing GSAP lagSmoothing stalls) and lets scroll pass
+ * cleanly over non-vertically-scrollable `<pre>` / `<code>` blocks.
  */
 export default function SmoothScroll() {
   useEffect(() => {
@@ -16,23 +17,31 @@ export default function SmoothScroll() {
 
     const lenis = new Lenis({
       autoRaf: false,
-      lerp: 0.085,
-      wheelMultiplier: 0.95,
+      lerp: 0.14,
+      wheelMultiplier: 1.0,
       touchMultiplier: 1.0,
       smoothWheel: true,
-      prevent: (node) =>
-        node instanceof HTMLElement &&
-        (node.tagName === "PRE" || node.tagName === "CODE" || node.closest("pre") !== null),
+      syncTouch: false,
+      // Only let nested containers capture wheel if they ACTUALLY scroll vertically.
+      prevent: (node) => {
+        if (!(node instanceof HTMLElement)) return false;
+        const scroller = node.closest("pre, [data-scroll-lock]");
+        if (!scroller) return false;
+        return scroller.scrollHeight > scroller.clientHeight + 2;
+      },
     });
 
-    lenis.on("scroll", ScrollTrigger.update);
-    const onTick = (time: number) => {
-      lenis.raf(time * 1000);
-    };
-    gsap.ticker.add(onTick);
-    gsap.ticker.lagSmoothing(500, 33);
+    lenis.on("scroll", () => {
+      ScrollTrigger.update();
+    });
 
-    // Route same-page anchor links cleanly through Lenis so clicks glide smoothly.
+    let raf = 0;
+    const rafLoop = (time: number) => {
+      lenis.raf(time);
+      raf = window.requestAnimationFrame(rafLoop);
+    };
+    raf = window.requestAnimationFrame(rafLoop);
+
     const onClick = (e: MouseEvent) => {
       const target = (e.target as HTMLElement | null)?.closest('a[href^="#"], a[href^="/#"]');
       if (!target) return;
@@ -44,14 +53,37 @@ export default function SmoothScroll() {
       const el = document.getElementById(id);
       if (!el) return;
       e.preventDefault();
-      lenis.scrollTo(el, { offset: -72, duration: 0.85 });
+      lenis.scrollTo(el, { offset: -72, duration: 0.72 });
       history.replaceState(null, "", `#${id}`);
     };
     document.addEventListener("click", onClick);
 
+    // Subtle magnetic pull on `.og-magnetic` buttons (zero React re-renders).
+    const magnetics = Array.from(document.querySelectorAll<HTMLElement>(".og-magnetic"));
+    const cleanups: Array<() => void> = [];
+    for (const btn of magnetics) {
+      const onMove = (e: PointerEvent) => {
+        if (e.pointerType === "touch") return;
+        const r = btn.getBoundingClientRect();
+        const dx = ((e.clientX - r.left) / r.width - 0.5) * 6;
+        const dy = ((e.clientY - r.top) / r.height - 0.5) * 4;
+        btn.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+      };
+      const onLeave = () => {
+        btn.style.transform = "";
+      };
+      btn.addEventListener("pointermove", onMove);
+      btn.addEventListener("pointerleave", onLeave);
+      cleanups.push(() => {
+        btn.removeEventListener("pointermove", onMove);
+        btn.removeEventListener("pointerleave", onLeave);
+      });
+    }
+
     return () => {
+      window.cancelAnimationFrame(raf);
       document.removeEventListener("click", onClick);
-      gsap.ticker.remove(onTick);
+      for (const fn of cleanups) fn();
       lenis.destroy();
     };
   }, []);

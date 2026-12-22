@@ -140,6 +140,38 @@ a {
   animation: og-gentle-bob 2.6s ease-in-out infinite;
 }
 
+@property --og-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes og-rim-spin {
+  to {
+    --og-angle: 360deg;
+  }
+}
+
+.og-shimmer-frame {
+  position: relative;
+  border-color: transparent;
+  background:
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    conic-gradient(
+      from var(--og-angle),
+      var(--border) 0deg,
+      var(--border) 280deg,
+      var(--accent-clay) 325deg,
+      var(--border) 360deg
+    )
+    border-box;
+  animation: og-rim-spin 7s linear infinite;
+}
+
+.og-magnetic {
+  will-change: transform;
+}
+
 .og-code-well {
   background-color: var(--surface-sunk);
   border: 1px solid var(--border);

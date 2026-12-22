@@ -11,6 +11,7 @@ import "../styles/global.css";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer.astro";
 import AmbientShader from "../components/AmbientShader";
+import PointerAura from "../components/PointerAura";
 import ScrollProgress from "../components/ScrollProgress";
 import SmoothScroll from "../components/SmoothScroll";
 
@@ -40,10 +41,10 @@ const {
     <script is:inline>
       try {
         const stored = localStorage.getItem("og-theme");
-        const preferred = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-        document.documentElement.setAttribute("data-theme", stored === "dark" || stored === "light" ? stored : preferred);
+        // Default to formal Anthropic Obsidian dark theme unless user explicitly chose light.
+        document.documentElement.setAttribute("data-theme", stored === "light" ? "light" : "dark");
       } catch {
-        document.documentElement.setAttribute("data-theme", "light");
+        document.documentElement.setAttribute("data-theme", "dark");
       }
     </script>
   </head>
@@ -52,6 +53,7 @@ const {
     <ScrollProgress client:idle />
     <SmoothScroll client:idle />
     {showShader && <AmbientShader client:load />}
+    {showShader && <PointerAura client:idle />}
     <Navbar client:load />
     <main id="main-content" style="position: relative; z-index: 1;">
       <slot />

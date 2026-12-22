@@ -4,7 +4,10 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 gsap.registerPlugin(ScrollTrigger);
 
-/** Attaches calm editorial scroll-linked reveals to `[data-reveal]` sections. */
+/**
+ * Lightweight scroll choreography using GPU transform-only motion (no opacity/layout thrash
+ * when scrolling back up from bottom to top).
+ */
 export default function ScrollChoreography() {
   const ranRef = useRef(false);
 
@@ -19,16 +22,15 @@ export default function ScrollChoreography() {
       for (const el of targets) {
         gsap.fromTo(
           el,
-          { opacity: 0, y: 20 },
+          { y: 18 },
           {
-            opacity: 1,
             y: 0,
-            duration: 0.65,
-            ease: "power3.out",
+            duration: 0.55,
+            ease: "power2.out",
             clearProps: "transform",
             scrollTrigger: {
               trigger: el,
-              start: "top 88%",
+              start: "top 92%",
               once: true,
             },
           }
@@ -37,7 +39,6 @@ export default function ScrollChoreography() {
 
       const heroItems = gsap.utils.toArray<HTMLElement>("[data-hero-stagger]");
       if (heroItems.length) {
-        // Keep hero content opaque at first paint for instant LCP and zero flash.
         gsap.fromTo(
           heroItems,
           { y: 10 },
