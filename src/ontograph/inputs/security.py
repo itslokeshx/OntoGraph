@@ -71,6 +71,12 @@ class ProductionRedactor:
         return self._base.in_pem_block
 
     def redact_line(self, line: str) -> str:
+        if not self._base.in_pem_block and "eyJ" in line and "." in line:
+            line, n_jwt = _JWT_RE.subn("[REDACTED_JWT]", line)
+            if n_jwt:
+                self.extra_redaction_count += n_jwt
+                self.categories.add("jwt")
+
         before_base = self._base.redaction_count
         out = self._base.redact_line(line)
         if self._base.redaction_count > before_base:
@@ -86,14 +92,13 @@ class ProductionRedactor:
         if "[REDACTED_PRIVATE_KEY" in out:
             return out
 
-        if "eyJ" in out and "." in out:
-            out, n = _JWT_RE.subn("[REDACTED_JWT]", out)
-            if n:
-                self.extra_redaction_count += n
-                self.categories.add("jwt")
-
         low = out.lower()
-        if ":" in out and ("x-session" in low or "x-access" in low or "x-refresh" in low or "proxy-auth" in low):
+        if ":" in out and (
+            "x-session" in low
+            or "x-access" in low
+            or "x-refresh" in low
+            or "proxy-auth" in low
+        ):
             out, n = _EXTRA_HEADER_RE.subn(r"\1[REDACTED]", out)
             if n:
                 self.extra_redaction_count += n
@@ -166,13 +171,19 @@ def _validate_root_candidate(root: str | Path) -> Path:
     return Path(os.path.realpath(s))
 
 
-def _walk_open_regular_under_root(root: Path, rel_parts: tuple[str, ...], raw_display: str) -> tuple[int, str, int]:
+def _walk_open_regular_under_root(
+    root: Path, rel_parts: tuple[str, ...], raw_display: str
+) -> tuple[int, str, int]:
     """Descriptor-walk `rel_parts` beneath `root` using `openat(..., O_NOFOLLOW)`."""
     if not rel_parts:
-        raise WorkspaceSecurityError(f"Log path resolves to a directory, not a file: {raw_display!r}")
+        raise WorkspaceSecurityError(
+            f"Log path resolves to a directory, not a file: {raw_display!r}"
+        )
     for part in rel_parts:
         if not part or part in (".", "..") or "\x00" in part:
-            raise WorkspaceSecurityError(f"Path traversal or invalid segment in log_path: {raw_display!r}")
+            raise WorkspaceSecurityError(
+                f"Path traversal or invalid segment in log_path: {raw_display!r}"
+            )
 
     dir_flags = (
         os.O_RDONLY
@@ -198,11 +209,13 @@ def _walk_open_regular_under_root(root: Path, rel_parts: tuple[str, ...], raw_di
                 next_fd = os.open(part, step_flags, dir_fd=cur_fd)
             except OSError as exc:
                 if exc.errno == errno.ELOOP:
+                    safe_p = sanitize_error_message(raw_display)
                     raise WorkspaceSecurityError(
-                        f"Symlink component rejected for log_path: {sanitize_error_message(raw_display)!r}"
+                        f"Symlink component rejected for log_path: {safe_p!r}"
                     ) from exc
+                safe_err = sanitize_error_message(exc.strerror or str(exc))
                 raise WorkspaceSecurityError(
-                    f"Cannot traverse log_path component: {sanitize_error_message(exc.strerror or str(exc))}"
+                    f"Cannot traverse log_path component: {safe_err}"
                 ) from exc
             os.close(cur_fd)
             cur_fd = next_fd

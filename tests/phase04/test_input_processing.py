@@ -1,4 +1,4 @@
-"""Comprehensive Phase 4B tests: distillation, security, large inputs, caching, CLI & integration."""
+"""Phase 4B tests: distillation, security, large inputs, caching, CLI & integration."""
 
 from __future__ import annotations
 
@@ -121,7 +121,7 @@ def test_multilanguage_distillation_causes_http_db_and_third_party_policy(tmp_pa
     noisy_log = "\n".join(
         [
             "INFO 2026-12-22T10:00:00Z healthcheck ok worker=1",
-            *[f"INFO 2026-12-22T10:00:{i % 60:02d}Z heartbeat tick {i}" for i in range(40)],
+            *[f"INFO 2026-12-22T10:00:{i % 60:02d}Z heartbeat tick {1000 + i}" for i in range(200)],
             "ERROR req_id=req_abc123 trace_id=tr_999 POST /api/checkout status=500",
             "Traceback (most recent call last):",
             '  File "app/payments.py", line 88, in charge_card',
@@ -172,14 +172,20 @@ def test_multilanguage_distillation_causes_http_db_and_third_party_policy(tmp_pa
     assert any("direct cause" in c for c in res.exception_causes)
     assert any("SQLException" in c for c in res.exception_causes)
     assert any(e.kind == "db_error" and "deadlock" in e.message for e in res.extracted_errors)
-    assert any(h.method == "POST" and h.route == "/api/checkout" and h.status_code == 500 for h in res.http_evidence)
+    assert any(
+        h.method == "POST" and h.route == "/api/checkout" and h.status_code == 500
+        for h in res.http_evidence
+    )
     assert any(r.kind == "req_id" and r.value == "req_abc123" for r in res.runtime_ids)
     assert any(r.kind == "trace_id" and r.value == "tr_999" for r in res.runtime_ids)
     assert "tests/test_orders.py::test_checkout_500" in res.failing_tests
     assert res.distilled_bytes < len(noisy_log.encode("utf-8"))
 
     # Third-party-ONLY stack preserves frames instead of stripping everything
-    tp_only = '  File "/usr/lib/python3.12/site-packages/pkg/mod.py", line 10, in run\nRuntimeError: boom'
+    tp_only = (
+        '  File "/usr/lib/python3.12/site-packages/pkg/mod.py", line 10, in run\n'
+        "RuntimeError: boom"
+    )
     res_tp = proc.process(DiagnosticInput(query="boom", log=tp_only), workspace_root=ws)
     assert len(res_tp.frames) == 1
     assert res_tp.frames[0].third_party_kept_reason == "no_app_frames_present"
@@ -357,11 +363,15 @@ def test_large_inputs_inline_and_file_edge_cases(tmp_path: Path) -> None:
         workspace_root=ws,
     )
     assert res_file.status == InputStatus.OK
-    assert res_file.input_lines == 50_000
+    # 1 line from query ("checkout failed") + 50,000 lines from big.log
+    assert res_file.input_lines == 50_001
     assert res_file.overlong_lines == 1
     assert res_file.decode_errors == 1
     assert res_file.duplicate_lines_collapsed >= 48_000
-    assert any(fe.frame.raw_path == "backend/checkout.py" and fe.frame.line == 142 for fe in res_file.frames)
+    assert any(
+        fe.frame.raw_path == "backend/checkout.py" and fe.frame.line == 142
+        for fe in res_file.frames
+    )
     assert any("RareEarlyPaymentTimeoutError" in e.message for e in res_file.extracted_errors)
     assert res_file.distilled_bytes < 16_384
 
@@ -374,7 +384,7 @@ def test_large_inputs_inline_and_file_edge_cases(tmp_path: Path) -> None:
     )
     after_tmp = set(os.listdir(tempfile.gettempdir()))
     assert after_tmp == before_tmp, "Inline log processing must not create temp files"
-    assert res_inline.input_lines == 50_000
+    assert res_inline.input_lines == 50_001
     assert any(fe.frame.raw_path == "backend/checkout.py" for fe in res_inline.frames)
     assert any("RareEarlyPaymentTimeoutError" in e.message for e in res_inline.extracted_errors)
 
@@ -445,7 +455,9 @@ def test_cli_locate_inline_stdin_logpath_and_all_modes(
         FIXTURE_REPO,
         SyncOptions(policy=IndexPolicy(cochange_enabled=False), cache_dir=cache),
     )
-    noise = "\n".join(f"INFO tick {i} Authorization: Bearer sk-HIDDEN_CLI_SECRET_{i}" for i in range(500))
+    noise = "\n".join(
+        f"INFO tick {i} Authorization: Bearer sk-HIDDEN_CLI_SECRET_{i}" for i in range(500)
+    )
     log_text = noise + "\n  at submitOrder (web/src/features/orders/submit.ts:10:5)\n"
 
     # Inline --log via CLI: default output never echoes raw 500-line log or secret

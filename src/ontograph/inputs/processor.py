@@ -52,6 +52,7 @@ from ontograph.retrieval.diagnostics import (
     _is_third_party_frame,
     _normalize_log_path,
 )
+from ontograph.retrieval.query_compaction import compact_query_text
 
 
 class _NoopRedactor(Redactor):
@@ -59,7 +60,6 @@ class _NoopRedactor(Redactor):
 
     def redact_line(self, line: str) -> str:
         return line
-from ontograph.retrieval.query_compaction import compact_query_text
 
 # Additive bounded regexes (fast keyword-gated) for formats Phase 2 did not deeply parse.
 _JAVA_FRAME_RE = re.compile(
@@ -314,7 +314,11 @@ class _EnrichedAccumulator:
                     self.base.result.symbols.append(gsym)
                 self.base._add_record("go_frame", f"{gpath}:{gline}", span, line_no)
                 self._pending_go_func = None
-        elif "(" in stripped and stripped.endswith(")") and not stripped.startswith(("at ", "File ")):
+        elif (
+            "(" in stripped
+            and stripped.endswith(")")
+            and not stripped.startswith(("at ", "File "))
+        ):
             mgf = _GO_FUNC_RE.match(stripped)
             if mgf and ("/" in mgf.group(1) or "." in mgf.group(1)):
                 self._pending_go_func = mgf.group(1)
@@ -435,7 +439,10 @@ class _EnrichedAccumulator:
                 if "[REDACTED" in rv:
                     continue
                 pair = (rk.lower(), rv)
-                if pair not in self._seen_rids and len(self.runtime_ids) < self.limits.max_runtime_ids:
+                if (
+                    pair not in self._seen_rids
+                    and len(self.runtime_ids) < self.limits.max_runtime_ids
+                ):
                     self._seen_rids.add(pair)
                     self.runtime_ids.append(
                         RuntimeIdEvidence(kind=rk.lower(), value=rv, line=line_no, source=source)
@@ -500,7 +507,9 @@ class _WorkspaceEvidenceCache:
             self._entries.move_to_end(full_key)
             return entry.processed
 
-    def put(self, session_id: str, workspace_id: str, key_digest: str, value: ProcessedInput) -> None:
+    def put(
+        self, session_id: str, workspace_id: str, key_digest: str, value: ProcessedInput
+    ) -> None:
         now = time.monotonic()
         full_key = (workspace_id, session_id, key_digest)
         with self._lock:
@@ -712,7 +721,7 @@ class InputProcessor:
         workspace_id: str | None = None,
         deadline_monotonic: float | None = None,
     ) -> ProcessedInput:
-        """Validate, redact, and deterministically distill input into a single CompiledDiagnostics."""
+        """Validate, redact, and distill input into one CompiledDiagnostics pass."""
         t0 = time.perf_counter()
         mode = _detect_input_mode(inp)
         q_bytes = _utf8_len(inp.query) if isinstance(inp.query, str) else 0
@@ -796,7 +805,10 @@ class InputProcessor:
                 elapsed_ms=(time.perf_counter() - t0) * 1000.0,
             )
 
-        ws_id = workspace_id or hashlib.sha256(str(workspace_root.resolve()).encode()).hexdigest()[:16]
+        ws_id = (
+            workspace_id
+            or hashlib.sha256(str(workspace_root.resolve()).encode()).hexdigest()[:16]
+        )
         if deadline_monotonic is None:
             deadline_monotonic = time.monotonic() + (inp.deadline_ms / 1000.0)
 
@@ -878,7 +890,6 @@ class InputProcessor:
             total_lines = len(red_query.splitlines()) if red_query else 0
             decode_errors = 0
             log_file_bytes = 0
-            file_lines = 0
             log_sha256: str | None = None
             sources_used: list[str] = []
 
@@ -981,7 +992,6 @@ class InputProcessor:
                 finally:
                     os.close(fd_local)
                 log_file_bytes = fb
-                file_lines = fl
                 total_bytes += fb
                 total_lines += fl
                 decode_errors += f_dec
@@ -1016,7 +1026,9 @@ class InputProcessor:
         frames_kept, dropped_tp = acc.select_frames()
         # Sort templates by descending repeat count for concise summary (never echoes full log).
         top_tpls = tuple(
-            sorted(diag.templates, key=lambda t: (-t.count, t.first_line))[:DEFAULT_MAX_TEMPLATES_SUMMARY]
+            sorted(diag.templates, key=lambda t: (-t.count, t.first_line))[
+                :DEFAULT_MAX_TEMPLATES_SUMMARY
+            ]
         )
         dup_collapsed = sum(max(0, t.count - 1) for t in diag.templates)
 
@@ -1061,7 +1073,13 @@ class InputProcessor:
             "sources": sources_used,
             "verified_log_path": verified_log_path,
             "log_sha256": log_sha256,
-            "deep_parsed_formats": ["python_trace", "js_v8_trace", "ts_diagnostic", "java_trace", "go_panic_trace"],
+            "deep_parsed_formats": [
+                "python_trace",
+                "js_v8_trace",
+                "ts_diagnostic",
+                "java_trace",
+                "go_panic_trace",
+            ],
             "lexical_fallback_formats": ["rust", "php", "ruby", "sql_unstructured", "generic_text"],
             "assertions_verified_in_repo": False,
             "extracted_evidence_verified_in_repo": False,
