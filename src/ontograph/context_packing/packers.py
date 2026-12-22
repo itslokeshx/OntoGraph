@@ -346,12 +346,16 @@ def pack_task_context(
 
 def _compact_fallback_reason(reason: str, actual_ranker: str) -> str:
     low = reason.lower()
-    if "not installed" in low:
-        prefix = "fast_dep_missing" if "fast_unavailable" in low else "model_dep_missing"
+    if "runtime_error" in low:
+        prefix = "model_runtime_error"
     elif "sha-256" in low or "corrupt" in low or "valid utf-8" in low or "tree header" in low:
         prefix = "model_corrupt"
     elif "schema" in low or "ontology" in low or "digest" in low:
         prefix = "model_schema_mismatch"
+    elif "bundle_invalid" in low:
+        prefix = "model_bundle_invalid"
+    elif "not installed" in low:
+        prefix = "fast_dep_missing" if "fast_unavailable" in low else "model_dep_missing"
     elif "not configured" in low or "not found" in low or "does not exist" in low:
         prefix = "model_not_found"
     elif "graph_unavailable" in low:
@@ -462,6 +466,10 @@ def pack_bug_localization(
             env["deg"] = True
             if rm.fallback_reason:
                 env["fb"] = _compact_fallback_reason(rm.fallback_reason, rm.actual_ranker)
+        elif rm.requested_mode == "auto":
+            env["deg"] = False
+        if rm.selection_reason and (rm.requested_mode == "auto" or rm.degraded):
+            env["sel"] = rm.selection_reason
         if keep_meta:
             env["anc_ret"] = rm.anchor_retention_enforced
             env["anc_prot"] = rm.protect_direct_anchors
@@ -493,7 +501,16 @@ def pack_bug_localization(
         quality_warnings = [
             w
             for w in res.degraded_reasons[:3]
-            if not w.startswith(("fast_unavailable:", "graph_unavailable:"))
+            if not w.startswith(
+                (
+                    "fast_unavailable:",
+                    "graph_unavailable:",
+                    "fast_runtime_error:",
+                    "graph_runtime_error:",
+                    "fast_bundle_invalid:",
+                    "graph_bundle_invalid:",
+                )
+            )
             and w != rm.fallback_reason
         ]
         cand = _finish(

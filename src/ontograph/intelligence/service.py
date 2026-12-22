@@ -123,7 +123,7 @@ class CodebaseIntelligenceService:
             from ontograph.inference.engine import InferenceEngine
 
             cfg = InferenceConfig(
-                default_mode=RankingMode(mode) if mode else RankingMode.FAST,
+                default_mode=RankingMode(mode) if mode else RankingMode.AUTO,
                 model_root=model_root,
                 lightgbm_bundle_dir=lightgbm_dir,
                 compact_gnn_bundle_dir=gnn_dir,

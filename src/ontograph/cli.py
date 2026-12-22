@@ -124,50 +124,64 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
             if mroot_arg
             else (lgb_resolved.parent if lgb_resolved is not None else Path("artifacts/models"))
         )
+        lgb_pkg = _iu.find_spec("lightgbm") is not None
+        torch_pkg = _iu.find_spec("torch") is not None
         bundle_health: dict[str, Any] = {}
-        for key, bdir_opt, rel, fn in (
+        for key, bdir_opt, rel, fn, rt_ok in (
             (
                 "lightgbm_tuned",
                 lgb_resolved,
                 DEFAULT_LIGHTGBM_BUNDLE_REL,
                 verify_lightgbm_bundle,
+                lgb_pkg,
             ),
             (
                 "compact_gnn",
                 gnn_resolved,
                 DEFAULT_COMPACT_GNN_BUNDLE_REL,
                 verify_compact_gnn_bundle,
+                torch_pkg,
             ),
         ):
             bdir = bdir_opt if bdir_opt is not None else (mroot / rel)
             if not bdir.is_dir():
                 bundle_health[key] = {
+                    "runtime_available": rt_ok,
+                    "bundle_available": False,
+                    "bundle_verified": False,
                     "present": False,
                     "verified": False,
                     "loaded": False,
+                    "active": False,
                     "status": "missing",
                 }
                 continue
             try:
                 ver_obj: Any = fn(bdir, inf_cfg)
                 bundle_health[key] = {
+                    "runtime_available": rt_ok,
+                    "bundle_available": True,
+                    "bundle_verified": True,
                     "present": True,
                     "verified": True,
                     "loaded": False,
+                    "active": False,
                     "status": "ok",
                     "model_version": ver_obj.model_version,
                 }
             except Exception as exc:
                 bundle_health[key] = {
+                    "runtime_available": rt_ok,
+                    "bundle_available": True,
+                    "bundle_verified": False,
                     "present": True,
                     "verified": False,
                     "loaded": False,
+                    "active": False,
                     "status": "invalid",
                     "error": str(exc)[:160],
                 }
 
-        lgb_pkg = _iu.find_spec("lightgbm") is not None
-        torch_pkg = _iu.find_spec("torch") is not None
         troubleshooting: list[str] = []
         if mcp_ver is None:
             troubleshooting.append(
@@ -177,21 +191,52 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
             troubleshooting.append(
                 f"Index workspace first: `ontograph index {args.workspace}`."
             )
-        if not bundle_health["lightgbm_tuned"]["verified"]:
+        if not bundle_health["compact_gnn"]["bundle_verified"] and (
+            bundle_health["compact_gnn"]["bundle_available"]
+        ):
             troubleshooting.append(
-                "Tuned LightGBM bundle missing/invalid; `locate_bug` will fall back cleanly "
-                "to `light` (C1)."
+                "Compact GNN bundle failed verification; `auto` skips it unless valid."
             )
-        if not lgb_pkg:
+        if not bundle_health["lightgbm_tuned"]["bundle_verified"] and (
+            bundle_health["lightgbm_tuned"]["bundle_available"]
+        ):
             troubleshooting.append(
-                "Optional `lightgbm` not installed; `fast` mode falls back to deterministic "
-                "`light` (C1)."
+                "Tuned LightGBM bundle failed verification; `auto` skips it unless valid."
             )
         if not torch_pkg:
             troubleshooting.append(
-                "Optional `torch` not installed; `graph` mode falls back to `fast` or `light` (C1)."
+                "Optional `torch` not installed; Compact GNN (.npz requires torch) is skipped "
+                "in `auto` mode."
+            )
+        if not lgb_pkg:
+            troubleshooting.append(
+                "Optional `lightgbm` not installed; `auto` selects deterministic `light_c1` "
+                "(no ML required)."
             )
 
+        ranker_status: dict[str, Any] = {
+            "light": {
+                "runtime_available": True,
+                "bundle_available": False,
+                "bundle_verified": True,
+                "loaded": True,
+                "active": False,
+            },
+            "fast": {
+                "runtime_available": lgb_pkg,
+                "bundle_available": bundle_health["lightgbm_tuned"]["bundle_available"],
+                "bundle_verified": bundle_health["lightgbm_tuned"]["bundle_verified"],
+                "loaded": False,
+                "active": False,
+            },
+            "graph": {
+                "runtime_available": torch_pkg,
+                "bundle_available": bundle_health["compact_gnn"]["bundle_available"],
+                "bundle_verified": bundle_health["compact_gnn"]["bundle_verified"],
+                "loaded": False,
+                "active": False,
+            },
+        }
         mcp_info: dict[str, Any] = {
             "installed": mcp_ver is not None,
             "sdk_version": mcp_ver,
@@ -207,10 +252,14 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
                 "get_index_status",
             ],
             "supported_config_clients": list(ALL_CLIENTS),
+            "default_bug_mode": "auto",
+            "active_ranker": None,
+            "compact_gnn_numpy_torch_free": False,
             "optional_ml": {
                 "lightgbm": lgb_pkg,
                 "torch": torch_pkg,
             },
+            "rankers": ranker_status,
             "model_bundles": bundle_health,
             "workspace_status": {
                 "ready": bool(ws_info.get("ready")) if ws_info else None,
@@ -981,6 +1030,8 @@ def _cmd_locate(args: argparse.Namespace) -> int:
         f"Locate [{result.retrieval_status}] mode={rm.requested_mode} -> "
         f"ranker={rm.actual_ranker} ({rm.model_version}) "
         f"health={rm.health_status.value} degraded={rm.degraded}",
+        f"Selection: {rm.selection_reason or 'n/a'}"
+        + (f" | fallback={rm.fallback_reason}" if rm.fallback_reason else ""),
         f"Snapshot: {result.snapshot_id} (gen={result.generation}) | "
         f"pool={result.total_pool_size} nodes={result.projected_nodes} "
         f"edges={result.projected_edges}",
@@ -1518,11 +1569,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_loc = sub.add_parser(
         "locate",
-        help="Phase 4A local CPU bug localization (fast|graph|light ranker modes)",
+        help="Phase 4A local CPU bug localization (auto|graph|fast|light ranker modes)",
     )
     p_loc.add_argument("repo")
     p_loc.add_argument("--query", default="")
-    p_loc.add_argument("--mode", choices=("fast", "graph", "light"), default="fast")
+    p_loc.add_argument("--mode", choices=("auto", "fast", "graph", "light"), default="auto")
     p_loc.add_argument("--model-dir", default=None)
     p_loc.add_argument("--lightgbm-dir", default=None)
     p_loc.add_argument("--gnn-dir", default=None)
@@ -1572,7 +1623,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_tc.add_argument("repo")
     p_tc.add_argument("--query", default="")
     p_tc.add_argument("--intent", default=None)
-    p_tc.add_argument("--mode", choices=("fast", "graph", "light"), default=None)
+    p_tc.add_argument("--mode", choices=("auto", "fast", "graph", "light"), default=None)
     p_tc.add_argument("--model-dir", default=None)
     p_tc.add_argument("--log", default="")
     p_tc.add_argument("--log-path", default=None)
@@ -1636,7 +1687,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_srv.add_argument("--allowed-origin", action="append", default=None)
     p_srv.add_argument("--output-mode", choices=("auto", "structured", "text"), default="auto")
     p_srv.add_argument("--budget", default="balanced")
-    p_srv.add_argument("--bug-mode", choices=("fast", "graph", "light"), default="fast")
+    p_srv.add_argument("--bug-mode", choices=("auto", "fast", "graph", "light"), default="auto")
     p_srv.add_argument("--model-dir", default=None)
     p_srv.add_argument("--lightgbm-dir", default=None)
     p_srv.add_argument("--gnn-dir", default=None)
@@ -1671,7 +1722,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_cfg.add_argument("--transport", choices=("stdio", "streamable-http"), default="stdio")
     p_cfg.add_argument("--url", default="http://127.0.0.1:8765/mcp")
     p_cfg.add_argument("--server-name", default="ontograph")
-    p_cfg.add_argument("--bug-mode", choices=("fast", "graph", "light"), default="fast")
+    p_cfg.add_argument("--bug-mode", choices=("auto", "fast", "graph", "light"), default="auto")
     p_cfg.add_argument("--budget", default="balanced")
     p_cfg.add_argument("--auth-header-env", default=None)
     p_cfg.add_argument("--json", action="store_true")

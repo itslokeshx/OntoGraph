@@ -59,8 +59,12 @@ For general exploration: `get_codebase_context`, `get_task_context`, `find_symbo
 
 ## Measured Results
 
-- **Held-out bug localization (`n = 1,892`, Python/JS/TS/mixed, [`test_final_evaluation.md`](reports/phase03/test_final_evaluation.md)):**
-  `light` deterministic `C1` floor; `fast` tuned LightGBM `nDCG@10 = 0.6051` / `Hit@10 = 0.8774`; `graph` compact `Rel-GATv2` `nDCG@10 = 0.6116` / `Hit@10 = 0.8916` *(not statistically significant over `fast` under the frozen primary test)*.
+- **Held-out bug localization (`n = 1,892`, single seed `42`, [`test_final_evaluation.md`](reports/phase03/test_final_evaluation.md)):**
+  Default mode `auto` selects `compact_gnn -> lgb_tuned -> light_c1` (returns `deg: false` for normal selection, including `light_c1` on zero-ML installs; explicit `graph`/`fast` overrides return `deg: true` when unavailable).
+  - `light_c1` (`graph_assisted_c1`): E2E `nDCG@10 = 0.5490`, `Hit@10 = 0.8462` *(pool `Any-Gold = 0.9836`, `All-Gold = 0.9228`; no `Recall@10` column in the frozen report)*.
+  - `lgb_tuned`: E2E `nDCG@10 = 0.6051`, `Hit@10 = 0.8774`, single-query CPU model inference `p95 = 1.31 ms`.
+  - `compact_gnn` (`126,151` params): E2E `nDCG@10 = 0.6116`, `Hit@10 = 0.8916`, single-query CPU model inference `p95 = 8.20 ms` *(not statistically significant over `lgb_tuned` under the frozen primary CI `[-0.0001, +0.0129]`; exported `.npz` weights still require PyTorch in the current implementation)*.
+  Model inference latency above excludes indexing, retrieval, packing, MCP transport, and LLM turn time. No claim is made that `auto` routing improves end-to-end agent performance until controlled live benchmarks establish this.
 - **MCP conformance (local Linux loopback HTTP):** `32/32` applicable checks passed with `@modelcontextprotocol/conformance@0.2.0` (`2026-07-28`: `tools-list` `4/4`, `caching` `7/7`, `http-header-validation` `14/14`, `dns-rebinding-protection` `2/2`; `2025-11-25`: `tools-list` `3/3`, `dns-rebinding-protection` `2/2`).
 - **Tool prompt overhead (measured `SERVER_INSTRUCTIONS` + 7 `TOOL_DESCRIPTIONS`):** reduced from `2,736` chars (`912` est. tokens) to `959` chars (`322` est. tokens sum / `320` whole div3) under `est_utf8_div3`.
 - **165K-file synthetic repo deterministic replay (`light` mode, debugging fixture only — not held-out):**

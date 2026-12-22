@@ -103,7 +103,7 @@ class MCPServerConfig:
     allowed_origins: tuple[str, ...] = ()
     output_mode: OutputMode = "auto"
     default_budget: str | int = "balanced"
-    default_bug_mode: str = "fast"
+    default_bug_mode: str = "auto"
     model_root: Path | None = None
     lightgbm_dir: Path | None = None
     gnn_dir: Path | None = None
@@ -143,7 +143,7 @@ class MCPServerConfig:
             raise OntoGraphError(f"Unsupported MCP transport: {self.transport!r}")
         if self.output_mode not in ("auto", "structured", "text"):
             raise OntoGraphError(f"Unsupported output_mode: {self.output_mode!r}")
-        if self.default_bug_mode not in ("fast", "graph", "light"):
+        if self.default_bug_mode not in ("auto", "fast", "graph", "light"):
             raise OntoGraphError(f"Unsupported default_bug_mode: {self.default_bug_mode!r}")
         if not (1 <= int(self.port) <= 65535):
             raise OntoGraphError(f"Port must be in [1, 65535], got {self.port}")

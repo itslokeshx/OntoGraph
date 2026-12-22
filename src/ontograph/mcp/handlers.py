@@ -399,6 +399,7 @@ def handle_locate_bug(
             status=doc.get("st"),
             req_mode=req_mode,
             actual=loc.ranking.actual_ranker,
+            selection=loc.ranking.selection_reason,
             degraded=loc.ranking.degraded,
             bytes=len(raw),
             ms=round((time.perf_counter() - t0) * 1000.0, 2),
@@ -654,58 +655,93 @@ def _available_inference_modes(state: MCPAppState) -> dict[str, Any]:
         resolve_lightgbm_bundle_dir,
     )
 
-    lgb_pkg = _present("lightgbm")
-    torch_pkg = _present("torch")
-    cfg = InferenceConfig(
-        default_mode=RankingMode(state.config.default_bug_mode),
-        model_root=state.config.model_root,
-        lightgbm_bundle_dir=state.config.lightgbm_dir,
-        compact_gnn_bundle_dir=state.config.gnn_dir,
-        cpu_threads=state.config.cpu_threads,
-    )
-
-    def _check_ranker(mode_name: str, pkg_ok: bool, pkg_name: str) -> dict[str, Any]:
-        loaded = False
-        if state._bug_engine is not None:
-            if mode_name == "fast":
-                loaded = bool(state._bug_engine._lgb.loaded)
-            elif mode_name == "graph":
-                loaded = bool(state._bug_engine._gnn.loaded)
-        if not pkg_ok:
-            return {"loaded": False, "available": False, "reason": f"{pkg_name}_not_installed"}
-        bdir = (
-            resolve_lightgbm_bundle_dir(cfg)
-            if mode_name == "fast"
-            else resolve_compact_gnn_bundle_dir(cfg)
+    active_ranker: str | None = None
+    if state._bug_engine is not None:
+        active_ranker = state._bug_engine.active_ranker
+        health_map = state._bug_engine.health()
+        lgb_pkg = bool(health_map["fast"].runtime_available)
+        torch_pkg = bool(health_map["graph"].runtime_available)
+        rankers_out = {
+            k: {
+                "runtime_available": bool(r.runtime_available),
+                "bundle_available": bool(r.bundle_available),
+                "bundle_verified": bool(r.bundle_verified),
+                "loaded": bool(r.loaded),
+                "available": bool(r.runtime_available and r.bundle_verified),
+                "active": bool(r.active),
+                "reason": r.reason,
+            }
+            for k, r in health_map.items()
+        }
+    else:
+        lgb_pkg = _present("lightgbm")
+        torch_pkg = _present("torch")
+        cfg = InferenceConfig(
+            default_mode=RankingMode(state.config.default_bug_mode),
+            model_root=state.config.model_root,
+            lightgbm_bundle_dir=state.config.lightgbm_dir,
+            compact_gnn_bundle_dir=state.config.gnn_dir,
+            cpu_threads=state.config.cpu_threads,
         )
-        if bdir is None or not bdir.is_dir():
-            return {"loaded": False, "available": False, "reason": "bundle_not_found"}
-        try:
-            if mode_name == "fast":
-                verify_lightgbm_bundle(bdir, cfg)
-            else:
-                verify_compact_gnn_bundle(bdir, cfg)
-            return {"loaded": loaded, "available": True, "reason": None}
-        except Exception as exc:
-            return {"loaded": False, "available": False, "reason": str(exc)[:80]}
 
-    fast_info = _check_ranker("fast", lgb_pkg, "lightgbm")
-    graph_info = _check_ranker("graph", torch_pkg, "torch")
-    modes = ["light"]
-    if fast_info["available"]:
+        def _check_ranker(mode_name: str, pkg_ok: bool, pkg_name: str) -> dict[str, Any]:
+            bdir = (
+                resolve_lightgbm_bundle_dir(cfg)
+                if mode_name == "fast"
+                else resolve_compact_gnn_bundle_dir(cfg)
+            )
+            bundle_avail = bdir is not None and bdir.is_dir()
+            bundle_ver = False
+            reason: str | None = None
+            if bundle_avail and bdir is not None:
+                try:
+                    if mode_name == "fast":
+                        verify_lightgbm_bundle(bdir, cfg)
+                    else:
+                        verify_compact_gnn_bundle(bdir, cfg)
+                    bundle_ver = True
+                except Exception as exc:
+                    reason = str(exc)[:80]
+            else:
+                reason = "bundle_not_found"
+            if bundle_ver and not pkg_ok:
+                reason = f"{pkg_name}_not_installed"
+            return {
+                "runtime_available": pkg_ok,
+                "bundle_available": bundle_avail,
+                "bundle_verified": bundle_ver,
+                "loaded": False,
+                "available": pkg_ok and bundle_ver,
+                "active": False,
+                "reason": reason,
+            }
+
+        rankers_out = {
+            "light": {
+                "runtime_available": True,
+                "bundle_available": False,
+                "bundle_verified": True,
+                "loaded": True,
+                "available": True,
+                "active": False,
+                "reason": None,
+            },
+            "fast": _check_ranker("fast", lgb_pkg, "lightgbm"),
+            "graph": _check_ranker("graph", torch_pkg, "torch"),
+        }
+
+    modes = ["auto", "light"]
+    if rankers_out["fast"]["available"]:
         modes.append("fast")
-    if graph_info["available"]:
+    if rankers_out["graph"]["available"]:
         modes.append("graph")
     return {
         "modes": modes,
         "default": state.config.default_bug_mode,
+        "active_ranker": active_ranker,
         "lgb": lgb_pkg,
         "torch": torch_pkg,
-        "rankers": {
-            "light": {"loaded": True, "available": True, "reason": None},
-            "fast": fast_info,
-            "graph": graph_info,
-        },
+        "rankers": rankers_out,
     }
 
 

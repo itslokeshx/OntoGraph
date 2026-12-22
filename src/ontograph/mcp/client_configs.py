@@ -54,7 +54,7 @@ class ClientConfigOutput:
     verification_status: str
 
 
-def _stdio_args(workspace: Path, *, mode: str = "fast", budget: str = "balanced") -> list[str]:
+def _stdio_args(workspace: Path, *, mode: str = "auto", budget: str = "balanced") -> list[str]:
     return [
         "serve",
         "--workspace",
@@ -80,7 +80,7 @@ def generate_client_config(
     transport: Literal["stdio", "streamable-http"] = "stdio",
     url: str = "http://127.0.0.1:8765/mcp",
     server_name: str = "ontograph",
-    bug_mode: str = "fast",
+    bug_mode: str = "auto",
     budget: str = "balanced",
     auth_header_env: str | None = None,
 ) -> ClientConfigOutput:

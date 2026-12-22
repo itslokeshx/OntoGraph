@@ -85,7 +85,14 @@ Cloud agents running outside your machine **cannot** reach `http://127.0.0.1:876
 OpenCode initializes MCP servers asynchronously (`~1–3s` after server boot). Running `opencode mcp list --standalone` immediately exits before async initialization finishes and prints `No MCP servers configured`; similarly, `opencode mcp list --server <url>` may omit `location[directory]`. Check `GET /api/mcp?location[directory]=<abs_workspace>` or wait a few seconds in a running OpenCode session to confirm `✓ ontograph  connected`.
 
 ### Installing Learned Ranking Models (Optional)
-Verified installed wheel `ontograph-0.1.0rc1-py3-none-any.whl[mcp]` supports all 3 modes when `lightgbm==4.7.0`, CPU `torch==2.16.0+cpu`, `safetensors==0.8.0`, and checksum-verified `artifacts/models/` are present (`--model-dir artifacts/models`). Without them, `locate_bug` falls back explicitly to deterministic `light` (`deg: true`, `ranker: "light_c1"`).
+Default `--bug-mode auto` selects `compact_gnn -> lgb_tuned -> light_c1` lazily (no eager loading on status checks). In `auto` mode, choosing `light_c1` on a zero-ML install returns `deg: false`. Explicit `--mode graph` or `--mode fast` overrides return `deg: true` with fallback metadata if unavailable. Note that exported Compact GNN `.npz` weights are pickle-free storage only — `CompactGNNRanker` still requires PyTorch.
+
+Held-out single-seed (`seed=42`, `n = 1,892`) reference (`reports/phase03/test_final_evaluation.md`):
+- `light_c1`: E2E `nDCG@10 = 0.5490`, `Hit@10 = 0.8462`
+- `lgb_tuned`: E2E `nDCG@10 = 0.6051`, `Hit@10 = 0.8774`, single-query CPU model inference `p95 = 1.31 ms`
+- `compact_gnn` (`126,151` params): E2E `nDCG@10 = 0.6116`, `Hit@10 = 0.8916`, single-query CPU model inference `p95 = 8.20 ms`
+
+These model inference latencies are separate from end-to-end agent latency, and no claim is made that `auto` routing improves agent performance until controlled live benchmarks establish it.
 
 ## 4. Platform Notes
 

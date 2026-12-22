@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 BudgetArg = Literal["minimal", "balanced", "deep"] | int
-BugModeArg = Literal["fast", "graph", "light"]
+BugModeArg = Literal["auto", "fast", "graph", "light"]
 IntentArg = Literal[
     "architecture_understanding",
     "feature_implementation",
@@ -170,7 +170,7 @@ class LocateBugArgs(_StrictInput):
     )
     mode: BugModeArg | None = Field(
         default=None,
-        description="Ranker mode: fast (tuned LightGBM), graph (compact GNN), or light (C1).",
+        description="auto (compact_gnn->lgb_tuned->light_c1), graph, fast, or light.",
     )
     limit: int = Field(default=10, ge=1, le=25, description="Max ranked suspect files.")
     include_tests: bool = Field(default=False, description="Include test files in ranking.")
