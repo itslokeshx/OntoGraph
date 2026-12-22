@@ -1,6 +1,6 @@
-# OntoGraph `v0.1.0-rc1` Release Notes (Phase 4 Complete on `phase4`)
+# OntoGraph `v0.1.0rc1` Release Notes (Phase 4 Complete on `phase4`)
 
-> **Pre-publication release candidate:** OntoGraph is **not** published to PyPI yet and `phase4` has **not** been merged into `main`. No `LICENSE` file is committed yet — the repository owner must choose and add one prior to public distribution.
+> **Pre-publication release candidate:** Package version aligned to PEP 440 **`0.1.0rc1`** (`pyproject.toml`, `ontograph.__version__`, MCP server version, and built wheel `ontograph-0.1.0rc1-py3-none-any.whl`). OntoGraph is **not** published to PyPI yet and `phase4` has **not** been merged into `main`. No `LICENSE` file is committed yet — see [`licensing_review.md`](licensing_review.md).
 
 ## Highlights
 
@@ -13,7 +13,10 @@
 
 - **5K–50K Metadata-Scan Optimization:** Eliminated `PurePosixPath` churn and `6 × N` test-file rescans in `intelligence/context.py` and `intelligence/architecture.py` (`get_task_context` at `5,000` files: `390.33 ms` → `~33 ms` p50, **`>11×`** faster; `get_codebase_context` at `5,000` files: `85.96 ms` → `~40 ms` p50).
 - **Upgraded `ontograph doctor --mcp`:** Verifies production model bundles (without importing `torch`/`lightgbm`), reports optional ML availability, transports, workspace status, and actionable troubleshooting hints.
-- **Release Packaging & Docs:** Verified clean wheel + sdist build, clean venv install, `pipx`/`uvx` local wheel workflow, optional agent instructions (`docs/mcp/AGENT_INSTRUCTIONS.md`), model provenance manifest, and updated `README.md`.
+- **Clean wheel / `uvx` / `pipx` + `light`/`fast`/`graph` verification:** Verified installed `ontograph-0.1.0rc1-py3-none-any.whl[mcp]` with `lightgbm==4.7.0`, `torch==2.16.0+cpu`, `safetensors==0.8.0`, and `artifacts/models/` in all 3 modes (`degraded=False`).
+- **OpenCode `v2.6.6` live connect & reconnect:** Root-caused `No MCP servers configured` (`opencode mcp list` runs before async MCP init completes and omits `location[directory]`); confirmed live `status: "connected"` over **both** `stdio` and `streamable-http`, disconnect/reconnect (`204`), and `✓ ontograph  connected`.
+- **Codex `0.179.0` schema verification:** Verified `codex mcp add` / `list` in isolated `CODEX_HOME` matches our generated TOML byte-for-byte (`enabled`).
+- **Licensing & redistribution audit:** Added [`licensing_review.md`](licensing_review.md) with dependency/dataset/model notes and owner license options (no license selected unilaterally).
 
 ## Core & Optional Dependency License Inventory
 

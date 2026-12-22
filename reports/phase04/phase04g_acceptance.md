@@ -129,4 +129,35 @@ Source receipt: [`phase04g_workflow_evaluation.json`](phase04g_workflow_evaluati
 - `reports/phase04/phase04g_client_compatibility.json`, `reports/phase04/phase04g_workflow_evaluation.json`, `reports/phase04/phase04g_acceptance.md`
 - `README.md`
 
+## 9. Closure Pass (`43a60ab` → `0.1.0rc1`)
+
+1. **Version consistency resolved (PEP 440):** Updated `pyproject.toml`, `src/ontograph/__init__.py`, `uv.lock`, and `src/ontograph/mcp/server.py` (reads `ontograph.__version__`) to **`0.1.0rc1`**, producing `ontograph-0.1.0rc1-py3-none-any.whl` and `ontograph-0.1.0rc1.tar.gz`.
+2. **Installed-wheel ML mode verification (`light`, `fast`, `graph`):** Built `ontograph-0.1.0rc1-py3-none-any.whl[mcp]` into fresh venv with `lightgbm==4.7.0`, `torch==2.16.0+cpu`, `safetensors==0.8.0`, and `artifacts/models/`:
+   - `light`: `status=OK`, `actual=light_c1`, `degraded=False`, `version=c1-v1.1.0`, `top1=web/src/features/orders/submit.ts`
+   - `fast`: `status=OK`, `actual=lgb_tuned`, `degraded=False`, `version=lightgbm_lambdamart:iter366:s42`, `top1=web/src/features/orders/submit.ts`
+   - `graph`: `status=OK`, `actual=compact_gnn`, `degraded=False`, `version=RelGATv2Reranker:compact:L2:H64:s42`, `top1=web/src/features/orders/submit.ts`
+   - `ontograph doctor --mcp --model-dir artifacts/models --json`: `ok=True`, `sdk=2.4.0`, `ml={'lightgbm': True, 'torch': True}`, `bundles={'lightgbm_tuned': 'ok', 'compact_gnn': 'ok'}`.
+3. **OpenCode `v2.6.6` root cause & live connection verified:**
+   - Why `opencode mcp list --standalone` printed `No MCP servers configured`: OpenCode `v2.6.6` initializes MCP servers **asynchronously** (~1–3s after boot), so `mcp list --standalone` queries `/api/mcp` before initialization completes (and `mcp list --server` omits `location[directory]`).
+   - Live isolated `opencode serve` verification against `ontograph`:
+     - **`stdio`:** `GET /api/mcp?location[directory]=...` transitioned `pending → connected` (`title="OntoGraph Code Intelligence"`).
+     - **`streamable-http`:** Connected at `t=1s` (`status="connected"`, `title="OntoGraph Code Intelligence"`).
+     - **Disconnect / reconnect:** `POST /api/experimental/mcp/ontograph/disconnect` → `204` (`disabled`), `POST .../connect` → `204` (`connected`).
+     - **CLI list once connected:** `✓ ontograph  connected`.
+4. **Codex `0.179.0` (bundled inside VS Code `openai.chatgpt@26.1215.61830`):** Verified in isolated `CODEX_HOME` (`codex mcp add` wrote `[mcp_servers.ontograph]` matching our TOML generator verbatim; `codex mcp list` printed `enabled`).
+5. **5 live MCP STDIO demonstrations on OntoGraph (`reports/phase04/phase04g_live_mcp_demos.json`):** `architecture` (`3,060 B`, `40.9 ms`), `new_feature` (`3,771 B`, `79.9 ms`), `locate_bug` (`1,425 B`, `137.0 ms`), `trace_dependencies` impact (`1,628 B`, `13.5 ms`), and `expand_context` (`1,020 B`, `5.0 ms`) — all `st=OK` inside `ontograph-pack-v1` budgets.
+6. **Licensing & redistribution audit:** Added [`docs/release/licensing_review.md`](../../docs/release/licensing_review.md) documenting permissive runtime dependencies, `OntoGraph-20K v1.1` `license_commit_verified=False` restrictions, model-weight redistribution considerations, and 4 standard project-license options without choosing one on the owner's behalf.
+7. **Post-bump verification on `0.1.0rc1`:**
+   - **Ruff:** `All checks passed!`
+   - **mypy:** `Success: no issues found in 105 source files`
+   - **Core pytest:** `173 passed, 9 skipped in 35.52s`
+   - **Offline ML pytest (`tests/phase04 tests/phase03`):** `52 passed in 18.62s`
+   - **`@modelcontextprotocol/conformance@0.2.0` (`32/32`, `0` failed, `0` warnings):**
+     - `2026-07-28`: `tools-list` `4/4`, `caching` `7/7`, `http-header-validation` `14/14`, `dns-rebinding-protection` `2/2`
+     - `2025-11-25`: `tools-list` `3/3`, `dns-rebinding-protection` `2/2`
+   - **Frozen Phase 1–3 & artifact integrity:** `git diff --stat` empty across frozen source directories and `artifacts/`; SHA-256 digests unchanged (`94cc6ef1...` protocol, `91fd7a46...` train/val `SHA256SUMS`, `ff299b79...` test `SHA256SUMS`).
+8. **Remaining items requiring explicit user approval / GUI interaction:**
+   - Global IDE settings for **Google Antigravity `agy 1.6.1`**, **VS Code `1.151.1`**, and **OpenCode `v2.6.6`** were NOT modified without permission, and no paid LLM turns were executed. Run/approve those interactive sessions if full LLM-driven tool execution badges are desired.
+   - Repository owner decision required on `LICENSE` selection before public distribution.
+
 **Stopping on `phase4` before merging into `main` or publishing. Waiting for final approval.**

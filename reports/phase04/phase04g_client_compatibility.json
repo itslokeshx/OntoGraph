@@ -27,25 +27,25 @@
       "id": "opencode",
       "name": "OpenCode",
       "installed_version": "v2.6.6",
-      "transports_tested": [],
-      "status": "config_cli_verified_headless_unverified",
-      "notes": "Discovered real v2.6.6 schema via `opencode mcp add`: uses `mcp.servers.<name>` (not `mcp.<name>`). Updated `client_configs.py` to match verbatim. Headless `opencode mcp list` returned 'No MCP servers configured' in isolated temp dir, so live tool discovery inside OpenCode UI/session is NOT marked passed."
+      "transports_tested": ["stdio", "streamable-http"],
+      "status": "live_connection_verified_llm_turn_untested",
+      "notes": "Root-caused 'No MCP servers configured': OpenCode v2.6.6 connects MCP servers asynchronously (~1-3s after boot), so `mcp list --standalone` queries /api/mcp before init finishes (and `mcp list --server` omits `location[directory]`). Verified live against isolated `opencode serve`: `stdio` reached `status=connected` (title='OntoGraph Code Intelligence'), `streamable-http` connected at t=1s, POST disconnect/connect returned 204 (disabled -> connected), and `opencode mcp list` printed '✓ ontograph  connected'. LLM-driven agent tool calls were NOT run without approval/API spend."
     },
     {
       "id": "vscode",
       "name": "VS Code / GitHub Copilot",
       "installed_version": "1.151.1",
       "transports_tested": [],
-      "status": "installed_not_gui_tested",
-      "notes": "Binary present with `--add-mcp` flag. Global IDE settings were NOT modified without permission and no paid Copilot session was invoked. Config generator schema verified against official docs."
+      "status": "installed_awaiting_user_approval_or_gui_test",
+      "notes": "Installed with `--add-mcp`, `openai.chatgpt@26.1215.61830` (bundled `codex-cli 0.179.0`), and `sst-dev.opencode@1.0.1`. `~/.config/Code/User/mcp.json` absent; NOT modified without approval and no paid agent session invoked."
     },
     {
       "id": "antigravity",
       "name": "Google Antigravity",
       "installed_version": "agy 1.6.1",
       "transports_tested": [],
-      "status": "installed_not_ui_tested",
-      "notes": "Binary present (`~/.gemini/antigravity/mcp_config.json` absent). User config was NOT modified without permission. Config generator emits standard `mcpServers` JSON matching official schema."
+      "status": "installed_awaiting_user_approval_or_gui_test",
+      "notes": "`agy mcp add|list|enable|disable|remove` available (currently 'No MCP servers configured.'); `agy --settings` rejects `mcpServers`. User config NOT modified without approval."
     },
     {
       "id": "cursor",
@@ -65,11 +65,11 @@
     },
     {
       "id": "codex",
-      "name": "OpenAI Codex",
-      "installed_version": null,
+      "name": "OpenAI Codex (bundled in VS Code openai.chatgpt)",
+      "installed_version": "codex-cli 0.179.0",
       "transports_tested": [],
-      "status": "untested_not_installed",
-      "notes": "Documentation-verified TOML config generator (`~/.codex/config.toml`). Not installed on this machine."
+      "status": "config_cli_verified_llm_turn_untested",
+      "notes": "Verified in isolated `CODEX_HOME`: `codex mcp add` writes `[mcp_servers.ontograph]` matching our TOML generator verbatim; `codex mcp list` reports `enabled`. User `~/.codex/config.toml` untouched; LLM turn not run without approval."
     },
     {
       "id": "gemini-cli",

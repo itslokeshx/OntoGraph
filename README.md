@@ -4,7 +4,7 @@
 
 When you give an AI coding agent a bug report or a noisy error log, it normally wastes turns and tokens grepping blindly across your repository—and still misses indirect links (for example, a React component calling an API route handled in Express or FastAPI that queries a database model). OntoGraph indexes a repository locally into SQLite/FTS5 plus an immutable binary dependency graph (`OGCSR v1`), runs deterministic multi-channel retrieval (`C1`), and extracts a frozen 40-feature schema (`features-v1`) for learned reranking (`LightGBM` LambdaMART or sparse `Rel-GATv2-Res`).
 
-> **Current Status (2026-12-22 — Release Candidate `v0.1.0-rc1` on `phase4`):**
+> **Current Status (2026-12-22 — Release Candidate `0.1.0rc1` on `phase4`):**
 > - **Completed (Phases 1–3):** Phase 1 (indexer, SQLite/FTS5 & `OGCSR v1` graph store), Phase 2 (diagnostic retrieval & frozen 40-feature schema), Phase 3C (train/val graph release: **`15,178 / 15,232`**, `99.65%`), Phase 3D–3F training & **held-out test evaluation** (**`1,890 / 1,892`**, `99.89%`; `E2E n = 1,892`).
 > - **Completed (Phase 4A–4G on branch `phase4`, pre-merge / pre-publication):**
 >   - **4A** local CPU inference (`src/ontograph/inference/`, `fast`/`graph`/`light`, TOCTOU-hardened pickle-free loaders, `1,951`-case parity `0.0` drift).
@@ -267,8 +267,8 @@ ontograph mcp-config --client vscode --workspace /path/to/repo
 ontograph serve --workspace /path/to/repo --transport stdio
 ```
 
-- **Local wheel / `uvx` / `pipx` (not yet published to PyPI):** build via `uv build`, then install `dist/ontograph-0.1.0-py3-none-any.whl[mcp]` with `pip`, `pipx`, or `uvx --from`.
-- **Zero `.env`, API key, GPU, or external LLM call required.** Learned bug-localization bundles live outside the lean wheel (`docs/release/model_provenance.md`).
+- **Local wheel / `uvx` / `pipx` (not yet published to PyPI):** build via `uv build`, then install `dist/ontograph-0.1.0rc1-py3-none-any.whl[mcp]` with `pip`, `pipx`, or `uvx --from`.
+- **Zero `.env`, API key, GPU, or external LLM call required.** Learned bug-localization bundles live outside the lean wheel (`docs/release/model_provenance.md`). Verified installed-wheel `light`, `fast`, and `graph` modes with `lightgbm==4.7.0`, `torch==2.16.0+cpu`, `safetensors==0.8.0`, and `artifacts/models/` (`degraded=False`).
 
 ### Key Implemented CLI Commands
 
@@ -295,7 +295,7 @@ ontograph serve --workspace <repo> --transport stdio            # default local 
 - Contributions: work on a feature branch, run `ruff check`, `mypy src/ontograph`, `pytest -q`, and preserve frozen Phase 1–3 digests.
 
 ### License & Artifact Provenance
-- **License:** No `LICENSE` file is committed yet — the repository owner must select and add one prior to public distribution. Core/MCP third-party license inventory lives in [`docs/release/release_notes_v0.1.0.md`](docs/release/release_notes_v0.1.0.md).
+- **License:** No `LICENSE` file is committed yet — see [`docs/release/licensing_review.md`](docs/release/licensing_review.md) for dependency/dataset/model compliance notes and standard license options (owner decision required before public distribution).
 - **Model & Dataset Provenance:** [`docs/release/model_provenance.md`](docs/release/model_provenance.md).
 
 ### Phase 3 Operations & Evaluation Commands

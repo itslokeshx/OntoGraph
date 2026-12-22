@@ -78,6 +78,12 @@ Cloud agents running outside your machine **cannot** reach `http://127.0.0.1:876
 1. Run `ontograph serve --transport stdio` **inside** the agent's execution container with the repo checked out there, **or**
 2. Deploy behind an external HTTPS terminator with OAuth 2.1/OIDC JWT verification (`--allow-non-loopback --tls-terminated --issuer-url ... --resource-server-url ... --jwks-url ...`). Non-loopback binding without all of those controls is refused at startup.
 
+### OpenCode `v2.6.6` Note
+OpenCode initializes MCP servers asynchronously (`~1–3s` after server boot). Running `opencode mcp list --standalone` immediately exits before async initialization finishes and prints `No MCP servers configured`; similarly, `opencode mcp list --server <url>` may omit `location[directory]`. Check `GET /api/mcp?location[directory]=<abs_workspace>` or wait a few seconds in a running OpenCode session to confirm `✓ ontograph  connected`.
+
+### Installing Learned Ranking Models (Optional)
+Verified installed wheel `ontograph-0.1.0rc1-py3-none-any.whl[mcp]` supports all 3 modes when `lightgbm==4.7.0`, CPU `torch==2.16.0+cpu`, `safetensors==0.8.0`, and checksum-verified `artifacts/models/` are present (`--model-dir artifacts/models`). Without them, `locate_bug` falls back explicitly to deterministic `light` (`deg: true`, `ranker: "light_c1"`).
+
 ## 4. Platform Notes
 
 - **Linux:** Tested locally (`tests/phase04/test_mcp_server.py`).
