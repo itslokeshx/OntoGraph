@@ -859,59 +859,95 @@ def retrieve_task_context(
     items: list[TaskContextItem] = []
     handles: list[ExpansionHandle] = []
 
+    selected_by_path: dict[str, Any] = {}
+    if include_excerpts and ranked_paths:
+        from ontograph.context_packing.selection import query_identifiers, select_spans
+
+        cand_paths = [fp for fp, _sc in ranked_paths[:5]]
+        q_terms = {t.lower() for t in tokenize_query_terms(query)}
+        q_ids = query_identifiers(query) | set(processed.user_assertions.explicit_symbols)
+        rank_map = {fp: idx for idx, (fp, _sc) in enumerate(ranked_paths[:5], start=1)}
+        for sp_sel in select_spans(
+            snapshot,
+            cand_paths,
+            q_terms,
+            {},
+            identifiers=q_ids,
+            ranks=rank_map,
+            fallback_paths=set(cand_paths[:2]),
+            prefer_tests=(routing.intent == TaskIntent.TESTING),
+        ):
+            selected_by_path.setdefault(sp_sel.path, sp_sel)
+
     for idx, (fp, sc) in enumerate(ranked_paths[:cap], start=1):
         _fid, lang, _ps, fsha = file_meta[fp]
         role = _infer_file_role(fp, lang)
         excerpt: str | None = None
         ex_red = False
+        ex_ls = 1
+        ex_le = 0
+        ex_eof = False
         if include_excerpts and idx <= 5:
-            already_delivered = (
-                not force
-                and hasattr(expansion_store, "_was_sent")
-                and bool(
-                    expansion_store._was_sent(
-                        workspace_id,
-                        snapshot.snapshot_id,
-                        fp,
-                        1,
-                        24,
-                        principal_id,
-                        fsha,
+            sel = selected_by_path.get(fp)
+            if sel is not None:
+                r_ls, r_le, r_txt, r_red, _r_comp, r_whole = sel.render(
+                    1500, expand_short_lines=25, expand_short_bytes=900
+                )
+                already_delivered = (
+                    not force
+                    and bool(r_txt)
+                    and hasattr(expansion_store, "_was_sent")
+                    and bool(
+                        expansion_store._was_sent(
+                            workspace_id,
+                            snapshot.snapshot_id,
+                            fp,
+                            r_ls,
+                            r_le,
+                            principal_id,
+                            fsha,
+                        )
                     )
                 )
-            )
-            if already_delivered:
-                _add_reason(fp, "already_sent")
-                if hasattr(expansion_store, "record_evidence_bytes"):
-                    expansion_store.record_evidence_bytes(
-                        workspace_id=workspace_id,
-                        snapshot_id=snapshot.snapshot_id,
-                        repeated_bytes=256,
-                        principal_id=principal_id,
-                    )
+                if already_delivered:
+                    _add_reason(fp, "already_sent")
+                elif r_txt:
+                    excerpt = r_txt
+                    ex_red = r_red
+                    ex_ls = r_ls
+                    ex_le = r_le
+                    ex_eof = r_whole
             else:
-                try:
-                    sl = snapshot.read_source(fp, line_start=1, line_end=24)
-                    ex_txt, rc, _ = redact_production_text(sl.text or "")
-                    excerpt = ex_txt[:1500]
-                    ex_red = rc > 0
-                    if excerpt and hasattr(expansion_store, "mark_sent"):
-                        ex_lines = excerpt.splitlines()
-                        eof_hit = len((sl.text or "").splitlines()) < 24
-                        end_ln = max(1, len(ex_lines))
-                        expansion_store.mark_sent(
-                            workspace_id=workspace_id,
-                            snapshot_id=snapshot.snapshot_id,
-                            path=fp,
-                            line_start=1,
-                            line_end=end_ln,
-                            principal_id=principal_id,
-                            content_sha256=fsha,
-                            byte_count=len(excerpt.encode("utf-8", "replace")),
-                            eof=eof_hit,
+                already_delivered = (
+                    not force
+                    and hasattr(expansion_store, "_was_sent")
+                    and bool(
+                        expansion_store._was_sent(
+                            workspace_id,
+                            snapshot.snapshot_id,
+                            fp,
+                            1,
+                            24,
+                            principal_id,
+                            fsha,
                         )
-                except Exception:
-                    excerpt = None
+                    )
+                )
+                if already_delivered:
+                    _add_reason(fp, "already_sent")
+                else:
+                    try:
+                        sl = snapshot.read_source(fp, line_start=1, line_end=24)
+                        raw_lines = (sl.text or "").splitlines()
+                        if raw_lines:
+                            ex_txt, rc, _ = redact_production_text("\n".join(raw_lines))
+                            excerpt = ex_txt
+                            ex_red = rc > 0
+                            ex_ls = 1
+                            ex_le = len(raw_lines)
+                            ex_eof = len(raw_lines) < 24
+                    except Exception:
+                        excerpt = None
         handle = _register_handle(
             expansion_store,
             workspace_id=workspace_id,
@@ -937,6 +973,10 @@ def retrieve_task_context(
                 excerpt_redacted=ex_red,
                 hub_dampened=bool(hub_flags.get(fp, False)),
                 expansion_token=handle.token,
+                excerpt_line_start=ex_ls,
+                excerpt_line_end=ex_le,
+                excerpt_sha256=fsha,
+                excerpt_eof=ex_eof,
             )
         )
 

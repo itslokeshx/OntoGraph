@@ -60,6 +60,7 @@ def _stdio_args(
     mode: str = "auto",
     budget: str = "balanced",
     allowed_roots: tuple[str, ...] = (),
+    output_mode: str | None = None,
 ) -> list[str]:
     args = [
         "serve",
@@ -72,6 +73,8 @@ def _stdio_args(
         "--budget",
         budget,
     ]
+    if output_mode:
+        args.extend(["--output-mode", output_mode])
     for root in allowed_roots:
         args.extend(["--allowed-root", str(root)])
     return args
@@ -119,7 +122,14 @@ def generate_client_config(
     )
     norm_roots = tuple(str(Path(os.path.realpath(Path(r).expanduser()))) for r in allowed_roots)
     use_roots = norm_roots if ws_arg == "auto" else ()
-    args = _stdio_args(ws_arg, mode=bug_mode, budget=budget, allowed_roots=use_roots)
+    stdio_output_mode = "text" if cid in ("antigravity", "gemini-cli") else None
+    args = _stdio_args(
+        ws_arg,
+        mode=bug_mode,
+        budget=budget,
+        allowed_roots=use_roots,
+        output_mode=stdio_output_mode,
+    )
     notes: list[str] = [
         "Copy or merge this snippet safely — OntoGraph preserves unrelated IDE configs "
         "and JSONC comments.",

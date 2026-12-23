@@ -40,7 +40,7 @@ def resolve_type_symbol(
 
     # 2. Same-file class or interface declaration
     for cand in table.by_file_short.get((file_path, short), ()):
-        if cand.subtype in ("class", "interface"):
+        if cand.subtype in ("class", "interface", "struct"):
             return cand, False
 
     return None, False
@@ -110,7 +110,7 @@ def enclosing_class_for_symbol(
     if owner_sym is None or owner_sym.parent_qualname in (None, "<module>"):
         return None
     parent = table.by_file_qualname.get((file_path, owner_sym.parent_qualname or ""))
-    if parent is not None and parent.subtype in ("class", "interface"):
+    if parent is not None and parent.subtype in ("class", "interface", "struct"):
         return parent
     return None
 

@@ -583,19 +583,17 @@ def run_fts_bm25(
         )
 
     w_p, w_i, w_l, w_b = weights
-    sql = (
+    sql_short = (
         "SELECT f.file_id, f.path, f.language, f.sha256, f.parse_status, "
-        "bm25(fts_files, ?, ?, ?, ?) AS bm25_score, "
-        "d.path, d.identifiers, d.literals, d.body "
+        "bm25(fts_files, ?, ?, ?, ?) AS bm25_score "
         "FROM fts_files "
         "JOIN files f ON f.file_id = fts_files.rowid "
-        "JOIN fts_docs d ON d.file_id = f.file_id "
         "WHERE fts_files MATCH ? "
         "ORDER BY bm25_score ASC, f.path ASC, f.file_id ASC "
         "LIMIT ?"
     )
     fetch_cap = limit if (include_tests and include_docs) else min(max(limit * 3, 200), 2000)
-    rows = snap.conn.execute(sql, (w_p, w_i, w_l, w_b, fts_expr, fetch_cap)).fetchall()
+    rows = snap.conn.execute(sql_short, (w_p, w_i, w_l, w_b, fts_expr, fetch_cap)).fetchall()
 
     filtered = []
     for r in rows:
@@ -607,6 +605,19 @@ def run_fts_bm25(
         filtered.append(r)
         if len(filtered) >= limit:
             break
+
+    docs_by_id: dict[int, tuple[object, object, object, object]] = {}
+    if filtered:
+        fids = [int(r[0]) for r in filtered]
+        for start_i in range(0, len(fids), 500):
+            chunk = fids[start_i : start_i + 500]
+            ph = ",".join("?" for _ in chunk)
+            for dr in snap.conn.execute(
+                f"SELECT file_id, path, identifiers, literals, body "
+                f"FROM fts_docs WHERE file_id IN ({ph})",
+                chunk,
+            ).fetchall():
+                docs_by_id[int(dr[0])] = (dr[1], dr[2], dr[3], dr[4])
 
     raw_scores = [float(r[5]) for r in filtered]
     norm_scores = _normalize_bm25_scores(raw_scores)
@@ -628,12 +639,13 @@ def run_fts_bm25(
     hits: list[LexicalHit] = []
 
     for idx, (r, nsc) in enumerate(zip(filtered, norm_scores, strict=True), start=1):
-        # Exact column indexes: 6=d.path, 7=d.identifiers, 8=d.literals, 9=d.body
+        fid = int(r[0])
+        d_p, d_i, d_l, d_b = docs_by_id.get(fid, ("", "", "", ""))
         matched_fields: list[str] = []
         matched_terms: set[str] = set()
         for fname, fval in zip(
             ("path", "identifiers", "literals", "body"),
-            (r[6], r[7], r[8], r[9]),
+            (d_p, d_i, d_l, d_b),
             strict=True,
         ):
             mask = _field_mask(str(fval or ""), term_variants, scope)
@@ -644,7 +656,7 @@ def run_fts_bm25(
 
         hits.append(
             LexicalHit(
-                file_id=int(r[0]),
+                file_id=fid,
                 path=str(r[1]),
                 language=str(r[2]),
                 sha256=str(r[3]),
@@ -717,34 +729,67 @@ def resolve_exact_anchors(
     out: list[ExactMatch] = []
     overflowed = False
 
-    # Load file index lookup only when path or stack-frame anchors actually require it.
     by_path: dict[str, sqlite3.Row] = {}
-    by_lower: dict[str, list[sqlite3.Row]] = {}
     by_base: dict[str, list[sqlite3.Row]] = {}
-    if explicit_paths or stack_frames:
+    loaded_all_files = False
+    ws_root = str(snap.workspace_root).replace("\\", "/").rstrip("/")
+
+    def _ensure_all_files_loaded() -> None:
+        nonlocal loaded_all_files
+        if loaded_all_files:
+            return
+        loaded_all_files = True
         all_files = conn.execute(
             "SELECT file_id, path, language, sha256, parse_status FROM files ORDER BY path ASC"
         ).fetchall()
         for fr in all_files:
             p = str(fr["path"])
             by_path[p] = fr
-            by_lower.setdefault(p.lower(), []).append(fr)
             by_base.setdefault(posixpath.basename(p).lower(), []).append(fr)
+
+    def _probe_exact(path_str: str) -> sqlite3.Row | None:
+        if not path_str:
+            return None
+        if loaded_all_files:
+            return by_path.get(path_str)
+        row: sqlite3.Row | None = conn.execute(
+            "SELECT file_id, path, language, sha256, parse_status FROM files WHERE path = ?",
+            (path_str,),
+        ).fetchone()
+        return row
 
     def _match_path_string(raw: str) -> list[sqlite3.Row]:
         norm = raw.strip().replace("\\", "/")
         if norm.startswith("file://"):
             norm = norm[len("file://") :]
         norm = norm.lstrip("./")
-        if norm in by_path:
-            return [by_path[norm]]
-        # Match safe workspace-relative suffix of an absolute trace path
-        ws_root = str(snap.workspace_root).replace("\\", "/").rstrip("/")
+        direct = _probe_exact(norm)
+        if direct is not None:
+            return [direct]
         if norm.startswith(ws_root + "/"):
             rel = norm[len(ws_root) + 1 :]
-            if rel in by_path:
-                return [by_path[rel]]
-        # Suffix match against indexed paths (e.g., /app/backend/server.js -> backend/server.js)
+            rel_hit = _probe_exact(rel)
+            if rel_hit is not None:
+                return [rel_hit]
+        if not loaded_all_files and "/" in norm:
+            parts = [seg for seg in norm.lstrip("/").split("/") if seg]
+            suffixes: list[str] = []
+            for start_idx in range(len(parts)):
+                cand = "/".join(parts[start_idx:])
+                if cand != norm:
+                    suffixes.append(cand)
+            if suffixes:
+                probe_list = suffixes[:16]
+                ph = ",".join("?" for _ in probe_list)
+                s_rows = conn.execute(
+                    f"SELECT file_id, path, language, sha256, parse_status "
+                    f"FROM files WHERE path IN ({ph}) ORDER BY path ASC LIMIT ?",
+                    [*probe_list, max_matches_per_anchor],
+                ).fetchall()
+                if s_rows:
+                    return list(s_rows)
+
+        _ensure_all_files_loaded()
         hits: list[sqlite3.Row] = []
         norm_low = norm.lower()
         for p, fr in by_path.items():
@@ -754,7 +799,6 @@ def resolve_exact_anchors(
                     break
         if hits:
             return hits
-        # Basename fallback (always marked ambiguous if >1 match!)
         base = posixpath.basename(norm).lower()
         if base and base in by_base:
             return by_base[base][:max_matches_per_anchor]

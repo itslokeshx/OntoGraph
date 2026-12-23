@@ -25,7 +25,10 @@ from ontograph.context_packing.contracts import (
     compact_ev,
     drop_empty,
 )
-from ontograph.context_packing.excerpts import clip_text_unicode_safe
+from ontograph.context_packing.excerpts import (
+    EvidenceSpan,
+    clip_lines_preserving_boundaries,
+)
 from ontograph.inference.contracts import LocateResult
 from ontograph.inputs.security import redact_production_text
 from ontograph.intelligence.contracts import (
@@ -276,11 +279,18 @@ def pack_task_context(
             if it.hub_dampened:
                 entry["hub"] = True
             if ex_bytes > 0 and it.source_excerpt:
-                safe_ex, rc, _ = redact_production_text(it.source_excerpt)
-                clipped, _was_c = clip_text_unicode_safe(safe_ex, ex_bytes)
+                src_lines = it.source_excerpt.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+                base_ls = max(1, int(getattr(it, "excerpt_line_start", 1) or 1))
+                c_ls, c_le, clipped, rc_ex, was_c, inc_ln = clip_lines_preserving_boundaries(
+                    src_lines, 1, len(src_lines), ex_bytes
+                )
                 if clipped:
+                    entry["ls"] = base_ls + c_ls - 1
+                    entry["le"] = base_ls + c_le - 1
                     entry["ex"] = clipped
-                    if rc > 0 or it.excerpt_redacted:
+                    if was_c or inc_ln:
+                        entry["partial"] = True
+                    if rc_ex or it.excerpt_redacted:
                         entry["red"] = True
             if it.expansion_token:
                 entry["exp"] = it.expansion_token
@@ -375,11 +385,12 @@ def pack_bug_localization(
     *,
     top_excerpt: tuple[int, int, str, bool, bool] | None = None,
     extra_excerpts: dict[str, tuple[int, int, str, bool, bool]] | None = None,
+    extra_spans: dict[str, list[EvidenceSpan]] | None = None,
     context_edges: list[tuple[str, str, str, str, str, str]] | None = None,
     related_tests: list[tuple[str, str]] | None = None,
     evidence_notes: list[str] | None = None,
+    outline_entries: list[tuple[str, str, int, int]] | None = None,
 ) -> tuple[dict[str, Any], bytes, int]:
-    """Pack `LocateResult` prioritizing errors/tests -> frames/causes -> suspects & evidence."""
     pol = _policy(budget)
     isum = res.input_summary or {}
     ext = isum.get("extracted", {}) if isinstance(isum, dict) else {}
@@ -390,31 +401,100 @@ def pack_bug_localization(
     http_raw = list(ext.get("http", []))
     cands_all = list(res.candidates)
     rm = res.ranking
-    ex_map: dict[str, tuple[int, int, str, bool, bool]] = dict(extra_excerpts or {})
-    if top_excerpt is not None and cands_all:
-        ex_map.setdefault(cands_all[0].path, top_excerpt)
+    span_map: dict[str, list[EvidenceSpan]] = {}
+    if extra_spans:
+        for sp_path, sp_list in extra_spans.items():
+            if sp_list:
+                span_map[sp_path] = list(sp_list)
+    if extra_excerpts:
+        for ex_path, ex_val in extra_excerpts.items():
+            if ex_path not in span_map:
+                ls_v, le_v, raw_v, red_v, comp_v = ex_val
+                span_map[ex_path] = [
+                    EvidenceSpan(
+                        path=ex_path,
+                        line_start=ls_v,
+                        line_end=le_v,
+                        text=raw_v,
+                        complete=comp_v,
+                        partial=not comp_v,
+                        redacted=red_v,
+                    )
+                ]
+    if top_excerpt is not None and cands_all and cands_all[0].path not in span_map:
+        ls_v, le_v, raw_v, red_v, comp_v = top_excerpt
+        span_map[cands_all[0].path] = [
+            EvidenceSpan(
+                path=cands_all[0].path,
+                line_start=ls_v,
+                line_end=le_v,
+                text=raw_v,
+                complete=comp_v,
+                partial=not comp_v,
+                redacted=red_v,
+            )
+        ]
     edges_raw = list(context_edges or [])
     rel_tests_raw = list(related_tests or [])
     notes_raw = list(evidence_notes or [])
+    outline_raw = list(outline_entries or [])
 
-    primary = next(iter(ex_map), None)
+    primary = next(iter(span_map), None)
     count = len(cands_all)
+    two_file_cap = max(400, (pol.max_bytes - 1400) // 2)
+    three_file_cap = max(350, (pol.max_bytes - 1500) // 3)
     ladder = [
-        (min(count, 10), 3, 5, 2, 2, 2, True, 2, 4, 2, True, pol.max_bytes),
-        (min(count, 5), 3, 5, 2, 2, 2, True, 2, 4, 2, True, pol.max_bytes),
-        (min(count, 3), 2, 4, 1, 1, 1, True, 2, 0, 0, True, pol.max_bytes),
-        (min(count, 5), 2, 4, 1, 1, 1, True, 1, 2, 1, True, pol.max_bytes),
-        (min(count, 3), 1, 2, 0, 0, 0, True, 1, 0, 0, True, pol.max_bytes),
-        (min(count, 1), 1, 1, 0, 0, 0, True, 1, 0, 0, False, pol.max_bytes),
-        (min(count, 1), 1, 1, 0, 0, 0, False, 1, 0, 0, False, max(128, pol.max_bytes - 1000)),
-        (min(count, 1), 0, 1, 0, 0, 0, False, 1, 0, 0, False, 200),
-        (min(count, 1), 1, 1, 0, 0, 0, False, 0, 0, 0, False, 0),
-        (0, 0, 0, 0, 0, 0, False, 0, 0, 0, False, 0),
+        (min(count, 10), 3, 5, 2, 2, 2, True, 3, True, True, 4, 2, True, pol.max_bytes),
+        (min(count, 5), 3, 5, 2, 2, 2, True, 3, False, True, 4, 2, True, pol.max_bytes),
+        (min(count, 5), 3, 5, 2, 2, 2, True, 2, True, True, 4, 2, True, pol.max_bytes),
+        (min(count, 5), 3, 5, 2, 2, 2, True, 2, False, True, 4, 2, True, pol.max_bytes),
+        (min(count, 5), 2, 4, 1, 1, 1, True, 2, False, False, 2, 1, True, pol.max_bytes),
+        (min(count, 5), 2, 4, 1, 1, 1, True, 1, True, True, 2, 1, True, pol.max_bytes),
+        (min(count, 5), 2, 4, 1, 1, 1, True, 1, False, True, 2, 1, True, pol.max_bytes),
+        (min(count, 3), 1, 2, 0, 0, 0, True, 1, False, False, 0, 0, True, pol.max_bytes),
+        (min(count, 5), 2, 4, 1, 1, 1, True, 3, False, False, 2, 1, True, three_file_cap),
+        (min(count, 5), 2, 4, 1, 1, 1, True, 2, False, False, 2, 1, True, two_file_cap),
+        (min(count, 3), 2, 4, 1, 1, 1, True, 2, False, False, 0, 0, True, two_file_cap),
+        (min(count, 1), 1, 1, 0, 0, 0, True, 1, False, False, 0, 0, False, pol.max_bytes),
+        (
+            min(count, 1),
+            1,
+            1,
+            0,
+            0,
+            0,
+            False,
+            1,
+            False,
+            False,
+            0,
+            0,
+            False,
+            max(128, pol.max_bytes - 1000),
+        ),
+        (min(count, 1), 0, 1, 0, 0, 0, False, 1, False, False, 0, 0, False, 200),
+        (min(count, 1), 1, 1, 0, 0, 0, False, 0, False, False, 0, 0, False, 0),
+        (0, 0, 0, 0, 0, 0, False, 0, False, False, 0, 0, False, 0),
     ]
-    for nc, ne, nf, ncau, ntst, nhttp, keep_meta, max_ex, max_ed, max_rt, keep_lim, cap in ladder:
+    for (
+        nc,
+        ne,
+        nf,
+        ncau,
+        ntst,
+        nhttp,
+        keep_meta,
+        max_ex,
+        keep_spans,
+        keep_outline,
+        max_ed,
+        max_rt,
+        keep_lim,
+        cap,
+    ) in ladder:
         if max_ex and pol.max_bytes < 1500 and len(errors_raw) > ne:
             continue
-        chosen = list(ex_map)[: min(nc, max_ex)]
+        chosen = list(span_map)[: min(nc, max_ex)]
         picked = [c for c in cands_all if c.path in chosen]
         picked.extend([c for c in cands_all if c.path not in chosen][: nc - len(picked)])
         picked.sort(key=lambda c: c.rank)
@@ -445,6 +525,7 @@ def pack_bug_localization(
         cand_out = []
         top_ex_red = False
         ex_added = 0
+        spans_dropped = False
         for c in picked:
             item_d = drop_empty(
                 {
@@ -456,24 +537,89 @@ def pack_bug_localization(
                     "ch": list(c.channels[:3]),
                 }
             )
-            ex_entry = ex_map.get(c.path)
-            if ex_entry is not None and c.path in chosen:
-                ls, le, ex_raw, ex_r, is_complete = ex_entry
-                ex_cap = cap
-                safe_ex, rc_ex, _ = redact_production_text(ex_raw)
-                clipped_ex, was_clipped = clip_text_unicode_safe(safe_ex, ex_cap)
+            file_spans = span_map.get(c.path)
+            if file_spans and c.path in chosen and cap > 0:
+                sp0 = file_spans[0]
+                sp0_lines = sp0.text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+                rel_focus = (
+                    (sp0.focus_line - sp0.line_start + 1)
+                    if sp0.line_start <= sp0.focus_line <= sp0.line_end
+                    else 0
+                )
+                c_ls, c_le, clipped_ex, rc_ex, was_clipped, inc_ln = (
+                    clip_lines_preserving_boundaries(
+                        sp0_lines, 1, len(sp0_lines), cap, focus=rel_focus
+                    )
+                )
                 if clipped_ex:
-                    item_d["ls"] = ls
-                    item_d["le"] = min(le, ls + max(0, len(clipped_ex.splitlines()) - 1))
+                    out_ls = sp0.line_start + c_ls - 1
+                    out_le = sp0.line_start + c_le - 1
+                    item_d["ls"] = out_ls
+                    item_d["le"] = out_le
                     if c.path == primary:
                         item_d["primary"] = True
                     item_d["ex"] = clipped_ex
-                    if is_complete and not was_clipped:
+                    if sp0.complete and not was_clipped and not inc_ln and not sp0.incomplete_line:
                         item_d["complete"] = True
                     else:
                         item_d["partial"] = True
-                    top_ex_red = top_ex_red or ex_r or rc_ex > 0
+                    top_ex_red = top_ex_red or sp0.redacted or rc_ex
                     ex_added += 1
+                    if len(file_spans) > 1:
+                        if keep_spans:
+                            rem_cap = max(
+                                0, cap - len(clipped_ex.encode("utf-8", "replace")) - 96
+                            )
+                            sibs_out: list[dict[str, Any]] = []
+                            for sp in file_spans[1:]:
+                                if rem_cap < 120:
+                                    spans_dropped = True
+                                    break
+                                sp_lines = (
+                                    sp.text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+                                )
+                                s_focus = (
+                                    (sp.focus_line - sp.line_start + 1)
+                                    if sp.line_start <= sp.focus_line <= sp.line_end
+                                    else 0
+                                )
+                                s_ls, s_le, s_txt, s_red, s_clip, s_inc = (
+                                    clip_lines_preserving_boundaries(
+                                        sp_lines,
+                                        1,
+                                        len(sp_lines),
+                                        min(rem_cap, 1800),
+                                        focus=s_focus,
+                                    )
+                                )
+                                if not s_txt:
+                                    spans_dropped = True
+                                    continue
+                                sp_rec: dict[str, Any] = {
+                                    "ls": sp.line_start + s_ls - 1,
+                                    "le": sp.line_start + s_le - 1,
+                                    "ex": s_txt,
+                                }
+                                if sp.qualname:
+                                    sp_rec["sym"] = sp.qualname
+                                if (
+                                    sp.complete
+                                    and not s_clip
+                                    and not s_inc
+                                    and not sp.incomplete_line
+                                ):
+                                    sp_rec["complete"] = True
+                                else:
+                                    sp_rec["partial"] = True
+                                if sp.redacted or s_red:
+                                    sp_rec["red"] = True
+                                    top_ex_red = True
+                                sibs_out.append(sp_rec)
+                                rem_cap -= len(s_txt.encode("utf-8", "replace")) + 64
+                            if sibs_out:
+                                item_d["spans"] = sibs_out
+                        else:
+                            spans_dropped = True
             cand_out.append(item_d)
         edges_out = (
             [
@@ -488,6 +634,32 @@ def pack_bug_localization(
             if max_rt > 0 and rel_tests_raw
             else []
         )
+        outline_out: list[list[Any]] = []
+        if keep_outline and outline_raw and pol.max_bytes >= 2400:
+            delivered_complete_ranges: set[tuple[int | None, int, int]] = set()
+            for it_c in cand_out:
+                if it_c.get("complete") and isinstance(it_c.get("ls"), int):
+                    delivered_complete_ranges.add((it_c.get("p"), it_c["ls"], it_c["le"]))
+                for sp_c in it_c.get("spans", ()):
+                    if sp_c.get("complete") and isinstance(sp_c.get("ls"), int):
+                        delivered_complete_ranges.add((it_c.get("p"), sp_c["ls"], sp_c["le"]))
+            max_ol_b = min(480, pol.max_bytes // 10)
+            used_ol_b = 14
+            for o_path, o_qual, o_ls, o_le in outline_raw[:6]:
+                p_ref = pt.ref(o_path)
+                if any(
+                    dp == p_ref and dls <= o_ls and dle >= o_le
+                    for dp, dls, dle in delivered_complete_ranges
+                ):
+                    continue
+                rec = [p_ref, o_qual[:64], o_ls, o_le]
+                rec_b = len(f'[{p_ref},"{o_qual[:64]}",{o_ls},{o_le}],'.encode())
+                if used_ol_b + rec_b > max_ol_b:
+                    break
+                outline_out.append(rec)
+                used_ol_b += rec_b
+            if len(outline_out) < 2 and not any(it_c.get("partial") for it_c in cand_out):
+                outline_out = []
         causes_out = [redact_production_text(str(c)[:140])[0] for c in causes_raw[:ncau]]
         tests_out = [str(t)[:120] for t in tests_raw[:ntst]]
         http_out = [
@@ -536,6 +708,8 @@ def pack_bug_localization(
             env["edges"] = edges_out
         if rt_out:
             env["tests"] = rt_out
+        if outline_out:
+            env["outline"] = outline_out
         if keep_lim and notes_raw:
             env["lim"] = notes_raw[:3]
         env["items"] = cand_out
@@ -566,8 +740,12 @@ def pack_bug_localization(
             env,
             trunc=bool(isum.get("truncated"))
             or nc < count
-            or ex_added < len(ex_map)
-            or any(it.get("partial") for it in cand_out)
+            or ex_added < len(span_map)
+            or spans_dropped
+            or any(
+                it.get("partial") or any(sp.get("partial") for sp in it.get("spans", ()))
+                for it in cand_out
+            )
             or len(edges_out) < len(edges_raw)
             or len(rt_out) < len(rel_tests_raw)
             or any(drop.values()),
@@ -591,34 +769,77 @@ def pack_bug_localization(
 def pack_symbol_lookup(
     res: SymbolLookupResult,
     budget: BudgetPolicy | str | int | None = None,
+    *,
+    match_excerpts: dict[int, EvidenceSpan] | None = None,
+    match_methods: dict[int, list[dict[str, Any]]] | None = None,
+    match_handles: dict[int, dict[str, str]] | None = None,
 ) -> tuple[dict[str, Any], bytes, int]:
-    """Pack `SymbolLookupResult` preserving exact/partial mode, ambiguity, and spans."""
     pol = _policy(budget)
     all_m = list(res.matches)
-    for k, keep_sig in (
-        (len(all_m), True),
-        (min(len(all_m), 15), True),
-        (min(len(all_m), 10), False),
-        (min(len(all_m), 5), False),
-        (min(len(all_m), 2), False),
-        (0, False),
-    ):
+    ex_by_id = match_excerpts or {}
+    meth_by_id = match_methods or {}
+    hdl_by_id = match_handles or {}
+    max_ex_cap = max(256, min(2400, pol.max_bytes - 650))
+    ladder: tuple[tuple[int, bool, int, int], ...] = (
+        (len(all_m), True, max_ex_cap, 16),
+        (len(all_m), True, min(max_ex_cap, 1200), 10),
+        (min(len(all_m), 15), True, min(max_ex_cap, 500), 6),
+        (min(len(all_m), 15), True, 0, 6),
+        (min(len(all_m), 10), False, 0, 4),
+        (min(len(all_m), 5), False, 0, 0),
+        (min(len(all_m), 2), False, 0, 0),
+        (0, False, 0, 0),
+    )
+    for k, keep_sig, ex_cap, max_meth in ladder:
         pt = PathTable()
-        matches_out = [
-            drop_empty(
-                {
-                    "id": m.node_id,
-                    "q": m.qualname,
-                    "k": m.subtype,
-                    "p": pt.ref(m.file_path),
-                    "l": [m.line_start, m.line_end],
-                    "mk": m.match_kind,
-                    "ev": compact_ev(m.evidence_kind.value),
-                    "sig": redact_production_text(m.signature[:120])[0] if keep_sig else None,
-                }
-            )
-            for m in all_m[:k]
-        ]
+        matches_out: list[dict[str, Any]] = []
+        red_any = False
+        ex_clipped_any = False
+        for m in all_m[:k]:
+            item: dict[str, Any] = {
+                "id": m.node_id,
+                "q": m.qualname,
+                "k": m.subtype,
+                "p": pt.ref(m.file_path),
+                "l": [m.line_start, m.line_end],
+                "mk": m.match_kind,
+                "ev": compact_ev(m.evidence_kind.value),
+                "sig": redact_production_text(m.signature[:120])[0] if keep_sig else None,
+            }
+            hdls = hdl_by_id.get(m.node_id)
+            if hdls:
+                if hdls.get("src_exp"):
+                    item["src_exp"] = hdls["src_exp"]
+                if hdls.get("refs_exp"):
+                    item["refs_exp"] = hdls["refs_exp"]
+            if len(all_m) == 1 and not res.ambiguous:
+                meths = meth_by_id.get(m.node_id)
+                sp = ex_by_id.get(m.node_id)
+                if meths and max_meth > 0:
+                    item["methods"] = meths[:max_meth]
+                    if len(meths) > max_meth:
+                        ex_clipped_any = True
+                elif sp is not None and sp.text and ex_cap > 0:
+                    sp_lines = sp.text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+                    c_ls, c_le, c_txt, c_red, c_cut, c_inc = clip_lines_preserving_boundaries(
+                        sp_lines, 1, len(sp_lines), ex_cap
+                    )
+                    if c_txt:
+                        item["ls"] = sp.line_start + c_ls - 1
+                        item["le"] = sp.line_start + c_le - 1
+                        item["ex"] = c_txt
+                        if sp.complete and not c_cut and not c_inc and not sp.incomplete_line:
+                            item["complete"] = True
+                        else:
+                            item["partial"] = True
+                            ex_clipped_any = True
+                        if sp.redacted or c_red:
+                            item["red"] = True
+                            red_any = True
+                elif sp is not None and sp.text and ex_cap == 0:
+                    ex_clipped_any = True
+            matches_out.append(drop_empty(item))
+
         env = base_envelope(
             resp_type="symbol_lookup",
             status="OK" if all_m else "NO_MATCH",
@@ -632,6 +853,8 @@ def pack_symbol_lookup(
         env["mode"] = res.match_mode
         if res.ambiguous:
             env["ambig"] = True
+        if red_any:
+            env["red"] = True
         if pt.values:
             env["paths"] = pt.values
         env["matches"] = matches_out
@@ -639,7 +862,7 @@ def pack_symbol_lookup(
             env["notes"] = list(res.coverage_notes[:2])
         cand = _finish(
             env,
-            trunc=res.truncated or k < len(all_m),
+            trunc=res.truncated or k < len(all_m) or ex_clipped_any,
             dropped={"matches": max(0, len(all_m) - k)},
         )
         doc, raw, est_t, fits = finalize_with_accounting(cand, pol)
@@ -659,19 +882,42 @@ def pack_dependency_trace(
     res: DependencyTraceResult,
     budget: BudgetPolicy | str | int | None = None,
 ) -> tuple[dict[str, Any], bytes, int]:
-    """Pack `DependencyTraceResult` with path-table compression, cycles, and confirmed/inferred."""
     pol = _policy(budget)
     confirmed = [e for e in res.edges if e.evidence_kind == "confirmed"]
     inferred = [e for e in res.edges if e.evidence_kind != "confirmed"]
-    ordered_edges = confirmed + inferred
+    raw_ordered = confirmed + inferred
+    fwd_keys: set[tuple[str, str, str, str, str]] = {
+        (e.src_path or "", e.src_symbol, e.relation, e.dst_path or "", e.dst_symbol)
+        for e in raw_ordered
+        if not e.relation.startswith("REV_")
+    }
+    seen_edge_keys: set[tuple[str, str, str, str, str]] = set()
+    ordered_edges = []
+    for e in raw_ordered:
+        if e.relation.startswith("REV_"):
+            base_rel = e.relation[4:]
+            rev_fwd = (e.dst_path or "", e.dst_symbol, base_rel, e.src_path or "", e.src_symbol)
+            if rev_fwd in fwd_keys:
+                continue
+        ekey = (e.src_path or "", e.src_symbol, e.relation, e.dst_path or "", e.dst_symbol)
+        if ekey in seen_edge_keys:
+            continue
+        seen_edge_keys.add(ekey)
+        ordered_edges.append(e)
+
     all_unres = list(res.unresolved_refs)
     all_cycles = list(res.cycles_detected)
+    unres_cap = 3 if pol.max_tokens <= 1600 else 8
 
     ladder = [
-        (len(ordered_edges), len(all_unres), len(all_cycles)),
-        (min(len(ordered_edges), 32), min(len(all_unres), 8), min(len(all_cycles), 4)),
-        (min(len(ordered_edges), 16), min(len(all_unres), 4), min(len(all_cycles), 2)),
-        (min(len(ordered_edges), 8), 2, 1),
+        (len(ordered_edges), min(len(all_unres), unres_cap), len(all_cycles)),
+        (min(len(ordered_edges), 32), min(len(all_unres), unres_cap), min(len(all_cycles), 4)),
+        (
+            min(len(ordered_edges), 16),
+            min(len(all_unres), min(3, unres_cap)),
+            min(len(all_cycles), 2),
+        ),
+        (min(len(ordered_edges), 8), min(len(all_unres), 2), 1),
         (min(len(ordered_edges), 4), 0, 1),
         (0, 0, 0),
     ]
@@ -690,10 +936,15 @@ def pack_dependency_trace(
             ]
             for e in ordered_edges[:ne]
         ]
-        unres_out = [
-            [pt.ref(u.get("source_file")), u.get("raw_name"), u.get("resolution_status")]
-            for u in all_unres[:nu]
-        ]
+        red_any = False
+        unres_out = []
+        for u in all_unres[:nu]:
+            raw_nm, rc_u, _ = redact_production_text(str(u.get("raw_name") or ""))
+            if rc_u > 0:
+                red_any = True
+            unres_out.append(
+                [pt.ref(u.get("source_file")), raw_nm[:48], u.get("resolution_status")]
+            )
         env = base_envelope(
             resp_type="dependency_trace",
             status="OK" if res.seed_matches else "NO_MATCH",
@@ -708,11 +959,15 @@ def pack_dependency_trace(
         env["depth"] = res.max_depth
         if res.ambiguous_seeds:
             env["ambig"] = True
+        if red_any:
+            env["red"] = True
         if pt.values:
             env["paths"] = pt.values
         env["edges"] = edges_out
         if all_cycles[:nc]:
             env["cycles"] = [list(c[:8]) for c in all_cycles[:nc]]
+        if all_unres:
+            env["unres_cnt"] = len(all_unres)
         if unres_out:
             env["unres"] = unres_out
         env["note"] = (
@@ -871,12 +1126,23 @@ def pack_expansion_result(
     for cap_b in ex_caps:
         pay = dict(raw_payload)
         was_clipped = False
-        if "excerpt" in pay and isinstance(pay["excerpt"], str):
-            clipped, was_clipped = clip_text_unicode_safe(pay["excerpt"], cap_b)
+        if "excerpt" in pay and isinstance(pay["excerpt"], str) and pay["excerpt"]:
+            ex_lines = pay["excerpt"].replace("\r\n", "\n").replace("\r", "\n").split("\n")
+            base_ls = (
+                int(pay["lines"][0])
+                if isinstance(pay.get("lines"), list) and len(pay["lines"]) >= 1
+                else 1
+            )
+            c_ls, c_le, clipped, rc_c, was_clipped, inc_ln = clip_lines_preserving_boundaries(
+                ex_lines, 1, len(ex_lines), cap_b
+            )
+            redacted_flag = redacted_flag or rc_c
             pay["excerpt"] = clipped
-            if was_clipped and pay.get("lines"):
-                start = pay["lines"][0]
-                pay["lines"] = [start, start + len(clipped.splitlines()) - 1] if clipped else []
+            if pay.get("lines"):
+                pay["lines"] = [base_ls + c_ls - 1, base_ls + c_le - 1] if clipped else []
+            if was_clipped or inc_ln:
+                pay.pop("eof", None)
+                pay["partial"] = True
         if cap_b <= 300 and isinstance(pay.get("symbols"), list):
             pay["symbols"] = pay["symbols"][:4]
         if cap_b == 0 and isinstance(pay.get("edges"), list):

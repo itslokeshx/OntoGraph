@@ -326,6 +326,41 @@ def resolve_exported_symbol(
     return None
 
 
+def _resolve_generic_import(
+    rel_path: str,
+    specifier: str,
+    known_files: set[str],
+) -> tuple[str | None, bool, str]:
+    spec = specifier.strip().rstrip(";")
+    if not spec:
+        return None, True, "empty_specifier"
+    src_dir = posixpath.dirname(rel_path)
+    if spec.startswith((".", "./", "../")):
+        cand = posixpath.normpath(posixpath.join(src_dir, spec))
+        if cand in known_files:
+            return cand, False, "generic_relative"
+    rel_cand = posixpath.normpath(posixpath.join(src_dir, spec))
+    if rel_cand in known_files:
+        return rel_cand, False, "generic_same_dir"
+    normalized = spec.replace("\\", "/").replace("::", "/").lstrip("/")
+    if "." in normalized and "/" not in normalized:
+        ext_guess = posixpath.splitext(rel_path)[1].lower()
+        cand_path = normalized.replace(".", "/") + ext_guess
+    elif "." in posixpath.basename(normalized):
+        cand_path = normalized
+    else:
+        ext_guess = posixpath.splitext(rel_path)[1].lower()
+        dotted = normalized.replace(".", "/")
+        cand_path = dotted + ext_guess
+    suffix = "/" + cand_path.lstrip("/")
+    matches = [p for p in known_files if p == cand_path or p.endswith(suffix)]
+    if len(matches) == 1:
+        return matches[0], False, "generic_unique_suffix"
+    if len(matches) > 1:
+        return None, False, "generic_ambiguous"
+    return None, True, "generic_external"
+
+
 def resolve_all_imports(
     table: SymbolTable,
     contents: Mapping[str, tuple[bytes, object]],
@@ -357,7 +392,7 @@ def resolve_all_imports(
                 target_file, is_ext, note = resolve_python_import(
                     rel_path, imp, all_known, pkg_roots
                 )
-            else:
+            elif ext.language in ("javascript", "jsx", "typescript", "tsx"):
                 target_file, is_ext, note = resolve_js_ts_specifier(
                     rel_path,
                     imp.module_specifier,
@@ -365,6 +400,10 @@ def resolve_all_imports(
                     tsconfigs,
                     table.package_names,
                     contents,
+                )
+            else:
+                target_file, is_ext, note = _resolve_generic_import(
+                    rel_path, imp.module_specifier, all_known
                 )
 
             f_spec_map[imp.module_specifier] = target_file

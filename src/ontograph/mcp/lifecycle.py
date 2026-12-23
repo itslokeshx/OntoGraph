@@ -250,8 +250,8 @@ class MCPAppState:
         snapshot_id: str,
         principal_id: str | None,
         entries: list[tuple[str, str, str, dict[str, Any] | None]],
+        family_id: str | None = None,
     ) -> list[str]:
-        """Issue bounded opaque `BudgetedExpansionStore` handles scoped to caller principal."""
         tokens: list[str] = []
         for kind, key, label, meta in entries[:8]:
             try:
@@ -264,6 +264,7 @@ class MCPAppState:
                     label=label,
                     principal_id=principal_id,
                     meta=meta,
+                    family_id=family_id,
                 )
                 tokens.append(h.token)
             except ValueError:

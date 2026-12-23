@@ -625,10 +625,17 @@ def sync_workspace(
 
             prev_policy_fp: str | None = None
             prev_base_commit: str | None = None
+            from ontograph.extractors.universal_tags import is_universal_tags_available
+
+            tags_on = is_universal_tags_available()
             member_versions = {
-                s.language_id: s.parser_version
+                s.language_id: (
+                    s.parser_version
+                    if s.symbol_strategy == "js_ts_ast"
+                    else (s.parser_version if tags_on else "lexical")
+                )
                 for s in registry.all_specs()
-                if s.symbol_strategy == "js_ts_ast"
+                if s.symbol_strategy == "js_ts_ast" or s.tags_language is not None
             }
             previous_versions = {}
             prev_history_key: str | None = None
@@ -727,8 +734,16 @@ def sync_workspace(
             )
             if last_ready_gen and not force_rebuild and previous_versions != member_versions:
                 for member_spec in registry.all_specs():
-                    if member_spec.symbol_strategy != "js_ts_ast":
+                    if (
+                        member_spec.symbol_strategy != "js_ts_ast"
+                        and member_spec.tags_language is None
+                    ):
                         continue
+                    want_ver = (
+                        member_spec.parser_version
+                        if (member_spec.symbol_strategy == "js_ts_ast" or tags_on)
+                        else "lexical"
+                    )
                     outdated = conn.execute(
                         "SELECT f.path FROM files f WHERE f.language = ? AND NOT EXISTS "
                         "(SELECT 1 FROM extraction_cache e WHERE e.path=f.path "
@@ -736,7 +751,7 @@ def sync_workspace(
                         (
                             member_spec.language_id,
                             member_spec.language_id,
-                            member_spec.parser_version,
+                            want_ver,
                         ),
                     )
                     for (path,) in outdated:

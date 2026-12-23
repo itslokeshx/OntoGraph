@@ -1,0 +1,1078 @@
+{
+  "schema": "ontograph-phase5e3-receipts-v1",
+  "base_commit": "db4c587ff0a51248399f6154ee5da6c60ad0ef23",
+  "branch": "phase5e3",
+  "environment": {
+    "ontograph_reference_commit": "db4c587ff0a51248399f6154ee5da6c60ad0ef23",
+    "active_commit": "db4c587ff0a51248399f6154ee5da6c60ad0ef23",
+    "active_branch_at_phase0": "main",
+    "branch_history_note": "Phase U1 universal_tags work was committed at 1ba7ad6 on origin/phase5e3; Phase 5E.3 offline parity audits ran with ONTOGRAPH_DISABLE_UNIVERSAL_TAGS=1 for db4c587 parity and separately with universal_tags enabled in Phase 7",
+    "ontograph_version": "0.1.0rc1",
+    "python_version": "3.12.3",
+    "install_mode": "editable_src_tree",
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+    "cpu_cores_logical": 8,
+    "editor_client": "opencode v2.6.6",
+    "editor_mcp_launch_flags": [
+      "serve",
+      "--workspace",
+      "auto",
+      "--allowed-root",
+      "<TEST_ROOT>",
+      "--transport",
+      "stdio",
+      "--bug-mode",
+      "auto",
+      "--budget",
+      "balanced"
+    ],
+    "default_budget_profile": "balanced",
+    "default_bug_mode": "auto",
+    "ml_runtime_state": {
+      "venv_base": "zero_ml",
+      "venv_ml": "cpu_torch_and_lgb_available",
+      "model_loaded_on_boot": false,
+      "model_loaded_after_locate_bug": true,
+      "active_ranker_after_locate_bug": "compact_gnn"
+    }
+  },
+  "predeclared_live_rollout_targets": {
+    "median_cumulative_input_reduction_vs_native_pct": 20.0,
+    "fresh_input_reduction_vs_native_pct": 15.0,
+    "wall_time_reduction_vs_native_pct": 15.0,
+    "accuracy_gate": "improved_or_equal_zero_new_critical_false_diagnoses",
+    "ppr_promotion_extra_warm_p95_ms_max": 25.0
+  },
+  "historical_django_reconciliation": {
+    "baseline_2e3a44a_5run": {
+      "native_mean_total_input": 368817.8,
+      "native_median_total_input": 405486,
+      "assisted_mean_total_input": 948490.6,
+      "assisted_median_total_input": 979988,
+      "execute_wrappers_sum": 58,
+      "search_ops_sum": 7,
+      "ontograph_completed_ops_sum": 140,
+      "ontograph_attempted_unlogged_sum": 1,
+      "ontograph_total_invocations_sum": 141,
+      "ontograph_mean_invocations": 28.2,
+      "reconciliation_note": "Actual runtime metadata.toolCalls has 140 completed ontograph.* ops (6+19+14+12+89) plus 1 unlogged attempted tools.ontograph.search in run 4 = 141 invocations (mean 28.2) across 58 execute wrappers. Prior 20.4 (102/5) was a static regex over JS wrapper source that undercounted .map()/for loops in runs 2 and 5."
+    },
+    "single_pilot_db4c587": {
+      "session_id_hash": "2de2b30e2ca9",
+      "prompt_sha256_16": "8e04c749bd361974",
+      "provider_id": "opencode",
+      "model_id": null,
+      "assistant_turns": 14,
+      "fresh_input": 37163,
+      "cache_read": 289024,
+      "cache_write": 0,
+      "total_input": 326187,
+      "output_tokens": 4314,
+      "reasoning_tokens": 10349,
+      "elapsed_s": 134.101,
+      "native_calls": 24,
+      "native_by_tool": {
+        "read": 16,
+        "grep": 7,
+        "shell": 1
+      },
+      "execute_wrappers": 5,
+      "search_ops": 2,
+      "ontograph_completed_ops": 12,
+      "ontograph_attempted_unlogged_ops": 0,
+      "ontograph_total_invocations": 12,
+      "ontograph_failures": 0,
+      "ontograph_by_tool": {
+        "ontograph.locate_bug": 1,
+        "ontograph.find_symbol": 2,
+        "ontograph.expand_context": 6,
+        "ontograph.trace_dependencies": 3
+      }
+    }
+  },
+  "gate3_mcp_overhead_bytes": {
+    "instructions_bytes": 466,
+    "descriptions_bytes": 701,
+    "schemas_bytes": 4225,
+    "total_tools_list_bytes": 5392,
+    "instructions_plus_descriptions_chars": 1167
+  },
+  "gate5_graph_ablation_30samples_ms": {
+    "decision": "KEEP_TYPED_BFS_DEFAULT_PPR_DISABLED_BY_DEFAULT",
+    "reason": "typed_bfs surfaces 2-hop verified contract/rollback links (BaseDatabaseWrapper.get_rollback/set_rollback, route.ts:POST) within 25ms p95 budget; local_ppr promoted common utility hubs (get_connection, deprecation.py) over rollback methods on Django.",
+    "django_tx": {
+      "one_hop": {
+        "p50_ms": 0.98,
+        "p95_ms": 2.02,
+        "examined": 29,
+        "returned": 2
+      },
+      "typed_bfs": {
+        "p50_ms": 12.16,
+        "p95_ms": 22.64,
+        "examined": 341,
+        "returned": 8
+      },
+      "local_ppr": {
+        "p50_ms": 12.52,
+        "p95_ms": 15.82,
+        "examined": 341,
+        "returned": 8,
+        "iters": 12
+      },
+      "none": {
+        "p50_ms": 0.0,
+        "p95_ms": 0.0,
+        "examined": 0,
+        "returned": 0
+      }
+    },
+    "nexus_coupon": {
+      "one_hop": {
+        "p50_ms": 0.32,
+        "p95_ms": 0.58,
+        "examined": 4,
+        "returned": 2
+      },
+      "typed_bfs": {
+        "p50_ms": 0.49,
+        "p95_ms": 0.75,
+        "examined": 11,
+        "returned": 4
+      },
+      "local_ppr": {
+        "p50_ms": 0.67,
+        "p95_ms": 0.97,
+        "examined": 11,
+        "returned": 4,
+        "iters": 12
+      },
+      "none": {
+        "p50_ms": 0.0,
+        "p95_ms": 0.0,
+        "examined": 0,
+        "returned": 0
+      }
+    },
+    "nexus_stock": {
+      "one_hop": {
+        "p50_ms": 0.3,
+        "p95_ms": 0.51,
+        "examined": 6,
+        "returned": 2
+      },
+      "typed_bfs": {
+        "p50_ms": 0.3,
+        "p95_ms": 0.38,
+        "examined": 8,
+        "returned": 2
+      },
+      "local_ppr": {
+        "p50_ms": 0.46,
+        "p95_ms": 0.7,
+        "examined": 8,
+        "returned": 2,
+        "iters": 2
+      },
+      "none": {
+        "p50_ms": 0.0,
+        "p95_ms": 0.0,
+        "examined": 0,
+        "returned": 0
+      }
+    },
+    "aegis_tags": {
+      "one_hop": {
+        "p50_ms": 0.15,
+        "p95_ms": 0.33,
+        "examined": 1,
+        "returned": 0
+      },
+      "typed_bfs": {
+        "p50_ms": 0.18,
+        "p95_ms": 0.27,
+        "examined": 2,
+        "returned": 0
+      },
+      "local_ppr": {
+        "p50_ms": 0.3,
+        "p95_ms": 0.48,
+        "examined": 2,
+        "returned": 0,
+        "iters": 12
+      },
+      "none": {
+        "p50_ms": 0.0,
+        "p95_ms": 0.0,
+        "examined": 0,
+        "returned": 0
+      }
+    }
+  },
+  "gate6_perf_before_after_30samples_ms": {
+    "django_5_7k": {
+      "resolve_exact_anchors": {
+        "before_p50": 12.81,
+        "after_p50": 0.25,
+        "before_p95": 17.8,
+        "after_p95": 0.48,
+        "speedup_p50": 51.2
+      },
+      "run_fts_bm25_no_test_doc": {
+        "before_p50": 86.59,
+        "after_p50": 31.22,
+        "before_p95": 88.84,
+        "after_p95": 54.95,
+        "speedup_p50": 2.77
+      },
+      "neighbors_for_node_hub_5688": {
+        "before_p50": 19.41,
+        "after_p50": 0.31,
+        "before_p95": 26.98,
+        "after_p95": 0.54,
+        "speedup_p50": 62.6
+      }
+    },
+    "nexus_170k": {
+      "resolve_exact_anchors": {
+        "before_p50": 653.59,
+        "after_p50": 0.06,
+        "before_p95": 743.72,
+        "after_p95": 0.19,
+        "speedup_p50": 10893.2
+      },
+      "run_fts_bm25_no_test_doc": {
+        "before_p50": 0.55,
+        "after_p50": 0.61,
+        "before_p95": 0.66,
+        "after_p95": 1.02,
+        "speedup_p50": 0.9
+      },
+      "neighbors_for_node_hub_170000": {
+        "before_p50": 614.91,
+        "after_p50": 7.06,
+        "before_p95": 707.04,
+        "after_p95": 8.49,
+        "speedup_p50": 87.1
+      }
+    }
+  },
+  "phase7_polyglot_audit": {
+    "titan_inventory_verified": {
+      "total_files": 165000,
+      "parsed": 27500,
+      "skipped_unsupported": 137499,
+      "excluded": 0,
+      "failed": 0,
+      "skip_ratio_pct": 83.33
+    },
+    "parity_and_extraction": {
+      "lexical_fallback_only": {
+        "cold_ms": 42.53,
+        "files": [
+          [
+            "cpp",
+            "SKIPPED",
+            1
+          ],
+          [
+            "go",
+            "SKIPPED",
+            1
+          ],
+          [
+            "java",
+            "SKIPPED",
+            3
+          ],
+          [
+            "php",
+            "SKIPPED",
+            1
+          ],
+          [
+            "rust",
+            "SKIPPED",
+            1
+          ]
+        ],
+        "symbols": [],
+        "inc_sym_parity": true,
+        "edge_count": 7,
+        "inc_edge_count_parity": true,
+        "refs": []
+      },
+      "with_local_universal_tags": {
+        "cold_ms": 409.26,
+        "files": [
+          [
+            "cpp",
+            "PARSED",
+            1
+          ],
+          [
+            "go",
+            "PARSED",
+            1
+          ],
+          [
+            "java",
+            "PARSED",
+            2
+          ],
+          [
+            "java",
+            "PARTIAL",
+            1
+          ],
+          [
+            "php",
+            "PARSED",
+            1
+          ],
+          [
+            "rust",
+            "PARSED",
+            1
+          ]
+        ],
+        "symbols": [
+          [
+            "cpp",
+            3
+          ],
+          [
+            "go",
+            5
+          ],
+          [
+            "java",
+            9
+          ],
+          [
+            "php",
+            3
+          ],
+          [
+            "rust",
+            4
+          ]
+        ],
+        "inc_sym_parity": true,
+        "edge_count": 32,
+        "inc_edge_count_parity": true,
+        "refs": [
+          [
+            "EXTERNAL",
+            4
+          ],
+          [
+            "LEXICAL_SCOPE",
+            1
+          ]
+        ]
+      }
+    }
+  },
+  "phase8_offline_evaluation": {
+    "dev_auto_compact_gnn": [
+      {
+        "case": "django_no_exc",
+        "mode_req": "auto",
+        "ranker": "compact_gnn",
+        "status": "OK",
+        "wire_bytes": 4778,
+        "est_tok": 1593,
+        "budget_ok": true,
+        "latency_ms": 1698.95,
+        "ex_files": [
+          "django/db/backends/base/base.py",
+          "django/db/transaction.py",
+          "django/core/management/base.py"
+        ],
+        "outline_count": 6,
+        "fidelity_bugs": [],
+        "facts": [
+          {
+            "fact": "validate_no_broken_transaction",
+            "in_ex": true,
+            "in_outline": false
+          },
+          {
+            "fact": "mark_for_rollback_on_error",
+            "in_ex": true,
+            "in_outline": false
+          },
+          {
+            "fact": "Atomic.__enter__/__exit__",
+            "in_ex": false,
+            "in_outline": true
+          }
+        ],
+        "facts_in_ex": 2,
+        "facts_in_outline": 1,
+        "facts_total": 3
+      },
+      {
+        "case": "django_with_exc",
+        "mode_req": "auto",
+        "ranker": "compact_gnn",
+        "status": "OK",
+        "wire_bytes": 3081,
+        "est_tok": 1027,
+        "budget_ok": true,
+        "latency_ms": 624.43,
+        "ex_files": [
+          "django/db/transaction.py",
+          "django/db/backends/base/base.py"
+        ],
+        "outline_count": 6,
+        "fidelity_bugs": [],
+        "facts": [
+          {
+            "fact": "validate_no_broken_transaction",
+            "in_ex": true,
+            "in_outline": false
+          },
+          {
+            "fact": "mark_for_rollback_on_error",
+            "in_ex": false,
+            "in_outline": true
+          },
+          {
+            "fact": "Atomic.__enter__/__exit__",
+            "in_ex": false,
+            "in_outline": true
+          }
+        ],
+        "facts_in_ex": 1,
+        "facts_in_outline": 2,
+        "facts_total": 3
+      },
+      {
+        "case": "nexus_coupon",
+        "mode_req": "auto",
+        "ranker": "compact_gnn",
+        "status": "OK",
+        "wire_bytes": 2833,
+        "est_tok": 945,
+        "budget_ok": true,
+        "latency_ms": 592.1,
+        "ex_files": [
+          "src/lib/api/checkoutClient.ts",
+          "src/components/checkout/CouponForm.tsx",
+          "src/app/api/checkout/coupon/route.ts"
+        ],
+        "outline_count": 2,
+        "fidelity_bugs": [],
+        "facts": [
+          {
+            "fact": "checkoutClient_couponCode",
+            "in_ex": true,
+            "in_outline": false
+          },
+          {
+            "fact": "coupon_route_coupon_code",
+            "in_ex": true,
+            "in_outline": false
+          },
+          {
+            "fact": "pricingService_calc",
+            "in_ex": true,
+            "in_outline": false
+          }
+        ],
+        "facts_in_ex": 3,
+        "facts_in_outline": 0,
+        "facts_total": 3
+      },
+      {
+        "case": "nexus_stock",
+        "mode_req": "auto",
+        "ranker": "compact_gnn",
+        "status": "OK",
+        "wire_bytes": 3229,
+        "est_tok": 1077,
+        "budget_ok": true,
+        "latency_ms": 732.14,
+        "ex_files": [
+          "src/server/services/inventoryService.ts",
+          "src/server/controllers/orderController.ts",
+          "src/server/repositories/orderRepo.ts"
+        ],
+        "outline_count": 0,
+        "fidelity_bugs": [],
+        "facts": [
+          {
+            "fact": "inventoryService_reserveStock",
+            "in_ex": true,
+            "in_outline": false
+          },
+          {
+            "fact": "inventoryService_getCachedStock",
+            "in_ex": true,
+            "in_outline": false
+          },
+          {
+            "fact": "orderController_handleCreateOrder",
+            "in_ex": true,
+            "in_outline": false
+          }
+        ],
+        "facts_in_ex": 3,
+        "facts_in_outline": 0,
+        "facts_total": 3
+      },
+      {
+        "case": "titan_routing",
+        "mode_req": "auto",
+        "ranker": "compact_gnn",
+        "status": "WEAK_EVIDENCE",
+        "wire_bytes": 1060,
+        "est_tok": 354,
+        "budget_ok": true,
+        "latency_ms": 457.93,
+        "ex_files": [
+          "java/src/main/java/io/titan/TenantRouter.java",
+          "go.mod"
+        ],
+        "outline_count": 0,
+        "fidelity_bugs": [],
+        "facts": [
+          {
+            "fact": "TenantRouter.resolveCluster",
+            "in_ex": true,
+            "in_outline": false
+          }
+        ],
+        "facts_in_ex": 1,
+        "facts_in_outline": 0,
+        "facts_total": 1
+      },
+      {
+        "case": "aegis_tags",
+        "mode_req": "auto",
+        "ranker": "compact_gnn",
+        "status": "OK",
+        "wire_bytes": 1477,
+        "est_tok": 493,
+        "budget_ok": true,
+        "latency_ms": 500.9,
+        "ex_files": [
+          "backend/services/tag_service.py",
+          "backend/services/billing_sync.py"
+        ],
+        "outline_count": 0,
+        "fidelity_bugs": [],
+        "facts": [
+          {
+            "fact": "attach_audit_tags_mutable_default",
+            "in_ex": true,
+            "in_outline": false
+          }
+        ],
+        "facts_in_ex": 1,
+        "facts_in_outline": 0,
+        "facts_total": 1
+      },
+      {
+        "case": "express_binary_exact",
+        "mode_req": "auto",
+        "ranker": "compact_gnn",
+        "status": "OK",
+        "wire_bytes": 4181,
+        "est_tok": 1394,
+        "budget_ok": true,
+        "latency_ms": 109.94,
+        "ex_files": [
+          "lib/application.js",
+          "lib/response.js"
+        ],
+        "outline_count": 6,
+        "fidelity_bugs": [],
+        "facts": [
+          {
+            "fact": "res.send_ArrayBuffer_isView",
+            "in_ex": true,
+            "in_outline": false
+          },
+          {
+            "fact": "res.send_Buffer_from",
+            "in_ex": true,
+            "in_outline": false
+          }
+        ],
+        "facts_in_ex": 2,
+        "facts_in_outline": 0,
+        "facts_total": 2
+      },
+      {
+        "case": "express_binary_vague",
+        "mode_req": "auto",
+        "ranker": "compact_gnn",
+        "status": "OK",
+        "wire_bytes": 4004,
+        "est_tok": 1335,
+        "budget_ok": true,
+        "latency_ms": 88.16,
+        "ex_files": [
+          "lib/response.js"
+        ],
+        "outline_count": 6,
+        "fidelity_bugs": [],
+        "facts": [
+          {
+            "fact": "res.send_ArrayBuffer_isView",
+            "in_ex": true,
+            "in_outline": false
+          },
+          {
+            "fact": "res.send_Buffer_from",
+            "in_ex": true,
+            "in_outline": false
+          }
+        ],
+        "facts_in_ex": 2,
+        "facts_in_outline": 0,
+        "facts_total": 2
+      }
+    ],
+    "dev_control_light_c1": [
+      {
+        "case": "django_no_exc",
+        "mode_req": "light",
+        "ranker": "light_c1",
+        "status": "OK",
+        "wire_bytes": 4503,
+        "est_tok": 1501,
+        "budget_ok": true,
+        "latency_ms": 374.79,
+        "ex_files": [
+          "django/db/backends/base/base.py",
+          "django/db/transaction.py",
+          "django/db/backends/oracle/creation.py"
+        ],
+        "outline_count": 6,
+        "fidelity_bugs": [],
+        "facts": [
+          {
+            "fact": "validate_no_broken_transaction",
+            "in_ex": true,
+            "in_outline": false
+          },
+          {
+            "fact": "mark_for_rollback_on_error",
+            "in_ex": true,
+            "in_outline": false
+          },
+          {
+            "fact": "Atomic.__enter__/__exit__",
+            "in_ex": false,
+            "in_outline": true
+          }
+        ],
+        "facts_in_ex": 2,
+        "facts_in_outline": 1,
+        "facts_total": 3
+      },
+      {
+        "case": "django_with_exc",
+        "mode_req": "light",
+        "ranker": "light_c1",
+        "status": "OK",
+        "wire_bytes": 3435,
+        "est_tok": 1145,
+        "budget_ok": true,
+        "latency_ms": 333.38,
+        "ex_files": [
+          "django/db/backends/base/base.py",
+          "django/contrib/postgres/operations.py",
+          "django/db/backends/base/operations.py"
+        ],
+        "outline_count": 6,
+        "fidelity_bugs": [],
+        "facts": [
+          {
+            "fact": "validate_no_broken_transaction",
+            "in_ex": true,
+            "in_outline": false
+          },
+          {
+            "fact": "mark_for_rollback_on_error",
+            "in_ex": false,
+            "in_outline": true
+          },
+          {
+            "fact": "Atomic.__enter__/__exit__",
+            "in_ex": false,
+            "in_outline": true
+          }
+        ],
+        "facts_in_ex": 1,
+        "facts_in_outline": 2,
+        "facts_total": 3
+      },
+      {
+        "case": "nexus_coupon",
+        "mode_req": "light",
+        "ranker": "light_c1",
+        "status": "OK",
+        "wire_bytes": 2781,
+        "est_tok": 927,
+        "budget_ok": true,
+        "latency_ms": 443.19,
+        "ex_files": [
+          "src/lib/api/checkoutClient.ts",
+          "src/app/api/checkout/coupon/route.ts",
+          "src/components/checkout/CouponForm.tsx"
+        ],
+        "outline_count": 2,
+        "fidelity_bugs": [],
+        "facts": [
+          {
+            "fact": "checkoutClient_couponCode",
+            "in_ex": true,
+            "in_outline": false
+          },
+          {
+            "fact": "coupon_route_coupon_code",
+            "in_ex": true,
+            "in_outline": false
+          },
+          {
+            "fact": "pricingService_calc",
+            "in_ex": true,
+            "in_outline": false
+          }
+        ],
+        "facts_in_ex": 3,
+        "facts_in_outline": 0,
+        "facts_total": 3
+      },
+      {
+        "case": "nexus_stock",
+        "mode_req": "light",
+        "ranker": "light_c1",
+        "status": "OK",
+        "wire_bytes": 3171,
+        "est_tok": 1057,
+        "budget_ok": true,
+        "latency_ms": 674.8,
+        "ex_files": [
+          "src/server/services/inventoryService.ts",
+          "src/server/controllers/orderController.ts",
+          "src/server/repositories/orderRepo.ts"
+        ],
+        "outline_count": 0,
+        "fidelity_bugs": [],
+        "facts": [
+          {
+            "fact": "inventoryService_reserveStock",
+            "in_ex": true,
+            "in_outline": false
+          },
+          {
+            "fact": "inventoryService_getCachedStock",
+            "in_ex": true,
+            "in_outline": false
+          },
+          {
+            "fact": "orderController_handleCreateOrder",
+            "in_ex": true,
+            "in_outline": false
+          }
+        ],
+        "facts_in_ex": 3,
+        "facts_in_outline": 0,
+        "facts_total": 3
+      },
+      {
+        "case": "titan_routing",
+        "mode_req": "light",
+        "ranker": "light_c1",
+        "status": "WEAK_EVIDENCE",
+        "wire_bytes": 1010,
+        "est_tok": 337,
+        "budget_ok": true,
+        "latency_ms": 247.68,
+        "ex_files": [
+          "java/src/main/java/io/titan/TenantRouter.java",
+          "go.mod"
+        ],
+        "outline_count": 0,
+        "fidelity_bugs": [],
+        "facts": [
+          {
+            "fact": "TenantRouter.resolveCluster",
+            "in_ex": true,
+            "in_outline": false
+          }
+        ],
+        "facts_in_ex": 1,
+        "facts_in_outline": 0,
+        "facts_total": 1
+      },
+      {
+        "case": "aegis_tags",
+        "mode_req": "light",
+        "ranker": "light_c1",
+        "status": "OK",
+        "wire_bytes": 1427,
+        "est_tok": 476,
+        "budget_ok": true,
+        "latency_ms": 304.15,
+        "ex_files": [
+          "backend/services/tag_service.py",
+          "backend/services/billing_sync.py"
+        ],
+        "outline_count": 0,
+        "fidelity_bugs": [],
+        "facts": [
+          {
+            "fact": "attach_audit_tags_mutable_default",
+            "in_ex": true,
+            "in_outline": false
+          }
+        ],
+        "facts_in_ex": 1,
+        "facts_in_outline": 0,
+        "facts_total": 1
+      },
+      {
+        "case": "express_binary_exact",
+        "mode_req": "light",
+        "ranker": "light_c1",
+        "status": "OK",
+        "wire_bytes": 4783,
+        "est_tok": 1595,
+        "budget_ok": true,
+        "latency_ms": 103.06,
+        "ex_files": [
+          "lib/application.js",
+          "lib/response.js"
+        ],
+        "outline_count": 6,
+        "fidelity_bugs": [],
+        "facts": [
+          {
+            "fact": "res.send_ArrayBuffer_isView",
+            "in_ex": true,
+            "in_outline": false
+          },
+          {
+            "fact": "res.send_Buffer_from",
+            "in_ex": true,
+            "in_outline": false
+          }
+        ],
+        "facts_in_ex": 2,
+        "facts_in_outline": 0,
+        "facts_total": 2
+      },
+      {
+        "case": "express_binary_vague",
+        "mode_req": "light",
+        "ranker": "light_c1",
+        "status": "OK",
+        "wire_bytes": 4783,
+        "est_tok": 1595,
+        "budget_ok": true,
+        "latency_ms": 82.41,
+        "ex_files": [
+          "lib/response.js"
+        ],
+        "outline_count": 6,
+        "fidelity_bugs": [],
+        "facts": [
+          {
+            "fact": "res.send_ArrayBuffer_isView",
+            "in_ex": true,
+            "in_outline": false
+          },
+          {
+            "fact": "res.send_Buffer_from",
+            "in_ex": true,
+            "in_outline": false
+          }
+        ],
+        "facts_in_ex": 2,
+        "facts_in_outline": 0,
+        "facts_total": 2
+      }
+    ],
+    "reserved_unseen_auto_compact_gnn": [
+      {
+        "case": "unseen_django_signals_weakref",
+        "mode_req": "auto",
+        "ranker": "compact_gnn",
+        "status": "OK",
+        "wire_bytes": 4709,
+        "est_tok": 1570,
+        "budget_ok": true,
+        "latency_ms": 739.53,
+        "ex_files": [
+          "django/dispatch/dispatcher.py",
+          "django/db/models/signals.py"
+        ],
+        "outline_count": 0,
+        "fidelity_bugs": [],
+        "facts": [
+          {
+            "fact": "Signal.connect_weakref",
+            "in_ex": true,
+            "in_outline": false
+          }
+        ],
+        "facts_in_ex": 1,
+        "facts_in_outline": 0,
+        "facts_total": 1
+      },
+      {
+        "case": "unseen_express_etag_fresh",
+        "mode_req": "auto",
+        "ranker": "compact_gnn",
+        "status": "OK",
+        "wire_bytes": 2582,
+        "est_tok": 861,
+        "budget_ok": true,
+        "latency_ms": 124.29,
+        "ex_files": [
+          "lib/request.js",
+          "lib/response.js",
+          "lib/utils.js"
+        ],
+        "outline_count": 6,
+        "fidelity_bugs": [],
+        "facts": [
+          {
+            "fact": "req.fresh_or_etag",
+            "in_ex": true,
+            "in_outline": false
+          }
+        ],
+        "facts_in_ex": 1,
+        "facts_in_outline": 0,
+        "facts_total": 1
+      },
+      {
+        "case": "unseen_django_insufficient_evidence",
+        "mode_req": "auto",
+        "ranker": "compact_gnn",
+        "status": "OK",
+        "wire_bytes": 2536,
+        "est_tok": 846,
+        "budget_ok": true,
+        "latency_ms": 467.47,
+        "ex_files": [
+          "django/core/management/base.py",
+          "django/db/migrations/graph.py"
+        ],
+        "outline_count": 6,
+        "fidelity_bugs": [],
+        "facts": [
+          {
+            "fact": "honest_no_match",
+            "in_ex": false,
+            "in_outline": false
+          }
+        ],
+        "facts_in_ex": 0,
+        "facts_in_outline": 0,
+        "facts_total": 1
+      }
+    ],
+    "reserved_unseen_control_light_c1": [
+      {
+        "case": "unseen_django_signals_weakref",
+        "mode_req": "light",
+        "ranker": "light_c1",
+        "status": "OK",
+        "wire_bytes": 4660,
+        "est_tok": 1554,
+        "budget_ok": true,
+        "latency_ms": 285.43,
+        "ex_files": [
+          "django/dispatch/dispatcher.py",
+          "django/db/models/signals.py"
+        ],
+        "outline_count": 0,
+        "fidelity_bugs": [],
+        "facts": [
+          {
+            "fact": "Signal.connect_weakref",
+            "in_ex": true,
+            "in_outline": false
+          }
+        ],
+        "facts_in_ex": 1,
+        "facts_in_outline": 0,
+        "facts_total": 1
+      },
+      {
+        "case": "unseen_express_etag_fresh",
+        "mode_req": "light",
+        "ranker": "light_c1",
+        "status": "OK",
+        "wire_bytes": 2486,
+        "est_tok": 829,
+        "budget_ok": true,
+        "latency_ms": 62.52,
+        "ex_files": [
+          "lib/request.js",
+          "lib/response.js",
+          "lib/utils.js"
+        ],
+        "outline_count": 6,
+        "fidelity_bugs": [],
+        "facts": [
+          {
+            "fact": "req.fresh_or_etag",
+            "in_ex": true,
+            "in_outline": false
+          }
+        ],
+        "facts_in_ex": 1,
+        "facts_in_outline": 0,
+        "facts_total": 1
+      },
+      {
+        "case": "unseen_django_insufficient_evidence",
+        "mode_req": "light",
+        "ranker": "light_c1",
+        "status": "OK",
+        "wire_bytes": 2979,
+        "est_tok": 993,
+        "budget_ok": true,
+        "latency_ms": 241.17,
+        "ex_files": [
+          "django/core/management/base.py",
+          "django/contrib/gis/gdal/raster/source.py",
+          "django/db/backends/sqlite3/operations.py"
+        ],
+        "outline_count": 6,
+        "fidelity_bugs": [],
+        "facts": [
+          {
+            "fact": "honest_no_match",
+            "in_ex": false,
+            "in_outline": false
+          }
+        ],
+        "facts_in_ex": 0,
+        "facts_in_outline": 0,
+        "facts_total": 1
+      }
+    ]
+  },
+  "rollout_decisions": {
+    "phase1_span_fidelity_postpack_accounting_isolation": "SHIP",
+    "phase2_behavioral_selection_local_idf_branch_windowing_task_selector": "SHIP",
+    "phase3_per_tool_contracts_find_symbol_body_trace_hygiene_expand_ranged": "SHIP",
+    "phase4_marginal_utility_planner_and_conditional_outline": "SHIP",
+    "phase5_typed_bfs_2hop_supporting_evidence": "SHIP",
+    "phase5_local_ppr": "KEEP_DISABLED_BEHIND_SWITCH",
+    "phase6_indexed_anchors_two_step_fts_vectorized_hub_traversal": "SHIP",
+    "phase7_u1_universal_tags_1ba7ad6": "AUDITED_SEPARATELY_ALREADY_COMMITTED_ON_PHASE5E3_AT_1BA7AD6",
+    "phase8_live_agent_ab_validation": "PENDING_MANUAL_OR_AUTHORIZED_LIVE_RUNS"
+  }
+}

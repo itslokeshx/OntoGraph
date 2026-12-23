@@ -222,6 +222,10 @@ class TaskContextItem:
     excerpt_redacted: bool = False
     hub_dampened: bool = False
     expansion_token: str | None = None
+    excerpt_line_start: int = 1
+    excerpt_line_end: int = 0
+    excerpt_sha256: str = ""
+    excerpt_eof: bool = False
 
 
 @dataclass(frozen=True)

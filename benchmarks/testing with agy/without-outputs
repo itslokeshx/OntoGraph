@@ -1,0 +1,718 @@
+loki@loki-TravelMate-P214-53:~/Desktop/testing/SoulSync$ agy
+
+      ▄▀▀▄        Antigravity CLI 1.6.3
+     ▀▀▀▀▀▀       refaleblack@gmail.com (Google AI Pro)
+    ▀▀▀▀▀▀▀▀      Gemini Helium (Medium)
+   ▄▀▀    ▀▀▄     ~/Desktop/testing/SoulSync
+  ▄▀▀      ▀▀▄
+
+> /mcp
+  ⎿  Disabled server: ontograph
+
+────────────────────────────────────────────────────────────
+> Multi-word searches starting with the same word return results from an earlier
+  search, covers/karaoke rank above originals, and fast typing sometimes flashes
+  back to older results.
+  
+  Find the root cause, affected files, execution path, and exact fix.
+  Do not modify files, search online, or run git status/diff/log.
+
+○ Thought for 2.3s (Initial assumption points toward UI render race conditions...)
+● Ran 3 commands (+2 · grep -rn -iE 'karaoke|cover' backend/src frontend/src)
+● Explored 7 files (search.ts, searchRanker.ts, searchEnhancer.ts, +4)
+● Ran 2 commands (+1 · grep -n -E 'useSearc...) (ctrl+o to expand)
+
+▸ Thought for 8s
+
+  1. Multi-word searches starting with the same word return results from an     
+  earlier search
+
+  • Root Cause: The Redis cache key and singleFlight key in GET /api/search only
+  use the first word of the query (q.split(/\s+/)[0].toLowerCase()) instead of
+  the full normalized query.
+  • Affected File: backend/src/routes/search.ts:57-75 (also written at L501)
+  • Execution Path:
+      1. Searching "love story" computes cacheKey =
+      "search:v12:love:<lang>:<userId|guest>".
+      2. Results are stored under that key via redisSet(cacheKey, ...)
+      (backend/src/routes/search.ts:501) and coalesced in-flight via cache.
+      singleFlight(cacheKey, ...) (backend/src/routes/search.ts:75).
+      3. Searching "love me like you do" with the same lang and userId computes
+      the exact same cacheKey, hits redisGet(cacheKey)
+      (backend/src/routes/search.ts:59), and returns the cached "love story"
+      response. (Concurrent requests sharing the first word also collide in
+      cache.singleFlight.)
+  • Exact Fix: Include the full normalized query in cacheKey (and bump the
+  version prefix to avoid serving existing poisoned cache entries):
+    const cacheKey = `search:v13:${q.toLowerCase().replace(/\s+/g, "
+    ")}:${lang}:${userId || "guest"}`;
+
+  ──────
+  2. Covers and karaoke rank above originals
+
+  • Root Cause: Sign inversion (double negative) when applying coverPenalty().
+  coverPenalty() returns negative values (-120 for hard keywords like cover,
+  karaoke, tribute, recreation, remake; -30 for soft keywords like lofi, slowed,
+  reverb, remix, mashup; 0 otherwise), but computeScore() subtracts it with -=.
+  • Affected Files:
+      • backend/src/services/searchRanker.ts:148-149
+      • backend/src/services/scoringUtils.ts:85-157 (defines coverPenalty())
+  • Execution Path:
+      1. Both GET /api/search (backend/src/routes/search.ts:249) and GET
+      /api/search/suggestions (backend/src/routes/search.ts:676) call
+      rankSongs(...) → rankSearchResults(...) → computeScore(...).
+      2. backend/src/services/searchRanker.ts:149 executes:
+	score -= coverPenalty(title, query.toLowerCase());
+
+      3. A hard cover/karaoke match returns -120, so score -= -120 adds +120
+      instead of subtracting it. Even with the separate -50 variation penalty
+      for karaoke/slowed/reverb at L286, karaoke tracks get a net +70 boost, and
+      plain cover/tribute/remake tracks get +120. (By contrast,
+      backend/src/services/rankingEngine.ts:123-124 correctly uses score += pen.
+      )
+  • Exact Fix: Change -= to += at backend/src/services/searchRanker.ts:149:
+    score += coverPenalty(title, query.toLowerCase());
+
+  ──────
+  3. Fast typing sometimes flashes back to older results
+
+  • Root Cause: doSearch() creates a new AbortController and overwrites
+  abortRef.current without aborting the previous in-flight request. It also
+  doesn't verify that the resolving/rejecting request is still the latest one
+  before calling setResult() / setState().
+  • Affected File: frontend/src/hooks/useSearch.ts:250-291 (unlike
+  fetchRemoteSuggestions() at L161, which aborts its previous controller)
+  • Execution Path:
+      1. Debounced query A triggers doSearch(A), assigning abortRef.current =
+      new AbortController() (frontend/src/hooks/useSearch.ts:262) and firing GET
+      /api/search?q=A.
+      2. Before A settles, debounced query B triggers doSearch(B), clears result,
+      sets state = "loading", and overwrites abortRef.current without calling
+      abort() on A's controller.
+      3. Request B resolves first and calls setResult(B).
+      4. Stale request A resolves later and calls setResult(A), flashing the UI
+      back to older results (or setState("error") if A fails with a non-cancel
+      error).
+  • Exact Fix: Abort the previous request before creating a new local
+  AbortController, and guard state updates against stale/aborted controllers in
+  frontend/src/hooks/useSearch.ts:250-291:
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    
+    try {
+      const { data } = await api.get<SmartSearchResult>("/api/search", {
+        params: {
+          q: term,
+          limit: 50,
+          ...(preferredLang ? { lang: preferredLang } : {}),
+        },
+        signal: controller.signal,
+        timeout: 12000,
+      });
+
+      if (controller.signal.aborted || abortRef.current !== controller) return;
+
+      const safeData = {
+        ...data,
+        songs: data.songs || [],
+        albums: data.albums || [],
+        artists: data.artists || [],
+      };
+      setResult(safeData);
+      const hasResults =
+        safeData.songs.length > 0 ||
+        safeData.albums.length > 0 ||
+        safeData.artists.length > 0;
+      setState(hasResults ? "results" : "no-results");
+    } catch (err: any) {
+      if (
+        err.name === "CanceledError" ||
+        err.code === "ERR_CANCELED" ||
+        controller.signal.aborted ||
+        abortRef.current !== controller
+      ) {
+        return;
+      }
+      console.error("Search error:", err);
+      setState("error");
+    }
+
+
+  Sources:
+    ▸ github.com
+    ▸ github.com
+    ▸ github.com
+
+  (ctrl+o to expand)
+
+───────────────────────────────────────────────────────────────────────────────────
+>
+──────────────────────────────────────────────────────────────────────── ctx 13% ──
+? for shortcuts                            auto · Gemini Helium · medium · 
+
+>
+──────────────────────────────────────────────────────────────────────── ctx 13% ──
+└ Context Usage
+◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉      Gemini Helium (Medium)
+◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉      66.7k/512.0k tokens (13.0%)
+◉ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      Auto-compact at 512.0k tokens (server
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      default)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      To override, set
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      AGY_CLI_AUTO_COMPACT_OVERRIDE (e.g.
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      800000, 800K, 80%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      Token usage by category
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ User messages: 250 tokens (0.0%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ Agent responses: 1.4k tokens (0.3%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ Tool calls: 48.0k tokens (9.4%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ System prompt: 4.4k tokens (0.9%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ System tools: 11.0k tokens (2.1%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ Skills: 1.1k tokens (0.2%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ Subagents: 606 tokens (0.1%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      □ Free space: 445.3k (87.0%)
+
+
+Related: /artifact · /skill · /rewind
+  ↑/↓ Scroll · pgup/pgdown Page · ctrl+end Bottom · ctrl+home Top · esc Close
+                                           auto · Gemini Helium · medium · ▁ 8%(1h
+
+loki@loki-TravelMate-P214-53:~/Desktop/testing/SoulSync$ agy
+
+      ▄▀▀▄        Antigravity CLI 1.6.3
+     ▀▀▀▀▀▀       refaleblack@gmail.com (Google AI Pro)
+    ▀▀▀▀▀▀▀▀      Gemini Helium (Medium)
+   ▄▀▀    ▀▀▄     ~/Desktop/testing/SoulSync
+  ▄▀▀      ▀▀▄
+
+────────────────────────────────────────────────────────────
+> Multi-word searches starting with the same word return results from an earlier
+  search, covers/karaoke rank above originals, and fast typing sometimes flashes
+  back to older results.
+  
+  Find the root cause, affected files, execution path, and exact fix.
+  Do not modify files, search online, or run git status/diff/log.
+
+○ Thought for 5.7s (Initial assumption relied on general query caching, but in...)
+● Ran 4 commands (+1 · rg -n -i "karaoke|co...: failed · find backend/src fro...)
+● Explored 8 files (search.ts, searchEnhancer.ts, searchRanker.ts, +5)
+● Ran 3 commands (+1 · grep -rn "singleFlig... · grep -rn "abortRef\|...)
+● Explored 3 files (searchEnhancer.ts, rankingEngine.ts,...) (ctrl+o to expand)
+
+▸ Thought for 3s
+
+  All three symptoms come from independent bugs in search caching, ranking, and
+  request cancellation.
+  ──────
+  1. Multi-word searches starting with the same word return earlier results
+
+  • Affected file: backend/src/routes/search.ts:57-75 (also
+  backend/src/routes/search.ts:444)
+  • Root cause: The Redis and singleFlight cache key only includes the first
+  word of the query:
+    const cacheKey =
+    `search:v12:${q.split(/\s+/)[0].toLowerCase()}:${lang}:${userId ||
+    "guest"}`;
+
+  • Execution path:
+      1. GET /api/search?q=love+story builds cacheKey =
+      search:v12:love:<lang>:<userId> and stores the response in Redis (up to
+      3600s TTL for ≤2 words, 600s for 3–4 words).
+      2. GET /api/search?q=love+me+like+you+do builds the exact same cacheKey =
+      search:v12:love:<lang>:<userId>.
+      3. redisGet(cacheKey) hits immediately at line 59 (or concurrent requests
+      collide in cache.singleFlight(cacheKey, ...) at line 75) and returns the
+      earlier search's results.
+  • Exact fix: Use the full normalized query in cacheKey (reusing
+  normalizeSearchKey already exported by
+  backend/src/services/searchEnhancer.ts:1270-1278, or q.toLowerCase().
+  replace(/\s+/g, " ") if word order should matter) and bump the key version to
+  avoid serving poisoned Redis entries:
+    // import { enhancedSearch, parseQuery, normalizeSearchKey } from
+    "../services/searchEnhancer.js";
+    const cacheKey = `search:v13:${normalizeSearchKey(q)}:${lang}:${userId ||
+    "guest"}`;
+  (Note: searchEnhancer.ts line 1294 already uses
+  search:v12:${normalizeSearchKey(query)}:${type}, so using search:v13: also
+  avoids any key-space overlap.)
+  ──────
+  2. Covers / karaoke rank above originals
+
+  • Affected files:
+      • backend/src/services/searchRanker.ts:148-149
+      • backend/src/services/scoringUtils.ts:82-150 (definition, not buggy)
+  • Root cause: coverPenalty() returns negative values (-120 for hard keywords
+  such as "cover", "karaoke", "tribute", "remake", "piano version",
+  "instrumental version", etc.; -30 for soft keywords such as "lofi", "slowed",
+  "reverb", "remix", etc.). computeScore() in searchRanker.ts subtracts it
+  instead of adding it, double-negating the penalty into a +120 / +30 bonus:
+    score -= coverPenalty(title, query.toLowerCase());
+  All other callers already add it (score += pen in
+  backend/src/services/rankingEngine.ts:123-124 and
+  backend/src/services/upNextEngine.ts:209-212).
+  • Execution path:
+      1. GET /api/search calls rankSongs(...) in
+      backend/src/routes/search.ts:244, which calls computeScore() in
+      searchRanker.ts.
+      2. For a track titled e.g. "Shape of You (Karaoke Version)",
+      coverPenalty(title, q) returns -120.
+      3. Line 149 executes score -= -120, adding +120 points (partially offset
+      only by the separate -50 variation check at line 273, still leaving a net
+      +70 boost over the original).
+  • Exact fix: Change -= to += at backend/src/services/searchRanker.ts:149:
+    score += coverPenalty(title, query.toLowerCase());
+
+  ──────
+  3. Fast typing sometimes flashes back to older results
+
+  • Affected file: frontend/src/hooks/useSearch.ts:252-297
+  • Root cause: doSearch() overwrites abortRef.current with a new
+  AbortController() at line 266 without aborting the previous in-flight request,
+  and has no request-ID check before calling setResult() / setState(). (By
+  contrast, fetchRemoteSuggestions() at line 158 properly aborts
+  suggestionAbortRef.current first, and lines 256/315 abort abortRef.current.)
+  • Execution path:
+      1. User types query A; after the 280ms debounce, doSearch(A) starts
+      request #1 and assigns abortRef.current = controller1.
+      2. User types query B; after 280ms, doSearch(B) runs, clears state, and
+      assigns abortRef.current = controller2 without calling controller1.abort().
+      3. Request #2 finishes first and calls setResult(resultsB).
+      4. Request #1 finishes later and calls setResult(resultsA) (line 285) and
+      setState(...) (line 289), overwriting B's results with A's. (The same race
+      can also flash "error" if request #1 fails after request #2 succeeded.)
+  • Exact fix: Abort the previous controller before creating a new one, and
+  guard state updates against stale controllers:
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    try {
+      const { data } = await api.get<SmartSearchResult>("/api/search", {
+        params: {
+          q: term,
+          limit: 50,
+          ...(preferredLang ? { lang: preferredLang } : {}),
+        },
+        signal: controller.signal,
+        timeout: 12000,
+      });
+      if (abortRef.current !== controller) return;
+
+      const safeData = {
+        ...data,
+        songs: data.songs || [],
+        albums: data.albums || [],
+        artists: data.artists || [],
+      };
+      setResult(safeData);
+      const hasResults =
+        safeData.songs.length > 0 ||
+        safeData.albums.length > 0 ||
+        safeData.artists.length > 0;
+      setState(hasResults ? "results" : "no-results");
+    } catch (err: any) {
+      if (
+        err.name === "CanceledError" ||
+        err.code === "ERR_CANCELED" ||
+        abortRef.current !== controller
+      ) {
+        return;
+      }
+      console.error("Search error:", err);
+      setState("error");
+    }
+
+
+  Sources:
+    ▸ github.com
+    ▸ github.com
+    ▸ github.com
+
+  (ctrl+o to expand)
+
+───────────────────────────────────────────────────────────────────────────────────
+>
+────────────
+
+
+───────────────────────────────────────────────────────────────────────────────────
+>
+──────────────────────────────────────────────────────────────────────── ctx 15% ──
+└ Context Usage
+◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉      Gemini Helium (Medium)
+◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉      78.2k/512.0k tokens (15.3%)
+◉ ◉ ◉ ◉ ◉ ◉ ◉ □ □ □ □ □ □ □ □ □      Auto-compact at 512.0k tokens (server
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      default)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      To override, set
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      AGY_CLI_AUTO_COMPACT_OVERRIDE (e.g.
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      800000, 800K, 80%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      Token usage by category
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ User messages: 250 tokens (0.0%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ Agent responses: 2.6k tokens (0.5%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ Tool calls: 58.3k tokens (11.4%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ System prompt: 4.4k tokens (0.9%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ System tools: 11.0k tokens (2.1%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ Skills: 1.1k tokens (0.2%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ Subagents: 606 tokens (0.1%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      □ Free space: 433.8k (84.7%)
+
+
+Related: /artifact · /skill · /rewind
+  ↑/↓ Scroll · pgup/pgdown Page · ctrl+end Bottom · ctrl+home Top · esc Close
+                                           auto · Gemini Helium · medium · ▁ 7%(
+loki@loki-TravelMate-P214-53:~/Desktop/testing/SoulSync$ agy
+
+      ▄▀▀▄        Antigravity CLI 1.6.3
+     ▀▀▀▀▀▀       refaleblack@gmail.com (Google AI Pro)
+    ▀▀▀▀▀▀▀▀      Gemini Helium (Medium)
+   ▄▀▀    ▀▀▄     ~/Desktop/testing/SoulSync
+  ▄▀▀      ▀▀▄
+
+────────────────────────────────────────────────────────────
+> Multi-word searches starting with the same word return results from an earlier
+  search, covers/karaoke rank above originals, and fast typing sometimes flashes
+  back to older results.
+  
+  Find the root cause, affected files, execution path, and exact fix.
+  Do not modify files, search online, or run git status/diff/log.
+
+○ Thought for 7.0s (Scoring logic applies a heavy negative weight for uncovere...)
+● Ran (find . -maxdepth 4 -not -path '*/.*' -not -path '*/node_modules*' -not...)
+● Explored 6 files (search.ts, searchRanker.ts, searchEnhancer.ts, +3)
+● Ran (grep -rn "coverPenalty" backend/ frontend/)
+● Explored 1 file (SearchPage.tsx) (ctrl+o to expand)
+
+▸ Thought for 9s
+
+  All three issues have independent root causes across three files.
+  ──────
+  1. Multi-word searches starting with the same word return earlier results
+
+  • Affected file: backend/src/routes/search.ts:55-73 (and cache write at
+  backend/src/routes/search.ts:459)
+  • Root cause: The Redis and singleFlight cache key only uses the first word of
+  the query:
+    const cacheKey =
+    `search:v12:${q.split(/\s+/)[0].toLowerCase()}:${lang}:${userId ||
+    "guest"}`;
+  Everything after the first whitespace token is discarded.
+  • Execution path:
+      1. GET /api/search?q=love+story computes cacheKey =
+      "search:v12:love:<lang>:<userId|guest>".
+      2. On miss, cache.singleFlight(cacheKey, ...) fetches and ranks results
+      for "love story" and stores them in Redis under that first-word key (TTL
+      3600s for ≤2 words, 600s for 3–4 words, 180s for ≥5 words).
+      3. A later GET /api/search?q=love+me+like+you+do produces the same
+      cacheKey, hits Redis at backend/src/routes/search.ts:57-66, and returns
+      the "love story" payload. Concurrent requests sharing the same first word
+      also collide in cache.singleFlight.
+  • Exact fix: Include the full normalized query in cacheKey (and optionally
+  bump the version prefix from v12 to v13 to avoid reading stale entries already
+  in Redis):
+    // Before (line 55):
+    const cacheKey =
+    `search:v12:${q.split(/\s+/)[0].toLowerCase()}:${lang}:${userId ||
+    "guest"}`;
+
+    // After:
+    const cacheKey = `search:v13:${q.toLowerCase().replace(/\s+/g, "
+    ")}:${lang}:${userId || "guest"}`;
+  (Alternatively, reuse normalizeSearchKey(q) from
+  backend/src/services/searchEnhancer.ts:1275-1283 if word-order-independent
+  caching is desired.)
+  ──────
+  2. Covers / karaoke rank above originals
+
+  • Affected files:
+      • backend/src/services/searchRanker.ts:149 (wrong operator)
+      • backend/src/services/scoringUtils.ts:82-138 (coverPenalty contract)
+  • Root cause: Sign inversion. coverPenalty(title, rawQueryLower) already
+  returns negative numbers (-120 for hard keywords like cover, karaoke, tribute,
+  recreation, piano version, instrumental version; -30 for soft keywords like
+  lofi, slowed, reverb, remix, mashup). However, computeScore() subtracts it:
+    score -= coverPenalty(title, query.toLowerCase());
+  So -120 becomes +120 and -30 becomes +30. All other callers (rankingEngine.
+  ts:123-125, upNextEngine.ts:209-211, and recommendationEngine.ts) use +=.
+  • Execution path:
+      1. Both GET /api/search (backend/src/routes/search.ts:252-273) and GET
+      /api/search/suggestions (backend/src/routes/search.ts:604-621) call
+      rankSongs(...).
+      2. rankSongs() → rankSearchResults() → computeScore()
+      (backend/src/services/searchRanker.ts:60-150).
+      3. Line 149 executes score -= -120 for covers/karaoke, adding +120 points
+      above originals (which get 0).
+      4. Sorting descending by _score pushes covers/karaoke to the top.
+  • Exact fix: Change -= to += at backend/src/services/searchRanker.ts:149:
+    // Before:
+    score -= coverPenalty(title, query.toLowerCase());
+
+    // After:
+    score += coverPenalty(title, query.toLowerCase());
+
+  ──────
+  3. Fast typing sometimes flashes back to older results
+
+  • Affected file: frontend/src/hooks/useSearch.ts:250-296
+  • Root cause: doSearch() overwrites abortRef.current = new AbortController()
+  at line 263 without aborting the previous controller first. (By contrast,
+  fetchRemoteSuggestions() properly aborts first at
+  frontend/src/hooks/useSearch.ts:156.)
+  • Execution path:
+      1. Debounced query A triggers doSearch(A), storing controllerA in
+      abortRef.current and starting GET /api/search?q=A.
+      2. Before A resolves, debounced query B triggers doSearch(B), which resets
+      result to null, sets state to "loading", and overwrites abortRef.current
+      with controllerB without calling abort() on controllerA.
+      3. Request B resolves first and renders results for B.
+      4. The un-aborted request A resolves later and overwrites React state with
+      setResult(dataA) and setState("results") (or "error" on failure).
+  • Exact fix: Abort the previous request before assigning the new
+  AbortController, and guard state updates against aborted controllers in
+  frontend/src/hooks/useSearch.ts:263-295:
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    
+    try {
+      const { data } = await api.get<SmartSearchResult>("/api/search", {
+        params: {
+          q: term,
+          limit: 50,
+          ...(preferredLang ? { lang: preferredLang } : {}),
+        },
+        signal: controller.signal,
+        timeout: 12000,
+      });
+      if (controller.signal.aborted) return;
+
+      const safeData = {
+        ...data,
+        songs: data.songs || [],
+        albums: data.albums || [],
+        artists: data.artists || [],
+      };
+      setResult(safeData);
+      const hasResults =
+        safeData.songs.length > 0 ||
+        safeData.albums.length > 0 ||
+        safeData.artists.length > 0;
+      setState(hasResults ? "results" : "no-results");
+    } catch (err: any) {
+      if (
+        controller.signal.aborted ||
+        err.name === "CanceledError" ||
+        err.code === "ERR_CANCELED"
+      )
+        return;
+      console.error("Search error:", err);
+      setState("error");
+    }
+
+
+  Sources:
+    ▸ github.com
+    ▸ github.com
+
+  (ctrl+o to expand)
+
+───────────────────────────────────────────────────────────────────────────────────
+>
+──────────────────────────────────────────────────────────────────────── ctx 14% ──
+? for shortcuts                            auto · Gemini Helium · medium · ▁ 7%(1h
+
+    ▸ github.com
+
+  (ctrl+o to expand)
+
+───────────────────────────────────────────────────────────────────────────────────
+>
+──────────────────────────────────────────────────────────────────────── ctx 14% ──
+└ Context Usage
+◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉      Gemini Helium (Medium)
+◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉      71.1k/512.0k tokens (13.9%)
+◉ ◉ ◉ ◉ □ □ □ □ □ □ □ □ □ □ □ □      Auto-compact at 512.0k tokens (server
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      default)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      To override, set
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      AGY_CLI_AUTO_COMPACT_OVERRIDE (e.g.
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      800000, 800K, 80%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      Token usage by category
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ User messages: 250 tokens (0.0%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ Agent responses: 1.7k tokens (0.3%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ Tool calls: 52.1k tokens (10.2%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ System prompt: 4.4k tokens (0.9%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ System tools: 11.0k tokens (2.1%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ Skills: 1.1k tokens (0.2%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ Subagents: 606 tokens (0.1%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      □ Free space: 440.9k (86.1%)
+
+
+Related: /artifact · /skill · /rewind
+  ↑/↓ Scroll · pgup/pgdown Page · ctrl+end Bottom · ctrl+home Top · esc Close
+                                           auto · Gemini Helium · medium · ▁ 7%(1h
+
+loki@loki-TravelMate-P214-53:~/Desktop/testing/SoulSync$ agy
+
+      ▄▀▀▄        Antigravity CLI 1.6.3
+     ▀▀▀▀▀▀       refaleblack@gmail.com (Google AI Pro)
+    ▀▀▀▀▀▀▀▀      Gemini Helium (Medium)
+   ▄▀▀    ▀▀▄     ~/Desktop/testing/SoulSync
+  ▄▀▀      ▀▀▄
+
+────────────────────────────────────────────────────────────
+> Multi-word searches starting with the same word return results from an earlier
+  search, covers/karaoke rank above originals, and fast typing sometimes flashes
+  back to older results.
+  
+  Find the root cause, affected files, execution path, and exact fix.
+  Do not modify files, search online, or run git status/diff/log.
+
+○ Thought for 2.5s (Initial assumption points toward UI render race conditions...)
+● Ran (ls -la && find . -maxdepth 4 -not -path '*/.*' -not -path './node_modul...)
+● Explored 8 files (search.ts, searchRanker.ts, searchEnhancer.ts, +5)
+● Ran (grep -rn "coverPenalty\|search:v12" backend/src/ f...) (ctrl+o to expand)
+
+▸ Thought for 12s
+
+  All three issues have separate, direct root causes:
+  ──────
+  1. Multi-word searches starting with the same word return earlier results
+
+  • Affected file: backend/src/routes/search.ts:57-76
+  • Root cause: The cache key in GET /api/search only uses the first word of q
+  (q.split(/\s+/)[0].toLowerCase()), dropping all remaining words.
+    const cacheKey =
+    `search:v12:${q.split(/\s+/)[0].toLowerCase()}:${lang}:${userId ||
+    "guest"}`;
+
+  • Execution path:
+      1. router.get("/", softAuth, ...) computes cacheKey from only the first
+      whitespace-delimited token (backend/src/routes/search.ts:57).
+      2. Any subsequent multi-word query sharing that first word hits
+      redisGet(cacheKey) and immediately returns the earlier query's cached
+      response (backend/src/routes/search.ts:59-67).
+      3. On a cache miss, cache.singleFlight(cacheKey, ...)
+      (backend/src/routes/search.ts:76) also coalesces concurrent in-flight
+      queries that share the same first word, and redisSet(cacheKey, ...)
+      (backend/src/routes/search.ts:480) persists the result under that
+      truncated key.
+  • Exact fix: Include the full normalized query in cacheKey at
+  backend/src/routes/search.ts:57:
+    const normalizedQ = q.toLowerCase().replace(/\s+/g, " ").trim();
+    const cacheKey = `search:v12:${normalizedQ}:${lang}:${userId || "guest"}`;
+
+  ──────
+  2. Covers/karaoke rank above originals
+
+  • Affected files:
+      • backend/src/services/searchRanker.ts:148-149
+      • backend/src/services/scoringUtils.ts:82-146
+  • Root cause: Double-negation sign bug. coverPenalty() in
+  backend/src/services/scoringUtils.ts:121 returns negative values (-120 for
+  hard keywords like "cover" / "karaoke" / "tribute", -30 for soft keywords like
+  "lofi" / "slowed" / "remix"). While other callers add the value (score +=
+  coverPenalty(...)), computeScore() in searchRanker.ts subtracts it:
+    score -= coverPenalty(title, query.toLowerCase());
+  This turns a -120 penalty into a +120 bonus (and -30 into +30), boosting
+  covers/karaoke above originals.
+  • Execution path:
+      1. GET /api/search (and GET /api/search/suggestions at
+      backend/src/routes/search.ts:699) calls rankSongs(...) →
+      rankSearchResults(...) → computeScore(...).
+      2. Line 149 executes score -= coverPenalty(title, query.toLowerCase()).
+      3. coverPenalty returns -120 for cover/karaoke titles, so score increases
+      by 120.
+      4. scored.sort((a, b) => (b._score ?? 0) - (a._score ?? 0)) ranks those
+      tracks ahead of the originals.
+  • Exact fix: Change -= to += at backend/src/services/searchRanker.ts:149:
+    score += coverPenalty(title, query.toLowerCase());
+
+  ──────
+  3. Fast typing sometimes flashes back to older results
+
+  • Affected file: frontend/src/hooks/useSearch.ts:251-296
+  • Root cause: doSearch() overwrites abortRef.current with a new
+  AbortController without aborting the previous in-flight request. (By contrast,
+  fetchRemoteSuggestions() at line 153 and the term.length < 2 branch at line
+  254 both call .abort().)
+    setResult(null);
+    setState("loading");
+    
+    abortRef.current = new AbortController();
+
+  • Execution path:
+      1. Fast typing triggers debouncedQuery for query A; doSearch(A) starts
+      request A and stores controllerA in abortRef.current.
+      2. Before request A completes, debouncedQuery fires for query B;
+      doSearch(B) replaces abortRef.current with controllerB
+      (frontend/src/hooks/useSearch.ts:264) without aborting controllerA.
+      3. Request A finishes after request B and unconditionally executes
+      setResult(safeData) and setState(...)
+      (frontend/src/hooks/useSearch.ts:285-290), overwriting newer results with
+      stale ones.
+  • Exact fix: Abort the previous controller before creating a new one, and
+  guard state updates against an aborted local controller in
+  frontend/src/hooks/useSearch.ts:260-295:
+    abortRef.current?.abort();
+    setResult(null);
+    setState("loading");
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    try {
+      const { data } = await api.get<SmartSearchResult>("/api/search", {
+        params: {
+          q: term,
+          limit: 50,
+          ...(preferredLang ? { lang: preferredLang } : {}),
+        },
+        signal: controller.signal,
+        timeout: 12000,
+      });
+      if (controller.signal.aborted) return;
+      // ...setResult & setState
+    } catch (err: any) {
+      if (controller.signal.aborted || err.name === "CanceledError" || err.code
+      === "ERR_CANCELED") return;
+      console.error("Search error:", err);
+      setState("error");
+    }
+
+
+───────────────────────────────────────────────────────────────────────────────────
+> Auto mode: edits & safe commands auto-approved (shift+tab to cycle)
+──────────────────────────────────────────────────────────────────────── ctx 14% ──
+? for shortcuts                            auto · Gemini Helium
+
+
+      === "ERR_CANCELED") return;
+      console.error("Search error:", err);
+      setState("error");
+    }
+
+
+───────────────────────────────────────────────────────────────────────────────────
+>
+──────────────────────────────────────────────────────────────────────── ctx 14% ──
+└ Context Usage
+◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉      Gemini Helium (Medium)
+◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉      74.0k/512.0k tokens (14.4%)
+◉ ◉ ◉ ◉ ◉ □ □ □ □ □ □ □ □ □ □ □      Auto-compact at 512.0k tokens (server
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      default)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      To override, set
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      AGY_CLI_AUTO_COMPACT_OVERRIDE (e.g.
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      800000, 800K, 80%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      Token usage by category
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ User messages: 250 tokens (0.0%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ Agent responses: 1.3k tokens (0.3%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ Tool calls: 55.3k tokens (10.8%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ System prompt: 4.4k tokens (0.9%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ System tools: 11.0k tokens (2.1%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ Skills: 1.1k tokens (0.2%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ Subagents: 606 tokens (0.1%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      □ Free space: 438.0k (85.6%)
+
+
+Related: /artifact · /skill · /rewind
+  ↑/↓ Scroll · pgup/pgdown Page · ctrl+end Bottom · ctrl+home Top · esc Close
+                                           auto · Gemini Helium · medium · ▁ 6%(1h)
+

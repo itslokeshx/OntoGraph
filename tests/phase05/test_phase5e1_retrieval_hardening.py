@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import tempfile
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -166,7 +167,10 @@ def test_empty_pool_skips_ml_loading() -> None:
     assert not eng._lgb.loaded
 
 
-def test_polyglot_recovery_mismatch_warning_and_no_match_guidance() -> None:
+def test_polyglot_recovery_mismatch_warning_and_no_match_guidance(
+    monkeypatch: Any,
+) -> None:
+    monkeypatch.setenv("ONTOGRAPH_DISABLE_UNIVERSAL_TAGS", "1")
     with tempfile.TemporaryDirectory() as ws_tmp, tempfile.TemporaryDirectory() as c_tmp:
         ws = Path(ws_tmp)
         cdir = Path(c_tmp)
