@@ -1508,12 +1508,71 @@ def _cmd_lifecycle(args: argparse.Namespace) -> int:
     elif act == "cancel":
         data = {"ok": True, "control": write_control_command(mgr.cache_dir, "cancel")}
     elif act == "start":
-        started = mgr.start_background_index(force_reconcile=bool(args.force))
-        if args.wait and started:
-            t = mgr._index_thread
-            if t is not None:
-                t.join()
-        data = {"ok": True, "started": started, "status": mgr.status()}
+        if not args.wait:
+            cur_st = mgr.status()
+            cur_state = str(cur_st.get("state", ""))
+            active_states = ("DISCOVERING", "INDEXING", "FINALIZING", "UPDATING", "PAUSED")
+            already_running = (
+                cur_state in active_states and bool(cur_st.get("writer_active"))
+            ) or (bool(args.watch) and bool(cur_st.get("watcher_active")))
+            already_ready = (
+                not args.force
+                and not args.watch
+                and cur_state == "READY"
+                and int(cur_st.get("dirty_count", 0) or 0) == 0
+            )
+            if already_running or already_ready:
+                data = {"ok": True, "started": False, "detached": False, "status": cur_st}
+            else:
+                import subprocess
+
+                cmd = [
+                    sys.executable,
+                    "-m",
+                    "ontograph",
+                    "lifecycle",
+                    "start",
+                    "--workspace",
+                    str(mgr.jail.root),
+                    "--wait",
+                ]
+                if cdir is not None:
+                    cmd.extend(["--cache-dir", str(cdir.resolve())])
+                if args.force:
+                    cmd.append("--force")
+                if args.watch:
+                    cmd.append("--watch")
+                proc = subprocess.Popen(
+                    cmd,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+                data = {
+                    "ok": True,
+                    "started": True,
+                    "detached": True,
+                    "worker_pid": proc.pid,
+                    "status": cur_st,
+                }
+        else:
+            started = mgr.start_background_index(force_reconcile=bool(args.force))
+            try:
+                if started:
+                    t = mgr._index_thread
+                    if t is not None:
+                        t.join()
+                if args.watch:
+                    if not started:
+                        clear_control_command(mgr.cache_dir)
+                        mgr.start_live_watcher()
+                    tw = mgr._watch_thread
+                    if tw is not None:
+                        tw.join()
+            except KeyboardInterrupt:
+                mgr.cancel()
+            data = {"ok": True, "started": started, "status": mgr.status()}
     else:
         return 2
     _emit(data, as_json=bool(args.json), human_text=json.dumps(data, indent=2))

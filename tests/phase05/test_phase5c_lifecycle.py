@@ -313,3 +313,69 @@ def test_concurrency_semaphore_and_mid_build_query_isolation(tmp_path: Path) -> 
         upd = snap_g2.read_source("src/m000.py")
         assert "return x + 999" in (upd.text or "")
         assert os.path.exists(cache / "lifecycle_state.json") or True
+
+
+def test_cli_lifecycle_start_detaches_and_recovers_dead_pid(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = tmp_path / "detach_ws"
+    cache = tmp_path / "detach_cache"
+    _write_files(
+        repo,
+        {
+            "app.py": "def alpha(x: int) -> int:\n    return x + 1\n",
+            "util.py": "def beta(y: int) -> int:\n    return y * 2\n",
+        },
+    )
+
+    state_file = cache / "lifecycle_state.json"
+    cache.mkdir(parents=True, exist_ok=True)
+    state_file.write_text(
+        json.dumps(
+            {
+                "schema_version": "ontograph-lifecycle-v1",
+                "state": "DISCOVERING",
+                "stage": "starting",
+                "generation": 0,
+                "owner_pid": 999999,
+                "writer_active": True,
+                "files_discovered": 0,
+                "files_processed": 0,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    rc = cli_main(
+        ["lifecycle", "start", "--workspace", str(repo), "--cache-dir", str(cache), "--json"]
+    )
+    assert rc == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["ok"] is True
+    assert payload["started"] is True
+    assert payload["detached"] is True
+    worker_pid = int(payload["worker_pid"])
+    assert worker_pid > 0
+
+    def _ready() -> bool:
+        if not state_file.is_file():
+            return False
+        try:
+            st = json.loads(state_file.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            return False
+        return st.get("state") == "READY" and int(st.get("owner_pid", 0)) == worker_pid
+
+    assert _wait_until(_ready, timeout_s=15.0)
+    final_st = json.loads(state_file.read_text(encoding="utf-8"))
+    assert int(final_st["generation"]) >= 1
+    assert int(final_st["files_indexed"]) >= 2
+
+    rc2 = cli_main(
+        ["lifecycle", "start", "--workspace", str(repo), "--cache-dir", str(cache), "--json"]
+    )
+    assert rc2 == 0
+    payload2 = json.loads(capsys.readouterr().out)
+    assert payload2["ok"] is True
+    assert payload2["started"] is False
+    assert payload2["detached"] is False
