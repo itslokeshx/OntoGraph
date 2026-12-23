@@ -530,17 +530,19 @@ _MATCH_MASKS: OrderedDict[bytes, tuple[float, int]] = OrderedDict()
 def _field_mask(value: str, variants: list[tuple[str, tuple[str, ...]]], scope: bytes) -> int:
     if not value:
         return 0
+    lowered = value.lower()
+    possible = [(i, vs) for i, (_, vs) in enumerate(variants) if any(v in lowered for v in vs)]
+    if not possible:
+        return 0
     key = None
-    if len(value) >= 512 and len(variants) <= 64:
-        key = hashlib.sha256(scope + value.encode()).digest()
+    if len(value) >= 1024 and len(variants) <= 64:
+        key = hashlib.blake2b(scope + value.encode(), digest_size=16).digest()
         with _MATCH_LOCK:
             cached = _MATCH_MASKS.get(key)
             if cached is not None and cached[0] > time.monotonic():
                 _MATCH_MASKS.move_to_end(key)
                 return cached[1]
-    lowered = value.lower()
-    possible = [(i, vs) for i, (_, vs) in enumerate(variants) if any(v in lowered for v in vs)]
-    tokens = _extract_doc_tokens(value) if possible else set()
+    tokens = _extract_doc_tokens(value)
     mask = sum(1 << i for i, vs in possible if any(v in tokens for v in vs))
     if key is not None:
         with _MATCH_LOCK:

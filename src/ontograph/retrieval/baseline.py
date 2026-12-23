@@ -269,12 +269,17 @@ def rank_candidates(
     scored: list[tuple[int, float, float, RawCandidateState]] = []
     for st in pool.values():
         secondary_band = 0
+        wants_aux_path = any(
+            t in st.matched_terms
+            for t in ("example", "examples", "vendor", "fixture", "fixtures")
+        )
         if (
             profile != RetrievalProfile.PLAIN_BM25
             and not st.is_direct_anchor
             and (
                 (not include_tests and is_test_path(st.path))
                 or (not include_docs and is_doc_path(st.path))
+                or (is_vendor_or_example_path(st.path) and not wants_aux_path)
             )
         ):
             secondary_band = 1

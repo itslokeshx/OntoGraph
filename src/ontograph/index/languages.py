@@ -60,7 +60,7 @@ LANGUAGE_SPECS: tuple[LanguageSpec, ...] = (
         frameworks=("express", "react", "nextjs"),
         fallback_behavior="fts_and_partial_facts",
         grammar_loader=_js_lang,
-        parser_version="tree-sitter-javascript@0.25.0+members1",
+        parser_version="tree-sitter-javascript@0.25.0+members2",
     ),
     LanguageSpec(
         language_id="jsx",
@@ -73,7 +73,7 @@ LANGUAGE_SPECS: tuple[LanguageSpec, ...] = (
         frameworks=("react", "nextjs"),
         fallback_behavior="fts_and_partial_facts",
         grammar_loader=_js_lang,
-        parser_version="tree-sitter-javascript@0.25.0+members1",
+        parser_version="tree-sitter-javascript@0.25.0+members2",
     ),
     LanguageSpec(
         language_id="typescript",
@@ -86,7 +86,7 @@ LANGUAGE_SPECS: tuple[LanguageSpec, ...] = (
         frameworks=("express", "nextjs", "prisma"),
         fallback_behavior="fts_and_partial_facts",
         grammar_loader=_ts_lang,
-        parser_version="tree-sitter-typescript@0.23.2+members1",
+        parser_version="tree-sitter-typescript@0.23.2+members2",
     ),
     LanguageSpec(
         language_id="tsx",
@@ -99,7 +99,7 @@ LANGUAGE_SPECS: tuple[LanguageSpec, ...] = (
         frameworks=("react", "nextjs"),
         fallback_behavior="fts_and_partial_facts",
         grammar_loader=_tsx_lang,
-        parser_version="tree-sitter-typescript@0.23.2+members1",
+        parser_version="tree-sitter-typescript@0.23.2+members2",
     ),
     LanguageSpec(
         language_id="python",

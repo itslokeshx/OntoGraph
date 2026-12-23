@@ -1108,9 +1108,12 @@ def extract_js_ts_tree(
         elif (
             left.type in ("member_expression", "subscript_expression")
             and right.type in ("arrow_function", "function_expression")
-            and current_scope()["qualname"] == "<module>"
             and not left.has_error
-            and (not left_txt[0].isupper() or ".prototype." in left_txt)
+            and (
+                current_scope()["qualname"] != "<module>"
+                or not left_txt[0].isupper()
+                or ".prototype." in left_txt
+            )
         ):
             member = left_txt
             if left.type == "subscript_expression":

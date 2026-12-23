@@ -22,6 +22,110 @@ from ontograph.retrieval.lexical import (
 
 _POSITIONS: OrderedDict[bytes, tuple[float, tuple[tuple[int, int], ...]]] = OrderedDict()
 _POSITION_LOCK = threading.Lock()
+_HASH_COMMENT_SUFFIXES: tuple[str, ...] = (
+    ".py",
+    ".pyi",
+    ".sh",
+    ".bash",
+    ".zsh",
+    ".rb",
+    ".yaml",
+    ".yml",
+    ".toml",
+)
+
+
+def _strip_inline_comment(line: str, *, hash_comments: bool) -> str:
+    quote = ""
+    i = 0
+    n = len(line)
+    while i < n:
+        ch = line[i]
+        if quote:
+            if ch == "\\" and i + 1 < n:
+                i += 2
+                continue
+            if ch == quote:
+                quote = ""
+            i += 1
+            continue
+        if ch in ("'", '"', "`"):
+            quote = ch
+            i += 1
+            continue
+        if hash_comments and ch == "#":
+            return line[:i]
+        if (
+            not hash_comments
+            and ch == "/"
+            and i + 1 < n
+            and line[i + 1] == "/"
+            and (i == 0 or line[i - 1] != ":")
+        ):
+            return line[:i]
+        i += 1
+    return line
+
+
+def _expand_enclosing_block(
+    lines: list[str],
+    focus: int,
+    *,
+    hash_comments: bool,
+    max_lines: int = 80,
+) -> tuple[int, int]:
+    total = len(lines)
+    if focus < 1 or focus > total:
+        return max(1, focus - 5), min(total, focus + 9)
+    if hash_comments:
+        def _indent(s: str) -> int:
+            return len(s) - len(s.lstrip(" \t"))
+
+        f_idx = focus - 1
+        base_ind = _indent(lines[f_idx]) if lines[f_idx].strip() else 0
+        start = f_idx
+        while start > 0 and f_idx - start < max_lines // 2:
+            prev = lines[start - 1]
+            st = prev.strip()
+            if not st:
+                start -= 1
+                continue
+            if _indent(prev) < base_ind and st.startswith(("def ", "async def ", "class ")):
+                start -= 1
+                base_ind = _indent(prev)
+                break
+            if _indent(prev) < base_ind:
+                base_ind = _indent(prev)
+            start -= 1
+        end = f_idx
+        header_ind = _indent(lines[start]) if lines[start].strip() else 0
+        while end + 1 < total and end - start + 1 < max_lines:
+            nxt = lines[end + 1]
+            if nxt.strip() and _indent(nxt) <= header_ind and not nxt.lstrip().startswith("#"):
+                break
+            end += 1
+        while end > f_idx and not lines[end].strip():
+            end -= 1
+        return start + 1, end + 1
+    start = focus - 1
+    depth = 0
+    while start > 0 and focus - 1 - start < max_lines // 2:
+        cleaned = _strip_inline_comment(lines[start], hash_comments=False)
+        depth += cleaned.count("}") - cleaned.count("{")
+        if depth < 0 and "{" in cleaned:
+            break
+        start -= 1
+    end = focus - 1
+    depth = 0
+    for idx in range(start, min(total, start + max_lines)):
+        cleaned = _strip_inline_comment(lines[idx], hash_comments=False)
+        depth += cleaned.count("{") - cleaned.count("}")
+        end = idx
+        if idx >= focus - 1 and depth <= 0 and "}" in cleaned:
+            break
+    if end - start + 1 <= 2:
+        return max(1, focus - 5), min(total, focus + 9)
+    return start + 1, end + 1
 
 
 @dataclass(frozen=True)
@@ -106,6 +210,7 @@ def select_spans(
         with _POSITION_LOCK:
             cached = _POSITIONS.get(key)
         hits: dict[int, int] = {}
+        hash_comments = path.lower().endswith(_HASH_COMMENT_SUFFIXES)
         if cached and cached[0] > time.monotonic():
             hits = dict(cached[1])
             if metrics is not None:
@@ -114,9 +219,12 @@ def select_spans(
             for i, line in enumerate(lines, 1):
                 if i % 256 == 0 and deadline is not None and time.perf_counter() >= deadline:
                     return sorted(results, key=lambda r: -r.score)
-                if line.lstrip().startswith(("//", "/*", "*", "#")):
+                stripped = line.lstrip()
+                if hash_comments and stripped.startswith("#"):
                     continue
-                found = matches(line.split("//", 1)[0])
+                if not hash_comments and stripped.startswith(("//", "/*", "*")):
+                    continue
+                found = matches(_strip_inline_comment(line, hash_comments=hash_comments))
                 if found:
                     hits[i] = sum(bits[t] for t in found)
             if len(hits) <= 256:
@@ -174,10 +282,11 @@ def select_spans(
             if best is None or (score, start - end) > (best.score, best.start - best.end):
                 best = choice
         if focus and (best is None or (frame and not best.start <= frame <= best.end)):
+            blk_s, blk_e = _expand_enclosing_block(lines, focus, hash_comments=hash_comments)
             best = Selection(
                 path,
-                max(1, focus - 5),
-                min(len(lines), focus + 9),
+                blk_s,
+                blk_e,
                 focus,
                 "",
                 file_score + hits.get(focus, 0).bit_count() + 200 * bool(frame),

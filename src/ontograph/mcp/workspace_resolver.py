@@ -196,6 +196,24 @@ def _validate_candidate_dir(
     return ResolvedWorkspace(root=repo_root, source=source, repo_root_adjusted=adjusted)
 
 
+_PROJECT_MARKERS: tuple[str, ...] = (
+    ".git",
+    "package.json",
+    "pyproject.toml",
+    "Cargo.toml",
+    "go.mod",
+    "pom.xml",
+    "composer.json",
+    "CMakeLists.txt",
+    "Makefile",
+    "setup.py",
+)
+
+
+def _looks_like_project_root(path: Path) -> bool:
+    return any((path / marker).exists() for marker in _PROJECT_MARKERS)
+
+
 def _has_existing_index(root: Path, cache_dir: Path | None = None) -> bool:
     from ontograph.config import default_workspace_cache_dir
 
@@ -322,7 +340,7 @@ class WorkspaceStateRegistry:
                 "WORKSPACE_UNAUTHORIZED",
                 "Refusing filesystem root or home directory as workspace.",
             )
-        if canon in self._template.allowed_roots and not (canon / ".git").exists():
+        if canon in self._template.allowed_roots and not _looks_like_project_root(canon):
             raise WorkspaceResolutionError("WORKSPACE_UNRESOLVED", "Open a project folder.")
         evicted: list[MCPAppState] = []
         with self._lock:

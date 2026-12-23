@@ -400,6 +400,7 @@ def pack_bug_localization(
     primary = next(iter(ex_map), None)
     count = len(cands_all)
     ladder = [
+        (min(count, 10), 3, 5, 2, 2, 2, True, 2, 4, 2, True, pol.max_bytes),
         (min(count, 5), 3, 5, 2, 2, 2, True, 2, 4, 2, True, pol.max_bytes),
         (min(count, 3), 2, 4, 1, 1, 1, True, 2, 0, 0, True, pol.max_bytes),
         (min(count, 5), 2, 4, 1, 1, 1, True, 1, 2, 1, True, pol.max_bytes),
