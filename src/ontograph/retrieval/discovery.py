@@ -175,7 +175,7 @@ def discover_graph_candidates(
             else:
                 sql = (
                     f"SELECT node_id, file_id, kind, symbol_key FROM nodes "
-                    f"WHERE kind = ? AND file_id IN ({ph})"
+                    f"WHERE +kind = ? AND file_id IN ({ph})"
                 )
                 params = [int(NodeKind.FILE), *chunk]
             for nr in conn.execute(sql, params).fetchall():
@@ -493,18 +493,20 @@ def build_graph_projection(
     reader = snap.graph
     conn = snap.conn
 
-    # Load file node IDs for candidate files.
-    file_node_rows = conn.execute(
-        "SELECT file_id, node_id, symbol_key, kind FROM nodes WHERE kind = ?",
-        (int(NodeKind.FILE),),
-    ).fetchall()
-    fid_to_node: dict[int, tuple[int, str, int]] = {
-        int(r[0]): (int(r[1]), str(r[2]), int(r[3])) for r in file_node_rows if r[0] is not None
-    }
-
     protected_ordered = _dedup_preserve_order(protected_file_ids)
     protected_set = set(protected_ordered)
     ordered_candidates = _dedup_preserve_order([*protected_ordered, *candidate_file_ids])
+    fid_to_node: dict[int, tuple[int, str, int]] = {}
+    for start in range(0, len(ordered_candidates), 400):
+        chunk = ordered_candidates[start : start + 400]
+        ph = ",".join("?" for _ in chunk)
+        for r in conn.execute(
+            f"SELECT file_id, node_id, symbol_key, kind FROM nodes "
+            f"WHERE file_id IN ({ph}) AND +kind = ?",
+            [*chunk, int(NodeKind.FILE)],
+        ).fetchall():
+            if r[0] is not None:
+                fid_to_node[int(r[0])] = (int(r[1]), str(r[2]), int(r[3]))
     protected_in_graph = [
         fid
         for fid in protected_ordered

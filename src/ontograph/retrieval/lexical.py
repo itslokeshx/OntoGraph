@@ -60,8 +60,172 @@ _STOPWORDS: frozenset[str] = frozenset(
         "their",
         "its",
         "about",
+        "of",
+        "in",
+        "on",
+        "at",
+        "to",
+        "by",
+        "as",
+        "is",
+        "it",
+        "or",
+        "an",
+        "be",
+        "do",
+        "no",
+        "so",
+        "up",
+        "if",
+        "we",
+        "he",
+        "me",
+        "my",
+        "out",
+        "off",
+        "all",
+        "any",
+        "few",
+        "too",
+        "who",
+        "via",
+        "per",
+        "also",
+        "been",
+        "being",
+        "both",
+        "does",
+        "did",
+        "each",
+        "even",
+        "here",
+        "just",
+        "more",
+        "most",
+        "much",
+        "must",
+        "only",
+        "onto",
+        "over",
+        "same",
+        "some",
+        "such",
+        "than",
+        "them",
+        "then",
+        "they",
+        "very",
+        "again",
+        "always",
+        "could",
+        "never",
+        "often",
+        "other",
+        "quite",
+        "since",
+        "there",
+        "these",
+        "those",
+        "under",
+        "until",
+        "using",
+        "while",
+        "would",
+        "across",
+        "already",
+        "although",
+        "another",
+        "because",
+        "between",
+        "during",
+        "either",
+        "however",
+        "instead",
+        "might",
+        "rather",
+        "really",
+        "should",
+        "through",
+        "toward",
+        "towards",
+        "usually",
+        "whether",
+        "within",
+        "without",
+        "actually",
+        "especially",
+        "sometimes",
+        "successfully",
     }
 )
+_NO_SINGULAR_SUFFIXES: tuple[str, ...] = ("ss", "us", "is", "os", "as", "ics", "ies")
+_SINGULAR_EXACT_GUARD: frozenset[str] = frozenset(
+    {
+        "alias",
+        "always",
+        "basis",
+        "boss",
+        "cors",
+        "does",
+        "goes",
+        "https",
+        "less",
+        "loss",
+        "mass",
+        "miss",
+        "pass",
+        "plus",
+        "redis",
+        "series",
+        "status",
+        "this",
+        "thus",
+    }
+)
+_DOC_TOKEN_SPLIT_RE = re.compile(r"[0-9A-Za-z_]+", re.UNICODE)
+
+
+def expand_query_morph_variants(term: str) -> tuple[str, ...]:
+    if not term or len(term) < 4 or not term.isascii() or not term.isalpha():
+        return (term,) if term else ()
+    if term != term.lower() and not (term[0].isupper() and term[1:].islower()):
+        return (term,)
+    low = term.lower()
+    if low in _SINGULAR_EXACT_GUARD:
+        return (term,)
+    singular: str | None = None
+    if low.endswith("ies") and len(low) >= 5:
+        singular = low[:-3] + "y"
+    elif (
+        (low.endswith("sses") and len(low) >= 6)
+        or (low.endswith(("shes", "tches", "nches", "xes", "zes")) and len(low) >= 5)
+    ):
+        singular = low[:-2]
+    elif (
+        low.endswith("s")
+        and not low.endswith(_NO_SINGULAR_SUFFIXES)
+        and len(low) >= 4
+    ):
+        singular = low[:-1]
+    if singular and singular != low and len(singular) >= 3 and singular not in _STOPWORDS:
+        return (term, singular)
+    return (term,)
+
+
+def _extract_doc_tokens(text: str) -> set[str]:
+    tokens: set[str] = set()
+    for raw in _DOC_TOKEN_SPLIT_RE.findall(text):
+        low = raw.lower()
+        tokens.add(low)
+        if "_" in raw:
+            for part in raw.split("_"):
+                if part:
+                    tokens.add(part.lower())
+        if any(c.isupper() for c in raw[1:]) or ("_" in raw):
+            for sub in _CAMEL_RE.sub(" ", raw.replace("_", " ")).split():
+                if sub:
+                    tokens.add(sub.lower())
+    return tokens
 
 
 @dataclass(frozen=True)
@@ -114,6 +278,7 @@ class LexicalSearchOutput:
     missing_fts_count: int = 0
     matched_term_fraction: float = 0.0
     query_duration_ms: float = 0.0
+    exhausted: bool = False
 
 
 def tokenize_query_terms(raw_text: str, *, include_stopwords: bool = False) -> tuple[str, ...]:
@@ -163,23 +328,33 @@ def build_literal_safe_fts_expr(
     max_terms: int = 24,
 ) -> str:
     """Build an injection-proof FTS5 MATCH expression strictly quoting every token."""
-    op = " AND " if operator.upper() == "AND" else " OR "
-    quoted: list[str] = []
+    use_and = operator.upper() == "AND"
+    op = " AND " if use_and else " OR "
+    clauses: list[str] = []
     seen: set[str] = set()
+    total_quoted = 0
     for raw in terms:
-        # Keep only safe word/underscore/unicode letters for token quoting
         clean = "".join(_IDENT_PART_RE.findall(raw))
         if not clean or len(clean) > _MAX_TERM_LEN:
             continue
-        key = clean.lower()
-        if key in seen:
-            continue
-        seen.add(key)
-        # Quoting prevents FTS5 operators (AND/OR/NOT/NEAR/*/^/:) from executing as syntax.
-        quoted.append(f'"{clean}"')
-        if len(quoted) >= max_terms:
+        variants: list[str] = []
+        for cand in expand_query_morph_variants(clean):
+            key = cand.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            variants.append(f'"{cand}"')
+            total_quoted += 1
+            if total_quoted >= max_terms * 2:
+                break
+        if variants:
+            if use_and and len(variants) > 1:
+                clauses.append("(" + " OR ".join(variants) + ")")
+            else:
+                clauses.extend(variants)
+        if len(clauses) >= max_terms * 2 or total_quoted >= max_terms * 2:
             break
-    return op.join(quoted)
+    return op.join(clauses)
 
 
 def _line_to_file_byte_span(
@@ -314,7 +489,9 @@ def run_fts_bm25(
 
     raw_scores = [float(r[5]) for r in filtered]
     norm_scores = _normalize_bm25_scores(raw_scores)
-    q_low = [t.lower() for t in terms]
+    term_variants = [
+        (t.lower(), tuple(v.lower() for v in expand_query_morph_variants(t))) for t in terms
+    ]
     any_term_matched: set[str] = set()
     hits: list[LexicalHit] = []
 
@@ -327,13 +504,13 @@ def run_fts_bm25(
             (r[6], r[7], r[8], r[9]),
             strict=True,
         ):
-            low_val = str(fval or "").lower()
+            tok_set = _extract_doc_tokens(str(fval or ""))
             hit_here = False
-            for qt in q_low:
-                if qt in low_val:
+            for qt_key, vars_low in term_variants:
+                if any(v in tok_set for v in vars_low):
                     hit_here = True
-                    matched_terms.add(qt)
-                    any_term_matched.add(qt)
+                    matched_terms.add(qt_key)
+                    any_term_matched.add(qt_key)
             if hit_here:
                 matched_fields.append(fname)
 
@@ -352,7 +529,7 @@ def run_fts_bm25(
             )
         )
 
-    cov = (len(any_term_matched) / len(q_low)) if q_low else 0.0
+    cov = (len(any_term_matched) / len(term_variants)) if term_variants else 0.0
     return LexicalSearchOutput(
         hits=hits,
         query_terms=terms,
@@ -362,6 +539,7 @@ def run_fts_bm25(
         missing_fts_count=missing,
         matched_term_fraction=round(cov, 4),
         query_duration_ms=(time.perf_counter() - t0) * 1000.0,
+        exhausted=len(rows) < fetch_cap,
     )
 
 
@@ -382,7 +560,7 @@ def is_test_path(rel_path: str) -> bool:
 def is_doc_path(rel_path: str) -> bool:
     low = rel_path.lower()
     return (
-        low.endswith((".md", ".mdx", ".rst", ".txt"))
+        low.endswith((".md", ".mdx", ".rst", ".txt", ".log"))
         or "/docs/" in f"/{low}"
         or "/doc/" in f"/{low}"
     )
@@ -510,7 +688,7 @@ def resolve_exact_anchors(
             "SELECT n.node_id, n.symbol_key, n.file_path, n.byte_start, n.byte_end, "
             "n.line_start, n.line_end, f.file_id, f.language, f.sha256, f.parse_status "
             "FROM nodes n JOIN files f ON f.file_id = n.file_id "
-            "WHERE n.kind = ? AND (n.qualname = ? OR n.short_name = ? OR n.symbol_key = ?) "
+            "WHERE +n.kind = ? AND (n.qualname = ? OR n.short_name = ? OR n.symbol_key = ?) "
             "ORDER BY f.path ASC, n.line_start ASC LIMIT ?",
             (int(NodeKind.SYMBOL), clean, clean, clean, max_matches_per_anchor),
         ).fetchall()
@@ -554,7 +732,7 @@ def resolve_exact_anchors(
                 "SELECT n.node_id, n.symbol_key, n.file_path, n.byte_start, n.byte_end, "
                 "n.line_start, n.line_end, f.file_id, f.language, f.sha256, f.parse_status "
                 "FROM nodes n JOIN files f ON f.file_id = n.file_id "
-                "WHERE n.kind = ? AND n.qualname = ? ORDER BY f.path ASC LIMIT ?",
+                "WHERE +n.kind = ? AND n.qualname = ? ORDER BY f.path ASC LIMIT ?",
                 (int(NodeKind.ROUTE), qstr, max_matches_per_anchor),
             ).fetchall()
         else:
@@ -563,7 +741,7 @@ def resolve_exact_anchors(
                 "SELECT n.node_id, n.symbol_key, n.file_path, n.byte_start, n.byte_end, "
                 "n.line_start, n.line_end, f.file_id, f.language, f.sha256, f.parse_status "
                 "FROM nodes n JOIN files f ON f.file_id = n.file_id "
-                "WHERE n.kind = ? AND n.short_name = ? ORDER BY f.path ASC LIMIT ?",
+                "WHERE +n.kind = ? AND n.short_name = ? ORDER BY f.path ASC LIMIT ?",
                 (int(NodeKind.ROUTE), npath, max_matches_per_anchor),
             ).fetchall()
         ambig = len(rows) > 1

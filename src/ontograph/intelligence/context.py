@@ -376,7 +376,7 @@ def _collect_symbol_hits(
     ph = ",".join("?" for _ in terms)
     rows = snapshot.conn.execute(
         f"SELECT node_id, qualname, short_name, subtype, file_path, line_start, line_end "
-        f"FROM nodes WHERE kind = ? AND file_path IS NOT NULL "
+        f"FROM nodes WHERE +kind = ? AND file_path IS NOT NULL "
         f"AND (short_name IN ({ph}) OR qualname IN ({ph})) "
         f"ORDER BY file_path ASC, line_start ASC LIMIT 48",
         [int(NodeKind.SYMBOL), *terms, *terms],
@@ -444,19 +444,24 @@ def _collect_symbol_hits(
 
 def _fetch_file_meta_for_paths(
     snapshot: SnapshotHandle, paths: set[str] | list[str]
-) -> dict[str, tuple[int, str, str]]:
+) -> dict[str, tuple[int, str, str, str]]:
     uniq = sorted({p for p in paths if p})
     if not uniq:
         return {}
-    out: dict[str, tuple[int, str, str]] = {}
+    out: dict[str, tuple[int, str, str, str]] = {}
     for start in range(0, len(uniq), 400):
         chunk = uniq[start : start + 400]
         ph = ",".join("?" for _ in chunk)
         for r in snapshot.conn.execute(
-            f"SELECT file_id, path, language, parse_status FROM files WHERE path IN ({ph})",
+            f"SELECT file_id, path, language, parse_status, sha256 FROM files WHERE path IN ({ph})",
             chunk,
         ).fetchall():
-            out[str(r["path"])] = (int(r["file_id"]), str(r["language"]), str(r["parse_status"]))
+            out[str(r["path"])] = (
+                int(r["file_id"]),
+                str(r["language"]),
+                str(r["parse_status"]),
+                str(r["sha256"] or ""),
+            )
     return out
 
 
@@ -470,11 +475,10 @@ def _fetch_file_node_ids_for_paths(
     for start in range(0, len(uniq), 400):
         chunk = uniq[start : start + 400]
         ph = ",".join("?" for _ in chunk)
-        # Drive from UNIQUE files(path) into idx_nodes_file_id to avoid scanning idx_nodes_kind.
         for r in snapshot.conn.execute(
             f"SELECT n.node_id, f.path FROM files f "
             f"JOIN nodes n ON n.file_id = f.file_id "
-            f"WHERE f.path IN ({ph}) AND n.kind = ?",
+            f"WHERE f.path IN ({ph}) AND +n.kind = ?",
             [*chunk, int(NodeKind.FILE)],
         ).fetchall():
             out[str(r[1])] = int(r[0])
@@ -524,6 +528,7 @@ def retrieve_task_context(
     limit: int = 10,
     use_graph: bool = True,
     include_excerpts: bool = False,
+    force: bool = False,
     principal_id: str | None = None,
     degraded_reasons: tuple[str, ...] = (),
     deadline_monotonic: float | None = None,
@@ -587,28 +592,32 @@ def retrieve_task_context(
                 scores[fp] += 2.5
                 _add_reason(fp, f"route_match:{rr[1]}")
 
-    # 3. Weighted BM25 lexical retrieval (reuses Phase 2 FTS5!).
     include_tests = routing.intent == TaskIntent.TESTING
     include_docs = routing.intent == TaskIntent.ARCHITECTURE_UNDERSTANDING
-    lex = run_fts_bm25(
-        snapshot,
-        query,
-        limit=max(24, cap * 3),
-        weights=WEIGHTED_BM25_WEIGHTS,
-        include_tests=include_tests,
-        include_docs=include_docs,
-    )
+    is_exact_path_query = query in explicit_meta
+    if is_exact_path_query:
+        from ontograph.retrieval.lexical import LexicalSearchOutput
+
+        lex = LexicalSearchOutput(query_terms=tokens, matched_term_fraction=1.0, exhausted=True)
+    else:
+        lex = run_fts_bm25(
+            snapshot,
+            query,
+            limit=max(24, cap * 3),
+            weights=WEIGHTED_BM25_WEIGHTS,
+            include_tests=include_tests,
+            include_docs=include_docs,
+        )
     for rank_i, hit in enumerate(lex.hits, start=1):
         scores[hit.path] += 1.5 * hit.norm_score + 0.5 / (1.0 + 0.1 * rank_i)
         fields = ",".join(hit.matched_fields) if hit.matched_fields else "body"
         _add_reason(hit.path, f"lexical_bm25[{fields}]")
 
-    # 4. Exact & partial symbol matching (indexed exact batch first; partial only if needed).
     sym_hits = _collect_symbol_hits(
         snapshot,
-        tokens,
+        () if is_exact_path_query else tokens,
         explicit_symbols=processed.user_assertions.explicit_symbols,
-        allow_partial_tokens=len(lex.hits) < 3,
+        allow_partial_tokens=(not is_exact_path_query and len(lex.hits) < 3),
     )
     for fp, syms in sym_hits.items():
         has_exact = any(s["exact"] for s in syms)
@@ -634,7 +643,7 @@ def retrieve_task_context(
         if fp not in file_meta:
             del scores[fp]
             continue
-        _fid, lang, _ps = file_meta[fp]
+        _fid, lang, _ps, _fsha = file_meta[fp]
         low_fp = fp.lower()
         if tok_list:
             path_matches = sum(1 for t in tok_list if t in low_fp)
@@ -781,17 +790,39 @@ def retrieve_task_context(
             stems.append(stem)
             impl_set.add(fp)
     if stems and len(related_tests) < 10:
-        s_clauses = " OR ".join("LOWER(path) LIKE ? ESCAPE '\\'" for _ in stems)
-        s_params = [f"%{_escape_like_term(s)}%" for s in stems]
-        trows = snapshot.conn.execute(
-            f"SELECT path FROM files WHERE ({s_clauses}) "
-            "AND (LOWER(path) LIKE '%test_%' OR LOWER(path) LIKE '%.test.%' "
-            "OR LOWER(path) LIKE '%/tests/%' OR LOWER(path) LIKE 'tests/%' "
-            "OR LOWER(path) LIKE '%/test/%' OR LOWER(path) LIKE 'test/%' "
-            "OR LOWER(path) LIKE '%__tests__%' OR LOWER(path) LIKE '%/spec/%') "
-            "ORDER BY path ASC LIMIT 24",
-            s_params,
-        ).fetchall()
+        import re as _re
+
+        clean_stems = [
+            "".join(_re.findall(r"[0-9A-Za-z_]+", s)) for s in stems
+        ]
+        clean_stems = [cs for cs in clean_stems if len(cs) >= 3]
+        trows: list[Any] = []
+        if clean_stems:
+            fts_q = (
+                "path:("
+                + " OR ".join(f'"{cs}"' for cs in clean_stems)
+                + ') AND path:("test" OR "tests" OR "spec")'
+            )
+            try:
+                trows = snapshot.conn.execute(
+                    "SELECT f.path FROM fts_files JOIN files f ON f.file_id = fts_files.rowid "
+                    "WHERE fts_files MATCH ? ORDER BY f.path ASC LIMIT 24",
+                    (fts_q,),
+                ).fetchall()
+            except Exception:
+                trows = []
+        if not trows and not is_exact_path_query:
+            s_clauses = " OR ".join("LOWER(path) LIKE ? ESCAPE '\\'" for _ in stems)
+            s_params = [f"%{_escape_like_term(s)}%" for s in stems]
+            trows = snapshot.conn.execute(
+                f"SELECT path FROM files WHERE ({s_clauses}) "
+                "AND (LOWER(path) LIKE '%test_%' OR LOWER(path) LIKE '%.test.%' "
+                "OR LOWER(path) LIKE '%/tests/%' OR LOWER(path) LIKE 'tests/%' "
+                "OR LOWER(path) LIKE '%/test/%' OR LOWER(path) LIKE 'test/%' "
+                "OR LOWER(path) LIKE '%__tests__%' OR LOWER(path) LIKE '%/spec/%') "
+                "ORDER BY path ASC LIMIT 24",
+                s_params,
+            ).fetchall()
         for tr in trows:
             cand_fp = str(tr[0])
             if cand_fp in seen_t or cand_fp in impl_set:
@@ -829,18 +860,58 @@ def retrieve_task_context(
     handles: list[ExpansionHandle] = []
 
     for idx, (fp, sc) in enumerate(ranked_paths[:cap], start=1):
-        _fid, lang, _ps = file_meta[fp]
+        _fid, lang, _ps, fsha = file_meta[fp]
         role = _infer_file_role(fp, lang)
         excerpt: str | None = None
         ex_red = False
         if include_excerpts and idx <= 5:
-            try:
-                sl = snapshot.read_source(fp, line_start=1, line_end=24)
-                ex_txt, rc, _ = redact_production_text(sl.text or "")
-                excerpt = ex_txt[:1500]
-                ex_red = rc > 0
-            except Exception:
-                excerpt = None
+            already_delivered = (
+                not force
+                and hasattr(expansion_store, "_was_sent")
+                and bool(
+                    expansion_store._was_sent(
+                        workspace_id,
+                        snapshot.snapshot_id,
+                        fp,
+                        1,
+                        24,
+                        principal_id,
+                        fsha,
+                    )
+                )
+            )
+            if already_delivered:
+                _add_reason(fp, "already_sent")
+                if hasattr(expansion_store, "record_evidence_bytes"):
+                    expansion_store.record_evidence_bytes(
+                        workspace_id=workspace_id,
+                        snapshot_id=snapshot.snapshot_id,
+                        repeated_bytes=256,
+                        principal_id=principal_id,
+                    )
+            else:
+                try:
+                    sl = snapshot.read_source(fp, line_start=1, line_end=24)
+                    ex_txt, rc, _ = redact_production_text(sl.text or "")
+                    excerpt = ex_txt[:1500]
+                    ex_red = rc > 0
+                    if excerpt and hasattr(expansion_store, "mark_sent"):
+                        ex_lines = excerpt.splitlines()
+                        eof_hit = len((sl.text or "").splitlines()) < 24
+                        end_ln = max(1, len(ex_lines))
+                        expansion_store.mark_sent(
+                            workspace_id=workspace_id,
+                            snapshot_id=snapshot.snapshot_id,
+                            path=fp,
+                            line_start=1,
+                            line_end=end_ln,
+                            principal_id=principal_id,
+                            content_sha256=fsha,
+                            byte_count=len(excerpt.encode("utf-8", "replace")),
+                            eof=eof_hit,
+                        )
+                except Exception:
+                    excerpt = None
         handle = _register_handle(
             expansion_store,
             workspace_id=workspace_id,

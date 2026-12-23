@@ -204,9 +204,10 @@ def should_auto_broaden(
     top_scores_tied: bool,
     channel_disagreement: bool,
     exact_anchor_count: int,
+    fts_exhausted: bool = False,
 ) -> tuple[bool, str | None]:
     """Allow at most ONE automatic broadening pass when first pass is weak and time remains."""
-    if already_broadened or not budget.auto_broaden_eligible:
+    if already_broadened or not budget.auto_broaden_eligible or fts_exhausted:
         return False, None
     if remaining_ms < 80.0:
         return False, None

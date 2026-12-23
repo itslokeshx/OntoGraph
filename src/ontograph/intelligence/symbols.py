@@ -218,6 +218,8 @@ def find_symbols_detailed(
         notes.append(f"ambiguous_symbol_matched_{len(details)}_definitions")
     if not details:
         notes.append("no_matching_symbol_found_in_indexed_snapshot")
+        if any(ch.isspace() for ch in q):
+            notes.append("multi_term_query_use_single_symbol_or_get_task_context")
     if freshness != "verified":
         notes.append(f"index_freshness:{freshness}")
 

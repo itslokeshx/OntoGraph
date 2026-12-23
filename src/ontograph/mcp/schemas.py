@@ -108,6 +108,10 @@ class TaskContextArgs(_StrictInput):
     include_excerpts: bool = Field(
         default=False, description="Include bounded redacted source excerpts when budget allows."
     )
+    force: bool = Field(
+        default=False,
+        description="Resend excerpts even if already delivered in this snapshot session.",
+    )
     limit: int = Field(default=10, ge=1, le=25, description="Max candidate files to retrieve.")
     budget: BudgetArg | None = Field(
         default=None,
