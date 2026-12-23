@@ -109,6 +109,28 @@ def _protocol_version(ctx: Context[Any, Any] | None) -> str | None:
         return None
 
 
+def _session_scope(ctx: Context[Any, Any] | None) -> str:
+    if ctx is None:
+        return ""
+    try:
+        hdrs = getattr(ctx, "headers", None)
+        if isinstance(hdrs, dict):
+            sid = hdrs.get("mcp-session-id") or hdrs.get("Mcp-Session-Id")
+            if isinstance(sid, str) and sid.strip():
+                import hashlib
+
+                return f"http:{hashlib.sha256(sid.encode('utf-8')).hexdigest()[:16]}"
+    except Exception:
+        pass
+    try:
+        sess = getattr(ctx, "session", None)
+        if sess is not None:
+            return f"sess:{id(sess)}"
+    except Exception:
+        pass
+    return "mcp"
+
+
 async def _emit_lifecycle_progress(
     state: MCPAppState,
     ctx: Context[Any, Any] | None,
@@ -357,6 +379,7 @@ def build_mcp_server(
             assert err is not None
             return err
         proto = _protocol_version(ctx)
+        sscope = _session_scope(ctx)
         args = TaskContextArgs(
             query=query,
             intent=intent,
@@ -373,7 +396,9 @@ def build_mcp_server(
         return await _run_bounded(
             target_state,
             ctx,
-            lambda: handle_get_task_context(target_state, args, protocol_version=proto),
+            lambda: handle_get_task_context(
+                target_state, args, protocol_version=proto, session_scope=sscope
+            ),
             budget=budget,
         )
 
@@ -403,6 +428,7 @@ def build_mcp_server(
             assert err is not None
             return err
         proto = _protocol_version(ctx)
+        sscope = _session_scope(ctx)
         args = LocateBugArgs(
             query=query,
             log=log,
@@ -420,7 +446,9 @@ def build_mcp_server(
         return await _run_bounded(
             target_state,
             ctx,
-            lambda: handle_locate_bug(target_state, args, protocol_version=proto),
+            lambda: handle_locate_bug(
+                target_state, args, protocol_version=proto, session_scope=sscope
+            ),
             budget=budget,
         )
 
@@ -560,9 +588,7 @@ def build_mcp_server(
         return await _run_bounded(
             target_state,
             ctx,
-            lambda: handle_expand_context(
-                target_state, args, protocol_version=proto, isolate_handle=True
-            ),
+            lambda: handle_expand_context(target_state, args, protocol_version=proto),
             budget=budget,
         )
 

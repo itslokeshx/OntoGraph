@@ -61,7 +61,6 @@ DEFAULT_SESSION_SOFT_CAP_BYTES = 65_536
 MAX_EXPANSION_SLICES_PER_FILE = 4
 MAX_FORCE_EXPANSIONS_PER_FILE = 3
 MAX_SESSION_EXPANSION_BYTES = 49_152
-_EOF_LINE_END = 1_000_000_000
 
 
 @dataclass(frozen=True)
@@ -97,7 +96,7 @@ class _QuotaState:
 
 
 def _split_novel_and_dup_bytes(
-    ranges: list[tuple[int, int, str]],
+    ranges: list[tuple[int, int, str, bool]],
     line_start: int,
     line_end: int,
     sha12: str,
@@ -107,7 +106,7 @@ def _split_novel_and_dup_bytes(
     def _line_covered(ln: int) -> bool:
         return any(
             rs <= ln <= re_ and (not sha12 or not rh or rh == sha12)
-            for rs, re_, rh in ranges
+            for rs, re_, rh, _reof in ranges
         )
 
     if text is not None and text:
@@ -148,7 +147,7 @@ class BudgetedExpansionStore:
         self._session_soft_cap_bytes = max(1024, int(session_soft_cap_bytes))
         self._entries: OrderedDict[str, _Entry] = OrderedDict()
         self._sent: OrderedDict[
-            tuple[str, str, str, str, str], tuple[list[tuple[int, int, str]], float]
+            tuple[str, str, str, str, str], tuple[list[tuple[int, int, str, bool]], float]
         ] = OrderedDict()
         self._sessions: OrderedDict[tuple[str, str, str], _SessionStats] = OrderedDict()
         self._quotas: OrderedDict[tuple[str, str, str, str], _QuotaState] = OrderedDict()
@@ -313,33 +312,35 @@ class BudgetedExpansionStore:
         if line_end < line_start:
             return 0, 0
         sha12 = (content_sha256 or "")[:12]
-        store_end = max(int(line_end), _EOF_LINE_END) if eof else int(line_end)
+        store_end = int(line_end)
         scope_id = family_id or ""
         key = (workspace_id, snapshot_id, principal_id or "", scope_id, path)
         now = time.monotonic()
         with self._lock:
             self._prune(now)
             prev = self._sent.get(key)
-            ranges: list[tuple[int, int, str]] = (
+            ranges: list[tuple[int, int, str, bool]] = (
                 [
-                    (rs, re_, rh)
-                    for rs, re_, rh in prev[0]
+                    (rs, re_, rh, reof)
+                    for rs, re_, rh, reof in prev[0]
                     if not sha12 or not rh or rh == sha12
                 ]
                 if prev is not None and prev[1] > now
                 else []
             )
             eff_bytes = (
-                len(text.encode("utf-8", "replace")) if text is not None else max(0, int(byte_count))
+                len(text.encode("utf-8", "replace"))
+                if text is not None
+                else max(0, int(byte_count))
             )
             novel_b, dup_b = _split_novel_and_dup_bytes(
                 ranges, int(line_start), int(line_end), sha12, text, eff_bytes
             )
             if not incomplete_line:
-                ranges.append((int(line_start), store_end, sha12))
+                ranges.append((int(line_start), store_end, sha12, bool(eof)))
                 ranges.sort(key=lambda t: (t[0], t[1]))
-                merged: list[tuple[int, int, str]] = []
-                for s, e, h in ranges:
+                merged: list[tuple[int, int, str, bool]] = []
+                for s, e, h, ef in ranges:
                     if (
                         merged
                         and s <= merged[-1][1] + 1
@@ -349,9 +350,10 @@ class BudgetedExpansionStore:
                             merged[-1][0],
                             max(merged[-1][1], e),
                             merged[-1][2] or h,
+                            merged[-1][3] or ef,
                         )
                     else:
-                        merged.append((s, e, h))
+                        merged.append((s, e, h, ef))
                 if len(merged) > 16:
                     merged = merged[-16:]
                 while len(self._sent) >= self._max_handles * 4 and key not in self._sent:
@@ -383,8 +385,12 @@ class BudgetedExpansionStore:
             rec = self._sent.get(key)
             if rec is None or rec[1] <= now:
                 return False, ""
-            for r_s, r_e, r_h in rec[0]:
-                if r_s <= ls and r_e >= le and (not sha12 or not r_h or r_h == sha12):
+            for r_s, r_e, r_h, r_eof in rec[0]:
+                if (
+                    r_s <= ls <= r_e
+                    and (r_e >= le or r_eof)
+                    and (not sha12 or not r_h or r_h == sha12)
+                ):
                     return True, r_h
             return False, ""
 

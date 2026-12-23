@@ -119,7 +119,11 @@ def record_packed_delivery(
             store.record_delivered_symbols_edges(
                 workspace_id=workspace_id,
                 snapshot_id=snapshot_id,
-                edges=[f"{e[0]}:{e[2]}:{e[3]}" for e in raw_edges if isinstance(e, list) and len(e) >= 4],
+                edges=[
+                    f"{e[0]}:{e[2]}:{e[3]}"
+                    for e in raw_edges
+                    if isinstance(e, list) and len(e) >= 4
+                ],
                 principal_id=principal_id,
             )
 
@@ -185,7 +189,11 @@ def record_packed_delivery(
             store.record_delivered_symbols_edges(
                 workspace_id=workspace_id,
                 snapshot_id=snapshot_id,
-                edges=[f"{e[0]}:{e[2]}:{e[3]}" for e in raw_edges if isinstance(e, list) and len(e) >= 4],
+                edges=[
+                    f"{e[0]}:{e[2]}:{e[3]}"
+                    for e in raw_edges
+                    if isinstance(e, list) and len(e) >= 4
+                ],
                 principal_id=principal_id,
             )
 

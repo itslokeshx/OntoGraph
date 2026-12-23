@@ -18,6 +18,8 @@ from typing import Any
 from mcp.types import CallToolResult, TextContent
 
 from ontograph.context_packing.budget import BudgetPolicy, finalize_with_accounting
+from ontograph.context_packing.delivery import record_packed_delivery
+from ontograph.context_packing.excerpts import EvidenceSpan
 from ontograph.context_packing.packers import (
     pack_bug_localization,
     pack_change_impact,
@@ -135,20 +137,25 @@ def handle_get_codebase_context(
             for ep in ctx.entry_points[:4]
             if ep.get("path") and not is_secret_relative_path(str(ep["path"]))
         ]
+        fam_id = state.expansions.new_family_id()
         cont = state.register_handles(
             workspace_id=ctx.workspace_id,
             generation=ctx.generation,
             snapshot_id=ctx.snapshot_id,
             principal_id=principal,
             entries=entries,
+            family_id=fam_id,
         )
         doc, raw, _ = pack_codebase_context(ctx, pol)
         doc, raw = _attach_continuation(doc, raw, cont, pol)
-        state.expansions.record_tool_call(
+        record_packed_delivery(
+            state.expansions,
+            doc,
+            raw,
             workspace_id=ctx.workspace_id,
             snapshot_id=ctx.snapshot_id,
-            response_bytes=len(raw),
             principal_id=principal,
+            family_id=fam_id,
         )
         log_event(
             state.logger,
@@ -175,6 +182,7 @@ def handle_get_task_context(
     *,
     output_mode: OutputMode | None = None,
     protocol_version: str | None = None,
+    session_scope: str = "",
 ) -> CallToolResult:
     t0 = time.perf_counter()
     pol = state.budget_policy(args.budget)
@@ -219,6 +227,7 @@ def handle_get_task_context(
             p0 = res.items[0].path
             if p0 and not is_secret_relative_path(p0):
                 entries.append(("related_tests", p0, f"tests:{p0}", None))
+        fam_id = state.expansions.new_family_id()
         cont = (
             state.register_handles(
                 workspace_id=res.workspace_id,
@@ -226,6 +235,7 @@ def handle_get_task_context(
                 snapshot_id=res.snapshot_id,
                 principal_id=principal,
                 entries=entries,
+                family_id=fam_id,
             )
             if res.snapshot_id
             else []
@@ -235,11 +245,17 @@ def handle_get_task_context(
                 require_visible_source(state.authorizer.root, item.path)
         doc, raw, _ = pack_task_context(res, pol)
         doc, raw = _attach_continuation(doc, raw, cont, pol)
-        state.expansions.record_tool_call(
+        record_packed_delivery(
+            state.expansions,
+            doc,
+            raw,
             workspace_id=res.workspace_id,
             snapshot_id=res.snapshot_id,
-            response_bytes=len(raw),
             principal_id=principal,
+            family_id=fam_id,
+            mirror_default_scope=not bool(session_scope),
+            path_sha={it.path: it.excerpt_sha256 for it in res.items if it.excerpt_sha256},
+            eof_paths={it.path for it in res.items if it.excerpt_eof},
         )
         log_event(
             state.logger,
@@ -286,7 +302,7 @@ def _build_bug_evidence_bundle(
     scopes: dict[str, tuple[int, int]] | None = None,
     symbols: tuple[str, ...] = (),
 ) -> tuple[
-    dict[str, tuple[int, int, str, bool, bool]],
+    dict[str, list[EvidenceSpan]],
     list[tuple[str, str, str, str, str, str]],
     list[tuple[str, str]],
     list[str],
@@ -297,13 +313,13 @@ def _build_bug_evidence_bundle(
     from ontograph.intelligence.symbols import SEMANTIC_DEPENDENCY_RELATIONS
     from ontograph.retrieval.lexical import tokenize_query_terms
 
-    extra_ex: dict[str, tuple[int, int, str, bool, bool]] = {}
+    extra_spans: dict[str, list[EvidenceSpan]] = {}
     ctx_edges: list[tuple[str, str, str, str, str, str]] = []
     rel_tests: list[tuple[str, str]] = []
     notes: list[str] = []
     eof_paths: set[str] = set()
     if not loc.candidates or not loc.snapshot_id:
-        return extra_ex, ctx_edges, rel_tests, notes, eof_paths
+        return extra_spans, ctx_edges, rel_tests, notes, eof_paths
 
     q_terms = {t.lower() for t in tokenize_query_terms(query_text)}
     ext = loc.input_summary.get("extracted", {}) if isinstance(loc.input_summary, dict) else {}
@@ -470,6 +486,7 @@ def _build_bug_evidence_bundle(
                 if len(ctx_edges) >= 8:
                     break
 
+        cand_sha_map = {c.path: c.sha256 for c in loc.candidates}
         for index, choice in enumerate(choices[:2]):
             if (
                 index
@@ -491,11 +508,36 @@ def _build_bug_evidence_bundle(
             )
             if ex_item[2]:
                 ls_o, le_o, text_o, red_o, comp_o, whole_o = ex_item
+                inc_o = (
+                    (not comp_o)
+                    and (ls_o == le_o)
+                    and (
+                        choice.end > choice.start
+                        or len(choice.lines[ls_o - 1].encode()) > excerpt_cap
+                    )
+                )
+                file_spans: list[EvidenceSpan] = [
+                    EvidenceSpan(
+                        path=choice.path,
+                        snapshot_id=loc.snapshot_id,
+                        content_sha256=cand_sha_map.get(choice.path, ""),
+                        qualname=choice.name,
+                        line_start=ls_o,
+                        line_end=le_o,
+                        focus_line=choice.focus,
+                        provenance="anchor" if choice.anchored else "lexical",
+                        text=text_o,
+                        complete=comp_o and not inc_o,
+                        partial=(not comp_o) or inc_o,
+                        redacted=red_o,
+                        whole_file=whole_o,
+                        incomplete_line=inc_o,
+                    )
+                ]
                 if want_bundle and index < 2 and not whole_o and comp_o:
                     used_b = len(text_o.encode("utf-8", "replace"))
                     cap_for_item = excerpt_cap if index == 0 else min(excerpt_cap, 2800)
                     room = cap_for_item - used_b
-                    extras_txt: list[str] = []
                     used_ranges: list[tuple[int, int]] = [(ls_o, le_o)]
                     for alt in by_file.get(choice.path, ())[1:3]:
                         if alt.score < choice.score * 0.5:
@@ -504,28 +546,40 @@ def _build_bug_evidence_bundle(
                             continue
                         if any(not (alt.end < us or alt.start > ue) for us, ue in used_ranges):
                             continue
-                        if room < 220:
+                        if room < 180:
                             break
-                        alt_ls, alt_le, alt_txt, alt_red, _alt_c, _alt_w = alt.render(
+                        alt_ls, alt_le, alt_txt, alt_red, alt_c, alt_w = alt.render(
                             min(room - 48, 2200),
                             expand_short_lines=12,
                             expand_short_bytes=480,
                         )
                         if not alt_txt:
                             continue
-                        lbl = f" {alt.name}" if alt.name else ""
-                        hdr = f"\n... [L{alt_ls}-{alt_le}{lbl}] ...\n"
-                        chunk = hdr + alt_txt
-                        cb = len(chunk.encode("utf-8", "replace"))
+                        cb = len(alt_txt.encode("utf-8", "replace")) + 64
                         if cb > room:
                             break
-                        extras_txt.append(chunk)
+                        alt_inc = (not alt_c) and (alt_ls == alt_le) and (alt.end > alt.start)
+                        file_spans.append(
+                            EvidenceSpan(
+                                path=choice.path,
+                                snapshot_id=loc.snapshot_id,
+                                content_sha256=cand_sha_map.get(choice.path, ""),
+                                qualname=alt.name,
+                                line_start=alt_ls,
+                                line_end=alt_le,
+                                focus_line=alt.focus,
+                                provenance="sibling",
+                                text=alt_txt,
+                                complete=alt_c and not alt_inc,
+                                partial=(not alt_c) or alt_inc,
+                                redacted=alt_red,
+                                whole_file=alt_w,
+                                incomplete_line=alt_inc,
+                            )
+                        )
                         used_ranges.append((alt_ls, alt_le))
-                        red_o = red_o or alt_red
                         room -= cb
-                    if extras_txt:
-                        text_o = text_o + "".join(extras_txt)
-                extra_ex[choice.path] = (ls_o, le_o, text_o, red_o, comp_o)
+                extra_spans[choice.path] = file_spans
                 if whole_o:
                     eof_paths.add(choice.path)
         if len(choices) > 2 and choices[2].anchored:
@@ -533,13 +587,15 @@ def _build_bug_evidence_bundle(
     finally:
         snap_ex.close()
 
-    if any(not val[4] for val in extra_ex.values()):
+    if any(
+        not sp.complete for sp_list in extra_spans.values() for sp in sp_list
+    ):
         notes.append("partial_excerpts_present")
     if ctx_edges:
         notes.append("static_edges_only_not_exhaustive")
     elif want_bundle:
         notes.append("no_verified_static_edges")
-    return extra_ex, ctx_edges, rel_tests, notes, eof_paths
+    return extra_spans, ctx_edges, rel_tests, notes, eof_paths
 
 
 def handle_locate_bug(
@@ -548,6 +604,7 @@ def handle_locate_bug(
     *,
     output_mode: OutputMode | None = None,
     protocol_version: str | None = None,
+    session_scope: str = "",
 ) -> CallToolResult:
     t0 = time.perf_counter()
     pol = state.budget_policy(args.budget)
@@ -622,7 +679,7 @@ def handle_locate_bug(
 
             scopes: dict[str, tuple[int, int]] = {}
             try:
-                extra_ex, ctx_edges, rel_tests, ev_notes, eof_paths = _build_bug_evidence_bundle(
+                extra_spans, ctx_edges, rel_tests, ev_notes, eof_paths = _build_bug_evidence_bundle(
                     state,
                     loc,
                     pol,
@@ -649,7 +706,7 @@ def handle_locate_bug(
         doc, raw, _ = pack_bug_localization(
             loc,
             pol,
-            extra_excerpts=extra_ex,
+            extra_spans=extra_spans,
             context_edges=ctx_edges,
             related_tests=rel_tests,
             evidence_notes=ev_notes,
@@ -667,29 +724,9 @@ def handle_locate_bug(
                 and isinstance(it.get("le"), int)
             ):
                 p_str = str(packed_paths[it["p"]])
-                delivered[p_str] = (it["ls"], it["le"])
-                if not it.get("complete") and it["le"] == it["ls"]:
-                    continue
-                state.expansions.mark_sent(
-                    workspace_id=loc.workspace_id,
-                    snapshot_id=loc.snapshot_id,
-                    path=p_str,
-                    line_start=int(it["ls"]),
-                    line_end=int(it["le"]),
-                    principal_id=principal,
-                    content_sha256=cand_sha.get(p_str),
-                    byte_count=len(str(it["ex"]).encode("utf-8", "replace")),
-                    eof=bool(it.get("complete") and p_str in eof_paths),
-                )
+                delivered[p_str] = (int(it["ls"]), int(it["le"]))
 
-        if doc.get("edges") and loc.snapshot_id:
-            state.expansions.record_delivered_symbols_edges(
-                workspace_id=loc.workspace_id,
-                snapshot_id=loc.snapshot_id,
-                edges=[f"{e[0]}:{e[2]}:{e[3]}" for e in doc["edges"]],
-                principal_id=principal,
-            )
-
+        fam_id = state.expansions.new_family_id()
         entries: list[tuple[str, str, str, dict[str, Any] | None]] = []
         for path in dict.fromkeys([*scopes, *[c.path for c in loc.candidates[:4]]]):
             if not path or is_secret_relative_path(path):
@@ -697,7 +734,13 @@ def handle_locate_bug(
             start, end = scopes.get(path, (1, 20))
             if path in delivered:
                 first, last = delivered[path]
-                if path in eof_paths and first == 1 and last == extra_ex[path][1]:
+                prim_span = extra_spans.get(path, [None])[0]
+                if (
+                    path in eof_paths
+                    and first == 1
+                    and prim_span is not None
+                    and last == prim_span.line_end
+                ):
                     continue
                 if first > start:
                     start, end = max(start, first - 40), first - 1
@@ -723,17 +766,24 @@ def handle_locate_bug(
                 snapshot_id=loc.snapshot_id,
                 principal_id=principal,
                 entries=entries,
+                family_id=fam_id,
             )
             if loc.snapshot_id
             else []
         )
 
         doc, raw = _attach_continuation(doc, raw, cont, pol)
-        state.expansions.record_tool_call(
+        record_packed_delivery(
+            state.expansions,
+            doc,
+            raw,
             workspace_id=loc.workspace_id,
             snapshot_id=loc.snapshot_id,
-            response_bytes=len(raw),
             principal_id=principal,
+            family_id=fam_id,
+            mirror_default_scope=not bool(session_scope),
+            path_sha=cand_sha,
+            eof_paths=eof_paths,
         )
         log_event(
             state.logger,
@@ -790,6 +840,7 @@ def handle_find_symbol(
             for m in res.matches[:4]
             if m.symbol_key and not (m.file_path and is_secret_relative_path(m.file_path))
         ]
+        fam_id = state.expansions.new_family_id()
         cont = (
             state.register_handles(
                 workspace_id=res.workspace_id,
@@ -797,6 +848,7 @@ def handle_find_symbol(
                 snapshot_id=res.snapshot_id,
                 principal_id=principal,
                 entries=entries,
+                family_id=fam_id,
             )
             if res.snapshot_id
             else []
@@ -804,19 +856,17 @@ def handle_find_symbol(
         doc, raw, _ = pack_symbol_lookup(res, pol)
         doc, raw = _attach_continuation(doc, raw, cont, pol)
         if res.snapshot_id:
-            state.expansions.record_delivered_symbols_edges(
+            record_packed_delivery(
+                state.expansions,
+                doc,
+                raw,
                 workspace_id=res.workspace_id,
                 snapshot_id=res.snapshot_id,
+                principal_id=principal,
+                family_id=fam_id,
                 symbols=[
                     m.symbol_key for m in res.matches[: len(doc.get("matches", ()))] if m.symbol_key
                 ],
-                principal_id=principal,
-            )
-            state.expansions.record_tool_call(
-                workspace_id=res.workspace_id,
-                snapshot_id=res.snapshot_id,
-                response_bytes=len(raw),
-                principal_id=principal,
             )
         log_event(
             state.logger,
@@ -872,6 +922,7 @@ def handle_trace_dependencies(
                 for d in imp.direct_dependents[:4]
                 if d.get("file_path") and not is_secret_relative_path(str(d["file_path"]))
             ]
+            fam_id = state.expansions.new_family_id()
             cont = (
                 state.register_handles(
                     workspace_id=imp.workspace_id,
@@ -879,12 +930,23 @@ def handle_trace_dependencies(
                     snapshot_id=imp.snapshot_id,
                     principal_id=principal,
                     entries=entries,
+                    family_id=fam_id,
                 )
                 if imp.snapshot_id
                 else []
             )
             doc, raw, _ = pack_change_impact(imp, pol)
             doc, raw = _attach_continuation(doc, raw, cont, pol)
+            if imp.snapshot_id:
+                record_packed_delivery(
+                    state.expansions,
+                    doc,
+                    raw,
+                    workspace_id=imp.workspace_id,
+                    snapshot_id=imp.snapshot_id,
+                    principal_id=principal,
+                    family_id=fam_id,
+                )
         else:
             rels = {RelationFamily[r] for r in args.relations} if args.relations else None
             tr = state.intelligence.trace_dependencies(
@@ -910,6 +972,7 @@ def handle_trace_dependencies(
                 if sm.get("symbol_key")
                 and not (sm.get("file_path") and is_secret_relative_path(str(sm["file_path"])))
             ]
+            fam_id = state.expansions.new_family_id()
             cont = (
                 state.register_handles(
                     workspace_id=tr.workspace_id,
@@ -917,6 +980,7 @@ def handle_trace_dependencies(
                     snapshot_id=tr.snapshot_id,
                     principal_id=principal,
                     entries=edge_entries,
+                    family_id=fam_id,
                 )
                 if tr.snapshot_id
                 else []
@@ -924,17 +988,14 @@ def handle_trace_dependencies(
             doc, raw, _ = pack_dependency_trace(tr, pol)
             doc, raw = _attach_continuation(doc, raw, cont, pol)
             if tr.snapshot_id:
-                state.expansions.record_delivered_symbols_edges(
+                record_packed_delivery(
+                    state.expansions,
+                    doc,
+                    raw,
                     workspace_id=tr.workspace_id,
                     snapshot_id=tr.snapshot_id,
-                    edges=[f"{e[0]}:{e[2]}:{e[3]}" for e in doc.get("edges", ())],
                     principal_id=principal,
-                )
-                state.expansions.record_tool_call(
-                    workspace_id=tr.workspace_id,
-                    snapshot_id=tr.snapshot_id,
-                    response_bytes=len(raw),
-                    principal_id=principal,
+                    family_id=fam_id,
                 )
 
         log_event(
@@ -988,41 +1049,18 @@ def handle_expand_context(
             )
         finally:
             snap.close()
+        fam_id = state.expansions.handle_family_id(args.handle)
         doc, raw, _ = pack_expansion_result(res, pol)
-        if (
-            res.status == "OK"
-            and res.target_kind in ("file_detail", "source_excerpt")
-            and not doc.get("trunc")
-            and isinstance(res.payload.get("excerpt"), str)
-            and res.payload["excerpt"]
-            and not res.payload.get("already_sent")
-            and isinstance(res.payload.get("lines"), list)
-            and len(res.payload["lines"]) == 2
-        ):
-            ls_s, le_s = int(res.payload["lines"][0]), int(res.payload["lines"][1])
-            state.expansions.mark_sent(
-                workspace_id=res.workspace_id,
-                snapshot_id=res.snapshot_id,
-                path=args.handle if isolate_handle else res.target_key,
-                line_start=ls_s,
-                line_end=max(ls_s, le_s),
-                principal_id=principal,
-                content_sha256=str(res.payload.get("sha") or "") or None,
-                byte_count=len(res.payload["excerpt"].encode("utf-8", "replace")),
-            )
-        elif res.status == "OK" and res.payload.get("already_sent"):
-            state.expansions.record_evidence_bytes(
-                workspace_id=res.workspace_id,
-                snapshot_id=res.snapshot_id,
-                repeated_bytes=256,
-                principal_id=principal,
-            )
-        state.expansions.record_tool_call(
+        record_packed_delivery(
+            state.expansions,
+            doc,
+            raw,
             workspace_id=res.workspace_id,
             snapshot_id=res.snapshot_id,
-            response_bytes=len(raw),
-            is_expansion=True,
             principal_id=principal,
+            family_id=fam_id or None,
+            is_expansion=True,
+            sent_path_override=args.handle if isolate_handle else None,
         )
         is_err = res.status in ("INVALID_HANDLE", "STALE_HANDLE", "BUDGET_EXCEEDED")
         log_event(

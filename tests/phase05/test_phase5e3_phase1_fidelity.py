@@ -75,22 +75,15 @@ def test_primary_and_sibling_fidelity_and_gap_not_delivered(tmp_path: Path) -> N
         lines.append(f"FILLER_{len(lines) + 1} = {len(lines) + 1}")
     lines.extend(
         [
-            "def recover_broken_ledger_state(state, ledger):",
-            "    if state.get('corrupted'):",
+            "def recover_broken_ledger(ledger):",
+            "    if ledger.get('corrupted'):",
             "        ledger['steps'] = []",
-            "        for idx in range(20):",
-            "            payload = f'ledger_broken_recovery_step_{idx}_padding_content_xyz'",
-            "            ledger['steps'].append(payload)",
-            "        ledger['recovered'] = True",
-            "        ledger['reason'] = 'broken_ledger_state'",
-            "        ledger['audit_1'] = 'trace_alpha_beta_gamma_delta_epsilon_zeta_eta'",
-            "        ledger['audit_2'] = 'trace_theta_iota_kappa_lambda_mu_nu_xi_omicron'",
-            "        ledger['audit_3'] = 'trace_pi_rho_sigma_tau_upsilon_phi_chi_psi_omega'",
-            "        ledger['audit_4'] = 'trace_extra_line_for_long_sibling_method_body_1'",
-            "        ledger['audit_5'] = 'trace_extra_line_for_long_sibling_method_body_2'",
-            "        ledger['audit_6'] = 'trace_extra_line_for_long_sibling_method_body_3'",
-            "        ledger['audit_7'] = 'trace_extra_line_for_long_sibling_method_body_4'",
-            "        ledger['audit_8'] = 'trace_extra_line_for_long_sibling_method_body_5'",
+            *[
+                f"        ledger['audit_{i:02d}'] = 'ledger_broken_recovery_trace_payload_{i:02d}_"
+                + ("abcdefghij" * 4)
+                + "'"
+                for i in range(1, 35)
+            ],
             "        return ledger",
             "    return None",
         ]
@@ -98,7 +91,7 @@ def test_primary_and_sibling_fidelity_and_gap_not_delivered(tmp_path: Path) -> N
     source_text = "\n".join(lines) + "\n"
     src_lines = source_text.splitlines()
     assert src_lines[4].startswith("def verify_ledger_state")
-    assert src_lines[99].startswith("def recover_broken_ledger_state")
+    assert src_lines[99].startswith("def recover_broken_ledger")
 
     repo, cache = _make_repo(tmp_path, "fidelity_ws", {"core/ledger.py": source_text})
     st = MCPAppState(
@@ -114,9 +107,9 @@ def test_primary_and_sibling_fidelity_and_gap_not_delivered(tmp_path: Path) -> N
         res = handle_locate_bug(
             st,
             LocateBugArgs(
-                query="verify_ledger_state broken_ledger_state recover_broken_ledger_state",
+                query="verify_ledger_state broken_ledger_state corrupted recover_broken_ledger",
                 mode="light",
-                budget=520,
+                budget=1250,
             ),
         )
         doc = _doc(res)
@@ -129,14 +122,14 @@ def test_primary_and_sibling_fidelity_and_gap_not_delivered(tmp_path: Path) -> N
         assert ls == 5 and le == 9
         assert it.get("complete") is True
         assert ex == "\n".join(src_lines[ls - 1 : le])
+        assert it.get("spans"), f"Expected separate sibling span record, got {it}"
         for sp in it.get("spans", ()):
             sp_ls, sp_le, sp_ex = int(sp["ls"]), int(sp["le"]), str(sp["ex"])
             assert "... [L" not in sp_ex
             assert sp_ls >= 100
             assert sp_ex == "\n".join(src_lines[sp_ls - 1 : sp_le])
-            if sp_le < 117:
-                assert sp.get("partial") is True
-                assert sp.get("complete") is not True
+            assert sp.get("partial") is True
+            assert sp.get("complete") is not True
         snap_id = doc["snap"]
         assert not st.expansions._was_sent(st.workspace_id, snap_id, "core/ledger.py", 10, 99)
         assert not st.expansions._was_sent(st.workspace_id, snap_id, "core/ledger.py", 40, 60)
@@ -368,7 +361,7 @@ def test_eof_crlf_unicode_blank_lines_and_mid_request_visibility(tmp_path: Path)
         "    msg = f'hi {name}'\r\n"
         "\r\n"
         "    return msg\r\n"
-    ).encode("utf-8")
+    ).encode()
     repo, cache = _make_repo(tmp_path, "edge_ws", {"pkg/greet.py": crlf_bytes})
     st = MCPAppState(
         MCPServerConfig(
@@ -417,7 +410,7 @@ def test_eof_crlf_unicode_blank_lines_and_mid_request_visibility(tmp_path: Path)
         res_xws = handle_expand_context(st, ExpandContextArgs(handle=h_other.token))
         assert res_xws.is_error and _doc(res_xws)["st"] == "INVALID_HANDLE"
 
-        (repo / ".ontographignore").write_text("pkg/greet.py\n", encoding="utf-8")
+        (repo / ".gitignore").write_text("pkg/greet.py\n", encoding="utf-8")
         res_hidden = handle_expand_context(
             st, ExpandContextArgs(handle=h.token, line_start=1, line_end=4, force=True)
         )
