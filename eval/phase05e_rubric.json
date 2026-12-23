@@ -1,0 +1,272 @@
+{
+  "schema_version": 1,
+  "note": "Offline post-hoc scoring rubric only. Never pass to evaluated agents or copy into evaluated workspaces. Not derived from ground_truth_manifest.json.",
+  "scoring_weights": {
+    "required_files": 0.45,
+    "required_symbols": 0.30,
+    "concept_groups": 0.25
+  },
+  "rubrics": {
+    "bl_aegis_webhook_tags": {
+      "required_files": [
+        "backend/services/billing_sync.py",
+        "backend/services/tag_service.py",
+        "backend/repositories/invoice_repo.py"
+      ],
+      "required_symbols": [
+        "process_stripe_webhook",
+        "attach_audit_tags",
+        "mark_invoice_paid"
+      ],
+      "concept_groups": [
+        ["except", "swallow", "silent", "pass"],
+        ["mutable default", "default list", "extra_tags", "shared list", "=[]"],
+        ["keyerror", "amount_cents", "event.get", "validation"]
+      ]
+    },
+    "bl_nexus_inventory": {
+      "required_files": [
+        "src/server/services/inventoryService.ts",
+        "src/server/controllers/orderController.ts"
+      ],
+      "required_symbols": [
+        "reserveStock",
+        "getCachedStock",
+        "handleCreateOrder"
+      ],
+      "concept_groups": [
+        ["await", "unawaited", "floating promise", "promise"],
+        ["race", "toctou", "concurrent", "interleav", "check-then-act"],
+        ["tolowercase", "case", "mismatch", "cache key"]
+      ]
+    },
+    "bl_titan_truncation_bounds": {
+      "required_files": [
+        "rust/src/frame_decoder.rs",
+        "cpp/src/ring_buffer.cpp"
+      ],
+      "required_symbols": [
+        "decode_frame_len",
+        "RingBuffer",
+        "readAt"
+      ],
+      "concept_groups": [
+        ["u16", "truncat", "overflow", "try_from", "cast"],
+        ["negative", "signed", "unsigned", "size_t", "static_cast", "wrap"],
+        ["unwrap", "option", "none", "panic"]
+      ]
+    },
+    "cr_aegis_usage_attrerror": {
+      "required_files": [
+        "logs/aegis_usage_traceback.log",
+        "backend/routers/usage_router.py",
+        "backend/services/usage_service.py",
+        "backend/repositories/account_repo.py"
+      ],
+      "required_symbols": [
+        "get_usage_summary",
+        "compute_daily_burn_rate",
+        "fetch_account"
+      ],
+      "concept_groups": [
+        ["none", "optional", "attributeerror"],
+        ["days_elapsed", "zero", "division", "zerodivision"],
+        ["guard", "check", "not found", "raise", "404"]
+      ]
+    },
+    "cr_nexus_shipping_typeerror": {
+      "required_files": [
+        "logs/nexus_shipping_crash.log",
+        "src/server/services/shippingService.ts",
+        "src/server/controllers/orderController.ts"
+      ],
+      "required_symbols": [
+        "resolveShippingZone",
+        "handleCreateOrder",
+        "OrderPayload"
+      ],
+      "concept_groups": [
+        ["non-null", "assertion", "!", "shipping!"],
+        ["optional", "undefined", "address", "postalcode"],
+        ["guard", "validate", "optional chaining", "?."]
+      ]
+    },
+    "cr_titan_rust_panic": {
+      "required_files": [
+        "logs/titan_rust_panic.log",
+        "rust/src/frame_decoder.rs"
+      ],
+      "required_symbols": [
+        "decode_frame_len"
+      ],
+      "concept_groups": [
+        ["unwrap", "header_opt", "none", "panic"],
+        ["u16", "truncat", "raw_len", "try_from"],
+        ["result", "option", "match", "ok_or", "unwrap_or"]
+      ]
+    },
+    "fi_nexus_coupon_validation": {
+      "required_files": [
+        "src/components/checkout/CouponForm.tsx",
+        "src/lib/api/checkoutClient.ts",
+        "src/app/api/checkout/coupon/route.ts",
+        "src/server/services/pricingService.ts",
+        "src/server/repositories/orderRepo.ts"
+      ],
+      "required_symbols": [
+        "CouponForm",
+        "applyCheckoutCoupon",
+        "calculateDiscountedTotal",
+        "lookupCoupon"
+      ],
+      "concept_groups": [
+        ["couponcode", "coupon_code", "mismatch", "contract"],
+        ["<=", "<", "inclusive", "minsubtotalcents"],
+        ["subtotalcents / 100", "100x", "percent", "cents", "round", "floor"]
+      ]
+    },
+    "fi_ontograph_lifecycle_metric": {
+      "required_files": [
+        "src/ontograph/index/lifecycle.py",
+        "src/ontograph/mcp/handlers.py",
+        "src/ontograph/ui_server.py"
+      ],
+      "required_symbols": [
+        "compact_lifecycle_summary",
+        "handle_get_index_status"
+      ],
+      "concept_groups": [
+        ["failed", "failed_files", "paused"],
+        ["backward", "compat", "optional", "schema"],
+        ["test", "pytest"]
+      ]
+    },
+    "fi_soulsync_rec_telemetry": {
+      "required_files": [
+        "backend/src/routes/recommendations.ts",
+        "backend/src/services/recommendationEngine.ts",
+        "backend/src/services/rankingEngine.ts"
+      ],
+      "required_symbols": [
+        "getHomeRecommendations",
+        "scoreCandidateSong"
+      ],
+      "concept_groups": [
+        ["query", "param", "opt-in", "debug", "breakdown"],
+        ["_scorebreakdown", "scoredsong", "strip", "default", "internal"],
+        ["test", "compat"]
+      ]
+    },
+    "rf_aegis_rbac_tenant": {
+      "required_files": [
+        "backend/auth/rbac.py"
+      ],
+      "required_symbols": [
+        "Principal",
+        "can_delete_project"
+      ],
+      "concept_groups": [
+        ["admin", "cross-tenant", "tenant_id", "bypass", "or"],
+        ["caller", "import", "no caller", "unused", "none found"],
+        ["dataclass", "bool", "migration", "backward", "adapter"]
+      ]
+    },
+    "rf_ontograph_workspace_resolver": {
+      "required_files": [
+        "src/ontograph/mcp/workspace_resolver.py",
+        "src/ontograph/mcp/server.py"
+      ],
+      "required_symbols": [
+        "resolve_workspace_candidate",
+        "WorkspaceResolutionError"
+      ],
+      "concept_groups": [
+        ["caller", "import", "server.py", "raise"],
+        ["default", "backward", "compat", "category"],
+        ["test", "pytest"]
+      ]
+    },
+    "rf_soulsync_ranking_weights": {
+      "required_files": [
+        "backend/src/services/rankingEngine.ts",
+        "backend/src/services/adaptiveWeights.ts",
+        "backend/src/services/recommendationEngine.ts",
+        "backend/src/services/diversityEngine.ts"
+      ],
+      "required_symbols": [
+        "RankingWeights",
+        "DEFAULT_RANKING_WEIGHTS",
+        "scoreCandidateSong"
+      ],
+      "concept_groups": [
+        ["spread", "default_ranking_weights", "adaptiveweights"],
+        ["scoredsong", "diversityengine", "rankcandidates"],
+        ["version", "compat", "adapter", "migration"]
+      ]
+    },
+    "ar_titan_polyglot_layout": {
+      "required_files": [
+        "Cargo.toml",
+        "CMakeLists.txt",
+        "go.mod",
+        "pom.xml",
+        "composer.json",
+        "rust/src/frame_decoder.rs",
+        "cpp/src/ring_buffer.cpp",
+        "logs/titan_rust_panic.log"
+      ],
+      "required_symbols": [
+        "decode_frame_len",
+        "RingBuffer"
+      ],
+      "concept_groups": [
+        ["rust", "c++", "cpp"],
+        ["go", "java", "php"],
+        ["panic", "unwrap", "frame_decoder"]
+      ]
+    },
+    "ar_ontograph_mcp_lifecycle": {
+      "required_files": [
+        "src/ontograph/mcp/server.py",
+        "src/ontograph/mcp/workspace_resolver.py",
+        "src/ontograph/mcp/handlers.py",
+        "src/ontograph/index/lifecycle.py",
+        "src/ontograph/ui_server.py"
+      ],
+      "required_symbols": [
+        "WorkspaceStateRegistry",
+        "WorkspaceLifecycleManager",
+        "build_ui_app"
+      ],
+      "concept_groups": [
+        ["auto", "workspace", "isolat"],
+        ["lifecycle", "state", "ready", "indexing"],
+        ["loopback", "ui", "token", "csrf", "auth"]
+      ]
+    },
+    "ar_soulsync_rec_and_duo": {
+      "required_files": [
+        "backend/src/routes/recommendations.ts",
+        "backend/src/services/recommendationEngine.ts",
+        "backend/src/services/candidateGenerator.ts",
+        "backend/src/services/eligibilityFilter.ts",
+        "backend/src/services/rankingEngine.ts",
+        "backend/src/socket/index.ts",
+        "backend/src/socket/roomHandlers.ts",
+        "backend/src/services/duoSessionService.ts"
+      ],
+      "required_symbols": [
+        "generateCandidatePool",
+        "scoreCandidateSong",
+        "initializeSocket",
+        "setupRoomHandlers",
+        "DuoSessionService"
+      ],
+      "concept_groups": [
+        ["eligibility", "language", "candidate"],
+        ["socket.io", "cors", "jwt", "auth"],
+        ["room", "duosession", "mongo", "updateone"]
+      ]
+    }
+  }
+}
