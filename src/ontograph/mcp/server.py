@@ -77,24 +77,25 @@ READ_ONLY_ANNOTATIONS = ToolAnnotations(
 
 TOOL_DESCRIPTIONS: dict[str, str] = {
     "get_codebase_context": (
-        "Repo architecture: languages, frameworks, modules, entry points, routes."
+        "Repo architecture map: languages, frameworks, modules, entry points, routes."
     ),
     "get_task_context": (
         "Feature or refactor context. Example get_task_context(query='add validation')."
     ),
     "locate_bug": (
-        "Inspect primary code first. rk is file rank. Expand partial code with cont[0]. "
+        "Inspect primary code first. rk is file rank. Expand partial code via cont. "
         "Suggestions, not proof; stop when evidence suffices."
     ),
     "find_symbol": (
-        "Find one symbol identifier (symbol or alias query); not space-separated keywords."
+        "Single symbol lookup (symbol or alias query): returns body/methods if unambiguous, "
+        "else disambiguation with typed src_exp/refs_exp."
     ),
     "trace_dependencies": (
         "Static links. trace_dependencies(target='Parser.run', direction='out'). in/out/both. "
         "Excludes CONTAINS. Empty trace is not proof of no callers."
     ),
     "expand_context": (
-        "Expand an opaque exp/cont handle. Pass force=true to resend after compaction."
+        "Expand an opaque exp/cont/src_exp/refs_exp handle. Pass force=true to resend."
     ),
     "get_index_status": ("Index readiness, freshness, ranker status and session evidence usage."),
 }

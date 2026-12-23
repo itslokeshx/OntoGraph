@@ -447,13 +447,16 @@ def _build_bug_evidence_bundle(
                 "REV_UI_LINK",
             }
             scored_edges: list[tuple[int, str, str, str, str, str, str]] = []
-            seen_edge_names: set[tuple[str, str, str]] = set()
+            seen_edge_keys: set[tuple[str, str, str, str, str]] = set()
             for src_q, src_p, rname, dst_id, ev in raw_edge_hits:
                 dmeta = id_meta.get(dst_id)
                 if dmeta is None:
                     continue
                 dst_q, dst_p = dmeta
-                if dst_p == src_p:
+                if dst_p == src_p and (
+                    dst_q == src_q
+                    or rname not in ("CALLS", "REV_CALLS", "INHERITS", "ACCESSES_DATA")
+                ):
                     continue
                 if rname in ("TESTS", "REV_TESTS"):
                     if dst_p not in seen_tests and len(rel_tests) < 4:
@@ -463,6 +466,8 @@ def _build_bug_evidence_bundle(
                 if is_test_path(dst_p):
                     continue
                 e_score = 0
+                if dst_p != src_p:
+                    e_score += 2
                 if dst_p in top_pool_set:
                     e_score += 10
                 if rname in active_rels:
@@ -478,10 +483,13 @@ def _build_bug_evidence_bundle(
                 scored_edges.append((-e_score, src_q, src_p, rname, dst_q, dst_p, ev))
             scored_edges.sort()
             for _, src_q, src_p, rname, dst_q, dst_p, ev in scored_edges:
-                name_key = (src_q.rsplit(".", 1)[-1], rname, dst_q.rsplit(".", 1)[-1])
-                if name_key in seen_edge_names:
+                if rname.startswith("REV_"):
+                    canon_key = (dst_p, dst_q, rname[4:], src_p, src_q)
+                else:
+                    canon_key = (src_p, src_q, rname, dst_p, dst_q)
+                if canon_key in seen_edge_keys:
                     continue
-                seen_edge_names.add(name_key)
+                seen_edge_keys.add(canon_key)
                 ctx_edges.append((src_q, src_p, rname, dst_q, dst_p, ev))
                 if len(ctx_edges) >= 8:
                     break
@@ -713,6 +721,7 @@ def handle_locate_bug(
         )
         cand_sha = {c.path: c.sha256 for c in loc.candidates}
         delivered: dict[str, tuple[int, int]] = {}
+        delivered_complete: dict[str, bool] = {}
         packed_paths = list(doc.get("paths", []))
         for it in doc.get("items", []):
             if (
@@ -725,6 +734,7 @@ def handle_locate_bug(
             ):
                 p_str = str(packed_paths[it["p"]])
                 delivered[p_str] = (int(it["ls"]), int(it["le"]))
+                delivered_complete[p_str] = bool(it.get("complete"))
 
         fam_id = state.expansions.new_family_id()
         entries: list[tuple[str, str, str, dict[str, Any] | None]] = []
@@ -746,11 +756,13 @@ def handle_locate_bug(
                     start, end = max(start, first - 40), first - 1
                 elif last < end:
                     start = last + 1
+                elif delivered_complete.get(path):
+                    continue
                 else:
                     start, end = last + 1, last + 12
             meta = {"line_start": start, "line_end": min(start + 39, end)}
             entries.append(("source_excerpt", path, f"suspect:{path}", meta))
-        if loc.input_summary:
+        if isinstance(loc.input_summary, dict) and loc.input_summary.get("is_bug_diagnostic"):
             entries.append(
                 (
                     "diagnostic_evidence",
@@ -835,25 +847,144 @@ def handle_find_symbol(
             check_live=args.check_live,
         )
         principal = _authorize_caller(state, res.workspace_id)
-        entries: list[tuple[str, str, str, dict[str, Any] | None]] = [
-            ("symbol_neighbors", m.symbol_key, f"neighbors:{m.qualname}", None)
-            for m in res.matches[:4]
-            if m.symbol_key and not (m.file_path and is_secret_relative_path(m.file_path))
-        ]
         fam_id = state.expansions.new_family_id()
-        cont = (
-            state.register_handles(
-                workspace_id=res.workspace_id,
-                generation=res.generation,
-                snapshot_id=res.snapshot_id,
-                principal_id=principal,
-                entries=entries,
-                family_id=fam_id,
-            )
-            if res.snapshot_id
-            else []
+        match_excerpts: dict[int, EvidenceSpan] = {}
+        match_methods: dict[int, list[dict[str, Any]]] = {}
+        match_handles: dict[int, dict[str, str]] = {}
+        sym_shas: dict[str, str] = {}
+        cont: list[str] = []
+
+        if res.snapshot_id and res.matches:
+            from ontograph.context_packing.excerpts import clip_lines_preserving_boundaries
+            from ontograph.context_packing.selection import _CONTAINER_SUBTYPES
+            from ontograph.graph.ontology import NodeKind
+
+            if len(res.matches) == 1 and not res.ambiguous:
+                m0 = res.matches[0]
+                if (
+                    m0.file_path
+                    and not is_secret_relative_path(m0.file_path)
+                    and m0.line_start >= 1
+                    and m0.line_end >= m0.line_start
+                ):
+                    require_visible_source(state.authorizer.root, m0.file_path)
+                    snap_s, _ = state.open_snapshot(check_live=False)
+                    try:
+                        if snap_s.snapshot_id == res.snapshot_id:
+                            span_len = m0.line_end - m0.line_start + 1
+                            if m0.subtype.lower() in _CONTAINER_SUBTYPES and span_len > 40:
+                                mrows = snap_s.conn.execute(
+                                    "SELECT n.qualname, n.short_name, n.subtype, n.line_start, "
+                                    "n.line_end FROM files f JOIN nodes n ON n.file_id = f.file_id "
+                                    "WHERE f.path = ? AND n.kind = ? AND n.line_start > ? "
+                                    "AND n.line_end <= ? ORDER BY n.line_start ASC LIMIT 16",
+                                    (
+                                        m0.file_path,
+                                        int(NodeKind.SYMBOL),
+                                        m0.line_start,
+                                        m0.line_end,
+                                    ),
+                                ).fetchall()
+                                if mrows:
+                                    match_methods[m0.node_id] = [
+                                        {
+                                            "q": str(mr[1] or mr[0]),
+                                            "k": str(mr[2]),
+                                            "l": [int(mr[3]), int(mr[4])],
+                                        }
+                                        for mr in mrows
+                                    ]
+                            else:
+                                sl = snap_s.read_source(
+                                    m0.file_path,
+                                    line_start=m0.line_start,
+                                    line_end=m0.line_end,
+                                )
+                                raw_lines = (sl.text or "").splitlines()
+                                if raw_lines:
+                                    sym_shas[m0.file_path] = sl.sha256
+                                    ex_cap = min(2400, max(256, pol.max_bytes - 650))
+                                    c_ls, c_le, c_txt, c_red, c_cut, c_inc = (
+                                        clip_lines_preserving_boundaries(
+                                            raw_lines, 1, len(raw_lines), ex_cap
+                                        )
+                                    )
+                                    if c_txt:
+                                        match_excerpts[m0.node_id] = EvidenceSpan(
+                                            path=m0.file_path,
+                                            symbol_id=m0.node_id,
+                                            snapshot_id=res.snapshot_id,
+                                            content_sha256=sl.sha256,
+                                            qualname=m0.qualname,
+                                            kind=m0.subtype,
+                                            line_start=m0.line_start + c_ls - 1,
+                                            line_end=m0.line_start + c_le - 1,
+                                            text=c_txt,
+                                            complete=not c_cut and not c_inc,
+                                            partial=c_cut or c_inc,
+                                            redacted=c_red,
+                                            incomplete_line=c_inc,
+                                        )
+                    finally:
+                        snap_s.close()
+
+            for m in res.matches[:4]:
+                if m.file_path and is_secret_relative_path(m.file_path):
+                    continue
+                mh: dict[str, str] = {}
+                if m.symbol_key:
+                    ref_toks = state.register_handles(
+                        workspace_id=res.workspace_id,
+                        generation=res.generation,
+                        snapshot_id=res.snapshot_id,
+                        principal_id=principal,
+                        entries=[
+                            ("symbol_neighbors", m.symbol_key, f"neighbors:{m.qualname}", None)
+                        ],
+                        family_id=fam_id,
+                    )
+                    if ref_toks:
+                        mh["refs_exp"] = ref_toks[0]
+                        cont.append(ref_toks[0])
+                sp_del = match_excerpts.get(m.node_id)
+                need_src = (
+                    m.file_path is not None
+                    and (sp_del is None or not sp_del.complete)
+                )
+                if need_src and m.file_path is not None:
+                    if sp_del is not None and sp_del.line_end < m.line_end:
+                        s_ls = sp_del.line_end + 1
+                        s_le = min(m.line_end, s_ls + 39)
+                    else:
+                        s_ls = max(1, m.line_start)
+                        s_le = max(s_ls, min(m.line_end or (s_ls + 39), s_ls + 39))
+                    src_toks = state.register_handles(
+                        workspace_id=res.workspace_id,
+                        generation=res.generation,
+                        snapshot_id=res.snapshot_id,
+                        principal_id=principal,
+                        entries=[
+                            (
+                                "source_excerpt",
+                                m.file_path,
+                                f"source:{m.qualname}",
+                                {"line_start": s_ls, "line_end": s_le},
+                            )
+                        ],
+                        family_id=fam_id,
+                    )
+                    if src_toks:
+                        mh["src_exp"] = src_toks[0]
+                if mh:
+                    match_handles[m.node_id] = mh
+
+        doc, raw, _ = pack_symbol_lookup(
+            res,
+            pol,
+            match_excerpts=match_excerpts,
+            match_methods=match_methods,
+            match_handles=match_handles,
         )
-        doc, raw, _ = pack_symbol_lookup(res, pol)
         doc, raw = _attach_continuation(doc, raw, cont, pol)
         if res.snapshot_id:
             record_packed_delivery(
@@ -864,6 +995,7 @@ def handle_find_symbol(
                 snapshot_id=res.snapshot_id,
                 principal_id=principal,
                 family_id=fam_id,
+                path_sha=sym_shas,
                 symbols=[
                     m.symbol_key for m in res.matches[: len(doc.get("matches", ()))] if m.symbol_key
                 ],

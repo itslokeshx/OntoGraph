@@ -733,34 +733,77 @@ def pack_bug_localization(
 def pack_symbol_lookup(
     res: SymbolLookupResult,
     budget: BudgetPolicy | str | int | None = None,
+    *,
+    match_excerpts: dict[int, EvidenceSpan] | None = None,
+    match_methods: dict[int, list[dict[str, Any]]] | None = None,
+    match_handles: dict[int, dict[str, str]] | None = None,
 ) -> tuple[dict[str, Any], bytes, int]:
-    """Pack `SymbolLookupResult` preserving exact/partial mode, ambiguity, and spans."""
     pol = _policy(budget)
     all_m = list(res.matches)
-    for k, keep_sig in (
-        (len(all_m), True),
-        (min(len(all_m), 15), True),
-        (min(len(all_m), 10), False),
-        (min(len(all_m), 5), False),
-        (min(len(all_m), 2), False),
-        (0, False),
-    ):
+    ex_by_id = match_excerpts or {}
+    meth_by_id = match_methods or {}
+    hdl_by_id = match_handles or {}
+    max_ex_cap = max(256, min(2400, pol.max_bytes - 650))
+    ladder: tuple[tuple[int, bool, int, int], ...] = (
+        (len(all_m), True, max_ex_cap, 16),
+        (len(all_m), True, min(max_ex_cap, 1200), 10),
+        (min(len(all_m), 15), True, min(max_ex_cap, 500), 6),
+        (min(len(all_m), 15), True, 0, 6),
+        (min(len(all_m), 10), False, 0, 4),
+        (min(len(all_m), 5), False, 0, 0),
+        (min(len(all_m), 2), False, 0, 0),
+        (0, False, 0, 0),
+    )
+    for k, keep_sig, ex_cap, max_meth in ladder:
         pt = PathTable()
-        matches_out = [
-            drop_empty(
-                {
-                    "id": m.node_id,
-                    "q": m.qualname,
-                    "k": m.subtype,
-                    "p": pt.ref(m.file_path),
-                    "l": [m.line_start, m.line_end],
-                    "mk": m.match_kind,
-                    "ev": compact_ev(m.evidence_kind.value),
-                    "sig": redact_production_text(m.signature[:120])[0] if keep_sig else None,
-                }
-            )
-            for m in all_m[:k]
-        ]
+        matches_out: list[dict[str, Any]] = []
+        red_any = False
+        ex_clipped_any = False
+        for m in all_m[:k]:
+            item: dict[str, Any] = {
+                "id": m.node_id,
+                "q": m.qualname,
+                "k": m.subtype,
+                "p": pt.ref(m.file_path),
+                "l": [m.line_start, m.line_end],
+                "mk": m.match_kind,
+                "ev": compact_ev(m.evidence_kind.value),
+                "sig": redact_production_text(m.signature[:120])[0] if keep_sig else None,
+            }
+            hdls = hdl_by_id.get(m.node_id)
+            if hdls:
+                if hdls.get("src_exp"):
+                    item["src_exp"] = hdls["src_exp"]
+                if hdls.get("refs_exp"):
+                    item["refs_exp"] = hdls["refs_exp"]
+            if len(all_m) == 1 and not res.ambiguous:
+                meths = meth_by_id.get(m.node_id)
+                sp = ex_by_id.get(m.node_id)
+                if meths and max_meth > 0:
+                    item["methods"] = meths[:max_meth]
+                    if len(meths) > max_meth:
+                        ex_clipped_any = True
+                elif sp is not None and sp.text and ex_cap > 0:
+                    sp_lines = sp.text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+                    c_ls, c_le, c_txt, c_red, c_cut, c_inc = clip_lines_preserving_boundaries(
+                        sp_lines, 1, len(sp_lines), ex_cap
+                    )
+                    if c_txt:
+                        item["ls"] = sp.line_start + c_ls - 1
+                        item["le"] = sp.line_start + c_le - 1
+                        item["ex"] = c_txt
+                        if sp.complete and not c_cut and not c_inc and not sp.incomplete_line:
+                            item["complete"] = True
+                        else:
+                            item["partial"] = True
+                            ex_clipped_any = True
+                        if sp.redacted or c_red:
+                            item["red"] = True
+                            red_any = True
+                elif sp is not None and sp.text and ex_cap == 0:
+                    ex_clipped_any = True
+            matches_out.append(drop_empty(item))
+
         env = base_envelope(
             resp_type="symbol_lookup",
             status="OK" if all_m else "NO_MATCH",
@@ -774,6 +817,8 @@ def pack_symbol_lookup(
         env["mode"] = res.match_mode
         if res.ambiguous:
             env["ambig"] = True
+        if red_any:
+            env["red"] = True
         if pt.values:
             env["paths"] = pt.values
         env["matches"] = matches_out
@@ -781,7 +826,7 @@ def pack_symbol_lookup(
             env["notes"] = list(res.coverage_notes[:2])
         cand = _finish(
             env,
-            trunc=res.truncated or k < len(all_m),
+            trunc=res.truncated or k < len(all_m) or ex_clipped_any,
             dropped={"matches": max(0, len(all_m) - k)},
         )
         doc, raw, est_t, fits = finalize_with_accounting(cand, pol)
@@ -801,19 +846,42 @@ def pack_dependency_trace(
     res: DependencyTraceResult,
     budget: BudgetPolicy | str | int | None = None,
 ) -> tuple[dict[str, Any], bytes, int]:
-    """Pack `DependencyTraceResult` with path-table compression, cycles, and confirmed/inferred."""
     pol = _policy(budget)
     confirmed = [e for e in res.edges if e.evidence_kind == "confirmed"]
     inferred = [e for e in res.edges if e.evidence_kind != "confirmed"]
-    ordered_edges = confirmed + inferred
+    raw_ordered = confirmed + inferred
+    fwd_keys: set[tuple[str, str, str, str, str]] = {
+        (e.src_path or "", e.src_symbol, e.relation, e.dst_path or "", e.dst_symbol)
+        for e in raw_ordered
+        if not e.relation.startswith("REV_")
+    }
+    seen_edge_keys: set[tuple[str, str, str, str, str]] = set()
+    ordered_edges = []
+    for e in raw_ordered:
+        if e.relation.startswith("REV_"):
+            base_rel = e.relation[4:]
+            rev_fwd = (e.dst_path or "", e.dst_symbol, base_rel, e.src_path or "", e.src_symbol)
+            if rev_fwd in fwd_keys:
+                continue
+        ekey = (e.src_path or "", e.src_symbol, e.relation, e.dst_path or "", e.dst_symbol)
+        if ekey in seen_edge_keys:
+            continue
+        seen_edge_keys.add(ekey)
+        ordered_edges.append(e)
+
     all_unres = list(res.unresolved_refs)
     all_cycles = list(res.cycles_detected)
+    unres_cap = 3 if pol.max_tokens <= 1600 else 8
 
     ladder = [
-        (len(ordered_edges), len(all_unres), len(all_cycles)),
-        (min(len(ordered_edges), 32), min(len(all_unres), 8), min(len(all_cycles), 4)),
-        (min(len(ordered_edges), 16), min(len(all_unres), 4), min(len(all_cycles), 2)),
-        (min(len(ordered_edges), 8), 2, 1),
+        (len(ordered_edges), min(len(all_unres), unres_cap), len(all_cycles)),
+        (min(len(ordered_edges), 32), min(len(all_unres), unres_cap), min(len(all_cycles), 4)),
+        (
+            min(len(ordered_edges), 16),
+            min(len(all_unres), min(3, unres_cap)),
+            min(len(all_cycles), 2),
+        ),
+        (min(len(ordered_edges), 8), min(len(all_unres), 2), 1),
         (min(len(ordered_edges), 4), 0, 1),
         (0, 0, 0),
     ]
@@ -832,10 +900,15 @@ def pack_dependency_trace(
             ]
             for e in ordered_edges[:ne]
         ]
-        unres_out = [
-            [pt.ref(u.get("source_file")), u.get("raw_name"), u.get("resolution_status")]
-            for u in all_unres[:nu]
-        ]
+        red_any = False
+        unres_out = []
+        for u in all_unres[:nu]:
+            raw_nm, rc_u, _ = redact_production_text(str(u.get("raw_name") or ""))
+            if rc_u > 0:
+                red_any = True
+            unres_out.append(
+                [pt.ref(u.get("source_file")), raw_nm[:48], u.get("resolution_status")]
+            )
         env = base_envelope(
             resp_type="dependency_trace",
             status="OK" if res.seed_matches else "NO_MATCH",
@@ -850,11 +923,15 @@ def pack_dependency_trace(
         env["depth"] = res.max_depth
         if res.ambiguous_seeds:
             env["ambig"] = True
+        if red_any:
+            env["red"] = True
         if pt.values:
             env["paths"] = pt.values
         env["edges"] = edges_out
         if all_cycles[:nc]:
             env["cycles"] = [list(c[:8]) for c in all_cycles[:nc]]
+        if all_unres:
+            env["unres_cnt"] = len(all_unres)
         if unres_out:
             env["unres"] = unres_out
         env["note"] = (

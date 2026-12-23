@@ -642,8 +642,24 @@ class BudgetedExpansionStore:
             if row is None:
                 return self._not_found(t0, token, workspace_id, snapshot, h, "file_not_in_snapshot")
             file_sha = str(row["sha256"] or "")
+            explicit_range = (line_start is not None) or (line_end is not None)
             ls = max(1, int(line_start or entry.meta.get("line_start", 1)))
-            le = max(ls, min(ls + 79, int(line_end or entry.meta.get("line_end", ls + 39))))
+            if line_end is not None:
+                req_le = int(line_end)
+            elif entry.meta.get("line_end") is not None:
+                req_le = int(entry.meta["line_end"])
+            else:
+                req_le = ls + 39
+                if explicit_range:
+                    srow = snapshot.conn.execute(
+                        "SELECT n.line_end FROM files f JOIN nodes n ON n.file_id = f.file_id "
+                        "WHERE f.path = ? AND n.kind = ? AND n.line_start <= ? AND n.line_end >= ? "
+                        "ORDER BY (n.line_end - n.line_start) ASC LIMIT 1",
+                        (h.target_key, int(NodeKind.SYMBOL), ls, ls),
+                    ).fetchone()
+                    if srow is not None and ls <= int(srow[0]) <= ls + 79:
+                        req_le = max(req_le, int(srow[0]))
+            le = max(ls, min(ls + 79, req_le))
 
             covered, sent_sha = (False, "")
             if not force:
@@ -771,7 +787,7 @@ class BudgetedExpansionStore:
                     family_id=fam_id,
                 )
             syms: list[dict[str, Any]] = []
-            if h.target_kind == "file_detail":
+            if h.target_kind == "file_detail" and not explicit_range:
                 for sr in snapshot.conn.execute(
                     "SELECT n.qualname, n.subtype, n.line_start, n.line_end "
                     "FROM files f JOIN nodes n ON n.file_id = f.file_id "

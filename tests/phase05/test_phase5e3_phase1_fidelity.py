@@ -240,8 +240,8 @@ def test_two_independent_investigations_isolated_on_shared_process(tmp_path: Pat
             "def compute_total(items):",
             "    if not items:",
             "        raise ValueError('empty_cart_total')",
+            *[f"    step_{i} = len(items) + {i}" for i in range(4, 160)],
             "    return sum(items)",
-            *[f"PAD_{i} = {i}" for i in range(5, 320)],
         ]
     ) + "\n"
     repo, cache = _make_repo(tmp_path, "iso_ws", {"shop/cart.py": body})
@@ -257,38 +257,46 @@ def test_two_independent_investigations_isolated_on_shared_process(tmp_path: Pat
     try:
         inv1 = _doc(
             handle_locate_bug(
-                st, LocateBugArgs(query="empty_cart_total compute_total", mode="light")
+                st,
+                LocateBugArgs(
+                    query="empty_cart_total compute_total", mode="light", budget="minimal"
+                ),
             )
         )
+        it1 = next(x for x in inv1["items"] if inv1["paths"][x["p"]] == "shop/cart.py")
+        ls1, le1 = int(it1["ls"]), int(it1["le"])
         h1 = inv1["cont"][0]
         dup_in_inv1 = _doc(
-            handle_expand_context(st, ExpandContextArgs(handle=h1, line_start=1, line_end=4))
+            handle_expand_context(st, ExpandContextArgs(handle=h1, line_start=ls1, line_end=le1))
         )
         assert dup_in_inv1["data"].get("already_sent") is True
 
-        for s in (10, 60, 110, 160):
+        for s in (50, 75, 100, 125):
             r = handle_expand_context(
-                st, ExpandContextArgs(handle=h1, line_start=s, line_end=s + 15)
+                st, ExpandContextArgs(handle=h1, line_start=s, line_end=s + 10)
             )
             assert not r.is_error
         blocked1 = handle_expand_context(
-            st, ExpandContextArgs(handle=h1, line_start=210, line_end=225)
+            st, ExpandContextArgs(handle=h1, line_start=145, line_end=155)
         )
         assert blocked1.is_error and _doc(blocked1)["st"] == "BUDGET_EXCEEDED"
 
         inv2 = _doc(
             handle_locate_bug(
-                st, LocateBugArgs(query="empty_cart_total compute_total", mode="light")
+                st,
+                LocateBugArgs(
+                    query="empty_cart_total compute_total", mode="light", budget="minimal"
+                ),
             )
         )
         h2 = inv2["cont"][0]
         r2 = handle_expand_context(
-            st, ExpandContextArgs(handle=h2, line_start=10, line_end=25)
+            st, ExpandContextArgs(handle=h2, line_start=50, line_end=60)
         )
         assert not r2.is_error
         d2 = _doc(r2)
         assert d2["st"] == "OK"
-        assert "PAD_10" in d2["data"]["excerpt"]
+        assert "step_50" in d2["data"]["excerpt"]
         assert d2["data"].get("already_sent") is not True
     finally:
         st.close()
@@ -428,8 +436,8 @@ def test_real_mcp_session_fidelity_and_isolation(tmp_path: Path) -> None:
         "def primary_fn(x):\n"
         "    if x < 0:\n"
         "        raise ValueError('bad_mcp_input')\n"
-        "    return x * 2\n"
-        + "".join(f"LINE_{i} = {i}\n" for i in range(5, 100))
+        + "".join(f"    val_{i} = x + {i}\n" for i in range(4, 150))
+        + "    return x * 2\n"
     )
     repo, cache = _make_repo(tmp_path, "mcp_p1", {"mod.py": body})
     params = StdioServerParameters(
@@ -453,26 +461,32 @@ def test_real_mcp_session_fidelity_and_isolation(tmp_path: Path) -> None:
 
     async def _run() -> None:
         async with Client(params, mode="auto") as client:
-            r1 = await client.call_tool("locate_bug", {"query": "bad_mcp_input primary_fn"})
+            r1 = await client.call_tool(
+                "locate_bug", {"query": "bad_mcp_input primary_fn", "budget": "minimal"}
+            )
             d1 = _doc(r1)
             _assert_budget(d1)
             assert d1["untrusted"] is True
+            it1 = d1["items"][0]
+            ls1, le1 = int(it1["ls"]), int(it1["le"])
             h1 = d1["cont"][0]
             dup = await client.call_tool(
-                "expand_context", {"handle": h1, "line_start": 1, "line_end": 4}
+                "expand_context", {"handle": h1, "line_start": ls1, "line_end": le1}
             )
             assert _doc(dup)["data"].get("already_sent") is True
 
-            r2 = await client.call_tool("locate_bug", {"query": "bad_mcp_input primary_fn"})
+            r2 = await client.call_tool(
+                "locate_bug", {"query": "bad_mcp_input primary_fn", "budget": "minimal"}
+            )
             d2 = _doc(r2)
             h2 = d2["cont"][0]
             e2 = await client.call_tool(
-                "expand_context", {"handle": h2, "line_start": 10, "line_end": 20}
+                "expand_context", {"handle": h2, "line_start": 60, "line_end": 70}
             )
             d_e2 = _doc(e2)
             assert d_e2["st"] == "OK"
-            assert "LINE_10" in d_e2["data"]["excerpt"]
-            assert d_e2["data"]["lines"] == [10, 20]
+            assert "val_60" in d_e2["data"]["excerpt"]
+            assert d_e2["data"]["lines"] == [60, 70]
 
             st_res = await client.call_tool("get_index_status", {})
             d_st = _doc(st_res)
