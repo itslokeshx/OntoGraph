@@ -1440,6 +1440,31 @@ def _cmd_runtime(args: argparse.Namespace) -> int:
     return 2
 
 
+def _cmd_ui(args: argparse.Namespace) -> int:
+    try:
+        import starlette as _st  # noqa: F401
+        import uvicorn as _uv  # noqa: F401
+    except ImportError:
+        print(
+            "error: Local UI requires optional [mcp] extra (`starlette` + `uvicorn`).",
+            file=sys.stderr,
+        )
+        return 2
+    from ontograph.ui_server import run_ui_server
+
+    allowed = tuple(Path(p) for p in (args.allowed_root or ()))
+    init_ws = Path(args.workspace) if args.workspace else None
+    run_ui_server(
+        host=args.host,
+        port=args.port,
+        initial_workspace=init_ws,
+        allowed_roots=allowed,
+        model_root=Path(args.model_dir) if args.model_dir else None,
+        open_browser=bool(args.open),
+    )
+    return 0
+
+
 def _cmd_lifecycle(args: argparse.Namespace) -> int:
     from ontograph.index.lifecycle import (
         LifecycleConfig,
@@ -1934,6 +1959,17 @@ def build_parser() -> argparse.ArgumentParser:
         sub_p.set_defaults(func=_cmd_lifecycle)
 
     register_setup(sub.add_parser("setup", help="Index a project and connect an MCP client"))
+
+    p_ui = sub.add_parser(
+        "ui", help="Launch loopback-only local setup and runtime management interface"
+    )
+    p_ui.add_argument("--host", default="127.0.0.1", help="Loopback bind host (default: 127.0.0.1)")
+    p_ui.add_argument("--port", type=int, default=8766)
+    p_ui.add_argument("--workspace", default=None, help="Optional initial repository to authorize")
+    p_ui.add_argument("--allowed-root", action="append", default=None)
+    p_ui.add_argument("--model-dir", default=None)
+    p_ui.add_argument("--open", action="store_true", help="Open browser after binding")
+    p_ui.set_defaults(func=_cmd_ui)
     return parser
 
 

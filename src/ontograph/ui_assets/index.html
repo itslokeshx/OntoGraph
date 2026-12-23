@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OntoGraph — Local Setup &amp; Runtime</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-name">OntoGraph</span>
+        <span class="brand-meta" id="version-badge">local</span>
+      </div>
+      <nav class="nav-tabs" aria-label="Workspace views" role="tablist">
+        <button type="button" class="nav-tab is-active" role="tab" aria-selected="true" aria-controls="view-overview" data-view="overview" id="tab-overview">Overview</button>
+        <button type="button" class="nav-tab" role="tab" aria-selected="false" aria-controls="view-setup" data-view="setup" id="tab-setup">Setup</button>
+        <button type="button" class="nav-tab" role="tab" aria-selected="false" aria-controls="view-troubleshooting" data-view="troubleshooting" id="tab-troubleshooting">Troubleshooting</button>
+      </nav>
+      <div class="topbar-actions">
+        <button type="button" class="btn btn-quiet" id="theme-toggle" aria-label="Toggle light and dark theme">Dark</button>
+        <button type="button" class="btn btn-quiet" id="refresh-btn" aria-label="Refresh status">Refresh</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="container">
+    <div id="auth-gate" class="panel auth-gate hidden" role="alert">
+      <h1 class="heading-serif">Session token required</h1>
+      <p class="muted">Open the full loopback URL printed by <code>ontograph ui</code> (including <code>#token=...</code>) to access local setup and runtime controls.</p>
+      <form id="manual-token-form" class="inline-form">
+        <label class="sr-only" for="manual-token-input">Session token</label>
+        <input id="manual-token-input" type="password" class="input mono" placeholder="Paste session token" autocomplete="off">
+        <button type="submit" class="btn btn-primary">Unlock</button>
+      </form>
+      <p id="auth-error" class="status-text text-err hidden" role="status"></p>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <section id="view-overview" class="view" role="tabpanel" aria-labelledby="tab-overview">
+      <div class="hero-row">
+        <div>
+          <p class="eyebrow">Local Runtime</p>
+          <h1 class="heading-serif">Quiet, verified codebase intelligence.</h1>
+          <p class="lead muted">Read-only local indexing, dynamic MCP routing, and honest runtime status with zero cloud calls.</p>
+        </div>
+        <div class="health-pill" id="global-health" role="status">
+          <span class="dot" aria-hidden="true"></span>
+          <span id="global-health-text">Loading…</span>
+        </div>
+      </div>
+
+      <dl class="metrics-strip" id="metrics-strip">
+        <div class="metric">
+          <dt>Active ranker</dt>
+          <dd id="m-ranker" class="mono">—</dd>
+        </div>
+        <div class="metric">
+          <dt>Authorized repos</dt>
+          <dd id="m-repos" class="mono">—</dd>
+        </div>
+        <div class="metric">
+          <dt>Connected editors</dt>
+          <dd id="m-clients" class="mono">—</dd>
+        </div>
+        <div class="metric">
+          <dt>Process RSS / Free disk</dt>
+          <dd id="m-resources" class="mono">—</dd>
+        </div>
+      </dl>
+
+      <div class="section">
+        <div class="section-head">
+          <h2 class="heading-serif-sm">Authorized repositories</h2>
+          <form id="add-repo-form" class="inline-form">
+            <label class="sr-only" for="add-repo-input">Local repository path</label>
+            <input id="add-repo-input" type="text" class="input mono" placeholder="/path/to/project" autocomplete="off">
+            <button type="submit" class="btn btn-primary">Authorize &amp; add</button>
+          </form>
+        </div>
+        <div id="repos-list" class="stack"></div>
+      </div>
+
+      <div class="two-col section">
+        <div>
+          <h2 class="heading-serif-sm">Ranking runtime</h2>
+          <p class="muted small">Auto mode selects the strongest verified local ranker and falls back transparently.</p>
+          <div class="panel table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Ranker</th>
+                  <th>Runtime</th>
+                  <th>Bundle</th>
+                  <th>Loaded</th>
+                  <th>Active</th>
+                </tr>
+              </thead>
+              <tbody id="rankers-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h2 class="heading-serif-sm">Editor connections</h2>
+          <p class="muted small">Checks only OntoGraph's own entry — unrelated servers and keys are never read.</p>
+          <div id="clients-summary" class="panel list-panel"></div>
+        </div>
+      </div>
+
+      <div class="section" id="errors-section">
+        <h2 class="heading-serif-sm">Recent errors</h2>
+        <div id="recent-errors" class="panel list-panel"></div>
+      </div>
+    </section>
+
+    <section id="view-setup" class="view hidden" role="tabpanel" aria-labelledby="tab-setup">
+      <div class="hero-row">
+        <div>
+          <p class="eyebrow">Guided Setup</p>
+          <h1 class="heading-serif">Five calm steps to ready.</h1>
+          <p class="lead muted">Configure once without editing JSON by hand unless your editor requires manual paste.</p>
+        </div>
+      </div>
+
+      <ol class="stepper" id="stepper" aria-label="Onboarding steps">
+        <li><button type="button" class="step-btn is-current" data-step="1">1. Runtime</button></li>
+        <li><button type="button" class="step-btn" data-step="2">2. Editor</button></li>
+        <li><button type="button" class="step-btn" data-step="3">3. Workspace</button></li>
+        <li><button type="button" class="step-btn" data-step="4">4. Index</button></li>
+        <li><button type="button" class="step-btn" data-step="5">5. Verify</button></li>
+      </ol>
+
+      <div class="panel step-panel" id="step-1">
+        <h2 class="heading-serif-sm">Step 1 — Runtime verification</h2>
+        <p class="muted">Confirms Python 3.11+, MCP SDK availability, and optional CPU ML packages.</p>
+        <div id="step1-details" class="kv-grid"></div>
+        <div class="step-actions">
+          <button type="button" class="btn btn-primary" data-goto-step="2">Continue to editor</button>
+        </div>
+      </div>
+
+      <div class="panel step-panel hidden" id="step-2">
+        <h2 class="heading-serif-sm">Step 2 — Select &amp; connect editor</h2>
+        <p class="muted">Pick your editor, review the exact diff, and confirm before any file changes. Backups stay outside your repository.</p>
+        <div class="form-row">
+          <label class="field">
+            <span>Editor</span>
+            <select id="setup-client" class="input"></select>
+          </label>
+          <label class="field">
+            <span>Workspace</span>
+            <select id="setup-workspace" class="input mono"></select>
+          </label>
+          <label class="field">
+            <span>Mode</span>
+            <select id="setup-mode" class="input">
+              <option value="auto" selected>auto (recommended)</option>
+              <option value="light">light (zero-ML)</option>
+              <option value="fast">fast (LightGBM)</option>
+              <option value="graph">graph (Compact GNN)</option>
+            </select>
+          </label>
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="setup-dynamic" checked>
+          <span>Use dynamic workspace resolution where supported (no path edits when switching projects)</span>
+        </label>
+        <div class="step-actions">
+          <button type="button" class="btn" id="preview-config-btn">Preview diff</button>
+          <button type="button" class="btn btn-primary" id="apply-config-btn">Connect / Repair</button>
+          <button type="button" class="btn btn-danger-outline" id="disconnect-config-btn">Disconnect</button>
+          <button type="button" class="btn btn-quiet" data-goto-step="3">Next step</button>
+        </div>
+        <div id="config-preview-box" class="code-box hidden">
+          <p class="small muted" id="config-preview-target"></p>
+          <pre class="mono" id="config-preview-content"></pre>
+        </div>
+      </div>
+
+      <div class="panel step-panel hidden" id="step-3">
+        <h2 class="heading-serif-sm">Step 3 — Authorize a repository</h2>
+        <p class="muted">OntoGraph never scans your home directory automatically. Add each project folder explicitly.</p>
+        <form id="step3-add-form" class="inline-form">
+          <label class="sr-only" for="step3-repo-input">Repository path</label>
+          <input id="step3-repo-input" type="text" class="input mono" placeholder="/path/to/your-project">
+          <button type="submit" class="btn btn-primary">Authorize repository</button>
+        </form>
+        <div id="step3-repos" class="stack small-gap"></div>
+        <div class="step-actions">
+          <button type="button" class="btn btn-quiet" data-goto-step="2">Back</button>
+          <button type="button" class="btn btn-primary" data-goto-step="4">Continue to indexing</button>
+        </div>
+      </div>
+
+      <div class="panel step-panel hidden" id="step-4">
+        <h2 class="heading-serif-sm">Step 4 — Build or reuse index</h2>
+        <p class="muted">Existing indexes are reused automatically. New repositories build in the background without blocking editors.</p>
+        <div id="step4-repos" class="stack"></div>
+        <div class="step-actions">
+          <button type="button" class="btn btn-quiet" data-goto-step="3">Back</button>
+          <button type="button" class="btn btn-primary" data-goto-step="5">Continue to verification</button>
+        </div>
+      </div>
+
+      <div class="panel step-panel hidden" id="step-5">
+        <h2 class="heading-serif-sm">Step 5 — Confirm readiness</h2>
+        <p class="muted">Runs a real local STDIO MCP handshake (<code>tools/list</code> + <code>get_index_status</code>) against your selected repository.</p>
+        <div class="step-actions">
+          <button type="button" class="btn btn-primary" id="run-handshake-btn">Run handshake check</button>
+          <button type="button" class="btn btn-quiet" data-view-jump="overview">Open overview</button>
+        </div>
+        <div id="handshake-result" class="panel inset hidden" role="status"></div>
+      </div>
+    </section>
+
+    <section id="view-troubleshooting" class="view hidden" role="tabpanel" aria-labelledby="tab-troubleshooting">
+      <div class="hero-row">
+        <div>
+          <p class="eyebrow">Diagnostics</p>
+          <h1 class="heading-serif">Plain-English troubleshooting.</h1>
+          <p class="lead muted">Technical details stay tucked away until you ask for them.</p>
+        </div>
+      </div>
+      <div id="troubleshooting-list" class="stack"></div>
+    </section>
+  </main>
+
+  <dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-title">
+    <h2 class="heading-serif-sm" id="confirm-title">Confirm action</h2>
+    <p class="muted" id="confirm-body"></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn" id="confirm-cancel">Cancel</button>
+      <button type="button" class="btn btn-primary" id="confirm-ok">Confirm</button>
+    </div>
+  </dialog>
+
+  <dialog id="info-dialog" class="dialog dialog-wide" aria-labelledby="info-title">
+    <h2 class="heading-serif-sm" id="info-title">Details</h2>
+    <pre class="mono code-scroll" id="info-body"></pre>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-primary" id="info-close">Close</button>
+    </div>
+  </dialog>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>Local-only loopback interface · Read-only repository access · Zero telemetry</span>
+      <span class="mono">ontograph ui</span>
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

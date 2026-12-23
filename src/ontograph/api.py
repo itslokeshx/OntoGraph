@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import random
+import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -381,13 +382,40 @@ def get_index_status(
         }
     conn = open_database(db_path, readonly=True)
     try:
-        ws = conn.execute(
-            "SELECT workspace_id, schema_version, ready_gen, updated_at, "
-            "lexical_ready, structural_ready, provider_state, freshness, "
-            "source_scope, dirty_count, last_reconcile, degraded_reasons "
-            "FROM workspaces WHERE canonical_root = ?",
-            (str(jail.root),),
-        ).fetchone()
+        try:
+            ws = conn.execute(
+                "SELECT workspace_id, schema_version, ready_gen, updated_at, "
+                "lexical_ready, structural_ready, provider_state, freshness, "
+                "source_scope, dirty_count, last_reconcile, degraded_reasons "
+                "FROM workspaces WHERE canonical_root = ?",
+                (str(jail.root),),
+            ).fetchone()
+        except sqlite3.OperationalError as exc:
+            if "no such table" in str(exc).lower():
+                return {
+                    "ready": False,
+                    "workspace_root": str(jail.root),
+                    "workspace_id": ws_id_default,
+                    "cache_dir": str(cdir),
+                    "generation": 0,
+                    "parent_generation": 0,
+                    "manifest_hash": "",
+                    "inventory_complete": False,
+                    "admitted_count": 0,
+                    "searchable_count": 0,
+                    "partial_count": 0,
+                    "lexical_ready": False,
+                    "structural_ready": False,
+                    "provider_state": "disabled",
+                    "freshness": "unknown",
+                    "source_scope": "saved_files",
+                    "dirty_count": 0,
+                    "last_reconcile": None,
+                    "skipped_stages": [],
+                    "degraded_reasons": ["initializing"],
+                    "reason": "initializing",
+                }
+            raise
         if ws is None:
             return {
                 "ready": False,
@@ -579,11 +607,25 @@ def get_index_ready_meta(
         }
     conn = open_database(db_path, readonly=True)
     try:
-        ws = conn.execute(
-            "SELECT workspace_id, ready_gen, freshness, dirty_count, degraded_reasons "
-            "FROM workspaces WHERE canonical_root = ?",
-            (str(jail.root),),
-        ).fetchone()
+        try:
+            ws = conn.execute(
+                "SELECT workspace_id, ready_gen, freshness, dirty_count, degraded_reasons "
+                "FROM workspaces WHERE canonical_root = ?",
+                (str(jail.root),),
+            ).fetchone()
+        except sqlite3.OperationalError as exc:
+            if "no such table" in str(exc).lower():
+                return {
+                    "ready": False,
+                    "workspace_root": str(jail.root),
+                    "workspace_id": ws_id_default,
+                    "generation": 0,
+                    "freshness": "unknown",
+                    "dirty_count": 0,
+                    "degraded_reasons": ["initializing"],
+                    "reason": "initializing",
+                }
+            raise
         if ws is None:
             return {
                 "ready": False,
