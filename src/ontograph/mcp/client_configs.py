@@ -296,7 +296,7 @@ def generate_deeplink(
     *,
     command: str = "ontograph",
     server_name: str = "ontograph",
-    bug_mode: str = "light",
+    bug_mode: str = "auto",
     budget: str = "balanced",
 ) -> str | None:
     """Return an officially documented one-click install URI where supported, else None."""

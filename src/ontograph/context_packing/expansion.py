@@ -85,7 +85,9 @@ class BudgetedExpansionStore:
         self._max_handles = max(8, int(max_handles))
         self._ttl_s = max(0.05, float(ttl_s))
         self._entries: OrderedDict[str, _Entry] = OrderedDict()
-        self._sent: OrderedDict[tuple[str, str, str], tuple[int, int, float]] = OrderedDict()
+        self._sent: OrderedDict[
+            tuple[str, str, str, str], tuple[list[tuple[int, int]], float]
+        ] = OrderedDict()
         self._lock = threading.Lock()
 
     def mark_sent(
@@ -96,33 +98,50 @@ class BudgetedExpansionStore:
         path: str,
         line_start: int,
         line_end: int,
+        principal_id: str | None = None,
     ) -> None:
-        key = (workspace_id, snapshot_id, path)
+        if line_end < line_start:
+            return
+        key = (workspace_id, snapshot_id, principal_id or "", path)
         now = time.monotonic()
         with self._lock:
             self._prune(now)
             prev = self._sent.get(key)
-            if prev is not None and prev[2] > now:
-                ls = min(prev[0], line_start)
-                le = max(prev[1], line_end)
-            else:
-                ls, le = line_start, line_end
-            while len(self._sent) >= self._max_handles * 2:
+            ranges: list[tuple[int, int]] = (
+                list(prev[0]) if prev is not None and prev[1] > now else []
+            )
+            ranges.append((int(line_start), int(line_end)))
+            ranges.sort()
+            merged: list[tuple[int, int]] = []
+            for s, e in ranges:
+                if merged and s <= merged[-1][1] + 1:
+                    merged[-1] = (merged[-1][0], max(merged[-1][1], e))
+                else:
+                    merged.append((s, e))
+            if len(merged) > 16:
+                merged = merged[-16:]
+            while len(self._sent) >= self._max_handles * 2 and key not in self._sent:
                 self._sent.popitem(last=False)
-            self._sent[key] = (ls, le, now + self._ttl_s)
+            self._sent[key] = (merged, now + self._ttl_s)
             self._sent.move_to_end(key)
 
     def _was_sent(
-        self, workspace_id: str, snapshot_id: str, path: str, ls: int, le: int
+        self,
+        workspace_id: str,
+        snapshot_id: str,
+        path: str,
+        ls: int,
+        le: int,
+        principal_id: str | None = None,
     ) -> bool:
         now = time.monotonic()
-        key = (workspace_id, snapshot_id, path)
+        key = (workspace_id, snapshot_id, principal_id or "", path)
         with self._lock:
             self._prune(now)
             rec = self._sent.get(key)
-            if rec is None or rec[2] <= now:
+            if rec is None or rec[1] <= now:
                 return False
-            return rec[0] <= ls and rec[1] >= le
+            return any(r_s <= ls and r_e >= le for r_s, r_e in rec[0])
 
     def register(
         self,
@@ -174,6 +193,7 @@ class BudgetedExpansionStore:
         line_end: int | None = None,
         max_items: int = 20,
         force: bool = False,
+        record_sent: bool = True,
     ) -> ExpandedContextResult:
         t0 = time.perf_counter()
         now = time.monotonic()
@@ -252,7 +272,7 @@ class BudgetedExpansionStore:
             ls = max(1, int(line_start or entry.meta.get("line_start", 1)))
             le = max(ls, min(ls + 79, int(line_end or entry.meta.get("line_end", ls + 39))))
             if not force and self._was_sent(
-                workspace_id, snapshot.snapshot_id, h.target_key, ls, le
+                workspace_id, snapshot.snapshot_id, h.target_key, ls, le, principal_id
             ):
                 return ExpandedContextResult(
                     status="OK",
@@ -274,20 +294,26 @@ class BudgetedExpansionStore:
                 )
             excerpt = ""
             eff_le = le
+            read_ok = False
             try:
                 sl = snapshot.read_source(h.target_key, line_start=ls, line_end=le)
                 excerpt, rc, _ = redact_production_text(sl.text or "")
-                eff_le = max(ls, ls + (sl.text or "").count("\n"))
+                eff_le = ls + max(0, len((sl.text or "").splitlines()) - 1)
                 redacted_any = rc > 0
+                read_ok = bool(sl.text)
             except Exception:
                 excerpt = ""
-            self.mark_sent(
-                workspace_id=workspace_id,
-                snapshot_id=snapshot.snapshot_id,
-                path=h.target_key,
-                line_start=ls,
-                line_end=max(le, eff_le),
-            )
+            if record_sent and read_ok:
+                eof_reached = len((sl.text or "").splitlines()) < (le - ls + 1)
+                state_end = le if eof_reached else max(ls, min(le, eff_le))
+                self.mark_sent(
+                    workspace_id=workspace_id,
+                    snapshot_id=snapshot.snapshot_id,
+                    path=h.target_key,
+                    line_start=ls,
+                    line_end=state_end,
+                    principal_id=principal_id,
+                )
             syms: list[dict[str, Any]] = []
             if h.target_kind == "file_detail":
                 for sr in snapshot.conn.execute(
@@ -480,7 +506,7 @@ class BudgetedExpansionStore:
         expired = [k for k, v in self._entries.items() if v.expires_at <= now]
         for k in expired:
             del self._entries[k]
-        expired_sent = [sk for sk, v in self._sent.items() if v[2] <= now]
+        expired_sent = [sk for sk, v in self._sent.items() if v[1] <= now]
         for sk in expired_sent:
             del self._sent[sk]
 

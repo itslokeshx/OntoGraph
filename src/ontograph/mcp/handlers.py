@@ -295,7 +295,6 @@ def handle_locate_bug(
             state.metrics.record_degraded_fallback()
 
         top_excerpt: tuple[int, int, str, bool, bool] | None = None
-        complete_top_path: str | None = None
         if loc.candidates and loc.snapshot_id:
             c0 = loc.candidates[0]
             if c0.path and not is_secret_relative_path(c0.path):
@@ -314,20 +313,23 @@ def handle_locate_bug(
                                 frame_line = int(fr["line"])
                                 l_start = max(1, frame_line - 4)
                                 break
-                        full_sl = snap_ex.read_source(c0.path)
-                        total_lines = max(1, (full_sl.text or "").count("\n") + 1)
-                        req_end = min(total_lines, l_start + 15)
-                        sl = snap_ex.read_source(
-                            c0.path, line_start=l_start, line_end=req_end
+                        probe_end = l_start + 16
+                        sl_probe = snap_ex.read_source(
+                            c0.path, line_start=l_start, line_end=probe_end
                         )
-                        if sl.text:
+                        probe_lines = (sl_probe.text or "").splitlines()
+                        has_more_after = len(probe_lines) > 16
+                        shown_lines = probe_lines[:16]
+                        if shown_lines:
                             from ontograph.context_packing.excerpts import clip_text_unicode_safe
                             from ontograph.inputs.security import redact_production_text
 
-                            safe_t, rc_t, _ = redact_production_text(sl.text)
+                            eff_end = l_start + len(shown_lines) - 1
+                            excerpt_src = "\n".join(shown_lines)
+                            safe_t, rc_t, _ = redact_production_text(excerpt_src)
                             clipped_t, was_clipped = clip_text_unicode_safe(safe_t, 360)
                             if clipped_t:
-                                covers_file = l_start == 1 and req_end >= total_lines
+                                covers_file = l_start == 1 and not has_more_after
                                 covers_fn = False
                                 if not covers_file and not was_clipped:
                                     from ontograph.graph.ontology import NodeKind
@@ -341,33 +343,48 @@ def handle_locate_bug(
                                     ).fetchall()
                                     for sr in srows:
                                         s_ls, s_le = int(sr[0]), int(sr[1])
-                                        if s_ls >= l_start and s_le <= req_end and (
+                                        if s_ls >= l_start and s_le <= eff_end and (
                                             frame_line is None or s_ls <= frame_line <= s_le
                                         ):
                                             covers_fn = True
                                             break
                                 is_complete = (covers_file or covers_fn) and not was_clipped
-                                top_excerpt = (l_start, req_end, clipped_t, rc_t > 0, is_complete)
-                                if is_complete:
-                                    complete_top_path = c0.path
-                                    state.expansions.mark_sent(
-                                        workspace_id=loc.workspace_id,
-                                        snapshot_id=loc.snapshot_id,
-                                        path=c0.path,
-                                        line_start=l_start,
-                                        line_end=req_end,
-                                    )
+                                top_excerpt = (l_start, eff_end, clipped_t, rc_t > 0, is_complete)
                     finally:
                         snap_ex.close()
                 except Exception:
                     top_excerpt = None
+
+        doc, raw, _ = pack_bug_localization(loc, pol, top_excerpt=top_excerpt)
+        sent_complete_top_path: str | None = None
+        if loc.candidates and loc.snapshot_id:
+            packed_items = doc.get("items")
+            if isinstance(packed_items, list) and packed_items:
+                it0 = packed_items[0]
+                if (
+                    isinstance(it0, dict)
+                    and it0.get("rk") == 1
+                    and it0.get("complete") is True
+                    and it0.get("ex")
+                    and isinstance(it0.get("ls"), int)
+                    and isinstance(it0.get("le"), int)
+                ):
+                    sent_complete_top_path = loc.candidates[0].path
+                    state.expansions.mark_sent(
+                        workspace_id=loc.workspace_id,
+                        snapshot_id=loc.snapshot_id,
+                        path=sent_complete_top_path,
+                        line_start=int(it0["ls"]),
+                        line_end=int(it0["le"]),
+                        principal_id=principal,
+                    )
 
         entries: list[tuple[str, str, str, dict[str, Any] | None]] = [
             ("source_excerpt", c.path, f"suspect:{c.path}", None)
             for c in loc.candidates[:4]
             if c.path
             and not is_secret_relative_path(c.path)
-            and c.path != complete_top_path
+            and c.path != sent_complete_top_path
         ]
         if loc.input_summary:
             entries.append(
@@ -390,7 +407,6 @@ def handle_locate_bug(
             else []
         )
 
-        doc, raw, _ = pack_bug_localization(loc, pol, top_excerpt=top_excerpt)
         doc, raw = _attach_continuation(doc, raw, cont, pol)
         log_event(
             state.logger,
@@ -597,6 +613,7 @@ def handle_expand_context(
     pol = state.budget_policy(args.budget)
     mode = output_mode or state.config.output_mode
     try:
+        principal: str | None = None
         snap, status = state.open_snapshot(check_live=False)
         try:
             ws_id = str(status["workspace_id"])
@@ -610,10 +627,30 @@ def handle_expand_context(
                 line_end=args.line_end,
                 max_items=args.max_items,
                 force=args.force,
+                record_sent=False,
             )
         finally:
             snap.close()
         doc, raw, _ = pack_expansion_result(res, pol)
+        if (
+            res.status == "OK"
+            and res.target_kind in ("file_detail", "source_excerpt")
+            and not doc.get("trunc")
+            and isinstance(res.payload.get("excerpt"), str)
+            and res.payload["excerpt"]
+            and not res.payload.get("already_sent")
+            and isinstance(res.payload.get("lines"), list)
+            and len(res.payload["lines"]) == 2
+        ):
+            ls_s, le_s = int(res.payload["lines"][0]), int(res.payload["lines"][1])
+            state.expansions.mark_sent(
+                workspace_id=res.workspace_id,
+                snapshot_id=res.snapshot_id,
+                path=res.target_key,
+                line_start=ls_s,
+                line_end=max(ls_s, le_s),
+                principal_id=principal,
+            )
         is_err = res.status in ("INVALID_HANDLE", "STALE_HANDLE")
         log_event(
             state.logger,
@@ -654,6 +691,8 @@ def _available_inference_modes(state: MCPAppState) -> dict[str, Any]:
         resolve_compact_gnn_bundle_dir,
         resolve_lightgbm_bundle_dir,
     )
+    from ontograph.inference.contracts import ModelHealth
+    from ontograph.inputs.security import sanitize_error_message
 
     active_ranker: str | None = None
     if state._bug_engine is not None:
@@ -667,9 +706,9 @@ def _available_inference_modes(state: MCPAppState) -> dict[str, Any]:
                 "bundle_available": bool(r.bundle_available),
                 "bundle_verified": bool(r.bundle_verified),
                 "loaded": bool(r.loaded),
-                "available": bool(r.runtime_available and r.bundle_verified),
+                "available": bool(r.health_status == ModelHealth.READY),
                 "active": bool(r.active),
-                "reason": r.reason,
+                "reason": sanitize_error_message(r.reason, max_len=80) if r.reason else None,
             }
             for k, r in health_map.items()
         }
@@ -701,7 +740,7 @@ def _available_inference_modes(state: MCPAppState) -> dict[str, Any]:
                         verify_compact_gnn_bundle(bdir, cfg)
                     bundle_ver = True
                 except Exception as exc:
-                    reason = str(exc)[:80]
+                    reason = f"bundle_invalid:{type(exc).__name__}"
             else:
                 reason = "bundle_not_found"
             if bundle_ver and not pkg_ok:

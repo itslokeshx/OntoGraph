@@ -87,6 +87,14 @@ OpenCode initializes MCP servers asynchronously (`~1–3s` after server boot). R
 ### Installing Learned Ranking Models (Optional)
 Default `--bug-mode auto` selects `compact_gnn -> lgb_tuned -> light_c1` lazily (no eager loading on status checks). In `auto` mode, choosing `light_c1` on a zero-ML install returns `deg: false`. Explicit `--mode graph` or `--mode fast` overrides return `deg: true` with fallback metadata if unavailable. Note that exported Compact GNN `.npz` weights are pickle-free storage only — `CompactGNNRanker` still requires PyTorch.
 
+To install the dedicated CPU-only ML runtime separately without adding PyTorch to the lean core environment:
+
+```bash
+uv venv .venv-ml --python 3.12
+uv pip install --python .venv-ml/bin/python -e ".[mcp]"
+uv pip install --python .venv-ml/bin/python --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-ml-cpu.txt
+```
+
 Held-out single-seed (`seed=42`, `n = 1,892`) reference (`reports/phase03/test_final_evaluation.md`):
 - `light_c1`: E2E `nDCG@10 = 0.5490`, `Hit@10 = 0.8462`
 - `lgb_tuned`: E2E `nDCG@10 = 0.6051`, `Hit@10 = 0.8774`, single-query CPU model inference `p95 = 1.31 ms`

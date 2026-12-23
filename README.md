@@ -77,7 +77,7 @@ For general exploration: `get_codebase_context`, `get_task_context`, `find_symbo
 ## Limitations
 
 - **Token accounting:** Budgets (`minimal` `800`, `balanced` `1,600`, `deep` `3,200`) use the conservative offline `est_utf8_div3` estimator plus a hard UTF-8 byte ceiling; actual counts vary across LLM tokenizers.
-- **Optional ML packaging:** `pyproject.toml` does not yet define an ML extra (`lightgbm` / CPU `torch` / `safetensors` must be installed separately for `fast` / `graph` modes; without them, `locate_bug` falls back explicitly to deterministic `light`).
+- **Optional ML packaging:** `pyproject.toml` does not yet define an ML extra (`lightgbm` / CPU `torch` / `safetensors` are listed in `requirements-ml-cpu.txt` for an isolated `.venv-ml` runtime). Without them, default `auto` mode selects deterministic `light_c1` with `deg: false` (`deg: true` is returned only when explicitly requesting `fast`/`graph` or when a present bundle is invalid or errors).
 - **Tracked artifacts in Git:** `artifacts/` currently tracks `93` files (`156M`), including checkpoints/weights, even though `.gitignore` excludes `/artifacts/` and wheels omit weights.
 - **Platform & transport scope:** Tested on local Linux (`stdio` default, loopback HTTP). Remote non-loopback HTTP/OAuth, macOS, and native Windows NTFS security parity remain restricted/unverified (use WSL2 on Windows).
 - **Static analysis:** `"no static callers found"` is not proof that no runtime callers exist. Tree-sitter ASTs cover `Python`, `JS/JSX`, `TS/TSX`; other languages use static/lexical indexing.

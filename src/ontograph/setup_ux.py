@@ -73,9 +73,9 @@ def register_setup(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--workspace", default=".", help="Project directory to index & connect")
     parser.add_argument(
         "--mode",
-        choices=("light", "fast", "graph"),
+        choices=("auto", "light", "fast", "graph"),
         default="light",
-        help="Default bug-localization mode (default: light, zero ML dependencies)",
+        help="Default bug-localization mode (default: light for zero-ML onboarding)",
     )
     parser.add_argument(
         "--scope",
@@ -113,9 +113,12 @@ def _check_environment() -> tuple[bool, list[str]]:
 def resolve_ontograph_executable() -> Path | None:
     """Resolve the installed `ontograph` console script to an absolute path."""
     exe_name = "ontograph.exe" if sys.platform == "win32" else "ontograph"
-    sibling = Path(sys.executable).resolve().with_name(exe_name)
-    if sibling.is_file():
-        return sibling
+    for cand in (
+        Path(sys.executable).absolute().with_name(exe_name),
+        Path(sys.executable).resolve().with_name(exe_name),
+    ):
+        if cand.is_file():
+            return cand
     which_hit = shutil.which(exe_name) or shutil.which("ontograph")
     if which_hit:
         return Path(which_hit).resolve()
