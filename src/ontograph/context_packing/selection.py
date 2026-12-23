@@ -785,7 +785,25 @@ def select_spans(
             span_len = end - start + 1
             raw_trivial = _is_trivial_declaration(lines, start, end, hash_comments=hash_comments)
             trivial_stub = (not contains) and raw_trivial and not (prefer_definitions and direct)
-            wide_container = (not contains) and is_container and span_len > 60
+            encloses_named_child = (
+                (not contains)
+                and (not direct)
+                and (not is_container)
+                and span_len > 120
+                and any(
+                    other is not rec
+                    and not other["is_container"]
+                    and other["start"] >= start
+                    and other["end"] <= end
+                    and (other["end"] - other["start"]) < (end - start)
+                    and "<anon" not in other["short"]
+                    and bool(other["body_concepts"] or other["fields"])
+                    for other in file_cands
+                )
+            )
+            wide_container = (not contains) and (
+                (is_container and span_len > 60) or encloses_named_child
+            )
             has_logic = (not is_container) and (not raw_trivial) and _has_behavioral_logic(
                 lines, start, end, hash_comments=hash_comments
             )

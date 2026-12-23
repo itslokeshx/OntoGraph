@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import Callable
 from typing import Any
@@ -24,7 +25,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from ontograph import __version__
 from ontograph.mcp.auth import build_token_verifier
-from ontograph.mcp.config import MCPServerConfig
+from ontograph.mcp.config import MCPServerConfig, OutputMode
 from ontograph.mcp.errors import pack_error_response
 from ontograph.mcp.handlers import (
     format_call_tool_result,
@@ -101,6 +102,19 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
 }
 
 
+_TEXT_CONTENT_CLIENT_PREFIXES: tuple[str, ...] = (
+    "antigravity",
+    "agy",
+    "gemini",
+    "claude",
+    "cursor",
+    "windsurf",
+    "cline",
+    "roo",
+    "codex",
+)
+
+
 def _protocol_version(ctx: Context[Any, Any] | None) -> str | None:
     if ctx is None:
         return None
@@ -108,6 +122,25 @@ def _protocol_version(ctx: Context[Any, Any] | None) -> str | None:
         return ctx.protocol_version
     except Exception:
         return None
+
+
+def _effective_output_mode(
+    config: MCPServerConfig, ctx: Context[Any, Any] | None
+) -> OutputMode:
+    if config.output_mode != "auto":
+        return config.output_mode
+    if ctx is None:
+        return "auto"
+    try:
+        sess = getattr(ctx, "session", None)
+        cparams = getattr(sess, "client_params", None)
+        cinfo = getattr(cparams, "client_info", None) or getattr(cparams, "clientInfo", None)
+        cname = str(getattr(cinfo, "name", "") or "").strip().lower()
+        if cname and any(pref in cname for pref in _TEXT_CONTENT_CLIENT_PREFIXES):
+            return "text"
+    except Exception:
+        pass
+    return "auto"
 
 
 def _session_scope(ctx: Context[Any, Any] | None) -> str:
@@ -192,6 +225,15 @@ async def _run_bounded(
                 result = await anyio.to_thread.run_sync(fn)
             if report_status_progress:
                 sc = getattr(result, "structured_content", None)
+                if not isinstance(sc, dict) and result.content:
+                    raw_txt = getattr(result.content[0], "text", "")
+                    if isinstance(raw_txt, str) and raw_txt:
+                        try:
+                            parsed_sc = json.loads(raw_txt)
+                            if isinstance(parsed_sc, dict):
+                                sc = parsed_sc
+                        except Exception:
+                            sc = None
                 raw_lc = sc.get("lc") if isinstance(sc, dict) else None
                 lc_obj = raw_lc if isinstance(raw_lc, dict) else None
                 await _emit_lifecycle_progress(state, ctx, summary_override=lc_obj)
@@ -202,7 +244,11 @@ async def _run_bounded(
         pol = state.budget_policy(budget)
         doc, raw, _ = pack_error_response(TimeoutError("timeout"), pol)
         return format_call_tool_result(
-            doc, raw, output_mode=state.config.output_mode, protocol_version=proto, is_error=True
+            doc,
+            raw,
+            output_mode=_effective_output_mode(state.config, ctx),
+            protocol_version=proto,
+            is_error=True,
         )
     finally:
         state.metrics.request_finished()
@@ -263,7 +309,7 @@ async def _resolve_tool_state(
         return None, format_call_tool_result(
             doc,
             raw,
-            output_mode=config.output_mode,
+            output_mode=_effective_output_mode(config, ctx),
             protocol_version=_protocol_version(ctx),
             is_error=True,
         )
@@ -274,7 +320,7 @@ async def _resolve_tool_state(
         return None, format_call_tool_result(
             doc,
             raw,
-            output_mode=config.output_mode,
+            output_mode=_effective_output_mode(config, ctx),
             protocol_version=_protocol_version(ctx),
             is_error=True,
         )
@@ -347,11 +393,14 @@ def build_mcp_server(
             assert err is not None
             return err
         proto = _protocol_version(ctx)
+        out_mode = _effective_output_mode(config, ctx)
         args = CodebaseContextArgs(budget=budget, check_live=check_live)
         return await _run_bounded(
             target_state,
             ctx,
-            lambda: handle_get_codebase_context(target_state, args, protocol_version=proto),
+            lambda: handle_get_codebase_context(
+                target_state, args, output_mode=out_mode, protocol_version=proto
+            ),
             budget=budget,
         )
 
@@ -380,6 +429,7 @@ def build_mcp_server(
             assert err is not None
             return err
         proto = _protocol_version(ctx)
+        out_mode = _effective_output_mode(config, ctx)
         sscope = _session_scope(ctx)
         args = TaskContextArgs(
             query=query,
@@ -398,7 +448,11 @@ def build_mcp_server(
             target_state,
             ctx,
             lambda: handle_get_task_context(
-                target_state, args, protocol_version=proto, session_scope=sscope
+                target_state,
+                args,
+                output_mode=out_mode,
+                protocol_version=proto,
+                session_scope=sscope,
             ),
             budget=budget,
         )
@@ -429,6 +483,7 @@ def build_mcp_server(
             assert err is not None
             return err
         proto = _protocol_version(ctx)
+        out_mode = _effective_output_mode(config, ctx)
         sscope = _session_scope(ctx)
         args = LocateBugArgs(
             query=query,
@@ -448,7 +503,11 @@ def build_mcp_server(
             target_state,
             ctx,
             lambda: handle_locate_bug(
-                target_state, args, protocol_version=proto, session_scope=sscope
+                target_state,
+                args,
+                output_mode=out_mode,
+                protocol_version=proto,
+                session_scope=sscope,
             ),
             budget=budget,
         )
@@ -471,6 +530,7 @@ def build_mcp_server(
         ctx: Context[Any, Any] | None = None,
     ) -> CallToolResult:
         proto = _protocol_version(ctx)
+        out_mode = _effective_output_mode(config, ctx)
         try:
             args = FindSymbolArgs(
                 symbol=symbol,
@@ -488,7 +548,7 @@ def build_mcp_server(
             return format_call_tool_result(
                 doc,
                 raw,
-                output_mode=app_state.config.output_mode,
+                output_mode=out_mode,
                 protocol_version=proto,
                 is_error=True,
             )
@@ -499,7 +559,9 @@ def build_mcp_server(
         return await _run_bounded(
             target_state,
             ctx,
-            lambda: handle_find_symbol(target_state, args, protocol_version=proto),
+            lambda: handle_find_symbol(
+                target_state, args, output_mode=out_mode, protocol_version=proto
+            ),
             budget=budget,
         )
 
@@ -523,6 +585,7 @@ def build_mcp_server(
         ctx: Context[Any, Any] | None = None,
     ) -> CallToolResult:
         proto = _protocol_version(ctx)
+        out_mode = _effective_output_mode(config, ctx)
         if mode not in ("trace", "impact"):
             pol = app_state.budget_policy(budget)
             doc, raw, _ = pack_error_response(
@@ -531,7 +594,7 @@ def build_mcp_server(
             return format_call_tool_result(
                 doc,
                 raw,
-                output_mode=app_state.config.output_mode,
+                output_mode=out_mode,
                 protocol_version=proto,
                 is_error=True,
             )
@@ -554,7 +617,9 @@ def build_mcp_server(
         return await _run_bounded(
             target_state,
             ctx,
-            lambda: handle_trace_dependencies(target_state, args, protocol_version=proto),
+            lambda: handle_trace_dependencies(
+                target_state, args, output_mode=out_mode, protocol_version=proto
+            ),
             budget=budget,
         )
 
@@ -574,6 +639,7 @@ def build_mcp_server(
         ctx: Context[Any, Any] | None = None,
     ) -> CallToolResult:
         proto = _protocol_version(ctx)
+        out_mode = _effective_output_mode(config, ctx)
         args = ExpandContextArgs(
             handle=handle,
             line_start=line_start,
@@ -589,7 +655,9 @@ def build_mcp_server(
         return await _run_bounded(
             target_state,
             ctx,
-            lambda: handle_expand_context(target_state, args, protocol_version=proto),
+            lambda: handle_expand_context(
+                target_state, args, output_mode=out_mode, protocol_version=proto
+            ),
             budget=budget,
         )
 
@@ -609,11 +677,14 @@ def build_mcp_server(
             assert err is not None
             return err
         proto = _protocol_version(ctx)
+        out_mode = _effective_output_mode(config, ctx)
         args = IndexStatusArgs(check_live=check_live, budget=budget)
         return await _run_bounded(
             target_state,
             ctx,
-            lambda: handle_get_index_status(target_state, args, protocol_version=proto),
+            lambda: handle_get_index_status(
+                target_state, args, output_mode=out_mode, protocol_version=proto
+            ),
             budget=budget,
             wait_initial=False,
             report_status_progress=True,

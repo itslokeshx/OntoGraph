@@ -12,7 +12,10 @@ Zero unnecessary duplication between `structured_content` and `content`:
 from __future__ import annotations
 
 import logging
+import re
 import time
+from dataclasses import replace as dc_replace
+from pathlib import Path
 from typing import Any
 
 from mcp.types import CallToolResult, TextContent
@@ -51,6 +54,40 @@ from ontograph.mcp.schemas import (
 )
 
 MODERN_STRUCTURED_PROTOCOL_MIN = "2025-06-18"
+_WEAK_CONFIG_SUFFIXES: tuple[str, ...] = (
+    ".mod",
+    ".sum",
+    ".lock",
+    ".toml",
+    ".yaml",
+    ".yml",
+    ".json",
+    ".ini",
+    ".cfg",
+)
+_WEAK_CONFIG_NAMES: frozenset[str] = frozenset(
+    {
+        "go.mod",
+        "go.sum",
+        "package.json",
+        "package-lock.json",
+        "cargo.toml",
+        "pyproject.toml",
+        "requirements.txt",
+        "makefile",
+    }
+)
+
+
+_EXPLICIT_COMPOUND_ID_RE = re.compile(
+    r"\b(?:[A-Z][a-z0-9]+[A-Z][A-Za-z0-9]*|[a-z][a-z0-9]*[A-Z][A-Za-z0-9]*|[a-z][a-z0-9]*(?:_[a-z0-9]+)+)\b"
+)
+
+
+def _is_config_manifest_path(path: str) -> bool:
+    low = path.lower()
+    base = Path(low).name
+    return base in _WEAK_CONFIG_NAMES or low.endswith(_WEAK_CONFIG_SUFFIXES)
 
 
 def format_call_tool_result(
@@ -452,6 +489,14 @@ def _build_bug_evidence_bundle(
                 not is_prim
                 and not choice.anchored
                 and choice.path not in connected_paths
+                and loc.evidence_strength == "weak"
+                and _is_config_manifest_path(choice.path)
+            ):
+                continue
+            if (
+                not is_prim
+                and not choice.anchored
+                and choice.path not in connected_paths
                 and idx_c >= 2
                 and choice.score < (primary_choice.score * 0.45 if primary_choice else 0.0)
             ):
@@ -464,6 +509,19 @@ def _build_bug_evidence_bundle(
                 expand_short_lines=25,
                 expand_short_bytes=900,
             )
+            if (
+                is_prim
+                and want_bundle
+                and len(choices) >= 2
+                and ex_item[2]
+                and not ex_item[4]
+                and len(ex_item[2].encode("utf-8", "replace")) > 2100
+            ):
+                ex_item = choice.render(
+                    min(item_cap, 2100),
+                    expand_short_lines=25,
+                    expand_short_bytes=900,
+                )
             if ex_item[2]:
                 ls_o, le_o, text_o, red_o, comp_o, whole_o = ex_item
                 inc_o = (
@@ -524,7 +582,11 @@ def _build_bug_evidence_bundle(
                             score=alt.score,
                         )
                     )
-                if want_bundle and idx_c < 2 and alt.score >= choice.score * 0.5:
+                if (
+                    want_bundle
+                    and (idx_c < 2 or cand_rank_map.get(choice.path, 99) <= 2)
+                    and alt.score >= choice.score * 0.5
+                ):
                     alt_ls, alt_le, alt_txt, alt_red, alt_c, alt_w = alt.render(
                         min(item_cap, 1800),
                         expand_short_lines=12,
@@ -725,6 +787,36 @@ def handle_locate_bug(
             if "no_reliable_candidate_not_proof_of_none" not in ev_notes:
                 ev_notes.append("no_reliable_candidate_not_proof_of_none")
             ev_notes.append("retry_concrete_terms_or_native_search")
+        elif (
+            loc.retrieval_status == "OK"
+            and not (loc.input_summary or {}).get("has_stack_frames")
+            and not args.paths
+            and not args.symbols
+        ):
+            explicit_ids = [
+                tok
+                for tok in _EXPLICIT_COMPOUND_ID_RE.findall(args.query)
+                if ("_" in tok and len(tok) >= 6)
+                or len(tok) >= 12
+                or sum(1 for ch in tok[1:] if ch.isupper()) >= 2
+            ]
+            if explicit_ids:
+                haystack_parts = [c.path.lower() for c in loc.candidates[:10]]
+                for sp_list in extra_spans.values():
+                    for sp in sp_list:
+                        haystack_parts.append(sp.qualname.lower())
+                        haystack_parts.append(sp.text.lower())
+                for _op, oq, _os, _oe in outline_entries:
+                    haystack_parts.append(oq.lower())
+                haystack = "\n".join(haystack_parts)
+                if not any(eid.lower() in haystack for eid in explicit_ids):
+                    loc = dc_replace(
+                        loc,
+                        retrieval_status="WEAK_EVIDENCE",
+                        evidence_strength="weak",
+                    )
+                    if "explicit_query_identifiers_unmatched" not in ev_notes:
+                        ev_notes.append("explicit_query_identifiers_unmatched")
         doc, raw, _ = pack_bug_localization(
             loc,
             pol,

@@ -56,8 +56,8 @@ def _marginal_utility(
         u += 3.5
     if cand.connected:
         u += 2.5
-    u += 1.5 / max(1, cand.file_rank)
-    u += min(2.0, max(0.0, cand.base_score) * 0.05)
+    u += 3.0 / max(1, cand.file_rank)
+    u += min(8.0, max(0.0, cand.base_score) * 0.15)
     if same_file:
         u -= 1.8 * overlap
         if novel == 0:
@@ -71,7 +71,7 @@ def plan_evidence_bundle(
     candidates: list[PlanCandidate],
     *,
     max_evidence_bytes: int,
-    min_denom: int = 160,
+    min_denom: int = 480,
     max_files: int = 3,
     max_spans_per_file: int = 2,
 ) -> PlannedBundle:

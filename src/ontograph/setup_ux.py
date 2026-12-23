@@ -193,8 +193,14 @@ def _resolve_target_path(
     if not isinstance(rel_or_global, str):
         return None, f"{client} config ({fmt})", root_key
     if rel_or_global.startswith("~/"):
-        return Path.home() / rel_or_global[2:], rel_or_global, root_key
-    return root / rel_or_global, rel_or_global, root_key
+        target = Path.home() / rel_or_global[2:]
+    else:
+        target = root / rel_or_global
+    if target.suffix == ".json" and not target.exists():
+        alt_jsonc = target.with_suffix(".jsonc")
+        if alt_jsonc.is_file():
+            return alt_jsonc, str(Path(rel_or_global).with_suffix(".jsonc")), root_key
+    return target, rel_or_global, root_key
 
 
 def _strip_jsonc_check(text: str) -> bool:
