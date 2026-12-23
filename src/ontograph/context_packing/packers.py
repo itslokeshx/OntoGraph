@@ -445,15 +445,16 @@ def pack_bug_localization(
     three_file_cap = max(350, (pol.max_bytes - 1500) // 3)
     ladder = [
         (min(count, 10), 3, 5, 2, 2, 2, True, 3, True, True, 4, 2, True, pol.max_bytes),
-        (min(count, 5), 3, 5, 2, 2, 2, True, 3, False, True, 4, 2, True, three_file_cap),
-        (min(count, 10), 3, 5, 2, 2, 2, True, 2, True, True, 4, 2, True, pol.max_bytes),
+        (min(count, 5), 3, 5, 2, 2, 2, True, 3, False, True, 4, 2, True, pol.max_bytes),
         (min(count, 5), 3, 5, 2, 2, 2, True, 2, True, True, 4, 2, True, pol.max_bytes),
         (min(count, 5), 3, 5, 2, 2, 2, True, 2, False, True, 4, 2, True, pol.max_bytes),
-        (min(count, 5), 2, 4, 1, 1, 1, True, 2, False, True, 2, 1, True, two_file_cap),
-        (min(count, 3), 2, 4, 1, 1, 1, True, 2, False, False, 0, 0, True, two_file_cap),
+        (min(count, 5), 2, 4, 1, 1, 1, True, 2, False, False, 2, 1, True, pol.max_bytes),
         (min(count, 5), 2, 4, 1, 1, 1, True, 1, True, True, 2, 1, True, pol.max_bytes),
-        (min(count, 5), 2, 4, 1, 1, 1, True, 1, False, False, 2, 1, True, pol.max_bytes),
+        (min(count, 5), 2, 4, 1, 1, 1, True, 1, False, True, 2, 1, True, pol.max_bytes),
         (min(count, 3), 1, 2, 0, 0, 0, True, 1, False, False, 0, 0, True, pol.max_bytes),
+        (min(count, 5), 2, 4, 1, 1, 1, True, 3, False, False, 2, 1, True, three_file_cap),
+        (min(count, 5), 2, 4, 1, 1, 1, True, 2, False, False, 2, 1, True, two_file_cap),
+        (min(count, 3), 2, 4, 1, 1, 1, True, 2, False, False, 0, 0, True, two_file_cap),
         (min(count, 1), 1, 1, 0, 0, 0, True, 1, False, False, 0, 0, False, pol.max_bytes),
         (
             min(count, 1),

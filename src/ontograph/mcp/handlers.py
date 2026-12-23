@@ -777,7 +777,9 @@ def handle_locate_bug(
                     start, end = last + 1, last + 12
             meta = {"line_start": start, "line_end": min(start + 39, end)}
             entries.append(("source_excerpt", path, f"suspect:{path}", meta))
-        if isinstance(loc.input_summary, dict) and loc.input_summary.get("is_bug_diagnostic"):
+        if isinstance(loc.input_summary, dict) and (
+            loc.input_summary.get("is_bug_diagnostic") or not entries
+        ):
             entries.append(
                 (
                     "diagnostic_evidence",
