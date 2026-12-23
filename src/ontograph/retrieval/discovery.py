@@ -129,35 +129,92 @@ def discover_graph_candidates(
     reader = snap.graph
     conn = snap.conn
 
-    # Load file table metadata for fast mapping without per-hop SQL queries.
+    # Lazy bounded SQLite caches: avoid loading full files/nodes tables on large repositories.
     file_meta: dict[int, tuple[str, str, str, str]] = {}
-    for fr in conn.execute(
-        "SELECT file_id, path, language, sha256, parse_status FROM files"
-    ).fetchall():
-        file_meta[int(fr[0])] = (str(fr[1]), str(fr[2]), str(fr[3]), str(fr[4]))
-
-    # Cache node metadata for nodes reachable in graph (file_id, kind, symbol_key).
     node_info: dict[int, tuple[int | None, int, str]] = {}
-    for nr in conn.execute("SELECT node_id, file_id, kind, symbol_key FROM nodes").fetchall():
-        fid = int(nr[1]) if nr[1] is not None else None
-        node_info[int(nr[0])] = (fid, int(nr[2]), str(nr[3]))
-
-    # Map file_id -> FILE node and specific SYMBOL/ROUTE nodes (capped per file).
     file_to_file_node: dict[int, int] = {}
     file_to_sym_nodes: dict[int, list[int]] = defaultdict(list)
-    for nid, (fid, kind, _skey) in node_info.items():
-        if fid is None or reader.dense_index(nid) is None:
-            continue
-        if kind == int(NodeKind.FILE):
-            file_to_file_node[fid] = nid
-        elif kind in (int(NodeKind.SYMBOL), int(NodeKind.ROUTE)):
-            file_to_sym_nodes[fid].append(nid)
 
-    # Record file-level graph degrees for all existing + seed files (used by feature extraction).
-    for fid, fnid in file_to_file_node.items():
-        d = reader.dense_index(fnid)
-        if d is not None:
-            out.file_degrees[fid] = (reader.out_degree(d), reader.in_degree(d))
+    def _load_file_meta(fids: set[int] | list[int]) -> None:
+        missing = sorted({int(f) for f in fids if int(f) not in file_meta})
+        for start in range(0, len(missing), 400):
+            chunk = missing[start : start + 400]
+            ph = ",".join("?" for _ in chunk)
+            for fr in conn.execute(
+                f"SELECT file_id, path, language, sha256, parse_status FROM files "
+                f"WHERE file_id IN ({ph})",
+                chunk,
+            ).fetchall():
+                file_meta[int(fr[0])] = (str(fr[1]), str(fr[2]), str(fr[3]), str(fr[4]))
+
+    def _load_nodes_by_ids(nids: set[int] | list[int]) -> None:
+        missing = sorted({int(n) for n in nids if int(n) not in node_info})
+        for start in range(0, len(missing), 400):
+            chunk = missing[start : start + 400]
+            ph = ",".join("?" for _ in chunk)
+            for nr in conn.execute(
+                f"SELECT node_id, file_id, kind, symbol_key FROM nodes WHERE node_id IN ({ph})",
+                chunk,
+            ).fetchall():
+                nid_i = int(nr[0])
+                fid_i = int(nr[1]) if nr[1] is not None else None
+                kind_i = int(nr[2])
+                node_info[nid_i] = (fid_i, kind_i, str(nr[3]))
+
+    def _load_nodes_for_files(fids: set[int] | list[int], *, include_symbols: bool) -> None:
+        uniq = sorted({int(f) for f in fids})
+        for start in range(0, len(uniq), 400):
+            chunk = uniq[start : start + 400]
+            ph = ",".join("?" for _ in chunk)
+            if include_symbols:
+                sql = (
+                    f"SELECT node_id, file_id, kind, symbol_key FROM nodes "
+                    f"WHERE file_id IN ({ph})"
+                )
+                params: list[int] = chunk
+            else:
+                sql = (
+                    f"SELECT node_id, file_id, kind, symbol_key FROM nodes "
+                    f"WHERE +kind = ? AND file_id IN ({ph})"
+                )
+                params = [int(NodeKind.FILE), *chunk]
+            for nr in conn.execute(sql, params).fetchall():
+                nid_i = int(nr[0])
+                fid_i = int(nr[1]) if nr[1] is not None else None
+                kind_i = int(nr[2])
+                node_info[nid_i] = (fid_i, kind_i, str(nr[3]))
+                if fid_i is None or reader.dense_index(nid_i) is None:
+                    continue
+                if kind_i == int(NodeKind.FILE):
+                    file_to_file_node[fid_i] = nid_i
+                elif (
+                    include_symbols
+                    and kind_i in (int(NodeKind.SYMBOL), int(NodeKind.ROUTE))
+                    and nid_i not in file_to_sym_nodes[fid_i]
+                ):
+                    file_to_sym_nodes[fid_i].append(nid_i)
+
+    def _record_file_degrees(fids: set[int] | list[int]) -> None:
+        missing = [int(f) for f in fids if int(f) not in out.file_degrees]
+        if not missing:
+            return
+        need_lookup = [f for f in missing if f not in file_to_file_node]
+        if need_lookup:
+            _load_nodes_for_files(need_lookup, include_symbols=False)
+        for fid_i in missing:
+            fnid = file_to_file_node.get(fid_i)
+            if fnid is None:
+                continue
+            d = reader.dense_index(fnid)
+            if d is not None:
+                out.file_degrees[fid_i] = (reader.out_degree(d), reader.in_degree(d))
+
+    top_seed_fids = list(seed_file_ids[:MAX_SEED_FILES])
+    _load_nodes_for_files(top_seed_fids, include_symbols=True)
+    if evidence_symbol_ids:
+        _load_nodes_by_ids(list(evidence_symbol_ids))
+    # Record file-level graph degrees for existing + seed files (discovered files recorded below).
+    _record_file_degrees(existing_file_ids | set(top_seed_fids))
 
     # Build deterministic seed nodes: evidence-bearing symbols first, then file nodes + top symbols.
     seed_nodes: list[tuple[int, int]] = []  # (node_id, origin_file_id)
@@ -275,6 +332,15 @@ def discover_graph_candidates(
                 t[0],
             )
         )
+        # Batch-load metadata strictly for non-CONTAINS neighbors before filtering.
+        need_nodes = [
+            item[0]
+            for item in raw
+            if int(relation_family_from_directional(item[1])) != int(RelationFamily.CONTAINS)
+            and item[0] not in node_info
+        ]
+        if need_nodes:
+            _load_nodes_by_ids(need_nodes)
         # Apply per-family cap and total per-node fanout cap (excluding self/CONTAINS noise)
         fam_counts: dict[int, int] = defaultdict(int)
         selected: list[tuple[int, int, float, float]] = []
@@ -313,6 +379,13 @@ def discover_graph_candidates(
             if out.stats.scan_cap_hit:
                 break
             neighbors = _collect_incident(cur_id)
+            cand_fids = [
+                d_f
+                for dst_id, _rel_id, _conf, _damp in neighbors
+                if (d_f := node_info[dst_id][0]) is not None
+            ]
+            if cand_fids:
+                _load_file_meta(cand_fids)
             for dst_id, rel_id, conf, damp in neighbors:
                 fam = int(relation_family_from_directional(rel_id))
                 rel_name = DIRECTIONAL_RELATION_NAMES[rel_id]
@@ -365,6 +438,8 @@ def discover_graph_candidates(
         next_frontier.sort(key=lambda t: (-t[2], t[0]))
         frontier = next_frontier
 
+    if discovered_files:
+        _record_file_degrees(set(discovered_files.keys()))
     out.discovered = sorted(
         discovered_files.values(),
         key=lambda d: (d.hop, -d.score, d.path.encode("utf-8"), d.file_id),
@@ -418,18 +493,20 @@ def build_graph_projection(
     reader = snap.graph
     conn = snap.conn
 
-    # Load file node IDs for candidate files.
-    file_node_rows = conn.execute(
-        "SELECT file_id, node_id, symbol_key, kind FROM nodes WHERE kind = ?",
-        (int(NodeKind.FILE),),
-    ).fetchall()
-    fid_to_node: dict[int, tuple[int, str, int]] = {
-        int(r[0]): (int(r[1]), str(r[2]), int(r[3])) for r in file_node_rows if r[0] is not None
-    }
-
     protected_ordered = _dedup_preserve_order(protected_file_ids)
     protected_set = set(protected_ordered)
     ordered_candidates = _dedup_preserve_order([*protected_ordered, *candidate_file_ids])
+    fid_to_node: dict[int, tuple[int, str, int]] = {}
+    for start in range(0, len(ordered_candidates), 400):
+        chunk = ordered_candidates[start : start + 400]
+        ph = ",".join("?" for _ in chunk)
+        for r in conn.execute(
+            f"SELECT file_id, node_id, symbol_key, kind FROM nodes "
+            f"WHERE file_id IN ({ph}) AND +kind = ?",
+            [*chunk, int(NodeKind.FILE)],
+        ).fetchall():
+            if r[0] is not None:
+                fid_to_node[int(r[0])] = (int(r[1]), str(r[2]), int(r[3]))
     protected_in_graph = [
         fid
         for fid in protected_ordered

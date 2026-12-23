@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import threading
 import time
 from pathlib import Path
@@ -18,6 +19,7 @@ from ontograph.inference.config import (
     resolve_lightgbm_bundle_dir,
 )
 from ontograph.inference.contracts import (
+    ArtifactVerificationError,
     CandidateGraphInputs,
     LocateResult,
     ModelHealth,
@@ -44,14 +46,15 @@ from ontograph.training.features import compute_c1_baseline_score
 from ontograph.workspace import WorkspaceJail
 
 
-class InferenceEngine:
-    """Thread-safe, lazy-loading local CPU inference engine for OntoGraph (`fast|graph|light`).
+def _module_available(mod: str) -> bool:
+    try:
+        return importlib.util.find_spec(mod) is not None
+    except (ImportError, ValueError):
+        return False
 
-    Fallback contract:
-      - `light`: deterministic `C1` floor only (never loads ML artifacts or PyTorch).
-      - `fast`:  `lgb_tuned` -> `light` (never imports PyTorch).
-      - `graph`: `compact_gnn` -> `lgb_tuned` -> `light`.
-    """
+
+class InferenceEngine:
+    """Thread-safe, lazy-loading local CPU inference engine (`auto|fast|graph|light`)."""
 
     def __init__(
         self,
@@ -64,8 +67,23 @@ class InferenceEngine:
         self._lock = threading.Lock()
         self._lgb = LightGBMRanker(self.config)
         self._gnn = CompactGNNRanker(self.config)
+        self._active_ranker: str | None = None
         self._retrieval = RetrievalService()
         self._input_processor = InputProcessor(limits=input_limits)
+
+    @property
+    def active_ranker(self) -> str | None:
+        with self._lock:
+            return self._active_ranker
+
+    def _gnn_resource_skip_reason(self, inputs: CandidateGraphInputs) -> str | None:
+        if not self.config.allow_gnn:
+            return "gnn_disabled_by_policy"
+        if self.config.max_gnn_nodes is not None and inputs.num_nodes > self.config.max_gnn_nodes:
+            return "gnn_resource_budget_nodes"
+        if self.config.max_gnn_edges is not None and inputs.num_edges > self.config.max_gnn_edges:
+            return "gnn_resource_budget_edges"
+        return None
 
     def _run_light(
         self,
@@ -75,12 +93,15 @@ class InferenceEngine:
         degraded: bool,
         fallback_reason: str | None,
         ranking_t0: float,
+        selection_reason: str | None = None,
     ) -> tuple[np.ndarray, RankingMetadata]:
         scores = (
             compute_c1_baseline_score(inputs.features)
             if inputs.num_candidates > 0
             else np.zeros(0, dtype=np.float32)
         )
+        with self._lock:
+            self._active_ranker = "light_c1"
         elapsed_ms = (time.perf_counter() - ranking_t0) * 1000.0
         meta = RankingMetadata(
             requested_mode=requested_mode.value,
@@ -98,6 +119,7 @@ class InferenceEngine:
             ranking_ms=round(elapsed_ms, 4),
             weights_load_ms=0.0,
             artifact_size_bytes=0,
+            selection_reason=selection_reason,
         )
         return scores, meta
 
@@ -108,12 +130,14 @@ class InferenceEngine:
         requested_mode: RankingMode,
         prior_reason: str | None,
         ranking_t0: float,
+        selection_reason: str | None = None,
     ) -> tuple[np.ndarray, RankingMetadata]:
         with self._lock:
             was_loaded = self._lgb.loaded
             scores = self._lgb.score(inputs)
             bundle = self._lgb.bundle
             load_ms = 0.0 if was_loaded else self._lgb.load_ms
+            self._active_ranker = "lgb_tuned"
         assert bundle is not None
         elapsed_ms = (time.perf_counter() - ranking_t0) * 1000.0
         degraded = prior_reason is not None
@@ -133,6 +157,7 @@ class InferenceEngine:
             ranking_ms=round(elapsed_ms, 4),
             weights_load_ms=round(load_ms, 4),
             artifact_size_bytes=bundle.model_size_bytes,
+            selection_reason=selection_reason,
         )
         return scores, meta
 
@@ -142,6 +167,7 @@ class InferenceEngine:
         *,
         requested_mode: RankingMode,
         ranking_t0: float,
+        selection_reason: str | None = None,
     ) -> tuple[np.ndarray, RankingMetadata]:
         with self._lock:
             was_loaded = self._gnn.loaded
@@ -149,6 +175,7 @@ class InferenceEngine:
             bundle = self._gnn.bundle
             gnn_cfg = self._gnn.gnn_config
             load_ms = 0.0 if was_loaded else self._gnn.load_ms
+            self._active_ranker = "compact_gnn"
         assert bundle is not None and gnn_cfg is not None
         elapsed_ms = (time.perf_counter() - ranking_t0) * 1000.0
         meta = RankingMetadata(
@@ -167,8 +194,134 @@ class InferenceEngine:
             ranking_ms=round(elapsed_ms, 4),
             weights_load_ms=round(load_ms, 4),
             artifact_size_bytes=bundle.weights_size_bytes,
+            selection_reason=selection_reason,
         )
         return scores, meta
+
+    def _rank_auto(
+        self,
+        inputs: CandidateGraphInputs,
+        *,
+        ranking_t0: float,
+    ) -> tuple[np.ndarray, RankingMetadata]:
+        issues: list[str] = []
+        skips: list[str] = []
+
+        res_skip = self._gnn_resource_skip_reason(inputs)
+        if res_skip is not None:
+            skips.append(res_skip)
+        elif self._gnn.loaded:
+            try:
+                return self._try_compact_gnn(
+                    inputs,
+                    requested_mode=RankingMode.AUTO,
+                    ranking_t0=ranking_t0,
+                    selection_reason="auto_selected_compact_gnn",
+                )
+            except Exception as exc:
+                tag = (
+                    "graph_bundle_invalid"
+                    if isinstance(exc, ArtifactVerificationError)
+                    else "graph_runtime_error"
+                )
+                issues.append(f"{tag}:{type(exc).__name__}:{str(exc)[:120]}")
+        elif not _module_available("torch"):
+            skips.append("gnn_runtime_missing")
+        else:
+            gnn_dir = resolve_compact_gnn_bundle_dir(self.config)
+            if gnn_dir is None or not gnn_dir.is_dir():
+                skips.append("gnn_bundle_missing")
+            else:
+                try:
+                    verify_compact_gnn_bundle(gnn_dir, self.config)
+                    return self._try_compact_gnn(
+                        inputs,
+                        requested_mode=RankingMode.AUTO,
+                        ranking_t0=ranking_t0,
+                        selection_reason="auto_selected_compact_gnn",
+                    )
+                except Exception as exc:
+                    tag = (
+                        "graph_bundle_invalid"
+                        if isinstance(exc, ArtifactVerificationError)
+                        else "graph_runtime_error"
+                    )
+                    issues.append(f"{tag}:{type(exc).__name__}:{str(exc)[:120]}")
+
+        if self._lgb.loaded:
+            try:
+                return self._try_lightgbm(
+                    inputs,
+                    requested_mode=RankingMode.AUTO,
+                    prior_reason=";".join(issues) if issues else None,
+                    ranking_t0=ranking_t0,
+                    selection_reason=(
+                        "auto_fallback_lgb_tuned"
+                        if issues
+                        else (
+                            f"auto_selected_lgb_tuned:{skips[0]}"
+                            if skips
+                            else "auto_selected_lgb_tuned"
+                        )
+                    ),
+                )
+            except Exception as exc:
+                tag = (
+                    "fast_bundle_invalid"
+                    if isinstance(exc, ArtifactVerificationError)
+                    else "fast_runtime_error"
+                )
+                issues.append(f"{tag}:{type(exc).__name__}:{str(exc)[:120]}")
+        elif not _module_available("lightgbm"):
+            skips.append("lgb_runtime_missing")
+        else:
+            lgb_dir = resolve_lightgbm_bundle_dir(self.config)
+            if lgb_dir is None or not lgb_dir.is_dir():
+                skips.append("lgb_bundle_missing")
+            else:
+                try:
+                    verify_lightgbm_bundle(lgb_dir, self.config)
+                    return self._try_lightgbm(
+                        inputs,
+                        requested_mode=RankingMode.AUTO,
+                        prior_reason=";".join(issues) if issues else None,
+                        ranking_t0=ranking_t0,
+                        selection_reason=(
+                            "auto_fallback_lgb_tuned"
+                            if issues
+                            else (
+                                f"auto_selected_lgb_tuned:{skips[0]}"
+                                if skips
+                                else "auto_selected_lgb_tuned"
+                            )
+                        ),
+                    )
+                except Exception as exc:
+                    tag = (
+                        "fast_bundle_invalid"
+                        if isinstance(exc, ArtifactVerificationError)
+                        else "fast_runtime_error"
+                    )
+                    issues.append(f"{tag}:{type(exc).__name__}:{str(exc)[:120]}")
+
+        if issues:
+            return self._run_light(
+                inputs,
+                requested_mode=RankingMode.AUTO,
+                degraded=True,
+                fallback_reason=";".join(issues),
+                ranking_t0=ranking_t0,
+                selection_reason="auto_fallback_light_c1",
+            )
+        reason_suffix = ",".join(skips[:2]) if skips else "no_learned_ranker_available"
+        return self._run_light(
+            inputs,
+            requested_mode=RankingMode.AUTO,
+            degraded=False,
+            fallback_reason=None,
+            ranking_t0=ranking_t0,
+            selection_reason=f"auto_selected_light_c1:{reason_suffix}",
+        )
 
     def rank(
         self,
@@ -189,6 +342,9 @@ class InferenceEngine:
         except Exception as exc:
             raise ValueError(f"Invalid CandidateGraphInputs: {exc}") from exc
 
+        if req_mode == RankingMode.AUTO:
+            return self._rank_auto(inputs, ranking_t0=t0)
+
         if req_mode == RankingMode.LIGHT:
             return self._run_light(
                 inputs,
@@ -196,6 +352,7 @@ class InferenceEngine:
                 degraded=False,
                 fallback_reason=None,
                 ranking_t0=t0,
+                selection_reason="explicit_light",
             )
 
         if req_mode == RankingMode.FAST:
@@ -205,6 +362,7 @@ class InferenceEngine:
                     requested_mode=req_mode,
                     prior_reason=None,
                     ranking_t0=t0,
+                    selection_reason="explicit_fast",
                 )
             except Exception as exc:
                 reason = f"fast_unavailable:{type(exc).__name__}:{str(exc)[:160]}"
@@ -214,15 +372,16 @@ class InferenceEngine:
                     degraded=True,
                     fallback_reason=reason,
                     ranking_t0=t0,
+                    selection_reason="explicit_fast_fallback_light_c1",
                 )
 
-        # req_mode == RankingMode.GRAPH: Compact GNN -> LightGBM -> deterministic light
         gnn_err: str | None = None
         try:
             return self._try_compact_gnn(
                 inputs,
                 requested_mode=req_mode,
                 ranking_t0=t0,
+                selection_reason="explicit_graph",
             )
         except Exception as exc:
             gnn_err = f"graph_unavailable:{type(exc).__name__}:{str(exc)[:140]}"
@@ -233,6 +392,7 @@ class InferenceEngine:
                 requested_mode=req_mode,
                 prior_reason=gnn_err,
                 ranking_t0=t0,
+                selection_reason="explicit_graph_fallback_lgb_tuned",
             )
         except Exception as exc:
             full_reason = f"{gnn_err};fast_unavailable:{type(exc).__name__}:{str(exc)[:120]}"
@@ -242,10 +402,12 @@ class InferenceEngine:
                 degraded=True,
                 fallback_reason=full_reason,
                 ranking_t0=t0,
+                selection_reason="explicit_graph_fallback_light_c1",
             )
 
     def health(self) -> dict[str, RankerHealthReport]:
-        """Inspect artifact verification readiness without loading PyTorch or LightGBM."""
+        """Inspect runtime and bundle verification readiness without loading ML models."""
+        active = self.active_ranker
         reports: dict[str, RankerHealthReport] = {
             RankingMode.LIGHT.value: RankerHealthReport(
                 mode=RankingMode.LIGHT.value,
@@ -255,56 +417,86 @@ class InferenceEngine:
                 loaded=True,
                 reason=None,
                 artifact_size_bytes=0,
+                runtime_available=True,
+                bundle_available=False,
+                bundle_verified=True,
+                active=active == "light_c1",
             )
         }
 
+        lgb_runtime = _module_available("lightgbm")
         lgb_dir = resolve_lightgbm_bundle_dir(self.config)
-        try:
-            if lgb_dir is None:
-                raise FileNotFoundError("LightGBM bundle dir not configured or not found")
-            lb = verify_lightgbm_bundle(lgb_dir, self.config)
-            reports[RankingMode.FAST.value] = RankerHealthReport(
-                mode=RankingMode.FAST.value,
-                model_id=lb.model_id,
-                health_status=ModelHealth.READY,
-                bundle_dir=str(lb.bundle_dir),
-                loaded=self._lgb.loaded,
-                reason=None,
-                artifact_size_bytes=lb.model_size_bytes,
-            )
-        except Exception as exc:
-            reports[RankingMode.FAST.value] = RankerHealthReport(
-                mode=RankingMode.FAST.value,
-                model_id="lightgbm_lambdamart_s42_tuned",
-                health_status=ModelHealth.UNAVAILABLE,
-                bundle_dir=str(lgb_dir) if lgb_dir is not None else None,
-                loaded=self._lgb.loaded,
-                reason=f"{type(exc).__name__}:{str(exc)[:160]}",
-            )
+        lgb_bundle_avail = lgb_dir is not None and lgb_dir.is_dir()
+        lgb_verified = False
+        lgb_size = 0
+        lgb_model_id = "lightgbm_lambdamart_s42_tuned"
+        lgb_reason: str | None = None
+        if lgb_bundle_avail and lgb_dir is not None:
+            try:
+                lb = verify_lightgbm_bundle(lgb_dir, self.config)
+                lgb_verified = True
+                lgb_size = lb.model_size_bytes
+                lgb_model_id = lb.model_id
+            except Exception as exc:
+                lgb_reason = f"{type(exc).__name__}:{str(exc)[:160]}"
+        else:
+            lgb_reason = "bundle_not_found"
+        if lgb_verified and not lgb_runtime:
+            lgb_reason = "lightgbm_not_installed"
+        reports[RankingMode.FAST.value] = RankerHealthReport(
+            mode=RankingMode.FAST.value,
+            model_id=lgb_model_id,
+            health_status=(
+                ModelHealth.READY if (lgb_runtime and lgb_verified) else ModelHealth.UNAVAILABLE
+            ),
+            bundle_dir=str(lgb_dir) if lgb_dir is not None else None,
+            loaded=self._lgb.loaded,
+            reason=lgb_reason,
+            artifact_size_bytes=lgb_size,
+            runtime_available=lgb_runtime,
+            bundle_available=lgb_bundle_avail,
+            bundle_verified=lgb_verified,
+            active=active == "lgb_tuned",
+        )
 
+        gnn_runtime = _module_available("torch")
         gnn_dir = resolve_compact_gnn_bundle_dir(self.config)
-        try:
-            if gnn_dir is None:
-                raise FileNotFoundError("Compact GNN bundle dir not configured or not found")
-            gb = verify_compact_gnn_bundle(gnn_dir, self.config)
-            reports[RankingMode.GRAPH.value] = RankerHealthReport(
-                mode=RankingMode.GRAPH.value,
-                model_id=gb.model_id,
-                health_status=ModelHealth.READY,
-                bundle_dir=str(gb.bundle_dir),
-                loaded=self._gnn.loaded,
-                reason=None,
-                artifact_size_bytes=gb.weights_size_bytes,
-            )
-        except Exception as exc:
-            reports[RankingMode.GRAPH.value] = RankerHealthReport(
-                mode=RankingMode.GRAPH.value,
-                model_id="compact_typed_s42_full_v1",
-                health_status=ModelHealth.UNAVAILABLE,
-                bundle_dir=str(gnn_dir) if gnn_dir is not None else None,
-                loaded=self._gnn.loaded,
-                reason=f"{type(exc).__name__}:{str(exc)[:160]}",
-            )
+        gnn_bundle_avail = gnn_dir is not None and gnn_dir.is_dir()
+        gnn_verified = False
+        gnn_size = 0
+        gnn_model_id = "compact_typed_s42_full_v1"
+        gnn_reason: str | None = None
+        if gnn_bundle_avail and gnn_dir is not None:
+            try:
+                gb = verify_compact_gnn_bundle(gnn_dir, self.config)
+                gnn_verified = True
+                gnn_size = gb.weights_size_bytes
+                gnn_model_id = gb.model_id
+            except Exception as exc:
+                gnn_reason = f"{type(exc).__name__}:{str(exc)[:160]}"
+        else:
+            gnn_reason = "bundle_not_found"
+        if gnn_verified and not gnn_runtime:
+            gnn_reason = "torch_not_installed"
+        elif not self.config.allow_gnn and gnn_verified and gnn_runtime:
+            gnn_reason = "gnn_disabled_by_policy"
+        reports[RankingMode.GRAPH.value] = RankerHealthReport(
+            mode=RankingMode.GRAPH.value,
+            model_id=gnn_model_id,
+            health_status=(
+                ModelHealth.READY
+                if (gnn_runtime and gnn_verified and self.config.allow_gnn)
+                else ModelHealth.UNAVAILABLE
+            ),
+            bundle_dir=str(gnn_dir) if gnn_dir is not None else None,
+            loaded=self._gnn.loaded,
+            reason=gnn_reason,
+            artifact_size_bytes=gnn_size,
+            runtime_available=gnn_runtime,
+            bundle_available=gnn_bundle_avail,
+            bundle_verified=gnn_verified,
+            active=active == "compact_gnn",
+        )
 
         return reports
 

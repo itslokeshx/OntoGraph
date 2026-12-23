@@ -10,6 +10,7 @@ import argparse
 import asyncio
 import contextlib
 import datetime as dt
+import difflib
 import io
 import json
 import os
@@ -27,6 +28,11 @@ from typing import Any, Literal
 from ontograph.config import default_workspace_cache_dir
 from ontograph.errors import WorkspaceSecurityError
 from ontograph.mcp.client_configs import ALL_CLIENTS, generate_client_config
+from ontograph.mcp.jsonc import (
+    parse_jsonc,
+    remove_jsonc_nested_entry,
+    set_jsonc_nested_entry,
+)
 
 _MANIFEST_PATH = Path(__file__).resolve().parent / "data" / "install_manifest.json"
 _REPARSE_POINT_ATTR = 0x0400  # Windows FILE_ATTRIBUTE_REPARSE_POINT
@@ -73,9 +79,29 @@ def register_setup(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--workspace", default=".", help="Project directory to index & connect")
     parser.add_argument(
         "--mode",
-        choices=("light", "fast", "graph"),
-        default="light",
-        help="Default bug-localization mode (default: light, zero ML dependencies)",
+        choices=("auto", "light", "fast", "graph"),
+        default="auto",
+        help=(
+            "Default bug-localization mode "
+            "(default: auto selects compact_gnn->lgb_tuned->light_c1)"
+        ),
+    )
+    parser.add_argument(
+        "--dynamic",
+        action="store_true",
+        help=(
+            "Emit dynamic workspace resolution "
+            "(${workspaceFolder}, ${CLAUDE_PROJECT_DIR:-.}, or auto)"
+        ),
+    )
+    parser.add_argument(
+        "--allowed-root",
+        action="append",
+        default=None,
+        help=(
+            "Repeatable authorized parent directory for global "
+            "--dynamic / auto workspace resolution"
+        ),
     )
     parser.add_argument(
         "--scope",
@@ -113,9 +139,12 @@ def _check_environment() -> tuple[bool, list[str]]:
 def resolve_ontograph_executable() -> Path | None:
     """Resolve the installed `ontograph` console script to an absolute path."""
     exe_name = "ontograph.exe" if sys.platform == "win32" else "ontograph"
-    sibling = Path(sys.executable).resolve().with_name(exe_name)
-    if sibling.is_file():
-        return sibling
+    for cand in (
+        Path(sys.executable).absolute().with_name(exe_name),
+        Path(sys.executable).resolve().with_name(exe_name),
+    ):
+        if cand.is_file():
+            return cand
     which_hit = shutil.which(exe_name) or shutil.which("ontograph")
     if which_hit:
         return Path(which_hit).resolve()
@@ -295,14 +324,19 @@ def _merge_json_text(
 
     if existing_text is None:
         return json.dumps(snippet_obj, indent=2, ensure_ascii=False) + "\n", "created", "new file"
-    if _strip_jsonc_check(existing_text):
-        return (
-            snippet_text,
-            "manual",
-            "Existing file uses JSONC comments or trailing commas; refusing to rewrite it.",
-        )
     if not existing_text.strip():
         return json.dumps(snippet_obj, indent=2, ensure_ascii=False) + "\n", "merged", "empty file"
+    if _strip_jsonc_check(existing_text):
+        schema_url = str(snippet_obj["$schema"]) if "$schema" in snippet_obj else None
+        rendered, act_jc, reason = set_jsonc_nested_entry(
+            existing_text,
+            root_key=root_key,
+            server_name=server_name,
+            entry_value=new_entry,
+            schema_url=schema_url,
+        )
+        parse_jsonc(rendered)
+        return rendered, act_jc, reason
     existing_obj = json.loads(existing_text)
     if not isinstance(existing_obj, dict):
         raise ValueError("Existing JSON config root must be an object.")
@@ -314,7 +348,7 @@ def _merge_json_text(
         return existing_text, "unchanged", "already configured identically"
     target_parent[server_name] = new_entry
     rendered = json.dumps(existing_obj, indent=2, ensure_ascii=False) + "\n"
-    json.loads(rendered)  # parse-back validation
+    json.loads(rendered)
     return rendered, "merged", "merged preserving unrelated settings"
 
 
@@ -325,11 +359,11 @@ def _remove_json_entry(
     server_name: str,
 ) -> tuple[str, Literal["removed", "not_found", "manual"], str]:
     if _strip_jsonc_check(existing_text):
-        return (
-            existing_text,
-            "manual",
-            "Existing file uses JSONC comments or trailing commas; remove entry manually.",
+        updated, act_jc, reason = remove_jsonc_nested_entry(
+            existing_text, root_key=root_key, server_name=server_name
         )
+        parse_jsonc(updated)
+        return updated, act_jc, reason
     obj = json.loads(existing_text)
     if not isinstance(obj, dict):
         raise ValueError("Existing JSON config root must be an object.")
@@ -632,13 +666,18 @@ def run_setup(args: argparse.Namespace) -> int:
                 "Install via `uv tool install` or run inside the OntoGraph venv."
             )
 
-        mode = str(getattr(args, "mode", "light"))
+        mode = str(getattr(args, "mode", "auto"))
+        dynamic_ws = bool(getattr(args, "dynamic", False))
+        allowed_roots = tuple(str(x) for x in (getattr(args, "allowed_root", None) or ()))
         config = generate_client_config(
             client,
             root,
             command=str(exe),
             server_name=server_name,
             bug_mode=mode,
+            dynamic_workspace=dynamic_ws,
+            allowed_roots=allowed_roots,
+            scope=scope,
         )
 
         if getattr(args, "dry_run", False):
@@ -712,8 +751,40 @@ def run_setup(args: argparse.Namespace) -> int:
         )
         if target is not None and not do_write and not as_json:
             print(f"\n  Configuration preview for {target}:\n")
-            for ln in config.content.splitlines():
-                print(f"    {ln}")
+            if target.exists():
+                cur_txt = target.read_text(encoding="utf-8")
+                try:
+                    if fmt == "toml":
+                        cand_txt, _act_t, _rsn_t = _merge_toml_text(
+                            cur_txt, config.content, server_name=server_name
+                        )
+                    else:
+                        cand_txt, _act_j, _rsn_j = _merge_json_text(
+                            cur_txt,
+                            config.content,
+                            root_key=root_key,
+                            server_name=server_name,
+                        )
+                    diff_lines = list(
+                        difflib.unified_diff(
+                            cur_txt.splitlines(),
+                            cand_txt.splitlines(),
+                            fromfile=str(target),
+                            tofile=f"{target} (proposed)",
+                            lineterm="",
+                        )
+                    )
+                    if diff_lines:
+                        for ln in diff_lines:
+                            print(f"    {ln}")
+                    else:
+                        print("    (no changes; already configured identically)")
+                except Exception:
+                    for ln in config.content.splitlines():
+                        print(f"    {ln}")
+            else:
+                for ln in config.content.splitlines():
+                    print(f"    {ln}")
             print("\n  Contains local machine paths. Keep project-level files out of Git.")
             do_write = input(f"\n  Write/merge into {target}? [y/N] ").strip().lower() == "y"
 

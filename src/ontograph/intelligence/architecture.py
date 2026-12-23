@@ -461,9 +461,14 @@ def build_codebase_context(
         for fam, cnt in integration_counts.most_common(12)
     )
 
-    # Coverage limitations & explicit unknowns.
+    # Coverage limitations & explicit unknowns (SQLite GROUP BY avoids loading all refs rows).
     ref_counts = Counter(
-        str(r[0]) for r in conn.execute("SELECT resolution_status FROM refs").fetchall()
+        {
+            str(r[0]): int(r[1])
+            for r in conn.execute(
+                "SELECT resolution_status, COUNT(*) FROM refs GROUP BY resolution_status"
+            ).fetchall()
+        }
     )
     limitations: list[str] = list(degraded_reasons)
     unknowns: list[str] = []

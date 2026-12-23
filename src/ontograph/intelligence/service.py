@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -50,14 +51,21 @@ class CodebaseIntelligenceService:
         self,
         *,
         input_limits: InputLimits | None = None,
+        expansion_store: Any = None,
         expansion_ttl_s: float = 900.0,
         max_expansion_handles: int = 128,
+        snapshot_opener: Callable[..., SnapshotHandle] | None = None,
     ) -> None:
         self._input_processor = InputProcessor(limits=input_limits)
-        self._expansions = ContextExpansionStore(
-            max_handles=max_expansion_handles,
-            ttl_s=expansion_ttl_s,
+        self._expansions: Any = (
+            expansion_store
+            if expansion_store is not None
+            else ContextExpansionStore(
+                max_handles=max_expansion_handles,
+                ttl_s=expansion_ttl_s,
+            )
         )
+        self._snapshot_opener = snapshot_opener
         self._bug_engine: Any = None
         self._bug_engine_key: tuple[Any, ...] | None = None
         self._lock = threading.Lock()
@@ -86,7 +94,10 @@ class CodebaseIntelligenceService:
             raise SnapshotNotFoundError(
                 f"Workspace index not ready for {canon_ws}: {status.get('reason', 'not_indexed')}"
             )
-        snap = pin_snapshot(canon_ws, cache_dir=cdir)
+        if self._snapshot_opener is not None:
+            snap = self._snapshot_opener(canon_ws, cache_dir=cdir)
+        else:
+            snap = pin_snapshot(canon_ws, cache_dir=cdir)
         return snap, status
 
     def _get_bug_engine(
@@ -112,7 +123,7 @@ class CodebaseIntelligenceService:
             from ontograph.inference.engine import InferenceEngine
 
             cfg = InferenceConfig(
-                default_mode=RankingMode(mode) if mode else RankingMode.FAST,
+                default_mode=RankingMode(mode) if mode else RankingMode.AUTO,
                 model_root=model_root,
                 lightgbm_bundle_dir=lightgbm_dir,
                 compact_gnn_bundle_dir=gnn_dir,
@@ -249,13 +260,23 @@ class CodebaseIntelligenceService:
         workspace: str | Path,
         handle_token: str,
         *,
+        principal_id: str | None = None,
         max_excerpt_lines: int = 40,
         cache_dir: str | Path | None = None,
     ) -> ExpandedContextResult:
         """Expand previously issued snapshot-bound handle without rescanning the repo."""
         snap, status = self._open_with_status(workspace, cache_dir=cache_dir, check_live=False)
         try:
-            return self._expansions.resolve_and_expand(
+            if hasattr(self._expansions, "expand"):
+                return self._expansions.expand(  # type: ignore[no-any-return]
+                    snap,
+                    token=handle_token,
+                    workspace_id=str(status["workspace_id"]),
+                    principal_id=principal_id,
+                    line_start=1,
+                    line_end=max(1, min(80, int(max_excerpt_lines))),
+                )
+            return self._expansions.resolve_and_expand(  # type: ignore[no-any-return]
                 snap,
                 token=handle_token,
                 workspace_id=str(status["workspace_id"]),
@@ -279,6 +300,8 @@ class CodebaseIntelligenceService:
         gnn_dir: Path | None = None,
         cpu_threads: int = 2,
         include_excerpts: bool = False,
+        force: bool = False,
+        principal_id: str | None = None,
         limit: int = 10,
         deadline_ms: float = 1500.0,
         cache_dir: str | Path | None = None,
@@ -401,14 +424,25 @@ class CodebaseIntelligenceService:
             items: list[TaskContextItem] = []
             handles = []
             for c in loc.candidates:
-                h = self._expansions.register(
-                    workspace_id=loc.workspace_id,
-                    generation=loc.generation,
-                    snapshot_id=loc.snapshot_id,
-                    target_kind="file_detail",
-                    target_key=c.path,
-                    label=f"Details for {c.path}",
-                )
+                if hasattr(self._expansions, "expand"):
+                    h = self._expansions.register(
+                        workspace_id=loc.workspace_id,
+                        generation=loc.generation,
+                        snapshot_id=loc.snapshot_id,
+                        target_kind="file_detail",
+                        target_key=c.path,
+                        label=f"Details for {c.path}",
+                        principal_id=principal_id,
+                    )
+                else:
+                    h = self._expansions.register(
+                        workspace_id=loc.workspace_id,
+                        generation=loc.generation,
+                        snapshot_id=loc.snapshot_id,
+                        target_kind="file_detail",
+                        target_key=c.path,
+                        label=f"Details for {c.path}",
+                    )
                 handles.append(h)
                 items.append(
                     TaskContextItem(
@@ -472,6 +506,8 @@ class CodebaseIntelligenceService:
                 limit=limit,
                 use_graph=use_graph,
                 include_excerpts=include_excerpts,
+                force=force,
+                principal_id=principal_id,
                 degraded_reasons=tuple(str(x) for x in status.get("degraded_reasons", ())),
                 deadline_monotonic=dl,
             )

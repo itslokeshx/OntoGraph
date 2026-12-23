@@ -1,0 +1,38 @@
+{
+  "schema_version": "ontograph-phase05a-scale-v1",
+  "synthetic_runs": [
+    {
+      "files": 100,
+      "cold_index_ms": 90.82,
+      "locate_bug_light_ms": 8.92,
+      "locate_bug_bytes": 1087,
+      "locate_bug_top1": "src/ledger_svc.py",
+      "locate_bug_edges": 4,
+      "task_context_explicit_ms": 3.26,
+      "task_context_bytes": 1602,
+      "find_symbol_ms": 1.6
+    },
+    {
+      "files": 1000,
+      "cold_index_ms": 581.02,
+      "locate_bug_light_ms": 11.34,
+      "locate_bug_bytes": 1087,
+      "locate_bug_top1": "src/ledger_svc.py",
+      "locate_bug_edges": 4,
+      "task_context_explicit_ms": 7.76,
+      "task_context_bytes": 1602,
+      "find_symbol_ms": 2.93
+    },
+    {
+      "files": 10000,
+      "cold_index_ms": 5947.11,
+      "locate_bug_light_ms": 20.57,
+      "locate_bug_bytes": 1087,
+      "locate_bug_top1": "src/ledger_svc.py",
+      "locate_bug_edges": 4,
+      "task_context_explicit_ms": 12.25,
+      "task_context_bytes": 1602,
+      "find_symbol_ms": 1.58
+    }
+  ]
+}

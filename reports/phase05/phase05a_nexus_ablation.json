@@ -1,0 +1,449 @@
+{
+  "workspace": "/home/loki/Desktop/testing/ontograph_500k_suite/nexus-commerce",
+  "queries": {
+    "inventory": {
+      "terms": [
+        "Customers",
+        "place",
+        "orders",
+        "products",
+        "stock",
+        "simultaneous",
+        "checkout",
+        "requests"
+      ],
+      "systems": {
+        "plain_bm25": {
+          "ms": 296.55,
+          "cov": 0.5,
+          "expr": "\"Customers\" OR \"customer\" OR \"place\" OR \"orders\" OR \"order\" OR \"products\" OR \"product\" OR \"stock\" OR \"simultaneous\" OR \"checkout\" OR \"requests\" OR \"request\"",
+          "top": [
+            "src/server/controllers/orderController.ts",
+            "src/server/services/inventoryService.ts",
+            "src/server/services/shippingService.ts",
+            "src/lib/api/checkoutClient.ts",
+            "prisma/schema.prisma",
+            "src/app/api/checkout/coupon/route.ts",
+            "src/components/checkout/CouponForm.tsx",
+            "src/server/repositories/orderRepo.ts"
+          ]
+        },
+        "weighted_bm25": {
+          "ms": 60.39,
+          "cov": 0.5,
+          "top": [
+            "src/server/services/inventoryService.ts",
+            "src/server/controllers/orderController.ts",
+            "src/app/api/checkout/coupon/route.ts",
+            "src/lib/api/checkoutClient.ts",
+            "src/server/services/shippingService.ts",
+            "prisma/schema.prisma",
+            "src/components/checkout/CouponForm.tsx",
+            "src/server/repositories/orderRepo.ts"
+          ]
+        },
+        "light": {
+          "actual": "light_c1",
+          "deg": false,
+          "rank_ms": 0.1,
+          "top": [
+            "src/server/services/inventoryService.ts",
+            "src/server/controllers/orderController.ts",
+            "src/app/api/checkout/coupon/route.ts",
+            "src/lib/api/checkoutClient.ts",
+            "src/server/services/shippingService.ts",
+            "prisma/schema.prisma",
+            "src/components/checkout/CouponForm.tsx",
+            "src/server/repositories/orderRepo.ts"
+          ],
+          "scores": [
+            0.9091,
+            0.8333,
+            0.7692,
+            0.7143,
+            0.6667,
+            0.625
+          ]
+        },
+        "fast": {
+          "actual": "lgb_tuned",
+          "deg": false,
+          "rank_ms": 89.48,
+          "top": [
+            "src/lib/api/checkoutClient.ts",
+            "src/server/services/inventoryService.ts",
+            "src/server/repositories/orderRepo.ts",
+            "src/components/checkout/CouponForm.tsx",
+            "src/server/controllers/orderController.ts",
+            "src/app/api/checkout/coupon/route.ts",
+            "src/server/services/shippingService.ts",
+            "src/domains/d000/mod_00000/mod_00000Service.ts"
+          ],
+          "scores": [
+            1.0335,
+            -0.0671,
+            -0.1433,
+            -0.1971,
+            -0.4425,
+            -0.5748
+          ]
+        },
+        "graph": {
+          "actual": "compact_gnn",
+          "deg": false,
+          "rank_ms": 951.56,
+          "top": [
+            "src/lib/api/checkoutClient.ts",
+            "src/server/services/inventoryService.ts",
+            "src/server/controllers/orderController.ts",
+            "src/server/services/shippingService.ts",
+            "src/components/checkout/CouponForm.tsx",
+            "src/app/api/checkout/coupon/route.ts",
+            "src/server/repositories/orderRepo.ts",
+            "prisma/schema.prisma"
+          ],
+          "scores": [
+            2.1583,
+            1.8193,
+            1.3864,
+            0.9055,
+            0.4208,
+            -0.2142
+          ]
+        },
+        "auto": {
+          "actual": "compact_gnn",
+          "deg": false,
+          "rank_ms": 4.3,
+          "top": [
+            "src/lib/api/checkoutClient.ts",
+            "src/server/services/inventoryService.ts",
+            "src/server/controllers/orderController.ts",
+            "src/server/services/shippingService.ts",
+            "src/components/checkout/CouponForm.tsx",
+            "src/app/api/checkout/coupon/route.ts",
+            "src/server/repositories/orderRepo.ts",
+            "prisma/schema.prisma"
+          ],
+          "scores": [
+            2.1583,
+            1.8193,
+            1.3864,
+            0.9055,
+            0.4208,
+            -0.2142
+          ]
+        }
+      },
+      "retrieval_ms": 385.67,
+      "regime": "ordinary_nl",
+      "degraded": [],
+      "pool_size": 210
+    },
+    "coupon": {
+      "terms": [
+        "Applying",
+        "valid",
+        "coupon",
+        "code",
+        "checkout",
+        "returns",
+        "smaller",
+        "discount",
+        "expected"
+      ],
+      "systems": {
+        "plain_bm25": {
+          "ms": 190.89,
+          "cov": 0.5556,
+          "expr": "\"Applying\" OR \"valid\" OR \"coupon\" OR \"code\" OR \"checkout\" OR \"returns\" OR \"return\" OR \"smaller\" OR \"discount\" OR \"expected\"",
+          "top": [
+            "src/app/api/checkout/coupon/route.ts",
+            "src/lib/api/checkoutClient.ts",
+            "src/components/checkout/CouponForm.tsx",
+            "src/server/services/pricingService.ts",
+            "src/server/repositories/orderRepo.ts",
+            "src/server/services/shippingService.ts"
+          ]
+        },
+        "weighted_bm25": {
+          "ms": 147.4,
+          "cov": 0.5556,
+          "top": [
+            "src/app/api/checkout/coupon/route.ts",
+            "src/lib/api/checkoutClient.ts",
+            "src/components/checkout/CouponForm.tsx",
+            "src/server/services/pricingService.ts",
+            "src/server/repositories/orderRepo.ts",
+            "src/server/services/shippingService.ts"
+          ]
+        },
+        "light": {
+          "actual": "light_c1",
+          "deg": false,
+          "rank_ms": 0.1,
+          "top": [
+            "src/app/api/checkout/coupon/route.ts",
+            "src/lib/api/checkoutClient.ts",
+            "src/components/checkout/CouponForm.tsx",
+            "src/server/services/pricingService.ts",
+            "src/server/repositories/orderRepo.ts",
+            "src/server/services/shippingService.ts",
+            "src/server/controllers/orderController.ts",
+            "src/server/services/inventoryService.ts"
+          ],
+          "scores": [
+            0.9091,
+            0.8333,
+            0.7692,
+            0.7143,
+            0.6667,
+            0.625
+          ]
+        },
+        "fast": {
+          "actual": "lgb_tuned",
+          "deg": false,
+          "rank_ms": 0.53,
+          "top": [
+            "src/lib/api/checkoutClient.ts",
+            "src/components/checkout/CouponForm.tsx",
+            "src/app/api/checkout/coupon/route.ts",
+            "src/server/services/pricingService.ts",
+            "src/server/repositories/orderRepo.ts",
+            "src/server/services/shippingService.ts",
+            "src/server/services/inventoryService.ts",
+            "src/server/controllers/orderController.ts"
+          ],
+          "scores": [
+            2.701,
+            1.6984,
+            1.6881,
+            -0.0061,
+            -0.6894,
+            -1.6919
+          ]
+        },
+        "graph": {
+          "actual": "compact_gnn",
+          "deg": false,
+          "rank_ms": 3.13,
+          "top": [
+            "src/lib/api/checkoutClient.ts",
+            "src/server/services/pricingService.ts",
+            "src/components/checkout/CouponForm.tsx",
+            "src/app/api/checkout/coupon/route.ts",
+            "src/server/repositories/orderRepo.ts",
+            "src/server/services/shippingService.ts",
+            "src/server/controllers/orderController.ts",
+            "src/server/services/inventoryService.ts"
+          ],
+          "scores": [
+            2.2886,
+            2.0328,
+            1.8293,
+            1.8213,
+            1.5367,
+            -0.6832
+          ]
+        },
+        "auto": {
+          "actual": "compact_gnn",
+          "deg": false,
+          "rank_ms": 1.75,
+          "top": [
+            "src/lib/api/checkoutClient.ts",
+            "src/server/services/pricingService.ts",
+            "src/components/checkout/CouponForm.tsx",
+            "src/app/api/checkout/coupon/route.ts",
+            "src/server/repositories/orderRepo.ts",
+            "src/server/services/shippingService.ts",
+            "src/server/controllers/orderController.ts",
+            "src/server/services/inventoryService.ts"
+          ],
+          "scores": [
+            2.2886,
+            2.0328,
+            1.8293,
+            1.8213,
+            1.5367,
+            -0.6832
+          ]
+        }
+      },
+      "retrieval_ms": 621.32,
+      "regime": "ordinary_nl",
+      "degraded": [
+        "auto_broadened:small_candidate_pool"
+      ],
+      "pool_size": 8,
+      "exhausted_filtered": false,
+      "exhausted_unfiltered": false,
+      "hits_filtered": 6,
+      "hits_unfiltered": 160
+    }
+  },
+  "mcp_live_probe": {
+    "locate_bug_inventory": {
+      "ms": 1809.84,
+      "ranker": "compact_gnn",
+      "deg": false,
+      "bytes": 3904,
+      "est_tokens": 1302,
+      "paths": [
+        "src/lib/api/checkoutClient.ts",
+        "src/server/services/inventoryService.ts",
+        "src/server/controllers/orderController.ts",
+        "src/server/services/shippingService.ts",
+        "src/components/checkout/CouponForm.tsx",
+        "src/app/api/checkout/coupon/route.ts",
+        "src/server/repositories/orderRepo.ts",
+        "prisma/schema.prisma",
+        "src/domains/d000/mod_00000/mod_00000Route.ts",
+        "src/domains/d000/mod_00001/mod_00001Route.ts"
+      ],
+      "excerpts_included": [
+        "src/lib/api/checkoutClient.ts",
+        "src/server/services/inventoryService.ts",
+        "src/components/checkout/CouponForm.tsx"
+      ],
+      "complete_flags": {
+        "src/lib/api/checkoutClient.ts": true,
+        "src/server/services/inventoryService.ts": true,
+        "src/components/checkout/CouponForm.tsx": false
+      },
+      "edges": [
+        [
+          "src/lib/api/checkoutClient.ts",
+          0,
+          "REV_IMPORTS",
+          "src/components/checkout/CouponForm.tsx",
+          4,
+          "c"
+        ],
+        [
+          "applyCheckoutCoupon",
+          0,
+          "REV_CALLS",
+          "CouponForm.handleSubmit",
+          4,
+          "c"
+        ],
+        [
+          "applyCheckoutCoupon",
+          0,
+          "HTTP_LINK",
+          "POST /api/checkout/coupon",
+          5,
+          "c"
+        ],
+        [
+          "src/server/controllers/orderController.ts",
+          2,
+          "IMPORTS",
+          "src/server/services/inventoryService.ts",
+          1,
+          "c"
+        ],
+        [
+          "src/server/controllers/orderController.ts",
+          2,
+          "IMPORTS",
+          "src/server/services/shippingService.ts",
+          3,
+          "c"
+        ],
+        [
+          "handleCreateOrder",
+          2,
+          "CALLS",
+          "reserveStock",
+          1,
+          "c"
+        ],
+        [
+          "handleCreateOrder",
+          2,
+          "CALLS",
+          "resolveShippingZone",
+          3,
+          "c"
+        ],
+        [
+          "src/server/services/inventoryService.ts",
+          1,
+          "REV_IMPORTS",
+          "src/server/controllers/orderController.ts",
+          2,
+          "c"
+        ]
+      ],
+      "tests": [],
+      "lim": [
+        "partial_excerpts_present",
+        "static_edges_only_not_exhaustive"
+      ],
+      "cont_count": 3
+    },
+    "task_context_explicit_path": {
+      "ms": 7.89,
+      "bytes": 2652,
+      "items": [
+        [
+          "src/server/controllers/orderController.ts",
+          [
+            "user_explicit_path",
+            "path_token_match:6"
+          ],
+          true
+        ],
+        [
+          "src/domains/d000/mod_00000/mod_00000Types.ts",
+          [
+            "path_token_match:1",
+            "graph_hop1:IMPORTS"
+          ],
+          true
+        ],
+        [
+          "src/domains/d000/mod_00001/mod_00001Service.ts",
+          [
+            "path_token_match:1",
+            "graph_hop1:REV_IMPORTS"
+          ],
+          true
+        ]
+      ]
+    },
+    "find_symbol_multi_term": {
+      "st": "NO_MATCH",
+      "notes": [
+        "no_matching_symbol_found_in_indexed_snapshot",
+        "multi_term_query_use_single_symbol_or_get_task_context"
+      ],
+      "ms": 151.9
+    },
+    "session_summary": {
+      "calls": 5,
+      "exp": 0,
+      "uniq_b": 1783,
+      "dup_b": 1175,
+      "tot_b": 14577,
+      "cap_b": 65536,
+      "rem_b": 50959
+    },
+    "locate_bug_inventory_repeat": {
+      "ms": 419.87,
+      "bytes": 3904,
+      "cont_count": 3
+    },
+    "task_context_inventory_dedup": {
+      "has_ex": false,
+      "rs": [
+        "user_explicit_path",
+        "path_token_match:6",
+        "already_sent"
+      ]
+    }
+  }
+}

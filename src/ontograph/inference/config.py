@@ -36,16 +36,17 @@ DEFAULT_CPU_THREADS = 2
 class RankingMode(StrEnum):
     """Production ranking modes supported by OntoGraph Phase 4A."""
 
-    FAST = "fast"  # Tuned LightGBM LambdaMART -> light fallback (default, no PyTorch)
-    GRAPH = "graph"  # Compact Rel-GATv2-Res -> fast -> light fallback
-    LIGHT = "light"  # Deterministic C1 retrieval and graph-assisted floor (zero ML)
+    AUTO = "auto"
+    FAST = "fast"
+    GRAPH = "graph"
+    LIGHT = "light"
 
 
 @dataclass(frozen=True)
 class InferenceConfig:
     """Configuration for lazy, verified local CPU ranker inference."""
 
-    default_mode: RankingMode = RankingMode.FAST
+    default_mode: RankingMode = RankingMode.AUTO
     model_root: Path | None = None
     lightgbm_bundle_dir: Path | None = None
     compact_gnn_bundle_dir: Path | None = None
@@ -54,6 +55,9 @@ class InferenceConfig:
     require_expected_training_digest: bool = True
     require_compact_param_count: bool = True
     max_artifact_bytes: int = DEFAULT_MAX_ARTIFACT_BYTES
+    allow_gnn: bool = True
+    max_gnn_nodes: int | None = None
+    max_gnn_edges: int | None = None
 
     def validate(self) -> None:
         if self.cpu_threads < 1 or self.cpu_threads > 32:
@@ -62,6 +66,10 @@ class InferenceConfig:
             raise ValueError(
                 f"max_artifact_bytes must be >= 1024, got {self.max_artifact_bytes}"
             )
+        if self.max_gnn_nodes is not None and self.max_gnn_nodes < 0:
+            raise ValueError(f"max_gnn_nodes must be >= 0, got {self.max_gnn_nodes}")
+        if self.max_gnn_edges is not None and self.max_gnn_edges < 0:
+            raise ValueError(f"max_gnn_edges must be >= 0, got {self.max_gnn_edges}")
 
 
 def _find_default_models_root(explicit_root: Path | None) -> Path | None:
@@ -73,6 +81,22 @@ def _find_default_models_root(explicit_root: Path | None) -> Path | None:
     cwd_cand = Path.cwd() / DEFAULT_MODELS_SUBDIR
     if cwd_cand.is_dir():
         return cwd_cand
+    pkg_root = Path(__file__).resolve().parents[3] / DEFAULT_MODELS_SUBDIR
+    if pkg_root.is_dir():
+        return pkg_root
+    env_home = os.environ.get("ONTOGRAPH_HOME")
+    if env_home:
+        home_models = Path(env_home).expanduser() / "models"
+        if home_models.is_dir():
+            return home_models
+    xdg = os.environ.get("XDG_DATA_HOME")
+    xdg_models = (
+        (Path(xdg).expanduser() if xdg else (Path.home() / ".local" / "share"))
+        / "ontograph"
+        / "models"
+    )
+    if xdg_models.is_dir():
+        return xdg_models
     return None
 
 

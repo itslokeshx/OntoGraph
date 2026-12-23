@@ -261,6 +261,7 @@ class RankingMetadata:
     ranking_ms: float
     weights_load_ms: float
     artifact_size_bytes: int
+    selection_reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -274,6 +275,10 @@ class RankerHealthReport:
     loaded: bool
     reason: str | None = None
     artifact_size_bytes: int = 0
+    runtime_available: bool = True
+    bundle_available: bool = False
+    bundle_verified: bool = False
+    active: bool = False
 
 
 @dataclass(frozen=True)

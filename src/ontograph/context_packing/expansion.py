@@ -36,6 +36,42 @@ SUPPORTED_EXPANSION_KINDS: frozenset[str] = frozenset(
         "diagnostic_evidence",
     }
 )
+_SEMANTIC_EXPANSION_RELATIONS: frozenset[RelationFamily] = frozenset(
+    {
+        RelationFamily.IMPORTS,
+        RelationFamily.CALLS,
+        RelationFamily.INHERITS,
+        RelationFamily.UI_LINK,
+        RelationFamily.HTTP_LINK,
+        RelationFamily.ACCESSES_DATA,
+        RelationFamily.TESTS,
+    }
+)
+
+
+def _resolve_graph_node(
+    snapshot: SnapshotHandle,
+    target_key: str,
+) -> tuple[int | None, str]:
+    """Resolve canonical symbol_key (or legacy digit node_id) to `(db_node_id, canonical_key)`."""
+    nid = snapshot.resolve_node_id(target_key)
+    canon_key = target_key
+    if nid is None and target_key.isdigit():
+        nid = snapshot.resolve_node_id(int(target_key))
+    if nid is None:
+        return None, canon_key
+    row = snapshot.conn.execute(
+        "SELECT symbol_key FROM nodes WHERE node_id = ?", (nid,)
+    ).fetchone()
+    if row is not None and row[0]:
+        canon_key = str(row[0])
+    if snapshot.graph is None or snapshot.graph.dense_index(nid) is None:
+        return None, canon_key
+    return nid, canon_key
+
+
+DEFAULT_SESSION_SOFT_CAP_BYTES = 65_536
+_EOF_LINE_END = 1_000_000_000
 
 
 @dataclass(frozen=True)
@@ -46,14 +82,257 @@ class _Entry:
     meta: dict[str, Any]
 
 
+@dataclass
+class _SessionStats:
+    tool_calls: int = 0
+    expansion_calls: int = 0
+    unique_evidence_bytes: int = 0
+    repeated_evidence_bytes: int = 0
+    delivered_bytes_total: int = 0
+    symbols: set[str] = None  # type: ignore[assignment]
+    edges: set[str] = None  # type: ignore[assignment]
+    expires_at: float = 0.0
+
+    def __post_init__(self) -> None:
+        if self.symbols is None:
+            self.symbols = set()
+        if self.edges is None:
+            self.edges = set()
+
+
 class BudgetedExpansionStore:
     """Thread-safe bounded TTL store enforcing workspace, snapshot, and principal isolation."""
 
-    def __init__(self, *, max_handles: int = 128, ttl_s: float = 900.0) -> None:
+    def __init__(
+        self,
+        *,
+        max_handles: int = 128,
+        ttl_s: float = 900.0,
+        session_soft_cap_bytes: int = DEFAULT_SESSION_SOFT_CAP_BYTES,
+    ) -> None:
         self._max_handles = max(8, int(max_handles))
         self._ttl_s = max(0.05, float(ttl_s))
+        self._session_soft_cap_bytes = max(1024, int(session_soft_cap_bytes))
         self._entries: OrderedDict[str, _Entry] = OrderedDict()
+        self._sent: OrderedDict[
+            tuple[str, str, str, str], tuple[list[tuple[int, int, str]], float]
+        ] = OrderedDict()
+        self._sessions: OrderedDict[tuple[str, str, str], _SessionStats] = OrderedDict()
         self._lock = threading.Lock()
+
+    def _touch_session(
+        self, workspace_id: str, snapshot_id: str, principal_id: str | None, now: float
+    ) -> _SessionStats:
+        skey = (workspace_id, snapshot_id, principal_id or "")
+        st = self._sessions.get(skey)
+        if st is None or st.expires_at <= now:
+            while len(self._sessions) >= 64 and skey not in self._sessions:
+                self._sessions.popitem(last=False)
+            st = _SessionStats(expires_at=now + self._ttl_s)
+            self._sessions[skey] = st
+        else:
+            st.expires_at = now + self._ttl_s
+            self._sessions.move_to_end(skey)
+        return st
+
+    def record_tool_call(
+        self,
+        *,
+        workspace_id: str,
+        snapshot_id: str,
+        response_bytes: int,
+        is_expansion: bool = False,
+        principal_id: str | None = None,
+    ) -> dict[str, Any]:
+        if not workspace_id or not snapshot_id:
+            return {}
+        now = time.monotonic()
+        with self._lock:
+            self._prune(now)
+            st = self._touch_session(workspace_id, snapshot_id, principal_id, now)
+            st.tool_calls += 1
+            if is_expansion:
+                st.expansion_calls += 1
+            st.delivered_bytes_total += max(0, int(response_bytes))
+            return self._format_session_locked(st)
+
+    def record_evidence_bytes(
+        self,
+        *,
+        workspace_id: str,
+        snapshot_id: str,
+        unique_bytes: int = 0,
+        repeated_bytes: int = 0,
+        principal_id: str | None = None,
+    ) -> None:
+        if not workspace_id or not snapshot_id:
+            return
+        now = time.monotonic()
+        with self._lock:
+            self._prune(now)
+            st = self._touch_session(workspace_id, snapshot_id, principal_id, now)
+            st.unique_evidence_bytes += max(0, int(unique_bytes))
+            st.repeated_evidence_bytes += max(0, int(repeated_bytes))
+
+    def record_delivered_symbols_edges(
+        self,
+        *,
+        workspace_id: str,
+        snapshot_id: str,
+        symbols: list[str] | tuple[str, ...] = (),
+        edges: list[str] | tuple[str, ...] = (),
+        principal_id: str | None = None,
+    ) -> None:
+        if not workspace_id or not snapshot_id:
+            return
+        now = time.monotonic()
+        with self._lock:
+            self._prune(now)
+            st = self._touch_session(workspace_id, snapshot_id, principal_id, now)
+            for s in symbols:
+                if len(st.symbols) >= 256:
+                    break
+                st.symbols.add(s)
+            for e in edges:
+                if len(st.edges) >= 256:
+                    break
+                st.edges.add(e)
+
+    def _format_session_locked(self, st: _SessionStats) -> dict[str, Any]:
+        out: dict[str, Any] = {
+            "calls": st.tool_calls,
+            "exp": st.expansion_calls,
+            "uniq_b": st.unique_evidence_bytes,
+            "dup_b": st.repeated_evidence_bytes,
+            "tot_b": st.delivered_bytes_total,
+            "cap_b": self._session_soft_cap_bytes,
+            "rem_b": max(0, self._session_soft_cap_bytes - st.delivered_bytes_total),
+        }
+        if st.delivered_bytes_total > self._session_soft_cap_bytes:
+            out["soft_cap"] = True
+        return out
+
+    def session_summary(
+        self,
+        *,
+        workspace_id: str,
+        snapshot_id: str,
+        principal_id: str | None = None,
+    ) -> dict[str, Any]:
+        now = time.monotonic()
+        with self._lock:
+            self._prune(now)
+            skey = (workspace_id, snapshot_id, principal_id or "")
+            st = self._sessions.get(skey)
+            if st is None or st.expires_at <= now:
+                return {
+                    "calls": 0,
+                    "exp": 0,
+                    "uniq_b": 0,
+                    "dup_b": 0,
+                    "tot_b": 0,
+                    "cap_b": self._session_soft_cap_bytes,
+                    "rem_b": self._session_soft_cap_bytes,
+                }
+            return self._format_session_locked(st)
+
+    def mark_sent(
+        self,
+        *,
+        workspace_id: str,
+        snapshot_id: str,
+        path: str,
+        line_start: int,
+        line_end: int,
+        principal_id: str | None = None,
+        content_sha256: str | None = None,
+        byte_count: int = 0,
+        eof: bool = False,
+    ) -> None:
+        if line_end < line_start:
+            return
+        sha12 = (content_sha256 or "")[:12]
+        store_end = max(int(line_end), _EOF_LINE_END) if eof else int(line_end)
+        key = (workspace_id, snapshot_id, principal_id or "", path)
+        now = time.monotonic()
+        with self._lock:
+            self._prune(now)
+            prev = self._sent.get(key)
+            ranges: list[tuple[int, int, str]] = (
+                [
+                    (rs, re_, rh)
+                    for rs, re_, rh in prev[0]
+                    if not sha12 or not rh or rh == sha12
+                ]
+                if prev is not None and prev[1] > now
+                else []
+            )
+            already = any(
+                rs <= line_start and re_ >= line_end and (not sha12 or not rh or rh == sha12)
+                for rs, re_, rh in ranges
+            )
+            ranges.append((int(line_start), store_end, sha12))
+            ranges.sort(key=lambda t: (t[0], t[1]))
+            merged: list[tuple[int, int, str]] = []
+            for s, e, h in ranges:
+                if (
+                    merged
+                    and s <= merged[-1][1] + 1
+                    and (merged[-1][2] == h or not merged[-1][2] or not h)
+                ):
+                    merged[-1] = (merged[-1][0], max(merged[-1][1], e), merged[-1][2] or h)
+                else:
+                    merged.append((s, e, h))
+            if len(merged) > 16:
+                merged = merged[-16:]
+            while len(self._sent) >= self._max_handles * 2 and key not in self._sent:
+                self._sent.popitem(last=False)
+            self._sent[key] = (merged, now + self._ttl_s)
+            self._sent.move_to_end(key)
+            if byte_count > 0:
+                st = self._touch_session(workspace_id, snapshot_id, principal_id, now)
+                if already:
+                    st.repeated_evidence_bytes += int(byte_count)
+                else:
+                    st.unique_evidence_bytes += int(byte_count)
+
+    def _sent_sha_if_covered(
+        self,
+        workspace_id: str,
+        snapshot_id: str,
+        path: str,
+        ls: int,
+        le: int,
+        principal_id: str | None = None,
+        content_sha256: str | None = None,
+    ) -> tuple[bool, str]:
+        now = time.monotonic()
+        sha12 = (content_sha256 or "")[:12]
+        key = (workspace_id, snapshot_id, principal_id or "", path)
+        with self._lock:
+            self._prune(now)
+            rec = self._sent.get(key)
+            if rec is None or rec[1] <= now:
+                return False, ""
+            for r_s, r_e, r_h in rec[0]:
+                if r_s <= ls and r_e >= le and (not sha12 or not r_h or r_h == sha12):
+                    return True, r_h
+            return False, ""
+
+    def _was_sent(
+        self,
+        workspace_id: str,
+        snapshot_id: str,
+        path: str,
+        ls: int,
+        le: int,
+        principal_id: str | None = None,
+        content_sha256: str | None = None,
+    ) -> bool:
+        covered, _ = self._sent_sha_if_covered(
+            workspace_id, snapshot_id, path, ls, le, principal_id, content_sha256
+        )
+        return covered
 
     def register(
         self,
@@ -104,6 +383,8 @@ class BudgetedExpansionStore:
         line_start: int | None = None,
         line_end: int | None = None,
         max_items: int = 20,
+        force: bool = False,
+        record_sent: bool = True,
     ) -> ExpandedContextResult:
         t0 = time.perf_counter()
         now = time.monotonic()
@@ -174,25 +455,72 @@ class BudgetedExpansionStore:
 
         if h.target_kind in ("file_detail", "source_excerpt"):
             row = snapshot.conn.execute(
-                "SELECT path, language, parse_status FROM files WHERE path = ?",
+                "SELECT path, language, parse_status, sha256 FROM files WHERE path = ?",
                 (h.target_key,),
             ).fetchone()
             if row is None:
                 return self._not_found(t0, token, workspace_id, snapshot, h, "file_not_in_snapshot")
+            file_sha = str(row["sha256"] or "")
             ls = max(1, int(line_start or entry.meta.get("line_start", 1)))
             le = max(ls, min(ls + 79, int(line_end or entry.meta.get("line_end", ls + 39))))
+            covered, sent_sha = (False, "")
+            if not force:
+                covered, sent_sha = self._sent_sha_if_covered(
+                    workspace_id, snapshot.snapshot_id, h.target_key, ls, le, principal_id, file_sha
+                )
+            if covered:
+                pay_dup: dict[str, Any] = {
+                    "already_sent": True,
+                    "path": h.target_key,
+                    "lines": [ls, le],
+                    "hint": "pass force=true to resend",
+                }
+                if sent_sha or file_sha:
+                    pay_dup["sha"] = sent_sha or file_sha[:12]
+                return ExpandedContextResult(
+                    status="OK",
+                    handle_token=token,
+                    workspace_id=workspace_id,
+                    generation=snapshot.generation,
+                    snapshot_id=snapshot.snapshot_id,
+                    target_kind=h.target_kind,
+                    target_key=h.target_key,
+                    payload=pay_dup,
+                    redacted=False,
+                    reason=None,
+                    elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+                )
             excerpt = ""
+            eff_le = le
+            read_ok = False
             try:
                 sl = snapshot.read_source(h.target_key, line_start=ls, line_end=le)
                 excerpt, rc, _ = redact_production_text(sl.text or "")
+                eff_le = ls + max(0, len((sl.text or "").splitlines()) - 1)
                 redacted_any = rc > 0
+                read_ok = bool(sl.text)
             except Exception:
                 excerpt = ""
+            if record_sent and read_ok:
+                eof_reached = len((sl.text or "").splitlines()) < (le - ls + 1)
+                state_end = max(ls, min(le, eff_le))
+                self.mark_sent(
+                    workspace_id=workspace_id,
+                    snapshot_id=snapshot.snapshot_id,
+                    path=h.target_key,
+                    line_start=ls,
+                    line_end=state_end,
+                    principal_id=principal_id,
+                    content_sha256=file_sha,
+                    byte_count=len(excerpt.encode("utf-8", "replace")),
+                    eof=eof_reached,
+                )
             syms: list[dict[str, Any]] = []
             if h.target_kind == "file_detail":
                 for sr in snapshot.conn.execute(
-                    "SELECT qualname, subtype, line_start, line_end FROM nodes "
-                    "WHERE file_path = ? AND kind = ? ORDER BY line_start ASC LIMIT ?",
+                    "SELECT n.qualname, n.subtype, n.line_start, n.line_end "
+                    "FROM files f JOIN nodes n ON n.file_id = f.file_id "
+                    "WHERE f.path = ? AND n.kind = ? ORDER BY n.line_start ASC LIMIT ?",
                     (h.target_key, int(NodeKind.SYMBOL), cap),
                 ).fetchall():
                     syms.append(
@@ -208,17 +536,32 @@ class BudgetedExpansionStore:
                 "parse": str(row["parse_status"]),
                 "lines": [ls, le],
                 "excerpt": excerpt,
+                **({"sha": file_sha[:12]} if file_sha else {}),
                 **({"symbols": syms} if syms else {}),
             }
 
         elif h.target_kind in ("symbol_neighbors", "dependency_edges"):
             if snapshot.graph is None:
                 return self._not_found(t0, token, workspace_id, snapshot, h, "graph_unavailable")
-            nid = snapshot.resolve_node_id(h.target_key)
+            nid, canon_key = _resolve_graph_node(snapshot, h.target_key)
             if nid is None:
                 return self._not_found(t0, token, workspace_id, snapshot, h, "node_not_in_graph")
             direction = str(entry.meta.get("direction", "both"))
-            nbrs = neighbors_for_node(snapshot.graph, nid, direction=direction, limit=cap)
+            raw_rels = entry.meta.get("relations")
+            if isinstance(raw_rels, (list, tuple, set, frozenset)) and raw_rels:
+                rel_filter: set[RelationFamily] = {
+                    r if isinstance(r, RelationFamily) else RelationFamily[str(r)]
+                    for r in raw_rels
+                }
+            else:
+                rel_filter = set(_SEMANTIC_EXPANSION_RELATIONS)
+            nbrs = neighbors_for_node(
+                snapshot.graph,
+                nid,
+                direction=direction,
+                relations=rel_filter,
+                limit=cap,
+            )
             ids = sorted({n.dst_db_id for n in nbrs})
             nmap: dict[int, tuple[str, str | None]] = {}
             if ids:
@@ -228,25 +571,40 @@ class BudgetedExpansionStore:
                     ids,
                 ).fetchall():
                     nmap[int(nr[0])] = (str(nr[1]), str(nr[2]) if nr[2] else None)
-            payload = {
-                "edges": [
-                    {
-                        "s": nmap.get(n.dst_db_id, (str(n.dst_db_id), None))[0],
-                        "p": nmap.get(n.dst_db_id, ("", None))[1],
-                        "r": n.relation_name,
-                        "d": n.direction,
-                        "c": round(n.confidence, 3),
-                        "ev": "c",
-                    }
-                    for n in nbrs
-                ]
-            }
+            edges_list = [
+                {
+                    "s": nmap.get(n.dst_db_id, (str(n.dst_db_id), None))[0],
+                    "p": nmap.get(n.dst_db_id, ("", None))[1],
+                    "r": n.relation_name,
+                    "d": n.direction,
+                    "c": round(n.confidence, 3),
+                    "ev": "c",
+                }
+                for n in nbrs
+            ]
+            payload = {"edges": edges_list}
+            if not edges_list:
+                payload["note"] = "no_static_callers_found_not_proof_of_none"
+            return ExpandedContextResult(
+                status="OK",
+                handle_token=token,
+                workspace_id=workspace_id,
+                generation=snapshot.generation,
+                snapshot_id=snapshot.snapshot_id,
+                target_kind=h.target_kind,
+                target_key=canon_key,
+                payload=payload,
+                redacted=redacted_any,
+                reason=None,
+                elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+            )
 
         elif h.target_kind == "related_tests":
             seen: set[str] = set()
             tests_out: list[dict[str, str]] = []
             fnode = snapshot.conn.execute(
-                "SELECT node_id FROM nodes WHERE file_path = ? AND kind = ? LIMIT 1",
+                "SELECT n.node_id FROM files f JOIN nodes n ON n.file_id = f.file_id "
+                "WHERE f.path = ? AND n.kind = ? LIMIT 1",
                 (h.target_key, int(NodeKind.FILE)),
             ).fetchone()
             if fnode is not None and snapshot.graph is not None:
@@ -303,6 +661,26 @@ class BudgetedExpansionStore:
             elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
         )
 
+    def resolve_and_expand(
+        self,
+        snapshot: SnapshotHandle,
+        *,
+        token: str,
+        workspace_id: str,
+        max_excerpt_lines: int = 40,
+        principal_id: str | None = None,
+    ) -> ExpandedContextResult:
+        """Backward-compatible Phase 4C interface delegating to `expand()`."""
+        return self.expand(
+            snapshot,
+            token=token,
+            workspace_id=workspace_id,
+            principal_id=principal_id,
+            line_start=1,
+            line_end=max(1, min(80, int(max_excerpt_lines))),
+            max_items=24,
+        )
+
     def _not_found(
         self,
         t0: float,
@@ -330,6 +708,16 @@ class BudgetedExpansionStore:
         expired = [k for k, v in self._entries.items() if v.expires_at <= now]
         for k in expired:
             del self._entries[k]
+        expired_sent = [sk for sk, v in self._sent.items() if v[1] <= now]
+        for sk in expired_sent:
+            del self._sent[sk]
+        expired_ses = [esk for esk, v in self._sessions.items() if v.expires_at <= now]
+        for esk in expired_ses:
+            del self._sessions[esk]
 
 
-__all__ = ["SUPPORTED_EXPANSION_KINDS", "BudgetedExpansionStore"]
+__all__ = [
+    "DEFAULT_SESSION_SOFT_CAP_BYTES",
+    "SUPPORTED_EXPANSION_KINDS",
+    "BudgetedExpansionStore",
+]

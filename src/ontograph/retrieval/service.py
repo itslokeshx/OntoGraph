@@ -737,6 +737,7 @@ class RetrievalService:
                 top_scores_tied=top_tied,
                 channel_disagreement=chan_disagree,
                 exact_anchor_count=len(exact_matches),
+                fts_exhausted=lex_probe.exhausted,
             )
             if do_auto and request.profile not in (
                 RetrievalProfile.EXACT_ONLY,

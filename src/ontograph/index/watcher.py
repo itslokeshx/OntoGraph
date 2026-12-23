@@ -6,7 +6,7 @@ import contextlib
 import os
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -298,6 +298,9 @@ class WorkspaceWatcher:
         self,
         *,
         force_verify_hashes: bool = False,
+        progress_callback: Callable[[dict[str, Any]], None] | None = None,
+        cancel_event: threading.Event | None = None,
+        pause_event: threading.Event | None = None,
     ) -> tuple[SyncReport | None, WatchFlushRecord | None]:
         """Synchronize accumulated dirty paths (or full reconcile on overflow/dropped/verify)."""
         with self._mu:
@@ -335,6 +338,9 @@ class WorkspaceWatcher:
                 base_commit=self.base_commit,
                 verify_hashes=do_verify,
             ),
+            progress_callback=progress_callback,
+            cancel_event=cancel_event,
+            pause_event=pause_event,
         )
         commit_ms = time.monotonic() * 1000.0
         rec = WatchFlushRecord(

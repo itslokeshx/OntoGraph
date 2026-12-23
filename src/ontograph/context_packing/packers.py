@@ -143,7 +143,11 @@ def pack_codebase_context(
     ]
     mans_all = [m["path"] for m in ctx.manifests]
     tests_all = [t["path"] for t in ctx.tests]
-    bounds_all = {k: list(v[:6]) for k, v in ctx.boundaries.items()}
+    bounds_all = {
+        k: list(v[:4])
+        for k, v in ctx.boundaries.items()
+        if k != "tests" or not tests_all
+    }
 
     caps = [
         (24, 16, 12, 16, 12, 16, 8, 12, 10, True, True),
@@ -340,11 +344,38 @@ def pack_task_context(
     )
 
 
+def _compact_fallback_reason(reason: str, actual_ranker: str) -> str:
+    low = reason.lower()
+    if "runtime_error" in low:
+        prefix = "model_runtime_error"
+    elif "sha-256" in low or "corrupt" in low or "valid utf-8" in low or "tree header" in low:
+        prefix = "model_corrupt"
+    elif "schema" in low or "ontology" in low or "digest" in low:
+        prefix = "model_schema_mismatch"
+    elif "bundle_invalid" in low:
+        prefix = "model_bundle_invalid"
+    elif "not installed" in low:
+        prefix = "fast_dep_missing" if "fast_unavailable" in low else "model_dep_missing"
+    elif "not configured" in low or "not found" in low or "does not exist" in low:
+        prefix = "model_not_found"
+    elif "graph_unavailable" in low:
+        prefix = "graph_model_unavailable"
+    else:
+        prefix = "model_unavailable"
+    return f"{prefix}_using_{actual_ranker}"
+
+
 def pack_bug_localization(
     res: LocateResult,
     budget: BudgetPolicy | str | int | None = None,
+    *,
+    top_excerpt: tuple[int, int, str, bool, bool] | None = None,
+    extra_excerpts: dict[str, tuple[int, int, str, bool, bool]] | None = None,
+    context_edges: list[tuple[str, str, str, str, str, str]] | None = None,
+    related_tests: list[tuple[str, str]] | None = None,
+    evidence_notes: list[str] | None = None,
 ) -> tuple[dict[str, Any], bytes, int]:
-    """Pack `LocateResult` prioritizing errors/tests -> frames/causes -> ranked suspect files."""
+    """Pack `LocateResult` prioritizing errors/tests -> frames/causes -> suspects & evidence."""
     pol = _policy(budget)
     isum = res.input_summary or {}
     ext = isum.get("extracted", {}) if isinstance(isum, dict) else {}
@@ -355,18 +386,28 @@ def pack_bug_localization(
     http_raw = list(ext.get("http", []))
     cands_all = list(res.candidates)
     rm = res.ranking
+    ex_map: dict[str, tuple[int, int, str, bool, bool]] = dict(extra_excerpts or {})
+    if top_excerpt is not None and cands_all:
+        ex_map.setdefault(cands_all[0].path, top_excerpt)
+    edges_raw = list(context_edges or [])
+    rel_tests_raw = list(related_tests or [])
+    notes_raw = list(evidence_notes or [])
 
-    # Progressive shedding preserving critical bug evidence first.
+    # (nc, ne, nf, ncau, ntst, nhttp, keep_meta, max_ex, max_edges, max_rt, keep_lim)
     ladder = [
-        (len(cands_all), 6, 6, 4, 4, 4, True),
-        (min(len(cands_all), 8), 5, 5, 3, 3, 2, True),
-        (min(len(cands_all), 5), 4, 4, 2, 2, 0, True),
-        (min(len(cands_all), 3), 2, 2, 1, 1, 0, False),
-        (min(len(cands_all), 1), 1, 1, 0, 0, 0, False),
-        (0, 1, 1, 0, 0, 0, False),
-        (0, 0, 0, 0, 0, 0, False),
+        (len(cands_all), 6, 6, 4, 4, 4, True, 3, 8, 4, True),
+        (len(cands_all), 6, 6, 4, 4, 4, True, 2, 6, 3, True),
+        (len(cands_all), 6, 6, 4, 4, 4, True, 1, 6, 3, True),
+        (len(cands_all), 6, 6, 4, 4, 4, True, 1, 0, 0, False),
+        (len(cands_all), 6, 6, 4, 4, 4, True, 0, 0, 0, False),
+        (min(len(cands_all), 8), 5, 5, 3, 3, 2, True, 0, 0, 0, False),
+        (min(len(cands_all), 5), 4, 4, 2, 2, 0, True, 0, 0, 0, False),
+        (min(len(cands_all), 3), 2, 2, 1, 1, 0, False, 0, 0, 0, False),
+        (min(len(cands_all), 1), 1, 1, 0, 0, 0, False, 0, 0, 0, False),
+        (0, 1, 1, 0, 0, 0, False, 0, 0, 0, False),
+        (0, 0, 0, 0, 0, 0, False, 0, 0, 0, False),
     ]
-    for nc, ne, nf, ncau, ntst, nhttp, keep_meta in ladder:
+    for nc, ne, nf, ncau, ntst, nhttp, keep_meta, max_ex, max_ed, max_rt, keep_lim in ladder:
         pt = PathTable()
         err_out = [
             drop_empty(
@@ -391,8 +432,11 @@ def pack_bug_localization(
             )
             for f in frames_raw[:nf]
         ]
-        cand_out = [
-            drop_empty(
+        cand_out = []
+        top_ex_red = False
+        ex_added = 0
+        for c in cands_all[:nc]:
+            item_d = drop_empty(
                 {
                     "rk": c.rank,
                     "p": pt.ref(c.path),
@@ -402,8 +446,36 @@ def pack_bug_localization(
                     "ch": list(c.channels[:3]),
                 }
             )
-            for c in cands_all[:nc]
-        ]
+            ex_entry = ex_map.get(c.path)
+            if ex_entry is not None and ex_added < max_ex:
+                ls, le, ex_raw, ex_r, is_complete = ex_entry
+                ex_cap = 360 if (c.rank == 1 and max_ex == 1) else 680
+                safe_ex, rc_ex, _ = redact_production_text(ex_raw)
+                clipped_ex, was_clipped = clip_text_unicode_safe(safe_ex, ex_cap)
+                if clipped_ex:
+                    item_d["ls"] = ls
+                    item_d["le"] = le
+                    item_d["ex"] = clipped_ex
+                    if is_complete and not was_clipped:
+                        item_d["complete"] = True
+                    else:
+                        item_d["partial"] = True
+                    top_ex_red = top_ex_red or ex_r or rc_ex > 0
+                    ex_added += 1
+            cand_out.append(item_d)
+        edges_out = (
+            [
+                [s_sym, pt.ref(s_p), rel, d_sym, pt.ref(d_p), ev]
+                for s_sym, s_p, rel, d_sym, d_p, ev in edges_raw[:max_ed]
+            ]
+            if max_ed > 0 and edges_raw
+            else []
+        )
+        rt_out = (
+            [{"p": pt.ref(tp), "ev": ev} for tp, ev in rel_tests_raw[:max_rt]]
+            if max_rt > 0 and rel_tests_raw
+            else []
+        )
         causes_out = [redact_production_text(str(c)[:140])[0] for c in causes_raw[:ncau]]
         tests_out = [str(t)[:120] for t in tests_raw[:ntst]]
         http_out = [
@@ -424,13 +496,17 @@ def pack_bug_localization(
         if rm.degraded:
             env["deg"] = True
             if rm.fallback_reason:
-                env["fb"] = rm.fallback_reason[:120]
+                env["fb"] = _compact_fallback_reason(rm.fallback_reason, rm.actual_ranker)
+        elif rm.requested_mode == "auto":
+            env["deg"] = False
+        if rm.selection_reason and (rm.requested_mode == "auto" or rm.degraded):
+            env["sel"] = rm.selection_reason
         if keep_meta:
             env["anc_ret"] = rm.anchor_retention_enforced
             env["anc_prot"] = rm.protect_direct_anchors
             env["ev_str"] = res.evidence_strength
             env["pool"] = res.total_pool_size
-        if isum.get("redacted"):
+        if isum.get("redacted") or top_ex_red:
             env["red"] = True
         if pt.values:
             env["paths"] = pt.values
@@ -444,6 +520,12 @@ def pack_bug_localization(
             env["causes"] = causes_out
         if http_out:
             env["http"] = http_out
+        if edges_out:
+            env["edges"] = edges_out
+        if rt_out:
+            env["tests"] = rt_out
+        if keep_lim and notes_raw:
+            env["lim"] = notes_raw[:3]
         env["items"] = cand_out
 
         drop = {
@@ -453,11 +535,26 @@ def pack_bug_localization(
             "causes": max(0, len(causes_raw) - ncau),
             "fail_tests": max(0, len(tests_raw) - ntst),
         }
+        quality_warnings = [
+            w
+            for w in res.degraded_reasons[:3]
+            if not w.startswith(
+                (
+                    "fast_unavailable:",
+                    "graph_unavailable:",
+                    "fast_runtime_error:",
+                    "graph_runtime_error:",
+                    "fast_bundle_invalid:",
+                    "graph_bundle_invalid:",
+                )
+            )
+            and w != rm.fallback_reason
+        ]
         cand = _finish(
             env,
             trunc=bool(isum.get("truncated")) or (nc < len(cands_all)),
             dropped=drop,
-            warnings=list(res.degraded_reasons[:3]) or None,
+            warnings=quality_warnings or None,
         )
         doc, raw, est_t, fits = finalize_with_accounting(cand, pol)
         if fits:
@@ -599,7 +696,11 @@ def pack_dependency_trace(
             env["cycles"] = [list(c[:8]) for c in all_cycles[:nc]]
         if unres_out:
             env["unres"] = unres_out
-        env["note"] = "static_only_not_exhaustive"
+        env["note"] = (
+            "no_static_callers_found_not_proof_of_none"
+            if not ordered_edges
+            else "static_only_not_exhaustive"
+        )
         cand = _finish(
             env,
             trunc=res.truncated or ne < len(ordered_edges) or nu < len(all_unres),
@@ -795,6 +896,7 @@ def pack_status_or_error(
     *,
     status: str | None = None,
     error_reason: str | None = None,
+    hint: str | None = None,
 ) -> tuple[dict[str, Any], bytes, int]:
     """Pack index status or operational error dictionary into bounded universal envelope."""
     pol = _policy(budget)
@@ -812,6 +914,8 @@ def pack_status_or_error(
     )
     if error_reason:
         env["err"] = redact_production_text(str(error_reason)[:180])[0]
+    if hint:
+        env["hint"] = str(hint)[:120]
     for keep_details in (True, False):
         e = dict(env)
         if keep_details:

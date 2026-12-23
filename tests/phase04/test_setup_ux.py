@@ -135,13 +135,25 @@ def test_json_merge_idempotent_backup_and_disconnect(tmp_path: Path) -> None:
     assert after["servers"]["other"]["command"] == "echo"
 
 
-def test_jsonc_and_invalid_json_refused_safely(tmp_path: Path) -> None:
+def test_jsonc_comment_preserving_merge_disconnect_and_invalid_json_refused(
+    tmp_path: Path,
+) -> None:
+    from ontograph.mcp.jsonc import parse_jsonc
+
     ws = _copy_fixture(tmp_path, "jsonc_proj")
     target = ws / ".cursor" / "mcp.json"
     target.parent.mkdir(parents=True)
-    jsonc = '// user comment\n{\n  "mcpServers": {"keep": {"command": "x"},}\n}\n'
+    jsonc = (
+        "// user top comment\n"
+        "{\n"
+        "  /* keep block comment */\n"
+        '  "mcpServers": {\n'
+        '    "keep": {"command": "x"}, // trailing comma kept\n'
+        "  }\n"
+        "}\n"
+    )
     target.write_text(jsonc, encoding="utf-8")
-    snippet = generate_client_config("cursor", ws, bug_mode="light").content
+    snippet = generate_client_config("cursor", ws, bug_mode="auto").content
     res = apply_config_update(
         target=target,
         anchor_dir=ws,
@@ -151,8 +163,42 @@ def test_jsonc_and_invalid_json_refused_safely(tmp_path: Path) -> None:
         server_name="ontograph",
         snippet_text=snippet,
     )
-    assert res.action == "manual"
-    assert target.read_text(encoding="utf-8") == jsonc
+    assert res.action == "merged"
+    assert res.backup_path is not None and res.backup_path.is_file()
+    updated = target.read_text(encoding="utf-8")
+    assert "// user top comment" in updated
+    assert "/* keep block comment */" in updated
+    parsed = parse_jsonc(updated)
+    assert parsed["mcpServers"]["keep"]["command"] == "x"
+    assert "ontograph" in parsed["mcpServers"]
+
+    res_repeat = apply_config_update(
+        target=target,
+        anchor_dir=ws,
+        workspace_root=ws,
+        fmt="json",
+        root_key="mcpServers",
+        server_name="ontograph",
+        snippet_text=snippet,
+    )
+    assert res_repeat.action == "unchanged"
+
+    res_disc = apply_config_update(
+        target=target,
+        anchor_dir=ws,
+        workspace_root=ws,
+        fmt="json",
+        root_key="mcpServers",
+        server_name="ontograph",
+        snippet_text="",
+        disconnect=True,
+    )
+    assert res_disc.action == "removed"
+    after_txt = target.read_text(encoding="utf-8")
+    assert "// user top comment" in after_txt
+    after_parsed = parse_jsonc(after_txt)
+    assert "ontograph" not in after_parsed["mcpServers"]
+    assert after_parsed["mcpServers"]["keep"]["command"] == "x"
 
     target.write_text("{broken json", encoding="utf-8")
     with pytest.raises(json.JSONDecodeError):

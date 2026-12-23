@@ -1,12 +1,13 @@
 # Phase 4A Production Local CPU Inference Contract
 
-Status: Implemented on branch `phase4` (pre-MCP integration stage).
+Status: Implemented on branch `phase4` (pre-MCP integration stage); updated with `auto` mode addendum on `phase5a` (see [`phase05a_mcp_efficiency_and_auto_routing.md`](phase05a_mcp_efficiency_and_auto_routing.md)).
 
 ## Ranking Modes
 
 | Mode | Primary Ranker | Artifact Bundle (Relative to `ONTOGRAPH_MODELS_DIR` or `--model-dir`) | Weights Size | Native `protect_direct_anchors` | Fallback Chain | PyTorch Imported? |
 | --- | --- | --- | ---: | --- | --- | --- |
-| `fast` *(default)* | `lgb_tuned` (LightGBM LambdaMART, `366` trees) | `lightgbm_lambdamart_s42_tuned/` (`lightgbm_model.txt`) | `999,910 B` (`976.5 KB`) | `False` | `lgb_tuned -> light_c1` | **No** |
+| `auto` *(Phase 5A default)* | Highest ready verified ranker (`compact_gnn -> lgb_tuned -> light_c1`) | Same bundles as below (lazy verification) | — | Depends on active ranker | Missing runtime/bundle selects next tier with `deg=False`; invalid bundle or runtime error sets `deg=True` | Lazy only when `torch` and verified bundle are present |
+| `fast` | `lgb_tuned` (LightGBM LambdaMART, `366` trees) | `lightgbm_lambdamart_s42_tuned/` (`lightgbm_model.txt`) | `999,910 B` (`976.5 KB`) | `False` | `lgb_tuned -> light_c1` | **No** |
 | `graph` *(optional)* | `compact_gnn` (`RelGATv2Reranker`, `2L, H=64, 4h`, `126,151` params) | `compact_typed_s42_full_v1/` (`ontograph_compact.npz` or `.safetensors`) | `523,908 B` `.npz` / `510,524 B` `.safetensors` | `True` | `compact_gnn -> lgb_tuned -> light_c1` | Lazy only in `graph` |
 | `light` | `light_c1` (deterministic Phase 2 `C1` floor) | None required | `0 B` | `True` | `light_c1` only | **No** |
 

@@ -1,0 +1,1555 @@
+{
+  "schema_version": "ontograph-phase05a-dev-eval-v1",
+  "task_count": 16,
+  "file_count": 70,
+  "systems": [
+    "weighted_bm25",
+    "light_c1",
+    "lgb_tuned",
+    "compact_gnn",
+    "auto"
+  ],
+  "summary": {
+    "weighted_bm25": {
+      "pool_recall": 0.9688,
+      "hit@1": 0.9375,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "recall@10": 0.9688,
+      "all_gold@10": 0.9375,
+      "ndcg@10": 0.9296,
+      "multi_file_all_gold@10": 0.8571,
+      "mean_retrieval_ms": 0.475,
+      "mean_rank_ms": 0.0
+    },
+    "light_c1": {
+      "pool_recall": 0.9688,
+      "hit@1": 0.9375,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "recall@10": 0.9688,
+      "all_gold@10": 0.9375,
+      "ndcg@10": 0.9296,
+      "multi_file_all_gold@10": 0.8571,
+      "mean_retrieval_ms": 6.031,
+      "mean_rank_ms": 0.085
+    },
+    "lgb_tuned": {
+      "pool_recall": 0.9688,
+      "hit@1": 0.9375,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "recall@10": 0.9688,
+      "all_gold@10": 0.9375,
+      "ndcg@10": 0.9398,
+      "multi_file_all_gold@10": 0.8571,
+      "mean_retrieval_ms": 6.031,
+      "mean_rank_ms": 7.269
+    },
+    "compact_gnn": {
+      "pool_recall": 0.9688,
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "recall@10": 0.9688,
+      "all_gold@10": 0.9375,
+      "ndcg@10": 0.9584,
+      "multi_file_all_gold@10": 0.8571,
+      "mean_retrieval_ms": 6.031,
+      "mean_rank_ms": 66.862
+    },
+    "auto": {
+      "pool_recall": 0.9688,
+      "hit@1": 1.0,
+      "hit@5": 1.0,
+      "hit@10": 1.0,
+      "recall@10": 0.9688,
+      "all_gold@10": 0.9375,
+      "ndcg@10": 0.9584,
+      "multi_file_all_gold@10": 0.8571,
+      "mean_retrieval_ms": 6.031,
+      "mean_rank_ms": 2.051
+    }
+  },
+  "per_task": {
+    "weighted_bm25": [
+      {
+        "id": "logic_1",
+        "category": "silent_logic",
+        "gold_ranks": {
+          "src/billing/invoiceCalc.ts": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 0.496,
+        "rank_ms": 0.0
+      },
+      {
+        "id": "logic_2",
+        "category": "silent_logic",
+        "gold_ranks": {
+          "src/scheduler/quotaLimiter.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 0.279,
+        "rank_ms": 0.0
+      },
+      {
+        "id": "conc_1",
+        "category": "concurrency",
+        "gold_ranks": {
+          "src/wallet/balanceService.ts": 1,
+          "src/wallet/transferController.ts": 4
+        },
+        "in_pool": 2,
+        "gold_count": 2,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 0.8772153153380493,
+        "retrieval_ms": 0.292,
+        "rank_ms": 0.0
+      },
+      {
+        "id": "conc_2",
+        "category": "concurrency",
+        "gold_ranks": {
+          "src/jobs/lockManager.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 0.395,
+        "rank_ms": 0.0
+      },
+      {
+        "id": "contract_1",
+        "category": "api_contract_mismatch",
+        "gold_ranks": {
+          "src/client/billingClient.ts": 2,
+          "src/app/api/billing/draft/route.ts": 1
+        },
+        "in_pool": 2,
+        "gold_count": 2,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 1.455,
+        "rank_ms": 0.0
+      },
+      {
+        "id": "contract_2",
+        "category": "api_contract_mismatch",
+        "gold_ranks": {
+          "src/client/webhookClient.ts": 4,
+          "src/app/api/webhooks/route.ts": 6
+        },
+        "in_pool": 2,
+        "gold_count": 2,
+        "hit@1": 0.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 0.48247555939075504,
+        "retrieval_ms": 1.001,
+        "rank_ms": 0.0
+      },
+      {
+        "id": "auth_1",
+        "category": "authorization",
+        "gold_ranks": {
+          "src/auth/tenantGuard.ts": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 0.306,
+        "rank_ms": 0.0
+      },
+      {
+        "id": "auth_2",
+        "category": "authorization",
+        "gold_ranks": {
+          "src/auth/tokenParser.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 0.2,
+        "rank_ms": 0.0
+      },
+      {
+        "id": "exc_1",
+        "category": "runtime_exception",
+        "gold_ranks": {
+          "src/reports/exportService.py": 1,
+          "src/reports/reportEndpoint.py": 2
+        },
+        "in_pool": 2,
+        "gold_count": 2,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 0.366,
+        "rank_ms": 0.0
+      },
+      {
+        "id": "exc_2",
+        "category": "runtime_exception",
+        "gold_ranks": {
+          "src/notifications/webhookRetry.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 0.222,
+        "rank_ms": 0.0
+      },
+      {
+        "id": "beh_1",
+        "category": "incorrect_behavior",
+        "gold_ranks": {
+          "src/search/filterEngine.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 0.392,
+        "rank_ms": 0.0
+      },
+      {
+        "id": "beh_2",
+        "category": "incorrect_behavior",
+        "gold_ranks": {
+          "src/notifications/emailDispatcher.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 0.24,
+        "rank_ms": 0.0
+      },
+      {
+        "id": "feat_1",
+        "category": "feature_implementation",
+        "gold_ranks": {
+          "src/audit/auditLogger.py": 1,
+          "src/billing/invoiceHandler.ts": null
+        },
+        "in_pool": 1,
+        "gold_count": 2,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 0.5,
+        "all_gold@10": 0.0,
+        "ndcg@10": 0.6131471927654584,
+        "retrieval_ms": 0.21,
+        "rank_ms": 0.0
+      },
+      {
+        "id": "feat_2",
+        "category": "feature_implementation",
+        "gold_ranks": {
+          "src/scheduler/quotaLimiter.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 0.331,
+        "rank_ms": 0.0
+      },
+      {
+        "id": "xstack_1",
+        "category": "cross_stack_dependency",
+        "gold_ranks": {
+          "src/billing/billingUi.tsx": 1,
+          "src/client/billingClient.ts": 2,
+          "src/app/api/billing/draft/route.ts": 6
+        },
+        "in_pool": 3,
+        "gold_count": 3,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 0.9325210919548239,
+        "retrieval_ms": 0.473,
+        "rank_ms": 0.0
+      },
+      {
+        "id": "xstack_2",
+        "category": "cross_stack_dependency",
+        "gold_ranks": {
+          "src/client/webhookPanel.tsx": 1,
+          "src/client/webhookClient.ts": 2,
+          "src/app/api/webhooks/route.ts": 4
+        },
+        "in_pool": 3,
+        "gold_count": 3,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 0.9674679834891693,
+        "retrieval_ms": 0.938,
+        "rank_ms": 0.0
+      }
+    ],
+    "light_c1": [
+      {
+        "id": "logic_1",
+        "category": "silent_logic",
+        "actual_ranker": "light_c1",
+        "gold_ranks": {
+          "src/billing/invoiceCalc.ts": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 4.978,
+        "rank_ms": 0.079
+      },
+      {
+        "id": "logic_2",
+        "category": "silent_logic",
+        "actual_ranker": "light_c1",
+        "gold_ranks": {
+          "src/scheduler/quotaLimiter.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 6.143,
+        "rank_ms": 0.131
+      },
+      {
+        "id": "conc_1",
+        "category": "concurrency",
+        "actual_ranker": "light_c1",
+        "gold_ranks": {
+          "src/wallet/balanceService.ts": 1,
+          "src/wallet/transferController.ts": 4
+        },
+        "in_pool": 2,
+        "gold_count": 2,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 0.8772153153380493,
+        "retrieval_ms": 4.382,
+        "rank_ms": 0.088
+      },
+      {
+        "id": "conc_2",
+        "category": "concurrency",
+        "actual_ranker": "light_c1",
+        "gold_ranks": {
+          "src/jobs/lockManager.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 5.203,
+        "rank_ms": 0.091
+      },
+      {
+        "id": "contract_1",
+        "category": "api_contract_mismatch",
+        "actual_ranker": "light_c1",
+        "gold_ranks": {
+          "src/client/billingClient.ts": 2,
+          "src/app/api/billing/draft/route.ts": 1
+        },
+        "in_pool": 2,
+        "gold_count": 2,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 9.824,
+        "rank_ms": 0.077
+      },
+      {
+        "id": "contract_2",
+        "category": "api_contract_mismatch",
+        "actual_ranker": "light_c1",
+        "gold_ranks": {
+          "src/client/webhookClient.ts": 4,
+          "src/app/api/webhooks/route.ts": 6
+        },
+        "in_pool": 2,
+        "gold_count": 2,
+        "hit@1": 0.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 0.48247555939075504,
+        "retrieval_ms": 11.764,
+        "rank_ms": 0.085
+      },
+      {
+        "id": "auth_1",
+        "category": "authorization",
+        "actual_ranker": "light_c1",
+        "gold_ranks": {
+          "src/auth/tenantGuard.ts": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 4.692,
+        "rank_ms": 0.097
+      },
+      {
+        "id": "auth_2",
+        "category": "authorization",
+        "actual_ranker": "light_c1",
+        "gold_ranks": {
+          "src/auth/tokenParser.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 4.74,
+        "rank_ms": 0.075
+      },
+      {
+        "id": "exc_1",
+        "category": "runtime_exception",
+        "actual_ranker": "light_c1",
+        "gold_ranks": {
+          "src/reports/exportService.py": 1,
+          "src/reports/reportEndpoint.py": 2
+        },
+        "in_pool": 2,
+        "gold_count": 2,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 5.222,
+        "rank_ms": 0.074
+      },
+      {
+        "id": "exc_2",
+        "category": "runtime_exception",
+        "actual_ranker": "light_c1",
+        "gold_ranks": {
+          "src/notifications/webhookRetry.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 5.895,
+        "rank_ms": 0.075
+      },
+      {
+        "id": "beh_1",
+        "category": "incorrect_behavior",
+        "actual_ranker": "light_c1",
+        "gold_ranks": {
+          "src/search/filterEngine.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 4.757,
+        "rank_ms": 0.085
+      },
+      {
+        "id": "beh_2",
+        "category": "incorrect_behavior",
+        "actual_ranker": "light_c1",
+        "gold_ranks": {
+          "src/notifications/emailDispatcher.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 4.618,
+        "rank_ms": 0.077
+      },
+      {
+        "id": "feat_1",
+        "category": "feature_implementation",
+        "actual_ranker": "light_c1",
+        "gold_ranks": {
+          "src/audit/auditLogger.py": 1,
+          "src/billing/invoiceHandler.ts": null
+        },
+        "in_pool": 1,
+        "gold_count": 2,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 0.5,
+        "all_gold@10": 0.0,
+        "ndcg@10": 0.6131471927654584,
+        "retrieval_ms": 4.683,
+        "rank_ms": 0.105
+      },
+      {
+        "id": "feat_2",
+        "category": "feature_implementation",
+        "actual_ranker": "light_c1",
+        "gold_ranks": {
+          "src/scheduler/quotaLimiter.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 4.706,
+        "rank_ms": 0.072
+      },
+      {
+        "id": "xstack_1",
+        "category": "cross_stack_dependency",
+        "actual_ranker": "light_c1",
+        "gold_ranks": {
+          "src/billing/billingUi.tsx": 1,
+          "src/client/billingClient.ts": 2,
+          "src/app/api/billing/draft/route.ts": 6
+        },
+        "in_pool": 3,
+        "gold_count": 3,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 0.9325210919548239,
+        "retrieval_ms": 6.391,
+        "rank_ms": 0.073
+      },
+      {
+        "id": "xstack_2",
+        "category": "cross_stack_dependency",
+        "actual_ranker": "light_c1",
+        "gold_ranks": {
+          "src/client/webhookPanel.tsx": 1,
+          "src/client/webhookClient.ts": 2,
+          "src/app/api/webhooks/route.ts": 4
+        },
+        "in_pool": 3,
+        "gold_count": 3,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 0.9674679834891693,
+        "retrieval_ms": 8.491,
+        "rank_ms": 0.072
+      }
+    ],
+    "lgb_tuned": [
+      {
+        "id": "logic_1",
+        "category": "silent_logic",
+        "actual_ranker": "lgb_tuned",
+        "gold_ranks": {
+          "src/billing/invoiceCalc.ts": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 4.978,
+        "rank_ms": 111.143
+      },
+      {
+        "id": "logic_2",
+        "category": "silent_logic",
+        "actual_ranker": "lgb_tuned",
+        "gold_ranks": {
+          "src/scheduler/quotaLimiter.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 6.143,
+        "rank_ms": 0.45
+      },
+      {
+        "id": "conc_1",
+        "category": "concurrency",
+        "actual_ranker": "lgb_tuned",
+        "gold_ranks": {
+          "src/wallet/balanceService.ts": 1,
+          "src/wallet/transferController.ts": 2
+        },
+        "in_pool": 2,
+        "gold_count": 2,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 4.382,
+        "rank_ms": 0.327
+      },
+      {
+        "id": "conc_2",
+        "category": "concurrency",
+        "actual_ranker": "lgb_tuned",
+        "gold_ranks": {
+          "src/jobs/lockManager.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 5.203,
+        "rank_ms": 0.262
+      },
+      {
+        "id": "contract_1",
+        "category": "api_contract_mismatch",
+        "actual_ranker": "lgb_tuned",
+        "gold_ranks": {
+          "src/client/billingClient.ts": 1,
+          "src/app/api/billing/draft/route.ts": 2
+        },
+        "in_pool": 2,
+        "gold_count": 2,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 9.824,
+        "rank_ms": 0.488
+      },
+      {
+        "id": "contract_2",
+        "category": "api_contract_mismatch",
+        "actual_ranker": "lgb_tuned",
+        "gold_ranks": {
+          "src/client/webhookClient.ts": 2,
+          "src/app/api/webhooks/route.ts": 5
+        },
+        "in_pool": 2,
+        "gold_count": 2,
+        "hit@1": 0.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 0.6240505200038379,
+        "retrieval_ms": 11.764,
+        "rank_ms": 0.534
+      },
+      {
+        "id": "auth_1",
+        "category": "authorization",
+        "actual_ranker": "lgb_tuned",
+        "gold_ranks": {
+          "src/auth/tenantGuard.ts": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 4.692,
+        "rank_ms": 0.332
+      },
+      {
+        "id": "auth_2",
+        "category": "authorization",
+        "actual_ranker": "lgb_tuned",
+        "gold_ranks": {
+          "src/auth/tokenParser.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 4.74,
+        "rank_ms": 0.254
+      },
+      {
+        "id": "exc_1",
+        "category": "runtime_exception",
+        "actual_ranker": "lgb_tuned",
+        "gold_ranks": {
+          "src/reports/exportService.py": 1,
+          "src/reports/reportEndpoint.py": 3
+        },
+        "in_pool": 2,
+        "gold_count": 2,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 0.9197207891481876,
+        "retrieval_ms": 5.222,
+        "rank_ms": 0.272
+      },
+      {
+        "id": "exc_2",
+        "category": "runtime_exception",
+        "actual_ranker": "lgb_tuned",
+        "gold_ranks": {
+          "src/notifications/webhookRetry.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 5.895,
+        "rank_ms": 0.291
+      },
+      {
+        "id": "beh_1",
+        "category": "incorrect_behavior",
+        "actual_ranker": "lgb_tuned",
+        "gold_ranks": {
+          "src/search/filterEngine.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 4.757,
+        "rank_ms": 0.234
+      },
+      {
+        "id": "beh_2",
+        "category": "incorrect_behavior",
+        "actual_ranker": "lgb_tuned",
+        "gold_ranks": {
+          "src/notifications/emailDispatcher.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 4.618,
+        "rank_ms": 0.325
+      },
+      {
+        "id": "feat_1",
+        "category": "feature_implementation",
+        "actual_ranker": "lgb_tuned",
+        "gold_ranks": {
+          "src/audit/auditLogger.py": 1,
+          "src/billing/invoiceHandler.ts": null
+        },
+        "in_pool": 1,
+        "gold_count": 2,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 0.5,
+        "all_gold@10": 0.0,
+        "ndcg@10": 0.6131471927654584,
+        "retrieval_ms": 4.683,
+        "rank_ms": 0.293
+      },
+      {
+        "id": "feat_2",
+        "category": "feature_implementation",
+        "actual_ranker": "lgb_tuned",
+        "gold_ranks": {
+          "src/scheduler/quotaLimiter.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 4.706,
+        "rank_ms": 0.269
+      },
+      {
+        "id": "xstack_1",
+        "category": "cross_stack_dependency",
+        "actual_ranker": "lgb_tuned",
+        "gold_ranks": {
+          "src/billing/billingUi.tsx": 1,
+          "src/client/billingClient.ts": 2,
+          "src/app/api/billing/draft/route.ts": 6
+        },
+        "in_pool": 3,
+        "gold_count": 3,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 0.9325210919548239,
+        "retrieval_ms": 6.391,
+        "rank_ms": 0.317
+      },
+      {
+        "id": "xstack_2",
+        "category": "cross_stack_dependency",
+        "actual_ranker": "lgb_tuned",
+        "gold_ranks": {
+          "src/client/webhookPanel.tsx": 1,
+          "src/client/webhookClient.ts": 2,
+          "src/app/api/webhooks/route.ts": 5
+        },
+        "in_pool": 3,
+        "gold_count": 3,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 0.9469024295259745,
+        "retrieval_ms": 8.491,
+        "rank_ms": 0.513
+      }
+    ],
+    "compact_gnn": [
+      {
+        "id": "logic_1",
+        "category": "silent_logic",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/billing/invoiceCalc.ts": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 4.978,
+        "rank_ms": 1032.087
+      },
+      {
+        "id": "logic_2",
+        "category": "silent_logic",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/scheduler/quotaLimiter.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 6.143,
+        "rank_ms": 2.97
+      },
+      {
+        "id": "conc_1",
+        "category": "concurrency",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/wallet/balanceService.ts": 1,
+          "src/wallet/transferController.ts": 2
+        },
+        "in_pool": 2,
+        "gold_count": 2,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 4.382,
+        "rank_ms": 2.543
+      },
+      {
+        "id": "conc_2",
+        "category": "concurrency",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/jobs/lockManager.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 5.203,
+        "rank_ms": 2.043
+      },
+      {
+        "id": "contract_1",
+        "category": "api_contract_mismatch",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/client/billingClient.ts": 1,
+          "src/app/api/billing/draft/route.ts": 2
+        },
+        "in_pool": 2,
+        "gold_count": 2,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 9.824,
+        "rank_ms": 3.11
+      },
+      {
+        "id": "contract_2",
+        "category": "api_contract_mismatch",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/client/webhookClient.ts": 1,
+          "src/app/api/webhooks/route.ts": 6
+        },
+        "in_pool": 2,
+        "gold_count": 2,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 0.8315546295836225,
+        "retrieval_ms": 11.764,
+        "rank_ms": 2.682
+      },
+      {
+        "id": "auth_1",
+        "category": "authorization",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/auth/tenantGuard.ts": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 4.692,
+        "rank_ms": 2.516
+      },
+      {
+        "id": "auth_2",
+        "category": "authorization",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/auth/tokenParser.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 4.74,
+        "rank_ms": 1.977
+      },
+      {
+        "id": "exc_1",
+        "category": "runtime_exception",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/reports/exportService.py": 1,
+          "src/reports/reportEndpoint.py": 2
+        },
+        "in_pool": 2,
+        "gold_count": 2,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 5.222,
+        "rank_ms": 2.845
+      },
+      {
+        "id": "exc_2",
+        "category": "runtime_exception",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/notifications/webhookRetry.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 5.895,
+        "rank_ms": 2.282
+      },
+      {
+        "id": "beh_1",
+        "category": "incorrect_behavior",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/search/filterEngine.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 4.757,
+        "rank_ms": 2.93
+      },
+      {
+        "id": "beh_2",
+        "category": "incorrect_behavior",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/notifications/emailDispatcher.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 4.618,
+        "rank_ms": 1.877
+      },
+      {
+        "id": "feat_1",
+        "category": "feature_implementation",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/audit/auditLogger.py": 1,
+          "src/billing/invoiceHandler.ts": null
+        },
+        "in_pool": 1,
+        "gold_count": 2,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 0.5,
+        "all_gold@10": 0.0,
+        "ndcg@10": 0.6131471927654584,
+        "retrieval_ms": 4.683,
+        "rank_ms": 2.64
+      },
+      {
+        "id": "feat_2",
+        "category": "feature_implementation",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/scheduler/quotaLimiter.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 4.706,
+        "rank_ms": 2.371
+      },
+      {
+        "id": "xstack_1",
+        "category": "cross_stack_dependency",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/billing/billingUi.tsx": 2,
+          "src/client/billingClient.ts": 1,
+          "src/app/api/billing/draft/route.ts": 7
+        },
+        "in_pool": 3,
+        "gold_count": 3,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 0.9217868789962071,
+        "retrieval_ms": 6.391,
+        "rank_ms": 2.313
+      },
+      {
+        "id": "xstack_2",
+        "category": "cross_stack_dependency",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/client/webhookPanel.tsx": 2,
+          "src/client/webhookClient.ts": 1,
+          "src/app/api/webhooks/route.ts": 4
+        },
+        "in_pool": 3,
+        "gold_count": 3,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 0.9674679834891693,
+        "retrieval_ms": 8.491,
+        "rank_ms": 2.602
+      }
+    ],
+    "auto": [
+      {
+        "id": "logic_1",
+        "category": "silent_logic",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/billing/invoiceCalc.ts": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 4.978,
+        "rank_ms": 1.936
+      },
+      {
+        "id": "logic_2",
+        "category": "silent_logic",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/scheduler/quotaLimiter.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 6.143,
+        "rank_ms": 2.554
+      },
+      {
+        "id": "conc_1",
+        "category": "concurrency",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/wallet/balanceService.ts": 1,
+          "src/wallet/transferController.ts": 2
+        },
+        "in_pool": 2,
+        "gold_count": 2,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 4.382,
+        "rank_ms": 2.66
+      },
+      {
+        "id": "conc_2",
+        "category": "concurrency",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/jobs/lockManager.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 5.203,
+        "rank_ms": 1.845
+      },
+      {
+        "id": "contract_1",
+        "category": "api_contract_mismatch",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/client/billingClient.ts": 1,
+          "src/app/api/billing/draft/route.ts": 2
+        },
+        "in_pool": 2,
+        "gold_count": 2,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 9.824,
+        "rank_ms": 1.898
+      },
+      {
+        "id": "contract_2",
+        "category": "api_contract_mismatch",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/client/webhookClient.ts": 1,
+          "src/app/api/webhooks/route.ts": 6
+        },
+        "in_pool": 2,
+        "gold_count": 2,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 0.8315546295836225,
+        "retrieval_ms": 11.764,
+        "rank_ms": 3.573
+      },
+      {
+        "id": "auth_1",
+        "category": "authorization",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/auth/tenantGuard.ts": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 4.692,
+        "rank_ms": 1.588
+      },
+      {
+        "id": "auth_2",
+        "category": "authorization",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/auth/tokenParser.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 4.74,
+        "rank_ms": 1.32
+      },
+      {
+        "id": "exc_1",
+        "category": "runtime_exception",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/reports/exportService.py": 1,
+          "src/reports/reportEndpoint.py": 2
+        },
+        "in_pool": 2,
+        "gold_count": 2,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 5.222,
+        "rank_ms": 1.719
+      },
+      {
+        "id": "exc_2",
+        "category": "runtime_exception",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/notifications/webhookRetry.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 5.895,
+        "rank_ms": 1.602
+      },
+      {
+        "id": "beh_1",
+        "category": "incorrect_behavior",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/search/filterEngine.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 4.757,
+        "rank_ms": 1.946
+      },
+      {
+        "id": "beh_2",
+        "category": "incorrect_behavior",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/notifications/emailDispatcher.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 4.618,
+        "rank_ms": 1.575
+      },
+      {
+        "id": "feat_1",
+        "category": "feature_implementation",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/audit/auditLogger.py": 1,
+          "src/billing/invoiceHandler.ts": null
+        },
+        "in_pool": 1,
+        "gold_count": 2,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 0.5,
+        "all_gold@10": 0.0,
+        "ndcg@10": 0.6131471927654584,
+        "retrieval_ms": 4.683,
+        "rank_ms": 2.148
+      },
+      {
+        "id": "feat_2",
+        "category": "feature_implementation",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/scheduler/quotaLimiter.py": 1
+        },
+        "in_pool": 1,
+        "gold_count": 1,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 1.0,
+        "retrieval_ms": 4.706,
+        "rank_ms": 1.555
+      },
+      {
+        "id": "xstack_1",
+        "category": "cross_stack_dependency",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/billing/billingUi.tsx": 2,
+          "src/client/billingClient.ts": 1,
+          "src/app/api/billing/draft/route.ts": 7
+        },
+        "in_pool": 3,
+        "gold_count": 3,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 0.9217868789962071,
+        "retrieval_ms": 6.391,
+        "rank_ms": 2.08
+      },
+      {
+        "id": "xstack_2",
+        "category": "cross_stack_dependency",
+        "actual_ranker": "compact_gnn",
+        "gold_ranks": {
+          "src/client/webhookPanel.tsx": 2,
+          "src/client/webhookClient.ts": 1,
+          "src/app/api/webhooks/route.ts": 4
+        },
+        "in_pool": 3,
+        "gold_count": 3,
+        "hit@1": 1.0,
+        "hit@5": 1.0,
+        "hit@10": 1.0,
+        "recall@10": 1.0,
+        "all_gold@10": 1.0,
+        "ndcg@10": 0.9674679834891693,
+        "retrieval_ms": 8.491,
+        "rank_ms": 2.813
+      }
+    ]
+  }
+}

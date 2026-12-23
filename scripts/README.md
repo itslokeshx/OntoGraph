@@ -2,6 +2,10 @@
 
 Scripts remain flat in `scripts/` so historical reproduction commands in `reports/` and `notebooks/` stay valid.
 
+## Phase 5 — MCP Efficiency, Replay & Profiling
+- `replay_phase05a_mcp.py` — Deterministic replay harness extracting native MCP calls from a recorded OpenCode v2 session JSON and substituting freshly issued expansion handles.
+- `benchmark_phase05a_mcp.py` — Aegis Cloud warm/cold/concurrency/memory profiling harness using isolated temp caches for cold indexing.
+
 ## Phase 4 — Benchmarks & Workflow Evaluation
 - `benchmark_phase04a_inference.py` — CPU inference latency, RSS, and `1,951`-case parity receipts.
 - `benchmark_phase04b_diagnostics.py` — `500` / `5,000` / `50,000`-line diagnostic distillation benchmarks.

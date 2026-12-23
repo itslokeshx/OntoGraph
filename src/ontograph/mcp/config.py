@@ -95,6 +95,8 @@ class MCPServerConfig:
 
     workspace: Path
     cache_dir: Path | None = None
+    dynamic_workspace: bool = False
+    allowed_roots: tuple[Path, ...] = ()
     transport: TransportKind = "stdio"
     host: str = DEFAULT_HTTP_HOST
     port: int = DEFAULT_HTTP_PORT
@@ -103,7 +105,7 @@ class MCPServerConfig:
     allowed_origins: tuple[str, ...] = ()
     output_mode: OutputMode = "auto"
     default_budget: str | int = "balanced"
-    default_bug_mode: str = "fast"
+    default_bug_mode: str = "auto"
     model_root: Path | None = None
     lightgbm_dir: Path | None = None
     gnn_dir: Path | None = None
@@ -128,10 +130,47 @@ class MCPServerConfig:
     allow_non_loopback: bool = False
     tls_terminated: bool = False
     require_auth: bool = False
+    auto_index: bool = False
+    live_sync: bool = False
+    max_concurrent_index_jobs: int = 1
+    index_debounce_ms: float = 200.0
+    index_max_queue_size: int = 2048
+    max_cache_bytes: int | None = None
 
     def __post_init__(self) -> None:
-        canon = validate_workspace_path(self.workspace)
-        object.__setattr__(self, "workspace", canon)
+        if self.dynamic_workspace and self.transport != "stdio":
+            raise WorkspaceSecurityError(
+                "Dynamic workspace resolution (--workspace auto) is supported on STDIO only; "
+                "Streamable HTTP requires an explicit workspace or authorized OAuth scope."
+            )
+        canon_allowed: list[Path] = []
+        for raw_r in self.allowed_roots:
+            sr = str(raw_r).strip()
+            if not sr or "\x00" in sr or "://" in sr:
+                raise WorkspaceSecurityError(f"Invalid allowed_root: {raw_r!r}")
+            pr = Path(sr).expanduser()
+            if not pr.exists():
+                raise WorkspaceSecurityError(f"Authorized root does not exist: {sr}")
+            cr = Path(os.path.realpath(pr))
+            if not cr.is_dir():
+                raise WorkspaceSecurityError(f"Authorized root is not a directory: {cr}")
+            anchor = Path(cr.anchor) if cr.anchor else Path("/")
+            if cr == anchor:
+                raise WorkspaceSecurityError("Refusing filesystem root as allowed_root.")
+            if cr not in canon_allowed:
+                canon_allowed.append(cr)
+        object.__setattr__(self, "allowed_roots", tuple(canon_allowed))
+
+        if self.dynamic_workspace:
+            raw_ws = str(self.workspace)
+            if raw_ws and raw_ws.lower() != "auto":
+                canon = validate_workspace_path(self.workspace)
+            else:
+                canon = Path(os.path.realpath(Path.cwd()))
+            object.__setattr__(self, "workspace", canon)
+        else:
+            canon = validate_workspace_path(self.workspace)
+            object.__setattr__(self, "workspace", canon)
 
         if self.cache_dir is not None:
             raw_c = str(self.cache_dir)
@@ -143,7 +182,7 @@ class MCPServerConfig:
             raise OntoGraphError(f"Unsupported MCP transport: {self.transport!r}")
         if self.output_mode not in ("auto", "structured", "text"):
             raise OntoGraphError(f"Unsupported output_mode: {self.output_mode!r}")
-        if self.default_bug_mode not in ("fast", "graph", "light"):
+        if self.default_bug_mode not in ("auto", "fast", "graph", "light"):
             raise OntoGraphError(f"Unsupported default_bug_mode: {self.default_bug_mode!r}")
         if not (1 <= int(self.port) <= 65535):
             raise OntoGraphError(f"Port must be in [1, 65535], got {self.port}")

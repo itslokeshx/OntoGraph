@@ -1,0 +1,607 @@
+{
+  "mode": "evaluation",
+  "generated_at": "2026-12-23T07:11:34.829785+00:00",
+  "protocol": "docs/contracts/phase05e_agent_eval_protocol.md",
+  "model": "opencode/deepseek-v4.1-flash-free",
+  "repeats_requested": 1,
+  "arms": [
+    "with_ontograph"
+  ],
+  "task_ids": [
+    "bl_nexus_inventory"
+  ],
+  "python_executable": "/home/loki/Code/OntoGraph/.venv-ml/bin/python",
+  "python_source": "venv_ml",
+  "bug_mode": "auto",
+  "budget": "balanced",
+  "summary": {
+    "total_runs": 1,
+    "ok_runs": 1,
+    "timeout_runs": 0,
+    "error_runs": 0,
+    "protocol_violations": 0,
+    "leak_violations": 0,
+    "baseline_contamination_count": 0,
+    "snapshot_mismatches": 0,
+    "statistical_note": "Descriptive summary only; n=3 repeats per arm is insufficient for formal statistical significance claims.",
+    "scoring_note": "Automated rubric scores are path/symbol/keyword proxies; review final assistant answers manually before product claims.",
+    "overall": {
+      "by_arm": {
+        "without_ontograph": {
+          "correctness_score": {
+            "n": 0,
+            "mean": null,
+            "median": null,
+            "min": null,
+            "max": null
+          },
+          "fresh_input_tokens": {
+            "n": 0,
+            "mean": null,
+            "median": null,
+            "min": null,
+            "max": null
+          },
+          "cached_input_tokens": {
+            "n": 0,
+            "mean": null,
+            "median": null,
+            "min": null,
+            "max": null
+          },
+          "total_input_tokens": {
+            "n": 0,
+            "mean": null,
+            "median": null,
+            "min": null,
+            "max": null
+          },
+          "output_tokens": {
+            "n": 0,
+            "mean": null,
+            "median": null,
+            "min": null,
+            "max": null
+          },
+          "execution_wall_s": {
+            "n": 0,
+            "mean": null,
+            "median": null,
+            "min": null,
+            "max": null
+          },
+          "mcp_calls_total": {
+            "n": 0,
+            "mean": null,
+            "median": null,
+            "min": null,
+            "max": null
+          },
+          "native_tool_calls_total": {
+            "n": 0,
+            "mean": null,
+            "median": null,
+            "min": null,
+            "max": null
+          },
+          "duplicate_evidence_count": {
+            "n": 0,
+            "mean": null,
+            "median": null,
+            "min": null,
+            "max": null
+          },
+          "all_runs": {
+            "n": 0,
+            "mean": null,
+            "median": null,
+            "min": null,
+            "max": null
+          }
+        },
+        "with_ontograph": {
+          "correctness_score": {
+            "n": 1,
+            "mean": 1.0,
+            "median": 1.0,
+            "min": 1.0,
+            "max": 1.0
+          },
+          "fresh_input_tokens": {
+            "n": 1,
+            "mean": 15270.0,
+            "median": 15270.0,
+            "min": 15270.0,
+            "max": 15270.0
+          },
+          "cached_input_tokens": {
+            "n": 1,
+            "mean": 31744.0,
+            "median": 31744.0,
+            "min": 31744.0,
+            "max": 31744.0
+          },
+          "total_input_tokens": {
+            "n": 1,
+            "mean": 47014.0,
+            "median": 47014.0,
+            "min": 47014.0,
+            "max": 47014.0
+          },
+          "output_tokens": {
+            "n": 1,
+            "mean": 1199.0,
+            "median": 1199.0,
+            "min": 1199.0,
+            "max": 1199.0
+          },
+          "execution_wall_s": {
+            "n": 1,
+            "mean": 38.335,
+            "median": 38.335,
+            "min": 38.335,
+            "max": 38.335
+          },
+          "mcp_calls_total": {
+            "n": 1,
+            "mean": 7.0,
+            "median": 7.0,
+            "min": 7.0,
+            "max": 7.0
+          },
+          "native_tool_calls_total": {
+            "n": 1,
+            "mean": 6.0,
+            "median": 6.0,
+            "min": 6.0,
+            "max": 6.0
+          },
+          "duplicate_evidence_count": {
+            "n": 1,
+            "mean": 0.0,
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "all_runs": {
+            "n": 1,
+            "mean": null,
+            "median": null,
+            "min": null,
+            "max": null
+          }
+        }
+      },
+      "delta_pct_mean_with_vs_without": {
+        "correctness_score": null,
+        "fresh_input_tokens": null,
+        "cached_input_tokens": null,
+        "total_input_tokens": null,
+        "output_tokens": null,
+        "execution_wall_s": null,
+        "mcp_calls_total": null,
+        "native_tool_calls_total": null,
+        "duplicate_evidence_count": null
+      }
+    },
+    "per_category": {
+      "bug_localization": {
+        "by_arm": {
+          "without_ontograph": {
+            "correctness_score": {
+              "n": 0,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "max": null
+            },
+            "fresh_input_tokens": {
+              "n": 0,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "max": null
+            },
+            "cached_input_tokens": {
+              "n": 0,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "max": null
+            },
+            "total_input_tokens": {
+              "n": 0,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "max": null
+            },
+            "output_tokens": {
+              "n": 0,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "max": null
+            },
+            "execution_wall_s": {
+              "n": 0,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "max": null
+            },
+            "mcp_calls_total": {
+              "n": 0,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "max": null
+            },
+            "native_tool_calls_total": {
+              "n": 0,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "max": null
+            },
+            "duplicate_evidence_count": {
+              "n": 0,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "max": null
+            },
+            "all_runs": {
+              "n": 0,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "max": null
+            }
+          },
+          "with_ontograph": {
+            "correctness_score": {
+              "n": 1,
+              "mean": 1.0,
+              "median": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            },
+            "fresh_input_tokens": {
+              "n": 1,
+              "mean": 15270.0,
+              "median": 15270.0,
+              "min": 15270.0,
+              "max": 15270.0
+            },
+            "cached_input_tokens": {
+              "n": 1,
+              "mean": 31744.0,
+              "median": 31744.0,
+              "min": 31744.0,
+              "max": 31744.0
+            },
+            "total_input_tokens": {
+              "n": 1,
+              "mean": 47014.0,
+              "median": 47014.0,
+              "min": 47014.0,
+              "max": 47014.0
+            },
+            "output_tokens": {
+              "n": 1,
+              "mean": 1199.0,
+              "median": 1199.0,
+              "min": 1199.0,
+              "max": 1199.0
+            },
+            "execution_wall_s": {
+              "n": 1,
+              "mean": 38.335,
+              "median": 38.335,
+              "min": 38.335,
+              "max": 38.335
+            },
+            "mcp_calls_total": {
+              "n": 1,
+              "mean": 7.0,
+              "median": 7.0,
+              "min": 7.0,
+              "max": 7.0
+            },
+            "native_tool_calls_total": {
+              "n": 1,
+              "mean": 6.0,
+              "median": 6.0,
+              "min": 6.0,
+              "max": 6.0
+            },
+            "duplicate_evidence_count": {
+              "n": 1,
+              "mean": 0.0,
+              "median": 0.0,
+              "min": 0.0,
+              "max": 0.0
+            },
+            "all_runs": {
+              "n": 1,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "max": null
+            }
+          }
+        },
+        "delta_pct_mean_with_vs_without": {
+          "correctness_score": null,
+          "fresh_input_tokens": null,
+          "cached_input_tokens": null,
+          "total_input_tokens": null,
+          "output_tokens": null,
+          "execution_wall_s": null,
+          "mcp_calls_total": null,
+          "native_tool_calls_total": null,
+          "duplicate_evidence_count": null
+        }
+      }
+    },
+    "per_task": {
+      "bl_nexus_inventory": {
+        "by_arm": {
+          "without_ontograph": {
+            "correctness_score": {
+              "n": 0,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "max": null
+            },
+            "fresh_input_tokens": {
+              "n": 0,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "max": null
+            },
+            "cached_input_tokens": {
+              "n": 0,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "max": null
+            },
+            "total_input_tokens": {
+              "n": 0,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "max": null
+            },
+            "output_tokens": {
+              "n": 0,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "max": null
+            },
+            "execution_wall_s": {
+              "n": 0,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "max": null
+            },
+            "mcp_calls_total": {
+              "n": 0,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "max": null
+            },
+            "native_tool_calls_total": {
+              "n": 0,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "max": null
+            },
+            "duplicate_evidence_count": {
+              "n": 0,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "max": null
+            },
+            "all_runs": {
+              "n": 0,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "max": null
+            }
+          },
+          "with_ontograph": {
+            "correctness_score": {
+              "n": 1,
+              "mean": 1.0,
+              "median": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            },
+            "fresh_input_tokens": {
+              "n": 1,
+              "mean": 15270.0,
+              "median": 15270.0,
+              "min": 15270.0,
+              "max": 15270.0
+            },
+            "cached_input_tokens": {
+              "n": 1,
+              "mean": 31744.0,
+              "median": 31744.0,
+              "min": 31744.0,
+              "max": 31744.0
+            },
+            "total_input_tokens": {
+              "n": 1,
+              "mean": 47014.0,
+              "median": 47014.0,
+              "min": 47014.0,
+              "max": 47014.0
+            },
+            "output_tokens": {
+              "n": 1,
+              "mean": 1199.0,
+              "median": 1199.0,
+              "min": 1199.0,
+              "max": 1199.0
+            },
+            "execution_wall_s": {
+              "n": 1,
+              "mean": 38.335,
+              "median": 38.335,
+              "min": 38.335,
+              "max": 38.335
+            },
+            "mcp_calls_total": {
+              "n": 1,
+              "mean": 7.0,
+              "median": 7.0,
+              "min": 7.0,
+              "max": 7.0
+            },
+            "native_tool_calls_total": {
+              "n": 1,
+              "mean": 6.0,
+              "median": 6.0,
+              "min": 6.0,
+              "max": 6.0
+            },
+            "duplicate_evidence_count": {
+              "n": 1,
+              "mean": 0.0,
+              "median": 0.0,
+              "min": 0.0,
+              "max": 0.0
+            },
+            "all_runs": {
+              "n": 1,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "max": null
+            }
+          }
+        },
+        "delta_pct_mean_with_vs_without": {
+          "correctness_score": null,
+          "fresh_input_tokens": null,
+          "cached_input_tokens": null,
+          "total_input_tokens": null,
+          "output_tokens": null,
+          "execution_wall_s": null,
+          "mcp_calls_total": null,
+          "native_tool_calls_total": null,
+          "duplicate_evidence_count": null
+        }
+      }
+    }
+  },
+  "runs": [
+    {
+      "task_id": "bl_nexus_inventory",
+      "category": "bug_localization",
+      "repo_key": "nexus-commerce",
+      "arm": "with_ontograph",
+      "repeat": 1,
+      "model": "opencode/deepseek-v4.1-flash-free",
+      "python_executable": "/home/loki/Code/OntoGraph/.venv-ml/bin/python",
+      "python_source": "venv_ml",
+      "bug_mode": "auto",
+      "budget": "balanced",
+      "snapshot_before": {
+        "workspace_root": "/home/loki/Desktop/testing/ontograph_500k_suite/nexus-commerce",
+        "workspace_id": "b5a16f9f8605d821",
+        "index_ready": true,
+        "snapshot_id": "gen:1:1f2795d3308a",
+        "generation": 1,
+        "manifest_hash": "1f2795d3308a8b15a1b73d5a987591541caba3f190143cf2ca6177c15079a9c8",
+        "git_head": null,
+        "opencode_config_present": false
+      },
+      "timestamp_utc": "2026-12-23T07:10:55.563231+00:00",
+      "session_id": "ses_d5e42de91ffeuFDfwDxdp2v32A",
+      "fresh_input_tokens": 15270,
+      "cached_input_tokens": 31744,
+      "cache_write_tokens": 0,
+      "total_input_tokens": 47014,
+      "output_tokens": 1199,
+      "reasoning_tokens": 1737,
+      "session_span_ms": 36902,
+      "mcp_calls_total": 7,
+      "mcp_calls_by_tool": {
+        "locate_bug": 1,
+        "find_symbol": 3,
+        "trace_dependencies": 3
+      },
+      "native_tool_calls_total": 6,
+      "native_tool_calls_by_name": {
+        "execute": 1,
+        "read": 4,
+        "grep": 1
+      },
+      "native_read_calls": 4,
+      "duplicate_evidence_count": 0,
+      "already_sent_hits": 0,
+      "duplicate_evidence_ratio": 0.0,
+      "active_rankers": [
+        "compact_gnn"
+      ],
+      "active_ranker": "compact_gnn",
+      "fallback_reasons": [],
+      "ontograph_mentions_in_tools": true,
+      "leaked_names": [],
+      "leak_check_clean": true,
+      "correctness_score": 1.0,
+      "all_required_hit": true,
+      "file_recall": 1.0,
+      "symbol_recall": 1.0,
+      "concept_recall": 1.0,
+      "matched_files": [
+        "src/server/services/inventoryService.ts",
+        "src/server/controllers/orderController.ts"
+      ],
+      "missing_files": [],
+      "matched_symbols": [
+        "reserveStock",
+        "getCachedStock",
+        "handleCreateOrder"
+      ],
+      "missing_symbols": [],
+      "matched_concepts": [
+        "await",
+        "race",
+        "tolowercase"
+      ],
+      "missing_concepts": [],
+      "status": "OK",
+      "error": null,
+      "returncode": 0,
+      "execution_wall_s": 38.335,
+      "config_isolation_ok": true,
+      "config_isolation_detail": "ontograph",
+      "baseline_zero_ontograph_verified": null,
+      "snapshot_after": {
+        "workspace_root": "/home/loki/Desktop/testing/ontograph_500k_suite/nexus-commerce",
+        "workspace_id": "b5a16f9f8605d821",
+        "index_ready": true,
+        "snapshot_id": "gen:1:1f2795d3308a",
+        "generation": 1,
+        "manifest_hash": "1f2795d3308a8b15a1b73d5a987591541caba3f190143cf2ca6177c15079a9c8",
+        "git_head": null,
+        "opencode_config_present": false
+      },
+      "snapshot_unchanged": true
+    }
+  ]
+}

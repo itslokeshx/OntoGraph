@@ -54,8 +54,14 @@ class ClientConfigOutput:
     verification_status: str
 
 
-def _stdio_args(workspace: Path, *, mode: str = "fast", budget: str = "balanced") -> list[str]:
-    return [
+def _stdio_args(
+    workspace: str | Path,
+    *,
+    mode: str = "auto",
+    budget: str = "balanced",
+    allowed_roots: tuple[str, ...] = (),
+) -> list[str]:
+    args = [
         "serve",
         "--workspace",
         str(workspace),
@@ -66,6 +72,19 @@ def _stdio_args(workspace: Path, *, mode: str = "fast", budget: str = "balanced"
         "--budget",
         budget,
     ]
+    for root in allowed_roots:
+        args.extend(["--allowed-root", str(root)])
+    return args
+
+
+def _resolve_dynamic_workspace_arg(client: str, *, scope: str) -> str:
+    if client in ("vscode", "cursor"):
+        return "${workspaceFolder}"
+    if client == "claude-code":
+        return "${CLAUDE_PROJECT_DIR:-.}"
+    if client == "opencode" and scope != "global":
+        return "."
+    return "auto"
 
 
 def _toml_str(s: str) -> str:
@@ -80,20 +99,35 @@ def generate_client_config(
     transport: Literal["stdio", "streamable-http"] = "stdio",
     url: str = "http://127.0.0.1:8765/mcp",
     server_name: str = "ontograph",
-    bug_mode: str = "fast",
+    bug_mode: str = "auto",
     budget: str = "balanced",
     auth_header_env: str | None = None,
+    dynamic_workspace: bool = False,
+    allowed_roots: tuple[str, ...] = (),
+    scope: str = "auto",
 ) -> ClientConfigOutput:
     """Generate client-specific config text using one universal OntoGraph MCP server."""
     cid = client.strip().lower()
     if cid not in ALL_CLIENTS:
         raise ValueError(f"Unsupported client {client!r}. Choose from: {', '.join(ALL_CLIENTS)}")
-    ws = Path(os.path.realpath(Path(workspace)))
-    args = _stdio_args(ws, mode=bug_mode, budget=budget)
+    ws_arg: str | Path = (
+        _resolve_dynamic_workspace_arg(cid, scope=scope)
+        if (dynamic_workspace or str(workspace).strip().lower() == "auto")
+        else Path(os.path.realpath(Path(workspace)))
+    )
+    norm_roots = tuple(str(Path(os.path.realpath(Path(r).expanduser()))) for r in allowed_roots)
+    use_roots = norm_roots if ws_arg == "auto" else ()
+    args = _stdio_args(ws_arg, mode=bug_mode, budget=budget, allowed_roots=use_roots)
     notes: list[str] = [
-        "Copy or merge this snippet manually — OntoGraph never overwrites existing IDE configs.",
+        "Copy or merge this snippet safely — OntoGraph preserves unrelated IDE configs "
+        "and JSONC comments.",
         "Paths containing spaces or Unicode are preserved as discrete JSON/TOML array elements.",
     ]
+    if ws_arg == "auto":
+        notes.append(
+            "Dynamic mode resolves the active repo per IDE window from client env/roots/CWD; "
+            "pass --allowed-root to restrict authorized project parent directories."
+        )
 
     if transport == "streamable-http":
         headers: dict[str, str] = {}
@@ -161,6 +195,10 @@ def generate_client_config(
                 "Deploy behind HTTPS + OAuth/JWT or run OntoGraph locally inside the agent "
                 "environment."
             )
+        if cid == "gemini-cli":
+            remote_srv = {"httpUrl": url}
+            if headers:
+                remote_srv["headers"] = headers
         if cid == "antigravity":
             remote_srv = {"serverUrl": url}
             if headers:
@@ -255,7 +293,8 @@ def generate_client_config(
     if cid == "devin":
         notes.append(
             "STDIO only works inside Devin's execution environment where this repo and `ontograph` "
-            "are installed. Cloud Devin cannot reach your private laptop workspace."
+            "are installed (prefer gitignored `.devin/mcp_config.local.json`). Cloud Devin cannot "
+            "reach your private laptop workspace."
         )
     if cid in ("cline", "roo-code"):
         stdio_entry["disabled"] = False
@@ -275,7 +314,7 @@ def generate_client_config(
         "cline": "~/.cline/data/settings/cline_mcp_settings.json",
         "roo-code": ".roo/mcp.json",
         "jetbrains": "Settings | Tools | AI Assistant | Model Context Protocol (MCP)",
-        "devin": ".devin/mcp_config.json",
+        "devin": ".devin/mcp_config.local.json",
         "generic": "mcp.json",
     }
     return ClientConfigOutput(
@@ -296,13 +335,18 @@ def generate_deeplink(
     *,
     command: str = "ontograph",
     server_name: str = "ontograph",
-    bug_mode: str = "light",
+    bug_mode: str = "auto",
     budget: str = "balanced",
+    dynamic_workspace: bool = False,
 ) -> str | None:
     """Return an officially documented one-click install URI where supported, else None."""
     cid = client.strip().lower()
-    ws = Path(os.path.realpath(Path(workspace)))
-    args = _stdio_args(ws, mode=bug_mode, budget=budget)
+    ws_arg: str | Path = (
+        _resolve_dynamic_workspace_arg(cid, scope="project")
+        if (dynamic_workspace or str(workspace).strip().lower() == "auto")
+        else Path(os.path.realpath(Path(workspace)))
+    )
+    args = _stdio_args(ws_arg, mode=bug_mode, budget=budget)
     if cid == "vscode":
         cfg = {"name": server_name, "type": "stdio", "command": command, "args": args}
         return "vscode:mcp/install?" + urllib.parse.quote(

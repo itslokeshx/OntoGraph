@@ -1,0 +1,108 @@
+{
+  "schema_version": "ontograph-phase05c-bench-v1",
+  "host": "loki-TravelMate-P214-53",
+  "synthetic_tiers": [
+    {
+      "files": 100,
+      "indexed_files": 100,
+      "cold_index_ms": 101.17,
+      "warm_startup_ms": 4.53,
+      "update_1_file_ms": 35.3,
+      "update_100_files_ms": 84.49,
+      "update_1000_files_ms": null,
+      "rename_delete_ms": 46.37,
+      "branch_switch_reconcile_ms": 52.95,
+      "mid_build_query_mean_ms": null,
+      "incremental_equals_full": true,
+      "disk_cache_mib": 0.72,
+      "steady_rss_mib": 43.07,
+      "peak_hwm_mib": 43.07
+    },
+    {
+      "files": 1000,
+      "indexed_files": 1000,
+      "cold_index_ms": 574.25,
+      "warm_startup_ms": 4.81,
+      "update_1_file_ms": 145.23,
+      "update_100_files_ms": 202.61,
+      "update_1000_files_ms": 592.07,
+      "rename_delete_ms": 154.56,
+      "branch_switch_reconcile_ms": null,
+      "mid_build_query_mean_ms": 8.89,
+      "incremental_equals_full": true,
+      "disk_cache_mib": 5.46,
+      "steady_rss_mib": 64.41,
+      "peak_hwm_mib": 64.75
+    },
+    {
+      "files": 10000,
+      "indexed_files": 10000,
+      "cold_index_ms": 5502.51,
+      "warm_startup_ms": 6.2,
+      "update_1_file_ms": 1283.24,
+      "update_100_files_ms": 1315.4,
+      "update_1000_files_ms": 1817.63,
+      "rename_delete_ms": 1242.88,
+      "branch_switch_reconcile_ms": null,
+      "mid_build_query_mean_ms": null,
+      "incremental_equals_full": null,
+      "disk_cache_mib": 42.76,
+      "steady_rss_mib": 93.79,
+      "peak_hwm_mib": 167.34
+    },
+    {
+      "files": 50000,
+      "indexed_files": 50000,
+      "cold_index_ms": 28540.27,
+      "warm_startup_ms": 16.14,
+      "update_1_file_ms": 6546.86,
+      "update_100_files_ms": 6575.1,
+      "update_1000_files_ms": 7087.15,
+      "rename_delete_ms": 6428.0,
+      "branch_switch_reconcile_ms": null,
+      "mid_build_query_mean_ms": null,
+      "incremental_equals_full": null,
+      "disk_cache_mib": 210.56,
+      "steady_rss_mib": 214.7,
+      "peak_hwm_mib": 668.96
+    }
+  ],
+  "existing_and_real_repos": [
+    {
+      "name": "ontograph_self",
+      "present": true,
+      "mode": "isolated_temp_cache",
+      "indexed_files": 561,
+      "partial_files": 14,
+      "cold_index_ms": 4401.49,
+      "warm_startup_ms": 4.3,
+      "disk_cache_mib": 55.65,
+      "steady_rss_mib": 203.54,
+      "peak_hwm_mib": 668.96
+    },
+    {
+      "name": "aegis_cloud",
+      "present": true,
+      "mode": "read_only_existing_cache",
+      "ready": true,
+      "generation": 1,
+      "searchable_count": 165000,
+      "warm_startup_ms": 44.45,
+      "disk_cache_mib": 1005.67,
+      "steady_rss_mib": 203.54,
+      "peak_hwm_mib": 668.96
+    },
+    {
+      "name": "nexus_commerce",
+      "present": true,
+      "mode": "read_only_existing_cache",
+      "ready": true,
+      "generation": 1,
+      "searchable_count": 170000,
+      "warm_startup_ms": 73.94,
+      "disk_cache_mib": 1579.69,
+      "steady_rss_mib": 245.29,
+      "peak_hwm_mib": 668.96
+    }
+  ]
+}

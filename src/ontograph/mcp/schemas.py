@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 BudgetArg = Literal["minimal", "balanced", "deep"] | int
-BugModeArg = Literal["fast", "graph", "light"]
+BugModeArg = Literal["auto", "fast", "graph", "light"]
 IntentArg = Literal[
     "architecture_understanding",
     "feature_implementation",
@@ -62,7 +62,10 @@ class _StrictInput(BaseModel):
 class CodebaseContextArgs(_StrictInput):
     budget: BudgetArg | None = Field(
         default=None,
-        description="Context budget profile (minimal=800, balanced=1600, deep=3200) or int.",
+        description=(
+            "Budget profile: omit for balanced (1600, default); minimal (800) for quick checks; "
+            "deep (3200) only when balanced + expand_context are insufficient; or int."
+        ),
     )
     check_live: bool = Field(
         default=False, description="Check disk mtimes/sizes to detect stale index entries."
@@ -105,10 +108,17 @@ class TaskContextArgs(_StrictInput):
     include_excerpts: bool = Field(
         default=False, description="Include bounded redacted source excerpts when budget allows."
     )
+    force: bool = Field(
+        default=False,
+        description="Resend excerpts even if already delivered in this snapshot session.",
+    )
     limit: int = Field(default=10, ge=1, le=25, description="Max candidate files to retrieve.")
     budget: BudgetArg | None = Field(
         default=None,
-        description="Context budget profile (minimal=800, balanced=1600, deep=3200) or int.",
+        description=(
+            "Budget profile: omit for balanced (1600, default); minimal (800) for quick checks; "
+            "deep (3200) only when balanced + expand_context are insufficient; or int."
+        ),
     )
     check_live: bool = Field(default=False, description="Check live files for index staleness.")
 
@@ -164,14 +174,17 @@ class LocateBugArgs(_StrictInput):
     )
     mode: BugModeArg | None = Field(
         default=None,
-        description="Ranker mode: fast (tuned LightGBM), graph (compact GNN), or light (C1).",
+        description="auto (compact_gnn->lgb_tuned->light_c1), graph, fast, or light.",
     )
     limit: int = Field(default=10, ge=1, le=25, description="Max ranked suspect files.")
     include_tests: bool = Field(default=False, description="Include test files in ranking.")
     include_docs: bool = Field(default=False, description="Include doc files in ranking.")
     budget: BudgetArg | None = Field(
         default=None,
-        description="Context budget profile (minimal=800, balanced=1600, deep=3200) or int.",
+        description=(
+            "Budget profile: omit for balanced (1600, default); minimal (800) for quick checks; "
+            "deep (3200) only when balanced + expand_context are insufficient; or int."
+        ),
     )
 
     @field_validator("query")
@@ -201,8 +214,15 @@ class LocateBugArgs(_StrictInput):
 
 
 class FindSymbolArgs(_StrictInput):
-    symbol: str = Field(
-        ..., min_length=1, max_length=256, description="Exact or partial symbol name to locate."
+    symbol: str | None = Field(
+        default=None,
+        max_length=256,
+        description="Canonical symbol name to locate.",
+    )
+    query: str | None = Field(
+        default=None,
+        max_length=256,
+        description="Alias for symbol.",
     )
     kind: str | None = Field(
         default=None, max_length=64, description="Optional symbol kind filter."
@@ -218,6 +238,27 @@ class FindSymbolArgs(_StrictInput):
     limit: int = Field(default=25, ge=1, le=50, description="Max definitions to return.")
     budget: BudgetArg | None = Field(default=None)
     check_live: bool = Field(default=False)
+
+    @model_validator(mode="after")
+    def _chk_symbol_or_query(self) -> FindSymbolArgs:
+        s = self.symbol.strip() if isinstance(self.symbol, str) else ""
+        q = self.query.strip() if isinstance(self.query, str) else ""
+        if s and q and s != q:
+            raise ValueError(
+                "Conflicting arguments: 'symbol' and 'query' differ; pass only one or equal values."
+            )
+        resolved = s or q
+        if not resolved:
+            raise ValueError(
+                "Provide 'symbol' (or alias 'query'). "
+                'Example: {"symbol": "authenticateUser"}'
+            )
+        self.symbol = resolved
+        return self
+
+    @property
+    def resolved_symbol(self) -> str:
+        return self.symbol or ""
 
     @field_validator("budget")
     @classmethod
@@ -242,7 +283,11 @@ class TraceDependenciesArgs(_StrictInput):
     relations: list[RelationArg] = Field(
         default_factory=list,
         max_length=8,
-        description="Optional ontology relation filter.",
+        description=(
+            "Optional relation filter. Defaults to semantic dependencies "
+            "(CALLS/IMPORTS/INHERITS/HTTP_LINK/UI_LINK/ACCESSES_DATA/TESTS); "
+            "specify ['CONTAINS'] only for explicit structural containment."
+        ),
     )
     max_depth: int = Field(default=2, ge=1, le=5, description="Maximum traversal hops.")
     max_nodes: int = Field(default=128, ge=8, le=256, description="Maximum visited nodes.")
@@ -273,6 +318,9 @@ class ExpandContextArgs(_StrictInput):
         default=None, ge=1, description="Optional 1-based end line for source_excerpt handles."
     )
     max_items: int = Field(default=20, ge=1, le=50, description="Max expanded items to return.")
+    force: bool = Field(
+        default=False, description="Resend full content even if sent earlier in this session."
+    )
     budget: BudgetArg | None = Field(default=None)
 
 

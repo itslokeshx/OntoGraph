@@ -1,0 +1,141 @@
+{
+  "schema_version": 1,
+  "protocol": "docs/contracts/phase05e_agent_eval_protocol.md",
+  "tasks": [
+    {
+      "id": "bl_aegis_webhook_tags",
+      "category": "bug_localization",
+      "repo_key": "aegis-cloud",
+      "workspace_root": "/home/loki/Desktop/testing/ontograph_500k_suite/aegis-cloud",
+      "read_only": true,
+      "pilot": false,
+      "prompt": "Investigate two silent logic defects in this repository: (1) Stripe webhook processing reports status 'ok' even when marking an invoice paid raises an exception or omits required payload fields, and (2) audit tags attached to one resource appear on subsequent unrelated resources. Identify the exact files, functions, root causes, and minimal fixes without editing any files."
+    },
+    {
+      "id": "bl_nexus_inventory",
+      "category": "bug_localization",
+      "repo_key": "nexus-commerce",
+      "workspace_root": "/home/loki/Desktop/testing/ontograph_500k_suite/nexus-commerce",
+      "read_only": true,
+      "pilot": true,
+      "prompt": "Customers report intermittent overselling during concurrent orders, order creation proceeding without waiting for stock reservation to finish, and cached stock lookups returning undefined right after a reservation succeeds. Identify all affected files, functions, root causes, and minimal fixes without editing any files."
+    },
+    {
+      "id": "bl_titan_truncation_bounds",
+      "category": "bug_localization",
+      "repo_key": "titan-polyglot",
+      "workspace_root": "/home/loki/Desktop/testing/ontograph_500k_suite/titan-polyglot",
+      "read_only": true,
+      "pilot": false,
+      "prompt": "Investigate two data-integrity and safety bugs in the native ingestion components: (1) large frame lengths are silently truncated when decoded, and (2) reading from the ring buffer with a negative index bypasses signed bounds validation. Identify the exact files, functions, root causes, and minimal fixes without editing any files."
+    },
+    {
+      "id": "cr_aegis_usage_attrerror",
+      "category": "crash_investigation",
+      "repo_key": "aegis-cloud",
+      "workspace_root": "/home/loki/Desktop/testing/ontograph_500k_suite/aegis-cloud",
+      "read_only": true,
+      "pilot": true,
+      "prompt": "Investigate the crash recorded in logs/aegis_usage_traceback.log (AttributeError: 'NoneType' object has no attribute 'monthly_spend_cents'). Trace the full call chain from router to service to repository, identify any additional edge-case crash risk on the same line, and propose minimal fixes without editing any files."
+    },
+    {
+      "id": "cr_nexus_shipping_typeerror",
+      "category": "crash_investigation",
+      "repo_key": "nexus-commerce",
+      "workspace_root": "/home/loki/Desktop/testing/ontograph_500k_suite/nexus-commerce",
+      "read_only": true,
+      "pilot": true,
+      "prompt": "Investigate the production exception recorded in logs/nexus_shipping_crash.log (TypeError: Cannot read properties of undefined (reading 'postalCode')). Trace the full call chain, explain why the TypeScript type contract allowed the runtime failure, and propose minimal fixes without editing any files."
+    },
+    {
+      "id": "cr_titan_rust_panic",
+      "category": "crash_investigation",
+      "repo_key": "titan-polyglot",
+      "workspace_root": "/home/loki/Desktop/testing/ontograph_500k_suite/titan-polyglot",
+      "read_only": true,
+      "pilot": false,
+      "prompt": "Investigate the Rust worker panic recorded in logs/titan_rust_panic.log (called Option::unwrap() on a None value). Locate the panicking function, explain any secondary bug in the same function, and propose a minimal safe fix without editing any files."
+    },
+    {
+      "id": "fi_nexus_coupon_validation",
+      "category": "feature_implementation",
+      "repo_key": "nexus-commerce",
+      "workspace_root": "/home/loki/Desktop/testing/ontograph_500k_suite/nexus-commerce",
+      "read_only": true,
+      "pilot": false,
+      "prompt": "Design a minimal implementation plan (do not edit files) to fix and support end-to-end checkout coupon application cleanly across the form, API client, API route, pricing service, and repository: align the request field name, treat minimum subtotal as inclusive, and compute percentage discounts accurately in integer cents. Specify every file and function to change plus test cases."
+    },
+    {
+      "id": "fi_ontograph_lifecycle_metric",
+      "category": "feature_implementation",
+      "repo_key": "OntoGraph",
+      "workspace_root": "/home/loki/Code/OntoGraph",
+      "read_only": true,
+      "pilot": false,
+      "prompt": "Design a minimal implementation plan (do not edit files) to surface an additional read-only lifecycle metric (failed file count and paused state flag) in the compact status summary returned by the status handler and consumed by the local runtime dashboard. List every file and function involved, backward-compatibility considerations, and tests to add."
+    },
+    {
+      "id": "fi_soulsync_rec_telemetry",
+      "category": "feature_implementation",
+      "repo_key": "SoulSync",
+      "workspace_root": "/home/loki/Code/Web Dev/SoulSync",
+      "read_only": true,
+      "pilot": false,
+      "prompt": "Design a minimal implementation plan (do not edit files) to add an opt-in query parameter on GET /api/recommendations/home that returns per-song scoring breakdown details from the weighted ranking engine while keeping default responses free of internal scoring metadata. Identify every file, function, type, and test case involved."
+    },
+    {
+      "id": "rf_aegis_rbac_tenant",
+      "category": "refactoring_impact",
+      "repo_key": "aegis-cloud",
+      "workspace_root": "/home/loki/Desktop/testing/ontograph_500k_suite/aegis-cloud",
+      "read_only": true,
+      "pilot": false,
+      "prompt": "Analyze the refactoring and change impact (do not edit files) of requiring explicit cross-tenant authorization and returning a structured authorization decision object (instead of a boolean) from can_delete_project in backend/auth/rbac.py. Identify the definition, direct callers/importers found in the repo, security risks in the current predicate, and a safe migration strategy."
+    },
+    {
+      "id": "rf_ontograph_workspace_resolver",
+      "category": "refactoring_impact",
+      "repo_key": "OntoGraph",
+      "workspace_root": "/home/loki/Code/OntoGraph",
+      "read_only": true,
+      "pilot": false,
+      "prompt": "Analyze the refactoring and change impact (do not edit files) of extending resolve_workspace_candidate and WorkspaceResolutionError with an explicit rejection-category field. List the module defining them, all callers and imports across src/ and tests/, API compatibility risks, and the minimal verification checklist."
+    },
+    {
+      "id": "rf_soulsync_ranking_weights",
+      "category": "refactoring_impact",
+      "repo_key": "SoulSync",
+      "workspace_root": "/home/loki/Code/Web Dev/SoulSync",
+      "read_only": true,
+      "pilot": false,
+      "prompt": "Analyze the refactoring and change impact (do not edit files) of changing RankingWeights / DEFAULT_RANKING_WEIGHTS and the scoreCandidateSong signature in backend/src/services/rankingEngine.ts to accept a versioned weights bundle. Identify every importing/dependent file across the backend, impacted types, and safe rollout steps."
+    },
+    {
+      "id": "ar_titan_polyglot_layout",
+      "category": "architecture_understanding",
+      "repo_key": "titan-polyglot",
+      "workspace_root": "/home/loki/Desktop/testing/ontograph_500k_suite/titan-polyglot",
+      "read_only": true,
+      "pilot": false,
+      "prompt": "Explain the high-level architecture of this polyglot repository without editing files: list the language ecosystems and top-level build manifests, describe the concrete Rust and C++ ingestion components and how they are organized, and note the crash log present in logs/."
+    },
+    {
+      "id": "ar_ontograph_mcp_lifecycle",
+      "category": "architecture_understanding",
+      "repo_key": "OntoGraph",
+      "workspace_root": "/home/loki/Code/OntoGraph",
+      "read_only": true,
+      "pilot": false,
+      "prompt": "Explain how OntoGraph connects dynamic workspace resolution, MCP tool handling, index lifecycle state management, and the local loopback runtime dashboard (without editing files). Reference the exact modules and key entry-point functions or classes involved in each layer."
+    },
+    {
+      "id": "ar_soulsync_rec_and_duo",
+      "category": "architecture_understanding",
+      "repo_key": "SoulSync",
+      "workspace_root": "/home/loki/Code/Web Dev/SoulSync",
+      "read_only": true,
+      "pilot": false,
+      "prompt": "Explain the end-to-end backend architecture for (1) personalized home recommendations (route through candidate generation, eligibility filtering, and weighted ranking) and (2) real-time Duo listening sessions over Socket.IO (socket setup, room handlers, and persistence service), without editing files. Cite exact files and key functions."
+    }
+  ]
+}

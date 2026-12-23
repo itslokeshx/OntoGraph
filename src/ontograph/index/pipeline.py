@@ -8,6 +8,7 @@ import os
 import posixpath
 import sqlite3
 import subprocess
+import threading
 import time
 from collections import Counter
 from collections.abc import Callable
@@ -22,7 +23,7 @@ from ontograph.config import (
     default_workspace_cache_dir,
     workspace_id_for,
 )
-from ontograph.errors import StorageSpaceError
+from ontograph.errors import IndexCancelledError, StorageSpaceError
 from ontograph.extractors import ExtractionResult, parse
 from ontograph.graph.compiler import compile_ogcsr_generation
 from ontograph.graph.models import GraphEdge, GraphNode, ReferenceSite
@@ -393,11 +394,31 @@ def _publish_lexical_snapshot(
         )
 
 
+def _check_pause_cancel(
+    cancel_event: threading.Event | None,
+    pause_event: threading.Event | None,
+    *,
+    emit_paused: Callable[[], None] | None = None,
+) -> None:
+    if cancel_event is not None and cancel_event.is_set():
+        raise IndexCancelledError("Indexing cancelled before publication.")
+    if pause_event is not None and pause_event.is_set():
+        if emit_paused is not None:
+            emit_paused()
+        while pause_event.is_set():
+            if cancel_event is not None and cancel_event.is_set():
+                raise IndexCancelledError("Indexing cancelled while paused.")
+            time.sleep(0.05)
+
+
 def sync_workspace(
     workspace: str | Path,
     options: SyncOptions | None = None,
     *,
     registry: LanguageRegistry = DEFAULT_REGISTRY,
+    progress_callback: Callable[[dict[str, Any]], None] | None = None,
+    cancel_event: threading.Event | None = None,
+    pause_event: threading.Event | None = None,
     _fault_hook: Callable[[str], None] | None = None,
     _stage_barrier: Callable[[str], None] | None = None,
     _disk_free_fn: Callable[[Path], int] | None = None,
@@ -412,6 +433,45 @@ def sync_workspace(
     ws_id = workspace_id_for(jail.root)
     cdir = ensure_private_dir(opts.cache_dir or default_workspace_cache_dir(jail.root))
     db_path = cdir / "index.db"
+
+    def _emit_prog(
+        state: str,
+        stage: str,
+        *,
+        discovered: int = 0,
+        processed: int = 0,
+        indexed: int = 0,
+        partial: int = 0,
+        excluded: int = 0,
+        failed: int = 0,
+        generation: int = 0,
+        snapshot_id: str = "",
+    ) -> None:
+        if progress_callback is None:
+            return
+        with contextlib.suppress(Exception):
+            progress_callback(
+                {
+                    "state": state,
+                    "stage": stage,
+                    "files_discovered": discovered,
+                    "files_processed": processed,
+                    "files_indexed": indexed,
+                    "files_partial": partial,
+                    "files_excluded": excluded,
+                    "files_failed": failed,
+                    "generation": generation,
+                    "snapshot_id": snapshot_id,
+                    "elapsed_ms": round((time.perf_counter() - t_start) * 1000.0, 2),
+                }
+            )
+
+    _check_pause_cancel(
+        cancel_event,
+        pause_event,
+        emit_paused=lambda: _emit_prog("PAUSED", "pre_lock"),
+    )
+    _emit_prog("DISCOVERING", "discovery")
 
     expected_lex_gen: int | None = None
     if opts.staged_publication or _stage_barrier is not None:
@@ -610,6 +670,27 @@ def sync_workspace(
                 known_hints=known_hints,
             )
             timings["discovery_and_hash"] = (time.perf_counter() - t0) * 1000.0
+            _active_label = "UPDATING" if last_ready_gen > 0 else "INDEXING"
+            _disc_total = len(inv.entries)
+            _excl_total = sum(1 for e in inv.entries if e.status != InventoryStatus.INDEXED)
+            _emit_prog(
+                _active_label,
+                "classified",
+                discovered=_disc_total,
+                excluded=_excl_total,
+                generation=last_ready_gen,
+            )
+            _check_pause_cancel(
+                cancel_event,
+                pause_event,
+                emit_paused=lambda: _emit_prog(
+                    "PAUSED",
+                    "after_discovery",
+                    discovered=_disc_total,
+                    excluded=_excl_total,
+                    generation=last_ready_gen,
+                ),
+            )
 
             cur_history_key = opts.base_commit or "HEAD"
             if opts.base_commit is None and inv.git_repo and pol.cochange_enabled:
@@ -864,7 +945,30 @@ def sync_workspace(
                 ).fetchall()
             }
 
+            _prog_last_ts = time.perf_counter()
+            _prog_processed = 0
+            _prog_partial = 0
+            _prog_failed = 0
             for path in sorted(eligible_entries):
+                _prog_processed += 1
+                def _emit_paused_parse(
+                    p: int = _prog_processed,
+                    pa: int = _prog_partial,
+                    fa: int = _prog_failed,
+                ) -> None:
+                    _emit_prog(
+                        "PAUSED",
+                        "parsing",
+                        discovered=_disc_total,
+                        processed=p,
+                        indexed=max(0, p - fa),
+                        partial=pa,
+                        excluded=_excl_total,
+                        failed=fa,
+                        generation=last_ready_gen,
+                    )
+
+                _check_pause_cancel(cancel_event, pause_event, emit_paused=_emit_paused_parse)
                 entry = eligible_entries[path]
                 lang = entry.language or "text"
                 spec = registry.get(lang)
@@ -872,19 +976,75 @@ def sync_workspace(
                 assert entry.sha256 is not None
                 ckey = (path, entry.sha256, lang, pver)
                 if not force_rebuild and ckey in cached_keys:
+                    if _prog_processed % 256 == 0 and (time.perf_counter() - _prog_last_ts) >= 0.15:
+                        _prog_last_ts = time.perf_counter()
+                        _emit_prog(
+                            _active_label,
+                            "parsing",
+                            discovered=_disc_total,
+                            processed=_prog_processed,
+                            indexed=max(0, _prog_processed - _prog_failed),
+                            partial=_prog_partial,
+                            excluded=_excl_total,
+                            failed=_prog_failed,
+                            generation=last_ready_gen,
+                        )
                     continue
                 if path in inv.contents:
                     raw_bytes, _obs = inv.contents[path]
                 else:
                     raw_bytes = cas.recover_bytes(entry.sha256)
                 ext = _parse_single_file(path, raw_bytes, lang, registry)
+                if ext.parse_status == ParseStatus.PARTIAL:
+                    _prog_partial += 1
+                elif ext.parse_status == ParseStatus.FAILED:
+                    _prog_failed += 1
                 newly_parsed[path] = ext
                 new_cache_rows.append(
                     (path, entry.sha256, lang, pver, serialize_extraction(ext))
                 )
+                if _prog_processed % 64 == 0 or (time.perf_counter() - _prog_last_ts) >= 0.15:
+                    _prog_last_ts = time.perf_counter()
+                    _emit_prog(
+                        _active_label,
+                        "parsing",
+                        discovered=_disc_total,
+                        processed=_prog_processed,
+                        indexed=max(0, _prog_processed - _prog_failed),
+                        partial=_prog_partial,
+                        excluded=_excl_total,
+                        failed=_prog_failed,
+                        generation=last_ready_gen,
+                    )
             parsed_count = len(newly_parsed)
             reused_count = len(eligible_entries) - parsed_count
             timings["parse_and_extract"] = (time.perf_counter() - t0) * 1000.0
+            _check_pause_cancel(
+                cancel_event,
+                pause_event,
+                emit_paused=lambda: _emit_prog(
+                    "PAUSED",
+                    "before_resolve",
+                    discovered=_disc_total,
+                    processed=_prog_processed,
+                    indexed=max(0, _prog_processed - _prog_failed),
+                    partial=_prog_partial,
+                    excluded=_excl_total,
+                    failed=_prog_failed,
+                    generation=last_ready_gen,
+                ),
+            )
+            _emit_prog(
+                "FINALIZING",
+                "resolving_and_compiling",
+                discovered=_disc_total,
+                processed=_prog_processed,
+                indexed=max(0, _prog_processed - _prog_failed),
+                partial=_prog_partial,
+                excluded=_excl_total,
+                failed=_prog_failed,
+                generation=last_ready_gen,
+            )
 
             _sync_fault(_fault_hook, "before_resolve")
 
@@ -1830,6 +1990,18 @@ def sync_workspace(
                 )
 
             _sync_fault(_fault_hook, "after_sql_commit")
+            _emit_prog(
+                "READY",
+                "published",
+                discovered=_disc_total,
+                processed=_prog_processed,
+                indexed=len(eligible_entries) - _prog_failed,
+                partial=_prog_partial,
+                excluded=_excl_total,
+                failed=_prog_failed,
+                generation=next_gen,
+                snapshot_id=f"gen:{next_gen}:{manifest_sha[:12]}",
+            )
 
             # Step 18: Clean up prior unleased graph generations & old unreferenced CAS blobs
             gc_actions = recover_and_cleanup_orphans(cdir, conn)

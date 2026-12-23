@@ -30,15 +30,19 @@ _MAX_DEPTH_CEILING = 5
 _MAX_NODES_CEILING = 256
 _MAX_EDGES_CEILING = 512
 _DEFAULT_FANOUT = 32
-_IMPACT_RELATIONS: set[RelationFamily] = {
-    RelationFamily.IMPORTS,
-    RelationFamily.CALLS,
-    RelationFamily.INHERITS,
-    RelationFamily.UI_LINK,
-    RelationFamily.HTTP_LINK,
-    RelationFamily.ACCESSES_DATA,
-    RelationFamily.TESTS,
-}
+SEMANTIC_DEPENDENCY_RELATIONS: frozenset[RelationFamily] = frozenset(
+    {
+        RelationFamily.IMPORTS,
+        RelationFamily.CALLS,
+        RelationFamily.INHERITS,
+        RelationFamily.UI_LINK,
+        RelationFamily.HTTP_LINK,
+        RelationFamily.ACCESSES_DATA,
+        RelationFamily.TESTS,
+    }
+)
+STRUCTURAL_RELATIONS: frozenset[RelationFamily] = frozenset({RelationFamily.CONTAINS})
+_IMPACT_RELATIONS: set[RelationFamily] = set(SEMANTIC_DEPENDENCY_RELATIONS)
 
 
 def _escape_like(s: str) -> str:
@@ -214,6 +218,8 @@ def find_symbols_detailed(
         notes.append(f"ambiguous_symbol_matched_{len(details)}_definitions")
     if not details:
         notes.append("no_matching_symbol_found_in_indexed_snapshot")
+        if any(ch.isspace() for ch in q):
+            notes.append("multi_term_query_use_single_symbol_or_get_task_context")
     if freshness != "verified":
         notes.append(f"index_freshness:{freshness}")
 
@@ -248,9 +254,10 @@ def _resolve_seed_nodes(
             meta = _node_meta_map(snapshot, [nid])
             return ([meta[nid]] if nid in meta else []), False
 
-    # Try exact file path first (if caller gave a file path).
+    # Try exact file path first via UNIQUE files(path) -> idx_nodes_file_id.
     f_row = snapshot.conn.execute(
-        "SELECT node_id FROM nodes WHERE file_path = ? AND kind = ? LIMIT 1",
+        "SELECT n.node_id FROM files f JOIN nodes n ON n.file_id = f.file_id "
+        "WHERE f.path = ? AND n.kind = ? LIMIT 1",
         (t, int(NodeKind.FILE)),
     ).fetchone()
     if f_row is not None:
@@ -416,12 +423,19 @@ def trace_dependencies_detailed(
             elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
         )
 
+    effective_relations: set[RelationFamily] = (
+        set(relations) if relations is not None else set(SEMANTIC_DEPENDENCY_RELATIONS)
+    )
+    includes_structural = RelationFamily.CONTAINS in effective_relations
+
     visited: set[int] = {int(s["node_id"]) for s in seeds}
     hop_map: dict[int, int] = {int(s["node_id"]): 0 for s in seeds}
     queue: deque[tuple[int, int]] = deque((int(s["node_id"]), 0) for s in seeds)
     raw_edges: list[tuple[int, int, int, str, str, int, float]] = []
     seen_edges: set[tuple[int, int, int]] = set()
-    adj_dir: dict[int, list[int]] = {}
+    # Store semantic edges strictly in their canonical forward direction so traversing an
+    # edge and its REV_* inverse never produces a false 2-node cycle.
+    adj_sem: dict[int, set[int]] = {}
     truncated = False
 
     while queue:
@@ -435,7 +449,7 @@ def trace_dependencies_detailed(
             snapshot.graph,
             cur,
             direction=direction,
-            relations=relations,
+            relations=effective_relations,
             limit=fanout,
         )
         if len(nbrs) >= fanout:
@@ -459,7 +473,11 @@ def trace_dependencies_detailed(
                         h.confidence,
                     )
                 )
-                adj_dir.setdefault(cur, []).append(dst)
+                if h.family not in (RelationFamily.CONTAINS, RelationFamily.CO_CHANGE):
+                    if h.direction == "out":
+                        adj_sem.setdefault(cur, set()).add(dst)
+                    elif h.direction == "in":
+                        adj_sem.setdefault(dst, set()).add(cur)
             if dst not in visited:
                 if len(visited) >= node_cap:
                     truncated = True
@@ -469,9 +487,8 @@ def trace_dependencies_detailed(
                 queue.append((dst, hop + 1))
 
     meta_map = _node_meta_map(snapshot, list(visited))
-    # Sort adjacency deterministically for cycle detection.
-    for k in adj_dir:
-        adj_dir[k].sort()
+    # Sort semantic adjacency deterministically for cycle detection.
+    adj_dir: dict[int, list[int]] = {k: sorted(vs) for k, vs in adj_sem.items()}
     cycles = _detect_cycles_bounded(adj_dir, meta_map)
 
     nodes_out = tuple(
@@ -526,10 +543,25 @@ def trace_dependencies_detailed(
                 )
             )
 
-    note = (
-        "Static analysis trace is not exhaustive for dynamic imports, reflection, "
-        "monkey-patching, or unresolved/external references."
-    )
+    if not raw_edges and not (include_inferred and inferred_refs):
+        note = (
+            "no_verified_dependencies_found: Static analysis trace found no matching "
+            "semantic dependency edges (CALLS/IMPORTS/INHERITS/HTTP_LINK/UI_LINK/"
+            "ACCESSES_DATA/TESTS). Trace is not exhaustive for dynamic imports, "
+            "reflection, monkey-patching, or unresolved/external references."
+        )
+    elif includes_structural:
+        note = (
+            "Explicit structural traversal enabled (includes CONTAINS). "
+            "Static analysis trace is not exhaustive for dynamic imports, reflection, "
+            "monkey-patching, or unresolved/external references."
+        )
+    else:
+        note = (
+            "Semantic dependency trace excludes structural containment (CONTAINS) by default; "
+            "static analysis trace is not exhaustive for dynamic imports, reflection, "
+            "monkey-patching, or unresolved/external references."
+        )
     if unresolved_refs:
         note += f" {len(unresolved_refs)} unresolved/external ref(s) recorded."
     if truncated:
@@ -782,6 +814,8 @@ def analyze_change_impact_detailed(
 
 
 __all__ = [
+    "SEMANTIC_DEPENDENCY_RELATIONS",
+    "STRUCTURAL_RELATIONS",
     "analyze_change_impact_detailed",
     "find_symbols_detailed",
     "trace_dependencies_detailed",
