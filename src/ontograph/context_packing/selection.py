@@ -139,10 +139,19 @@ class Selection:
     lines: list[str]
     anchored: bool
 
-    def render(self, cap: int) -> tuple[int, int, str, bool, bool, bool]:
+    def render(
+        self,
+        cap: int,
+        *,
+        expand_short_lines: int = 12,
+        expand_short_bytes: int = 480,
+    ) -> tuple[int, int, str, bool, bool, bool]:
         start, end = self.start, self.end
         lines = self.lines
-        if len(lines) <= 12 and len("\n".join(lines).encode()) <= min(480, cap):
+        if (
+            len(lines) <= expand_short_lines
+            and len("\n".join(lines).encode()) <= min(expand_short_bytes, cap)
+        ):
             start, end = 1, len(lines)
         if sum(len(s.encode()) + 1 for s in lines[start - 1 : end]) - 1 > cap:
             start = end = self.focus
@@ -175,10 +184,14 @@ def select_spans(
     deadline: float | None = None,
     metrics: dict[str, int] | None = None,
     ranks: dict[str, int] | None = None,
+    fallback_paths: set[str] | None = None,
+    recovery_prefixes: tuple[str, ...] = (),
 ) -> list[Selection]:
     if not paths:
         return []
-    variants = {v: t for t in sorted(terms)[:64] for v in expand_query_morph_variants(t)}
+    variants = {
+        v.lower(): t for t in sorted(terms)[:64] for v in expand_query_morph_variants(t)
+    }
     names = identifiers or set()
 
     def matches(value: str) -> set[str]:
@@ -292,6 +305,24 @@ def select_spans(
                 file_score + hits.get(focus, 0).bit_count() + 200 * bool(frame),
                 lines,
                 bool(frame),
+            )
+        if best is None and recovery_prefixes:
+            pref_focus = 0
+            for idx, ln in enumerate(lines, 1):
+                toks = [t.lower() for t in tokenize_query_terms(ln)]
+                if any(t.startswith(p) for t in toks for p in recovery_prefixes):
+                    pref_focus = idx
+                    break
+            if pref_focus:
+                blk_s, blk_e = _expand_enclosing_block(
+                    lines, pref_focus, hash_comments=hash_comments
+                )
+                best = Selection(
+                    path, blk_s, blk_e, pref_focus, "", file_score, lines, False
+                )
+        if best is None and fallback_paths and path in fallback_paths:
+            best = Selection(
+                path, 1, min(len(lines), 25), 1, "", file_score - 0.5, lines, False
             )
         if best:
             results.append(best)

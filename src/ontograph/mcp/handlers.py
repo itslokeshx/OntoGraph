@@ -320,6 +320,7 @@ def _build_bug_evidence_bundle(
     snap_ex, _st_ex = state.open_snapshot(check_live=False)
     try:
         from ontograph.context_packing.selection import query_identifiers, select_spans
+        from ontograph.retrieval.lexical import derive_recovery_prefixes
 
         if snap_ex.snapshot_id != loc.snapshot_id:
             raise SnapshotNotFoundError("Index changed during selection. Retry once.")
@@ -331,6 +332,15 @@ def _build_bug_evidence_bundle(
         ]
         for path in paths:
             require_visible_source(state.authorizer.root, path)
+        has_recovery = any("recovery" in c.channels for c in loc.candidates[:5])
+        rec_prefixes = (
+            derive_recovery_prefixes(tuple(sorted(q_terms))) if has_recovery else ()
+        )
+        fb_paths = {
+            c.path
+            for c in loc.candidates[:2]
+            if c.path in pool_paths and (c.rank == 1 or "recovery" in c.channels)
+        }
         choices = select_spans(
             snap_ex,
             paths,
@@ -339,6 +349,8 @@ def _build_bug_evidence_bundle(
             identifiers=query_identifiers(query_text) | set(symbols),
             ranks={c.path: c.rank for c in loc.candidates},
             deadline=deadline,
+            fallback_paths=fb_paths,
+            recovery_prefixes=rec_prefixes,
         )
         top_paths = [choice.path for choice in choices[:2]]
         if want_bundle and snap_ex.graph is not None and top_paths:
@@ -418,7 +430,11 @@ def _build_bug_evidence_bundle(
                 continue
             if scopes is not None:
                 scopes[choice.path] = (choice.start, choice.end)
-            ex_item = choice.render(excerpt_cap)
+            ex_item = choice.render(
+                excerpt_cap,
+                expand_short_lines=25,
+                expand_short_bytes=900,
+            )
             if ex_item[2]:
                 extra_ex[choice.path] = ex_item[:5]
                 if ex_item[5]:

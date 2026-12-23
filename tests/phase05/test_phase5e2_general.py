@@ -154,3 +154,53 @@ def test_project_root_marker_check(tmp_path: Path) -> None:
     non_git_proj.mkdir()
     (non_git_proj / "package.json").write_text("{}", encoding="utf-8")
     assert _looks_like_project_root(non_git_proj) is True
+
+
+def test_short_file_complete_and_prefix_recovery_excerpt(tmp_path: Path) -> None:
+    from ontograph.context_packing.selection import select_spans
+
+    root, cache = tmp_path / "repo", tmp_path / "cache"
+    root.mkdir()
+    src = (
+        "const store = new Map();\n"
+        "export function firstFn(k) {\n"
+        "  const v = store.get(k) ?? 0;\n"
+        "  store.set(k, v + 1);\n"
+        "  return v + 1;\n"
+        "}\n"
+        + "\n".join(f"// filler {i}" for i in range(6))
+        + "\nexport function secondFn(k) {\n"
+        "  return store.get(k);\n"
+        "}\n"
+    )
+    (root / "svc.js").write_text(src, encoding="utf-8")
+    (root / "Router.java").write_text(
+        "class Router {\n  String pick(String h) {\n    return h;\n  }\n}\n",
+        encoding="utf-8",
+    )
+    sync(root, SyncOptions(cache_dir=cache))
+    with pin_snapshot(root, cache_dir=cache) as snap:
+        spans = select_spans(snap, ["svc.js"], {"secondFn"}, {})
+        assert len(spans) == 1
+        ls, le, text, _red, complete, whole = spans[0].render(
+            3000, expand_short_lines=25, expand_short_bytes=900
+        )
+        assert ls == 1 and le == len(src.splitlines())
+        assert "firstFn" in text and "secondFn" in text
+        assert complete is True and whole is True
+
+        # Prefix-recovery fallback returns Router.java instead of empty excerpt.
+        assert select_spans(snap, ["Router.java"], {"routed"}, {}) == []
+        fb_spans = select_spans(
+            snap,
+            ["Router.java"],
+            {"routed"},
+            {},
+            fallback_paths={"Router.java"},
+            recovery_prefixes=("rout",),
+        )
+        assert len(fb_spans) == 1
+        _ls, _le, fb_text, _r, fb_complete, fb_whole = fb_spans[0].render(
+            2000, expand_short_lines=25, expand_short_bytes=900
+        )
+        assert "class Router" in fb_text and fb_complete is True and fb_whole is True
