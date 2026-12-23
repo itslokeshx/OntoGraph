@@ -1465,6 +1465,20 @@ def _cmd_ui(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_tray(args: argparse.Namespace) -> int:
+    from ontograph.tray import launch_tray
+
+    return launch_tray(
+        cache_root=Path(args.cache_dir) if args.cache_dir else None,
+        ontograph_bin=args.ontograph_bin,
+        poll_seconds=int(args.poll_seconds),
+        check_only=bool(args.check),
+        status_json=bool(args.status_json),
+        do_install_autostart=bool(args.install_autostart),
+        do_remove_autostart=bool(args.remove_autostart),
+    )
+
+
 def _cmd_lifecycle(args: argparse.Namespace) -> int:
     from ontograph.index.lifecycle import (
         LifecycleConfig,
@@ -1970,6 +1984,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_ui.add_argument("--model-dir", default=None)
     p_ui.add_argument("--open", action="store_true", help="Open browser after binding")
     p_ui.set_defaults(func=_cmd_ui)
+
+    p_tray = sub.add_parser(
+        "tray", help="Optional lightweight Linux status tray (zero core GUI dependencies)"
+    )
+    p_tray.add_argument("--cache-dir", default=None)
+    p_tray.add_argument("--ontograph-bin", default=None)
+    p_tray.add_argument("--poll-seconds", type=int, default=2)
+    p_tray.add_argument("--check", action="store_true", help="Report detected tray backend")
+    p_tray.add_argument("--status-json", action="store_true", help="Print aggregated tray JSON")
+    p_tray.add_argument("--install-autostart", action="store_true")
+    p_tray.add_argument("--remove-autostart", action="store_true")
+    p_tray.set_defaults(func=_cmd_tray)
     return parser
 
 

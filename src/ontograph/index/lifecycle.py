@@ -631,12 +631,42 @@ def compact_lifecycle_summary(status: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def format_progress_update(summary: dict[str, Any]) -> tuple[float, float | None, str]:
+    """Convert a lifecycle snapshot or compact summary into (progress, total, message)."""
+    state = str(summary.get("st") or summary.get("state") or "UNKNOWN")
+    stage = str(summary.get("stg") or summary.get("stage") or "")
+    disc = max(0, int(summary.get("disc", summary.get("files_discovered", 0)) or 0))
+    proc = max(0, int(summary.get("proc", summary.get("files_processed", 0)) or 0))
+    idx = max(0, int(summary.get("idx", summary.get("files_indexed", 0)) or 0))
+    eta_ms = summary.get("eta_ms")
+    eta_ok = bool(summary.get("eta_q", summary.get("eta_qualified", False)))
+    if state == "READY":
+        total_n = float(disc if disc > 0 else max(idx, 1))
+        count_n = disc if disc > 0 else idx
+        msg = f"READY ({count_n} indexed)" if count_n > 0 else "READY"
+        return total_n, total_n, msg
+    if disc > 0:
+        cur = float(min(proc, disc))
+        total: float | None = float(disc)
+        msg = f"{state} {proc}/{disc}"
+    else:
+        cur = float(proc)
+        total = None
+        msg = f"{state} {stage}".strip() if stage else state
+    if eta_ok and isinstance(eta_ms, (int, float)) and eta_ms > 0:
+        msg = f"{msg} (eta {eta_ms / 1000.0:.1f}s)"
+    elif stage and disc > 0 and stage.lower() not in state.lower():
+        msg = f"{msg} ({stage})"
+    return cur, total, msg
+
+
 __all__ = [
     "LifecycleConfig",
     "LifecycleState",
     "WorkspaceLifecycleManager",
     "clear_control_command",
     "compact_lifecycle_summary",
+    "format_progress_update",
     "read_control_command",
     "write_control_command",
 ]

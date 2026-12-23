@@ -109,6 +109,34 @@ def _protocol_version(ctx: Context[Any, Any] | None) -> str | None:
         return None
 
 
+async def _emit_lifecycle_progress(
+    state: MCPAppState,
+    ctx: Context[Any, Any] | None,
+    *,
+    last_key: tuple[str, str, int, int] | None = None,
+    summary_override: dict[str, Any] | None = None,
+) -> tuple[str, str, int, int] | None:
+    if ctx is None:
+        return last_key
+    try:
+        summary = summary_override if summary_override is not None else state.lifecycle.progress()
+        cur_key = (
+            str(summary.get("st", summary.get("state", ""))),
+            str(summary.get("stg", summary.get("stage", ""))),
+            int(summary.get("proc", summary.get("files_processed", 0)) or 0),
+            int(summary.get("disc", summary.get("files_discovered", 0)) or 0),
+        )
+        if cur_key == last_key:
+            return last_key
+        from ontograph.index.lifecycle import format_progress_update
+
+        prog, total, msg = format_progress_update(summary)
+        await ctx.report_progress(prog, total, msg)
+        return cur_key
+    except Exception:
+        return last_key
+
+
 async def _run_bounded(
     state: MCPAppState,
     ctx: Context[Any, Any] | None,
@@ -116,6 +144,7 @@ async def _run_bounded(
     *,
     budget: BudgetArg | None = None,
     wait_initial: bool = True,
+    report_status_progress: bool = False,
 ) -> CallToolResult:
     sem = state.get_semaphore()
     proto = _protocol_version(ctx)
@@ -127,14 +156,23 @@ async def _run_bounded(
                 remaining = anyio.current_effective_deadline() - anyio.current_time()
                 timeout = max(0.0, min(2.5, remaining - 0.05))
                 until = anyio.current_time() + timeout
+                last_key: tuple[str, str, int, int] | None = None
                 with anyio.move_on_after(timeout):
                     async with state.initial_wait_lock:
-                        if not done.is_set():
-                            await anyio.to_thread.run_sync(
-                                done.wait, max(0.0, until - anyio.current_time())
-                            )
+                        while not done.is_set():
+                            last_key = await _emit_lifecycle_progress(state, ctx, last_key=last_key)
+                            left = max(0.0, until - anyio.current_time())
+                            if left <= 0.0:
+                                break
+                            await anyio.to_thread.run_sync(done.wait, min(0.25, left))
             async with sem:
-                return await anyio.to_thread.run_sync(fn)
+                result = await anyio.to_thread.run_sync(fn)
+            if report_status_progress:
+                sc = getattr(result, "structured_content", None)
+                raw_lc = sc.get("lc") if isinstance(sc, dict) else None
+                lc_obj = raw_lc if isinstance(raw_lc, dict) else None
+                await _emit_lifecycle_progress(state, ctx, summary_override=lc_obj)
+            return result
     except TimeoutError:
         state.metrics.record_timeout()
         state.metrics.record_error()
@@ -545,6 +583,7 @@ def build_mcp_server(
             lambda: handle_get_index_status(target_state, args, protocol_version=proto),
             budget=budget,
             wait_initial=False,
+            report_status_progress=True,
         )
 
     # Strictly forbid unknown tool arguments both in advertised JSON Schema and at runtime.
