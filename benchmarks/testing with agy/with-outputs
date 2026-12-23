@@ -7,264 +7,198 @@ loki@loki-TravelMate-P214-53:~/Desktop/testing/SoulSync$ agy
   ▄▀▀      ▀▀▄
 
 ────────────────────────────────────────────────────────────
-> In SoulLink Duo sessions, sync works for the first few seconds, but past ~10 seconds any play, pause, or seek snaps both partners back near 0:00.
+> Multi-word searches starting with the same word return results from an earlier
+  search, covers/karaoke rank above originals, and fast typing sometimes flashes
+  back to older results.
   
   Find the root cause, affected files, execution path, and exact fix.
   Do not modify files, search online, or run git status/diff/log.
   use ontograph mcp
 
-○ Thought for 4.2s (Initial assumption was a synchronization mismatch between client and server states. Inspection of the time normalization helper reveals a thresh...)
-● Explored 6 files (instructions.md, locate_bug.json, get_index_status.json, +3)
-● Called 1 MCP tool (ontograph/locate_bug)
-● Explored 2 files (useDuo.ts, roomHandlers.ts)
-● Called 1 MCP tool (ontograph/trace_dependencies)
-● Explored 2 files (PlayerProvider.tsx, duoSessionService.ts) (ctrl+o to expand)
+○ Thought for 17.0s (Analysis of caller expectations across multiple ranking m...)
+● Explored 8 files (instructions.md, locate_bug.json, get_task_context.json, +5)
+● Called 2 MCP tools (ontograph/locate_bug ×2) 
+… 9 more actions (6 reads, 3 tools) …
+● Ran 2 commands (rg -n "coverPenalty"...: failed · grep -rn "coverPenal...)
+● Explored 2 files (rankingEngine.ts, searchEnhancer.ts) (ctrl+o to expand)
 
-▸ Thought for 8s
+▸ Thought for 5s
 
-  Root Cause
+  All three symptoms map to separate bugs across the search route, ranking
+  engine, and frontend search hook.
 
-  In backend/src/socket/roomHandlers.ts:42-47, asFiniteTime() mistakenly treats any currentTime greater than 10 as milliseconds and divides it by 1000:
+  1. Multi-word searches starting with the same word return earlier results
 
-    function asFiniteTime(val: unknown): number | null {
-      if (typeof val !== "number" || !Number.isFinite(val) || val < 0) {
-        return null;
-      }
-      return val > 10 ? val / 1000 : val;
-    }
+  • Root cause: The Redis cache key and cache.singleFlight key only use the
+  first whitespace-separated word of the query (q.split(/\s+/)[0].toLowerCase()),
+  dropping all remaining words. Any two queries sharing the same leading word,
+  language, and user ID collide on the exact same cache entry (TTL 3600s for 1–2
+  words, 600s for 3–4 words, 180s for 5+ words).
+  • Affected file: backend/src/routes/search.ts:57
+  • Execution path:
+      1. GET /api/search?q=... enters router.get("/")
+      (backend/src/routes/search.ts:46-70).
+      2. Line 57 computes:
+	const cacheKey =
+	`search:v12:${q.split(/\s+/)[0].toLowerCase()}:${lang}:${userId ||
+	"guest"}`;
 
-  The frontend sends currentTime in seconds (directly from HTMLAudioElement.currentTime and the seek handler). For values <= 10, asFiniteTime() returns the value
-  unchanged, so sync works during the first ~10 seconds. Once playback passes 10 seconds, val / 1000 shrinks the timestamp to near zero (e.g., 11 → 0.011s, 120 →
-  0.12s), broadcasts that corrupted value to the room, and persists it in room.currentTime and the database.
+      3. Line 59 checks redisGet(cacheKey). If an earlier query started with the
+      same word, it returns that cached response immediately (lines 60–66).
+      4. On a miss, cache.singleFlight(cacheKey, ...)
+      (backend/src/routes/search.ts:74) also deduplicates concurrent in-flight
+      requests by the same truncated key and writes the result back under it via
+      redisSet(cacheKey, ...) (backend/src/routes/search.ts:494).
+  • Exact fix: Key on the normalized full query instead of just the first token
+  in backend/src/routes/search.ts:57:
+    const normalizedQ = q.toLowerCase().replace(/\s+/g, " ");
+    const cacheKey = `search:v12:${normalizedQ}:${lang}:${userId || "guest"}`;
+  (Alternatively, reuse normalizeSearchKey(q) from
+  backend/src/services/searchEnhancer.ts:1270-1278 as
+  backend/src/services/searchEnhancer.ts:1294 does, though note it sorts tokens
+  so word order is ignored.)
   ──────
-  Affected Files
+  2. Covers and karaoke rank above originals
 
-  • **backend/src/socket/roomHandlers.ts** — Primary bug in asFiniteTime() (L42–L47); called by duo:sync-play (L363–L386), duo:sync-pause (L389–L411), and duo:sync-
-  seek (L414–L435).
-  • **frontend/src/providers/PlayerProvider.tsx** — Sends currentTime in seconds from handleSeek() (L175–L184), <audio onPlay> (L796–L806), and <audio onPause>
-  (L807–L819).
-  • **frontend/src/duo/useDuo.ts** — Emits duo:sync-play/duo:sync-pause/duo:sync-seek (L286–L305) and applies incoming duo:receive-play (L594–L606), duo:receive-pause
-  (L607–L619), and duo:receive-seek (L620–L626).
-  • **backend/src/services/duoSessionService.ts** — Persists the already-corrupted currentTime via updatePlayState() (L24–L26) and updateSession() (L8–L10).
+  • Root cause: A double negative between coverPenalty() and searchRanker.ts.
+  coverPenalty() in scoringUtils.ts already returns negative numbers (-120 for
+  hard keywords like cover, karaoke, tribute, recreation, instrumental version;
+  -30 for soft keywords like lofi, slowed, reverb, remix), but searchRanker.ts
+  subtracts it (score -= coverPenalty(...)), turning penalties into +120 and +30
+  boosts.
+  • Affected files:
+      • backend/src/services/searchRanker.ts:149 (buggy call site)
+      • backend/src/services/scoringUtils.ts:82-150 (definition; returns -120 at
+      line 124 and -30 at line 144)
+  • Execution path:
+      1. GET /api/search calls rankSongs(...) (backend/src/routes/search.ts:254).
+      2. rankSongs delegates to rankSearchResults
+      (backend/src/services/searchRanker.ts:802-818).
+      3. rankSearchResults calls computeScore(...)
+      (backend/src/services/searchRanker.ts:70).
+      4. Line 149 executes:
+	score -= coverPenalty(title, query.toLowerCase());
+
+      5. For a cover/karaoke track, coverPenalty returns -120, so score -= -120
+      adds +120 points instead of subtracting 120.
+  • Exact fix: Change -= to += in backend/src/services/searchRanker.ts:149:
+    score += coverPenalty(title, query.toLowerCase());
+  Do not negate the return value inside scoringUtils.coverPenalty(), because all
+  other callers already expect negative values:
+      • backend/src/services/rankingEngine.ts:123-125 (score += pen;)
+      • backend/src/services/upNextEngine.ts:209 and
+      backend/src/services/upNextEngine.ts:558 ((signals.coverPenalty || 0) < 0)
+
   ──────
-  Execution Path
+  3. Fast typing sometimes flashes back to older results
 
-  1. Sender triggers play/pause/seek in frontend/src/providers/PlayerProvider.tsx:
-      • Play: onPlay → duo.syncPlay(e.currentTarget.currentTime, currentSong?.id || "") (L803)
-      • Pause: onPause → duo.syncPause(e.currentTarget.currentTime) (L816)
-      • Seek: handleSeek(time) → duo.syncSeek(time) (L181)
-  2. Client emits socket event in frontend/src/duo/useDuo.ts:286-305 with currentTime in seconds via emitWhenReady().
-  3. Server corrupts timestamp in backend/src/socket/roomHandlers.ts:
-      • duo:sync-play (L365), duo:sync-pause (L391), and duo:sync-seek (L416) all call asFiniteTime(payload.currentTime).
-      • Because currentTime > 10, line 46 divides it by 1000.
-      • The server stores the divided value in room.currentTime, persists it via DuoSessionService.updatePlayState() / DuoSessionService.updateSession(), and
-      broadcasts it via socket.to(code).emit("duo:receive-*", { currentTime, ... }).
-  4. Receiver snaps near 0:00 in frontend/src/duo/useDuo.ts:594-626:
-      • duo:receive-play checks Math.abs(audio.currentTime - ct) > 2, which passes when the receiver is past 2s and the incoming ct is ~0.01s, setting audio.
-      currentTime = ct.
-      • duo:receive-pause and duo:receive-seek unconditionally set audio.currentTime = ct and setCurrentTime(ct).
+  • Root cause: doSearch overwrites abortRef.current with a new AbortController
+  without aborting the previous in-flight request and without checking whether
+  the resolving request is still the active one. (In contrast,
+  fetchRemoteSuggestions, term.length < 2, reset, and the unmount cleanup all
+  call abort().)
+  • Affected file: frontend/src/hooks/useSearch.ts:250-295
+  • Execution path:
+      1. Debounced query changes trigger useEffect(() => {
+      doSearch(debouncedQuery); }, ...)
+      (frontend/src/hooks/useSearch.ts:298-300).
+      2. Request A starts; line 264 sets abortRef.current = new
+      AbortController().
+      3. Before Request A finishes, a newer debounced query triggers Request B.
+      Line 264 overwrites abortRef.current without calling abortRef.current?.
+      abort(), leaving Request A in flight.
+      4. Request B finishes first and calls setResult(dataB) / setState(...).
+      5. Request A finishes later (or errors) and unconditionally calls
+      setResult(dataA) / setState(...) (lines 283–293), reverting the displayed
+      results back to the older query (or setting "error").
+  • Exact fix: Abort the previous controller before creating the new one, and
+  guard state updates against superseded/aborted requests in
+  frontend/src/hooks/useSearch.ts:260-294:
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    
+    try {
+      const { data } = await api.get<SmartSearchResult>("/api/search", {
+        params: {
+          q: term,
+          limit: 50,
+          ...(preferredLang ? { lang: preferredLang } : {}),
+        },
+        signal: controller.signal,
+        timeout: 12000,
+      });
+      if (controller.signal.aborted || abortRef.current !== controller) return;
 
-  ──────
-  Exact Fix
-
-  In backend/src/socket/roomHandlers.ts:42-47, return val directly without dividing by 1000:
-
-     function asFiniteTime(val: unknown): number | null {
-       if (typeof val !== "number" || !Number.isFinite(val) || val < 0) {
-         return null;
-       }
-    -  return val > 10 ? val / 1000 : val;
-    +  return val;
-     }
-
-  (Note: No files were modified.)
-
-─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
->
-────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── ctx 10% ──
-? for shortcuts         
-
-
-
-  (Note: No files were modified.)
-
-───────────────────────────────────────────────────────────────────────────────────
->
-──────────────────────────────────────────────────────────────────────── ctx 10% ──
-└ Context Usage
-◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉      Gemini Helium (Medium)
-◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ □ □ □ □ □      50.9k/512.0k tokens (9.9%)
-□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      Auto-compact at 512.0k tokens (server
-□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      default)
-□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      To override, set
-□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      AGY_CLI_AUTO_COMPACT_OVERRIDE (e.g.
-□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      800000, 800K, 80%)
-□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      Token usage by category
-□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ User messages: 244 tokens (0.0%)
-□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ Agent responses: 1.5k tokens (0.3%)
-□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ Tool calls: 31.6k tokens (6.2%)
-□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ System prompt: 4.4k tokens (0.9%)
-□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ System tools: 11.4k tokens (2.2%)
-□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ Skills: 1.1k tokens (0.2%)
-□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ Subagents: 606 tokens (0.1%)
-□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ MCP tools: 199 tokens (0.0%)
-□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      □ Free space: 461.1k (90.1%)
-
-
-Related: /artifact · /skill · /rewind
-  ↑/↓ Scroll · pgup/pgdown Page · ctrl+end Bottom · ctrl+home Top · esc Close
-
-loki@loki-TravelMate-P214-53:~/Desktop/testing/SoulSync$ agy
-
-      ▄▀▀▄        Antigravity CLI 1.6.3
-     ▀▀▀▀▀▀       refaleblack@gmail.com (Google AI Pro)
-    ▀▀▀▀▀▀▀▀      Gemini Helium (Medium)
-   ▄▀▀    ▀▀▄     ~/Desktop/testing/SoulSync
-  ▄▀▀      ▀▀▄
-
-────────────────────────────────────────────────────────────
-> In SoulLink Duo sessions, sync works for the first few seconds, but past ~10
-  seconds any play, pause, or seek snaps both partners back near 0:00.
-  
-  Find the root cause, affected files, execution path, and exact fix.
-  Do not modify files, search online, or run git status/diff/log.
-  use ontograph mcp
-
-● Explored 7 files (instructions.md, locate_bug.json, get_task_context.json, +4)
-● Called 1 MCP tool (ontograph/locate_bug)
-● Explored 3 files (useDuo.ts, roomHandlers.ts, PlayerProvider.tsx)
-● Called 2 MCP tools (ontograph/find_symbol, ontograph/expand_context)
-● Explored 1 file (duoSessionService.ts) (ctrl+o to expand)
-
-▸ Thought for 12s
-
-  Root Cause
-
-  In backend/src/socket/roomHandlers.ts:43-48, asFiniteTime() mistakenly treats
-  any playback timestamp greater than 10 as milliseconds and divides it by 1000:
-
-    function asFiniteTime(val: unknown): number | null {
-      if (typeof val !== "number" || !Number.isFinite(val) || val < 0) {
-        return null;
-      }
-      return val > 10 ? val / 1000 : val;
+      const safeData = {
+        ...data,
+        songs: data.songs || [],
+        albums: data.albums || [],
+        artists: data.artists || [],
+      };
+      setResult(safeData);
+      const hasResults =
+        safeData.songs.length > 0 ||
+        safeData.albums.length > 0 ||
+        safeData.artists.length > 0;
+      setState(hasResults ? "results" : "no-results");
+    } catch (err: any) {
+      if (
+        err.name === "CanceledError" ||
+        err.code === "ERR_CANCELED" ||
+        controller.signal.aborted ||
+        abortRef.current !== controller
+      ) return;
+      console.error("Search error:", err);
+      setState("error");
     }
 
-  The frontend always sends currentTime in seconds (directly from
-  HTMLAudioElement.currentTime). So:
-
-  • At <= 10s: val is returned unchanged and sync works.
-  • At > 10s: val is divided by 1000 (e.g. 15s → 0.015s, 120s → 0.12s), snapping
-  playback back near 0:00.
-
-  Affected Files
-
-  1. Primary bug: backend/src/socket/roomHandlers.ts:43-48 (asFiniteTime and its
-  callers in duo:sync-play, duo:sync-pause, duo:sync-seek)
-  2. Senders (working in seconds):
-      • frontend/src/providers/PlayerProvider.tsx:172-179 (handleSeek)
-      • frontend/src/providers/PlayerProvider.tsx:796-819 (<audio onPlay> /
-      <audio onPause>)
-      • frontend/src/duo/useDuo.ts:284-303 (syncPlay, syncPause, syncSeek)
-  3. Receivers: frontend/src/duo/useDuo.ts:596-633 (duo:receive-play,
-  duo:receive-pause, duo:receive-seek)
-  4. Persistence (stores the corrupted value):
-  backend/src/services/duoSessionService.ts:24-26 (updatePlayState,
-  updateSession)
-
-  Execution Path
-
-  1. Partner A plays, pauses, or seeks past 10s:
-      • PlayerProvider.tsx sends audio.currentTime (seconds) via duo.syncPlay /
-      duo.syncPause / duo.syncSeek in useDuo.ts.
-      • useDuo.ts emits duo:sync-play, duo:sync-pause, or duo:sync-seek with {
-      currentTime }.
-  2. Backend setupRoomHandlers in backend/src/socket/roomHandlers.ts:349-423
-  validates payload.currentTime via asFiniteTime():
-      • duo:sync-play (lines 349–374) → currentTime / 1000
-      • duo:sync-pause (lines 376–399) → currentTime / 1000
-      • duo:sync-seek (lines 401–423) → currentTime / 1000
-  3. Backend writes the corrupted near-zero time to room.currentTime and MongoDB,
-  then emits duo:receive-play / duo:receive-pause / duo:receive-seek to the
-  partner.
-  4. Partner B handles the event in frontend/src/duo/useDuo.ts:596-633:
-      • duo:receive-play: sees Math.abs(audio.currentTime - ct) > 2 and sets
-      audio.currentTime = ct (near 0:00).
-      • duo:receive-pause: sets audio.currentTime = ct and setCurrentTime(ct),
-      then calls audio.pause().
-      • duo:receive-seek: sets audio.currentTime = data.currentTime and
-      setCurrentTime(data.currentTime).
-  5. Why both partners snap back on pause: duo:receive-pause in
-  frontend/src/duo/useDuo.ts:611-624 does not set callbackRefs.current.
-  isRemoteActionRef.current = true before calling audio.pause(), so Partner B's
-  <audio onPause> handler echoes the near-zero currentTime back to Partner A via
-  duo.syncPause.
-
-  Exact Fix
-
-  1. In backend/src/socket/roomHandlers.ts:43-48, return val directly in seconds
-  instead of dividing by 1000:
-
-    function asFiniteTime(val: unknown): number | null {
-      if (typeof val !== "number" || !Number.isFinite(val) || val < 0) {
-        return null;
-      }
-      return val;
-    }
-
-  2. Optionally, in frontend/src/duo/useDuo.ts:611-624, also guard duo:receive-
-  pause from echoing back to the sender (matching duo:receive-play):
-
-    case "duo:receive-pause": {
-      const audio = callbackRefs.current.audioRef.current;
-      if (audio) {
-        const ct = data?.currentTime;
-        if (ct != null) {
-          audio.currentTime = ct;
-          callbackRefs.current.setCurrentTime(ct);
-        }
-
-        callbackRefs.current.isRemoteActionRef.current = true;
-        audio.pause();
-        callbackRefs.current.setIsPlaying(false);
-      }
-      break;
-    }
 
   Sources:
+    ▸ github.com
+    ▸ github.com
     ▸ github.com
 
   (ctrl+o to expand)
 
 ───────────────────────────────────────────────────────────────────────────────────
 >
-────────────────
+──────────────────────────────────────────────────────────────────────── ctx 10% ──
+? for shortcuts                            aut
+
+
+
+    ▸ github.com
+    ▸ github.com
+
+  (ctrl+o to expand)
+
 ───────────────────────────────────────────────────────────────────────────────────
 >
 ──────────────────────────────────────────────────────────────────────── ctx 10% ──
 └ Context Usage
 ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉      Gemini Helium (Medium)
-◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ □ □ □ □ □      51.0k/512.0k tokens (10.0%)
+◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ □ □ □ □ □ □      49.3k/512.0k tokens (9.6%)
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      Auto-compact at 512.0k tokens (server
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      default)
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      To override, set
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      AGY_CLI_AUTO_COMPACT_OVERRIDE (e.g.
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      800000, 800K, 80%)
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      Token usage by category
-□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ User messages: 244 tokens (0.0%)
-□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ Agent responses: 1.3k tokens (0.2%)
-□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ Tool calls: 31.9k tokens (6.2%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ User messages: 256 tokens (0.1%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ Agent responses: 2.8k tokens (0.5%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ Tool calls: 28.6k tokens (5.6%)
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ System prompt: 4.4k tokens (0.9%)
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ System tools: 11.4k tokens (2.2%)
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ Skills: 1.1k tokens (0.2%)
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ Subagents: 606 tokens (0.1%)
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ MCP tools: 199 tokens (0.0%)
-□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      □ Free space: 461.0k (90.0%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      □ Free space: 462.7k (90.4%)
 
 
 Related: /artifact · /skill · /rewind
   ↑/↓ Scroll · pgup/pgdown Page · ctrl+end Bottom · ctrl+home Top · esc Close
-                                          auto · Gemini Helium · medium · ▂ 13%(1h
+
 
 loki@loki-TravelMate-P214-53:~/Desktop/testing/SoulSync$ agy
 
@@ -275,118 +209,345 @@ loki@loki-TravelMate-P214-53:~/Desktop/testing/SoulSync$ agy
   ▄▀▀      ▀▀▄
 
 ────────────────────────────────────────────────────────────
-> In SoulLink Duo sessions, sync works for the first few seconds, but past ~10
-  seconds any play, pause, or seek snaps both partners back near 0:00.
+> Multi-word searches starting with the same word return results from an earlier
+  search, covers/karaoke rank above originals, and fast typing sometimes flashes
+  back to older results.
   
   Find the root cause, affected files, execution path, and exact fix.
   Do not modify files, search online, or run git status/diff/log.
   use ontograph mcp
 
-○ Thought for 2.2s (Initial analysis targets the media synchronization logic w...)
-● Explored 4 files (instructions.md, locate_bug.json, get_task_context.json, +1)
+○ Thought for 12.4s (Scrutiny of keyword scoring callers reveals that the pena...)
+● Explored 5 files (instructions.md, get_index_status.json, locate_bug.json, +2)
 ● Called 1 MCP tool (ontograph/locate_bug)
-● Explored 9 files (expand_context.json, find_symbol.json, trace_dependencies...)
-● Called 2 MCP tools (ontograph/find_symbol, ontograph/tr...) (ctrl+o to expand)
+… 13 more actions (8 reads, 5 tools) …
+● Ran 4 commands (+1 · rg -n "cacheKey\s*="...: failed · grep -rn "coverPenal...)
+● Explored 2 files (rankingEngine.ts, upNextEngine.ts) (ctrl+o to expand)
 
-▸ Thought for 13s
+▸ Thought for 6s
 
-  Root Cause
+  There are three separate bugs causing these symptoms.
+  ──────
+  1. Multi-word searches with the same first word return earlier results
 
-  In backend/src/socket/roomHandlers.ts:43-48, asFiniteTime() assumes any
-  timestamp greater than 10 is in milliseconds and divides it by 1000:
+  • Affected file: backend/src/routes/search.ts:56-75 (also written at
+  backend/src/routes/search.ts:498-502)
+  • Execution path: GET /api/search → builds cacheKey → redisGet(cacheKey) → on
+  miss, cache.singleFlight(cacheKey, ...) → redisSet(cacheKey, ...)
+  • Root cause: Line 57 builds the Redis and single-flight cache key using only
+  the first word of the query:
+    const cacheKey =
+    `search:v12:${q.split(/\s+/)[0].toLowerCase()}:${lang}:${userId ||
+    "guest"}`;
+  Searching "love story" caches under search:v12:love:<lang>:<userId>. Any
+  subsequent search starting with "love" (e.g., "love songs") hits the same
+  Redis key and returns the cached "love story" payload. (By contrast,
+  /suggestions at backend/src/routes/search.ts:611 already keys on the full
+  lowercased query.)
+  • Exact fix: Include the full normalized query in cacheKey:
+    const normalizedKey = q.toLowerCase().replace(/\s+/g, " ");
+    const cacheKey = `search:v12:${normalizedKey}:${lang}:${userId || "guest"}`;
+  (Alternatively, normalizeSearchKey(q) from 
+  backend/src/services/searchEnhancer.ts can be used if word-order-insensitive
+  caching is desired.)
+  ──────
+  2. Covers and karaoke rank above originals
 
-    function asFiniteTime(val: unknown): number | null {
-      if (typeof val !== "number" || !Number.isFinite(val) || val < 0) {
-        return null;
+  • Affected files:
+      • backend/src/services/searchRanker.ts:148-149
+      • backend/src/services/scoringUtils.ts:82-150
+  • Execution path: GET /api/search (and /suggestions) → rankSongs() →
+  rankSearchResults() → computeScore() → coverPenalty()
+  • Root cause: A double-negative sign bug. coverPenalty() in
+  backend/src/services/scoringUtils.ts:82-150 returns negative values (-120 for
+  hard keywords such as "cover", "karaoke", "tribute", "recreation", "fan made",
+  "unofficial"; -30 for soft keywords such as "lofi", "slowed", "reverb",
+  "remix", "mashup"; 0 otherwise).
+  In backend/src/services/searchRanker.ts:149, computeScore() subtracts it:
+    score -= coverPenalty(title, query.toLowerCase());
+  That turns -120 into +120 and -30 into +30, boosting covers and karaoke well
+  above originals. All other callers of scoringUtils.
+  coverPenalty—backend/src/services/rankingEngine.ts:123-125 and
+  backend/src/services/upNextEngine.ts:209-213—expect negative return values and
+  add them with +=.
+  • Exact fix: Change -= to += at backend/src/services/searchRanker.ts:149 (do
+  not flip the sign in scoringUtils.ts):
+    score += coverPenalty(title, query.toLowerCase());
+
+  ──────
+  3. Fast typing flashes back to older results
+
+  • Affected file: frontend/src/hooks/useSearch.ts:256-298
+  • Execution path: query changes → debouncedQuery (280 ms) updates → useEffect
+  calls doSearch(debouncedQuery) → api.get("/api/search", { signal: abortRef.
+  current.signal }) → setResult(safeData) / setState(...)
+  • Root cause: Unlike fetchRemoteSuggestions() at
+  frontend/src/hooks/useSearch.ts:161 and the term.length < 2 branch at
+  frontend/src/hooks/useSearch.ts:259, doSearch() never aborts the previous in-
+  flight request before overwriting abortRef.current at
+  frontend/src/hooks/useSearch.ts:269:
+    abortRef.current = new AbortController();
+  When an earlier request resolves after a newer one, it unconditionally calls
+  setResult(safeData) and setState(...), flashing stale results back onto the
+  screen.
+  • Exact fix: Abort the previous controller before creating a new one, capture
+  the local controller instance, and guard state updates in case a response
+  raced right as it was aborted:
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    try {
+      const { data } = await api.get<SmartSearchResult>("/api/search", {
+        params: {
+          q: term,
+          limit: 50,
+          ...(preferredLang ? { lang: preferredLang } : {}),
+        },
+        signal: controller.signal,
+        timeout: 12000,
+      });
+      if (controller.signal.aborted || abortRef.current !== controller) return;
+      // ...setResult / setState
+    } catch (err: any) {
+      if (
+        err.name === "CanceledError" ||
+        err.code === "ERR_CANCELED" ||
+        controller.signal.aborted
+      ) {
+        return;
       }
-      return val > 10 ? val / 1000 : val;
+      console.error("Search error:", err);
+      setState("error");
     }
 
-  The frontend sends HTMLAudioElement.currentTime in seconds, not milliseconds.
-  For the first 10 seconds (0 <= val <= 10) values pass through untouched. Once
-  playback passes 10 seconds (val > 10), asFiniteTime() scales them down by
-  1000× (e.g., 12s → 0.012s, 180s → 0.18s), snapping playback back near 0:00 and
-  persisting that corrupted value to the room and database.
-  ──────
-  Affected Files
 
-  • Bug location: backend/src/socket/roomHandlers.ts
-      • asFiniteTime (lines 43–48)
-      • duo:sync-play (lines 364–388)
-      • duo:sync-pause (lines 391–414)
-      • duo:sync-seek (lines 417–439)
-  • Senders & receivers (correctly using seconds):
-      • frontend/src/providers/PlayerProvider.tsx — handleSeek (lines 166–175),
-      <audio onPlay> (lines 797–807), <audio onPause> (lines 808–820)
-      • frontend/src/duo/useDuo.ts — syncPlay/syncPause/syncSeek (lines 282–300),
-      duo:partner-joined (line 486), duo:partner-reconnected (line 535), and
-      duo:receive-play/pause/seek (lines 581–616)
-  • Persistence (stores the corrupted currentTime):
-      • backend/src/services/duoSessionService.ts — updatePlayState
-      (lines 24–26) and updateSession (lines 8–10)
-
-  ──────
-  Execution Path
-
-  1. Play: PlayerProvider.tsx (<audio onPlay>) → useDuo.ts (syncPlay emits
-  duo:sync-play with currentTime in seconds) → roomHandlers.ts (asFiniteTime
-  divides > 10 by 1000, updates room.currentTime & DB, emits duo:receive-play) →
-  partner's useDuo.ts sees Math.abs(audio.currentTime - ct) > 2 and sets audio.
-  currentTime = ct (near 0:00).
-  2. Pause: PlayerProvider.tsx (<audio onPause>) → useDuo.ts (syncPause emits
-  duo:sync-pause) → roomHandlers.ts (asFiniteTime divides > 10 by 1000, emits
-  duo:receive-pause) → partner's useDuo.ts sets audio.currentTime = ct and
-  setCurrentTime(ct).
-  3. Seek: PlayerProvider.tsx (handleSeek) → useDuo.ts (syncSeek emits duo:sync-
-  seek) → roomHandlers.ts (asFiniteTime divides > 10 by 1000, emits duo:receive-
-  seek) → partner's useDuo.ts sets audio.currentTime = data.currentTime and
-  setCurrentTime(data.currentTime).
-
-  When the snapped partner subsequently triggers play/pause/seek (or emits a
-  pause/play event after seeking near 0:00), the initiator gets pulled back near
-  0:00 as well, and duo:receive-seek/pause/play leaves room.currentTime near
-  0:00 in both memory and MongoDB.
-  ──────
-  Exact Fix
-
-  In backend/src/socket/roomHandlers.ts:43-48, stop dividing values > 10 by 1000
-  and return val directly:
-
-    function asFiniteTime(val: unknown): number | null {
-      if (typeof val !== "number" || !Number.isFinite(val) || val < 0) {
-        return null;
-      }
-      return val;
-    }
+  No files were modified and no git commands or web searches were run.
 
 ───────────────────────────────────────────────────────────────────────────────────
 >
-────────────────────────────
+──────────────────────────────────────────────────────────────────────── ctx 12% ──
+? for shortcuts  
 
+
+───────────────────────────────────────────────────────────────────────────────────
+>
+──────────────────────────────────────────────────────────────────────── ctx 12% ──
+└ Context Usage
+◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉      Gemini Helium (Medium)
+◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉      61.0k/512.0k tokens (11.9%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      Auto-compact at 512.0k tokens (server
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      default)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      To override, set
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      AGY_CLI_AUTO_COMPACT_OVERRIDE (e.g.
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      800000, 800K, 80%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      Token usage by category
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ User messages: 256 tokens (0.1%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ Agent responses: 2.7k tokens (0.5%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ Tool calls: 40.4k tokens (7.9%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ System prompt: 4.4k tokens (0.9%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ System tools: 11.4k tokens (2.2%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ Skills: 1.1k tokens (0.2%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ Subagents: 606 tokens (0.1%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ MCP tools: 199 tokens (0.0%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      □ Free space: 451.0k (88.1%)
+
+
+Related: /artifact · /skill · /rewind
+  ↑/↓ Scroll · pgup/pgdown Page · ctrl+end Bottom · ctrl+home Top · esc Close
+                                           auto · Gemini Helium · medium · ▁ 9%(
+
+
+loki@loki-TravelMate-P214-53:~/Desktop/testing/SoulSync$ agy
+
+      ▄▀▀▄        Antigravity CLI 1.6.3
+     ▀▀▀▀▀▀       refaleblack@gmail.com (Google AI Pro)
+    ▀▀▀▀▀▀▀▀      Gemini Helium (Medium)
+   ▄▀▀    ▀▀▄     ~/Desktop/testing/SoulSync
+  ▄▀▀      ▀▀▄
+
+────────────────────────────────────────────────────────────
+> Multi-word searches starting with the same word return results from an earlier
+  search, covers/karaoke rank above originals, and fast typing sometimes flashes
+  back to older results.
+  
+  Find the root cause, affected files, execution path, and exact fix.
+  Do not modify files, search online, or run git status/diff/log.
+  use ontograph mcp
+
+○ Thought for 21.2s (Initial suspicion targeted the scoring logic, but inspect...)
+● Explored 7 files (instructions.md, get_index_status.json, get_task_context.j...)
+● Called 2 MCP tools (ontograph/locate_bug ×2) 
+● Explored 5 files (searchRanker.ts, searchEnhancer.ts, useSearch.ts, +2)
+● Called 3 MCP tools (ontograph/trace_dependencies ×2, ontograph/find_symbol)
+● Ran 2 commands (+1 · grep -rn "search:v12" backend/src) (ctrl+o to expand)
+
+▸ Thought for 5s
+
+  All three symptoms have distinct, independent root causes across the backend
+  search route, ranker, and frontend search hook.
+  ──────
+  1. Multi-word searches starting with the same word return results from an     
+  earlier search
+
+  • Root Cause: The Redis cache key and singleFlight coalescing key only include
+  the first word of the query (q.split(/\s+/)[0].toLowerCase()). Any later
+  search sharing that first word (e.g., "love story" → "love me like you do")
+  hits the same cache entry or coalesces onto the same in-flight request.
+  • Affected Files:
+      • backend/src/routes/search.ts:57-74 (cache read & cache.singleFlight key)
+      • backend/src/routes/search.ts:502 (cache write)
+      • backend/src/services/cache.ts:44-62 (singleFlight deduplicates by key)
+  • Execution Path:
+  GET /api/search?q=<multi-word> → backend/src/routes/search.ts:57 computes
+  search:v12:<first-word>:<lang>:<userId> → redisGet(cacheKey) returns the
+  earlier search's cached payload (or cache.singleFlight(cacheKey, ...) returns
+  its in-flight promise) → redisSet(cacheKey, ...) overwrites/populates the same
+  first-word key.
+  (Note: backend/src/services/searchEnhancer.ts:1294 already uses
+  normalizeSearchKey(query) for its own search:v12: key, whereas routes/search.
+  ts does not.)
+  • Exact Fix:
+  Replace line 57 in backend/src/routes/search.ts:57 so the full normalized
+  query is used in the key (preserving word order, since titleMatchScore and
+  parseQuery depend on phrase order):
+    const normalizedQ = q.toLowerCase().replace(/\s+/g, " ");
+    const cacheKey = `search:v12:${normalizedQ}:${lang}:${userId || "guest"}`;
+  (Alternatively, import and use normalizeSearchKey(q) from
+  backend/src/services/searchEnhancer.ts:1270-1278 if order-independent caching
+  is acceptable.)
+  ──────
+  2. Covers and karaoke rank above originals
+
+  • Root Cause: Inverted sign bug in computeScore(). coverPenalty() returns
+  negative values (-120 for hard keywords like cover, karaoke, recreation,
+  tribute, and -30 for soft keywords like lofi, slowed, remix, mashup), but
+  searchRanker.ts subtracts it (score -= coverPenalty(...)). Subtracting -120
+  adds +120, boosting covers and karaoke far above originals. Every other caller
+  in the codebase (recommendationEngine.ts, rankingEngine.ts, upNextEngine.ts)
+  adds it with score += coverPenalty(...).
+  • Affected Files:
+      • backend/src/services/searchRanker.ts:148-149 (inverted sign)
+      • backend/src/services/scoringUtils.ts:82-151 (returns negative penalties
+      -120 / -30 / 0)
+  • Execution Path:
+  GET /api/search → rankSongs() → rankSearchResults() → computeScore() →
+  backend/src/services/searchRanker.ts:149 calls score -= coverPenalty(title,
+  query.toLowerCase()) → covers/karaoke receive +120 instead of -120 (and
+  lofi/slowed/remix receive +30 instead of -30).
+  • Exact Fix:
+  Change -= to += at backend/src/services/searchRanker.ts:149:
+    score += coverPenalty(title, query.toLowerCase());
+
+  ──────
+  3. Fast typing sometimes flashes back to older results
+
+  • Root Cause: In useSearch.ts, doSearch() creates a new AbortController and
+  overwrites abortRef.current without aborting the previous in-flight request.
+  It also never checks whether the response belongs to the latest request before
+  calling setResult() / setState(). If an earlier request resolves after a newer
+  request starts (or finishes), the stale response overwrites the UI.
+  • Affected Files:
+      • frontend/src/hooks/useSearch.ts:255-300
+      • Caller: SearchPage in frontend/src/pages/SearchPage.tsx
+  • Execution Path:
+  Rapid input updates debouncedQuery (280 ms) → useEffect invokes
+  doSearch(debouncedQuery) → frontend/src/hooks/useSearch.ts:268 overwrites
+  abortRef.current without calling .abort() on the prior controller → both HTTP
+  requests remain in flight → whichever resolves last calls setResult(safeData)
+  and setState(...) unconditionally, flashing stale results back on screen.
+  • Exact Fix:
+  Abort the previous request before creating a new AbortController, and guard
+  state updates against stale/aborted requests in
+  frontend/src/hooks/useSearch.ts:255-300:
+    // Clear immediately so old results never bleed into new search
+    setResult(null);
+    setState("loading");
+    
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    
+    try {
+      const { data } = await api.get<SmartSearchResult>("/api/search", {
+        params: {
+          q: term,
+          limit: 50,
+          ...(preferredLang ? { lang: preferredLang } : {}),
+        },
+        signal: controller.signal,
+        timeout: 12000,
+      });
+
+      if (controller.signal.aborted || abortRef.current !== controller) return;
+
+      // Ensure arrays are always defined to prevent runtime errors
+      const safeData = {
+        ...data,
+        songs: data.songs || [],
+        albums: data.albums || [],
+        artists: data.artists || [],
+      };
+      setResult(safeData);
+      const hasResults =
+        safeData.songs.length > 0 ||
+        safeData.albums.length > 0 ||
+        safeData.artists.length > 0;
+      setState(hasResults ? "results" : "no-results");
+    } catch (err: any) {
+      if (
+        controller.signal.aborted ||
+        abortRef.current !== controller ||
+        err.name === "CanceledError" ||
+        err.code === "ERR_CANCELED"
+      ) {
+        return;
+      }
+      console.error("Search error:", err);
+      setState("error");
+    }
+
+
+  Sources:
+    ▸ github.com
+    ▸ github.com
+    ▸ github.com
+
+  (ctrl+o to expand)
+
+───────────────────────────────────────────────────────────────────────────────────
+>
+─────────────────────────────────────
+  (ctrl+o to expand)
+
+───────────────────────────────────────────────────────────────────────────────────
+>
 ──────────────────────────────────────────────────────────────────────── ctx 11% ──
 └ Context Usage
 ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉      Gemini Helium (Medium)
-◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ □ □      55.5k/512.0k tokens (10.8%)
+◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ □ □ □      55.0k/512.0k tokens (10.7%)
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      Auto-compact at 512.0k tokens (server
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      default)
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      To override, set
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      AGY_CLI_AUTO_COMPACT_OVERRIDE (e.g.
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      800000, 800K, 80%)
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      Token usage by category
-□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ User messages: 244 tokens (0.0%)
-□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ Agent responses: 1.5k tokens (0.3%)
-□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ Tool calls: 36.0k tokens (7.0%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ User messages: 256 tokens (0.1%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ Agent responses: 2.8k tokens (0.6%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ Tool calls: 34.3k tokens (6.7%)
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ System prompt: 4.4k tokens (0.9%)
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ System tools: 11.4k tokens (2.2%)
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ Skills: 1.1k tokens (0.2%)
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ Subagents: 606 tokens (0.1%)
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ MCP tools: 199 tokens (0.0%)
-□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      □ Free space: 456.5k (89.2%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      □ Free space: 457.0k (89.3%)
 
 
 Related: /artifact · /skill · /rewind
   ↑/↓ Scroll · pgup/pgdown Page · ctrl+end Bottom · ctrl+home Top · esc Close
-                                          auto · Gemini Helium · medium · ▂ 13%(1h)
+                                           auto · Gemini Helium · medium · ▁ 9%(1h
+
+
 loki@loki-TravelMate-P214-53:~/Desktop/testing/SoulSync$ agy
 
       ▄▀▀▄        Antigravity CLI 1.6.3
@@ -396,161 +557,181 @@ loki@loki-TravelMate-P214-53:~/Desktop/testing/SoulSync$ agy
   ▄▀▀      ▀▀▄
 
 ────────────────────────────────────────────────────────────
-> In SoulLink Duo sessions, sync works for the first few seconds, but past ~10
-  seconds any play, pause, or seek snaps both partners back near 0:00.
+> Multi-word searches starting with the same word return results from an earlier
+  search, covers/karaoke rank above originals, and fast typing sometimes flashes
+  back to older results.
   
   Find the root cause, affected files, execution path, and exact fix.
   Do not modify files, search online, or run git status/diff/log.
   use ontograph mcp
 
-○ Thought for 4.4s (Searching symbol references across the codebase to locate...)
-● Explored 7 files (instructions.md, locate_bug.json, get_task_context.json, +4)
-● Called 1 MCP tool (ontograph/locate_bug)
-● Explored 5 files (useDuo.ts, PlayerProvider.tsx, roomHandlers.ts, +2)
-● Called 2 MCP tools (ontograph/find_symbol, ontograph/ex...) (ctrl+o to expand)
+○ Thought for 3.2s (Initial search identifies core backend services responsibl...)
+● Explored 8 files (instructions.md, get_index_status.json, get_codebase_conte...)
+● Called 3 MCP tools (ontograph/locate_bug ×3)
+● Explored 5 files (useSearch.ts, scoringUtils.ts, searchRanker.ts, +2)
+● Called 4 MCP tools (ontograph/trace_dependencies ×3, ontograph/find_symbol)
+● Explored 3 files (search.ts, searchRanker.ts, searchEnh...) (ctrl+o to expand)
 
-▸ Thought for 4s
+▸ Thought for 11s
 
-  Root Cause
+  Here are the root cause, affected files, execution path, and exact fix for all
+  three bugs.
+  ──────
+  1. Multi-word searches starting with the same word return results from an     
+  earlier search
 
-  In backend/src/socket/roomHandlers.ts:43-48, asFiniteTime mistakenly treats
-  any currentTime greater than 10 as milliseconds and divides it by 1000:
+  • Affected files:
+      • backend/src/routes/search.ts:2 & backend/src/routes/search.ts:57
+      • Existing helper in backend/src/services/searchEnhancer.ts:1270-1278
+  • Root cause:
+  GET / in backend/src/routes/search.ts:57 builds the Redis and single-flight
+  cache key using only the first word of the query:
+    const cacheKey =
+    `search:v12:${q.split(/\s+/)[0].toLowerCase()}:${lang}:${userId ||
+    "guest"}`;
+  Any subsequent search starting with the same first word (e.g., "love story"
+  followed by "love me like you do") collides on the same key
+  (search:v12:love::guest) and serves the earlier search's cached response.
+  (By contrast, enhancedSearch() in backend/src/services/searchEnhancer.ts:1294
+  already uses normalizeSearchKey(query).)
+  • Execution path:
+      1. Client calls GET /api/search?q=<multi-word query>.
+      2. Route computes cacheKey from q.split(/\s+/)[0].toLowerCase()
+      (backend/src/routes/search.ts:57).
+      3. redisGet(cacheKey) returns the cached result from the earlier query
+      sharing that first word (backend/src/routes/search.ts:59-66).
+      4. On a miss, cache.singleFlight(cacheKey, ...) and redisSet(cacheKey, ...
+      ) coalesce and store under the same truncated key
+      (backend/src/routes/search.ts:74, backend/src/routes/search.ts:492).
+  • Exact fix:
+  Import normalizeSearchKey from ../services/searchEnhancer.js in
+  backend/src/routes/search.ts:2 and use it in cacheKey (optionally bump v12 →
+  v13 to avoid reading already-poisoned Redis entries):
+    import { enhancedSearch, parseQuery, normalizeSearchKey } from
+    "../services/searchEnhancer.js";
+    // ...
+    const cacheKey = `search:v13:${normalizeSearchKey(q)}:${lang}:${userId ||
+    "guest"}`;
 
-    function asFiniteTime(val: unknown): number | null {
-      if (typeof val !== "number" || !Number.isFinite(val) || val < 0) {
-        return null;
-      }
-      return val > 10 ? val / 1000 : val; // <-- bug
+  ──────
+  2. Covers / karaoke rank above originals
+
+  • Affected files:
+      • backend/src/services/searchRanker.ts:148-149
+      • backend/src/services/scoringUtils.ts:82-150
+  • Root cause:
+  Sign inversion (double negative). coverPenalty() in
+  backend/src/services/scoringUtils.ts:123-145 returns negative values (-120 for
+  hard keywords like "cover", "karaoke", "tribute", "recreation", "piano
+  version", "instrumental version", and -30 for soft keywords like "lofi",
+  "slowed", "reverb", "remix", "mashup").
+  However, computeScore() in backend/src/services/searchRanker.ts:149 subtracts
+  the return value:
+    score -= coverPenalty(title, query.toLowerCase());
+  That turns -120 into +120 and -30 into +30, actively boosting covers and
+  karaoke versions above originals.
+  • Execution path:
+      1. GET /api/search (backend/src/routes/search.ts:251) and GET
+      /api/search/suggestions (backend/src/routes/search.ts:676) call
+      rankSongs(...).
+      2. rankSongs() delegates to rankSearchResults()
+      (backend/src/services/searchRanker.ts:803-819).
+      3. rankSearchResults() calls computeScore() for each song
+      (backend/src/services/searchRanker.ts:70).
+      4. computeScore() runs score -= coverPenalty(...)
+      (backend/src/services/searchRanker.ts:149), adding +120 / +30 instead of
+      penalizing.
+      5. scored.sort((a, b) => (b._score ?? 0) - (a._score ?? 0)) places
+      covers/karaoke above originals (backend/src/services/searchRanker.ts:74).
+  • Exact fix:
+  In backend/src/services/searchRanker.ts:149, change -= to +=:
+    score += coverPenalty(title, query.toLowerCase());
+
+  ──────
+  3. Fast typing sometimes flashes back to older results
+
+  • Affected file:
+      • frontend/src/hooks/useSearch.ts:251-296
+  • Root cause:
+  doSearch() overwrites abortRef.current with a new AbortController without
+  aborting the previous in-flight request:
+    abortRef.current = new AbortController();
+  abortRef.current?.abort() is only called when term.length < 2
+  (frontend/src/hooks/useSearch.ts:254), on unmount
+  (frontend/src/hooks/useSearch.ts:304), or in reset()
+  (frontend/src/hooks/useSearch.ts:314).
+  (By contrast, fetchRemoteSuggestions() in the same hook already aborts its
+  previous controller at frontend/src/hooks/useSearch.ts:158.)
+  • Execution path:
+      1. Debounced query A triggers doSearch(A) via useEffect
+      (frontend/src/hooks/useSearch.ts:298-300), storing controller A in
+      abortRef.current and sending request A.
+      2. Debounced query B triggers doSearch(B), replacing abortRef.current with
+      controller B without aborting controller A
+      (frontend/src/hooks/useSearch.ts:264).
+      3. Request B resolves first and updates state via setResult(safeData) /
+      setState(...).
+      4. Request A resolves later and overwrites the newer results via
+      setResult(safeData) / setState(...)
+      (frontend/src/hooks/useSearch.ts:285-290).
+  • Exact fix:
+  Abort the previous request before creating the new controller in doSearch()
+  (frontend/src/hooks/useSearch.ts:264-295), and guard state updates against
+  aborted signals:
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    try {
+      const { data } = await api.get<SmartSearchResult>("/api/search", {
+        params: {
+          q: term,
+          limit: 50,
+          ...(preferredLang ? { lang: preferredLang } : {}),
+        },
+        signal: controller.signal,
+        timeout: 12000,
+      });
+      if (controller.signal.aborted) return;
+      // ...setResult / setState
+    } catch (err: any) {
+      if (controller.signal.aborted || err.name === "CanceledError" || err.code
+      === "ERR_CANCELED") return;
+      console.error("Search error:", err);
+      setState("error");
     }
 
-  The frontend sends HTMLAudioElement.currentTime in seconds. For the first 10
-  seconds, values pass through unchanged. Once playback passes 10 seconds,
-  asFiniteTime divides the timestamp by 1000 (e.g., 15.4s → 0.0154s, 120s →
-  0.12s), snapping playback near 0:00.
-
-  Additionally, in frontend/src/duo/useDuo.ts:606-617, duo:receive-pause calls
-  audio.pause() without setting isRemoteActionRef.current = true (unlike
-  duo:receive-play). This causes the partner's onPause handler in
-  frontend/src/providers/PlayerProvider.tsx:808-820 to echo the corrupted near-
-  0:00 timestamp back to the sender, snapping both partners back.
-  ──────
-  Affected Files
-
-  • **backend/src/socket/roomHandlers.ts:43-48** — asFiniteTime divides values >
-  10 by 1000; called by all three sync handlers:
-      • duo:sync-play (line 367)
-      • duo:sync-pause (line 394)
-      • duo:sync-seek (line 420)
-  • **frontend/src/duo/useDuo.ts:590-625** — emits currentTime in seconds and
-  handles duo:receive-play, duo:receive-pause, and duo:receive-seek (missing
-  isRemoteActionRef.current = true in duo:receive-pause).
-  • **frontend/src/providers/PlayerProvider.tsx:159-168** — handleSeek, onPlay
-  (lines 796–806), and onPause (lines 808–820) pass audio.currentTime (seconds)
-  to duo.syncSeek / duo.syncPlay / duo.syncPause.
-  • **backend/src/services/duoSessionService.ts:24-26** — persists the corrupted
-  currentTime to the DB on duo:sync-play, duo:sync-pause, and duo:sync-seek.
-  ──────
-  Execution Path
-
-  1. Frontend emits seconds:
-      • Play: <audio onPlay> (frontend/src/providers/PlayerProvider.tsx:796-806)
-      → duo.syncPlay(e.currentTarget.currentTime, ...) → duo:sync-play
-      • Pause: <audio onPause>
-      (frontend/src/providers/PlayerProvider.tsx:808-820) → duo.syncPause(e.
-      currentTarget.currentTime) → duo:sync-pause
-      • Seek: handleSeek(time)
-      (frontend/src/providers/PlayerProvider.tsx:159-168) → duo.syncSeek(time) →
-      duo:sync-seek
-  2. Backend corrupts timestamp (> 10s):
-      • setupRoomHandlers calls asFiniteTime(payload.currentTime)
-      (backend/src/socket/roomHandlers.ts:43-48).
-      • For currentTime <= 10, the value is preserved. For currentTime > 10, val
-      / 1000 turns it into a fraction of a second near 0:00.
-      • Backend stores room.currentTime, emits duo:receive-{play,pause,seek}
-      with the corrupted value, and writes it to the database.
-  3. Partner applies near-0:00 timestamp (and echoes on pause):
-      • duo:receive-play (frontend/src/duo/useDuo.ts:591-604): Math.abs(audio.
-      currentTime - ct) > 2 is true, so audio.currentTime is forced to ct
-      (~0:00).
-      • duo:receive-seek (frontend/src/duo/useDuo.ts:618-625): sets audio.
-      currentTime = data.currentTime (~0:00).
-      • duo:receive-pause (frontend/src/duo/useDuo.ts:606-617): sets audio.
-      currentTime = ct (~0:00) and calls audio.pause() without setting
-      isRemoteActionRef.current = true, so the partner's onPause fires and sends
-      duo:sync-pause with the near-0:00 value back to the original sender.
-
-  ──────
-  Exact Fix
-
-  1. Primary fix in backend/src/socket/roomHandlers.ts:43-48 — stop dividing val
-  > 10 by 1000:
-
-    function asFiniteTime(val: unknown): number | null {
-      if (typeof val !== "number" || !Number.isFinite(val) || val < 0) {
-        return null;
-      }
-      return val;
-    }
-
-  2. Prevent remote pause echo in frontend/src/duo/useDuo.ts:606-617:
-
-            case "duo:receive-pause": {
-              const audio = callbackRefs.current.audioRef.current;
-              if (audio) {
-                const ct = data?.currentTime;
-                if (ct != null) {
-                  audio.currentTime = ct;
-                  callbackRefs.current.setCurrentTime(ct);
-                }
-
-                callbackRefs.current.isRemoteActionRef.current = true;
-                audio.pause();
-                callbackRefs.current.setIsPlaying(false);
-              }
-              break;
-            }
-
-  Sources:
-    ▸ github.com
-
-  (ctrl+o to expand)
 
 ───────────────────────────────────────────────────────────────────────────────────
 >
-────────────────────────
-
-            }
-
-  Sources:
-    ▸ github.com
-
-  (ctrl+o to expand)
+──────────────────────────────────────────────────────────────────────── ctx 12% ──
+? for shortcuts   
 
 ───────────────────────────────────────────────────────────────────────────────────
 >
-──────────────────────────────────────────────────────────────────────── ctx 10% ──
+──────────────────────────────────────────────────────────────────────── ctx 12% ──
 └ Context Usage
 ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉      Gemini Helium (Medium)
-◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ □ □ □ □      53.2k/512.0k tokens (10.4%)
-□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      Auto-compact at 512.0k tokens (server
+◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉      62.2k/512.0k tokens (12.1%)
+◉ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      Auto-compact at 512.0k tokens (server
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      default)
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      To override, set
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      AGY_CLI_AUTO_COMPACT_OVERRIDE (e.g.
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      800000, 800K, 80%)
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      Token usage by category
-□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ User messages: 244 tokens (0.0%)
-□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ Agent responses: 1.9k tokens (0.4%)
-□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ Tool calls: 33.4k tokens (6.5%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ User messages: 256 tokens (0.1%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ Agent responses: 2.0k tokens (0.4%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ Tool calls: 42.3k tokens (8.3%)
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ System prompt: 4.4k tokens (0.9%)
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ System tools: 11.4k tokens (2.2%)
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ Skills: 1.1k tokens (0.2%)
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ Subagents: 606 tokens (0.1%)
 □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ MCP tools: 199 tokens (0.0%)
-□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      □ Free space: 458.8k (89.6%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      □ Free space: 449.8k (87.9%)
 
 
 Related: /artifact · /skill · /rewind
   ↑/↓ Scroll · pgup/pgdown Page · ctrl+end Bottom · ctrl+home Top · esc Close
-                                          auto · Gemini Helium · medium · ▂ 13
+                                           auto · Gemini Helium · medium · ▁ 8%(1
 
-
+   
