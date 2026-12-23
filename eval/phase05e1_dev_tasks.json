@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "note": "Independent Phase 5E.1 development fixtures (labels strictly outside indexed workspaces). Separate from Titan replay and held-out Phase 3 splits.",
+  "tasks": [
+    {
+      "id": "py_mutable_state",
+      "category": "python_mutable_state",
+      "gold_files": ["py/audit/marker.py"],
+      "queries": [
+        {"kind": "precise", "text": "attach_labels default list argument mutates shared state across calls"},
+        {"kind": "vague", "text": "metadata entries attached to one item leak into later unrelated items"},
+        {"kind": "inflected", "text": "accumulating tags bleed across invocations even when none are passed"},
+        {"kind": "terminology", "text": "previous record annotations unexpectedly persist on new objects"}
+      ]
+    },
+    {
+      "id": "java_string_eq",
+      "category": "java_string_comparison",
+      "gold_files": ["java/src/main/java/com/acme/TierSelector.java"],
+      "queries": [
+        {"kind": "precise", "text": "TierSelector selectPlan compares planHeader string with == instead of equals"},
+        {"kind": "vague", "text": "some accounts are silently assigned to the wrong tier despite valid input"},
+        {"kind": "inflected", "text": "selecting customer membership plans intermittently falls back to default"},
+        {"kind": "terminology", "text": "valid header strings fail reference comparison during tier dispatching"}
+      ]
+    },
+    {
+      "id": "ts_currency_rounding",
+      "category": "ts_currency_contract",
+      "gold_files": ["ts/billing/discountCalc.ts"],
+      "queries": [
+        {"kind": "precise", "text": "computePromoDiscount divides subtotalCents by 100 before multiplying percentOff"},
+        {"kind": "vague", "text": "promotional savings appear roughly one hundred times smaller than expected"},
+        {"kind": "inflected", "text": "discounted totals barely change when a percentage coupon applies"},
+        {"kind": "terminology", "text": "off-by-factor currency arithmetic and strict threshold check on subtotal"}
+      ]
+    },
+    {
+      "id": "go_concurrency_race",
+      "category": "go_concurrency",
+      "gold_files": ["go/pkg/limiter/bucket.go"],
+      "queries": [
+        {"kind": "precise", "text": "TokenLedger Take updates concurrent map without mutex protection"},
+        {"kind": "vague", "text": "service crashes under parallel bursts with inconsistent counter state"},
+        {"kind": "inflected", "text": "throttling quotas allow extra requests when goroutines compete"},
+        {"kind": "terminology", "text": "unsynchronized shared balance lookup and decrement causes race"}
+      ]
+    },
+    {
+      "id": "rs_boundary_panic",
+      "category": "rust_boundary",
+      "gold_files": ["rust/src/packet_parser.rs"],
+      "queries": [
+        {"kind": "precise", "text": "parse_packet_size unwraps optional header and casts usize to u16"},
+        {"kind": "vague", "text": "worker aborts on empty optional metadata or silently truncates large sizes"},
+        {"kind": "inflected", "text": "decoding oversized payloads wraps around to tiny lengths"},
+        {"kind": "terminology", "text": "missing envelope metadata triggers panic during length extraction"}
+      ]
+    },
+    {
+      "id": "cpp_bounds_defect",
+      "category": "cpp_bounds",
+      "gold_files": ["cpp/src/circular_queue.cpp"],
+      "queries": [
+        {"kind": "precise", "text": "CircularQueue fetchSigned casts negative int32_t index to size_t"},
+        {"kind": "vague", "text": "reading near the beginning with a negative offset hits out of range"},
+        {"kind": "inflected", "text": "indexed slot lookups wrap signed offsets into huge positions"},
+        {"kind": "terminology", "text": "signed to unsigned conversion bypasses lower bound guard in buffer"}
+      ]
+    },
+    {
+      "id": "php_logic_defect",
+      "category": "php_logic",
+      "gold_files": ["php/app/Security/TokenMatcher.php"],
+      "queries": [
+        {"kind": "precise", "text": "TokenMatcher verifyDigest uses loose == instead of hash_equals"},
+        {"kind": "vague", "text": "forged or type-juggled digests occasionally pass authenticity checks"},
+        {"kind": "inflected", "text": "comparing cryptographic signatures loosely accepts unexpected tokens"},
+        {"kind": "terminology", "text": "non-constant-time equality allows magic hash validation bypass"}
+      ]
+    },
+    {
+      "id": "cross_file_api_mismatch",
+      "category": "cross_file_api_mismatch",
+      "gold_files": ["ts/web/voucherClient.ts", "ts/api/voucherEndpoint.ts"],
+      "queries": [
+        {"kind": "precise", "text": "voucherClient sends voucherCode while voucherEndpoint reads voucher_code"},
+        {"kind": "vague", "text": "submitted promo codes vanish on the server and return zero discount"},
+        {"kind": "inflected", "text": "redeeming vouchers from the browser drops the entered field value"},
+        {"kind": "terminology", "text": "request payload key casing mismatch between frontend caller and handler"}
+      ]
+    },
+    {
+      "id": "feature_impl_context",
+      "category": "feature_implementation",
+      "gold_files": ["py/billing/webhook.py", "py/billing/ledger.py"],
+      "queries": [
+        {"kind": "precise", "text": "ingest_settlement webhook should surface record_payment errors instead of ignoring"},
+        {"kind": "vague", "text": "add proper failure reporting when settlement callbacks fail to persist"},
+        {"kind": "inflected", "text": "reporting rejected payments back to webhook callers rather than returning ok"},
+        {"kind": "terminology", "text": "replace swallowed exception in callback handler with explicit error propagation"}
+      ]
+    },
+    {
+      "id": "architecture_understanding",
+      "category": "architecture_understanding",
+      "gold_files": ["ts/api/checkoutHandler.ts", "ts/billing/discountCalc.ts", "ts/billing/ledgerClient.ts"],
+      "queries": [
+        {"kind": "precise", "text": "checkoutHandler calls computePromoDiscount and persistLedgerEntry"},
+        {"kind": "vague", "text": "how does checkout flow from request entry through pricing into persistence"},
+        {"kind": "inflected", "text": "tracing order pricing calculations and downstream storage writes"},
+        {"kind": "terminology", "text": "end to end path connecting purchase handler discount module and ledger writer"}
+      ]
+    }
+  ]
+}

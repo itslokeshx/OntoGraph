@@ -575,6 +575,10 @@ def handle_locate_bug(
         extra_ex, ctx_edges, rel_tests, ev_notes, eof_paths = _build_bug_evidence_bundle(
             state, loc, pol, args.query
         )
+        if loc.retrieval_status == "NO_MATCH" or loc.total_pool_size == 0:
+            if "no_reliable_candidate_not_proof_of_none" not in ev_notes:
+                ev_notes.append("no_reliable_candidate_not_proof_of_none")
+            ev_notes.append("retry_concrete_terms_or_native_search")
         doc, raw, _ = pack_bug_localization(
             loc,
             pol,

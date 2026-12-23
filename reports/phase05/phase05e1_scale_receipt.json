@@ -1,0 +1,79 @@
+{
+  "synth_100": {
+    "index_ms": 96.7,
+    "cold_vague_ms": 3.47,
+    "warm_p50_ms": 3.2,
+    "warm_p95_ms": 4.35,
+    "status": "NO_MATCH",
+    "db_bytes": 581632
+  },
+  "synth_1000": {
+    "index_ms": 583.4,
+    "cold_vague_ms": 8.81,
+    "warm_p50_ms": 7.42,
+    "warm_p95_ms": 8.57,
+    "status": "NO_MATCH",
+    "db_bytes": 3805184
+  },
+  "synth_10000": {
+    "index_ms": 5943.8,
+    "cold_vague_ms": 13.9,
+    "warm_p50_ms": 7.2,
+    "warm_p95_ms": 9.57,
+    "status": "NO_MATCH",
+    "db_bytes": 36057088
+  },
+  "OntoGraph_584": {
+    "cold_vague_ms": 1385.96,
+    "warm_p50_ms": 1155.16,
+    "warm_p95_ms": 1294.26,
+    "status": "OK",
+    "pool": 144,
+    "recovery_added": 0,
+    "degraded": [],
+    "top1": "src/ontograph/mcp/auth.py"
+  },
+  "aegis_165k": {
+    "cold_vague_ms": 625.73,
+    "warm_p50_ms": 55.03,
+    "warm_p95_ms": 89.09,
+    "status": "OK",
+    "pool": 2,
+    "recovery_added": 0,
+    "degraded": [],
+    "top1": "backend/repositories/invoice_repo.py"
+  },
+  "nexus_170k": {
+    "cold_vague_ms": 788.8,
+    "warm_p50_ms": 73.42,
+    "warm_p95_ms": 83.87,
+    "status": "OK",
+    "pool": 3,
+    "recovery_added": 0,
+    "degraded": [],
+    "top1": "src/server/services/inventoryService.ts"
+  },
+  "titan_165k": {
+    "cold_vague_ms": 38.24,
+    "warm_p50_ms": 40.07,
+    "warm_p95_ms": 52.67,
+    "status": "WEAK_EVIDENCE",
+    "pool": 2,
+    "recovery_added": 2,
+    "degraded": [
+      "auto_broadened:zero_pool_prefix_recovery",
+      "low_lexical_confidence"
+    ],
+    "top1": "java/src/main/java/io/titan/TenantRouter.java"
+  },
+  "peak_rss_mib": 363.27,
+  "synth_50000": {
+    "index_ms": 32107.1,
+    "cold_vague_ms": 100.15,
+    "warm_p50_ms": 24.02,
+    "warm_p95_ms": 25.09,
+    "status": "NO_MATCH",
+    "db_bytes": 181559296,
+    "peak_rss_mib": 804.15
+  }
+}

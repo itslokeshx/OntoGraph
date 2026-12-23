@@ -207,12 +207,16 @@ def should_auto_broaden(
     fts_exhausted: bool = False,
 ) -> tuple[bool, str | None]:
     """Allow at most ONE automatic broadening pass when first pass is weak and time remains."""
-    if already_broadened or not budget.auto_broaden_eligible or fts_exhausted:
+    if already_broadened or not budget.auto_broaden_eligible:
+        return False, None
+    if fts_exhausted and pool_size > 0:
         return False, None
     if remaining_ms < 80.0:
         return False, None
     if exact_anchor_count > 0 and pool_size >= 5:
         return False, None
+    if pool_size == 0:
+        return True, "zero_candidate_pool"
     if pool_size < 10:
         return True, "small_candidate_pool"
     if matched_term_fraction < 0.25:
