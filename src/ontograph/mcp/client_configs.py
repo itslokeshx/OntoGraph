@@ -110,6 +110,8 @@ def generate_client_config(
     cid = client.strip().lower()
     if cid not in ALL_CLIENTS:
         raise ValueError(f"Unsupported client {client!r}. Choose from: {', '.join(ALL_CLIENTS)}")
+    if cid == "opencode" and scope == "auto" and str(workspace).strip().lower() == "auto":
+        scope = "global"
     ws_arg: str | Path = (
         _resolve_dynamic_workspace_arg(cid, scope=scope)
         if (dynamic_workspace or str(workspace).strip().lower() == "auto")
@@ -228,6 +230,10 @@ def generate_client_config(
 
     # STDIO local transport configs
     if cid == "opencode":
+        notes.append(
+            "Optional guidance: start bugs with locate_bug(query=...). Inspect primary code "
+            "before requesting one missing range or caller. Stop when evidence suffices."
+        )
         payload = {
             "$schema": "https://opencode.ai/config.json",
             "mcp": {

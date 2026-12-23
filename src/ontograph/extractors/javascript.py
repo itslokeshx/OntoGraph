@@ -434,6 +434,8 @@ def extract_js_ts_tree(
         node: tree_sitter.Node,
         *,
         override_name: str | None = None,
+        member: str | None = None,
+        assignment: tree_sitter.Node | None = None,
         is_exported: bool = False,
         export_default: bool = False,
         is_static: bool = False,
@@ -445,11 +447,11 @@ def extract_js_ts_tree(
             short_name = f"<anon@{node.start_byte}>"
 
         identifiers.append(short_name)
-        qualname = qualify(short_name)
+        qualname = qualify(member or short_name)
         params_node = node.child_by_field_name("parameters")
         single_param = node.child_by_field_name("parameter") if params_node is None else None
         sig, ptypes, pnames = extract_params(params_node, single_param=single_param)
-        ls, le = node_lines(node)
+        ls, le = node_lines(assignment or node)
         is_async = any(c.type == "async" for c in node.children)
 
         subtype = "function"
@@ -527,7 +529,7 @@ def extract_js_ts_tree(
                 qualname=qualname,
                 short_name=short_name,
                 subtype=subtype,
-                byte_start=node.start_byte,
+                byte_start=(assignment or node).start_byte,
                 byte_end=node.end_byte,
                 line_start=ls,
                 line_end=le,
@@ -1103,6 +1105,29 @@ def extract_js_ts_tree(
                         express_vars[lname] = "express_router"
                         if sc["qualname"] == "<module>":
                             res.express_bindings[lname] = "express_router"
+        elif (
+            left.type in ("member_expression", "subscript_expression")
+            and right.type in ("arrow_function", "function_expression")
+            and not left.has_error
+            and (
+                current_scope()["qualname"] != "<module>"
+                or not left_txt[0].isupper()
+                or ".prototype." in left_txt
+            )
+        ):
+            member = left_txt
+            if left.type == "subscript_expression":
+                key = left.child_by_field_name("index")
+                receiver = left.child_by_field_name("object")
+                if key is not None and receiver is not None and key.type == "string":
+                    member = (
+                        node_text(source_bytes, receiver) + "." + node_text(source_bytes, key)[1:-1]
+                    )
+            if re.fullmatch(r"[$a-zA-Z_][$\w]*(?:\.[$a-zA-Z_][$\w]*)+", member):
+                handle_function_like(
+                    right, override_name=member.rsplit(".", 1)[1], member=member, assignment=node
+                )
+                return
         elif (
             left.type == "member_expression"
             and left_txt

@@ -397,21 +397,27 @@ def pack_bug_localization(
     rel_tests_raw = list(related_tests or [])
     notes_raw = list(evidence_notes or [])
 
-    # (nc, ne, nf, ncau, ntst, nhttp, keep_meta, max_ex, max_edges, max_rt, keep_lim)
+    primary = next(iter(ex_map), None)
+    count = len(cands_all)
     ladder = [
-        (len(cands_all), 6, 6, 4, 4, 4, True, 3, 8, 4, True),
-        (len(cands_all), 6, 6, 4, 4, 4, True, 2, 6, 3, True),
-        (len(cands_all), 6, 6, 4, 4, 4, True, 1, 6, 3, True),
-        (len(cands_all), 6, 6, 4, 4, 4, True, 1, 0, 0, False),
-        (len(cands_all), 6, 6, 4, 4, 4, True, 0, 0, 0, False),
-        (min(len(cands_all), 8), 5, 5, 3, 3, 2, True, 0, 0, 0, False),
-        (min(len(cands_all), 5), 4, 4, 2, 2, 0, True, 0, 0, 0, False),
-        (min(len(cands_all), 3), 2, 2, 1, 1, 0, False, 0, 0, 0, False),
-        (min(len(cands_all), 1), 1, 1, 0, 0, 0, False, 0, 0, 0, False),
-        (0, 1, 1, 0, 0, 0, False, 0, 0, 0, False),
-        (0, 0, 0, 0, 0, 0, False, 0, 0, 0, False),
+        (min(count, 10), 3, 5, 2, 2, 2, True, 2, 4, 2, True, pol.max_bytes),
+        (min(count, 5), 3, 5, 2, 2, 2, True, 2, 4, 2, True, pol.max_bytes),
+        (min(count, 3), 2, 4, 1, 1, 1, True, 2, 0, 0, True, pol.max_bytes),
+        (min(count, 5), 2, 4, 1, 1, 1, True, 1, 2, 1, True, pol.max_bytes),
+        (min(count, 3), 1, 2, 0, 0, 0, True, 1, 0, 0, True, pol.max_bytes),
+        (min(count, 1), 1, 1, 0, 0, 0, True, 1, 0, 0, False, pol.max_bytes),
+        (min(count, 1), 1, 1, 0, 0, 0, False, 1, 0, 0, False, max(128, pol.max_bytes - 1000)),
+        (min(count, 1), 0, 1, 0, 0, 0, False, 1, 0, 0, False, 200),
+        (min(count, 1), 1, 1, 0, 0, 0, False, 0, 0, 0, False, 0),
+        (0, 0, 0, 0, 0, 0, False, 0, 0, 0, False, 0),
     ]
-    for nc, ne, nf, ncau, ntst, nhttp, keep_meta, max_ex, max_ed, max_rt, keep_lim in ladder:
+    for nc, ne, nf, ncau, ntst, nhttp, keep_meta, max_ex, max_ed, max_rt, keep_lim, cap in ladder:
+        if max_ex and pol.max_bytes < 1500 and len(errors_raw) > ne:
+            continue
+        chosen = list(ex_map)[: min(nc, max_ex)]
+        picked = [c for c in cands_all if c.path in chosen]
+        picked.extend([c for c in cands_all if c.path not in chosen][: nc - len(picked)])
+        picked.sort(key=lambda c: c.rank)
         pt = PathTable()
         err_out = [
             drop_empty(
@@ -439,7 +445,7 @@ def pack_bug_localization(
         cand_out = []
         top_ex_red = False
         ex_added = 0
-        for c in cands_all[:nc]:
+        for c in picked:
             item_d = drop_empty(
                 {
                     "rk": c.rank,
@@ -451,14 +457,16 @@ def pack_bug_localization(
                 }
             )
             ex_entry = ex_map.get(c.path)
-            if ex_entry is not None and ex_added < max_ex:
+            if ex_entry is not None and c.path in chosen:
                 ls, le, ex_raw, ex_r, is_complete = ex_entry
-                ex_cap = 360 if (c.rank == 1 and max_ex == 1) else 680
+                ex_cap = cap
                 safe_ex, rc_ex, _ = redact_production_text(ex_raw)
                 clipped_ex, was_clipped = clip_text_unicode_safe(safe_ex, ex_cap)
                 if clipped_ex:
                     item_d["ls"] = ls
-                    item_d["le"] = le
+                    item_d["le"] = min(le, ls + max(0, len(clipped_ex.splitlines()) - 1))
+                    if c.path == primary:
+                        item_d["primary"] = True
                     item_d["ex"] = clipped_ex
                     if is_complete and not was_clipped:
                         item_d["complete"] = True
@@ -556,12 +564,19 @@ def pack_bug_localization(
         ]
         cand = _finish(
             env,
-            trunc=bool(isum.get("truncated")) or (nc < len(cands_all)),
+            trunc=bool(isum.get("truncated"))
+            or nc < count
+            or ex_added < len(ex_map)
+            or any(it.get("partial") for it in cand_out)
+            or len(edges_out) < len(edges_raw)
+            or len(rt_out) < len(rel_tests_raw)
+            or any(drop.values()),
             dropped=drop,
             warnings=quality_warnings or None,
         )
         doc, raw, est_t, fits = finalize_with_accounting(cand, pol)
-        if fits:
+        reserve = 100 if ex_added and any(it.get("partial") for it in cand_out) else 0
+        if fits and len(raw) + reserve <= pol.max_bytes:
             return doc, raw, est_t
 
     return _safe_budget_error(
@@ -859,6 +874,9 @@ def pack_expansion_result(
         if "excerpt" in pay and isinstance(pay["excerpt"], str):
             clipped, was_clipped = clip_text_unicode_safe(pay["excerpt"], cap_b)
             pay["excerpt"] = clipped
+            if was_clipped and pay.get("lines"):
+                start = pay["lines"][0]
+                pay["lines"] = [start, start + len(clipped.splitlines()) - 1] if clipped else []
         if cap_b <= 300 and isinstance(pay.get("symbols"), list):
             pay["symbols"] = pay["symbols"][:4]
         if cap_b == 0 and isinstance(pay.get("edges"), list):
@@ -924,6 +942,7 @@ def pack_status_or_error(
         e = dict(env)
         if keep_details:
             for src_k, dst_k in (
+                ("lifecycle", "lc"),
                 ("indexed_files", "files"),
                 ("distinct_canonical_edges", "edges"),
                 ("lexical_ready", "lex"),

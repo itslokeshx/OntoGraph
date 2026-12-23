@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import math
 import posixpath
 import re
 import sqlite3
 import threading
+import time
 from collections import OrderedDict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -304,14 +306,14 @@ def derive_recovery_prefixes(terms: tuple[str, ...], *, max_prefixes: int = 8) -
 
 def _extract_doc_tokens(text: str) -> set[str]:
     tokens: set[str] = set()
-    for raw in _DOC_TOKEN_SPLIT_RE.findall(text):
+    for raw in set(_DOC_TOKEN_SPLIT_RE.findall(text)):
         low = raw.lower()
         tokens.add(low)
         if "_" in raw:
             for part in raw.split("_"):
                 if part:
                     tokens.add(part.lower())
-        if any(c.isupper() for c in raw[1:]) or ("_" in raw):
+        if low != raw:
             for sub in _CAMEL_RE.sub(" ", raw.replace("_", " ")).split():
                 if sub:
                     tokens.add(sub.lower())
@@ -521,6 +523,35 @@ def _cached_fts_readiness(snap: SnapshotHandle) -> tuple[int, int, int]:
     return res
 
 
+_MATCH_LOCK = threading.Lock()
+_MATCH_MASKS: OrderedDict[bytes, tuple[float, int]] = OrderedDict()
+
+
+def _field_mask(value: str, variants: list[tuple[str, tuple[str, ...]]], scope: bytes) -> int:
+    if not value:
+        return 0
+    lowered = value.lower()
+    possible = [(i, vs) for i, (_, vs) in enumerate(variants) if any(v in lowered for v in vs)]
+    if not possible:
+        return 0
+    key = None
+    if len(value) >= 1024 and len(variants) <= 64:
+        key = hashlib.blake2b(scope + value.encode(), digest_size=16).digest()
+        with _MATCH_LOCK:
+            cached = _MATCH_MASKS.get(key)
+            if cached is not None and cached[0] > time.monotonic():
+                _MATCH_MASKS.move_to_end(key)
+                return cached[1]
+    tokens = _extract_doc_tokens(value)
+    mask = sum(1 << i for i, vs in possible if any(v in tokens for v in vs))
+    if key is not None:
+        with _MATCH_LOCK:
+            _MATCH_MASKS[key] = (time.monotonic() + 60, mask)
+            if len(_MATCH_MASKS) > 2048:
+                _MATCH_MASKS.popitem(last=False)
+    return mask
+
+
 def run_fts_bm25(
     snap: SnapshotHandle,
     query_text: str,
@@ -582,6 +613,17 @@ def run_fts_bm25(
     term_variants = [
         (t.lower(), tuple(v.lower() for v in expand_query_morph_variants(t))) for t in terms
     ]
+    scope = hashlib.sha256(
+        repr(
+            (
+                getattr(snap, "cache_dir", None),
+                snap.snapshot_id,
+                include_tests,
+                include_docs,
+                term_variants,
+            )
+        ).encode()
+    ).digest()
     any_term_matched: set[str] = set()
     hits: list[LexicalHit] = []
 
@@ -594,15 +636,11 @@ def run_fts_bm25(
             (r[6], r[7], r[8], r[9]),
             strict=True,
         ):
-            tok_set = _extract_doc_tokens(str(fval or ""))
-            hit_here = False
-            for qt_key, vars_low in term_variants:
-                if any(v in tok_set for v in vars_low):
-                    hit_here = True
-                    matched_terms.add(qt_key)
-                    any_term_matched.add(qt_key)
-            if hit_here:
+            mask = _field_mask(str(fval or ""), term_variants, scope)
+            if mask:
                 matched_fields.append(fname)
+                matched_terms.update(q for i, (q, _) in enumerate(term_variants) if mask & (1 << i))
+        any_term_matched.update(matched_terms)
 
         hits.append(
             LexicalHit(

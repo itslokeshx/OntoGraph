@@ -1,0 +1,79 @@
+{
+  "G1-22": {
+    "kind": "follow-up",
+    "query": "res.send binary data Buffer Uint8Array ETag disabled incomplete response HTTP 500",
+    "paths": [
+      "lib/response.js",
+      "lib/application.js",
+      "lib/utils.js",
+      "lib/request.js",
+      "examples/mvc/index.js"
+    ]
+  },
+  "G2-2": {
+    "kind": "ready initial",
+    "query": "sending binary data results in incomplete responses or HTTP 500 error depending on application configuration and data size",
+    "paths": [
+      "lib/application.js",
+      "lib/response.js",
+      "examples/error-pages/index.js",
+      "lib/request.js",
+      "examples/error/index.js"
+    ]
+  },
+  "G2-13": {
+    "kind": "follow-up",
+    "query": "res.send ArrayBuffer.isView binary typed array Buffer.from BigInt DataView ETag 1000 incomplete body 500",
+    "paths": [
+      "lib/utils.js",
+      "test/Router.js",
+      "test/res.send.js",
+      "lib/response.js",
+      "test/res.sendFile.js"
+    ]
+  },
+  "G3-2": {
+    "kind": "ready initial",
+    "query": "sending binary data sometimes results in incomplete responses, other requests fail with HTTP 500; behavior depends on application configuration and data size",
+    "paths": [
+      "lib/application.js",
+      "lib/request.js",
+      "lib/response.js",
+      "lib/utils.js",
+      "examples/error-pages/index.js"
+    ]
+  },
+  "G4-2": {
+    "kind": "ready initial",
+    "query": "sending binary data results in incomplete responses or HTTP 500 error depending on application configuration and data size",
+    "paths": [
+      "lib/application.js",
+      "lib/response.js",
+      "examples/error-pages/index.js",
+      "lib/request.js",
+      "examples/error/index.js"
+    ]
+  },
+  "G5-2": {
+    "kind": "ready initial",
+    "query": "sending binary data sometimes results in incomplete responses, while other requests fail with HTTP 500; behavior depends on application configuration and data size",
+    "paths": [
+      "lib/application.js",
+      "lib/request.js",
+      "lib/response.js",
+      "lib/express.js",
+      "lib/utils.js"
+    ]
+  },
+  "G5-21": {
+    "kind": "follow-up",
+    "query": "res.send handles ArrayBuffer view typed array DataView incorrectly; small response with etag disabled throws ERR_INVALID_ARG_TYPE HTTP 500, large or etag enabled truncates binary body",
+    "paths": [
+      "lib/response.js",
+      "test/Router.js",
+      "test/res.send.js",
+      "lib/utils.js",
+      "lib/application.js"
+    ]
+  }
+}

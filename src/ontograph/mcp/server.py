@@ -80,25 +80,23 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         "Repo architecture: languages, frameworks, modules, entry points, routes."
     ),
     "get_task_context": (
-        "Relevant files, symbols, tests for a feature/refactor. Expand handles only if needed."
+        "Feature or refactor context. Example get_task_context(query='add validation')."
     ),
     "locate_bug": (
-        "Bug evidence bundle: ranked suspects, complete functions, callers/callees, tests. "
+        "Inspect primary code first. rk is file rank. Expand partial code with cont[0]. "
         "Suggestions, not proof; stop when evidence suffices."
     ),
     "find_symbol": (
         "Find one symbol identifier (symbol or alias query); not space-separated keywords."
     ),
     "trace_dependencies": (
-        "Semantic CALLS/IMPORTS/INHERITS/HTTP/UI/DATA/TESTS trace or impact (excludes CONTAINS). "
-        "Empty trace is not proof of no callers."
+        "Static links. trace_dependencies(target='Parser.run', direction='out'). in/out/both. "
+        "Excludes CONTAINS. Empty trace is not proof of no callers."
     ),
     "expand_context": (
         "Expand an opaque exp/cont handle. Pass force=true to resend after compaction."
     ),
-    "get_index_status": (
-        "Index readiness, freshness, ranker status and session evidence usage."
-    ),
+    "get_index_status": ("Index readiness, freshness, ranker status and session evidence usage."),
 }
 
 
@@ -111,20 +109,70 @@ def _protocol_version(ctx: Context[Any, Any] | None) -> str | None:
         return None
 
 
+async def _emit_lifecycle_progress(
+    state: MCPAppState,
+    ctx: Context[Any, Any] | None,
+    *,
+    last_key: tuple[str, str, int, int] | None = None,
+    summary_override: dict[str, Any] | None = None,
+) -> tuple[str, str, int, int] | None:
+    if ctx is None:
+        return last_key
+    try:
+        summary = summary_override if summary_override is not None else state.lifecycle.progress()
+        cur_key = (
+            str(summary.get("st", summary.get("state", ""))),
+            str(summary.get("stg", summary.get("stage", ""))),
+            int(summary.get("proc", summary.get("files_processed", 0)) or 0),
+            int(summary.get("disc", summary.get("files_discovered", 0)) or 0),
+        )
+        if cur_key == last_key:
+            return last_key
+        from ontograph.index.lifecycle import format_progress_update
+
+        prog, total, msg = format_progress_update(summary)
+        await ctx.report_progress(prog, total, msg)
+        return cur_key
+    except Exception:
+        return last_key
+
+
 async def _run_bounded(
     state: MCPAppState,
     ctx: Context[Any, Any] | None,
     fn: Callable[[], CallToolResult],
     *,
     budget: BudgetArg | None = None,
+    wait_initial: bool = True,
+    report_status_progress: bool = False,
 ) -> CallToolResult:
     sem = state.get_semaphore()
     proto = _protocol_version(ctx)
     state.metrics.request_started()
     try:
-        async with sem:
-            with anyio.fail_after(state.config.request_timeout_s):
-                return await anyio.to_thread.run_sync(fn)
+        with anyio.fail_after(state.config.request_timeout_s):
+            done = state.lifecycle.initial_done
+            if wait_initial and not done.is_set() and not state.lifecycle.has_generation():
+                remaining = anyio.current_effective_deadline() - anyio.current_time()
+                timeout = max(0.0, min(2.5, remaining - 0.05))
+                until = anyio.current_time() + timeout
+                last_key: tuple[str, str, int, int] | None = None
+                with anyio.move_on_after(timeout):
+                    async with state.initial_wait_lock:
+                        while not done.is_set():
+                            last_key = await _emit_lifecycle_progress(state, ctx, last_key=last_key)
+                            left = max(0.0, until - anyio.current_time())
+                            if left <= 0.0:
+                                break
+                            await anyio.to_thread.run_sync(done.wait, min(0.25, left))
+            async with sem:
+                result = await anyio.to_thread.run_sync(fn)
+            if report_status_progress:
+                sc = getattr(result, "structured_content", None)
+                raw_lc = sc.get("lc") if isinstance(sc, dict) else None
+                lc_obj = raw_lc if isinstance(raw_lc, dict) else None
+                await _emit_lifecycle_progress(state, ctx, summary_override=lc_obj)
+            return result
     except TimeoutError:
         state.metrics.record_timeout()
         state.metrics.record_error()
@@ -147,10 +195,12 @@ async def _resolve_tool_state(
     if registry is None:
         return base_state, None
     roots_uris: list[str] = []
+    declared = False
     if ctx is not None:
         try:
             caps = ctx.client_capabilities
             if caps is not None and getattr(caps, "roots", None) is not None:
+                declared = True
                 with anyio.fail_after(2.0):
                     lr = await ctx.session.list_roots()
                 for rt in getattr(lr, "roots", ()) or ():
@@ -160,23 +210,27 @@ async def _resolve_tool_state(
         except Exception:
             roots_uris = []
     try:
+        if declared and not roots_uris:
+            raise WorkspaceResolutionError("WORKSPACE_UNRESOLVED", "No usable project root.")
         resolved = resolve_workspace_candidate(
+            require_unique=True,
             explicit_workspace="auto",
             allowed_roots=config.allowed_roots,
             roots_uris=roots_uris,
             cache_dir_override=config.cache_dir,
         )
-        return registry.get_or_create(resolved.root), None
+        return await anyio.to_thread.run_sync(registry.get_or_create, resolved.root), None
     except WorkspaceResolutionError as exc:
         base_state.metrics.record_error()
         pol = base_state.budget_policy(budget)
-        doc, raw, _ = pack_error_response(exc, pol)
-        doc["st"] = exc.code
-        if exc.choices:
-            doc["choices"] = list(exc.choices)
-        from ontograph.context_packing.budget import serialize_compact_json
+        from ontograph.context_packing.packers import pack_status_or_error
 
-        raw = serialize_compact_json(doc)
+        doc, raw, _ = pack_status_or_error(
+            {},
+            pol,
+            status=exc.code,
+            hint="Open one authorized project or set --workspace explicitly.",
+        )
         return None, format_call_tool_result(
             doc,
             raw,
@@ -305,7 +359,7 @@ def build_mcp_server(
             routes=list(routes or []),
             use_graph=use_graph,
             include_excerpts=include_excerpts,
-            force=force,
+            force=force or include_excerpts,
             limit=limit,
             budget=budget,
             check_live=check_live,
@@ -500,7 +554,9 @@ def build_mcp_server(
         return await _run_bounded(
             target_state,
             ctx,
-            lambda: handle_expand_context(target_state, args, protocol_version=proto),
+            lambda: handle_expand_context(
+                target_state, args, protocol_version=proto, isolate_handle=True
+            ),
             budget=budget,
         )
 
@@ -526,6 +582,8 @@ def build_mcp_server(
             ctx,
             lambda: handle_get_index_status(target_state, args, protocol_version=proto),
             budget=budget,
+            wait_initial=False,
+            report_status_progress=True,
         )
 
     # Strictly forbid unknown tool arguments both in advertised JSON Schema and at runtime.
@@ -550,7 +608,8 @@ def build_mcp_server(
                         pol = app_state.budget_policy(None)
                         doc, raw, _ = pack_error_response(
                             ValueError(
-                                f"Unknown argument(s) for tool {tname}: {', '.join(extra[:8])}"
+                                f"Unknown argument {extra[0] if extra[0].isidentifier() else '?'}"
+                                f". {TOOL_DESCRIPTIONS[tname]}"
                             ),
                             pol,
                         )

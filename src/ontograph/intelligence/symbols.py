@@ -144,8 +144,9 @@ def find_symbols_detailed(
             sql += " AND subtype = ?"
             params.append(kind)
         if path_hint is not None:
-            sql += " AND file_path LIKE ?"
-            params.append(f"%{path_hint}%")
+            exists = snapshot.conn.execute("SELECT 1 FROM files WHERE path=?", (path_hint,))
+            sql += " AND file_path = ?" if exists.fetchone() else " AND instr(file_path, ?) > 0"
+            params.append(path_hint)
         sql += (
             " ORDER BY (short_name LIKE ? ESCAPE '\\') DESC, file_path ASC, "
             "line_start ASC LIMIT ?"
@@ -186,7 +187,7 @@ def find_symbols_detailed(
     lang_map = _file_lang_map(
         snapshot, [m.file_path for m, _mk in raw_rows if m.file_path]
     )
-    ambiguous = len(raw_rows) > 1
+    ambiguous = truncated or len(raw_rows) > 1
     details: list[SymbolDetail] = []
     for m, mk in raw_rows:
         sig_safe, _, _ = redact_production_text(m.signature[:240])

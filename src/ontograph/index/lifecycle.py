@@ -173,6 +173,8 @@ class WorkspaceLifecycleManager:
 
         self._state_path = self.cache_dir / "lifecycle_state.json"
         self._lock = threading.Lock()
+        self.initial_done = threading.Event()
+        self.initial_done.set()
         self._cancel_evt = threading.Event()
         self._pause_evt = threading.Event()
         self._stop_watch_evt = threading.Event()
@@ -334,7 +336,9 @@ class WorkspaceLifecycleManager:
     def start_background_index(self, *, force_reconcile: bool = False) -> bool:
         """Start non-blocking initial index or background refresh if none is running."""
         with self._lock:
-            if self._index_thread is not None and self._index_thread.is_alive():
+            if not self.initial_done.is_set() or (
+                self._index_thread is not None and self._index_thread.is_alive()
+            ):
                 return False
             self._cancel_evt.clear()
             self._pause_evt.clear()
@@ -364,12 +368,16 @@ class WorkspaceLifecycleManager:
                     "writer_active": True,
                 }
             )
+            self.initial_done.clear()
             snap_copy = dict(self._snapshot)
 
         self._persist_snapshot(snap_copy)
 
         def _worker() -> None:
-            self._run_sync_once(blocking_lock=False)
+            try:
+                self._run_sync_once(blocking_lock=False)
+            finally:
+                self.initial_done.set()
             if self.config.live_sync and not self._cancel_evt.is_set():
                 self.start_live_watcher()
 
@@ -495,6 +503,14 @@ class WorkspaceLifecycleManager:
         clear_control_command(self.cache_dir)
         return self.status()
 
+    def has_generation(self) -> bool:
+        with self._lock:
+            return bool(self._snapshot.get("generation"))
+
+    def progress(self) -> dict[str, Any]:
+        with self._lock:
+            return compact_lifecycle_summary(self._snapshot)
+
     def status(self) -> dict[str, Any]:
         """Return honest combined lifecycle status without blocking or mutating disk."""
         st_disk = get_index_status(self.jail.root, cache_dir=self.cache_dir, check_live=False)
@@ -611,8 +627,37 @@ def compact_lifecycle_summary(status: dict[str, Any]) -> dict[str, Any]:
         out["eta_ms"] = status["eta_ms"]
         out["eta_q"] = True
     if status.get("last_error"):
-        out["err"] = str(status["last_error"])[:120]
+        out["err"] = "index job interrupted or failed; check local diagnostics"
     return out
+
+
+def format_progress_update(summary: dict[str, Any]) -> tuple[float, float | None, str]:
+    """Convert a lifecycle snapshot or compact summary into (progress, total, message)."""
+    state = str(summary.get("st") or summary.get("state") or "UNKNOWN")
+    stage = str(summary.get("stg") or summary.get("stage") or "")
+    disc = max(0, int(summary.get("disc", summary.get("files_discovered", 0)) or 0))
+    proc = max(0, int(summary.get("proc", summary.get("files_processed", 0)) or 0))
+    idx = max(0, int(summary.get("idx", summary.get("files_indexed", 0)) or 0))
+    eta_ms = summary.get("eta_ms")
+    eta_ok = bool(summary.get("eta_q", summary.get("eta_qualified", False)))
+    if state == "READY":
+        total_n = float(disc if disc > 0 else max(idx, 1))
+        count_n = disc if disc > 0 else idx
+        msg = f"READY ({count_n} indexed)" if count_n > 0 else "READY"
+        return total_n, total_n, msg
+    if disc > 0:
+        cur = float(min(proc, disc))
+        total: float | None = float(disc)
+        msg = f"{state} {proc}/{disc}"
+    else:
+        cur = float(proc)
+        total = None
+        msg = f"{state} {stage}".strip() if stage else state
+    if eta_ok and isinstance(eta_ms, (int, float)) and eta_ms > 0:
+        msg = f"{msg} (eta {eta_ms / 1000.0:.1f}s)"
+    elif stage and disc > 0 and stage.lower() not in state.lower():
+        msg = f"{msg} ({stage})"
+    return cur, total, msg
 
 
 __all__ = [
@@ -621,6 +666,7 @@ __all__ = [
     "WorkspaceLifecycleManager",
     "clear_control_command",
     "compact_lifecycle_summary",
+    "format_progress_update",
     "read_control_command",
     "write_control_command",
 ]

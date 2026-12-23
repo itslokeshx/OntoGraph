@@ -28,8 +28,9 @@ from ontograph.context_packing.packers import (
     pack_symbol_lookup,
     pack_task_context,
 )
-from ontograph.errors import WorkspaceSecurityError
+from ontograph.errors import SnapshotNotFoundError, WorkspaceSecurityError
 from ontograph.graph.ontology import RelationFamily
+from ontograph.index.inventory import require_visible_source
 from ontograph.inputs.contracts import DiagnosticInput
 from ontograph.mcp.auth import is_secret_relative_path, resolve_principal_and_authorize_workspace
 from ontograph.mcp.config import OutputMode
@@ -229,6 +230,9 @@ def handle_get_task_context(
             if res.snapshot_id
             else []
         )
+        for item in res.items:
+            if item.source_excerpt:
+                require_visible_source(state.authorizer.root, item.path)
         doc, raw, _ = pack_task_context(res, pol)
         doc, raw = _attach_continuation(doc, raw, cont, pol)
         state.expansions.record_tool_call(
@@ -265,93 +269,12 @@ def _read_best_excerpt_for_file(
     query_terms: set[str],
     excerpt_cap: int,
 ) -> tuple[int, int, str, bool, bool, bool] | None:
-    from ontograph.context_packing.excerpts import clip_text_unicode_safe
-    from ontograph.graph.ontology import NodeKind
-    from ontograph.inputs.security import redact_production_text
+    from ontograph.context_packing.selection import select_spans
 
     if not rel_path or is_secret_relative_path(rel_path):
         return None
-    srows = snap.conn.execute(
-        "SELECT n.short_name, n.qualname, n.line_start, n.line_end "
-        "FROM files f JOIN nodes n ON n.file_id = f.file_id "
-        "WHERE f.path = ? AND +n.kind = ? "
-        "ORDER BY n.line_start ASC LIMIT 32",
-        (rel_path, int(NodeKind.SYMBOL)),
-    ).fetchall()
-
-    chosen_ls: int | None = None
-    chosen_le: int | None = None
-    chosen_covers_sym = False
-    if srows:
-        best_sym: tuple[int, int, int, int] | None = None
-        for idx, sr in enumerate(srows):
-            sn = str(sr[0] or "").lower()
-            qn = str(sr[1] or "").lower()
-            s_ls, s_le = int(sr[2]), int(sr[3])
-            if s_le < s_ls or s_ls < 1:
-                continue
-            span = s_le - s_ls + 1
-            if span > 40:
-                continue
-            score = 0
-            if frame_line is not None and s_ls <= frame_line <= s_le:
-                score += 100
-            if query_terms and any(qt in sn or qt in qn for qt in query_terms if len(qt) >= 3):
-                score += 20
-            cand = (score, -span if score > 0 else 0, -idx, s_ls)
-            if best_sym is None or cand > best_sym:
-                best_sym = cand
-                chosen_ls, chosen_le = s_ls, s_le
-                chosen_covers_sym = True
-
-    if frame_line is None and chosen_ls is None:
-        l_start, req_lines = 1, 30
-    elif frame_line is not None and not chosen_covers_sym:
-        l_start, req_lines = max(1, frame_line - 4), 16
-    elif chosen_ls is not None and chosen_le is not None and (chosen_le - chosen_ls + 1) <= 30:
-        sl_whole = snap.read_source(rel_path, line_start=1, line_end=31)
-        whole_lines = (sl_whole.text or "").splitlines()
-        if whole_lines and len(whole_lines) <= 30:
-            safe_w, rc_w, _ = redact_production_text("\n".join(whole_lines))
-            clipped_w, was_cw = clip_text_unicode_safe(safe_w, excerpt_cap)
-            if clipped_w and not was_cw:
-                return (1, len(whole_lines), clipped_w, rc_w > 0, True, True)
-        l_start = chosen_ls
-        req_lines = chosen_le - chosen_ls + 1
-    else:
-        l_start = max(1, (frame_line - 4) if frame_line is not None else 1)
-        req_lines = 16
-
-    probe_end = l_start + req_lines
-    sl_probe = snap.read_source(rel_path, line_start=l_start, line_end=probe_end)
-    probe_lines = (sl_probe.text or "").splitlines()
-    has_more_after = len(probe_lines) > req_lines
-    shown_lines = probe_lines[:req_lines]
-    if not shown_lines:
-        return None
-    eff_end = l_start + len(shown_lines) - 1
-    safe_t, rc_t, _ = redact_production_text("\n".join(shown_lines))
-    clipped_t, was_clipped = clip_text_unicode_safe(safe_t, excerpt_cap)
-    if not clipped_t:
-        return None
-    covers_file = l_start == 1 and not has_more_after
-    covers_fn = bool(
-        chosen_covers_sym
-        and chosen_ls is not None
-        and chosen_le is not None
-        and chosen_ls >= l_start
-        and chosen_le <= eff_end
-    )
-    if not covers_file and not covers_fn and not was_clipped:
-        for sr in srows:
-            s_ls, s_le = int(sr[2]), int(sr[3])
-            if s_ls >= l_start and s_le <= eff_end and (
-                frame_line is None or s_ls <= frame_line <= s_le
-            ):
-                covers_fn = True
-                break
-    is_complete = (covers_file or covers_fn) and not was_clipped
-    return (l_start, eff_end, clipped_t, rc_t > 0, is_complete, covers_file and not was_clipped)
+    choices = select_spans(snap, [rel_path], query_terms, {rel_path: frame_line or 0})
+    return choices[0].render(excerpt_cap) if choices else None
 
 
 def _build_bug_evidence_bundle(
@@ -359,6 +282,9 @@ def _build_bug_evidence_bundle(
     loc: Any,
     pol: BudgetPolicy,
     query_text: str,
+    deadline: float | None = None,
+    scopes: dict[str, tuple[int, int]] | None = None,
+    symbols: tuple[str, ...] = (),
 ) -> tuple[
     dict[str, tuple[int, int, str, bool, bool]],
     list[tuple[str, str, str, str, str, str]],
@@ -366,7 +292,7 @@ def _build_bug_evidence_bundle(
     list[str],
     set[str],
 ]:
-    from ontograph.graph.ontology import NodeKind, RelationFamily
+    from ontograph.graph.ontology import NodeKind
     from ontograph.graph.traversal import neighbors_for_node
     from ontograph.intelligence.symbols import SEMANTIC_DEPENDENCY_RELATIONS
     from ontograph.retrieval.lexical import tokenize_query_terms
@@ -389,27 +315,54 @@ def _build_bug_evidence_bundle(
 
     pool_paths = {c.path for c in loc.candidates if c.path and not is_secret_relative_path(c.path)}
     want_bundle = pol.max_tokens >= 1200
-    excerpt_cap = 680 if want_bundle else 360
+    excerpt_cap = min(6000, max(256, pol.max_bytes - 1250))
 
     snap_ex, _st_ex = state.open_snapshot(check_live=False)
     try:
-        top_paths = [
-            c.path for c in loc.candidates[: (2 if want_bundle else 1)]
-            if c.path and not is_secret_relative_path(c.path)
+        from ontograph.context_packing.selection import query_identifiers, select_spans
+        from ontograph.retrieval.lexical import derive_recovery_prefixes
+
+        if snap_ex.snapshot_id != loc.snapshot_id:
+            raise SnapshotNotFoundError("Index changed during selection. Retry once.")
+        paths = [
+            state.authorizer.validate_relative_path(c.path)
+            for c in loc.candidates
+            if c.path in pool_paths
+            and (c.rank <= 5 or c.is_direct_anchor or c.path in frame_by_path)
         ]
-        connected_extra_path: str | None = None
+        for path in paths:
+            require_visible_source(state.authorizer.root, path)
+        has_recovery = any("recovery" in c.channels for c in loc.candidates[:5])
+        rec_prefixes = (
+            derive_recovery_prefixes(tuple(sorted(q_terms))) if has_recovery else ()
+        )
+        fb_paths = {
+            c.path
+            for c in loc.candidates[:2]
+            if c.path in pool_paths and (c.rank == 1 or "recovery" in c.channels)
+        }
+        choices = select_spans(
+            snap_ex,
+            paths,
+            q_terms,
+            frame_by_path,
+            identifiers=query_identifiers(query_text) | set(symbols),
+            ranks={c.path: c.rank for c in loc.candidates},
+            deadline=deadline,
+            fallback_paths=fb_paths,
+            recovery_prefixes=rec_prefixes,
+        )
+        top_paths = [choice.path for choice in choices[:2]]
         if want_bundle and snap_ex.graph is not None and top_paths:
-            seed_paths = [
-                c.path for c in loc.candidates[:3]
-                if c.path and not is_secret_relative_path(c.path)
-            ]
+            seed_paths = top_paths
+            selected_names = [c.name for c in choices[:2]]
             ph = ",".join("?" for _ in seed_paths)
             node_rows = snap_ex.conn.execute(
                 f"SELECT n.node_id, n.qualname, f.path, n.kind FROM files f "
                 f"JOIN nodes n ON n.file_id = f.file_id "
-                f"WHERE f.path IN ({ph}) AND +n.kind IN (?, ?) "
+                f"WHERE f.path IN ({ph}) AND (+n.kind=? OR (+n.kind=? AND n.qualname IN ({ph}))) "
                 f"ORDER BY f.path ASC, n.line_start ASC LIMIT 48",
-                [*seed_paths, int(NodeKind.FILE), int(NodeKind.SYMBOL)],
+                [*seed_paths, int(NodeKind.FILE), int(NodeKind.SYMBOL), *selected_names],
             ).fetchall()
             seen_edges: set[tuple[str, str, str, str, str]] = set()
             seen_tests: set[str] = set()
@@ -430,12 +383,10 @@ def _build_bug_evidence_bundle(
                 )
                 for nb in nbrs:
                     ev = "c" if nb.confidence >= 0.7 else "i"
-                    if nb.relation_name in ("TESTS", "REV_TESTS"):
-                        neighbor_ids.append(nb.dst_db_id)
-                        raw_edge_hits.append((src_q, src_p, nb.relation_name, nb.dst_db_id, ev))
-                    else:
-                        neighbor_ids.append(nb.dst_db_id)
-                        raw_edge_hits.append((src_q, src_p, nb.relation_name, nb.dst_db_id, ev))
+                    if nb.relation_name in ("IMPORTS", "REV_IMPORTS"):
+                        continue
+                    neighbor_ids.append(nb.dst_db_id)
+                    raw_edge_hits.append((src_q, src_p, nb.relation_name, nb.dst_db_id, ev))
             id_meta: dict[int, tuple[str, str]] = {}
             uniq_nids = sorted(set(neighbor_ids))
             if uniq_nids:
@@ -464,52 +415,32 @@ def _build_bug_evidence_bundle(
                 if ekey not in seen_edges and len(ctx_edges) < 8:
                     seen_edges.add(ekey)
                     ctx_edges.append((src_q, src_p, rname, dst_q, dst_p, ev))
-                if (
-                    connected_extra_path is None
-                    and src_p == top_paths[0]
-                    and dst_p in pool_paths
-                    and dst_p not in top_paths
-                    and rname in ("CALLS", "REV_CALLS", "HTTP_LINK", "REV_HTTP_LINK", "UI_LINK")
-                ):
-                    connected_extra_path = dst_p
 
-            if not seen_tests and loc.candidates:
-                fnode = snap_ex.conn.execute(
-                    "SELECT n.node_id FROM files f JOIN nodes n ON n.file_id = f.file_id "
-                    "WHERE f.path = ? AND +n.kind = ? LIMIT 1",
-                    (top_paths[0], int(NodeKind.FILE)),
-                ).fetchone()
-                if fnode is not None:
-                    for tb in neighbors_for_node(
-                        snap_ex.graph,
-                        int(fnode[0]),
-                        direction="in",
-                        relations={RelationFamily.TESTS},
-                        limit=4,
-                    ):
-                        tmeta = id_meta.get(tb.dst_db_id)
-                        if tmeta is not None and tmeta[1] not in seen_tests:
-                            seen_tests.add(tmeta[1])
-                            rel_tests.append((tmeta[1], "c" if tb.confidence >= 0.7 else "i"))
-
-        target_ex_paths = list(top_paths)
-        if connected_extra_path and connected_extra_path not in target_ex_paths:
-            target_ex_paths.append(connected_extra_path)
-        for ep in target_ex_paths:
-            try:
-                ex_item = _read_best_excerpt_for_file(
-                    snap_ex,
-                    ep,
-                    frame_line=frame_by_path.get(ep),
-                    query_terms=q_terms,
-                    excerpt_cap=excerpt_cap,
+        for index, choice in enumerate(choices[:2]):
+            if (
+                index
+                and not choice.anchored
+                and not any(
+                    e[1] == top_paths[0]
+                    and e[4] == choice.path
+                    and e[2] in ("CALLS", "REV_CALLS", "HTTP_LINK", "REV_HTTP_LINK", "UI_LINK")
+                    for e in ctx_edges
                 )
-            except Exception:
-                ex_item = None
-            if ex_item is not None:
-                extra_ex[ep] = ex_item[:5]
+            ):
+                continue
+            if scopes is not None:
+                scopes[choice.path] = (choice.start, choice.end)
+            ex_item = choice.render(
+                excerpt_cap,
+                expand_short_lines=25,
+                expand_short_bytes=900,
+            )
+            if ex_item[2]:
+                extra_ex[choice.path] = ex_item[:5]
                 if ex_item[5]:
-                    eof_paths.add(ep)
+                    eof_paths.add(choice.path)
+        if len(choices) > 2 and choices[2].anchored:
+            notes.append("additional_anchors_omitted")
     finally:
         snap_ex.close()
 
@@ -561,21 +492,68 @@ def handle_locate_bug(
             limit=args.limit,
             deadline_ms=state.config.request_timeout_s * 1000.0,
         )
+        from ontograph.api import get_index_ready_meta
+
+        lc = state.lifecycle.progress()
+        building = (
+            not state.lifecycle.initial_done.is_set() and not state.lifecycle.has_generation()
+        )
+        if building or not get_index_ready_meta(
+            state.authorizer.root, cache_dir=state.cache_dir
+        ).get("ready"):
+            hint = "Run ontograph index on this workspace."
+            if lc["st"] == "PAUSED":
+                hint = "Resume indexing before retrying."
+            elif lc["st"] == "FAILED":
+                hint = "Inspect local index diagnostics before retrying."
+            elif building or lc["stg"] == "waiting_other_writer":
+                hint = "Retry once after indexing completes."
+            elif not state.config.auto_index:
+                hint = "Auto-index disabled. Run ontograph index on this workspace."
+            doc, raw, _ = pack_status_or_error(
+                {"workspace_id": state.workspace_id, "lifecycle": lc},
+                pol,
+                status="INDEX_NOT_READY",
+                hint=hint,
+            )
+            return format_call_tool_result(
+                doc, raw, output_mode=mode, protocol_version=protocol_version
+            )
         eng = state.get_bug_engine()
         req_mode = args.mode or state.config.default_bug_mode
-        loc = eng.locate_input(
-            state.authorizer.root,
-            d_inp,
-            mode=req_mode,
-            cache_dir=state.cache_dir,
-        )
-        if loc.ranking.degraded:
-            state.metrics.record_degraded_fallback()
+        for attempt in range(2):
+            loc = eng.locate_input(
+                state.authorizer.root,
+                d_inp,
+                mode=req_mode,
+                cache_dir=state.cache_dir,
+            )
+            if loc.ranking.degraded:
+                state.metrics.record_degraded_fallback()
 
-        extra_ex, ctx_edges, rel_tests, ev_notes, eof_paths = _build_bug_evidence_bundle(
-            state, loc, pol, args.query
-        )
-        if loc.retrieval_status == "NO_MATCH" or loc.total_pool_size == 0:
+            scopes: dict[str, tuple[int, int]] = {}
+            try:
+                extra_ex, ctx_edges, rel_tests, ev_notes, eof_paths = _build_bug_evidence_bundle(
+                    state,
+                    loc,
+                    pol,
+                    " ".join((args.query, *args.symbols)),
+                    t0 + state.config.request_timeout_s,
+                    scopes,
+                    tuple(args.symbols),
+                )
+                break
+            except SnapshotNotFoundError:
+                if attempt or time.perf_counter() - t0 >= state.config.request_timeout_s:
+                    raise
+        if loc.retrieval_status == "INDEX_NOT_READY":
+            doc, raw, _ = pack_status_or_error(
+                {}, pol, status="INDEX_NOT_READY", hint="Check index readiness and retry once."
+            )
+            return format_call_tool_result(
+                doc, raw, output_mode=mode, protocol_version=protocol_version
+            )
+        if loc.retrieval_status == "NO_MATCH":
             if "no_reliable_candidate_not_proof_of_none" not in ev_notes:
                 ev_notes.append("no_reliable_candidate_not_proof_of_none")
             ev_notes.append("retry_concrete_terms_or_native_search")
@@ -588,12 +566,11 @@ def handle_locate_bug(
             evidence_notes=ev_notes,
         )
         cand_sha = {c.path: c.sha256 for c in loc.candidates}
-        complete_sent_paths: set[str] = set()
+        delivered: dict[str, tuple[int, int]] = {}
         packed_paths = list(doc.get("paths", []))
         for it in doc.get("items", []):
             if (
                 isinstance(it, dict)
-                and it.get("complete") is True
                 and it.get("ex")
                 and isinstance(it.get("p"), int)
                 and 0 <= it["p"] < len(packed_paths)
@@ -601,7 +578,9 @@ def handle_locate_bug(
                 and isinstance(it.get("le"), int)
             ):
                 p_str = str(packed_paths[it["p"]])
-                complete_sent_paths.add(p_str)
+                delivered[p_str] = (it["ls"], it["le"])
+                if not it.get("complete") and it["le"] == it["ls"]:
+                    continue
                 state.expansions.mark_sent(
                     workspace_id=loc.workspace_id,
                     snapshot_id=loc.snapshot_id,
@@ -611,24 +590,34 @@ def handle_locate_bug(
                     principal_id=principal,
                     content_sha256=cand_sha.get(p_str),
                     byte_count=len(str(it["ex"]).encode("utf-8", "replace")),
-                    eof=p_str in eof_paths,
+                    eof=bool(it.get("complete") and p_str in eof_paths),
                 )
 
-        if ctx_edges and loc.snapshot_id:
+        if doc.get("edges") and loc.snapshot_id:
             state.expansions.record_delivered_symbols_edges(
                 workspace_id=loc.workspace_id,
                 snapshot_id=loc.snapshot_id,
-                edges=[f"{e[0]}:{e[2]}:{e[3]}" for e in ctx_edges[:8]],
+                edges=[f"{e[0]}:{e[2]}:{e[3]}" for e in doc["edges"]],
                 principal_id=principal,
             )
 
-        entries: list[tuple[str, str, str, dict[str, Any] | None]] = [
-            ("source_excerpt", c.path, f"suspect:{c.path}", None)
-            for c in loc.candidates[:4]
-            if c.path
-            and not is_secret_relative_path(c.path)
-            and c.path not in complete_sent_paths
-        ]
+        entries: list[tuple[str, str, str, dict[str, Any] | None]] = []
+        for path in dict.fromkeys([*scopes, *[c.path for c in loc.candidates[:4]]]):
+            if not path or is_secret_relative_path(path):
+                continue
+            start, end = scopes.get(path, (1, 20))
+            if path in delivered:
+                first, last = delivered[path]
+                if path in eof_paths and first == 1 and last == extra_ex[path][1]:
+                    continue
+                if first > start:
+                    start, end = max(start, first - 40), first - 1
+                elif last < end:
+                    start = last + 1
+                else:
+                    start, end = last + 1, last + 12
+            meta = {"line_start": start, "line_end": min(start + 39, end)}
+            entries.append(("source_excerpt", path, f"suspect:{path}", meta))
         if loc.input_summary:
             entries.append(
                 (
@@ -729,7 +718,9 @@ def handle_find_symbol(
             state.expansions.record_delivered_symbols_edges(
                 workspace_id=res.workspace_id,
                 snapshot_id=res.snapshot_id,
-                symbols=[m.symbol_key for m in res.matches[:16] if m.symbol_key],
+                symbols=[
+                    m.symbol_key for m in res.matches[: len(doc.get("matches", ()))] if m.symbol_key
+                ],
                 principal_id=principal,
             )
             state.expansions.record_tool_call(
@@ -847,7 +838,7 @@ def handle_trace_dependencies(
                 state.expansions.record_delivered_symbols_edges(
                     workspace_id=tr.workspace_id,
                     snapshot_id=tr.snapshot_id,
-                    edges=[f"{e.src_symbol}:{e.relation}:{e.dst_symbol}" for e in tr.edges[:16]],
+                    edges=[f"{e[0]}:{e[2]}:{e[3]}" for e in doc.get("edges", ())],
                     principal_id=principal,
                 )
                 state.expansions.record_tool_call(
@@ -881,6 +872,7 @@ def handle_expand_context(
     state: MCPAppState,
     args: ExpandContextArgs,
     *,
+    isolate_handle: bool = False,
     output_mode: OutputMode | None = None,
     protocol_version: str | None = None,
 ) -> CallToolResult:
@@ -903,6 +895,7 @@ def handle_expand_context(
                 max_items=args.max_items,
                 force=args.force,
                 record_sent=False,
+                isolate_handle=isolate_handle,
             )
         finally:
             snap.close()
@@ -921,7 +914,7 @@ def handle_expand_context(
             state.expansions.mark_sent(
                 workspace_id=res.workspace_id,
                 snapshot_id=res.snapshot_id,
-                path=res.target_key,
+                path=args.handle if isolate_handle else res.target_key,
                 line_start=ls_s,
                 line_end=max(ls_s, le_s),
                 principal_id=principal,

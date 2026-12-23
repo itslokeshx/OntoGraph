@@ -385,6 +385,7 @@ class BudgetedExpansionStore:
         max_items: int = 20,
         force: bool = False,
         record_sent: bool = True,
+        isolate_handle: bool = False,
     ) -> ExpandedContextResult:
         t0 = time.perf_counter()
         now = time.monotonic()
@@ -454,6 +455,9 @@ class BudgetedExpansionStore:
         payload: dict[str, Any] = {}
 
         if h.target_kind in ("file_detail", "source_excerpt"):
+            from ontograph.index.inventory import require_visible_source
+
+            require_visible_source(snapshot.workspace_root, h.target_key)
             row = snapshot.conn.execute(
                 "SELECT path, language, parse_status, sha256 FROM files WHERE path = ?",
                 (h.target_key,),
@@ -466,7 +470,13 @@ class BudgetedExpansionStore:
             covered, sent_sha = (False, "")
             if not force:
                 covered, sent_sha = self._sent_sha_if_covered(
-                    workspace_id, snapshot.snapshot_id, h.target_key, ls, le, principal_id, file_sha
+                    workspace_id,
+                    snapshot.snapshot_id,
+                    token if isolate_handle else h.target_key,
+                    ls,
+                    le,
+                    principal_id,
+                    file_sha,
                 )
             if covered:
                 pay_dup: dict[str, Any] = {
@@ -507,7 +517,7 @@ class BudgetedExpansionStore:
                 self.mark_sent(
                     workspace_id=workspace_id,
                     snapshot_id=snapshot.snapshot_id,
-                    path=h.target_key,
+                    path=token if isolate_handle else h.target_key,
                     line_start=ls,
                     line_end=state_end,
                     principal_id=principal_id,
