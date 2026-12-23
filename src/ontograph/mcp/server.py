@@ -200,13 +200,19 @@ async def _resolve_tool_state(
         try:
             caps = ctx.client_capabilities
             if caps is not None and getattr(caps, "roots", None) is not None:
+                from mcp.shared.exceptions import NoBackChannelError
+
                 declared = True
-                with anyio.fail_after(2.0):
-                    lr = await ctx.session.list_roots()
-                for rt in getattr(lr, "roots", ()) or ():
-                    uri = getattr(rt, "uri", None)
-                    if uri:
-                        roots_uris.append(str(uri))
+                try:
+                    with anyio.fail_after(2.0):
+                        lr = await ctx.session.list_roots()
+                    for rt in getattr(lr, "roots", ()) or ():
+                        uri = getattr(rt, "uri", None)
+                        if uri:
+                            roots_uris.append(str(uri))
+                except NoBackChannelError:
+                    declared = False
+                    roots_uris = []
         except Exception:
             roots_uris = []
     try:

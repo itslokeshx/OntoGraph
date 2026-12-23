@@ -321,3 +321,81 @@ def test_waiters_and_status(tmp_path):
     finally:
         done.set()
         state.close()
+
+
+def test_roots_no_backchannel_fallback_and_empty_roots_rejection(tmp_path, monkeypatch):
+    import asyncio
+    import json
+    from types import SimpleNamespace
+
+    from mcp.shared.exceptions import NoBackChannelError
+
+    from ontograph.mcp.config import MCPServerConfig
+    from ontograph.mcp.lifecycle import MCPAppState
+    from ontograph.mcp.server import _resolve_tool_state
+    from ontograph.mcp.workspace_resolver import WorkspaceStateRegistry
+
+    allowed = tmp_path / "allowed"
+    proj = allowed / "repo"
+    outside = tmp_path / "outside"
+    proj.mkdir(parents=True)
+    outside.mkdir(parents=True)
+    (proj / "app.py").write_text("x = 1\n", encoding="utf-8")
+    (outside / "secret.py").write_text("y = 2\n", encoding="utf-8")
+
+    cfg = MCPServerConfig(
+        workspace=proj,
+        allowed_roots=(allowed,),
+        cache_dir=tmp_path / "cache",
+        dynamic_workspace=True,
+        auto_index=False,
+        live_sync=False,
+    )
+    base_state = MCPAppState(cfg)
+    registry = WorkspaceStateRegistry(cfg)
+
+    class _FakeSession:
+        def __init__(self, *, mode):
+            self._mode = mode
+
+        async def list_roots(self):
+            if self._mode == "no_backchannel":
+                raise NoBackChannelError("no back-channel")
+            return SimpleNamespace(roots=[])
+
+    def _ctx(mode):
+        return SimpleNamespace(
+            client_capabilities=SimpleNamespace(roots=SimpleNamespace(list_changed=None)),
+            session=_FakeSession(mode=mode),
+            protocol_version="2025-06-18",
+        )
+
+    async def _run():
+        monkeypatch.chdir(proj)
+        st_ok, err_ok = await _resolve_tool_state(
+            cfg, base_state, registry, _ctx("no_backchannel"), None
+        )
+        assert err_ok is None and st_ok is not None
+        assert st_ok.authorizer.root == proj.resolve()
+
+        monkeypatch.chdir(outside)
+        st_out, err_out = await _resolve_tool_state(
+            cfg, base_state, registry, _ctx("no_backchannel"), None
+        )
+        assert st_out is None and err_out is not None and err_out.is_error
+        doc_out = err_out.structured_content or json.loads(err_out.content[0].text)
+        assert doc_out["st"] == "WORKSPACE_UNAUTHORIZED"
+
+        monkeypatch.chdir(proj)
+        st_emp, err_emp = await _resolve_tool_state(
+            cfg, base_state, registry, _ctx("empty"), None
+        )
+        assert st_emp is None and err_emp is not None and err_emp.is_error
+        doc_emp = err_emp.structured_content or json.loads(err_emp.content[0].text)
+        assert doc_emp["st"] == "WORKSPACE_UNRESOLVED"
+
+    try:
+        asyncio.run(_run())
+    finally:
+        registry.close_all()
+        base_state.close()
