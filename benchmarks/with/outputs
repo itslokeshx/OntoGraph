@@ -1,0 +1,697 @@
+
+      ▄▀▀▄        Antigravity CLI 1.6.3
+     ▀▀▀▀▀▀       refaleblack@gmail.com (Google AI Pro)
+    ▀▀▀▀▀▀▀▀      Gemini Helium (Medium)
+   ▄▀▀    ▀▀▄     ~/Desktop/testing/SoulSync
+  ▄▀▀      ▀▀▄
+
+────────────────────────────────────────────────────────────
+> When I shuffle or drag-reorder songs in a playlist, the playlist either snaps back or suddenly shows no songs at all, with no error toast or 4xx/5xx error.
+  
+  Find the root cause, affected files, execution path, and exact fix.
+  Do not modify files, search online, or run git status/diff/log.
+  use ontograph mcp
+
+● Explored 8 files (instructions.md, locate_bug.json, get_codebase_context.json, +5)
+● Called 2 MCP tools (ontograph/locate_bug, ontograph/trace_dependencies)
+● Explored 2 files (PlaylistPage.tsx, backend.ts)
+● Called 1 MCP tool (ontograph/locate_bug)
+● Explored 3 files (playlist.ts, Playlist.ts, User.ts) (ctrl+o to expand)
+
+▸ Thought for 10s, 2.4k tokens
+
+  There are three compounding bugs across the frontend and backend that cause both symptoms with HTTP 200 OK responses (so no error toast or 4xx/5xx is ever
+  triggered).
+
+  Root Causes & Affected Files
+
+  1. Shuffle always submits the old order (causes snap-back)
+      • frontend/src/pages/PlaylistPage.tsx:111-116:
+        const handleShuffle = async () => {
+          if (!id || !playlist || localSongs.length === 0) return;
+          const shuffled = [...localSongs].sort(() => Math.random() - 0.5);
+          setLocalSongs(shuffled);
+          await handleSaveOrder(localSongs); // <-- stale state, should be `shuffled`
+        };
+
+      • setLocalSongs(shuffled) is asynchronous, so localSongs still holds the pre-shuffle array. The backend receives the original order, returns 200 OK, and the
+      useEffect at frontend/src/pages/PlaylistPage.tsx:73-77 resets localSongs to playlist.songs, snapping the list back.
+  2. Drag-reorder can close over a stale localSongs array (causes snap-back)
+      • frontend/src/pages/PlaylistPage.tsx:411-433:
+        <Reorder.Group axis="y" values={localSongs} onReorder={setLocalSongs}>
+          {localSongs.map((s, i) => (
+            <PlaylistSongItem
+              ...
+              handleSaveOrder={() => handleSaveOrder(localSongs)}
+            />
+          ))}
+        </Reorder.Group>
+
+      • When onDragEnd fires on PlaylistSongItem, it invokes the handleSaveOrder closure from that render. If Framer Motion invokes onDragEnd before the latest
+      onReorder state update has committed into a fresh closure, it sends the pre-drag localSongs order and snaps back on 200 OK.
+  3. Backend reorder silently drops songs when subdocuments have _id (causes empty playlist with 200 OK)
+      • backend/src/routes/playlist.ts:215-222:
+        const songMap = new Map(
+          playlist.songs.map((s) => [String((s as any)._id || s.songId), s]),
+        );
+        const reordered = songIds
+          .map((id: string) => songMap.get(id))
+          .filter(Boolean);
+        playlist.songs = reordered as any;
+        await playlist.save();
+        res.json({ playlist });
+
+      • The frontend (frontend/src/pages/PlaylistPage.tsx:100 → frontend/src/api/backend.ts:579-585) always sends songId values (newOrder.map((s) => s.songId)).
+      • Although SongEmbedSchema currently sets { _id: false }, any song subdocument that already carries an _id (e.g., legacy documents created before { _id: false
+      }) is keyed in songMap by its MongoDB _id string instead of s.songId.
+      • Every songMap.get(id) lookup returns undefined, .filter(Boolean) produces [], and there is no length/match validation.
+      • playlist.save() persists the empty array — and the pre("save") hook in backend/src/models/Playlist.ts:41-50 resets songCount and totalDuration to 0 —
+      returning 200 OK with { playlist: { ..., songs: [] } }.
+
+
+  Execution Path
+
+  1. User clicks Shuffle or drags a row and releases (onDragEnd) in frontend/src/pages/PlaylistPage.tsx.
+  2. handleShuffle calls handleSaveOrder(localSongs) (stale pre-shuffle array), or PlaylistSongItem.onDragEnd calls () => handleSaveOrder(localSongs) (potentially
+  stale pre-drag array).
+  3. handleSaveOrder calls reorderPlaylist (PATCH /api/playlists/:id/reorder) with { songIds: newOrder.map((s) => s.songId) }.
+  4. backend/src/routes/playlist.ts:195-228 builds songMap keyed by String((s as any)._id || s.songId) and filters songIds.map((id) => songMap.get(id)).
+  filter(Boolean).
+      • If _id is absent: returns 200 OK with the stale order sent by the frontend → snaps back.
+      • If _id is present: returns 200 OK with songs: [] → saves empty playlist (songCount: 0, totalDuration: 0).
+  5. setPlaylist(updated) runs without throwing (no error toast), and the useEffect at frontend/src/pages/PlaylistPage.tsx:73-77 syncs localSongs to playlist.songs —
+  either restoring the old order or rendering "No songs yet".
+
+  Exact Fix
+
+  1. **frontend/src/pages/PlaylistPage.tsx** — Pass shuffled in handleShuffle, and track the latest dragged order in a ref (latestSongsRef) so onDragEnd never sends a
+  stale closure:
+    // Add `useRef` to react import
+    const latestSongsRef = useRef<PlaylistSong[]>([]);
+    
+    useEffect(() => {
+      if (playlist?.songs) {
+        setLocalSongs(playlist.songs);
+        latestSongsRef.current = playlist.songs;
+      }
+    }, [playlist?.songs]);
+    
+    const handleReorder = (newOrder: PlaylistSong[]) => {
+      latestSongsRef.current = newOrder;
+      setLocalSongs(newOrder);
+    };
+    
+    const handleShuffle = async () => {
+      if (!id || !playlist || localSongs.length === 0) return;
+      const shuffled = [...localSongs].sort(() => Math.random() - 0.5);
+      latestSongsRef.current = shuffled;
+      setLocalSongs(shuffled);
+      await handleSaveOrder(shuffled);
+    };
+  And wire Reorder.Group and PlaylistSongItem:
+    <Reorder.Group
+      axis="y"
+      values={localSongs}
+      onReorder={handleReorder}
+      className="space-y-0.5 pb-10"
+    >
+      ...
+      <PlaylistSongItem
+        ...
+        handleSaveOrder={() => handleSaveOrder(latestSongsRef.current)}
+      />
+    </Reorder.Group>
+  (Also update latestSongsRef.current = pl.songs || [] inside the initial getPlaylist .then(...) handler.)
+  2. **backend/src/routes/playlist.ts:214-223** — Key songMap strictly by String(s.songId) and prevent silent data loss if IDs don't match:
+    // Reorder based on songIds order (key strictly by songId)
+    const songMap = new Map(
+      playlist.songs.map((s) => [String(s.songId), s]),
+    );
+    const reordered = songIds
+      .map((id: string) => songMap.get(String(id)))
+      .filter(Boolean);
+
+    if (reordered.length !== playlist.songs.length) {
+      res.status(400).json({ error: "songIds must match existing playlist songs" });
+      return;
+    }
+
+    playlist.songs = reordered as any;
+    await playlist.save();
+    res.json({ playlist });
+
+
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── ctx 7% ──
+└ Context Usage
+◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ □ □ □ □ □      Gemini Helium (Medium) · 34.7k/512.0k tokens (6.8%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      Auto-compact at 512.0k tokens (server default)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      To override, set AGY_CLI_AUTO_COMPACT_OVERRIDE (e.g. 800000, 800K, 80%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      Token usage by category
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ User messages: 247 tokens (0.0%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ Agent responses: 1.7k tokens (0.3%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ Tool calls: 15.1k tokens (3.0%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ System prompt: 4.4k tokens (0.9%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ System tools: 11.4k tokens (2.2%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ Skills: 1.1k tokens (0.2%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ Subagents: 606 tokens (0.1%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ MCP tools: 199 tokens (0.0%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      □ Free space: 477.3k (93.2%)
+
+
+Related: /artifact · /skill · /rewind
+  ↑/↓ Scroll · pgup/pgdown Page · ctrl+end Bottom · ctrl+home Top · esc Close
+                                                                                  
+
+-----------------------
+
+loki@loki-TravelMate-P214-53:~$ cd /home/loki/Desktop/testing/SoulSync
+agy
+
+      ▄▀▀▄        Antigravity CLI 1.6.3
+     ▀▀▀▀▀▀       refaleblack@gmail.com (Google AI Pro)
+    ▀▀▀▀▀▀▀▀      Gemini Helium (Medium)
+   ▄▀▀    ▀▀▄     ~/Desktop/testing/SoulSync
+  ▄▀▀      ▀▀▄
+
+────────────────────────────────────────────────────────────
+> When I shuffle or drag-reorder songs in a playlist, the playlist either snaps
+  back or suddenly shows no songs at all, with no error toast or 4xx/5xx error.
+  
+  Find the root cause, affected files, execution path, and exact fix.
+  Do not modify files, search online, or run git status/diff/log.
+  use ontograph mcp
+
+● Explored 6 files (instructions.md, locate_bug.json, get_index_status.json...)
+● Called 1 MCP tool (ontograph/locate_bug)
+… 7 more actions (6 reads, 1 tool) …
+● Called 1 MCP tool (ontograph/find_symbol)
+● Explored 1 file (User.ts) (ctrl+o to expand)
+
+▸ Thought for 7s
+
+  There are two distinct bugs behind the two symptoms, and neither triggers
+  an HTTP error or error toast because both return 200 OK.
+  ──────
+  Root Cause 1 (Songs suddenly disappear): Key mismatch in PATCH             
+  /api/playlists/:id/reorder
+
+  In backend/src/routes/playlist.ts:213-221:
+
+    // Reorder based on songIds order
+    const songMap = new Map(
+      playlist.songs.map((s) => [String((s as any)._id || s.songId), s]),
+    );
+    const reordered = songIds
+      .map((id: string) => songMap.get(id))
+      .filter(Boolean);
+    playlist.songs = reordered as any;
+    await playlist.save();
+    res.json({ playlist });
+
+  • The frontend always sends songId values (newOrder.map((s) => s.songId) in
+  frontend/src/pages/PlaylistPage.tsx:98-101).
+  • On the backend, songMap prefers s._id over s.songId. Although
+  backend/src/models/User.ts:13-23 currently defines SongEmbedSchema with {
+  _id: false }, any existing/legacy playlist song subdocuments in MongoDB
+  that still carry an _id field are indexed under _id instead of songId.
+  • songIds.map((id) => songMap.get(id)).filter(Boolean) silently drops every
+  mismatched song—yielding [] when all songs have _id.
+  • playlist.save() persists the empty songs array (and PlaylistSchema.
+  pre("save") in backend/src/models/Playlist.ts:41-45 resets songCount and
+  totalDuration to 0), returning 200 OK.
+  • The frontend calls setPlaylist(updated), which triggers the useEffect in
+  frontend/src/pages/PlaylistPage.tsx:73-77 to overwrite localSongs with [],
+  rendering "No songs yet".
+  ──────
+  Root Cause 2 (Snaps back): Stale localSongs passed to handleSaveOrder
+
+  In frontend/src/pages/PlaylistPage.tsx:111-116:
+
+    const handleShuffle = async () => {
+      if (!id || !playlist || localSongs.length === 0) return;
+      const shuffled = [...localSongs].sort(() => Math.random() - 0.5);
+      setLocalSongs(shuffled);
+      await handleSaveOrder(localSongs);
+    };
+
+  • handleShuffle updates state with setLocalSongs(shuffled) but passes the
+  old localSongs array (from the current closure) to handleSaveOrder instead
+  of shuffled.
+  • The backend receives the original order, saves it, and returns 200 OK.
+  • setPlaylist(updated) triggers useEffect → setLocalSongs(playlist.songs),
+  snapping the UI back to the pre-shuffle order with no error.
+
+  (Related note on drag-reorder): In frontend/src/pages/PlaylistPage.tsx:397,
+  handleSaveOrder={() => handleSaveOrder(localSongs)} closes over localSongs
+  from render time. If onDragEnd fires before React commits the onReorder
+  state update, it can also send the stale pre-drag order and snap back.
+  ──────
+  Affected Files
+
+  • backend/src/routes/playlist.ts:194-228 — PATCH /:id/reorder
+  • frontend/src/pages/PlaylistPage.tsx:73-116 — useEffect, handleSaveOrder,
+  handleShuffle
+  • frontend/src/pages/PlaylistPage.tsx:375-401 — Reorder.Group /
+  PlaylistSongItem onDragEnd
+  • frontend/src/api/backend.ts:579-585 — reorderPlaylist (passes songIds as
+  intended; no change needed)
+  • backend/src/models/User.ts:13-23 — SongEmbedSchema ({ _id: false })
+  • backend/src/models/Playlist.ts:41-50 — pre("save") recalculates songCount
+  / totalDuration
+  ──────
+  Execution Path
+
+  1. Shuffle: handleShuffle() → setLocalSongs(shuffled) →
+  handleSaveOrder(localSongs) (stale) → api.reorderPlaylist(id, songIds) →
+  PATCH /api/playlists/:id/reorder.
+  2. Drag-reorder: Reorder.Group onReorder(setLocalSongs) → PlaylistSongItem
+  onDragEnd → handleSaveOrder(localSongs) → api.reorderPlaylist(id, songIds)
+  → PATCH /api/playlists/:id/reorder.
+  3. Backend: PATCH /:id/reorder builds songMap keyed by String(s._id || s.
+  songId), looks up each songId, filters out undefined, overwrites playlist.
+  songs, saves to MongoDB, and returns 200 OK { playlist }.
+  4. Frontend sync: setPlaylist(updated) → useEffect([playlist?.songs]) →
+  setLocalSongs(playlist.songs) (either snaps back to old order or becomes
+  empty []).
+  ──────
+  Exact Fix
+
+  1. Key songMap by s.songId (and guard against dropping songs) in
+  backend/src/routes/playlist.ts:213-221:
+    // Reorder based on songIds order
+    const songMap = new Map(
+      playlist.songs.map((s) => [String(s.songId), s]),
+    );
+    const reordered = songIds
+      .map((id: string) => songMap.get(String(id)))
+      .filter(Boolean);
+    if (reordered.length !== playlist.songs.length) {
+      res.status(400).json({ error: "songIds must match all songs in
+      playlist" });
+      return;
+    }
+    playlist.songs = reordered as any;
+    await playlist.save();
+    res.json({ playlist });
+  (If you want to preserve any unmatched songs instead of returning 400,
+  append the remaining songs from playlist.songs that weren't in reordered.)
+  2. Pass shuffled (not localSongs) in
+  frontend/src/pages/PlaylistPage.tsx:111-116:
+    const handleShuffle = async () => {
+      if (!id || !playlist || localSongs.length === 0) return;
+      const shuffled = [...localSongs].sort(() => Math.random() - 0.5);
+      setLocalSongs(shuffled);
+      await handleSaveOrder(shuffled);
+    };
+
+  3. Avoid stale closure on drag-reorder in
+  frontend/src/pages/PlaylistPage.tsx:
+  Track the latest order in a useRef<PlaylistSong[]>([]) (updated in
+  useEffect and in onReorder / handleShuffle), and pass localSongsRef.current
+  when onDragEnd invokes handleSaveOrder:
+    const localSongsRef = useRef<PlaylistSong[]>([]);
+    // inside Reorder.Group:
+    onReorder={(newOrder) => {
+      localSongsRef.current = newOrder;
+      setLocalSongs(newOrder);
+    }}
+    // on PlaylistSongItem:
+    handleSaveOrder={() => handleSaveOrder(localSongsRef.current)}
+
+
+  No files were modified, and no online searches or git commands were run.
+
+────────────────────────────────────────────────────────────────────────────────
+>
+─────────────────────
+
+────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────── ctx 6% ──
+└ Context Usage
+◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉     Gemini Helium (Medium)
+◉ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □     31.8k/512.0k tokens (6.2%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □     Auto-compact at 512.0k tokens (server
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □     default)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □     To override, set
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □     AGY_CLI_AUTO_COMPACT_OVERRIDE (e.g.
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □     800000, 800K, 80%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □     Token usage by category
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □     ◉ User messages: 247 tokens (0.0%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □     ◉ Agent responses: 1.3k tokens (0.3%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □     ◉ Tool calls: 12.6k tokens (2.5%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □     ⛁ System prompt: 4.4k tokens (0.9%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □     ⛁ System tools: 11.4k tokens (2.2%)
+  (1–13 of 18 lines)
+
+Related: /artifact · /skill · /rewind
+  ↑/↓ Scroll · pgup/pgdown Page · ctrl+end Bottom · ctrl+home Top · esc Close
+                                       auto · Gemini Helium · medium · ▃ 26%
+
+---------------------------
+
+
+      ▄▀▀▄        Antigravity CLI 1.6.3
+     ▀▀▀▀▀▀       refaleblack@gmail.com (Google AI Pro)
+    ▀▀▀▀▀▀▀▀      Gemini Helium (Medium)
+   ▄▀▀    ▀▀▄     ~/Desktop/testing/SoulSync
+  ▄▀▀      ▀▀▄
+
+────────────────────────────────────────────────────────────
+> When I shuffle or drag-reorder songs in a playlist, the playlist either snaps back or suddenly shows no songs at all, with no error toast or 4xx/5xx error.
+  
+  Find the root cause, affected files, execution path, and exact fix.
+  Do not modify files, search online, or run git status/diff/log.
+  use ontograph mcp
+
+○ Thought for 4.1s (`PlaylistPage.tsx` reveals a state persistence bug within shuffle logic. Passing `localSongs` instead of the newly randomized array preserves th...)
+● Explored 7 files (instructions.md, get_index_status.json, locate_bug.json, +4)
+● Called 1 MCP tool (ontograph/locate_bug)
+… 6 more actions (4 reads, 2 tools) …
+● Called 1 MCP tool (ontograph/expand_context)
+● Explored 2 files (Playlist.ts, User.ts) (ctrl+o to expand)
+
+▸ Thought for 6s
+
+  There are two distinct bugs causing the two symptoms (snapping back vs. emptying the playlist), both returning HTTP 200 with no error toast.
+  ──────
+  1. Root Cause: Playlist suddenly shows no songs (Backend silent data loss)
+
+  • File: backend/src/routes/playlist.ts:214-223
+  • Code:
+    // Reorder based on songIds order
+    const songMap = new Map(
+      playlist.songs.map((s) => [String((s as any)._id || s.songId), s]),
+    );
+    const reordered = songIds
+      .map((id: string) => songMap.get(id))
+      .filter(Boolean);
+    playlist.songs = reordered as any;
+    await playlist.save();
+    res.json({ playlist });
+
+  • Why it happens:
+      • The frontend always sends songId values (newOrder.map((s) => s.songId) in frontend/src/pages/PlaylistPage.tsx:97-100).
+      • The backend keys songMap using String((s as any)._id || s.songId), prioritizing _id over songId.
+      • Although current SongEmbedSchema sets { _id: false } (backend/src/models/User.ts:13-23), any playlist song subdocument that already has an _id in MongoDB (e.g.,
+      legacy/migrated documents) gets keyed by its Mongo _id instead of songId.
+      • songMap.get(id) returns undefined for every such song, and .filter(Boolean) silently drops them, overwriting playlist.songs with [].
+      • playlist.save() persists the empty list and updates songCount = 0 / totalDuration = 0 via the pre("save") hook (backend/src/models/Playlist.ts:41-50), then
+      responds HTTP 200 OK. No error toast or 4xx/5xx error is triggered.
+
+  ──────
+  2. Root Cause: Playlist snaps back (Frontend stale localSongs closures)
+
+  • File: frontend/src/pages/PlaylistPage.tsx
+
+  1. Shuffle (frontend/src/pages/PlaylistPage.tsx:111-116):
+    const handleShuffle = async () => {
+      if (!id || !playlist || localSongs.length === 0) return;
+      const shuffled = [...localSongs].sort(() => Math.random() - 0.5);
+      setLocalSongs(shuffled);
+      await handleSaveOrder(localSongs);
+    };
+  setLocalSongs(shuffled) is asynchronous, so handleSaveOrder(localSongs) sends the old unshuffled songIds. When the server returns 200 with the unchanged playlist,
+  setPlaylist(updated) triggers the useEffect on [playlist?.songs] (frontend/src/pages/PlaylistPage.tsx:73-77), snapping localSongs back.
+  2. Drag-reorder (frontend/src/pages/PlaylistPage.tsx:414-438):
+    <Reorder.Group
+      axis="y"
+      values={localSongs}
+      onReorder={setLocalSongs}
+      className="space-y-0.5 pb-10"
+    >
+      {localSongs.map((s, i) => {
+        ...
+        <PlaylistSongItem
+          ...
+          handleSaveOrder={() => handleSaveOrder(localSongs)}
+  Reorder.Group updates localSongs via setLocalSongs, while Reorder.Item's onDragEnd calls () => handleSaveOrder(localSongs) from the render closure. If onDragEnd
+  fires with the previous closure before the latest localSongs state commits, it persists the stale order and snaps back on setPlaylist(updated).
+  ──────
+  Execution Path
+
+  1. User clicks Shuffle (PlaylistPage.handleShuffle) or finishes dragging a row (PlaylistSongItem → Reorder.Item.onDragEnd).
+  2. PlaylistPage.handleSaveOrder(order) calls reorderPlaylist(id, order.map((s) => s.songId)) (frontend/src/api/backend.ts:579-585).
+  3. Frontend sends PATCH /api/playlists/:id/reorder with { songIds: [...] }.
+  4. Backend handler in backend/src/routes/playlist.ts:194-229 builds songMap keyed by String((s as any)._id || s.songId), maps & filters out misses, saves playlist.
+  songs, and returns 200 { playlist }.
+  5. setPlaylist(updated) runs, triggering useEffect([playlist?.songs]) which overwrites localSongs with the server response — either snapping back to the old order
+  (stale localSongs) or showing "No songs yet" (mismatched _id vs songId).
+  ──────
+  Affected Files
+
+  • backend/src/routes/playlist.ts:194-229
+  • frontend/src/pages/PlaylistPage.tsx:73-116 and L414-L438
+  • frontend/src/api/backend.ts:579-585 (caller; no change needed)
+  ──────
+  Exact Fix
+
+  1. backend/src/routes/playlist.ts:214-223
+
+  Key songMap by s.songId (matching the API contract), deduplicate/guard against missing IDs, and never silently drop songs:
+
+          // Reorder based on songId order (never drop songs missing from songIds)
+          const songMap = new Map(playlist.songs.map((s) => [String(s.songId), s]));
+          const seen = new Set<string>();
+          const reordered = [];
+
+          for (const rawId of songIds) {
+            const key = String(rawId);
+            if (seen.has(key)) continue;
+            const song = songMap.get(key);
+            if (song) {
+              reordered.push(song);
+              seen.add(key);
+            }
+          }
+    
+          if (reordered.length === 0 && playlist.songs.length > 0) {
+            res.status(400).json({ error: "No matching songs found for reorder" });
+            return;
+          }
+    
+          for (const song of playlist.songs) {
+            const key = String(song.songId);
+            if (!seen.has(key)) {
+              reordered.push(song);
+            }
+          }
+    
+          playlist.songs = reordered as any;
+          await playlist.save();
+          res.json({ playlist });
+
+  2. frontend/src/pages/PlaylistPage.tsx
+
+  • Add a ref to always track the latest localSongs order for onDragEnd (and import useRef):
+    import { useState, useEffect, useCallback, useRef } from "react";
+
+    const latestSongsRef = useRef<PlaylistSong[]>([]);
+  Keep it synced when localSongs changes and inside onReorder:
+    useEffect(() => {
+      latestSongsRef.current = localSongs;
+    }, [localSongs]);
+
+  • Fix handleShuffle (L111-L116): pass shuffled instead of localSongs:
+    const handleShuffle = async () => {
+      if (!id || !playlist || localSongs.length === 0) return;
+      const shuffled = [...localSongs].sort(() => Math.random() - 0.5);
+      latestSongsRef.current = shuffled;
+      setLocalSongs(shuffled);
+      await handleSaveOrder(shuffled);
+    };
+
+  • Fix Reorder.Group / PlaylistSongItem (L414-L438): update the ref synchronously on reorder and read from latestSongsRef.current on drag end:
+    <Reorder.Group
+      axis="y"
+      values={localSongs}
+      onReorder={(newOrder) => {
+        latestSongsRef.current = newOrder;
+        setLocalSongs(newOrder);
+      }}
+      className="space-y-0.5 pb-10"
+    >
+      {localSongs.map((s, i) => {
+        const mapped = mapSong(s);
+        if (!s.songId) return null;
+        return (
+          <PlaylistSongItem
+            key={s.songId}
+            ...
+            handleSaveOrder={() => handleSaveOrder(latestSongsRef.current)}
+            ...
+          />
+        );
+      })}
+    </Reorder.Group>
+
+
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── ctx 7% ──
+? for shortcuts  
+└ Context Usage
+◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ □ □ □ □ □      Gemini Helium (Medium) · 35.1k/512.0k tokens (6.9%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      Auto-compact at 512.0k tokens (server default)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      To override, set AGY_CLI_AUTO_COMPACT_OVERRIDE (e.g. 800000, 800K, 80%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      Token usage by category
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ User messages: 247 tokens (0.0%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ Agent responses: 2.0k tokens (0.4%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ◉ Tool calls: 15.3k tokens (3.0%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ System prompt: 4.4k tokens (0.9%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ System tools: 11.4k tokens (2.2%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ Skills: 1.1k tokens (0.2%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ Subagents: 606 tokens (0.1%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      ⛁ MCP tools: 199 tokens (0.0%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □      □ Free space: 476.9k (93.1%)
+
+
+Related: /artifact · /skill · /rewind
+  ↑/↓ Scroll · pgup/pgdown Page · ctrl+end Bottom · ctrl+home Top · esc Close
+
+-----------------------------
+
+
+  
+  Find the root cause, affected files, execution path, and exact fix.
+  Do not modify files, search online, or run git status/diff/log.
+  use ontograph mcp
+
+● Explored 7 files (instructions.md, get_index_status.json, locate_bug.json, +4)
+● Called 3 MCP tools (ontograph/locate_bug ×2, ontograph/get_index_status)
+● Explored 5 files (PlaylistPage.tsx, routes/playlist.ts, backend.ts, +2)
+● Called 1 MCP tool (ontograph/trace_dependencies)
+● Explored 1 file (User.ts) (ctrl+o to expand)
+
+▸ Thought for 9s, 2.2k tokens
+
+  There are two direct root causes (plus one related stale-closure risk on drag-reorder) that together explain both symptoms with no error toast or 4xx/5xx response.
+  ──────
+  Root Causes
+
+  1. Playlist suddenly shows no songs at all (data loss with 200 OK)
+      • In backend/src/routes/playlist.ts:214-222, PATCH /api/playlists/:id/reorder builds songMap using (s as any)._id || s.songId as the key:
+	const songMap = new Map(
+          playlist.songs.map((s) => [String((s as any)._id || s.songId), s]),
+	);
+        const reordered = songIds
+          .map((id: string) => songMap.get(id))
+          .filter(Boolean);
+	playlist.songs = reordered as any;
+        await playlist.save();
+        res.json({ playlist });
+
+      • The frontend (frontend/src/pages/PlaylistPage.tsx:98-101) always sends newOrder.map((s) => s.songId).
+      • Although backend/src/models/User.ts:13-23 currently defines SongEmbedSchema with { _id: false }, any playlist subdocument in MongoDB that still has an _id (e.g., created before { _id: false } was added) gets keyed by its subdocument _id instead of s.songId.
+      • Every lookup songMap.get(id) returns undefined, .filter(Boolean) drops every song, and the backend silently persists playlist.songs = [] (the pre("save") hook in backend/src/models/Playlist.ts:41-50 also resets songCount and totalDuration to 0) and returns 200 OK.
+  2. Shuffle snaps back to the previous order (with 200 OK)
+      • In frontend/src/pages/PlaylistPage.tsx:111-116, handleShuffle updates state with shuffled and then passes the stale localSongs array to handleSaveOrder:
+	const handleShuffle = async () => {
+	  if (!id || !playlist || localSongs.length === 0) return;
+	  const shuffled = [...localSongs].sort(() => Math.random() - 0.5);
+	  setLocalSongs(shuffled);
+          await handleSaveOrder(localSongs); // <-- stale pre-shuffle array
+        };
+
+      • The backend receives the original unshuffled order, returns 200 OK, setPlaylist(updated) runs, and the useEffect on [playlist?.songs] (frontend/src/pages/PlaylistPage.tsx:72-76) overwrites localSongs back to the unshuffled order.
+  3. Related stale-closure risk on drag-reorder
+      • In frontend/src/pages/PlaylistPage.tsx:397-423, Reorder.Group uses onReorder={setLocalSongs} while each PlaylistSongItem passes handleSaveOrder={() => handleSaveOrder(localSongs)} to onDragEnd (frontend/src/pages/PlaylistPage.tsx:485-491). If onDragEnd fires with a closure from before the latest setLocalSongs commit, it sends the previous order and snaps back on response.
+
+  ──────
+  Affected Files
+
+  • backend/src/routes/playlist.ts:193-228 — PATCH /:id/reorder handler keys songMap by _id || songId and silently saves empty/partial arrays.
+  • frontend/src/pages/PlaylistPage.tsx:72-116 — handleShuffle passes stale localSongs; Reorder.Group / onDragEnd can close over stale localSongs.
+  • frontend/src/api/backend.ts:579-585 — reorderPlaylist client call (no bug here, passes { songIds } directly).
+  • backend/src/models/User.ts:13-23 — SongEmbedSchema definition ({ _id: false }).
+  • backend/src/models/Playlist.ts:29-50 — embeds SongEmbedSchema and recomputes songCount/totalDuration on save.
+  ──────
+  Execution Path
+
+  Shuffle:
+
+  1. User clicks Shuffle → PlaylistPage.handleShuffle (frontend/src/pages/PlaylistPage.tsx:111-116)
+  2. Computes shuffled, calls setLocalSongs(shuffled) (async state update)
+  3. Immediately calls handleSaveOrder(localSongs) with the old localSongs
+  4. handleSaveOrder → reorderPlaylist(id, songIds) (frontend/src/api/backend.ts:579-585)
+  5. PATCH /api/playlists/:id/reorder (backend/src/routes/playlist.ts:193-228)
+      • If subdocs have no _id: saves & returns the old order → UI snaps back.
+      • If subdocs have _id: songMap misses every songId → saves songs: [] → returns 200 OK → UI shows "No songs yet".
+  6. setPlaylist(updated) triggers useEffect([playlist?.songs]) → setLocalSongs(playlist.songs).
+
+  Drag-reorder:
+
+  1. User drags item → Reorder.Group.onReorder calls setLocalSongs(newOrder) (frontend/src/pages/PlaylistPage.tsx:400)
+  2. User drops item → PlaylistSongItem's Reorder.Item.onDragEnd calls handleSaveOrder() → handleSaveOrder(localSongs) (frontend/src/pages/PlaylistPage.tsx:418)
+  3. Same steps 4–6 as above: either snaps back (if localSongs is stale) or empties the playlist with 200 OK (if subdocs have _id).
+  ──────
+  Exact Fix
+
+  1. **backend/src/routes/playlist.ts:214-222** — Key songMap strictly by s.songId (matching what the frontend sends), and guard against silently dropping songs if songIds doesn't match the existing playlist:
+    // Reorder based on songIds order
+    const songMap = new Map(
+      playlist.songs.map((s) => [String(s.songId), s]),
+    );
+    const reordered = songIds
+      .map((id: string) => songMap.get(String(id)))
+      .filter(Boolean);
+
+    if (reordered.length !== playlist.songs.length) {
+      res.status(400).json({ error: "songIds must match existing playlist songs" });
+      return;
+    }
+
+    playlist.songs = reordered as any;
+    await playlist.save();
+    res.json({ playlist });
+
+  2. **frontend/src/pages/PlaylistPage.tsx:111-116** — Pass shuffled instead of localSongs in handleShuffle:
+    const handleShuffle = async () => {
+      if (!id || !playlist || localSongs.length === 0) return;
+      const shuffled = [...localSongs].sort(() => Math.random() - 0.5);
+      setLocalSongs(shuffled);
+      await handleSaveOrder(shuffled);
+    };
+
+  3. **frontend/src/pages/PlaylistPage.tsx:397-423** — Track the latest reordered array in a ref so onDragEnd never sends a stale localSongs closure:
+    const localSongsRef = useRef<PlaylistSong[]>([]);
+    // Keep localSongsRef.current synced whenever setLocalSongs is called,
+    // in onReorder:
+    const handleReorder = (newOrder: PlaylistSong[]) => {
+      localSongsRef.current = newOrder;
+      setLocalSongs(newOrder);
+    };
+    // And on Reorder.Group:
+    //   onReorder={handleReorder}
+    // And on PlaylistSongItem:
+    //   handleSaveOrder={() => handleSaveOrder(localSongsRef.current)}
+  (Import useRef from "react" and update localSongsRef.current in the useEffects/handlers that set localSongs.)
+
+  No files were modified, and no online searches or git commands were run.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── ctx 7% ──
+└ Context Usage
+◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ ◉ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □     Gemini Helium (Medium) · 35.0k/512.0k tokens (6.8%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □     Auto-compact at 512.0k tokens (server default)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □     To override, set AGY_CLI_AUTO_COMPACT_OVERRIDE (e.g. 800000, 800K, 80%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □     Token usage by category
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □     ◉ User messages: 247 tokens (0.0%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □     ◉ Agent responses: 1.5k tokens (0.3%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □     ◉ Tool calls: 15.6k tokens (3.0%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □     ⛁ System prompt: 4.4k tokens (0.9%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □     ⛁ System tools: 11.4k tokens (2.2%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □     ⛁ Skills: 1.1k tokens (0.2%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □     ⛁ Subagents: 606 tokens (0.1%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □     ⛁ MCP tools: 199 tokens (0.0%)
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □     □ Free space: 477.0k (93.2%)
+
+
+Related: /artifact · /skill · /rewind
+  ↑/↓ Scroll · pgup/pgdown Page · ctrl+end Bottom · ctrl+home Top · esc Close
+
+
+
