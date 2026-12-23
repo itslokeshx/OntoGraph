@@ -175,6 +175,29 @@ def _is_ignored(
     return False
 
 
+def require_visible_source(root: Path, rel_path: str) -> None:
+    parts = rel_path.split("/")
+    reason = "Source unavailable or excluded. Refresh the index."
+    if root.is_symlink() or any(p in ("", ".", "..") for p in parts):
+        raise WorkspaceSecurityError(reason)
+    stack = []
+    parent = root
+    for i, part in enumerate(parts):
+        spec = _load_dir_gitignore(parent)
+        if spec is not None:
+            stack.append(("/".join(parts[:i]), spec))
+        parent = parent / part
+        path = "/".join(parts[: i + 1])
+        if (
+            parent.is_symlink()
+            or _matches_sensitive(path, part)
+            or _is_ignored(path, i + 1 < len(parts), stack)
+        ):
+            raise WorkspaceSecurityError(reason)
+    if not parent.is_file():
+        raise WorkspaceSecurityError(reason)
+
+
 def discover_inventory(
     workspace: str | Path | WorkspaceJail,
     policy: IndexPolicy | None = None,

@@ -88,7 +88,7 @@
   }
 
   function badgeClass(state) {
-    if (state === "READY" || state === "connected" || state === "VERIFIED") return "badge badge-ok";
+    if (state === "READY" || state === "configured" || state === "VERIFIED") return "badge badge-ok";
     if (["DISCOVERING", "INDEXING", "FINALIZING", "UPDATING", "PAUSED", "STALE", "PARTIALLY VERIFIED"].includes(state)) {
       return "badge badge-warn";
     }
@@ -236,8 +236,8 @@
     }
     $("m-ranker").textContent = data.active_ranker_policy;
     $("m-repos").textContent = String(data.repositories.length);
-    const connCount = data.clients.filter((c) => c.connection_state === "connected").length;
-    $("m-clients").textContent = `${connCount} connected / ${data.clients.length}`;
+    const connCount = data.clients.filter((c) => c.configuration_state === "configured").length;
+    $("m-clients").textContent = `${connCount} configured (live status unknown) / ${data.clients.length}`;
     const rss = data.resources.rss_mib !== null ? `${data.resources.rss_mib} MiB` : "Unavailable";
     const free = data.resources.free_disk_mib !== null ? `${data.resources.free_disk_mib} MiB free` : "Unavailable";
     $("m-resources").textContent = `${rss} · ${free}`;
@@ -269,7 +269,7 @@
     data.clients.slice(0, 7).forEach((c) => {
       cPanel.appendChild(el("div", { class: "list-row" },
         el("span", null, el("strong", { text: c.name }), " ", el("span", { class: "muted small", text: `(${c.verification_status})` })),
-        el("span", { class: badgeClass(c.connection_state), text: c.connection_state })));
+        el("span", { class: badgeClass(c.configuration_state), text: c.configuration_state })));
     });
 
     const ePanel = $("recent-errors");
@@ -306,7 +306,7 @@
     const prevC = selClient.value;
     selClient.innerHTML = "";
     data.clients.forEach((c) => {
-      const opt = el("option", { value: c.id, text: `${c.name} — ${c.connection_state}` });
+      const opt = el("option", { value: c.id, text: `${c.name} — ${c.configuration_state}` });
       selClient.appendChild(opt);
     });
     if (prevC) selClient.value = prevC;

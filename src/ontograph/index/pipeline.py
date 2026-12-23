@@ -625,6 +625,12 @@ def sync_workspace(
 
             prev_policy_fp: str | None = None
             prev_base_commit: str | None = None
+            member_versions = {
+                s.language_id: s.parser_version
+                for s in registry.all_specs()
+                if s.symbol_strategy == "js_ts_ast"
+            }
+            previous_versions = {}
             prev_history_key: str | None = None
             prev_scip_sha: str | None = None
             if last_ready_gen > 0:
@@ -639,6 +645,7 @@ def sync_workspace(
                     if g_row[2]:
                         with contextlib.suppress(json.JSONDecodeError):
                             caps_old = json.loads(str(g_row[2]))
+                            previous_versions = caps_old.get("member_versions", {})
                             hk = caps_old.get("history_key")
                             prev_history_key = str(hk) if hk is not None else None
                             ss = caps_old.get("scip_sha256")
@@ -718,6 +725,24 @@ def sync_workspace(
                 new_base_commit=opts.base_commit,
                 force=force_rebuild,
             )
+            if last_ready_gen and not force_rebuild and previous_versions != member_versions:
+                for member_spec in registry.all_specs():
+                    if member_spec.symbol_strategy != "js_ts_ast":
+                        continue
+                    outdated = conn.execute(
+                        "SELECT f.path FROM files f WHERE f.language = ? AND NOT EXISTS "
+                        "(SELECT 1 FROM extraction_cache e WHERE e.path=f.path "
+                        "AND e.sha256=f.sha256 AND e.language=? AND e.parser_version=?)",
+                        (
+                            member_spec.language_id,
+                            member_spec.language_id,
+                            member_spec.parser_version,
+                        ),
+                    )
+                    for (path,) in outdated:
+                        if changes.get(path) == ChangeKind.UNCHANGED:
+                            changes[path] = ChangeKind.MODIFIED
+                            has_changes = True
             if history_changed or (last_ready_gen > 0 and not prev_struct_ready):
                 has_changes = True
 
@@ -1455,6 +1480,7 @@ def sync_workspace(
                     "scip_sha256": cur_scip_sha,
                     "scip_stats": scip_res_full.stats,
                     "history_key": cur_history_key,
+                    "member_versions": member_versions,
                 },
                 sort_keys=True,
             )

@@ -101,6 +101,7 @@ class MCPAppState:
         )
         self.metrics = ServerMetrics()
         self.rate_limiter = SlidingWindowRateLimiter(max_per_minute=config.rate_limit_per_minute)
+        self.initial_wait_lock = anyio.Lock()
         self._concurrency: anyio.Semaphore | None = None
         self._bug_engine: Any = None
         self._bug_engine_lock = threading.Lock()
@@ -117,7 +118,7 @@ class MCPAppState:
             ),
         )
         if not config.dynamic_workspace and (config.auto_index or config.live_sync):
-            self.lifecycle.ensure_started()
+            self.lifecycle.ensure_started(force_reconcile=config.live_sync)
 
     def get_semaphore(self) -> anyio.Semaphore:
         if self._concurrency is None:
@@ -154,13 +155,10 @@ class MCPAppState:
             except Exception:
                 _release_generation_lease(*lease)
                 raise
-            old_graph = self._cached_graph
             old_lease = self._cached_graph_lease
             self._cached_graph_key = key
             self._cached_graph = reader
             self._cached_graph_lease = lease
-        if old_graph is not None:
-            old_graph.close()
         if old_lease is not None:
             _release_generation_lease(*old_lease)
         return reader
@@ -217,7 +215,7 @@ class MCPAppState:
         if not status.get("ready"):
             lc = self.lifecycle.status()
             lc_state = str(lc.get("state", "NOT_INDEXED"))
-            hint = str(lc.get("recovery_hint") or "Run `ontograph index <workspace>` first.")
+            hint = "Check get_index_status for progress."
             raise SnapshotNotFoundError(
                 f"Workspace index not ready (state={lc_state}, "
                 f"processed={lc.get('files_processed', 0)}/"
@@ -303,15 +301,12 @@ class MCPAppState:
         self.lifecycle.close()
         self._bug_engine = None
         with self._graph_cache_lock:
-            old_graph = self._cached_graph
             old_lease = self._cached_graph_lease
             self._cached_graph = None
             self._cached_graph_key = None
             self._cached_graph_lease = None
         with self._context_cache_lock:
             self._context_cache.clear()
-        if old_graph is not None:
-            old_graph.close()
         if old_lease is not None:
             _release_generation_lease(*old_lease)
 

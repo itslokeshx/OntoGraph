@@ -173,6 +173,8 @@ class WorkspaceLifecycleManager:
 
         self._state_path = self.cache_dir / "lifecycle_state.json"
         self._lock = threading.Lock()
+        self.initial_done = threading.Event()
+        self.initial_done.set()
         self._cancel_evt = threading.Event()
         self._pause_evt = threading.Event()
         self._stop_watch_evt = threading.Event()
@@ -334,7 +336,9 @@ class WorkspaceLifecycleManager:
     def start_background_index(self, *, force_reconcile: bool = False) -> bool:
         """Start non-blocking initial index or background refresh if none is running."""
         with self._lock:
-            if self._index_thread is not None and self._index_thread.is_alive():
+            if not self.initial_done.is_set() or (
+                self._index_thread is not None and self._index_thread.is_alive()
+            ):
                 return False
             self._cancel_evt.clear()
             self._pause_evt.clear()
@@ -364,12 +368,16 @@ class WorkspaceLifecycleManager:
                     "writer_active": True,
                 }
             )
+            self.initial_done.clear()
             snap_copy = dict(self._snapshot)
 
         self._persist_snapshot(snap_copy)
 
         def _worker() -> None:
-            self._run_sync_once(blocking_lock=False)
+            try:
+                self._run_sync_once(blocking_lock=False)
+            finally:
+                self.initial_done.set()
             if self.config.live_sync and not self._cancel_evt.is_set():
                 self.start_live_watcher()
 
@@ -495,6 +503,14 @@ class WorkspaceLifecycleManager:
         clear_control_command(self.cache_dir)
         return self.status()
 
+    def has_generation(self) -> bool:
+        with self._lock:
+            return bool(self._snapshot.get("generation"))
+
+    def progress(self) -> dict[str, Any]:
+        with self._lock:
+            return compact_lifecycle_summary(self._snapshot)
+
     def status(self) -> dict[str, Any]:
         """Return honest combined lifecycle status without blocking or mutating disk."""
         st_disk = get_index_status(self.jail.root, cache_dir=self.cache_dir, check_live=False)
@@ -611,7 +627,7 @@ def compact_lifecycle_summary(status: dict[str, Any]) -> dict[str, Any]:
         out["eta_ms"] = status["eta_ms"]
         out["eta_q"] = True
     if status.get("last_error"):
-        out["err"] = str(status["last_error"])[:120]
+        out["err"] = "index job interrupted or failed; check local diagnostics"
     return out
 
 

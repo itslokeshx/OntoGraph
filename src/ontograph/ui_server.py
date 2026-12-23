@@ -153,6 +153,8 @@ def _inspect_client_connection(
         "default_scope": default_scope,
         "format": fmt,
         "connection_state": status,
+        "configuration_state": "configured" if status == "connected" else status,
+        "live_connection": "unknown",
         "target_path": str(target_path) if target_path is not None else target_label,
         "supports_auto_edit": client != "jetbrains",
     }
@@ -468,7 +470,7 @@ def _build_troubleshooting(
             {
                 "id": "ide_disconnected",
                 "severity": "info",
-                "title": "No editor connected yet",
+                "title": "No editor configuration detected",
                 "summary": (
                     "Connect one of the supported editors to let your AI agent query OntoGraph."
                 ),

@@ -127,8 +127,11 @@ def find_symbol(
         sql += " AND subtype = ?"
         params.append(kind)
     if path_hint is not None:
-        sql += " AND file_path LIKE ?"
-        params.append(f"%{path_hint}%")
+        if snapshot.conn.execute("SELECT 1 FROM files WHERE path=?", (path_hint,)).fetchone():
+            sql += " AND file_path = ?"
+        else:
+            sql += " AND instr(file_path, ?) > 0"
+        params.append(path_hint)
     sql += (
         " ORDER BY (symbol_key = ?) DESC, (qualname = ?) DESC, "
         "file_path ASC, line_start ASC LIMIT ?"

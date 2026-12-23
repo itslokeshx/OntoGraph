@@ -11,6 +11,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from ontograph.config import workspace_id_for
 from ontograph.errors import OntoGraphError, WorkspaceSecurityError
 from ontograph.mcp.config import MCPServerConfig
 from ontograph.mcp.lifecycle import MCPAppState
@@ -210,6 +211,7 @@ def resolve_workspace_candidate(
     roots_uris: Sequence[str] = (),
     cwd: str | Path | None = None,
     cache_dir_override: Path | None = None,
+    require_unique: bool = False,
 ) -> ResolvedWorkspace:
     """Resolve one authorized workspace deterministically with explicit fallback errors."""
     norm_allowed = normalize_allowed_roots(allowed_roots)
@@ -233,7 +235,7 @@ def resolve_workspace_candidate(
     eff_env = os.environ if env is None else env
     for key in ALLOWED_WORKSPACE_ENV_VARS:
         val = eff_env.get(key, "").strip()
-        if val:
+        if val and not (require_unique and roots_uris):
             return _validate_candidate_dir(
                 val, allowed_roots=norm_allowed, source=f"env:{key}"
             )
@@ -267,8 +269,12 @@ def resolve_workspace_candidate(
             )
         if len(valid_roots) == 1:
             return ResolvedWorkspace(root=valid_roots[0], source="mcp_roots")
-        indexed = [r for r in valid_roots if _has_existing_index(r, cache_dir_override)]
-        if len(indexed) == 1:
+        indexed = (
+            []
+            if require_unique
+            else [r for r in valid_roots if _has_existing_index(r, cache_dir_override)]
+        )
+        if not require_unique and len(indexed) == 1:
             return ResolvedWorkspace(root=indexed[0], source="mcp_roots:indexed")
         raise WorkspaceResolutionError(
             "AMBIGUOUS_WORKSPACE",
@@ -316,6 +322,8 @@ class WorkspaceStateRegistry:
                 "WORKSPACE_UNAUTHORIZED",
                 "Refusing filesystem root or home directory as workspace.",
             )
+        if canon in self._template.allowed_roots and not (canon / ".git").exists():
+            raise WorkspaceResolutionError("WORKSPACE_UNRESOLVED", "Open a project folder.")
         evicted: list[MCPAppState] = []
         with self._lock:
             existing = self._states.get(canon)
@@ -324,7 +332,11 @@ class WorkspaceStateRegistry:
                 return existing
             cfg = MCPServerConfig(
                 workspace=canon,
-                cache_dir=self._template.cache_dir,
+                cache_dir=(
+                    self._template.cache_dir / workspace_id_for(canon)
+                    if self._template.cache_dir
+                    else None
+                ),
                 transport=self._template.transport,
                 host=self._template.host,
                 port=self._template.port,
