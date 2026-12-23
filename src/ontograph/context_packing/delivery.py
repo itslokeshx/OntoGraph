@@ -1,0 +1,231 @@
+from __future__ import annotations
+
+from typing import Any
+
+from ontograph.context_packing.excerpts import count_exact_lines
+from ontograph.context_packing.expansion import BudgetedExpansionStore
+
+
+def record_packed_delivery(
+    store: BudgetedExpansionStore,
+    doc: dict[str, Any],
+    raw: bytes,
+    *,
+    workspace_id: str,
+    snapshot_id: str,
+    principal_id: str | None = None,
+    family_id: str | None = None,
+    mirror_default_scope: bool = False,
+    path_sha: dict[str, str] | None = None,
+    eof_paths: set[str] | None = None,
+    symbols: list[str] | tuple[str, ...] = (),
+    is_expansion: bool = False,
+    sent_path_override: str | None = None,
+    incomplete_line: bool = False,
+) -> dict[str, tuple[int, int]]:
+    delivered_primary: dict[str, tuple[int, int]] = {}
+    if not workspace_id or not snapshot_id:
+        return delivered_primary
+
+    sha_map = path_sha or {}
+    eof_set = eof_paths or set()
+    rtype = str(doc.get("type") or "")
+    packed_paths = list(doc.get("paths", [])) if isinstance(doc.get("paths"), list) else []
+
+    def _mark(
+        rel_path: str,
+        ls: int,
+        le: int,
+        text: str,
+        *,
+        eof: bool = False,
+        inc_line: bool = False,
+    ) -> None:
+        target = sent_path_override or rel_path
+        sha = sha_map.get(rel_path)
+        if family_id:
+            store.mark_sent(
+                workspace_id=workspace_id,
+                snapshot_id=snapshot_id,
+                path=target,
+                line_start=ls,
+                line_end=le,
+                principal_id=principal_id,
+                content_sha256=sha,
+                text=text,
+                eof=eof,
+                family_id=family_id,
+                incomplete_line=inc_line,
+                record_stats=not mirror_default_scope,
+            )
+        if mirror_default_scope or not family_id:
+            store.mark_sent(
+                workspace_id=workspace_id,
+                snapshot_id=snapshot_id,
+                path=target,
+                line_start=ls,
+                line_end=le,
+                principal_id=principal_id,
+                content_sha256=sha,
+                text=text,
+                eof=eof,
+                family_id=None,
+                incomplete_line=inc_line,
+                record_stats=True,
+            )
+
+    if rtype == "bug_localization":
+        for it in doc.get("items", ()):
+            if not isinstance(it, dict):
+                continue
+            p_idx = it.get("p")
+            if not isinstance(p_idx, int) or not (0 <= p_idx < len(packed_paths)):
+                continue
+            p_str = str(packed_paths[p_idx])
+            ex = it.get("ex")
+            if (
+                isinstance(ex, str)
+                and ex
+                and isinstance(it.get("ls"), int)
+                and isinstance(it.get("le"), int)
+            ):
+                ls_i, le_i = int(it["ls"]), int(it["le"])
+                delivered_primary[p_str] = (ls_i, le_i)
+                inc = bool(it.get("partial") and ls_i == le_i and not it.get("complete"))
+                _mark(
+                    p_str,
+                    ls_i,
+                    le_i,
+                    ex,
+                    eof=bool(it.get("complete") and p_str in eof_set),
+                    inc_line=inc,
+                )
+            for sp in it.get("spans", ()):
+                if not isinstance(sp, dict):
+                    continue
+                sp_ex = sp.get("ex")
+                if (
+                    isinstance(sp_ex, str)
+                    and sp_ex
+                    and isinstance(sp.get("ls"), int)
+                    and isinstance(sp.get("le"), int)
+                ):
+                    s_ls, s_le = int(sp["ls"]), int(sp["le"])
+                    s_inc = bool(sp.get("partial") and s_ls == s_le and not sp.get("complete"))
+                    _mark(p_str, s_ls, s_le, sp_ex, eof=False, inc_line=s_inc)
+
+        raw_edges = doc.get("edges")
+        if isinstance(raw_edges, list) and raw_edges:
+            store.record_delivered_symbols_edges(
+                workspace_id=workspace_id,
+                snapshot_id=snapshot_id,
+                edges=[f"{e[0]}:{e[2]}:{e[3]}" for e in raw_edges if isinstance(e, list) and len(e) >= 4],
+                principal_id=principal_id,
+            )
+
+    elif rtype == "task_context":
+        for it in doc.get("items", ()):
+            if not isinstance(it, dict):
+                continue
+            p_idx = it.get("p")
+            ex = it.get("ex")
+            if (
+                isinstance(ex, str)
+                and ex
+                and isinstance(p_idx, int)
+                and 0 <= p_idx < len(packed_paths)
+            ):
+                p_str = str(packed_paths[p_idx])
+                ls_i = int(it["ls"]) if isinstance(it.get("ls"), int) else 1
+                n_lines = max(1, count_exact_lines(ex))
+                le_i = int(it["le"]) if isinstance(it.get("le"), int) else (ls_i + n_lines - 1)
+                delivered_primary[p_str] = (ls_i, le_i)
+                inc = bool(it.get("partial") and ls_i == le_i and not it.get("complete"))
+                _mark(
+                    p_str,
+                    ls_i,
+                    le_i,
+                    ex,
+                    eof=bool(p_str in eof_set and not it.get("partial")),
+                    inc_line=inc,
+                )
+
+    elif rtype == "expansion":
+        data = doc.get("data")
+        if (
+            doc.get("st") == "OK"
+            and doc.get("kind") in ("file_detail", "source_excerpt")
+            and isinstance(data, dict)
+            and not data.get("already_sent")
+            and isinstance(data.get("excerpt"), str)
+            and data["excerpt"]
+            and isinstance(data.get("lines"), list)
+            and len(data["lines"]) == 2
+        ):
+            rel_p = str(data.get("path") or doc.get("key") or "")
+            ls_i, le_i = int(data["lines"][0]), int(data["lines"][1])
+            sha_val = str(data.get("sha") or "")
+            if sha_val and rel_p and rel_p not in sha_map:
+                sha_map = {**sha_map, rel_p: sha_val}
+            if rel_p:
+                delivered_primary[rel_p] = (ls_i, le_i)
+                inc = incomplete_line or bool(doc.get("trunc") and ls_i == le_i)
+                _mark(
+                    rel_p,
+                    ls_i,
+                    max(ls_i, le_i),
+                    str(data["excerpt"]),
+                    eof=bool(data.get("eof") and not doc.get("trunc")),
+                    inc_line=inc,
+                )
+
+    elif rtype == "dependency_trace":
+        raw_edges = doc.get("edges")
+        if isinstance(raw_edges, list) and raw_edges:
+            store.record_delivered_symbols_edges(
+                workspace_id=workspace_id,
+                snapshot_id=snapshot_id,
+                edges=[f"{e[0]}:{e[2]}:{e[3]}" for e in raw_edges if isinstance(e, list) and len(e) >= 4],
+                principal_id=principal_id,
+            )
+
+    elif rtype == "symbol_lookup":
+        if symbols:
+            store.record_delivered_symbols_edges(
+                workspace_id=workspace_id,
+                snapshot_id=snapshot_id,
+                symbols=symbols,
+                principal_id=principal_id,
+            )
+        for m in doc.get("matches", ()):
+            if not isinstance(m, dict):
+                continue
+            ex = m.get("ex")
+            p_idx = m.get("p")
+            if (
+                isinstance(ex, str)
+                and ex
+                and isinstance(p_idx, int)
+                and 0 <= p_idx < len(packed_paths)
+            ):
+                p_str = str(packed_paths[p_idx])
+                ln = m.get("l")
+                if isinstance(ln, list) and len(ln) == 2:
+                    ls_i, le_i = int(ln[0]), int(ln[1])
+                else:
+                    ls_i = int(m.get("ls", 1))
+                    le_i = int(m.get("le", ls_i + max(0, count_exact_lines(ex) - 1)))
+                inc = bool(m.get("partial") and ls_i == le_i and not m.get("complete"))
+                _mark(p_str, ls_i, max(ls_i, le_i), ex, eof=False, inc_line=inc)
+
+    store.record_tool_call(
+        workspace_id=workspace_id,
+        snapshot_id=snapshot_id,
+        response_bytes=len(raw),
+        is_expansion=is_expansion,
+        principal_id=principal_id,
+    )
+    return delivered_primary
+
+
+__all__ = ["record_packed_delivery"]

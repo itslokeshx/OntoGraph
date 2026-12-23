@@ -73,15 +73,25 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         for c in caps
         if c["support_level"] == "A"
     ]
-    human = "\n".join(
-        [
-            f"OntoGraph Doctor: {'OK' if payload['ok'] else 'FAILED'}",
-            f"Python {payload['python']} | SQLite {payload['sqlite_version']} (FTS5={fts5_ok})",
-            f"NumPy {payload['numpy']} | SciPy {payload['scipy']} | Schema v{SCHEMA_VERSION}",
-            f"Cache root: {payload['default_cache_root']}",
-            "Level A grammars: " + ", ".join(level_a),
-        ]
-    )
+    tags_on = [
+        f"{c['language_id']}(abi={c.get('abi_version')})"
+        for c in caps
+        if c.get("effective_support_level") == "T"
+    ]
+    human_lines = [
+        f"OntoGraph Doctor: {'OK' if payload['ok'] else 'FAILED'}",
+        f"Python {payload['python']} | SQLite {payload['sqlite_version']} (FTS5={fts5_ok})",
+        f"NumPy {payload['numpy']} | SciPy {payload['scipy']} | Schema v{SCHEMA_VERSION}",
+        f"Cache root: {payload['default_cache_root']}",
+        "Level A grammars: " + ", ".join(level_a),
+    ]
+    if tags_on:
+        human_lines.append("Universal tags grammars (T): " + ", ".join(tags_on))
+    else:
+        human_lines.append(
+            "Universal tags grammars (T): not installed (optional: pip install '.[grammars]')"
+        )
+    human = "\n".join(human_lines)
     if getattr(args, "mcp", False):
         import importlib.metadata as _md
         import importlib.util as _iu

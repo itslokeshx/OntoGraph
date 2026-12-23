@@ -204,6 +204,7 @@ def build_symbol_table(
                     if parent_node.kind == NodeKind.SYMBOL and parent_node.subtype in (
                         "class",
                         "interface",
+                        "struct",
                     ):
                         table.class_methods.setdefault(parent_node.symbol_key, {})[
                             sym.short_name

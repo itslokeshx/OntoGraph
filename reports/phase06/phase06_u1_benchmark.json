@@ -1,0 +1,49 @@
+{
+  "poly10k_before_lexical": {
+    "mode": "tags_disabled",
+    "indexed_files": 10000,
+    "cold_s": 4.5,
+    "warm_s": 0.269,
+    "warm_same_gen": true,
+    "peak_rss_mib": 108.8,
+    "parse_status_counts": {
+      "SKIPPED": 10000
+    },
+    "symbols": 0,
+    "edges_total": 10000,
+    "call_edges": 0
+  },
+  "poly10k_after_tags": {
+    "mode": "tags_enabled",
+    "indexed_files": 10000,
+    "cold_s": 10.097,
+    "warm_s": 0.297,
+    "warm_same_gen": true,
+    "peak_rss_mib": 275.89,
+    "parse_status_counts": {
+      "PARSED": 10000
+    },
+    "symbols": 36000,
+    "edges_total": 46000,
+    "call_edges": 0
+  },
+  "titan_tenant_router": {
+    "parse_status": "PARSED",
+    "symbols": [
+      "io.titan",
+      "TenantRouter",
+      "TenantRouter.resolveCluster"
+    ],
+    "calls": [],
+    "idents_count": 6
+  },
+  "titan_500_sample": {
+    "parsed": 500,
+    "skipped": 0,
+    "partial": 0,
+    "symbols": 1004,
+    "calls": 103,
+    "sample_files": 500,
+    "elapsed_ms": 176.36
+  }
+}

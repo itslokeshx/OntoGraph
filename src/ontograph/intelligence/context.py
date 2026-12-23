@@ -864,6 +864,9 @@ def retrieve_task_context(
         role = _infer_file_role(fp, lang)
         excerpt: str | None = None
         ex_red = False
+        ex_ls = 1
+        ex_le = 0
+        ex_eof = False
         if include_excerpts and idx <= 5:
             already_delivered = (
                 not force
@@ -882,34 +885,17 @@ def retrieve_task_context(
             )
             if already_delivered:
                 _add_reason(fp, "already_sent")
-                if hasattr(expansion_store, "record_evidence_bytes"):
-                    expansion_store.record_evidence_bytes(
-                        workspace_id=workspace_id,
-                        snapshot_id=snapshot.snapshot_id,
-                        repeated_bytes=256,
-                        principal_id=principal_id,
-                    )
             else:
                 try:
                     sl = snapshot.read_source(fp, line_start=1, line_end=24)
-                    ex_txt, rc, _ = redact_production_text(sl.text or "")
-                    excerpt = ex_txt[:1500]
-                    ex_red = rc > 0
-                    if excerpt and hasattr(expansion_store, "mark_sent"):
-                        ex_lines = excerpt.splitlines()
-                        eof_hit = len((sl.text or "").splitlines()) < 24
-                        end_ln = max(1, len(ex_lines))
-                        expansion_store.mark_sent(
-                            workspace_id=workspace_id,
-                            snapshot_id=snapshot.snapshot_id,
-                            path=fp,
-                            line_start=1,
-                            line_end=end_ln,
-                            principal_id=principal_id,
-                            content_sha256=fsha,
-                            byte_count=len(excerpt.encode("utf-8", "replace")),
-                            eof=eof_hit,
-                        )
+                    raw_lines = (sl.text or "").splitlines()
+                    if raw_lines:
+                        ex_txt, rc, _ = redact_production_text("\n".join(raw_lines))
+                        excerpt = ex_txt
+                        ex_red = rc > 0
+                        ex_ls = 1
+                        ex_le = len(raw_lines)
+                        ex_eof = len(raw_lines) < 24
                 except Exception:
                     excerpt = None
         handle = _register_handle(
@@ -937,6 +923,10 @@ def retrieve_task_context(
                 excerpt_redacted=ex_red,
                 hub_dampened=bool(hub_flags.get(fp, False)),
                 expansion_token=handle.token,
+                excerpt_line_start=ex_ls,
+                excerpt_line_end=ex_le,
+                excerpt_sha256=fsha,
+                excerpt_eof=ex_eof,
             )
         )
 

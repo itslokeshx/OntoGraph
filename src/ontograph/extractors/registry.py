@@ -19,7 +19,22 @@ def parse(
 ) -> ExtractionResult:
     """Extract structural facts for any eligible file, degrading safely on syntax/unknown inputs."""
     spec = registry.get(language)
-    if spec is None or spec.support_level == "C":
+    if spec is None:
+        return ExtractionResult(
+            path=path,
+            language=language,
+            parse_status=ParseStatus.SKIPPED,
+        )
+
+    if spec.support_level == "C":
+        if spec.tags_language is not None:
+            from ontograph.extractors.universal_tags import (
+                extract_universal_tags,
+                is_universal_tags_available,
+            )
+
+            if is_universal_tags_available():
+                return extract_universal_tags(source_bytes, language, path, spec.tags_language)
         return ExtractionResult(
             path=path,
             language=language,

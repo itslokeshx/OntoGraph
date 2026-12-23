@@ -1,5 +1,3 @@
-"""Safe, deduplicated, Unicode-preserving, secret-redacted source excerpt helpers (Phase 4D)."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -9,8 +7,6 @@ from ontograph.inputs.security import redact_production_text
 
 @dataclass(frozen=True)
 class ExcerptSpan:
-    """Bounded repo-relative source span preserving indentation and redaction state."""
-
     path: str
     line_start: int
     line_end: int
@@ -19,11 +15,38 @@ class ExcerptSpan:
     redacted: bool = False
 
 
-def clip_text_unicode_safe(text: str, max_utf8_bytes: int) -> tuple[str, bool]:
-    """Clip text cleanly on line boundaries (or valid UTF-8 boundary), never cutting code points.
+@dataclass(frozen=True)
+class EvidenceSpan:
+    path: str
+    line_start: int
+    line_end: int
+    text: str = ""
+    file_id: int | None = None
+    symbol_id: int | None = None
+    snapshot_id: str = ""
+    content_sha256: str = ""
+    qualname: str = ""
+    kind: str = ""
+    byte_start: int | None = None
+    byte_end: int | None = None
+    focus_line: int = 0
+    provenance: str = ""
+    reason: str = ""
+    complete: bool = False
+    partial: bool = False
+    redacted: bool = False
+    whole_file: bool = False
+    incomplete_line: bool = False
 
-    Returns `(clipped_text, was_clipped)`.
-    """
+
+def count_exact_lines(text: str) -> int:
+    if not text:
+        return 0
+    norm = text.replace("\r\n", "\n").replace("\r", "\n")
+    return norm.count("\n") + 1
+
+
+def clip_text_unicode_safe(text: str, max_utf8_bytes: int) -> tuple[str, bool]:
     if max_utf8_bytes <= 0:
         return "", bool(text)
     raw = text.encode("utf-8")
@@ -41,9 +64,13 @@ def clip_text_unicode_safe(text: str, max_utf8_bytes: int) -> tuple[str, bool]:
         else:
             break
     if kept:
-        return "".join(kept).rstrip("\r\n"), True
+        joined = "".join(kept)
+        if joined.endswith("\r\n"):
+            joined = joined[:-2]
+        elif joined.endswith("\n") or joined.endswith("\r"):
+            joined = joined[:-1]
+        return joined, True
 
-    # Single line exceeds max_utf8_bytes: cut safely on UTF-8 byte boundary (no broken char).
     safe_bytes = raw[:max_utf8_bytes]
     while safe_bytes:
         try:
@@ -53,8 +80,79 @@ def clip_text_unicode_safe(text: str, max_utf8_bytes: int) -> tuple[str, bool]:
     return "", True
 
 
+def clip_lines_preserving_boundaries(
+    lines: list[str],
+    start: int,
+    end: int,
+    cap_bytes: int,
+    focus: int = 0,
+) -> tuple[int, int, str, bool, bool, bool]:
+    total = len(lines)
+    if total == 0 or cap_bytes <= 0:
+        return start, start, "", False, True, False
+    ls = max(1, min(total, int(start)))
+    le = max(ls, min(total, int(end)))
+    raw_slice = [ln.rstrip("\r\n") for ln in lines[ls - 1 : le]]
+    red_lines: list[str] = []
+    red_any = False
+    for ln in raw_slice:
+        safe_ln, rc, _ = redact_production_text(ln)
+        red_lines.append(safe_ln)
+        if rc > 0:
+            red_any = True
+
+    full_text = "\n".join(red_lines)
+    if len(full_text.encode("utf-8")) <= cap_bytes:
+        return ls, le, full_text, red_any, False, False
+
+    rel_focus = max(0, min(len(red_lines) - 1, (focus - ls) if ls <= focus <= le else 0))
+    focus_line = red_lines[rel_focus]
+    focus_bytes = len(focus_line.encode("utf-8"))
+    if focus_bytes > cap_bytes:
+        clipped, _ = clip_text_unicode_safe(focus_line, cap_bytes)
+        ln_no = ls + rel_focus
+        return ln_no, ln_no, clipped, red_any, True, True
+
+    lo = hi = rel_focus
+    used = focus_bytes
+    while lo > 0 or hi + 1 < len(red_lines):
+        can_before = lo > 0
+        can_after = hi + 1 < len(red_lines)
+        if rel_focus == 0:
+            pick_before = False
+        elif can_before and can_after:
+            pick_before = (rel_focus - lo) <= (hi - rel_focus)
+        else:
+            pick_before = can_before
+        cand_idx = (lo - 1) if pick_before else (hi + 1)
+        cost = 1 + len(red_lines[cand_idx].encode("utf-8"))
+        if used + cost <= cap_bytes:
+            used += cost
+            if pick_before:
+                lo -= 1
+            else:
+                hi += 1
+        elif can_before and can_after:
+            alt_idx = (hi + 1) if pick_before else (lo - 1)
+            alt_cost = 1 + len(red_lines[alt_idx].encode("utf-8"))
+            if used + alt_cost <= cap_bytes:
+                used += alt_cost
+                if pick_before:
+                    hi += 1
+                else:
+                    lo -= 1
+            else:
+                break
+        else:
+            break
+
+    out_ls = ls + lo
+    out_le = ls + hi
+    out_text = "\n".join(red_lines[lo : hi + 1])
+    return out_ls, out_le, out_text, red_any, True, False
+
+
 def merge_and_dedupe_spans(spans: list[ExcerptSpan]) -> list[ExcerptSpan]:
-    """Deduplicate identical/overlapping spans per path while preserving code semantics."""
     if not spans:
         return []
     by_path: dict[str, list[ExcerptSpan]] = {}
@@ -79,9 +177,7 @@ def merge_and_dedupe_spans(spans: list[ExcerptSpan]) -> list[ExcerptSpan]:
         cur = items[0]
         for nxt in items[1:]:
             if nxt.line_start <= cur.line_end + 1:
-                # Overlapping or immediately adjacent range on same file: combine cleanly.
                 if nxt.line_end <= cur.line_end:
-                    # Fully contained inside `cur`.
                     cur = ExcerptSpan(
                         path=cur.path,
                         line_start=cur.line_start,
@@ -110,4 +206,11 @@ def merge_and_dedupe_spans(spans: list[ExcerptSpan]) -> list[ExcerptSpan]:
     return merged
 
 
-__all__ = ["ExcerptSpan", "clip_text_unicode_safe", "merge_and_dedupe_spans"]
+__all__ = [
+    "EvidenceSpan",
+    "ExcerptSpan",
+    "clip_lines_preserving_boundaries",
+    "clip_text_unicode_safe",
+    "count_exact_lines",
+    "merge_and_dedupe_spans",
+]

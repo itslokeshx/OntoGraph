@@ -243,6 +243,17 @@ def _resolve_single_call(
                         f"namespace_member:{recv_base}",
                         False,
                     )
+            else:
+                for cand in table.by_file_short.get((tfile, orig), ()):
+                    if cand.subtype in ("class", "interface", "struct"):
+                        target, _ = lookup_class_method(table, supers_map, cand, call.raw_name)
+                        if target is not None and _arity_compatible(call.arity, target.signature):
+                            return (
+                                target,
+                                ResolutionTier.IMPORT_BINDING,
+                                f"imported_class_member:{recv_base}",
+                                False,
+                            )
             return None, ResolutionTier.UNRESOLVED, f"missing_namespace_member:{recv_base}", False
 
         # 1e. Same-file class static call: Box.create(...)
@@ -426,9 +437,14 @@ def resolve_all_calls(
             )
             if used_bare_fallback:
                 result.bare_fallback_calls.append((rel_path, call.raw_name))
-            trusted = tier in TRUSTED_TIERS and call.reliability == "exact"
             conf = TIER_HEURISTIC_CONFIDENCE[tier]
-            if call.reliability != "exact":
+            if call.reliability == "exact":
+                trusted = tier in TRUSTED_TIERS
+            elif call.reliability == "tags_ast":
+                trusted = tier in TRUSTED_TIERS
+                conf = min(conf, 0.65)
+                prov = f"tags:{prov}"
+            else:
                 conf = min(conf, 0.35)
                 trusted = False
 

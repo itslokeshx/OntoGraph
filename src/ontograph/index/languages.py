@@ -29,6 +29,7 @@ class LanguageSpec:
     fallback_behavior: str = "fts_only"
     grammar_loader: Callable[[], tree_sitter.Language] | None = None
     parser_version: str = "builtin"
+    tags_language: str | None = None
 
 
 def _js_lang() -> tree_sitter.Language:
@@ -192,18 +193,30 @@ LANGUAGE_SPECS: tuple[LanguageSpec, ...] = (
         fallback_behavior="fts_only",
         parser_version="static-config",
     ),
-    # LEVEL C — GENERAL TEXT SEARCH (searchable via FTS5)
-    LanguageSpec("java", "C", (".java",)),
-    LanguageSpec("go", "C", (".go",)),
-    LanguageSpec("rust", "C", (".rs",)),
-    LanguageSpec("c", "C", (".c", ".h")),
-    LanguageSpec("cpp", "C", (".cpp", ".cc", ".cxx", ".hpp", ".hh", ".hxx")),
-    LanguageSpec("csharp", "C", (".cs",)),
-    LanguageSpec("php", "C", (".php",)),
-    LanguageSpec("ruby", "C", (".rb",)),
-    LanguageSpec("kotlin", "C", (".kt", ".kts")),
-    LanguageSpec("swift", "C", (".swift",)),
-    LanguageSpec("dart", "C", (".dart",)),
+    # LEVEL C IN CORE — UPGRADED TO EFFECTIVE LEVEL "T" WHEN OPTIONAL [grammars] IS INSTALLED
+    LanguageSpec(
+        "java", "C", (".java",), parser_version="tslp-tags-v1", tags_language="java"
+    ),
+    LanguageSpec("go", "C", (".go",), parser_version="tslp-tags-v1", tags_language="go"),
+    LanguageSpec("rust", "C", (".rs",), parser_version="tslp-tags-v1", tags_language="rust"),
+    LanguageSpec("c", "C", (".c", ".h"), parser_version="tslp-tags-v1", tags_language="c"),
+    LanguageSpec(
+        "cpp",
+        "C",
+        (".cpp", ".cc", ".cxx", ".hpp", ".hh", ".hxx"),
+        parser_version="tslp-tags-v1",
+        tags_language="cpp",
+    ),
+    LanguageSpec("csharp", "C", (".cs",), parser_version="tslp-tags-v1", tags_language="csharp"),
+    LanguageSpec("php", "C", (".php",), parser_version="tslp-tags-v1", tags_language="php"),
+    LanguageSpec("ruby", "C", (".rb",), parser_version="tslp-tags-v1", tags_language="ruby"),
+    LanguageSpec(
+        "kotlin", "C", (".kt", ".kts"), parser_version="tslp-tags-v1", tags_language="kotlin"
+    ),
+    LanguageSpec(
+        "swift", "C", (".swift",), parser_version="tslp-tags-v1", tags_language="swift"
+    ),
+    LanguageSpec("dart", "C", (".dart",), parser_version="tslp-tags-v1", tags_language="dart"),
     LanguageSpec("shell", "C", (".sh", ".bash", ".zsh")),
     LanguageSpec("markdown", "C", (".md", ".mdx", ".rst")),
     LanguageSpec(
@@ -297,6 +310,13 @@ class LanguageRegistry:
                 except Exception as exc:  # pragma: no cover - defensive
                     entry["smoke_ok"] = False
                     entry["error"] = str(exc)
+            elif spec.tags_language is not None:
+                from ontograph.extractors.universal_tags import probe_tags_language
+
+                probe = probe_tags_language(spec.tags_language)
+                entry.update(probe)
+                entry["effective_support_level"] = "T" if probe.get("tags_available") else "C"
+                entry["smoke_ok"] = True
             else:
                 entry["smoke_ok"] = True
             report.append(entry)

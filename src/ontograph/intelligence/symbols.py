@@ -531,6 +531,9 @@ def trace_dependencies_detailed(
     for src_id, dst_id, dir_id, rel_name, e_dir, e_hop, conf in sorted(
         raw_edges, key=lambda x: (x[5], x[2], x[0], x[1])
     ):
+        is_confirmed = conf >= 0.7
+        if not include_inferred and not is_confirmed:
+            continue
         sm = meta_map.get(src_id, {})
         dm = meta_map.get(dst_id, {})
         fam = relation_family_from_directional(dir_id)
@@ -546,8 +549,8 @@ def trace_dependencies_detailed(
                 direction=e_dir,
                 hop=e_hop,
                 confidence=round(conf, 4),
-                resolution_tier="TRUSTED_GRAPH",
-                evidence_kind="confirmed",
+                resolution_tier="TRUSTED_GRAPH" if is_confirmed else "TAGS_HEURISTIC",
+                evidence_kind="confirmed" if is_confirmed else "inferred",
             )
         )
 

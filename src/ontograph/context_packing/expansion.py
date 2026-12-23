@@ -1,22 +1,10 @@
-"""Phase 4D progressive context expansion store extending Phase 4C handles.
-
-Adds:
-  - Optional `principal_id` isolation (ready for Phase 4E authenticated remote callers).
-  - Support for all 6 targeted expansion kinds:
-      `file_detail`, `symbol_neighbors`, `related_tests`,
-      `source_excerpt`, `dependency_edges`, `diagnostic_evidence`.
-  - Redaction, bounded TTL, deterministic ordering, deduplication, and zero arbitrary FS access.
-
-Note: handles are process-local by design and do not persist across independent CLI invocations.
-"""
-
 from __future__ import annotations
 
 import secrets
 import threading
 import time
 from collections import OrderedDict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import Any
 
@@ -53,7 +41,6 @@ def _resolve_graph_node(
     snapshot: SnapshotHandle,
     target_key: str,
 ) -> tuple[int | None, str]:
-    """Resolve canonical symbol_key (or legacy digit node_id) to `(db_node_id, canonical_key)`."""
     nid = snapshot.resolve_node_id(target_key)
     canon_key = target_key
     if nid is None and target_key.isdigit():
@@ -83,6 +70,7 @@ class _Entry:
     principal_id: str | None
     expires_at: float
     meta: dict[str, Any]
+    family_id: str = ""
 
 
 @dataclass
@@ -92,27 +80,62 @@ class _SessionStats:
     unique_evidence_bytes: int = 0
     repeated_evidence_bytes: int = 0
     delivered_bytes_total: int = 0
-    expand_bytes: int = 0
-    expand_slices: dict[str, set[tuple[int, int]]] = None  # type: ignore[assignment]
-    force_expansions: dict[str, int] = None  # type: ignore[assignment]
-    symbols: set[str] = None  # type: ignore[assignment]
-    edges: set[str] = None  # type: ignore[assignment]
+    symbols: set[str] = field(default_factory=set)
+    edges: set[str] = field(default_factory=set)
     expires_at: float = 0.0
 
-    def __post_init__(self) -> None:
-        if self.expand_slices is None:
-            self.expand_slices = {}
-        if self.force_expansions is None:
-            self.force_expansions = {}
-        if self.symbols is None:
-            self.symbols = set()
-        if self.edges is None:
-            self.edges = set()
+
+@dataclass
+class _QuotaState:
+    expand_bytes: int = 0
+    in_flight_bytes: int = 0
+    expand_slices: dict[str, set[tuple[int, int]]] = field(default_factory=dict)
+    in_flight_slices: dict[str, dict[tuple[int, int], int]] = field(default_factory=dict)
+    force_expansions: dict[str, int] = field(default_factory=dict)
+    in_flight_forces: dict[str, int] = field(default_factory=dict)
+    expires_at: float = 0.0
+
+
+def _split_novel_and_dup_bytes(
+    ranges: list[tuple[int, int, str]],
+    line_start: int,
+    line_end: int,
+    sha12: str,
+    text: str | None,
+    byte_count: int,
+) -> tuple[int, int]:
+    def _line_covered(ln: int) -> bool:
+        return any(
+            rs <= ln <= re_ and (not sha12 or not rh or rh == sha12)
+            for rs, re_, rh in ranges
+        )
+
+    if text is not None and text:
+        raw_lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+        novel_lines: list[str] = []
+        dup_lines: list[str] = []
+        for idx, line in enumerate(raw_lines):
+            if _line_covered(line_start + idx):
+                dup_lines.append(line)
+            else:
+                novel_lines.append(line)
+        novel_b = len("\n".join(novel_lines).encode("utf-8")) if novel_lines else 0
+        dup_b = len("\n".join(dup_lines).encode("utf-8")) if dup_lines else 0
+        return novel_b, dup_b
+
+    if byte_count <= 0:
+        return 0, 0
+    total_lines = max(1, line_end - line_start + 1)
+    covered = sum(1 for ln in range(line_start, line_end + 1) if _line_covered(ln))
+    if covered == 0:
+        return int(byte_count), 0
+    if covered >= total_lines:
+        return 0, int(byte_count)
+    dup_b = round(byte_count * (covered / total_lines))
+    return max(0, int(byte_count) - dup_b), dup_b
 
 
 class BudgetedExpansionStore:
-    """Thread-safe bounded TTL store enforcing workspace, snapshot, and principal isolation."""
-
     def __init__(
         self,
         *,
@@ -125,10 +148,14 @@ class BudgetedExpansionStore:
         self._session_soft_cap_bytes = max(1024, int(session_soft_cap_bytes))
         self._entries: OrderedDict[str, _Entry] = OrderedDict()
         self._sent: OrderedDict[
-            tuple[str, str, str, str], tuple[list[tuple[int, int, str]], float]
+            tuple[str, str, str, str, str], tuple[list[tuple[int, int, str]], float]
         ] = OrderedDict()
         self._sessions: OrderedDict[tuple[str, str, str], _SessionStats] = OrderedDict()
+        self._quotas: OrderedDict[tuple[str, str, str, str], _QuotaState] = OrderedDict()
         self._lock = threading.Lock()
+
+    def new_family_id(self) -> str:
+        return f"fam_{secrets.token_urlsafe(9)}"
 
     def _touch_session(
         self, workspace_id: str, snapshot_id: str, principal_id: str | None, now: float
@@ -144,6 +171,26 @@ class BudgetedExpansionStore:
             st.expires_at = now + self._ttl_s
             self._sessions.move_to_end(skey)
         return st
+
+    def _touch_quota(
+        self,
+        workspace_id: str,
+        snapshot_id: str,
+        principal_id: str | None,
+        family_id: str,
+        now: float,
+    ) -> _QuotaState:
+        qkey = (workspace_id, snapshot_id, principal_id or "", family_id)
+        q = self._quotas.get(qkey)
+        if q is None or q.expires_at <= now:
+            while len(self._quotas) >= 128 and qkey not in self._quotas:
+                self._quotas.popitem(last=False)
+            q = _QuotaState(expires_at=now + self._ttl_s)
+            self._quotas[qkey] = q
+        else:
+            q.expires_at = now + self._ttl_s
+            self._quotas.move_to_end(qkey)
+        return q
 
     def record_tool_call(
         self,
@@ -258,12 +305,17 @@ class BudgetedExpansionStore:
         content_sha256: str | None = None,
         byte_count: int = 0,
         eof: bool = False,
-    ) -> None:
+        text: str | None = None,
+        family_id: str | None = None,
+        incomplete_line: bool = False,
+        record_stats: bool = True,
+    ) -> tuple[int, int]:
         if line_end < line_start:
-            return
+            return 0, 0
         sha12 = (content_sha256 or "")[:12]
         store_end = max(int(line_end), _EOF_LINE_END) if eof else int(line_end)
-        key = (workspace_id, snapshot_id, principal_id or "", path)
+        scope_id = family_id or ""
+        key = (workspace_id, snapshot_id, principal_id or "", scope_id, path)
         now = time.monotonic()
         with self._lock:
             self._prune(now)
@@ -277,34 +329,40 @@ class BudgetedExpansionStore:
                 if prev is not None and prev[1] > now
                 else []
             )
-            already = any(
-                rs <= line_start and re_ >= line_end and (not sha12 or not rh or rh == sha12)
-                for rs, re_, rh in ranges
+            eff_bytes = (
+                len(text.encode("utf-8", "replace")) if text is not None else max(0, int(byte_count))
             )
-            ranges.append((int(line_start), store_end, sha12))
-            ranges.sort(key=lambda t: (t[0], t[1]))
-            merged: list[tuple[int, int, str]] = []
-            for s, e, h in ranges:
-                if (
-                    merged
-                    and s <= merged[-1][1] + 1
-                    and (merged[-1][2] == h or not merged[-1][2] or not h)
-                ):
-                    merged[-1] = (merged[-1][0], max(merged[-1][1], e), merged[-1][2] or h)
-                else:
-                    merged.append((s, e, h))
-            if len(merged) > 16:
-                merged = merged[-16:]
-            while len(self._sent) >= self._max_handles * 2 and key not in self._sent:
-                self._sent.popitem(last=False)
-            self._sent[key] = (merged, now + self._ttl_s)
-            self._sent.move_to_end(key)
-            if byte_count > 0:
+            novel_b, dup_b = _split_novel_and_dup_bytes(
+                ranges, int(line_start), int(line_end), sha12, text, eff_bytes
+            )
+            if not incomplete_line:
+                ranges.append((int(line_start), store_end, sha12))
+                ranges.sort(key=lambda t: (t[0], t[1]))
+                merged: list[tuple[int, int, str]] = []
+                for s, e, h in ranges:
+                    if (
+                        merged
+                        and s <= merged[-1][1] + 1
+                        and (merged[-1][2] == h or not merged[-1][2] or not h)
+                    ):
+                        merged[-1] = (
+                            merged[-1][0],
+                            max(merged[-1][1], e),
+                            merged[-1][2] or h,
+                        )
+                    else:
+                        merged.append((s, e, h))
+                if len(merged) > 16:
+                    merged = merged[-16:]
+                while len(self._sent) >= self._max_handles * 4 and key not in self._sent:
+                    self._sent.popitem(last=False)
+                self._sent[key] = (merged, now + self._ttl_s)
+                self._sent.move_to_end(key)
+            if record_stats and (novel_b > 0 or dup_b > 0):
                 st = self._touch_session(workspace_id, snapshot_id, principal_id, now)
-                if already:
-                    st.repeated_evidence_bytes += int(byte_count)
-                else:
-                    st.unique_evidence_bytes += int(byte_count)
+                st.unique_evidence_bytes += novel_b
+                st.repeated_evidence_bytes += dup_b
+            return novel_b, dup_b
 
     def _sent_sha_if_covered(
         self,
@@ -315,10 +373,11 @@ class BudgetedExpansionStore:
         le: int,
         principal_id: str | None = None,
         content_sha256: str | None = None,
+        family_id: str | None = None,
     ) -> tuple[bool, str]:
         now = time.monotonic()
         sha12 = (content_sha256 or "")[:12]
-        key = (workspace_id, snapshot_id, principal_id or "", path)
+        key = (workspace_id, snapshot_id, principal_id or "", family_id or "", path)
         with self._lock:
             self._prune(now)
             rec = self._sent.get(key)
@@ -338,11 +397,24 @@ class BudgetedExpansionStore:
         le: int,
         principal_id: str | None = None,
         content_sha256: str | None = None,
+        family_id: str | None = None,
     ) -> bool:
         covered, _ = self._sent_sha_if_covered(
-            workspace_id, snapshot_id, path, ls, le, principal_id, content_sha256
+            workspace_id,
+            snapshot_id,
+            path,
+            ls,
+            le,
+            principal_id,
+            content_sha256,
+            family_id=family_id,
         )
         return covered
+
+    def handle_family_id(self, token: str) -> str:
+        with self._lock:
+            entry = self._entries.get(token)
+            return entry.family_id if entry is not None else ""
 
     def register(
         self,
@@ -355,6 +427,7 @@ class BudgetedExpansionStore:
         label: str = "",
         principal_id: str | None = None,
         meta: dict[str, Any] | None = None,
+        family_id: str | None = None,
     ) -> ExpansionHandle:
         if target_kind not in SUPPORTED_EXPANSION_KINDS:
             raise ValueError(f"Unsupported expansion target_kind: {target_kind!r}")
@@ -380,8 +453,94 @@ class BudgetedExpansionStore:
                 principal_id=principal_id,
                 expires_at=now + self._ttl_s,
                 meta=dict(meta or {}),
+                family_id=family_id or "",
             )
         return handle
+
+    def _reserve_quota(
+        self,
+        workspace_id: str,
+        snapshot_id: str,
+        principal_id: str | None,
+        family_id: str,
+        target_key: str,
+        slice_key: tuple[int, int],
+        force: bool,
+        est_bytes: int,
+    ) -> tuple[str | None, int, bool]:
+        now = time.monotonic()
+        with self._lock:
+            self._prune(now)
+            q = self._touch_quota(workspace_id, snapshot_id, principal_id, family_id, now)
+            seen_slices = q.expand_slices.get(target_key, set())
+            inflight_map = q.in_flight_slices.get(target_key, {})
+            active_slices = seen_slices | set(inflight_map.keys())
+            force_n = q.force_expansions.get(target_key, 0) + q.in_flight_forces.get(
+                target_key, 0
+            )
+            is_new_slice = slice_key not in active_slices
+            if q.expand_bytes + q.in_flight_bytes >= MAX_SESSION_EXPANSION_BYTES:
+                return "session_expansion_byte_cap", 0, False
+            if force and force_n >= MAX_FORCE_EXPANSIONS_PER_FILE:
+                return "force_expansion_storm_blocked", 0, False
+            if is_new_slice and len(active_slices) >= MAX_EXPANSION_SLICES_PER_FILE:
+                return "file_slice_loop_blocked", 0, False
+            rem = MAX_SESSION_EXPANSION_BYTES - (q.expand_bytes + q.in_flight_bytes)
+            reserved_b = min(rem, max(1, int(est_bytes)))
+            q.in_flight_bytes += reserved_b
+            if force:
+                q.in_flight_forces[target_key] = q.in_flight_forces.get(target_key, 0) + 1
+            if is_new_slice:
+                imap = q.in_flight_slices.setdefault(target_key, {})
+                imap[slice_key] = imap.get(slice_key, 0) + 1
+            return None, reserved_b, is_new_slice
+
+    def _settle_quota(
+        self,
+        workspace_id: str,
+        snapshot_id: str,
+        principal_id: str | None,
+        family_id: str,
+        target_key: str,
+        slice_key: tuple[int, int],
+        force: bool,
+        reserved_b: int,
+        reserved_slice: bool,
+        committed: bool,
+        actual_bytes: int,
+    ) -> None:
+        now = time.monotonic()
+        with self._lock:
+            q = self._touch_quota(workspace_id, snapshot_id, principal_id, family_id, now)
+            q.in_flight_bytes = max(0, q.in_flight_bytes - reserved_b)
+            if force:
+                cur_f = q.in_flight_forces.get(target_key, 0) - 1
+                if cur_f <= 0:
+                    q.in_flight_forces.pop(target_key, None)
+                else:
+                    q.in_flight_forces[target_key] = cur_f
+            if reserved_slice:
+                imap = q.in_flight_slices.get(target_key)
+                if imap is not None:
+                    cnt = imap.get(slice_key, 0) - 1
+                    if cnt <= 0:
+                        imap.pop(slice_key, None)
+                    else:
+                        imap[slice_key] = cnt
+                    if not imap:
+                        q.in_flight_slices.pop(target_key, None)
+            if committed:
+                q.expand_bytes += max(0, int(actual_bytes))
+                if len(q.expand_slices) < 64 or target_key in q.expand_slices:
+                    s_set = q.expand_slices.setdefault(target_key, set())
+                    if len(s_set) < 16:
+                        s_set.add(slice_key)
+                if force and (
+                    len(q.force_expansions) < 64 or target_key in q.force_expansions
+                ):
+                    q.force_expansions[target_key] = (
+                        q.force_expansions.get(target_key, 0) + 1
+                    )
 
     def expand(
         self,
@@ -463,6 +622,8 @@ class BudgetedExpansionStore:
         cap = max(1, min(40, int(max_items)))
         redacted_any = False
         payload: dict[str, Any] = {}
+        fam_id = entry.family_id
+        sent_path = token if isolate_handle else h.target_key
 
         if h.target_kind in ("file_detail", "source_excerpt"):
             from ontograph.index.inventory import require_visible_source
@@ -477,52 +638,18 @@ class BudgetedExpansionStore:
             file_sha = str(row["sha256"] or "")
             ls = max(1, int(line_start or entry.meta.get("line_start", 1)))
             le = max(ls, min(ls + 79, int(line_end or entry.meta.get("line_end", ls + 39))))
-            with self._lock:
-                self._prune(now)
-                st_lim = self._touch_session(
-                    workspace_id, snapshot.snapshot_id, principal_id, now
-                )
-                seen_slices = st_lim.expand_slices.get(h.target_key, set())
-                force_n = st_lim.force_expansions.get(h.target_key, 0)
-                is_new_slice = (ls, le) not in seen_slices
-                limit_reason: str | None = None
-                if st_lim.expand_bytes >= MAX_SESSION_EXPANSION_BYTES:
-                    limit_reason = "session_expansion_byte_cap"
-                elif force and force_n >= MAX_FORCE_EXPANSIONS_PER_FILE:
-                    limit_reason = "force_expansion_storm_blocked"
-                elif is_new_slice and len(seen_slices) >= MAX_EXPANSION_SLICES_PER_FILE:
-                    limit_reason = "file_slice_loop_blocked"
-            if limit_reason is not None:
-                return ExpandedContextResult(
-                    status="BUDGET_EXCEEDED",
-                    handle_token=token,
-                    workspace_id=workspace_id,
-                    generation=snapshot.generation,
-                    snapshot_id=snapshot.snapshot_id,
-                    target_kind=h.target_kind,
-                    target_key=h.target_key,
-                    payload={
-                        "path": h.target_key,
-                        "limit_reason": limit_reason,
-                        "hint": (
-                            "Expansion loop limit reached. Use locate_bug, find_symbol, "
-                            "or one targeted file read instead of slicing via expand_context."
-                        ),
-                    },
-                    redacted=False,
-                    reason=limit_reason,
-                    elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
-                )
+
             covered, sent_sha = (False, "")
             if not force:
                 covered, sent_sha = self._sent_sha_if_covered(
                     workspace_id,
                     snapshot.snapshot_id,
-                    token if isolate_handle else h.target_key,
+                    sent_path,
                     ls,
                     le,
                     principal_id,
                     file_sha,
+                    family_id=fam_id,
                 )
             if covered:
                 pay_dup: dict[str, Any] = {
@@ -546,48 +673,96 @@ class BudgetedExpansionStore:
                     reason=None,
                     elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
                 )
+
+            est_bytes = max(64, (le - ls + 1) * 96)
+            limit_reason, reserved_b, reserved_slice = self._reserve_quota(
+                workspace_id,
+                snapshot.snapshot_id,
+                principal_id,
+                fam_id,
+                h.target_key,
+                (ls, le),
+                force,
+                est_bytes,
+            )
+            if limit_reason is not None:
+                return ExpandedContextResult(
+                    status="BUDGET_EXCEEDED",
+                    handle_token=token,
+                    workspace_id=workspace_id,
+                    generation=snapshot.generation,
+                    snapshot_id=snapshot.snapshot_id,
+                    target_kind=h.target_kind,
+                    target_key=h.target_key,
+                    payload={
+                        "path": h.target_key,
+                        "limit_reason": limit_reason,
+                        "hint": (
+                            "Expansion loop limit reached. Use locate_bug, find_symbol, "
+                            "or one targeted file read instead of slicing via expand_context."
+                        ),
+                    },
+                    redacted=False,
+                    reason=limit_reason,
+                    elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+                )
+
             excerpt = ""
-            eff_le = le
+            eff_le = ls
             read_ok = False
+            eof_reached = False
+            past_eof = False
+            committed = False
+            actual_bytes = 0
             try:
-                sl = snapshot.read_source(h.target_key, line_start=ls, line_end=le)
-                excerpt, rc, _ = redact_production_text(sl.text or "")
-                eff_le = ls + max(0, len((sl.text or "").splitlines()) - 1)
-                redacted_any = rc > 0
-                read_ok = bool(sl.text)
-            except Exception:
-                excerpt = ""
-            if read_ok:
-                ex_bytes = len(excerpt.encode("utf-8", "replace"))
-                with self._lock:
-                    st_upd = self._touch_session(
-                        workspace_id, snapshot.snapshot_id, principal_id, time.monotonic()
-                    )
-                    st_upd.expand_bytes += ex_bytes
-                    if len(st_upd.expand_slices) < 64 or h.target_key in st_upd.expand_slices:
-                        s_set = st_upd.expand_slices.setdefault(h.target_key, set())
-                        if len(s_set) < 16:
-                            s_set.add((ls, le))
-                    if force and (
-                        len(st_upd.force_expansions) < 64
-                        or h.target_key in st_upd.force_expansions
-                    ):
-                        st_upd.force_expansions[h.target_key] = (
-                            st_upd.force_expansions.get(h.target_key, 0) + 1
-                        )
+                require_visible_source(snapshot.workspace_root, h.target_key)
+                try:
+                    sl = snapshot.read_source(h.target_key, line_start=ls, line_end=le)
+                    raw_text = sl.text or ""
+                    raw_lines = raw_text.splitlines()
+                    if raw_lines:
+                        norm_text = "\n".join(raw_lines)
+                        excerpt, rc, _ = redact_production_text(norm_text)
+                        eff_le = ls + len(raw_lines) - 1
+                        redacted_any = rc > 0
+                        read_ok = True
+                        eof_reached = len(raw_lines) < (le - ls + 1)
+                    else:
+                        past_eof = True
+                except ValueError:
+                    past_eof = True
+                except Exception:
+                    excerpt = ""
+                if read_ok:
+                    actual_bytes = len(excerpt.encode("utf-8", "replace"))
+                    committed = True
+            finally:
+                self._settle_quota(
+                    workspace_id,
+                    snapshot.snapshot_id,
+                    principal_id,
+                    fam_id,
+                    h.target_key,
+                    (ls, le),
+                    force,
+                    reserved_b,
+                    reserved_slice,
+                    committed,
+                    actual_bytes,
+                )
+
             if record_sent and read_ok:
-                eof_reached = len((sl.text or "").splitlines()) < (le - ls + 1)
-                state_end = max(ls, min(le, eff_le))
                 self.mark_sent(
                     workspace_id=workspace_id,
                     snapshot_id=snapshot.snapshot_id,
-                    path=token if isolate_handle else h.target_key,
+                    path=sent_path,
                     line_start=ls,
-                    line_end=state_end,
+                    line_end=max(ls, eff_le),
                     principal_id=principal_id,
                     content_sha256=file_sha,
-                    byte_count=len(excerpt.encode("utf-8", "replace")),
+                    text=excerpt,
                     eof=eof_reached,
+                    family_id=fam_id,
                 )
             syms: list[dict[str, Any]] = []
             if h.target_kind == "file_detail":
@@ -608,8 +783,10 @@ class BudgetedExpansionStore:
                 "path": str(row["path"]),
                 "lang": str(row["language"]),
                 "parse": str(row["parse_status"]),
-                "lines": [ls, le],
+                "lines": [ls, eff_le] if read_ok else [],
                 "excerpt": excerpt,
+                **({"eof": True} if eof_reached else {}),
+                **({"note": "range_past_eof"} if past_eof else {}),
                 **({"sha": file_sha[:12]} if file_sha else {}),
                 **({"symbols": syms} if syms else {}),
             }
@@ -715,7 +892,6 @@ class BudgetedExpansionStore:
             payload = {"tests": tests_out[:cap]}
 
         elif h.target_kind == "diagnostic_evidence":
-            # Only pre-redacted compact metadata stored in handle meta (never raw logs).
             raw_ev = entry.meta.get("evidence", {})
             safe_txt, rc, _ = redact_production_text(str(raw_ev))
             redacted_any = rc > 0
@@ -744,7 +920,6 @@ class BudgetedExpansionStore:
         max_excerpt_lines: int = 40,
         principal_id: str | None = None,
     ) -> ExpandedContextResult:
-        """Backward-compatible Phase 4C interface delegating to `expand()`."""
         return self.expand(
             snapshot,
             token=token,
@@ -788,10 +963,16 @@ class BudgetedExpansionStore:
         expired_ses = [esk for esk, v in self._sessions.items() if v.expires_at <= now]
         for esk in expired_ses:
             del self._sessions[esk]
+        expired_q = [qk for qk, v in self._quotas.items() if v.expires_at <= now]
+        for qk in expired_q:
+            del self._quotas[qk]
 
 
 __all__ = [
     "DEFAULT_SESSION_SOFT_CAP_BYTES",
+    "MAX_EXPANSION_SLICES_PER_FILE",
+    "MAX_FORCE_EXPANSIONS_PER_FILE",
+    "MAX_SESSION_EXPANSION_BYTES",
     "SUPPORTED_EXPANSION_KINDS",
     "BudgetedExpansionStore",
 ]
