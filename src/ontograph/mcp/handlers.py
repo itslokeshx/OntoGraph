@@ -1089,6 +1089,10 @@ def handle_get_index_status(
         doc, raw, _ = pack_status_or_error(status, pol)
         with_caps = dict(doc)
         with_caps["caps"] = _available_inference_modes(state)
+        from ontograph.index.lifecycle import compact_lifecycle_summary
+
+        lc_st = state.lifecycle.status()
+        with_caps["lc"] = compact_lifecycle_summary(lc_st)
         snap_id_st = str(status.get("snapshot_id", ""))
         if ws_id and snap_id_st:
             with_caps["ses"] = state.expansions.session_summary(
@@ -1102,9 +1106,16 @@ def handle_get_index_status(
         else:
             no_ses = dict(doc)
             no_ses["caps"] = with_caps["caps"]
+            no_ses["lc"] = with_caps["lc"]
             cap_doc2, cap_raw2, _cap_t2, fits2 = finalize_with_accounting(no_ses, pol)
             if fits2:
                 doc, raw = cap_doc2, cap_raw2
+            else:
+                no_lc = dict(doc)
+                no_lc["caps"] = with_caps["caps"]
+                cap_doc3, cap_raw3, _cap_t3, fits3 = finalize_with_accounting(no_lc, pol)
+                if fits3:
+                    doc, raw = cap_doc3, cap_raw3
         return format_call_tool_result(
             doc, raw, output_mode=mode, protocol_version=protocol_version
         )

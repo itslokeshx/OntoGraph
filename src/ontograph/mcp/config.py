@@ -130,6 +130,12 @@ class MCPServerConfig:
     allow_non_loopback: bool = False
     tls_terminated: bool = False
     require_auth: bool = False
+    auto_index: bool = False
+    live_sync: bool = False
+    max_concurrent_index_jobs: int = 1
+    index_debounce_ms: float = 200.0
+    index_max_queue_size: int = 2048
+    max_cache_bytes: int | None = None
 
     def __post_init__(self) -> None:
         if self.dynamic_workspace and self.transport != "stdio":

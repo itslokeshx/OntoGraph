@@ -41,3 +41,7 @@ class StorageSpaceError(OntoGraphError):
 
 class ParseError(OntoGraphError):
     """Raised for unrecoverable parsing failures outside normal per-file error accounting."""
+
+
+class IndexCancelledError(OntoGraphError):
+    """Raised when an in-progress indexing run is cancelled cleanly before publication."""

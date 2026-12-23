@@ -18,6 +18,7 @@ from ontograph.context_packing.budget import BudgetPolicy, resolve_budget_policy
 from ontograph.context_packing.expansion import BudgetedExpansionStore
 from ontograph.errors import SnapshotNotFoundError
 from ontograph.graph.reader import GraphReader
+from ontograph.index.lifecycle import LifecycleConfig, WorkspaceLifecycleManager
 from ontograph.inputs.contracts import InputLimits
 from ontograph.inputs.processor import InputProcessor
 from ontograph.intelligence.contracts import CodebaseContext
@@ -103,6 +104,20 @@ class MCPAppState:
         self._concurrency: anyio.Semaphore | None = None
         self._bug_engine: Any = None
         self._bug_engine_lock = threading.Lock()
+        self.lifecycle = WorkspaceLifecycleManager(
+            self.authorizer.root,
+            cache_dir=self.cache_dir,
+            config=LifecycleConfig(
+                auto_first_index=config.auto_index,
+                live_sync=config.live_sync,
+                max_concurrent_jobs=config.max_concurrent_index_jobs,
+                debounce_ms=config.index_debounce_ms,
+                max_queue_size=config.index_max_queue_size,
+                max_cache_bytes=config.max_cache_bytes,
+            ),
+        )
+        if not config.dynamic_workspace and (config.auto_index or config.live_sync):
+            self.lifecycle.ensure_started()
 
     def get_semaphore(self) -> anyio.Semaphore:
         if self._concurrency is None:
@@ -200,9 +215,13 @@ class MCPAppState:
             else get_index_ready_meta(self.authorizer.root, cache_dir=self.cache_dir)
         )
         if not status.get("ready"):
+            lc = self.lifecycle.status()
+            lc_state = str(lc.get("state", "NOT_INDEXED"))
+            hint = str(lc.get("recovery_hint") or "Run `ontograph index <workspace>` first.")
             raise SnapshotNotFoundError(
-                f"Workspace index not ready: {status.get('reason', 'not_indexed')}. "
-                "Run `ontograph index <workspace>` first."
+                f"Workspace index not ready (state={lc_state}, "
+                f"processed={lc.get('files_processed', 0)}/"
+                f"{lc.get('files_discovered', 0)}). {hint}"
             )
         snap = self._open_cached_snapshot(self.authorizer.root, cache_dir=self.cache_dir)
         return snap, status
@@ -281,6 +300,7 @@ class MCPAppState:
         }
 
     def close(self) -> None:
+        self.lifecycle.close()
         self._bug_engine = None
         with self._graph_cache_lock:
             old_graph = self._cached_graph

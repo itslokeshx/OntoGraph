@@ -1327,6 +1327,11 @@ def _cmd_serve(args: argparse.Namespace) -> int:
         allow_non_loopback=bool(args.allow_non_loopback),
         tls_terminated=bool(args.tls_terminated),
         require_auth=bool(args.require_auth),
+        auto_index=not bool(getattr(args, "no_auto_index", False)),
+        live_sync=not bool(getattr(args, "no_live_sync", False)),
+        max_concurrent_index_jobs=int(getattr(args, "max_index_jobs", 1)),
+        index_debounce_ms=float(getattr(args, "index_debounce_ms", 200.0)),
+        index_max_queue_size=int(getattr(args, "index_max_queue_size", 2048)),
     )
     if cfg.transport == "stdio":
         run_stdio(cfg)
@@ -1433,6 +1438,47 @@ def _cmd_runtime(args: argparse.Namespace) -> int:
         _emit(res, as_json=bool(args.json), human_text=json.dumps(res, indent=2))
         return 0 if res.get("ok") else 1
     return 2
+
+
+def _cmd_lifecycle(args: argparse.Namespace) -> int:
+    from ontograph.index.lifecycle import (
+        LifecycleConfig,
+        WorkspaceLifecycleManager,
+        clear_control_command,
+        write_control_command,
+    )
+
+    ws = Path(args.workspace)
+    cdir = Path(args.cache_dir) if args.cache_dir else None
+    mgr = WorkspaceLifecycleManager(
+        ws,
+        cache_dir=cdir,
+        config=LifecycleConfig(
+            auto_first_index=True,
+            live_sync=bool(getattr(args, "watch", False)),
+        ),
+    )
+    act = str(args.lifecycle_action)
+    if act == "status":
+        data = mgr.status()
+    elif act == "pause":
+        data = {"ok": True, "control": write_control_command(mgr.cache_dir, "pause")}
+    elif act == "resume":
+        clear_control_command(mgr.cache_dir)
+        data = {"ok": True, "control": {"command": "resume"}, "status": mgr.status()}
+    elif act == "cancel":
+        data = {"ok": True, "control": write_control_command(mgr.cache_dir, "cancel")}
+    elif act == "start":
+        started = mgr.start_background_index(force_reconcile=bool(args.force))
+        if args.wait and started:
+            t = mgr._index_thread
+            if t is not None:
+                t.join()
+        data = {"ok": True, "started": started, "status": mgr.status()}
+    else:
+        return 2
+    _emit(data, as_json=bool(args.json), human_text=json.dumps(data, indent=2))
+    return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1795,6 +1841,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_srv.add_argument("--allow-non-loopback", action="store_true")
     p_srv.add_argument("--tls-terminated", action="store_true")
     p_srv.add_argument("--require-auth", action="store_true")
+    p_srv.add_argument("--no-auto-index", action="store_true")
+    p_srv.add_argument("--no-live-sync", action="store_true")
+    p_srv.add_argument("--max-index-jobs", type=int, default=1)
+    p_srv.add_argument("--index-debounce-ms", type=float, default=200.0)
+    p_srv.add_argument("--index-max-queue-size", type=int, default=2048)
     p_srv.set_defaults(func=_cmd_serve)
 
     from ontograph.mcp.client_configs import ALL_CLIENTS
@@ -1860,6 +1911,27 @@ def build_parser() -> argparse.ArgumentParser:
     p_rt_pm.set_defaults(func=_cmd_runtime)
 
     from ontograph.setup_ux import register_setup
+
+    p_lc = sub.add_parser(
+        "lifecycle", help="Inspect or control automatic indexing and live sync lifecycle"
+    )
+    lc_sub = p_lc.add_subparsers(dest="lifecycle_action", required=True)
+    for act_name, help_txt in (
+        ("status", "Show lifecycle state and indexing progress"),
+        ("start", "Start background indexing/reconciliation"),
+        ("pause", "Request pause for an active indexing job"),
+        ("resume", "Resume a paused indexing job"),
+        ("cancel", "Cancel an active indexing job cleanly"),
+    ):
+        sub_p = lc_sub.add_parser(act_name, help=help_txt)
+        sub_p.add_argument("--workspace", default=".")
+        sub_p.add_argument("--cache-dir", default=None)
+        if act_name == "start":
+            sub_p.add_argument("--force", action="store_true")
+            sub_p.add_argument("--watch", action="store_true")
+            sub_p.add_argument("--wait", action="store_true")
+        sub_p.add_argument("--json", action="store_true")
+        sub_p.set_defaults(func=_cmd_lifecycle)
 
     register_setup(sub.add_parser("setup", help="Index a project and connect an MCP client"))
     return parser

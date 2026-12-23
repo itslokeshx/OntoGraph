@@ -357,6 +357,12 @@ class WorkspaceStateRegistry:
                 allow_non_loopback=self._template.allow_non_loopback,
                 tls_terminated=self._template.tls_terminated,
                 require_auth=self._template.require_auth,
+                auto_index=self._template.auto_index,
+                live_sync=self._template.live_sync,
+                max_concurrent_index_jobs=self._template.max_concurrent_index_jobs,
+                index_debounce_ms=self._template.index_debounce_ms,
+                index_max_queue_size=self._template.index_max_queue_size,
+                max_cache_bytes=self._template.max_cache_bytes,
                 dynamic_workspace=False,
                 allowed_roots=self._template.allowed_roots,
             )
