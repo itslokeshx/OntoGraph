@@ -301,6 +301,7 @@ def _build_bug_evidence_bundle(
     deadline: float | None = None,
     scopes: dict[str, tuple[int, int]] | None = None,
     symbols: tuple[str, ...] = (),
+    outline_out: list[tuple[str, str, int, int]] | None = None,
 ) -> tuple[
     dict[str, list[EvidenceSpan]],
     list[tuple[str, str, str, str, str, str]],
@@ -494,23 +495,53 @@ def _build_bug_evidence_bundle(
                 if len(ctx_edges) >= 8:
                     break
 
+        from ontograph.context_packing.planner import (
+            OutlineEntry,
+            PlanCandidate,
+            build_conditional_outline,
+            plan_evidence_bundle,
+        )
+
         cand_sha_map = {c.path: c.sha256 for c in loc.candidates}
-        for index, choice in enumerate(choices[:2]):
+        cand_rank_map = {c.path: c.rank for c in loc.candidates}
+        connected_paths: set[str] = set()
+        for _sq, sp, rname, _dq, dp, _ev in ctx_edges:
+            if rname in (
+                "CALLS",
+                "REV_CALLS",
+                "HTTP_LINK",
+                "REV_HTTP_LINK",
+                "UI_LINK",
+                "REV_UI_LINK",
+                "INHERITS",
+                "ACCESSES_DATA",
+            ):
+                if sp in top_paths[:1]:
+                    connected_paths.add(dp)
+                if dp in top_paths[:1]:
+                    connected_paths.add(sp)
+
+        plan_candidates: list[PlanCandidate] = []
+        unseen_outline_pool: list[OutlineEntry] = []
+        primary_choice = choices[0] if choices else None
+
+        for idx_c, choice in enumerate(choices[:4]):
+            is_prim = idx_c == 0
+            if not is_prim and not want_bundle:
+                continue
             if (
-                index
+                not is_prim
                 and not choice.anchored
-                and not any(
-                    e[1] == top_paths[0]
-                    and e[4] == choice.path
-                    and e[2] in ("CALLS", "REV_CALLS", "HTTP_LINK", "REV_HTTP_LINK", "UI_LINK")
-                    for e in ctx_edges
-                )
+                and choice.path not in connected_paths
+                and idx_c >= 2
+                and choice.score < (primary_choice.score * 0.45 if primary_choice else 0.0)
             ):
                 continue
-            if scopes is not None:
+            if scopes is not None and choice.path not in scopes:
                 scopes[choice.path] = (choice.start, choice.end)
+            item_cap = excerpt_cap if is_prim else min(excerpt_cap, 2200)
             ex_item = choice.render(
-                excerpt_cap,
+                item_cap,
                 expand_short_lines=25,
                 expand_short_bytes=900,
             )
@@ -521,75 +552,137 @@ def _build_bug_evidence_bundle(
                     and (ls_o == le_o)
                     and (
                         choice.end > choice.start
-                        or len(choice.lines[ls_o - 1].encode()) > excerpt_cap
+                        or len(choice.lines[ls_o - 1].encode()) > item_cap
                     )
                 )
-                file_spans: list[EvidenceSpan] = [
-                    EvidenceSpan(
+                c_terms = {
+                    t.lower()
+                    for t in tokenize_query_terms(f"{choice.name} {text_o}")
+                    if t.lower() in q_terms
+                }
+                sp_obj = EvidenceSpan(
+                    path=choice.path,
+                    snapshot_id=loc.snapshot_id,
+                    content_sha256=cand_sha_map.get(choice.path, ""),
+                    qualname=choice.name,
+                    kind=choice.kind,
+                    line_start=ls_o,
+                    line_end=le_o,
+                    focus_line=choice.focus,
+                    provenance="anchor" if choice.anchored else "lexical",
+                    text=text_o,
+                    complete=comp_o and not inc_o,
+                    partial=(not comp_o) or inc_o,
+                    redacted=red_o,
+                    whole_file=whole_o,
+                    incomplete_line=inc_o,
+                )
+                plan_candidates.append(
+                    PlanCandidate(
+                        key=f"{choice.path}:{choice.name or ls_o}:{ls_o}",
                         path=choice.path,
-                        snapshot_id=loc.snapshot_id,
-                        content_sha256=cand_sha_map.get(choice.path, ""),
-                        qualname=choice.name,
-                        line_start=ls_o,
-                        line_end=le_o,
-                        focus_line=choice.focus,
-                        provenance="anchor" if choice.anchored else "lexical",
-                        text=text_o,
-                        complete=comp_o and not inc_o,
-                        partial=(not comp_o) or inc_o,
-                        redacted=red_o,
-                        whole_file=whole_o,
-                        incomplete_line=inc_o,
+                        span=sp_obj,
+                        concepts=frozenset(c_terms),
+                        file_rank=cand_rank_map.get(choice.path, idx_c + 1),
+                        connected=is_prim or choice.path in connected_paths or choice.anchored,
+                        is_primary=is_prim,
+                        base_score=choice.score,
                     )
-                ]
-                if want_bundle and index < 2 and not whole_o and comp_o:
-                    used_b = len(text_o.encode("utf-8", "replace"))
-                    cap_for_item = excerpt_cap if index == 0 else min(excerpt_cap, 2800)
-                    room = cap_for_item - used_b
-                    used_ranges: list[tuple[int, int]] = [(ls_o, le_o)]
-                    for alt in by_file.get(choice.path, ())[1:3]:
-                        if alt.score < choice.score * 0.5:
-                            continue
-                        if alt.start == choice.start and alt.end == choice.end:
-                            continue
-                        if any(not (alt.end < us or alt.start > ue) for us, ue in used_ranges):
-                            continue
-                        if room < 180:
-                            break
-                        alt_ls, alt_le, alt_txt, alt_red, alt_c, alt_w = alt.render(
-                            min(room - 48, 2200),
-                            expand_short_lines=12,
-                            expand_short_bytes=480,
-                        )
-                        if not alt_txt:
-                            continue
-                        cb = len(alt_txt.encode("utf-8", "replace")) + 64
-                        if cb > room:
-                            break
-                        alt_inc = (not alt_c) and (alt_ls == alt_le) and (alt.end > alt.start)
-                        file_spans.append(
-                            EvidenceSpan(
-                                path=choice.path,
-                                snapshot_id=loc.snapshot_id,
-                                content_sha256=cand_sha_map.get(choice.path, ""),
-                                qualname=alt.name,
-                                line_start=alt_ls,
-                                line_end=alt_le,
-                                focus_line=alt.focus,
-                                provenance="sibling",
-                                text=alt_txt,
-                                complete=alt_c and not alt_inc,
-                                partial=(not alt_c) or alt_inc,
-                                redacted=alt_red,
-                                whole_file=alt_w,
-                                incomplete_line=alt_inc,
-                            )
-                        )
-                        used_ranges.append((alt_ls, alt_le))
-                        room -= cb
-                extra_spans[choice.path] = file_spans
+                )
                 if whole_o:
                     eof_paths.add(choice.path)
+
+            for alt in by_file.get(choice.path, ())[1:5]:
+                if alt.start == choice.start and alt.end == choice.end:
+                    continue
+                if alt.name:
+                    unseen_outline_pool.append(
+                        OutlineEntry(
+                            path=choice.path,
+                            qualname=alt.name,
+                            line_start=alt.start,
+                            line_end=alt.end,
+                            score=alt.score,
+                        )
+                    )
+                if want_bundle and idx_c < 2 and alt.score >= choice.score * 0.5:
+                    alt_ls, alt_le, alt_txt, alt_red, alt_c, alt_w = alt.render(
+                        min(item_cap, 1800),
+                        expand_short_lines=12,
+                        expand_short_bytes=480,
+                    )
+                    if alt_txt:
+                        alt_inc = (not alt_c) and (alt_ls == alt_le) and (alt.end > alt.start)
+                        a_terms = {
+                            t.lower()
+                            for t in tokenize_query_terms(f"{alt.name} {alt_txt}")
+                            if t.lower() in q_terms
+                        }
+                        plan_candidates.append(
+                            PlanCandidate(
+                                key=f"{choice.path}:{alt.name or alt_ls}:{alt_ls}",
+                                path=choice.path,
+                                span=EvidenceSpan(
+                                    path=choice.path,
+                                    snapshot_id=loc.snapshot_id,
+                                    content_sha256=cand_sha_map.get(choice.path, ""),
+                                    qualname=alt.name,
+                                    kind=alt.kind,
+                                    line_start=alt_ls,
+                                    line_end=alt_le,
+                                    focus_line=alt.focus,
+                                    provenance="sibling",
+                                    text=alt_txt,
+                                    complete=alt_c and not alt_inc,
+                                    partial=(not alt_c) or alt_inc,
+                                    redacted=alt_red,
+                                    whole_file=alt_w,
+                                    incomplete_line=alt_inc,
+                                ),
+                                concepts=frozenset(a_terms),
+                                file_rank=cand_rank_map.get(choice.path, idx_c + 1),
+                                connected=choice.path in connected_paths,
+                                is_primary=False,
+                                base_score=alt.score,
+                            )
+                        )
+
+        if plan_candidates:
+            ev_budget = max(512, pol.max_bytes - 1100)
+            planned = plan_evidence_bundle(
+                plan_candidates,
+                max_evidence_bytes=ev_budget,
+                max_files=3 if want_bundle else 1,
+                max_spans_per_file=2 if want_bundle else 1,
+            )
+            sel_spans_list: list[EvidenceSpan] = []
+            for pc in planned.selected_spans:
+                extra_spans.setdefault(pc.path, []).append(pc.span)
+                sel_spans_list.append(pc.span)
+            for pc in plan_candidates:
+                if pc not in planned.selected_spans and pc.span.qualname:
+                    unseen_outline_pool.append(
+                        OutlineEntry(
+                            path=pc.path,
+                            qualname=pc.span.qualname,
+                            line_start=pc.span.line_start,
+                            line_end=pc.span.line_end,
+                            score=pc.base_score,
+                        )
+                    )
+            if outline_out is not None and want_bundle:
+                has_part = any(sp.partial for sp in sel_spans_list)
+                has_ambig = len(choices) >= 3 and len(extra_spans) < len(choices[:3])
+                ol = build_conditional_outline(
+                    unseen_outline_pool,
+                    sel_spans_list,
+                    max_outline_bytes=min(480, pol.max_bytes // 10),
+                    max_items=6,
+                    has_partial=has_part,
+                    has_ambiguity=has_ambig,
+                )
+                outline_out.extend((e.path, e.qualname, e.line_start, e.line_end) for e in ol)
+
         if len(choices) > 2 and choices[2].anchored:
             notes.append("additional_anchors_omitted")
     finally:
@@ -686,6 +779,7 @@ def handle_locate_bug(
                 state.metrics.record_degraded_fallback()
 
             scopes: dict[str, tuple[int, int]] = {}
+            outline_entries: list[tuple[str, str, int, int]] = []
             try:
                 extra_spans, ctx_edges, rel_tests, ev_notes, eof_paths = _build_bug_evidence_bundle(
                     state,
@@ -695,6 +789,7 @@ def handle_locate_bug(
                     t0 + state.config.request_timeout_s,
                     scopes,
                     tuple(args.symbols),
+                    outline_out=outline_entries,
                 )
                 break
             except SnapshotNotFoundError:
@@ -718,6 +813,7 @@ def handle_locate_bug(
             context_edges=ctx_edges,
             related_tests=rel_tests,
             evidence_notes=ev_notes,
+            outline_entries=outline_entries,
         )
         cand_sha = {c.path: c.sha256 for c in loc.candidates}
         delivered: dict[str, tuple[int, int]] = {}

@@ -389,6 +389,7 @@ def pack_bug_localization(
     context_edges: list[tuple[str, str, str, str, str, str]] | None = None,
     related_tests: list[tuple[str, str]] | None = None,
     evidence_notes: list[str] | None = None,
+    outline_entries: list[tuple[str, str, int, int]] | None = None,
 ) -> tuple[dict[str, Any], bytes, int]:
     pol = _policy(budget)
     isum = res.input_summary or {}
@@ -436,20 +437,24 @@ def pack_bug_localization(
     edges_raw = list(context_edges or [])
     rel_tests_raw = list(related_tests or [])
     notes_raw = list(evidence_notes or [])
+    outline_raw = list(outline_entries or [])
 
     primary = next(iter(span_map), None)
     count = len(cands_all)
     two_file_cap = max(400, (pol.max_bytes - 1400) // 2)
+    three_file_cap = max(350, (pol.max_bytes - 1500) // 3)
     ladder = [
-        (min(count, 10), 3, 5, 2, 2, 2, True, 2, True, 4, 2, True, pol.max_bytes),
-        (min(count, 5), 3, 5, 2, 2, 2, True, 2, True, 4, 2, True, pol.max_bytes),
-        (min(count, 5), 3, 5, 2, 2, 2, True, 2, False, 4, 2, True, pol.max_bytes),
-        (min(count, 5), 2, 4, 1, 1, 1, True, 2, False, 2, 1, True, two_file_cap),
-        (min(count, 3), 2, 4, 1, 1, 1, True, 2, False, 0, 0, True, two_file_cap),
-        (min(count, 5), 2, 4, 1, 1, 1, True, 1, True, 2, 1, True, pol.max_bytes),
-        (min(count, 5), 2, 4, 1, 1, 1, True, 1, False, 2, 1, True, pol.max_bytes),
-        (min(count, 3), 1, 2, 0, 0, 0, True, 1, False, 0, 0, True, pol.max_bytes),
-        (min(count, 1), 1, 1, 0, 0, 0, True, 1, False, 0, 0, False, pol.max_bytes),
+        (min(count, 10), 3, 5, 2, 2, 2, True, 3, True, True, 4, 2, True, pol.max_bytes),
+        (min(count, 5), 3, 5, 2, 2, 2, True, 3, False, True, 4, 2, True, three_file_cap),
+        (min(count, 10), 3, 5, 2, 2, 2, True, 2, True, True, 4, 2, True, pol.max_bytes),
+        (min(count, 5), 3, 5, 2, 2, 2, True, 2, True, True, 4, 2, True, pol.max_bytes),
+        (min(count, 5), 3, 5, 2, 2, 2, True, 2, False, True, 4, 2, True, pol.max_bytes),
+        (min(count, 5), 2, 4, 1, 1, 1, True, 2, False, True, 2, 1, True, two_file_cap),
+        (min(count, 3), 2, 4, 1, 1, 1, True, 2, False, False, 0, 0, True, two_file_cap),
+        (min(count, 5), 2, 4, 1, 1, 1, True, 1, True, True, 2, 1, True, pol.max_bytes),
+        (min(count, 5), 2, 4, 1, 1, 1, True, 1, False, False, 2, 1, True, pol.max_bytes),
+        (min(count, 3), 1, 2, 0, 0, 0, True, 1, False, False, 0, 0, True, pol.max_bytes),
+        (min(count, 1), 1, 1, 0, 0, 0, True, 1, False, False, 0, 0, False, pol.max_bytes),
         (
             min(count, 1),
             1,
@@ -460,14 +465,15 @@ def pack_bug_localization(
             False,
             1,
             False,
+            False,
             0,
             0,
             False,
             max(128, pol.max_bytes - 1000),
         ),
-        (min(count, 1), 0, 1, 0, 0, 0, False, 1, False, 0, 0, False, 200),
-        (min(count, 1), 1, 1, 0, 0, 0, False, 0, False, 0, 0, False, 0),
-        (0, 0, 0, 0, 0, 0, False, 0, False, 0, 0, False, 0),
+        (min(count, 1), 0, 1, 0, 0, 0, False, 1, False, False, 0, 0, False, 200),
+        (min(count, 1), 1, 1, 0, 0, 0, False, 0, False, False, 0, 0, False, 0),
+        (0, 0, 0, 0, 0, 0, False, 0, False, False, 0, 0, False, 0),
     ]
     for (
         nc,
@@ -479,6 +485,7 @@ def pack_bug_localization(
         keep_meta,
         max_ex,
         keep_spans,
+        keep_outline,
         max_ed,
         max_rt,
         keep_lim,
@@ -626,6 +633,32 @@ def pack_bug_localization(
             if max_rt > 0 and rel_tests_raw
             else []
         )
+        outline_out: list[list[Any]] = []
+        if keep_outline and outline_raw and pol.max_bytes >= 2400:
+            delivered_complete_ranges: set[tuple[int | None, int, int]] = set()
+            for it_c in cand_out:
+                if it_c.get("complete") and isinstance(it_c.get("ls"), int):
+                    delivered_complete_ranges.add((it_c.get("p"), it_c["ls"], it_c["le"]))
+                for sp_c in it_c.get("spans", ()):
+                    if sp_c.get("complete") and isinstance(sp_c.get("ls"), int):
+                        delivered_complete_ranges.add((it_c.get("p"), sp_c["ls"], sp_c["le"]))
+            max_ol_b = min(480, pol.max_bytes // 10)
+            used_ol_b = 14
+            for o_path, o_qual, o_ls, o_le in outline_raw[:6]:
+                p_ref = pt.ref(o_path)
+                if any(
+                    dp == p_ref and dls <= o_ls and dle >= o_le
+                    for dp, dls, dle in delivered_complete_ranges
+                ):
+                    continue
+                rec = [p_ref, o_qual[:64], o_ls, o_le]
+                rec_b = len(f'[{p_ref},"{o_qual[:64]}",{o_ls},{o_le}],'.encode())
+                if used_ol_b + rec_b > max_ol_b:
+                    break
+                outline_out.append(rec)
+                used_ol_b += rec_b
+            if len(outline_out) < 2 and not any(it_c.get("partial") for it_c in cand_out):
+                outline_out = []
         causes_out = [redact_production_text(str(c)[:140])[0] for c in causes_raw[:ncau]]
         tests_out = [str(t)[:120] for t in tests_raw[:ntst]]
         http_out = [
@@ -674,6 +707,8 @@ def pack_bug_localization(
             env["edges"] = edges_out
         if rt_out:
             env["tests"] = rt_out
+        if outline_out:
+            env["outline"] = outline_out
         if keep_lim and notes_raw:
             env["lim"] = notes_raw[:3]
         env["items"] = cand_out
