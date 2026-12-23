@@ -128,6 +128,76 @@ def _expand_enclosing_block(
     return start + 1, end + 1
 
 
+_CONTAINER_SUBTYPES: frozenset[str] = frozenset(
+    {"class", "interface", "struct", "enum", "trait", "type", "module", "namespace"}
+)
+_TRIVIAL_BODY_TOKENS: frozenset[str] = frozenset({"pass", "...", "return", "super()"})
+_CONTROL_FLOW_RE = re.compile(
+    r"\b(?:if|elif|else|for|while|try|except|catch|finally|raise|throw"
+    r"|return|await|switch|match|assert|defer|panic)\b"
+)
+
+
+def _strip_docstrings_and_comments(body_lines: list[str], *, hash_comments: bool) -> list[str]:
+    out: list[str] = []
+    in_doc: str = ""
+    in_block = False
+    for raw in body_lines:
+        s = raw.strip()
+        if not s:
+            continue
+        if in_doc:
+            if s.endswith(in_doc) or in_doc in s:
+                in_doc = ""
+            continue
+        if in_block:
+            if "*/" in s:
+                in_block = False
+            continue
+        if hash_comments:
+            if s.startswith("#"):
+                continue
+            for q in ('"""', "'''"):
+                if s.startswith(q):
+                    if s.count(q) == 1:
+                        in_doc = q
+                    s = ""
+                    break
+            if not s:
+                continue
+            cleaned = _strip_inline_comment(s, hash_comments=True).strip()
+        else:
+            if s.startswith("//"):
+                continue
+            if s.startswith("/*"):
+                if "*/" not in s[2:]:
+                    in_block = True
+                continue
+            cleaned = _strip_inline_comment(s, hash_comments=False).strip()
+        cleaned = cleaned.strip("{}();").strip()
+        if cleaned:
+            out.append(cleaned)
+    return out
+
+
+def _is_trivial_declaration(
+    lines: list[str], start: int, end: int, *, hash_comments: bool
+) -> bool:
+    if end - start + 1 > 16:
+        return False
+    body = _strip_docstrings_and_comments(lines[start:end], hash_comments=hash_comments)
+    if not body:
+        return True
+    return len(body) <= 1 and body[0].lower() in _TRIVIAL_BODY_TOKENS
+
+
+def _has_behavioral_logic(
+    lines: list[str], start: int, end: int, *, hash_comments: bool
+) -> bool:
+    body = _strip_docstrings_and_comments(lines[start:end], hash_comments=hash_comments)
+    return any(_CONTROL_FLOW_RE.search(ln) for ln in body)
+
+
 @dataclass(frozen=True)
 class Selection:
     path: str
@@ -138,6 +208,8 @@ class Selection:
     score: float
     lines: list[str]
     anchored: bool
+    trivial_stub: bool = False
+    wide_container: bool = False
 
     def render(
         self,
@@ -186,6 +258,7 @@ def select_spans(
     ranks: dict[str, int] | None = None,
     fallback_paths: set[str] | None = None,
     recovery_prefixes: tuple[str, ...] = (),
+    by_file_out: dict[str, list[Selection]] | None = None,
 ) -> list[Selection]:
     if not paths:
         return []
@@ -250,7 +323,7 @@ def select_spans(
         exact = sorted(names)[:64] + sorted(variants)[:128]
         placeholders = ",".join("?" for _ in exact) or "NULL"
         rows = snap.conn.execute(
-            "SELECT n.short_name,n.qualname,n.line_start,n.line_end FROM files f "
+            "SELECT n.short_name,n.qualname,n.line_start,n.line_end,n.subtype FROM files f "
             "JOIN nodes n ON n.file_id=f.file_id WHERE f.path=? AND +n.kind=? "
             "ORDER BY (? BETWEEN n.line_start AND n.line_end) DESC, "
             f"(n.qualname IN ({placeholders}) OR n.short_name IN ({placeholders})) DESC, "
@@ -260,11 +333,13 @@ def select_spans(
         if metrics is not None:
             metrics["rows"] = metrics.get("rows", 0) + len(rows)
             metrics["bytes"] = metrics.get("bytes", 0) + sizes[path]
-        best = None
-        file_score = 2 * len(matches(path.rsplit("/", 1)[-1])) + 1 / (ranks or {}).get(path, rank)
+        file_score = (
+            2 * len(matches(path.rsplit("/", 1)[-1])) + 3.0 / (ranks or {}).get(path, rank)
+        )
         if is_test_path(path) or is_doc_path(path) or is_vendor_or_example_path(path):
             file_score -= 3
-        for short, qual, start, end in rows:
+        candidates_in_file: list[Selection] = []
+        for short, qual, start, end, subtype in rows:
             if not 1 <= start <= end <= len(lines):
                 continue
             direct = qual in names or short in names
@@ -272,28 +347,73 @@ def select_spans(
             if frame and not contains and not direct:
                 continue
             keys = positions[bisect_left(positions, start) : bisect_right(positions, end)]
-            fields = matches(short or "")
+            fields = matches(qual or short or "")
             if not (contains or direct or fields or keys):
                 continue
+            sub_low = str(subtype or "").lower()
+            is_container = sub_low in _CONTAINER_SUBTYPES
             body = 0
             for line_number in keys:
+                if is_container and line_number == start:
+                    continue
                 body |= hits[line_number]
+            span_len = end - start + 1
+            trivial_stub = (not contains) and (
+                _is_trivial_declaration(lines, start, end, hash_comments=hash_comments)
+            )
+            wide_container = (not contains) and is_container and span_len > 60
+            has_logic = (not is_container) and (not trivial_stub) and _has_behavioral_logic(
+                lines, start, end, hash_comments=hash_comments
+            )
             score = (
                 file_score
-                + 5 * len(fields)
-                + 4 * (short.lower() in variants)
-                + body.bit_count()
+                + 3.0 * len(fields)
+                + (1.5 if len(fields) >= 2 else 0.0)
+                + 2.0 * body.bit_count()
                 + 100 * direct
                 + 200 * contains
+                + (2.0 if has_logic else 0.0)
             )
             if "<anon" in short or (contains and end - start < 3 and not direct):
                 score -= 8
+            if trivial_stub:
+                score -= 10.0
+            if wide_container:
+                score -= 15.0
             anchor = (
                 frame if contains else max(keys, key=lambda i: hits[i].bit_count(), default=start)
             )
-            choice = Selection(path, start, end, anchor, qual, score, lines, direct or contains)
-            if best is None or (score, start - end) > (best.score, best.start - best.end):
-                best = choice
+            candidates_in_file.append(
+                Selection(
+                    path,
+                    start,
+                    end,
+                    anchor,
+                    qual,
+                    score,
+                    lines,
+                    direct or contains,
+                    trivial_stub=trivial_stub,
+                    wide_container=wide_container,
+                )
+            )
+        has_behavioral = any(
+            not c.trivial_stub and not c.wide_container for c in candidates_in_file
+        )
+        candidates_in_file.sort(
+            key=lambda c: (
+                0 if (not has_behavioral or (not c.trivial_stub and not c.wide_container)) else 1,
+                -c.score,
+                c.end - c.start,
+            )
+        )
+        best = candidates_in_file[0] if candidates_in_file else None
+        if by_file_out is not None and candidates_in_file:
+            by_file_out[path] = [
+                c
+                for c in candidates_in_file
+                if not c.trivial_stub and not c.wide_container
+            ][:8] or candidates_in_file[:4]
         if focus and (best is None or (frame and not best.start <= frame <= best.end)):
             blk_s, blk_e = _expand_enclosing_block(lines, focus, hash_comments=hash_comments)
             best = Selection(

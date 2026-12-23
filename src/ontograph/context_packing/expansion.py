@@ -71,6 +71,9 @@ def _resolve_graph_node(
 
 
 DEFAULT_SESSION_SOFT_CAP_BYTES = 65_536
+MAX_EXPANSION_SLICES_PER_FILE = 4
+MAX_FORCE_EXPANSIONS_PER_FILE = 3
+MAX_SESSION_EXPANSION_BYTES = 49_152
 _EOF_LINE_END = 1_000_000_000
 
 
@@ -89,11 +92,18 @@ class _SessionStats:
     unique_evidence_bytes: int = 0
     repeated_evidence_bytes: int = 0
     delivered_bytes_total: int = 0
+    expand_bytes: int = 0
+    expand_slices: dict[str, set[tuple[int, int]]] = None  # type: ignore[assignment]
+    force_expansions: dict[str, int] = None  # type: ignore[assignment]
     symbols: set[str] = None  # type: ignore[assignment]
     edges: set[str] = None  # type: ignore[assignment]
     expires_at: float = 0.0
 
     def __post_init__(self) -> None:
+        if self.expand_slices is None:
+            self.expand_slices = {}
+        if self.force_expansions is None:
+            self.force_expansions = {}
         if self.symbols is None:
             self.symbols = set()
         if self.edges is None:
@@ -467,6 +477,42 @@ class BudgetedExpansionStore:
             file_sha = str(row["sha256"] or "")
             ls = max(1, int(line_start or entry.meta.get("line_start", 1)))
             le = max(ls, min(ls + 79, int(line_end or entry.meta.get("line_end", ls + 39))))
+            with self._lock:
+                self._prune(now)
+                st_lim = self._touch_session(
+                    workspace_id, snapshot.snapshot_id, principal_id, now
+                )
+                seen_slices = st_lim.expand_slices.get(h.target_key, set())
+                force_n = st_lim.force_expansions.get(h.target_key, 0)
+                is_new_slice = (ls, le) not in seen_slices
+                limit_reason: str | None = None
+                if st_lim.expand_bytes >= MAX_SESSION_EXPANSION_BYTES:
+                    limit_reason = "session_expansion_byte_cap"
+                elif force and force_n >= MAX_FORCE_EXPANSIONS_PER_FILE:
+                    limit_reason = "force_expansion_storm_blocked"
+                elif is_new_slice and len(seen_slices) >= MAX_EXPANSION_SLICES_PER_FILE:
+                    limit_reason = "file_slice_loop_blocked"
+            if limit_reason is not None:
+                return ExpandedContextResult(
+                    status="BUDGET_EXCEEDED",
+                    handle_token=token,
+                    workspace_id=workspace_id,
+                    generation=snapshot.generation,
+                    snapshot_id=snapshot.snapshot_id,
+                    target_kind=h.target_kind,
+                    target_key=h.target_key,
+                    payload={
+                        "path": h.target_key,
+                        "limit_reason": limit_reason,
+                        "hint": (
+                            "Expansion loop limit reached. Use locate_bug, find_symbol, "
+                            "or one targeted file read instead of slicing via expand_context."
+                        ),
+                    },
+                    redacted=False,
+                    reason=limit_reason,
+                    elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+                )
             covered, sent_sha = (False, "")
             if not force:
                 covered, sent_sha = self._sent_sha_if_covered(
@@ -511,6 +557,24 @@ class BudgetedExpansionStore:
                 read_ok = bool(sl.text)
             except Exception:
                 excerpt = ""
+            if read_ok:
+                ex_bytes = len(excerpt.encode("utf-8", "replace"))
+                with self._lock:
+                    st_upd = self._touch_session(
+                        workspace_id, snapshot.snapshot_id, principal_id, time.monotonic()
+                    )
+                    st_upd.expand_bytes += ex_bytes
+                    if len(st_upd.expand_slices) < 64 or h.target_key in st_upd.expand_slices:
+                        s_set = st_upd.expand_slices.setdefault(h.target_key, set())
+                        if len(s_set) < 16:
+                            s_set.add((ls, le))
+                    if force and (
+                        len(st_upd.force_expansions) < 64
+                        or h.target_key in st_upd.force_expansions
+                    ):
+                        st_upd.force_expansions[h.target_key] = (
+                            st_upd.force_expansions.get(h.target_key, 0) + 1
+                        )
             if record_sent and read_ok:
                 eof_reached = len((sl.text or "").splitlines()) < (le - ls + 1)
                 state_end = max(ls, min(le, eff_le))

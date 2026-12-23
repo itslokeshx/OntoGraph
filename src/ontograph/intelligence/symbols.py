@@ -222,12 +222,35 @@ def find_symbols_detailed(
         if any(ch.isspace() for ch in q):
             notes.append("multi_term_query_use_single_symbol_or_get_task_context")
         else:
+            non_code = (
+                "markdown",
+                "text",
+                "json",
+                "yaml",
+                "toml",
+                "config",
+                "html",
+                "css",
+                "scss",
+                "less",
+                "svg",
+                "xml",
+                "shell",
+                "ini",
+                "csv",
+                "rst",
+                "plaintext",
+            )
+            ph_nc = ",".join("?" for _ in non_code)
             has_level_c = snapshot.conn.execute(
-                "SELECT 1 FROM files WHERE parse_status = 'SKIPPED' "
-                "AND language NOT IN ('markdown', 'text') LIMIT 1"
+                f"SELECT 1 FROM files WHERE parse_status = 'SKIPPED' "
+                f"AND lower(language) NOT IN ({ph_nc}) LIMIT 1",
+                non_code,
             ).fetchone()
             if has_level_c is not None:
                 notes.append("level_c_lexical_only_check_native_search")
+            else:
+                notes.append("not_a_top_level_symbol_may_be_attribute_or_local")
     if freshness != "verified":
         notes.append(f"index_freshness:{freshness}")
 

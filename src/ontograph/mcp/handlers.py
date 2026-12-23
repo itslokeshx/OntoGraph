@@ -341,6 +341,7 @@ def _build_bug_evidence_bundle(
             for c in loc.candidates[:2]
             if c.path in pool_paths and (c.rank == 1 or "recovery" in c.channels)
         }
+        by_file: dict[str, list[Any]] = {}
         choices = select_spans(
             snap_ex,
             paths,
@@ -351,20 +352,41 @@ def _build_bug_evidence_bundle(
             deadline=deadline,
             fallback_paths=fb_paths,
             recovery_prefixes=rec_prefixes,
+            by_file_out=by_file,
         )
         top_paths = [choice.path for choice in choices[:2]]
         if want_bundle and snap_ex.graph is not None and top_paths:
+            from ontograph.retrieval.lexical import is_test_path, is_vendor_or_example_path
+
             seed_paths = top_paths
-            selected_names = [c.name for c in choices[:2]]
-            ph = ",".join("?" for _ in seed_paths)
-            node_rows = snap_ex.conn.execute(
-                f"SELECT n.node_id, n.qualname, f.path, n.kind FROM files f "
-                f"JOIN nodes n ON n.file_id = f.file_id "
-                f"WHERE f.path IN ({ph}) AND (+n.kind=? OR (+n.kind=? AND n.qualname IN ({ph}))) "
-                f"ORDER BY f.path ASC, n.line_start ASC LIMIT 48",
-                [*seed_paths, int(NodeKind.FILE), int(NodeKind.SYMBOL), *selected_names],
-            ).fetchall()
-            seen_edges: set[tuple[str, str, str, str, str]] = set()
+            selected_names: list[str] = []
+            for sp in seed_paths:
+                for sel_obj in by_file.get(sp, ())[:3]:
+                    if sel_obj.name and sel_obj.name not in selected_names:
+                        selected_names.append(sel_obj.name)
+            for c in choices[:2]:
+                if c.name and c.name not in selected_names:
+                    selected_names.append(c.name)
+            if selected_names:
+                sph = ",".join("?" for _ in seed_paths)
+                nph_s = ",".join("?" for _ in selected_names)
+                node_rows = snap_ex.conn.execute(
+                    f"SELECT n.node_id, n.qualname, f.path, n.kind FROM files f "
+                    f"JOIN nodes n ON n.file_id = f.file_id "
+                    f"WHERE f.path IN ({sph}) "
+                    f"AND (+n.kind=? OR (+n.kind=? AND n.qualname IN ({nph_s}))) "
+                    f"ORDER BY f.path ASC, n.line_start ASC LIMIT 48",
+                    [*seed_paths, int(NodeKind.FILE), int(NodeKind.SYMBOL), *selected_names],
+                ).fetchall()
+            else:
+                sph = ",".join("?" for _ in seed_paths)
+                node_rows = snap_ex.conn.execute(
+                    f"SELECT n.node_id, n.qualname, f.path, n.kind FROM files f "
+                    f"JOIN nodes n ON n.file_id = f.file_id "
+                    f"WHERE f.path IN ({sph}) AND +n.kind=? "
+                    f"ORDER BY f.path ASC, n.line_start ASC LIMIT 48",
+                    [*seed_paths, int(NodeKind.FILE)],
+                ).fetchall()
             seen_tests: set[str] = set()
             neighbor_ids: list[int] = []
             raw_edge_hits: list[tuple[str, str, str, int, str]] = []
@@ -379,7 +401,7 @@ def _build_bug_evidence_bundle(
                     nid,
                     direction="both",
                     relations=set(SEMANTIC_DEPENDENCY_RELATIONS),
-                    limit=10,
+                    limit=24,
                 )
                 for nb in nbrs:
                     ev = "c" if nb.confidence >= 0.7 else "i"
@@ -399,6 +421,17 @@ def _build_bug_evidence_bundle(
                     dp = str(dr[2])
                     if not is_secret_relative_path(dp):
                         id_meta[int(dr[0])] = (str(dr[1]), dp)
+            top_pool_set = set(paths[:5])
+            active_rels = {
+                "CALLS",
+                "REV_CALLS",
+                "HTTP_LINK",
+                "REV_HTTP_LINK",
+                "UI_LINK",
+                "REV_UI_LINK",
+            }
+            scored_edges: list[tuple[int, str, str, str, str, str, str]] = []
+            seen_edge_names: set[tuple[str, str, str]] = set()
             for src_q, src_p, rname, dst_id, ev in raw_edge_hits:
                 dmeta = id_meta.get(dst_id)
                 if dmeta is None:
@@ -411,10 +444,31 @@ def _build_bug_evidence_bundle(
                         seen_tests.add(dst_p)
                         rel_tests.append((dst_p, ev))
                     continue
-                ekey = (src_q, src_p, rname, dst_q, dst_p)
-                if ekey not in seen_edges and len(ctx_edges) < 8:
-                    seen_edges.add(ekey)
-                    ctx_edges.append((src_q, src_p, rname, dst_q, dst_p, ev))
+                if is_test_path(dst_p):
+                    continue
+                e_score = 0
+                if dst_p in top_pool_set:
+                    e_score += 10
+                if rname in active_rels:
+                    e_score += 6
+                src_toks = {t.lower() for t in tokenize_query_terms(src_q)}
+                dst_toks = {t.lower() for t in tokenize_query_terms(dst_q)}
+                if (src_toks | dst_toks) & q_terms:
+                    e_score += 4
+                if ev == "c":
+                    e_score += 2
+                if is_vendor_or_example_path(dst_p):
+                    e_score -= 3
+                scored_edges.append((-e_score, src_q, src_p, rname, dst_q, dst_p, ev))
+            scored_edges.sort()
+            for _, src_q, src_p, rname, dst_q, dst_p, ev in scored_edges:
+                name_key = (src_q.rsplit(".", 1)[-1], rname, dst_q.rsplit(".", 1)[-1])
+                if name_key in seen_edge_names:
+                    continue
+                seen_edge_names.add(name_key)
+                ctx_edges.append((src_q, src_p, rname, dst_q, dst_p, ev))
+                if len(ctx_edges) >= 8:
+                    break
 
         for index, choice in enumerate(choices[:2]):
             if (
@@ -436,8 +490,43 @@ def _build_bug_evidence_bundle(
                 expand_short_bytes=900,
             )
             if ex_item[2]:
-                extra_ex[choice.path] = ex_item[:5]
-                if ex_item[5]:
+                ls_o, le_o, text_o, red_o, comp_o, whole_o = ex_item
+                if want_bundle and index < 2 and not whole_o and comp_o:
+                    used_b = len(text_o.encode("utf-8", "replace"))
+                    cap_for_item = excerpt_cap if index == 0 else min(excerpt_cap, 2800)
+                    room = cap_for_item - used_b
+                    extras_txt: list[str] = []
+                    used_ranges: list[tuple[int, int]] = [(ls_o, le_o)]
+                    for alt in by_file.get(choice.path, ())[1:3]:
+                        if alt.score < choice.score * 0.5:
+                            continue
+                        if alt.start == choice.start and alt.end == choice.end:
+                            continue
+                        if any(not (alt.end < us or alt.start > ue) for us, ue in used_ranges):
+                            continue
+                        if room < 220:
+                            break
+                        alt_ls, alt_le, alt_txt, alt_red, _alt_c, _alt_w = alt.render(
+                            min(room - 48, 2200),
+                            expand_short_lines=12,
+                            expand_short_bytes=480,
+                        )
+                        if not alt_txt:
+                            continue
+                        lbl = f" {alt.name}" if alt.name else ""
+                        hdr = f"\n... [L{alt_ls}-{alt_le}{lbl}] ...\n"
+                        chunk = hdr + alt_txt
+                        cb = len(chunk.encode("utf-8", "replace"))
+                        if cb > room:
+                            break
+                        extras_txt.append(chunk)
+                        used_ranges.append((alt_ls, alt_le))
+                        red_o = red_o or alt_red
+                        room -= cb
+                    if extras_txt:
+                        text_o = text_o + "".join(extras_txt)
+                extra_ex[choice.path] = (ls_o, le_o, text_o, red_o, comp_o)
+                if whole_o:
                     eof_paths.add(choice.path)
         if len(choices) > 2 and choices[2].anchored:
             notes.append("additional_anchors_omitted")
@@ -935,7 +1024,7 @@ def handle_expand_context(
             is_expansion=True,
             principal_id=principal,
         )
-        is_err = res.status in ("INVALID_HANDLE", "STALE_HANDLE")
+        is_err = res.status in ("INVALID_HANDLE", "STALE_HANDLE", "BUDGET_EXCEEDED")
         log_event(
             state.logger,
             logging.INFO,
