@@ -20,6 +20,7 @@ from mcp.types import CallToolResult, TextContent
 from ontograph.context_packing.budget import BudgetPolicy, finalize_with_accounting
 from ontograph.context_packing.delivery import record_packed_delivery
 from ontograph.context_packing.excerpts import EvidenceSpan
+from ontograph.context_packing.graph_evidence import GraphEvidenceMode, collect_graph_evidence
 from ontograph.context_packing.packers import (
     pack_bug_localization,
     pack_change_impact,
@@ -302,6 +303,7 @@ def _build_bug_evidence_bundle(
     scopes: dict[str, tuple[int, int]] | None = None,
     symbols: tuple[str, ...] = (),
     outline_out: list[tuple[str, str, int, int]] | None = None,
+    graph_mode: GraphEvidenceMode = "typed_bfs",
 ) -> tuple[
     dict[str, list[EvidenceSpan]],
     list[tuple[str, str, str, str, str, str]],
@@ -310,8 +312,6 @@ def _build_bug_evidence_bundle(
     set[str],
 ]:
     from ontograph.graph.ontology import NodeKind
-    from ontograph.graph.traversal import neighbors_for_node
-    from ontograph.intelligence.symbols import SEMANTIC_DEPENDENCY_RELATIONS
     from ontograph.retrieval.lexical import tokenize_query_terms
 
     extra_spans: dict[str, list[EvidenceSpan]] = {}
@@ -372,9 +372,7 @@ def _build_bug_evidence_bundle(
             by_file_out=by_file,
         )
         top_paths = [choice.path for choice in choices[:2]]
-        if want_bundle and snap_ex.graph is not None and top_paths:
-            from ontograph.retrieval.lexical import is_test_path, is_vendor_or_example_path
-
+        if want_bundle and snap_ex.graph is not None and top_paths and graph_mode != "none":
             seed_paths = top_paths
             selected_names: list[str] = []
             for sp in seed_paths:
@@ -388,112 +386,33 @@ def _build_bug_evidence_bundle(
                 sph = ",".join("?" for _ in seed_paths)
                 nph_s = ",".join("?" for _ in selected_names)
                 node_rows = snap_ex.conn.execute(
-                    f"SELECT n.node_id, n.qualname, f.path, n.kind FROM files f "
+                    f"SELECT n.node_id FROM files f "
                     f"JOIN nodes n ON n.file_id = f.file_id "
                     f"WHERE f.path IN ({sph}) "
                     f"AND (+n.kind=? OR (+n.kind=? AND n.qualname IN ({nph_s}))) "
-                    f"ORDER BY f.path ASC, n.line_start ASC LIMIT 48",
+                    f"ORDER BY f.path ASC, n.line_start ASC LIMIT 24",
                     [*seed_paths, int(NodeKind.FILE), int(NodeKind.SYMBOL), *selected_names],
                 ).fetchall()
             else:
                 sph = ",".join("?" for _ in seed_paths)
                 node_rows = snap_ex.conn.execute(
-                    f"SELECT n.node_id, n.qualname, f.path, n.kind FROM files f "
+                    f"SELECT n.node_id FROM files f "
                     f"JOIN nodes n ON n.file_id = f.file_id "
                     f"WHERE f.path IN ({sph}) AND +n.kind=? "
-                    f"ORDER BY f.path ASC, n.line_start ASC LIMIT 48",
+                    f"ORDER BY f.path ASC, n.line_start ASC LIMIT 24",
                     [*seed_paths, int(NodeKind.FILE)],
                 ).fetchall()
-            seen_tests: set[str] = set()
-            neighbor_ids: list[int] = []
-            raw_edge_hits: list[tuple[str, str, str, int, str]] = []
-            for nr in node_rows:
-                nid = int(nr[0])
-                src_q = str(nr[1])
-                src_p = str(nr[2])
-                if snap_ex.graph.dense_index(nid) is None:
-                    continue
-                nbrs = neighbors_for_node(
-                    snap_ex.graph,
-                    nid,
-                    direction="both",
-                    relations=set(SEMANTIC_DEPENDENCY_RELATIONS),
-                    limit=24,
-                )
-                for nb in nbrs:
-                    ev = "c" if nb.confidence >= 0.7 else "i"
-                    if nb.relation_name in ("IMPORTS", "REV_IMPORTS"):
-                        continue
-                    neighbor_ids.append(nb.dst_db_id)
-                    raw_edge_hits.append((src_q, src_p, nb.relation_name, nb.dst_db_id, ev))
-            id_meta: dict[int, tuple[str, str]] = {}
-            uniq_nids = sorted(set(neighbor_ids))
-            if uniq_nids:
-                nph = ",".join("?" for _ in uniq_nids)
-                for dr in snap_ex.conn.execute(
-                    f"SELECT node_id, qualname, file_path FROM nodes "
-                    f"WHERE node_id IN ({nph}) AND file_path IS NOT NULL",
-                    uniq_nids,
-                ).fetchall():
-                    dp = str(dr[2])
-                    if not is_secret_relative_path(dp):
-                        id_meta[int(dr[0])] = (str(dr[1]), dp)
-            top_pool_set = set(paths[:5])
-            active_rels = {
-                "CALLS",
-                "REV_CALLS",
-                "HTTP_LINK",
-                "REV_HTTP_LINK",
-                "UI_LINK",
-                "REV_UI_LINK",
-            }
-            scored_edges: list[tuple[int, str, str, str, str, str, str]] = []
-            seen_edge_keys: set[tuple[str, str, str, str, str]] = set()
-            for src_q, src_p, rname, dst_id, ev in raw_edge_hits:
-                dmeta = id_meta.get(dst_id)
-                if dmeta is None:
-                    continue
-                dst_q, dst_p = dmeta
-                if dst_p == src_p and (
-                    dst_q == src_q
-                    or rname not in ("CALLS", "REV_CALLS", "INHERITS", "ACCESSES_DATA")
-                ):
-                    continue
-                if rname in ("TESTS", "REV_TESTS"):
-                    if dst_p not in seen_tests and len(rel_tests) < 4:
-                        seen_tests.add(dst_p)
-                        rel_tests.append((dst_p, ev))
-                    continue
-                if is_test_path(dst_p):
-                    continue
-                e_score = 0
-                if dst_p != src_p:
-                    e_score += 2
-                if dst_p in top_pool_set:
-                    e_score += 10
-                if rname in active_rels:
-                    e_score += 6
-                src_toks = {t.lower() for t in tokenize_query_terms(src_q)}
-                dst_toks = {t.lower() for t in tokenize_query_terms(dst_q)}
-                if (src_toks | dst_toks) & q_terms:
-                    e_score += 4
-                if ev == "c":
-                    e_score += 2
-                if is_vendor_or_example_path(dst_p):
-                    e_score -= 3
-                scored_edges.append((-e_score, src_q, src_p, rname, dst_q, dst_p, ev))
-            scored_edges.sort()
-            for _, src_q, src_p, rname, dst_q, dst_p, ev in scored_edges:
-                if rname.startswith("REV_"):
-                    canon_key = (dst_p, dst_q, rname[4:], src_p, src_q)
-                else:
-                    canon_key = (src_p, src_q, rname, dst_p, dst_q)
-                if canon_key in seen_edge_keys:
-                    continue
-                seen_edge_keys.add(canon_key)
-                ctx_edges.append((src_q, src_p, rname, dst_q, dst_p, ev))
-                if len(ctx_edges) >= 8:
-                    break
+            seed_nids = [int(nr[0]) for nr in node_rows]
+            gev = collect_graph_evidence(
+                snap_ex,
+                seed_node_ids=seed_nids,
+                query_terms=q_terms,
+                pool_paths=set(paths[:5]),
+                mode=graph_mode,
+                deadline=deadline,
+            )
+            ctx_edges.extend(gev.edges)
+            rel_tests.extend(gev.related_tests)
 
         from ontograph.context_packing.planner import (
             OutlineEntry,
