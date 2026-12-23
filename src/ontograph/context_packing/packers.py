@@ -291,7 +291,11 @@ def pack_task_context(
             {"p": pt.ref(str(t["path"])), "ev": compact_ev(t.get("evidence_kind"))}
             for t in res.related_tests[:max_tests]
         ]
-        cfgs_out = [pt.ref(c) for c in res.related_configs[:4]] if keep_cfg else []
+        cfgs_out = (
+            [pt.ref(c) for c in res.related_configs[:4]]
+            if (keep_cfg and not (not ordered_items and res.status == "NO_MATCH"))
+            else []
+        )
         extra_cont = [t for t in all_cont if t not in used_cont][: max(0, 6 - len(used_cont))]
 
         env = base_envelope(

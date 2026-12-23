@@ -342,6 +342,16 @@ class InferenceEngine:
         except Exception as exc:
             raise ValueError(f"Invalid CandidateGraphInputs: {exc}") from exc
 
+        if inputs.num_candidates == 0:
+            return self._run_light(
+                inputs,
+                requested_mode=req_mode,
+                degraded=False,
+                fallback_reason=None,
+                ranking_t0=t0,
+                selection_reason="empty_candidate_pool_skipped_ml",
+            )
+
         if req_mode == RankingMode.AUTO:
             return self._rank_auto(inputs, ranking_t0=t0)
 

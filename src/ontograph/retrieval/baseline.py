@@ -369,8 +369,11 @@ def assess_evidence_strength(
     if not ranked:
         return (
             EvidenceStrength.NONE,
-            ["no_matching_files"],
-            "Add an exact file path, error code, stack trace, or broaden the query.",
+            ["no_matching_files", "no_reliable_candidate_not_proof_of_none"],
+            (
+                "No reliable candidate matched this snapshot (does not mean no defect exists). "
+                "Retry once with concrete symbols/paths/error text or fall back to native search."
+            ),
         )
 
     notes: list[str] = []

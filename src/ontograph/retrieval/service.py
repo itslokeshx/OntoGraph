@@ -61,6 +61,7 @@ from ontograph.retrieval.lexical import (
     lookup_corpus_bm25_for_files,
     resolve_exact_anchors,
     run_fts_bm25,
+    run_fts_bm25_prefix_recovery,
 )
 from ontograph.retrieval.policy import (
     MAX_SEMANTIC_EXTRA,
@@ -744,17 +745,32 @@ class RetrievalService:
                 RetrievalProfile.LEXICAL,
                 RetrievalProfile.PLAIN_BM25,
             ):
-                wide_out = run_fts_bm25(
-                    snap,
-                    query_for_fts,
-                    limit=500,
-                    weights=weights,
-                    include_tests=request.include_tests,
-                    include_docs=request.include_docs,
-                )
-                recovery_hits = wide_out.hits
-                if broaden_reason:
-                    degraded.append(f"auto_broadened:{broaden_reason}")
+                if len(p0_seen) + len(disc.discovered) == 0:
+                    rec_out = run_fts_bm25_prefix_recovery(
+                        snap,
+                        query_for_fts,
+                        limit=100,
+                        weights=weights,
+                        include_tests=request.include_tests,
+                        include_docs=request.include_docs,
+                    )
+                    recovery_hits = rec_out.hits
+                    if recovery_hits:
+                        degraded.append("auto_broadened:zero_pool_prefix_recovery")
+                    elif broaden_reason:
+                        degraded.append(f"auto_broadened:{broaden_reason}")
+                else:
+                    wide_out = run_fts_bm25(
+                        snap,
+                        query_for_fts,
+                        limit=500,
+                        weights=weights,
+                        include_tests=request.include_tests,
+                        include_docs=request.include_docs,
+                    )
+                    recovery_hits = wide_out.hits
+                    if broaden_reason:
+                        degraded.append(f"auto_broadened:{broaden_reason}")
             stage_ms["recovery"] = (time.perf_counter() - t_s) * 1000.0
 
             # Stage 6: Union, bounded graph projection, C1 deterministic ranking, and packing
@@ -838,6 +854,14 @@ class RetrievalService:
                 include_tests=request.include_tests,
                 include_docs=request.include_docs,
             )
+            has_stack_frame = any(m.match_kind == "stack_frame" for m in exact_matches)
+            if (
+                has_stack_frame
+                and len(lex_probe.query_terms) >= 2
+                and lex_probe.matched_term_fraction == 0.0
+                and request.query_text.strip()
+            ):
+                degraded.append("diagnostic_anchor_query_mismatch")
             degraded.extend(n for n in ev_notes if n not in degraded)
 
             if not ranked:

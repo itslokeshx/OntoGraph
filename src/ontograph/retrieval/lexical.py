@@ -156,6 +156,15 @@ _STOPWORDS: frozenset[str] = frozenset(
         "especially",
         "sometimes",
         "successfully",
+        "though",
+        "seem",
+        "seems",
+        "seemed",
+        "almost",
+        "something",
+        "anything",
+        "everything",
+        "nothing",
     }
 )
 _NO_SINGULAR_SUFFIXES: tuple[str, ...] = ("ss", "us", "is", "os", "as", "ics", "ies")
@@ -185,6 +194,13 @@ _SINGULAR_EXACT_GUARD: frozenset[str] = frozenset(
 _DOC_TOKEN_SPLIT_RE = re.compile(r"[0-9A-Za-z_]+", re.UNICODE)
 
 
+def _add_unique(out: list[str], seen: set[str], value: str) -> None:
+    low = value.lower()
+    if len(low) >= 3 and low not in _STOPWORDS and low not in seen:
+        seen.add(low)
+        out.append(value)
+
+
 def expand_query_morph_variants(term: str) -> tuple[str, ...]:
     if not term or len(term) < 4 or not term.isascii() or not term.isalpha():
         return (term,) if term else ()
@@ -193,23 +209,97 @@ def expand_query_morph_variants(term: str) -> tuple[str, ...]:
     low = term.lower()
     if low in _SINGULAR_EXACT_GUARD:
         return (term,)
-    singular: str | None = None
+    out: list[str] = [term]
+    seen: set[str] = {low}
     if low.endswith("ies") and len(low) >= 5:
-        singular = low[:-3] + "y"
+        _add_unique(out, seen, low[:-3] + "y")
     elif (
         (low.endswith("sses") and len(low) >= 6)
         or (low.endswith(("shes", "tches", "nches", "xes", "zes")) and len(low) >= 5)
     ):
-        singular = low[:-2]
+        _add_unique(out, seen, low[:-2])
     elif (
         low.endswith("s")
         and not low.endswith(_NO_SINGULAR_SUFFIXES)
         and len(low) >= 4
     ):
-        singular = low[:-1]
-    if singular and singular != low and len(singular) >= 3 and singular not in _STOPWORDS:
-        return (term, singular)
-    return (term,)
+        _add_unique(out, seen, low[:-1])
+    if len(low) >= 6 and low.endswith("ing"):
+        base = low[:-3]
+        if len(base) >= 4 and base[-1] == base[-2] and base[-1] not in "lsz":
+            _add_unique(out, seen, base[:-1])
+        elif len(base) >= 3:
+            _add_unique(out, seen, base)
+            if base[-1] not in "aeiouy":
+                _add_unique(out, seen, base + "e")
+    elif len(low) >= 5 and low.endswith("ed"):
+        base = low[:-2]
+        if len(base) >= 4 and base[-1] == base[-2] and base[-1] not in "lsz":
+            _add_unique(out, seen, base[:-1])
+        elif len(base) >= 3:
+            _add_unique(out, seen, base)
+            if base[-1] not in "aeiouy":
+                _add_unique(out, seen, base + "e")
+    elif len(low) >= 6 and low.endswith(("ly", "al")):
+        _add_unique(out, seen, low[:-2])
+    elif len(low) >= 6 and low.endswith("er") and low not in ("server", "caller", "helper"):
+        base = low[:-2]
+        if len(base) >= 4:
+            _add_unique(out, seen, base)
+            if base[-1] not in "aeiouy":
+                _add_unique(out, seen, base + "e")
+    elif len(low) >= 7 and low.endswith("tion"):
+        base = low[:-3]
+        if len(base) >= 4:
+            _add_unique(out, seen, base + "e")
+    return tuple(out)
+
+
+def derive_recovery_prefixes(terms: tuple[str, ...], *, max_prefixes: int = 8) -> tuple[str, ...]:
+    prefixes: list[str] = []
+    seen: set[str] = set()
+    suffixes = (
+        "ingly",
+        "edly",
+        "ation",
+        "tion",
+        "sion",
+        "ment",
+        "ness",
+        "able",
+        "ible",
+        "ing",
+        "ies",
+        "ied",
+        "ers",
+        "ed",
+        "es",
+        "er",
+        "ly",
+        "al",
+        "s",
+    )
+    for raw in terms:
+        if not raw.isascii() or not raw.isalpha() or len(raw) < 5:
+            continue
+        if raw != raw.lower() and not (raw[0].isupper() and raw[1:].islower()):
+            continue
+        low = raw.lower()
+        if low in _STOPWORDS or low in _SINGULAR_EXACT_GUARD:
+            continue
+        stem = low
+        for suf in suffixes:
+            if low.endswith(suf) and len(low) - len(suf) >= 4:
+                stem = low[: -len(suf)]
+                break
+        if len(stem) >= 5 and stem.endswith("e") and stem[-2] not in "aeiouy":
+            stem = stem[:-1]
+        if len(stem) >= 4 and stem not in _STOPWORDS and stem not in seen:
+            seen.add(stem)
+            prefixes.append(stem)
+            if len(prefixes) >= max_prefixes:
+                break
+    return tuple(prefixes)
 
 
 def _extract_doc_tokens(text: str) -> set[str]:
@@ -334,7 +424,7 @@ def build_literal_safe_fts_expr(
     seen: set[str] = set()
     total_quoted = 0
     for raw in terms:
-        clean = "".join(_IDENT_PART_RE.findall(raw))
+        clean = "".join(ch for ch in raw if ch.isalnum() or ch == "_")
         if not clean or len(clean) > _MAX_TERM_LEN:
             continue
         variants: list[str] = []
@@ -825,3 +915,108 @@ def lookup_corpus_bm25_for_files(
         for r in rows:
             out[int(r[0])] = float(r[1])
     return out
+
+
+def run_fts_bm25_prefix_recovery(
+    snap: SnapshotHandle,
+    query_text: str,
+    *,
+    limit: int = 100,
+    weights: tuple[float, float, float, float] = WEIGHTED_BM25_WEIGHTS,
+    include_tests: bool = True,
+    include_docs: bool = True,
+    max_prefixes: int = 8,
+) -> LexicalSearchOutput:
+    """Bounded literal-safe FTS5 prefix recovery strictly for zero-candidate pools."""
+    import time
+
+    t0 = time.perf_counter()
+    files_n, docs_n, missing = _cached_fts_readiness(snap)
+    terms = tokenize_query_terms(query_text)
+    prefixes = derive_recovery_prefixes(terms, max_prefixes=max_prefixes)
+    fts_expr = " OR ".join(f'"{p}"*' for p in prefixes if p.isascii() and p.isalpha())
+    if limit <= 0 or not fts_expr:
+        return LexicalSearchOutput(
+            hits=[],
+            query_terms=terms,
+            fts_expr=fts_expr,
+            total_indexed_files=files_n,
+            total_fts_docs=docs_n,
+            missing_fts_count=missing,
+            matched_term_fraction=0.0,
+            query_duration_ms=(time.perf_counter() - t0) * 1000.0,
+            exhausted=True,
+        )
+
+    w_p, w_i, w_l, w_b = weights
+    sql = (
+        "SELECT f.file_id, f.path, f.language, f.sha256, f.parse_status, "
+        "bm25(fts_files, ?, ?, ?, ?) AS bm25_score, "
+        "d.path, d.identifiers, d.literals, d.body "
+        "FROM fts_files "
+        "JOIN files f ON f.file_id = fts_files.rowid "
+        "JOIN fts_docs d ON d.file_id = f.file_id "
+        "WHERE fts_files MATCH ? "
+        "ORDER BY bm25_score ASC, f.path ASC, f.file_id ASC "
+        "LIMIT ?"
+    )
+    fetch_cap = min(max(limit, 50), 250)
+    rows = snap.conn.execute(sql, (w_p, w_i, w_l, w_b, fts_expr, fetch_cap)).fetchall()
+    filtered = []
+    for r in rows:
+        p = str(r[1])
+        if not include_tests and is_test_path(p):
+            continue
+        if not include_docs and is_doc_path(p):
+            continue
+        filtered.append(r)
+        if len(filtered) >= limit:
+            break
+
+    raw_scores = [float(r[5]) for r in filtered]
+    norm_scores = _normalize_bm25_scores(raw_scores)
+    hits: list[LexicalHit] = []
+    matched_stems: set[str] = set()
+    for idx, (r, nsc) in enumerate(zip(filtered, norm_scores, strict=True), start=1):
+        matched_fields: list[str] = []
+        hit_stems: set[str] = set()
+        for fname, fval in zip(
+            ("path", "identifiers", "literals", "body"),
+            (r[6], r[7], r[8], r[9]),
+            strict=True,
+        ):
+            tok_set = _extract_doc_tokens(str(fval or ""))
+            hit_here = False
+            for st in prefixes:
+                if any(tok.startswith(st) for tok in tok_set):
+                    hit_here = True
+                    hit_stems.add(st)
+                    matched_stems.add(st)
+            if hit_here:
+                matched_fields.append(fname)
+        hits.append(
+            LexicalHit(
+                file_id=int(r[0]),
+                path=str(r[1]),
+                language=str(r[2]),
+                sha256=str(r[3]),
+                parse_status=str(r[4]),
+                raw_bm25=float(r[5]),
+                rank=idx,
+                norm_score=nsc,
+                matched_fields=tuple(matched_fields) if matched_fields else ("body",),
+                matched_terms=tuple(sorted(hit_stems)),
+            )
+        )
+    cov = (len(matched_stems) / len(prefixes)) if prefixes else 0.0
+    return LexicalSearchOutput(
+        hits=hits,
+        query_terms=terms,
+        fts_expr=fts_expr,
+        total_indexed_files=files_n,
+        total_fts_docs=docs_n,
+        missing_fts_count=missing,
+        matched_term_fraction=round(cov, 4),
+        query_duration_ms=(time.perf_counter() - t0) * 1000.0,
+        exhausted=len(rows) < fetch_cap,
+    )

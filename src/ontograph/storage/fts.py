@@ -38,6 +38,30 @@ def expand_identifier_tokens(text: str) -> str:
     return " ".join(out)
 
 
+_MAX_BODY_SUBTOKENS = 512
+
+
+def _extract_body_subtokens(body: str) -> str:
+    """Extract bounded unique subtokens from compound identifiers when AST idents are absent."""
+    if not body:
+        return ""
+    out: list[str] = []
+    seen: set[str] = set()
+    for raw in _IDENT_SPLIT_RE.findall(body):
+        if len(raw) < 4 or ("_" not in raw and not any(c.isupper() for c in raw[1:])):
+            continue
+        for part in _CAMEL_RE.sub(" ", raw).split():
+            for sub in part.split("_"):
+                if len(sub) >= 2 and sub != raw:
+                    low = sub.lower()
+                    if low not in seen:
+                        seen.add(low)
+                        out.append(sub)
+                        if len(out) >= _MAX_BODY_SUBTOKENS:
+                            return " ".join(out)
+    return " ".join(out)
+
+
 def prepare_fts_fields(
     path: str,
     identifiers: str,
@@ -48,7 +72,11 @@ def prepare_fts_fields(
     path_tokens = f"{path} {expand_identifier_tokens(path)}"
     ident_tokens = f"{identifiers} {expand_identifier_tokens(identifiers)}".strip()
     lit_tokens = literals.strip()
-    body_tokens = body
+    if not ident_tokens:
+        extra = _extract_body_subtokens(body)
+        body_tokens = f"{body}\n{extra}" if extra else body
+    else:
+        body_tokens = body
     return path_tokens, ident_tokens, lit_tokens, body_tokens
 
 

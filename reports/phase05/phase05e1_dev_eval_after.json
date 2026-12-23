@@ -1,0 +1,6195 @@
+{
+  "generated_at": "2026-12-23T08:21:26.106621+00:00",
+  "tasks_file": "/home/loki/Code/OntoGraph/eval/phase05e1_dev_tasks.json",
+  "distractors_per_lang": 40,
+  "fixture_index_ms": 208.32,
+  "independent_dev_eval": {
+    "weighted_bm25": {
+      "mode": "weighted_bm25",
+      "query_count": 40,
+      "candidate_recall_any": 0.825,
+      "multifile_pool_coverage": 0.725,
+      "multifile_top10_coverage": 0.725,
+      "zero_candidate_rate": 0.1,
+      "no_match_rate": 0.1,
+      "hit_at_1": 0.7,
+      "hit_at_5": 0.825,
+      "hit_at_10": 0.825,
+      "mrr": 0.7521,
+      "ndcg_at_10": 0.7344,
+      "latency_p50_ms": 16.539,
+      "latency_p95_ms": 46.15,
+      "mean_response_bytes": 0.0,
+      "mean_est_tokens": 0.0,
+      "peak_py_alloc_mib": 0.4,
+      "rows": [
+        {
+          "task_id": "py_mutable_state",
+          "category": "python_mutable_state",
+          "query_kind": "precise",
+          "query": "attach_labels default list argument mutates shared state across calls",
+          "gold_files": [
+            "py/audit/marker.py"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 14.55,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "py/audit/marker.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "py_mutable_state",
+          "category": "python_mutable_state",
+          "query_kind": "vague",
+          "query": "metadata entries attached to one item leak into later unrelated items",
+          "gold_files": [
+            "py/audit/marker.py"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 4,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 16.54,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "py/audit/marker.py",
+            "ts/billing/ledgerClient.ts",
+            "py/billing/ledger.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "py_mutable_state",
+          "category": "python_mutable_state",
+          "query_kind": "inflected",
+          "query": "accumulating tags bleed across invocations even when none are passed",
+          "gold_files": [
+            "py/audit/marker.py"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 2,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 15.16,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "py/billing/webhook.py",
+            "py/billing/ledger.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "py_mutable_state",
+          "category": "python_mutable_state",
+          "query_kind": "terminology",
+          "query": "previous record annotations unexpectedly persist on new objects",
+          "gold_files": [
+            "py/audit/marker.py"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 5,
+          "first_gold_rank": 4,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.25,
+          "ndcg10": 0.4307,
+          "latency_ms": 17.38,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "py/billing/ledger.py",
+            "ts/billing/ledgerClient.ts",
+            "py/billing/webhook.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "java_string_eq",
+          "category": "java_string_comparison",
+          "query_kind": "precise",
+          "query": "TierSelector selectPlan compares planHeader string with == instead of equals",
+          "gold_files": [
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 12,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 22.07,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "java/src/main/java/com/acme/TierSelector.java",
+            "rust/src/packet_parser.rs",
+            "py/audit/marker.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "java_string_eq",
+          "category": "java_string_comparison",
+          "query_kind": "vague",
+          "query": "some accounts are silently assigned to the wrong tier despite valid input",
+          "gold_files": [
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 2,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 14.75,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "java/src/main/java/com/acme/TierSelector.java",
+            "go/pkg/limiter/bucket.go"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "java_string_eq",
+          "category": "java_string_comparison",
+          "query_kind": "inflected",
+          "query": "selecting customer membership plans intermittently falls back to default",
+          "gold_files": [
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 15.06,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "java_string_eq",
+          "category": "java_string_comparison",
+          "query_kind": "terminology",
+          "query": "valid header strings fail reference comparison during tier dispatching",
+          "gold_files": [
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 9,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 19.03,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "java/src/main/java/com/acme/TierSelector.java",
+            "ts/api/voucherEndpoint.ts",
+            "php/app/Security/TokenMatcher.php"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "ts_currency_rounding",
+          "category": "ts_currency_contract",
+          "query_kind": "precise",
+          "query": "computePromoDiscount divides subtotalCents by 100 before multiplying percentOff",
+          "gold_files": [
+            "ts/billing/discountCalc.ts"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 45,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 38.63,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "ts/billing/discountCalc.ts",
+            "ts/api/voucherEndpoint.ts",
+            "ts/api/checkoutHandler.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "ts_currency_rounding",
+          "category": "ts_currency_contract",
+          "query_kind": "vague",
+          "query": "promotional savings appear roughly one hundred times smaller than expected",
+          "gold_files": [
+            "ts/billing/discountCalc.ts"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 2,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 15.82,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "ts/billing/discountCalc.ts",
+            "php/app/Security/TokenMatcher.php"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "ts_currency_rounding",
+          "category": "ts_currency_contract",
+          "query_kind": "inflected",
+          "query": "discounted totals barely change when a percentage coupon applies",
+          "gold_files": [
+            "ts/billing/discountCalc.ts"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 4,
+          "first_gold_rank": 3,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.3333,
+          "ndcg10": 0.5,
+          "latency_ms": 18.28,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "ts/api/checkoutHandler.ts",
+            "ts/api/voucherEndpoint.ts",
+            "ts/billing/discountCalc.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "ts_currency_rounding",
+          "category": "ts_currency_contract",
+          "query_kind": "terminology",
+          "query": "off-by-factor currency arithmetic and strict threshold check on subtotal",
+          "gold_files": [
+            "ts/billing/discountCalc.ts"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 3,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 16.92,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "ts/billing/discountCalc.ts",
+            "ts/api/voucherEndpoint.ts",
+            "ts/api/checkoutHandler.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "go_concurrency_race",
+          "category": "go_concurrency",
+          "query_kind": "precise",
+          "query": "TokenLedger Take updates concurrent map without mutex protection",
+          "gold_files": [
+            "go/pkg/limiter/bucket.go"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 5,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 17.53,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "go/pkg/limiter/bucket.go",
+            "php/app/Security/TokenMatcher.php",
+            "py/billing/ledger.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "go_concurrency_race",
+          "category": "go_concurrency",
+          "query_kind": "vague",
+          "query": "service crashes under parallel bursts with inconsistent counter state",
+          "gold_files": [
+            "go/pkg/limiter/bucket.go"
+          ],
+          "status": "NO_MATCH",
+          "ranker": "weighted_bm25",
+          "pool_size": 0,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 13.92,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [],
+          "degraded": []
+        },
+        {
+          "task_id": "go_concurrency_race",
+          "category": "go_concurrency",
+          "query_kind": "inflected",
+          "query": "throttling quotas allow extra requests when goroutines compete",
+          "gold_files": [
+            "go/pkg/limiter/bucket.go"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 13.33,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "go/pkg/limiter/bucket.go"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "go_concurrency_race",
+          "category": "go_concurrency",
+          "query_kind": "terminology",
+          "query": "unsynchronized shared balance lookup and decrement causes race",
+          "gold_files": [
+            "go/pkg/limiter/bucket.go"
+          ],
+          "status": "NO_MATCH",
+          "ranker": "weighted_bm25",
+          "pool_size": 0,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 13.51,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [],
+          "degraded": []
+        },
+        {
+          "task_id": "rs_boundary_panic",
+          "category": "rust_boundary",
+          "query_kind": "precise",
+          "query": "parse_packet_size unwraps optional header and casts usize to u16",
+          "gold_files": [
+            "rust/src/packet_parser.rs"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 3,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 16.21,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "rust/src/packet_parser.rs",
+            "cpp/src/circular_queue.cpp",
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "rs_boundary_panic",
+          "category": "rust_boundary",
+          "query_kind": "vague",
+          "query": "worker aborts on empty optional metadata or silently truncates large sizes",
+          "gold_files": [
+            "rust/src/packet_parser.rs"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 14.95,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "rust/src/packet_parser.rs"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "rs_boundary_panic",
+          "category": "rust_boundary",
+          "query_kind": "inflected",
+          "query": "decoding oversized payloads wraps around to tiny lengths",
+          "gold_files": [
+            "rust/src/packet_parser.rs"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 1,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 14.85,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "py/billing/webhook.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "rs_boundary_panic",
+          "category": "rust_boundary",
+          "query_kind": "terminology",
+          "query": "missing envelope metadata triggers panic during length extraction",
+          "gold_files": [
+            "rust/src/packet_parser.rs"
+          ],
+          "status": "NO_MATCH",
+          "ranker": "weighted_bm25",
+          "pool_size": 0,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 15.02,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [],
+          "degraded": []
+        },
+        {
+          "task_id": "cpp_bounds_defect",
+          "category": "cpp_bounds",
+          "query_kind": "precise",
+          "query": "CircularQueue fetchSigned casts negative int32_t index to size_t",
+          "gold_files": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 3,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 16.75,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "cpp/src/circular_queue.cpp",
+            "rust/src/packet_parser.rs",
+            "ts/web/voucherClient.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "cpp_bounds_defect",
+          "category": "cpp_bounds",
+          "query_kind": "vague",
+          "query": "reading near the beginning with a negative offset hits out of range",
+          "gold_files": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 15.87,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "cpp_bounds_defect",
+          "category": "cpp_bounds",
+          "query_kind": "inflected",
+          "query": "indexed slot lookups wrap signed offsets into huge positions",
+          "gold_files": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 16.17,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "cpp_bounds_defect",
+          "category": "cpp_bounds",
+          "query_kind": "terminology",
+          "query": "signed to unsigned conversion bypasses lower bound guard in buffer",
+          "gold_files": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 17.61,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "php_logic_defect",
+          "category": "php_logic",
+          "query_kind": "precise",
+          "query": "TokenMatcher verifyDigest uses loose == instead of hash_equals",
+          "gold_files": [
+            "php/app/Security/TokenMatcher.php"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 2,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 15.32,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "php/app/Security/TokenMatcher.php",
+            "go/pkg/limiter/bucket.go"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "php_logic_defect",
+          "category": "php_logic",
+          "query_kind": "vague",
+          "query": "forged or type-juggled digests occasionally pass authenticity checks",
+          "gold_files": [
+            "php/app/Security/TokenMatcher.php"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 4,
+          "first_gold_rank": 2,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.5,
+          "ndcg10": 0.6309,
+          "latency_ms": 16.62,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "ts/web/voucherClient.ts",
+            "php/app/Security/TokenMatcher.php",
+            "go/pkg/limiter/bucket.go"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "php_logic_defect",
+          "category": "php_logic",
+          "query_kind": "inflected",
+          "query": "comparing cryptographic signatures loosely accepts unexpected tokens",
+          "gold_files": [
+            "php/app/Security/TokenMatcher.php"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 2,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 14.82,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "php/app/Security/TokenMatcher.php",
+            "go/pkg/limiter/bucket.go"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "php_logic_defect",
+          "category": "php_logic",
+          "query_kind": "terminology",
+          "query": "non-constant-time equality allows magic hash validation bypass",
+          "gold_files": [
+            "php/app/Security/TokenMatcher.php"
+          ],
+          "status": "NO_MATCH",
+          "ranker": "weighted_bm25",
+          "pool_size": 0,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 13.44,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [],
+          "degraded": []
+        },
+        {
+          "task_id": "cross_file_api_mismatch",
+          "category": "cross_file_api_mismatch",
+          "query_kind": "precise",
+          "query": "voucherClient sends voucherCode while voucherEndpoint reads voucher_code",
+          "gold_files": [
+            "ts/api/voucherEndpoint.ts",
+            "ts/web/voucherClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 4,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 17.52,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "ts/api/voucherEndpoint.ts",
+            "ts/web/voucherClient.ts",
+            "ts/billing/discountCalc.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "cross_file_api_mismatch",
+          "category": "cross_file_api_mismatch",
+          "query_kind": "vague",
+          "query": "submitted promo codes vanish on the server and return zero discount",
+          "gold_files": [
+            "ts/api/voucherEndpoint.ts",
+            "ts/web/voucherClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 251,
+          "first_gold_rank": 2,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.5,
+          "ndcg10": 0.6934,
+          "latency_ms": 109.1,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "ts/billing/discountCalc.ts",
+            "ts/api/voucherEndpoint.ts",
+            "ts/web/voucherClient.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "cross_file_api_mismatch",
+          "category": "cross_file_api_mismatch",
+          "query_kind": "inflected",
+          "query": "redeeming vouchers from the browser drops the entered field value",
+          "gold_files": [
+            "ts/api/voucherEndpoint.ts",
+            "ts/web/voucherClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 2,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 16.79,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "ts/web/voucherClient.ts",
+            "ts/api/voucherEndpoint.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "cross_file_api_mismatch",
+          "category": "cross_file_api_mismatch",
+          "query_kind": "terminology",
+          "query": "request payload key casing mismatch between frontend caller and handler",
+          "gold_files": [
+            "ts/api/voucherEndpoint.ts",
+            "ts/web/voucherClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 2,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 15.84,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "py/billing/webhook.py",
+            "ts/api/checkoutHandler.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "feature_impl_context",
+          "category": "feature_implementation",
+          "query_kind": "precise",
+          "query": "ingest_settlement webhook should surface record_payment errors instead of ignoring",
+          "gold_files": [
+            "py/billing/ledger.py",
+            "py/billing/webhook.py"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 3,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 18.03,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "py/billing/webhook.py",
+            "py/billing/ledger.py",
+            "ts/api/voucherEndpoint.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "feature_impl_context",
+          "category": "feature_implementation",
+          "query_kind": "vague",
+          "query": "add proper failure reporting when settlement callbacks fail to persist",
+          "gold_files": [
+            "py/billing/ledger.py",
+            "py/billing/webhook.py"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 2,
+          "first_gold_rank": 2,
+          "any_in_pool": true,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.5,
+          "ndcg10": 0.3869,
+          "latency_ms": 16.22,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "ts/billing/ledgerClient.ts",
+            "py/billing/webhook.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "feature_impl_context",
+          "category": "feature_implementation",
+          "query_kind": "inflected",
+          "query": "reporting rejected payments back to webhook callers rather than returning ok",
+          "gold_files": [
+            "py/billing/ledger.py",
+            "py/billing/webhook.py"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 252,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 117.94,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "py/billing/webhook.py",
+            "py/billing/ledger.py",
+            "ts/api/voucherEndpoint.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "feature_impl_context",
+          "category": "feature_implementation",
+          "query_kind": "terminology",
+          "query": "replace swallowed exception in callback handler with explicit error propagation",
+          "gold_files": [
+            "py/billing/ledger.py",
+            "py/billing/webhook.py"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 3,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 0.6131,
+          "latency_ms": 18.39,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "py/billing/webhook.py",
+            "ts/api/checkoutHandler.ts",
+            "cpp/src/circular_queue.cpp"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "architecture_understanding",
+          "category": "architecture_understanding",
+          "query_kind": "precise",
+          "query": "checkoutHandler calls computePromoDiscount and persistLedgerEntry",
+          "gold_files": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/discountCalc.ts",
+            "ts/billing/ledgerClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 47,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 46.15,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/ledgerClient.ts",
+            "ts/billing/discountCalc.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "architecture_understanding",
+          "category": "architecture_understanding",
+          "query_kind": "vague",
+          "query": "how does checkout flow from request entry through pricing into persistence",
+          "gold_files": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/discountCalc.ts",
+            "ts/billing/ledgerClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 4,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 0.7654,
+          "latency_ms": 17.31,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "ts/billing/ledgerClient.ts",
+            "ts/api/checkoutHandler.ts",
+            "py/billing/ledger.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "architecture_understanding",
+          "category": "architecture_understanding",
+          "query_kind": "inflected",
+          "query": "tracing order pricing calculations and downstream storage writes",
+          "gold_files": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/discountCalc.ts",
+            "ts/billing/ledgerClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 0.4693,
+          "latency_ms": 16.31,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "ts/billing/ledgerClient.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "architecture_understanding",
+          "category": "architecture_understanding",
+          "query_kind": "terminology",
+          "query": "end to end path connecting purchase handler discount module and ledger writer",
+          "gold_files": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/discountCalc.ts",
+            "ts/billing/ledgerClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "weighted_bm25",
+          "pool_size": 7,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 0.8855,
+          "latency_ms": 24.24,
+          "response_bytes": 0,
+          "est_tokens": 0,
+          "top3": [
+            "ts/api/checkoutHandler.ts",
+            "py/billing/ledger.py",
+            "ts/billing/ledgerClient.ts"
+          ],
+          "degraded": []
+        }
+      ]
+    },
+    "c1": {
+      "mode": "c1",
+      "query_count": 40,
+      "candidate_recall_any": 0.85,
+      "multifile_pool_coverage": 0.825,
+      "multifile_top10_coverage": 0.825,
+      "zero_candidate_rate": 0.075,
+      "no_match_rate": 0.075,
+      "hit_at_1": 0.7,
+      "hit_at_5": 0.85,
+      "hit_at_10": 0.85,
+      "mrr": 0.7583,
+      "ndcg_at_10": 0.7727,
+      "latency_p50_ms": 23.552,
+      "latency_p95_ms": 62.348,
+      "mean_response_bytes": 1808.6,
+      "mean_est_tokens": 603.2,
+      "peak_py_alloc_mib": 0.9,
+      "rows": [
+        {
+          "task_id": "py_mutable_state",
+          "category": "python_mutable_state",
+          "query_kind": "precise",
+          "query": "attach_labels default list argument mutates shared state across calls",
+          "gold_files": [
+            "py/audit/marker.py"
+          ],
+          "status": "OK",
+          "ranker": "c1_service",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 23.25,
+          "response_bytes": 890,
+          "est_tokens": 297,
+          "top3": [
+            "py/audit/marker.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "py_mutable_state",
+          "category": "python_mutable_state",
+          "query_kind": "vague",
+          "query": "metadata entries attached to one item leak into later unrelated items",
+          "gold_files": [
+            "py/audit/marker.py"
+          ],
+          "status": "OK",
+          "ranker": "c1_service",
+          "pool_size": 6,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 25.4,
+          "response_bytes": 2121,
+          "est_tokens": 707,
+          "top3": [
+            "py/audit/marker.py",
+            "ts/billing/ledgerClient.ts",
+            "py/billing/ledger.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "py_mutable_state",
+          "category": "python_mutable_state",
+          "query_kind": "inflected",
+          "query": "accumulating tags bleed across invocations even when none are passed",
+          "gold_files": [
+            "py/audit/marker.py"
+          ],
+          "status": "OK",
+          "ranker": "c1_service",
+          "pool_size": 2,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 21.22,
+          "response_bytes": 1086,
+          "est_tokens": 362,
+          "top3": [
+            "py/billing/webhook.py",
+            "py/billing/ledger.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "py_mutable_state",
+          "category": "python_mutable_state",
+          "query_kind": "terminology",
+          "query": "previous record annotations unexpectedly persist on new objects",
+          "gold_files": [
+            "py/audit/marker.py"
+          ],
+          "status": "OK",
+          "ranker": "c1_service",
+          "pool_size": 7,
+          "first_gold_rank": 4,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.25,
+          "ndcg10": 0.4307,
+          "latency_ms": 25.35,
+          "response_bytes": 2317,
+          "est_tokens": 773,
+          "top3": [
+            "py/billing/ledger.py",
+            "ts/billing/ledgerClient.ts",
+            "py/billing/webhook.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "java_string_eq",
+          "category": "java_string_comparison",
+          "query_kind": "precise",
+          "query": "TierSelector selectPlan compares planHeader string with == instead of equals",
+          "gold_files": [
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "status": "OK",
+          "ranker": "c1_service",
+          "pool_size": 12,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 33.88,
+          "response_bytes": 3611,
+          "est_tokens": 1204,
+          "top3": [
+            "java/src/main/java/com/acme/TierSelector.java",
+            "rust/src/packet_parser.rs",
+            "py/audit/marker.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "java_string_eq",
+          "category": "java_string_comparison",
+          "query_kind": "vague",
+          "query": "some accounts are silently assigned to the wrong tier despite valid input",
+          "gold_files": [
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "status": "OK",
+          "ranker": "c1_service",
+          "pool_size": 2,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 20.7,
+          "response_bytes": 1144,
+          "est_tokens": 382,
+          "top3": [
+            "java/src/main/java/com/acme/TierSelector.java",
+            "go/pkg/limiter/bucket.go"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "java_string_eq",
+          "category": "java_string_comparison",
+          "query_kind": "inflected",
+          "query": "selecting customer membership plans intermittently falls back to default",
+          "gold_files": [
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "status": "OK",
+          "ranker": "c1_service",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 21.24,
+          "response_bytes": 894,
+          "est_tokens": 298,
+          "top3": [
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "java_string_eq",
+          "category": "java_string_comparison",
+          "query_kind": "terminology",
+          "query": "valid header strings fail reference comparison during tier dispatching",
+          "gold_files": [
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "status": "OK",
+          "ranker": "c1_service",
+          "pool_size": 9,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 30.75,
+          "response_bytes": 2910,
+          "est_tokens": 970,
+          "top3": [
+            "java/src/main/java/com/acme/TierSelector.java",
+            "ts/api/voucherEndpoint.ts",
+            "php/app/Security/TokenMatcher.php"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "ts_currency_rounding",
+          "category": "ts_currency_contract",
+          "query_kind": "precise",
+          "query": "computePromoDiscount divides subtotalCents by 100 before multiplying percentOff",
+          "gold_files": [
+            "ts/billing/discountCalc.ts"
+          ],
+          "status": "OK",
+          "ranker": "c1_service",
+          "pool_size": 46,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 62.35,
+          "response_bytes": 3945,
+          "est_tokens": 1315,
+          "top3": [
+            "ts/billing/discountCalc.ts",
+            "ts/api/voucherEndpoint.ts",
+            "ts/api/checkoutHandler.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "ts_currency_rounding",
+          "category": "ts_currency_contract",
+          "query_kind": "vague",
+          "query": "promotional savings appear roughly one hundred times smaller than expected",
+          "gold_files": [
+            "ts/billing/discountCalc.ts"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "c1_service",
+          "pool_size": 5,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 24.49,
+          "response_bytes": 1879,
+          "est_tokens": 627,
+          "top3": [
+            "ts/billing/discountCalc.ts",
+            "php/app/Security/TokenMatcher.php",
+            "ts/api/checkoutHandler.ts"
+          ],
+          "degraded": [
+            "low_lexical_confidence"
+          ]
+        },
+        {
+          "task_id": "ts_currency_rounding",
+          "category": "ts_currency_contract",
+          "query_kind": "inflected",
+          "query": "discounted totals barely change when a percentage coupon applies",
+          "gold_files": [
+            "ts/billing/discountCalc.ts"
+          ],
+          "status": "OK",
+          "ranker": "c1_service",
+          "pool_size": 4,
+          "first_gold_rank": 3,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.3333,
+          "ndcg10": 0.5,
+          "latency_ms": 24.4,
+          "response_bytes": 1682,
+          "est_tokens": 561,
+          "top3": [
+            "ts/api/checkoutHandler.ts",
+            "ts/api/voucherEndpoint.ts",
+            "ts/billing/discountCalc.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "ts_currency_rounding",
+          "category": "ts_currency_contract",
+          "query_kind": "terminology",
+          "query": "off-by-factor currency arithmetic and strict threshold check on subtotal",
+          "gold_files": [
+            "ts/billing/discountCalc.ts"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "c1_service",
+          "pool_size": 4,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 26.08,
+          "response_bytes": 1672,
+          "est_tokens": 558,
+          "top3": [
+            "ts/billing/discountCalc.ts",
+            "ts/api/voucherEndpoint.ts",
+            "ts/api/checkoutHandler.ts"
+          ],
+          "degraded": [
+            "low_lexical_confidence"
+          ]
+        },
+        {
+          "task_id": "go_concurrency_race",
+          "category": "go_concurrency",
+          "query_kind": "precise",
+          "query": "TokenLedger Take updates concurrent map without mutex protection",
+          "gold_files": [
+            "go/pkg/limiter/bucket.go"
+          ],
+          "status": "OK",
+          "ranker": "c1_service",
+          "pool_size": 7,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 24.62,
+          "response_bytes": 2370,
+          "est_tokens": 790,
+          "top3": [
+            "go/pkg/limiter/bucket.go",
+            "php/app/Security/TokenMatcher.php",
+            "py/billing/ledger.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "go_concurrency_race",
+          "category": "go_concurrency",
+          "query_kind": "vague",
+          "query": "service crashes under parallel bursts with inconsistent counter state",
+          "gold_files": [
+            "go/pkg/limiter/bucket.go"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "c1_service",
+          "pool_size": 2,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 20.28,
+          "response_bytes": 1186,
+          "est_tokens": 396,
+          "top3": [
+            "py/billing/webhook.py",
+            "cpp/src/circular_queue.cpp"
+          ],
+          "degraded": [
+            "auto_broadened:zero_pool_prefix_recovery",
+            "low_lexical_confidence"
+          ]
+        },
+        {
+          "task_id": "go_concurrency_race",
+          "category": "go_concurrency",
+          "query_kind": "inflected",
+          "query": "throttling quotas allow extra requests when goroutines compete",
+          "gold_files": [
+            "go/pkg/limiter/bucket.go"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "c1_service",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 17.83,
+          "response_bytes": 909,
+          "est_tokens": 303,
+          "top3": [
+            "go/pkg/limiter/bucket.go"
+          ],
+          "degraded": [
+            "low_lexical_confidence"
+          ]
+        },
+        {
+          "task_id": "go_concurrency_race",
+          "category": "go_concurrency",
+          "query_kind": "terminology",
+          "query": "unsynchronized shared balance lookup and decrement causes race",
+          "gold_files": [
+            "go/pkg/limiter/bucket.go"
+          ],
+          "status": "NO_MATCH",
+          "ranker": "c1_service",
+          "pool_size": 0,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 18.6,
+          "response_bytes": 796,
+          "est_tokens": 266,
+          "top3": [],
+          "degraded": [
+            "auto_broadened:zero_candidate_pool",
+            "no_matching_files",
+            "no_reliable_candidate_not_proof_of_none"
+          ]
+        },
+        {
+          "task_id": "rs_boundary_panic",
+          "category": "rust_boundary",
+          "query_kind": "precise",
+          "query": "parse_packet_size unwraps optional header and casts usize to u16",
+          "gold_files": [
+            "rust/src/packet_parser.rs"
+          ],
+          "status": "OK",
+          "ranker": "c1_service",
+          "pool_size": 3,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 21.07,
+          "response_bytes": 1451,
+          "est_tokens": 484,
+          "top3": [
+            "rust/src/packet_parser.rs",
+            "cpp/src/circular_queue.cpp",
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "rs_boundary_panic",
+          "category": "rust_boundary",
+          "query_kind": "vague",
+          "query": "worker aborts on empty optional metadata or silently truncates large sizes",
+          "gold_files": [
+            "rust/src/packet_parser.rs"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "c1_service",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 18.71,
+          "response_bytes": 915,
+          "est_tokens": 305,
+          "top3": [
+            "rust/src/packet_parser.rs"
+          ],
+          "degraded": [
+            "low_lexical_confidence"
+          ]
+        },
+        {
+          "task_id": "rs_boundary_panic",
+          "category": "rust_boundary",
+          "query_kind": "inflected",
+          "query": "decoding oversized payloads wraps around to tiny lengths",
+          "gold_files": [
+            "rust/src/packet_parser.rs"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "c1_service",
+          "pool_size": 2,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 23.55,
+          "response_bytes": 1135,
+          "est_tokens": 379,
+          "top3": [
+            "py/billing/webhook.py",
+            "py/billing/ledger.py"
+          ],
+          "degraded": [
+            "low_lexical_confidence"
+          ]
+        },
+        {
+          "task_id": "rs_boundary_panic",
+          "category": "rust_boundary",
+          "query_kind": "terminology",
+          "query": "missing envelope metadata triggers panic during length extraction",
+          "gold_files": [
+            "rust/src/packet_parser.rs"
+          ],
+          "status": "NO_MATCH",
+          "ranker": "c1_service",
+          "pool_size": 0,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 16.98,
+          "response_bytes": 796,
+          "est_tokens": 266,
+          "top3": [],
+          "degraded": [
+            "auto_broadened:zero_candidate_pool",
+            "no_matching_files",
+            "no_reliable_candidate_not_proof_of_none"
+          ]
+        },
+        {
+          "task_id": "cpp_bounds_defect",
+          "category": "cpp_bounds",
+          "query_kind": "precise",
+          "query": "CircularQueue fetchSigned casts negative int32_t index to size_t",
+          "gold_files": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "status": "OK",
+          "ranker": "c1_service",
+          "pool_size": 3,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 21.98,
+          "response_bytes": 1406,
+          "est_tokens": 469,
+          "top3": [
+            "cpp/src/circular_queue.cpp",
+            "rust/src/packet_parser.rs",
+            "ts/web/voucherClient.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "cpp_bounds_defect",
+          "category": "cpp_bounds",
+          "query_kind": "vague",
+          "query": "reading near the beginning with a negative offset hits out of range",
+          "gold_files": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "c1_service",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 18.28,
+          "response_bytes": 911,
+          "est_tokens": 304,
+          "top3": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "degraded": [
+            "low_lexical_confidence"
+          ]
+        },
+        {
+          "task_id": "cpp_bounds_defect",
+          "category": "cpp_bounds",
+          "query_kind": "inflected",
+          "query": "indexed slot lookups wrap signed offsets into huge positions",
+          "gold_files": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "status": "OK",
+          "ranker": "c1_service",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 18.73,
+          "response_bytes": 872,
+          "est_tokens": 291,
+          "top3": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "cpp_bounds_defect",
+          "category": "cpp_bounds",
+          "query_kind": "terminology",
+          "query": "signed to unsigned conversion bypasses lower bound guard in buffer",
+          "gold_files": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "c1_service",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 18.5,
+          "response_bytes": 911,
+          "est_tokens": 304,
+          "top3": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "degraded": [
+            "low_lexical_confidence"
+          ]
+        },
+        {
+          "task_id": "php_logic_defect",
+          "category": "php_logic",
+          "query_kind": "precise",
+          "query": "TokenMatcher verifyDigest uses loose == instead of hash_equals",
+          "gold_files": [
+            "php/app/Security/TokenMatcher.php"
+          ],
+          "status": "OK",
+          "ranker": "c1_service",
+          "pool_size": 2,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 22.17,
+          "response_bytes": 1158,
+          "est_tokens": 386,
+          "top3": [
+            "php/app/Security/TokenMatcher.php",
+            "go/pkg/limiter/bucket.go"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "php_logic_defect",
+          "category": "php_logic",
+          "query_kind": "vague",
+          "query": "forged or type-juggled digests occasionally pass authenticity checks",
+          "gold_files": [
+            "php/app/Security/TokenMatcher.php"
+          ],
+          "status": "OK",
+          "ranker": "c1_service",
+          "pool_size": 5,
+          "first_gold_rank": 2,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.5,
+          "ndcg10": 0.6309,
+          "latency_ms": 23.46,
+          "response_bytes": 1838,
+          "est_tokens": 613,
+          "top3": [
+            "ts/web/voucherClient.ts",
+            "php/app/Security/TokenMatcher.php",
+            "go/pkg/limiter/bucket.go"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "php_logic_defect",
+          "category": "php_logic",
+          "query_kind": "inflected",
+          "query": "comparing cryptographic signatures loosely accepts unexpected tokens",
+          "gold_files": [
+            "php/app/Security/TokenMatcher.php"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "c1_service",
+          "pool_size": 2,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 18.6,
+          "response_bytes": 1179,
+          "est_tokens": 393,
+          "top3": [
+            "php/app/Security/TokenMatcher.php",
+            "go/pkg/limiter/bucket.go"
+          ],
+          "degraded": [
+            "low_lexical_confidence"
+          ]
+        },
+        {
+          "task_id": "php_logic_defect",
+          "category": "php_logic",
+          "query_kind": "terminology",
+          "query": "non-constant-time equality allows magic hash validation bypass",
+          "gold_files": [
+            "php/app/Security/TokenMatcher.php"
+          ],
+          "status": "NO_MATCH",
+          "ranker": "c1_service",
+          "pool_size": 0,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 18.67,
+          "response_bytes": 796,
+          "est_tokens": 266,
+          "top3": [],
+          "degraded": [
+            "auto_broadened:zero_candidate_pool",
+            "no_matching_files",
+            "no_reliable_candidate_not_proof_of_none"
+          ]
+        },
+        {
+          "task_id": "cross_file_api_mismatch",
+          "category": "cross_file_api_mismatch",
+          "query_kind": "precise",
+          "query": "voucherClient sends voucherCode while voucherEndpoint reads voucher_code",
+          "gold_files": [
+            "ts/api/voucherEndpoint.ts",
+            "ts/web/voucherClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "c1_service",
+          "pool_size": 5,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 29.15,
+          "response_bytes": 1943,
+          "est_tokens": 648,
+          "top3": [
+            "ts/api/voucherEndpoint.ts",
+            "ts/web/voucherClient.ts",
+            "ts/billing/discountCalc.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "cross_file_api_mismatch",
+          "category": "cross_file_api_mismatch",
+          "query_kind": "vague",
+          "query": "submitted promo codes vanish on the server and return zero discount",
+          "gold_files": [
+            "ts/api/voucherEndpoint.ts",
+            "ts/web/voucherClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "c1_service",
+          "pool_size": 97,
+          "first_gold_rank": 2,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.5,
+          "ndcg10": 0.6934,
+          "latency_ms": 139.28,
+          "response_bytes": 4080,
+          "est_tokens": 1360,
+          "top3": [
+            "ts/billing/discountCalc.ts",
+            "ts/api/voucherEndpoint.ts",
+            "ts/web/voucherClient.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "cross_file_api_mismatch",
+          "category": "cross_file_api_mismatch",
+          "query_kind": "inflected",
+          "query": "redeeming vouchers from the browser drops the entered field value",
+          "gold_files": [
+            "ts/api/voucherEndpoint.ts",
+            "ts/web/voucherClient.ts"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "c1_service",
+          "pool_size": 4,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 24.87,
+          "response_bytes": 1654,
+          "est_tokens": 552,
+          "top3": [
+            "ts/web/voucherClient.ts",
+            "ts/api/voucherEndpoint.ts",
+            "ts/api/checkoutHandler.ts"
+          ],
+          "degraded": [
+            "low_lexical_confidence"
+          ]
+        },
+        {
+          "task_id": "cross_file_api_mismatch",
+          "category": "cross_file_api_mismatch",
+          "query_kind": "terminology",
+          "query": "request payload key casing mismatch between frontend caller and handler",
+          "gold_files": [
+            "ts/api/voucherEndpoint.ts",
+            "ts/web/voucherClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "c1_service",
+          "pool_size": 6,
+          "first_gold_rank": 4,
+          "any_in_pool": true,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.25,
+          "ndcg10": 0.2641,
+          "latency_ms": 24.07,
+          "response_bytes": 2034,
+          "est_tokens": 678,
+          "top3": [
+            "py/billing/webhook.py",
+            "ts/api/checkoutHandler.ts",
+            "py/billing/ledger.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "feature_impl_context",
+          "category": "feature_implementation",
+          "query_kind": "precise",
+          "query": "ingest_settlement webhook should surface record_payment errors instead of ignoring",
+          "gold_files": [
+            "py/billing/ledger.py",
+            "py/billing/webhook.py"
+          ],
+          "status": "OK",
+          "ranker": "c1_service",
+          "pool_size": 5,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 28.37,
+          "response_bytes": 1907,
+          "est_tokens": 636,
+          "top3": [
+            "py/billing/webhook.py",
+            "py/billing/ledger.py",
+            "ts/api/checkoutHandler.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "feature_impl_context",
+          "category": "feature_implementation",
+          "query_kind": "vague",
+          "query": "add proper failure reporting when settlement callbacks fail to persist",
+          "gold_files": [
+            "py/billing/ledger.py",
+            "py/billing/webhook.py"
+          ],
+          "status": "OK",
+          "ranker": "c1_service",
+          "pool_size": 5,
+          "first_gold_rank": 2,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.5,
+          "ndcg10": 0.6934,
+          "latency_ms": 24.49,
+          "response_bytes": 1806,
+          "est_tokens": 602,
+          "top3": [
+            "ts/billing/ledgerClient.ts",
+            "py/billing/webhook.py",
+            "py/billing/ledger.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "feature_impl_context",
+          "category": "feature_implementation",
+          "query_kind": "inflected",
+          "query": "reporting rejected payments back to webhook callers rather than returning ok",
+          "gold_files": [
+            "py/billing/ledger.py",
+            "py/billing/webhook.py"
+          ],
+          "status": "OK",
+          "ranker": "c1_service",
+          "pool_size": 162,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 154.84,
+          "response_bytes": 3970,
+          "est_tokens": 1324,
+          "top3": [
+            "py/billing/webhook.py",
+            "py/billing/ledger.py",
+            "ts/api/voucherEndpoint.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "feature_impl_context",
+          "category": "feature_implementation",
+          "query_kind": "terminology",
+          "query": "replace swallowed exception in callback handler with explicit error propagation",
+          "gold_files": [
+            "py/billing/ledger.py",
+            "py/billing/webhook.py"
+          ],
+          "status": "OK",
+          "ranker": "c1_service",
+          "pool_size": 7,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 0.8772,
+          "latency_ms": 24.1,
+          "response_bytes": 2293,
+          "est_tokens": 765,
+          "top3": [
+            "py/billing/webhook.py",
+            "ts/api/checkoutHandler.ts",
+            "cpp/src/circular_queue.cpp"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "architecture_understanding",
+          "category": "architecture_understanding",
+          "query_kind": "precise",
+          "query": "checkoutHandler calls computePromoDiscount and persistLedgerEntry",
+          "gold_files": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/discountCalc.ts",
+            "ts/billing/ledgerClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "c1_service",
+          "pool_size": 47,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 61.4,
+          "response_bytes": 3944,
+          "est_tokens": 1315,
+          "top3": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/ledgerClient.ts",
+            "ts/billing/discountCalc.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "architecture_understanding",
+          "category": "architecture_understanding",
+          "query_kind": "vague",
+          "query": "how does checkout flow from request entry through pricing into persistence",
+          "gold_files": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/discountCalc.ts",
+            "ts/billing/ledgerClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "c1_service",
+          "pool_size": 6,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 0.9325,
+          "latency_ms": 23.13,
+          "response_bytes": 2117,
+          "est_tokens": 706,
+          "top3": [
+            "ts/billing/ledgerClient.ts",
+            "ts/api/checkoutHandler.ts",
+            "py/billing/ledger.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "architecture_understanding",
+          "category": "architecture_understanding",
+          "query_kind": "inflected",
+          "query": "tracing order pricing calculations and downstream storage writes",
+          "gold_files": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/discountCalc.ts",
+            "ts/billing/ledgerClient.ts"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "c1_service",
+          "pool_size": 3,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 21.15,
+          "response_bytes": 1381,
+          "est_tokens": 461,
+          "top3": [
+            "ts/billing/ledgerClient.ts",
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/discountCalc.ts"
+          ],
+          "degraded": [
+            "low_lexical_confidence"
+          ]
+        },
+        {
+          "task_id": "architecture_understanding",
+          "category": "architecture_understanding",
+          "query_kind": "terminology",
+          "query": "end to end path connecting purchase handler discount module and ledger writer",
+          "gold_files": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/discountCalc.ts",
+            "ts/billing/ledgerClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "c1_service",
+          "pool_size": 7,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 0.8855,
+          "latency_ms": 27.38,
+          "response_bytes": 2436,
+          "est_tokens": 812,
+          "top3": [
+            "ts/api/checkoutHandler.ts",
+            "py/billing/ledger.py",
+            "ts/billing/ledgerClient.ts"
+          ],
+          "degraded": []
+        }
+      ]
+    },
+    "light": {
+      "mode": "light",
+      "query_count": 40,
+      "candidate_recall_any": 0.85,
+      "multifile_pool_coverage": 0.825,
+      "multifile_top10_coverage": 0.825,
+      "zero_candidate_rate": 0.075,
+      "no_match_rate": 0.075,
+      "hit_at_1": 0.7,
+      "hit_at_5": 0.85,
+      "hit_at_10": 0.85,
+      "mrr": 0.7583,
+      "ndcg_at_10": 0.7727,
+      "latency_p50_ms": 32.722,
+      "latency_p95_ms": 80.761,
+      "mean_response_bytes": 788.9,
+      "mean_est_tokens": 263.3,
+      "peak_py_alloc_mib": 1.66,
+      "rows": [
+        {
+          "task_id": "py_mutable_state",
+          "category": "python_mutable_state",
+          "query_kind": "precise",
+          "query": "attach_labels default list argument mutates shared state across calls",
+          "gold_files": [
+            "py/audit/marker.py"
+          ],
+          "status": "OK",
+          "ranker": "light_c1",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 27.34,
+          "response_bytes": 421,
+          "est_tokens": 141,
+          "top3": [
+            "py/audit/marker.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "py_mutable_state",
+          "category": "python_mutable_state",
+          "query_kind": "vague",
+          "query": "metadata entries attached to one item leak into later unrelated items",
+          "gold_files": [
+            "py/audit/marker.py"
+          ],
+          "status": "OK",
+          "ranker": "light_c1",
+          "pool_size": 6,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 30.55,
+          "response_bytes": 804,
+          "est_tokens": 268,
+          "top3": [
+            "py/audit/marker.py",
+            "ts/billing/ledgerClient.ts",
+            "py/billing/ledger.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "py_mutable_state",
+          "category": "python_mutable_state",
+          "query_kind": "inflected",
+          "query": "accumulating tags bleed across invocations even when none are passed",
+          "gold_files": [
+            "py/audit/marker.py"
+          ],
+          "status": "OK",
+          "ranker": "light_c1",
+          "pool_size": 2,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 23.83,
+          "response_bytes": 498,
+          "est_tokens": 166,
+          "top3": [
+            "py/billing/webhook.py",
+            "py/billing/ledger.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "py_mutable_state",
+          "category": "python_mutable_state",
+          "query_kind": "terminology",
+          "query": "previous record annotations unexpectedly persist on new objects",
+          "gold_files": [
+            "py/audit/marker.py"
+          ],
+          "status": "OK",
+          "ranker": "light_c1",
+          "pool_size": 7,
+          "first_gold_rank": 4,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.25,
+          "ndcg10": 0.4307,
+          "latency_ms": 32.81,
+          "response_bytes": 883,
+          "est_tokens": 295,
+          "top3": [
+            "py/billing/ledger.py",
+            "ts/billing/ledgerClient.ts",
+            "py/billing/webhook.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "java_string_eq",
+          "category": "java_string_comparison",
+          "query_kind": "precise",
+          "query": "TierSelector selectPlan compares planHeader string with == instead of equals",
+          "gold_files": [
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "status": "OK",
+          "ranker": "light_c1",
+          "pool_size": 12,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 40.09,
+          "response_bytes": 1314,
+          "est_tokens": 438,
+          "top3": [
+            "java/src/main/java/com/acme/TierSelector.java",
+            "rust/src/packet_parser.rs",
+            "py/audit/marker.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "java_string_eq",
+          "category": "java_string_comparison",
+          "query_kind": "vague",
+          "query": "some accounts are silently assigned to the wrong tier despite valid input",
+          "gold_files": [
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "status": "OK",
+          "ranker": "light_c1",
+          "pool_size": 2,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 43.48,
+          "response_bytes": 526,
+          "est_tokens": 176,
+          "top3": [
+            "java/src/main/java/com/acme/TierSelector.java",
+            "go/pkg/limiter/bucket.go"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "java_string_eq",
+          "category": "java_string_comparison",
+          "query_kind": "inflected",
+          "query": "selecting customer membership plans intermittently falls back to default",
+          "gold_files": [
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "status": "OK",
+          "ranker": "light_c1",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 38.87,
+          "response_bytes": 448,
+          "est_tokens": 150,
+          "top3": [
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "java_string_eq",
+          "category": "java_string_comparison",
+          "query_kind": "terminology",
+          "query": "valid header strings fail reference comparison during tier dispatching",
+          "gold_files": [
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "status": "OK",
+          "ranker": "light_c1",
+          "pool_size": 9,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 36.77,
+          "response_bytes": 1087,
+          "est_tokens": 363,
+          "top3": [
+            "java/src/main/java/com/acme/TierSelector.java",
+            "ts/api/voucherEndpoint.ts",
+            "php/app/Security/TokenMatcher.php"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "ts_currency_rounding",
+          "category": "ts_currency_contract",
+          "query_kind": "precise",
+          "query": "computePromoDiscount divides subtotalCents by 100 before multiplying percentOff",
+          "gold_files": [
+            "ts/billing/discountCalc.ts"
+          ],
+          "status": "OK",
+          "ranker": "light_c1",
+          "pool_size": 46,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 72.13,
+          "response_bytes": 1947,
+          "est_tokens": 649,
+          "top3": [
+            "ts/billing/discountCalc.ts",
+            "ts/api/voucherEndpoint.ts",
+            "ts/api/checkoutHandler.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "ts_currency_rounding",
+          "category": "ts_currency_contract",
+          "query_kind": "vague",
+          "query": "promotional savings appear roughly one hundred times smaller than expected",
+          "gold_files": [
+            "ts/billing/discountCalc.ts"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "light_c1",
+          "pool_size": 5,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 31.7,
+          "response_bytes": 789,
+          "est_tokens": 263,
+          "top3": [
+            "ts/billing/discountCalc.ts",
+            "php/app/Security/TokenMatcher.php",
+            "ts/api/checkoutHandler.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "ts_currency_rounding",
+          "category": "ts_currency_contract",
+          "query_kind": "inflected",
+          "query": "discounted totals barely change when a percentage coupon applies",
+          "gold_files": [
+            "ts/billing/discountCalc.ts"
+          ],
+          "status": "OK",
+          "ranker": "light_c1",
+          "pool_size": 4,
+          "first_gold_rank": 3,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.3333,
+          "ndcg10": 0.5,
+          "latency_ms": 32.18,
+          "response_bytes": 667,
+          "est_tokens": 223,
+          "top3": [
+            "ts/api/checkoutHandler.ts",
+            "ts/api/voucherEndpoint.ts",
+            "ts/billing/discountCalc.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "ts_currency_rounding",
+          "category": "ts_currency_contract",
+          "query_kind": "terminology",
+          "query": "off-by-factor currency arithmetic and strict threshold check on subtotal",
+          "gold_files": [
+            "ts/billing/discountCalc.ts"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "light_c1",
+          "pool_size": 4,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 30.92,
+          "response_bytes": 706,
+          "est_tokens": 236,
+          "top3": [
+            "ts/billing/discountCalc.ts",
+            "ts/api/voucherEndpoint.ts",
+            "ts/api/checkoutHandler.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "go_concurrency_race",
+          "category": "go_concurrency",
+          "query_kind": "precise",
+          "query": "TokenLedger Take updates concurrent map without mutex protection",
+          "gold_files": [
+            "go/pkg/limiter/bucket.go"
+          ],
+          "status": "OK",
+          "ranker": "light_c1",
+          "pool_size": 7,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 32.72,
+          "response_bytes": 897,
+          "est_tokens": 299,
+          "top3": [
+            "go/pkg/limiter/bucket.go",
+            "php/app/Security/TokenMatcher.php",
+            "py/billing/ledger.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "go_concurrency_race",
+          "category": "go_concurrency",
+          "query_kind": "vague",
+          "query": "service crashes under parallel bursts with inconsistent counter state",
+          "gold_files": [
+            "go/pkg/limiter/bucket.go"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "light_c1",
+          "pool_size": 2,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 26.26,
+          "response_bytes": 590,
+          "est_tokens": 197,
+          "top3": [
+            "py/billing/webhook.py",
+            "cpp/src/circular_queue.cpp"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "go_concurrency_race",
+          "category": "go_concurrency",
+          "query_kind": "inflected",
+          "query": "throttling quotas allow extra requests when goroutines compete",
+          "gold_files": [
+            "go/pkg/limiter/bucket.go"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "light_c1",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 27.39,
+          "response_bytes": 468,
+          "est_tokens": 156,
+          "top3": [
+            "go/pkg/limiter/bucket.go"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "go_concurrency_race",
+          "category": "go_concurrency",
+          "query_kind": "terminology",
+          "query": "unsynchronized shared balance lookup and decrement causes race",
+          "gold_files": [
+            "go/pkg/limiter/bucket.go"
+          ],
+          "status": "NO_MATCH",
+          "ranker": "light_c1",
+          "pool_size": 0,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 26.41,
+          "response_bytes": 439,
+          "est_tokens": 147,
+          "top3": [],
+          "degraded": []
+        },
+        {
+          "task_id": "rs_boundary_panic",
+          "category": "rust_boundary",
+          "query_kind": "precise",
+          "query": "parse_packet_size unwraps optional header and casts usize to u16",
+          "gold_files": [
+            "rust/src/packet_parser.rs"
+          ],
+          "status": "OK",
+          "ranker": "light_c1",
+          "pool_size": 3,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 30.53,
+          "response_bytes": 607,
+          "est_tokens": 203,
+          "top3": [
+            "rust/src/packet_parser.rs",
+            "cpp/src/circular_queue.cpp",
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "rs_boundary_panic",
+          "category": "rust_boundary",
+          "query_kind": "vague",
+          "query": "worker aborts on empty optional metadata or silently truncates large sizes",
+          "gold_files": [
+            "rust/src/packet_parser.rs"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "light_c1",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 27.85,
+          "response_bytes": 469,
+          "est_tokens": 157,
+          "top3": [
+            "rust/src/packet_parser.rs"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "rs_boundary_panic",
+          "category": "rust_boundary",
+          "query_kind": "inflected",
+          "query": "decoding oversized payloads wraps around to tiny lengths",
+          "gold_files": [
+            "rust/src/packet_parser.rs"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "light_c1",
+          "pool_size": 2,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 30.01,
+          "response_bytes": 537,
+          "est_tokens": 179,
+          "top3": [
+            "py/billing/webhook.py",
+            "py/billing/ledger.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "rs_boundary_panic",
+          "category": "rust_boundary",
+          "query_kind": "terminology",
+          "query": "missing envelope metadata triggers panic during length extraction",
+          "gold_files": [
+            "rust/src/packet_parser.rs"
+          ],
+          "status": "NO_MATCH",
+          "ranker": "light_c1",
+          "pool_size": 0,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 24.51,
+          "response_bytes": 439,
+          "est_tokens": 147,
+          "top3": [],
+          "degraded": []
+        },
+        {
+          "task_id": "cpp_bounds_defect",
+          "category": "cpp_bounds",
+          "query_kind": "precise",
+          "query": "CircularQueue fetchSigned casts negative int32_t index to size_t",
+          "gold_files": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "status": "OK",
+          "ranker": "light_c1",
+          "pool_size": 3,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 30.56,
+          "response_bytes": 585,
+          "est_tokens": 195,
+          "top3": [
+            "cpp/src/circular_queue.cpp",
+            "rust/src/packet_parser.rs",
+            "ts/web/voucherClient.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "cpp_bounds_defect",
+          "category": "cpp_bounds",
+          "query_kind": "vague",
+          "query": "reading near the beginning with a negative offset hits out of range",
+          "gold_files": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "light_c1",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 29.73,
+          "response_bytes": 470,
+          "est_tokens": 157,
+          "top3": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "cpp_bounds_defect",
+          "category": "cpp_bounds",
+          "query_kind": "inflected",
+          "query": "indexed slot lookups wrap signed offsets into huge positions",
+          "gold_files": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "status": "OK",
+          "ranker": "light_c1",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 26.92,
+          "response_bytes": 429,
+          "est_tokens": 143,
+          "top3": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "cpp_bounds_defect",
+          "category": "cpp_bounds",
+          "query_kind": "terminology",
+          "query": "signed to unsigned conversion bypasses lower bound guard in buffer",
+          "gold_files": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "light_c1",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 27.73,
+          "response_bytes": 470,
+          "est_tokens": 157,
+          "top3": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "php_logic_defect",
+          "category": "php_logic",
+          "query_kind": "precise",
+          "query": "TokenMatcher verifyDigest uses loose == instead of hash_equals",
+          "gold_files": [
+            "php/app/Security/TokenMatcher.php"
+          ],
+          "status": "OK",
+          "ranker": "light_c1",
+          "pool_size": 2,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 29.39,
+          "response_bytes": 514,
+          "est_tokens": 172,
+          "top3": [
+            "php/app/Security/TokenMatcher.php",
+            "go/pkg/limiter/bucket.go"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "php_logic_defect",
+          "category": "php_logic",
+          "query_kind": "vague",
+          "query": "forged or type-juggled digests occasionally pass authenticity checks",
+          "gold_files": [
+            "php/app/Security/TokenMatcher.php"
+          ],
+          "status": "OK",
+          "ranker": "light_c1",
+          "pool_size": 5,
+          "first_gold_rank": 2,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.5,
+          "ndcg10": 0.6309,
+          "latency_ms": 34.58,
+          "response_bytes": 738,
+          "est_tokens": 246,
+          "top3": [
+            "ts/web/voucherClient.ts",
+            "php/app/Security/TokenMatcher.php",
+            "go/pkg/limiter/bucket.go"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "php_logic_defect",
+          "category": "php_logic",
+          "query_kind": "inflected",
+          "query": "comparing cryptographic signatures loosely accepts unexpected tokens",
+          "gold_files": [
+            "php/app/Security/TokenMatcher.php"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "light_c1",
+          "pool_size": 2,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 29.05,
+          "response_bytes": 555,
+          "est_tokens": 185,
+          "top3": [
+            "php/app/Security/TokenMatcher.php",
+            "go/pkg/limiter/bucket.go"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "php_logic_defect",
+          "category": "php_logic",
+          "query_kind": "terminology",
+          "query": "non-constant-time equality allows magic hash validation bypass",
+          "gold_files": [
+            "php/app/Security/TokenMatcher.php"
+          ],
+          "status": "NO_MATCH",
+          "ranker": "light_c1",
+          "pool_size": 0,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 25.11,
+          "response_bytes": 439,
+          "est_tokens": 147,
+          "top3": [],
+          "degraded": []
+        },
+        {
+          "task_id": "cross_file_api_mismatch",
+          "category": "cross_file_api_mismatch",
+          "query_kind": "precise",
+          "query": "voucherClient sends voucherCode while voucherEndpoint reads voucher_code",
+          "gold_files": [
+            "ts/api/voucherEndpoint.ts",
+            "ts/web/voucherClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "light_c1",
+          "pool_size": 5,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 37.66,
+          "response_bytes": 742,
+          "est_tokens": 248,
+          "top3": [
+            "ts/api/voucherEndpoint.ts",
+            "ts/web/voucherClient.ts",
+            "ts/billing/discountCalc.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "cross_file_api_mismatch",
+          "category": "cross_file_api_mismatch",
+          "query_kind": "vague",
+          "query": "submitted promo codes vanish on the server and return zero discount",
+          "gold_files": [
+            "ts/api/voucherEndpoint.ts",
+            "ts/web/voucherClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "light_c1",
+          "pool_size": 97,
+          "first_gold_rank": 2,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.5,
+          "ndcg10": 0.6934,
+          "latency_ms": 145.21,
+          "response_bytes": 1974,
+          "est_tokens": 658,
+          "top3": [
+            "ts/billing/discountCalc.ts",
+            "ts/api/voucherEndpoint.ts",
+            "ts/web/voucherClient.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "cross_file_api_mismatch",
+          "category": "cross_file_api_mismatch",
+          "query_kind": "inflected",
+          "query": "redeeming vouchers from the browser drops the entered field value",
+          "gold_files": [
+            "ts/api/voucherEndpoint.ts",
+            "ts/web/voucherClient.ts"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "light_c1",
+          "pool_size": 4,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 33.76,
+          "response_bytes": 701,
+          "est_tokens": 234,
+          "top3": [
+            "ts/web/voucherClient.ts",
+            "ts/api/voucherEndpoint.ts",
+            "ts/api/checkoutHandler.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "cross_file_api_mismatch",
+          "category": "cross_file_api_mismatch",
+          "query_kind": "terminology",
+          "query": "request payload key casing mismatch between frontend caller and handler",
+          "gold_files": [
+            "ts/api/voucherEndpoint.ts",
+            "ts/web/voucherClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "light_c1",
+          "pool_size": 6,
+          "first_gold_rank": 4,
+          "any_in_pool": true,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.25,
+          "ndcg10": 0.2641,
+          "latency_ms": 34.88,
+          "response_bytes": 807,
+          "est_tokens": 269,
+          "top3": [
+            "py/billing/webhook.py",
+            "ts/api/checkoutHandler.ts",
+            "py/billing/ledger.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "feature_impl_context",
+          "category": "feature_implementation",
+          "query_kind": "precise",
+          "query": "ingest_settlement webhook should surface record_payment errors instead of ignoring",
+          "gold_files": [
+            "py/billing/ledger.py",
+            "py/billing/webhook.py"
+          ],
+          "status": "OK",
+          "ranker": "light_c1",
+          "pool_size": 5,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 32.75,
+          "response_bytes": 732,
+          "est_tokens": 244,
+          "top3": [
+            "py/billing/webhook.py",
+            "py/billing/ledger.py",
+            "ts/api/checkoutHandler.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "feature_impl_context",
+          "category": "feature_implementation",
+          "query_kind": "vague",
+          "query": "add proper failure reporting when settlement callbacks fail to persist",
+          "gold_files": [
+            "py/billing/ledger.py",
+            "py/billing/webhook.py"
+          ],
+          "status": "OK",
+          "ranker": "light_c1",
+          "pool_size": 5,
+          "first_gold_rank": 2,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.5,
+          "ndcg10": 0.6934,
+          "latency_ms": 34.08,
+          "response_bytes": 731,
+          "est_tokens": 244,
+          "top3": [
+            "ts/billing/ledgerClient.ts",
+            "py/billing/webhook.py",
+            "py/billing/ledger.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "feature_impl_context",
+          "category": "feature_implementation",
+          "query_kind": "inflected",
+          "query": "reporting rejected payments back to webhook callers rather than returning ok",
+          "gold_files": [
+            "py/billing/ledger.py",
+            "py/billing/webhook.py"
+          ],
+          "status": "OK",
+          "ranker": "light_c1",
+          "pool_size": 162,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 168.38,
+          "response_bytes": 1967,
+          "est_tokens": 656,
+          "top3": [
+            "py/billing/webhook.py",
+            "py/billing/ledger.py",
+            "ts/api/voucherEndpoint.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "feature_impl_context",
+          "category": "feature_implementation",
+          "query_kind": "terminology",
+          "query": "replace swallowed exception in callback handler with explicit error propagation",
+          "gold_files": [
+            "py/billing/ledger.py",
+            "py/billing/webhook.py"
+          ],
+          "status": "OK",
+          "ranker": "light_c1",
+          "pool_size": 7,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 0.8772,
+          "latency_ms": 37.86,
+          "response_bytes": 887,
+          "est_tokens": 296,
+          "top3": [
+            "py/billing/webhook.py",
+            "ts/api/checkoutHandler.ts",
+            "cpp/src/circular_queue.cpp"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "architecture_understanding",
+          "category": "architecture_understanding",
+          "query_kind": "precise",
+          "query": "checkoutHandler calls computePromoDiscount and persistLedgerEntry",
+          "gold_files": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/discountCalc.ts",
+            "ts/billing/ledgerClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "light_c1",
+          "pool_size": 47,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 80.76,
+          "response_bytes": 1948,
+          "est_tokens": 650,
+          "top3": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/ledgerClient.ts",
+            "ts/billing/discountCalc.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "architecture_understanding",
+          "category": "architecture_understanding",
+          "query_kind": "vague",
+          "query": "how does checkout flow from request entry through pricing into persistence",
+          "gold_files": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/discountCalc.ts",
+            "ts/billing/ledgerClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "light_c1",
+          "pool_size": 6,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 0.9325,
+          "latency_ms": 39.79,
+          "response_bytes": 811,
+          "est_tokens": 271,
+          "top3": [
+            "ts/billing/ledgerClient.ts",
+            "ts/api/checkoutHandler.ts",
+            "py/billing/ledger.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "architecture_understanding",
+          "category": "architecture_understanding",
+          "query_kind": "inflected",
+          "query": "tracing order pricing calculations and downstream storage writes",
+          "gold_files": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/discountCalc.ts",
+            "ts/billing/ledgerClient.ts"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "light_c1",
+          "pool_size": 3,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 33.43,
+          "response_bytes": 625,
+          "est_tokens": 209,
+          "top3": [
+            "ts/billing/ledgerClient.ts",
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/discountCalc.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "architecture_understanding",
+          "category": "architecture_understanding",
+          "query_kind": "terminology",
+          "query": "end to end path connecting purchase handler discount module and ledger writer",
+          "gold_files": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/discountCalc.ts",
+            "ts/billing/ledgerClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "light_c1",
+          "pool_size": 7,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 0.8855,
+          "latency_ms": 35.23,
+          "response_bytes": 893,
+          "est_tokens": 298,
+          "top3": [
+            "ts/api/checkoutHandler.ts",
+            "py/billing/ledger.py",
+            "ts/billing/ledgerClient.ts"
+          ],
+          "degraded": []
+        }
+      ]
+    },
+    "fast": {
+      "mode": "fast",
+      "query_count": 40,
+      "candidate_recall_any": 0.85,
+      "multifile_pool_coverage": 0.825,
+      "multifile_top10_coverage": 0.825,
+      "zero_candidate_rate": 0.075,
+      "no_match_rate": 0.075,
+      "hit_at_1": 0.65,
+      "hit_at_5": 0.8,
+      "hit_at_10": 0.85,
+      "mrr": 0.7292,
+      "ndcg_at_10": 0.7529,
+      "latency_p50_ms": 39.113,
+      "latency_p95_ms": 168.853,
+      "mean_response_bytes": 795.0,
+      "mean_est_tokens": 265.3,
+      "peak_py_alloc_mib": 13.65,
+      "rows": [
+        {
+          "task_id": "py_mutable_state",
+          "category": "python_mutable_state",
+          "query_kind": "precise",
+          "query": "attach_labels default list argument mutates shared state across calls",
+          "gold_files": [
+            "py/audit/marker.py"
+          ],
+          "status": "OK",
+          "ranker": "lgb_tuned",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 600.46,
+          "response_bytes": 423,
+          "est_tokens": 141,
+          "top3": [
+            "py/audit/marker.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "py_mutable_state",
+          "category": "python_mutable_state",
+          "query_kind": "vague",
+          "query": "metadata entries attached to one item leak into later unrelated items",
+          "gold_files": [
+            "py/audit/marker.py"
+          ],
+          "status": "OK",
+          "ranker": "lgb_tuned",
+          "pool_size": 6,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 39.11,
+          "response_bytes": 812,
+          "est_tokens": 271,
+          "top3": [
+            "py/audit/marker.py",
+            "ts/billing/ledgerClient.ts",
+            "py/billing/ledger.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "py_mutable_state",
+          "category": "python_mutable_state",
+          "query_kind": "inflected",
+          "query": "accumulating tags bleed across invocations even when none are passed",
+          "gold_files": [
+            "py/audit/marker.py"
+          ],
+          "status": "OK",
+          "ranker": "lgb_tuned",
+          "pool_size": 2,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 40.36,
+          "response_bytes": 500,
+          "est_tokens": 167,
+          "top3": [
+            "py/billing/webhook.py",
+            "py/billing/ledger.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "py_mutable_state",
+          "category": "python_mutable_state",
+          "query_kind": "terminology",
+          "query": "previous record annotations unexpectedly persist on new objects",
+          "gold_files": [
+            "py/audit/marker.py"
+          ],
+          "status": "OK",
+          "ranker": "lgb_tuned",
+          "pool_size": 7,
+          "first_gold_rank": 6,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": false,
+          "hit5": false,
+          "hit10": true,
+          "rr": 0.1667,
+          "ndcg10": 0.3562,
+          "latency_ms": 40.0,
+          "response_bytes": 890,
+          "est_tokens": 297,
+          "top3": [
+            "py/billing/ledger.py",
+            "ts/billing/ledgerClient.ts",
+            "ts/billing/discountCalc.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "java_string_eq",
+          "category": "java_string_comparison",
+          "query_kind": "precise",
+          "query": "TierSelector selectPlan compares planHeader string with == instead of equals",
+          "gold_files": [
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "status": "OK",
+          "ranker": "lgb_tuned",
+          "pool_size": 12,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 59.14,
+          "response_bytes": 1329,
+          "est_tokens": 443,
+          "top3": [
+            "java/src/main/java/com/acme/TierSelector.java",
+            "ts/billing/discountCalc.ts",
+            "py/billing/ledger.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "java_string_eq",
+          "category": "java_string_comparison",
+          "query_kind": "vague",
+          "query": "some accounts are silently assigned to the wrong tier despite valid input",
+          "gold_files": [
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "status": "OK",
+          "ranker": "lgb_tuned",
+          "pool_size": 2,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 33.56,
+          "response_bytes": 529,
+          "est_tokens": 177,
+          "top3": [
+            "java/src/main/java/com/acme/TierSelector.java",
+            "go/pkg/limiter/bucket.go"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "java_string_eq",
+          "category": "java_string_comparison",
+          "query_kind": "inflected",
+          "query": "selecting customer membership plans intermittently falls back to default",
+          "gold_files": [
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "status": "OK",
+          "ranker": "lgb_tuned",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 31.67,
+          "response_bytes": 450,
+          "est_tokens": 150,
+          "top3": [
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "java_string_eq",
+          "category": "java_string_comparison",
+          "query_kind": "terminology",
+          "query": "valid header strings fail reference comparison during tier dispatching",
+          "gold_files": [
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "status": "OK",
+          "ranker": "lgb_tuned",
+          "pool_size": 9,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 47.92,
+          "response_bytes": 1096,
+          "est_tokens": 366,
+          "top3": [
+            "java/src/main/java/com/acme/TierSelector.java",
+            "ts/api/voucherEndpoint.ts",
+            "ts/billing/discountCalc.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "ts_currency_rounding",
+          "category": "ts_currency_contract",
+          "query_kind": "precise",
+          "query": "computePromoDiscount divides subtotalCents by 100 before multiplying percentOff",
+          "gold_files": [
+            "ts/billing/discountCalc.ts"
+          ],
+          "status": "OK",
+          "ranker": "lgb_tuned",
+          "pool_size": 46,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 98.66,
+          "response_bytes": 1971,
+          "est_tokens": 657,
+          "top3": [
+            "ts/billing/discountCalc.ts",
+            "ts/api/voucherEndpoint.ts",
+            "ts/api/checkoutHandler.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "ts_currency_rounding",
+          "category": "ts_currency_contract",
+          "query_kind": "vague",
+          "query": "promotional savings appear roughly one hundred times smaller than expected",
+          "gold_files": [
+            "ts/billing/discountCalc.ts"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "lgb_tuned",
+          "pool_size": 5,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 40.27,
+          "response_bytes": 795,
+          "est_tokens": 265,
+          "top3": [
+            "ts/billing/discountCalc.ts",
+            "ts/billing/ledgerClient.ts",
+            "php/app/Security/TokenMatcher.php"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "ts_currency_rounding",
+          "category": "ts_currency_contract",
+          "query_kind": "inflected",
+          "query": "discounted totals barely change when a percentage coupon applies",
+          "gold_files": [
+            "ts/billing/discountCalc.ts"
+          ],
+          "status": "OK",
+          "ranker": "lgb_tuned",
+          "pool_size": 4,
+          "first_gold_rank": 2,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.5,
+          "ndcg10": 0.6309,
+          "latency_ms": 39.49,
+          "response_bytes": 672,
+          "est_tokens": 224,
+          "top3": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/discountCalc.ts",
+            "ts/api/voucherEndpoint.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "ts_currency_rounding",
+          "category": "ts_currency_contract",
+          "query_kind": "terminology",
+          "query": "off-by-factor currency arithmetic and strict threshold check on subtotal",
+          "gold_files": [
+            "ts/billing/discountCalc.ts"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "lgb_tuned",
+          "pool_size": 4,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 42.29,
+          "response_bytes": 711,
+          "est_tokens": 237,
+          "top3": [
+            "ts/billing/discountCalc.ts",
+            "ts/api/voucherEndpoint.ts",
+            "ts/api/checkoutHandler.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "go_concurrency_race",
+          "category": "go_concurrency",
+          "query_kind": "precise",
+          "query": "TokenLedger Take updates concurrent map without mutex protection",
+          "gold_files": [
+            "go/pkg/limiter/bucket.go"
+          ],
+          "status": "OK",
+          "ranker": "lgb_tuned",
+          "pool_size": 7,
+          "first_gold_rank": 3,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.3333,
+          "ndcg10": 0.5,
+          "latency_ms": 41.16,
+          "response_bytes": 906,
+          "est_tokens": 302,
+          "top3": [
+            "ts/billing/ledgerClient.ts",
+            "py/billing/ledger.py",
+            "go/pkg/limiter/bucket.go"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "go_concurrency_race",
+          "category": "go_concurrency",
+          "query_kind": "vague",
+          "query": "service crashes under parallel bursts with inconsistent counter state",
+          "gold_files": [
+            "go/pkg/limiter/bucket.go"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "lgb_tuned",
+          "pool_size": 2,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 34.18,
+          "response_bytes": 593,
+          "est_tokens": 198,
+          "top3": [
+            "py/billing/webhook.py",
+            "cpp/src/circular_queue.cpp"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "go_concurrency_race",
+          "category": "go_concurrency",
+          "query_kind": "inflected",
+          "query": "throttling quotas allow extra requests when goroutines compete",
+          "gold_files": [
+            "go/pkg/limiter/bucket.go"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "lgb_tuned",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 34.22,
+          "response_bytes": 470,
+          "est_tokens": 157,
+          "top3": [
+            "go/pkg/limiter/bucket.go"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "go_concurrency_race",
+          "category": "go_concurrency",
+          "query_kind": "terminology",
+          "query": "unsynchronized shared balance lookup and decrement causes race",
+          "gold_files": [
+            "go/pkg/limiter/bucket.go"
+          ],
+          "status": "NO_MATCH",
+          "ranker": "light_c1",
+          "pool_size": 0,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 39.38,
+          "response_bytes": 438,
+          "est_tokens": 146,
+          "top3": [],
+          "degraded": []
+        },
+        {
+          "task_id": "rs_boundary_panic",
+          "category": "rust_boundary",
+          "query_kind": "precise",
+          "query": "parse_packet_size unwraps optional header and casts usize to u16",
+          "gold_files": [
+            "rust/src/packet_parser.rs"
+          ],
+          "status": "OK",
+          "ranker": "lgb_tuned",
+          "pool_size": 3,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 36.45,
+          "response_bytes": 610,
+          "est_tokens": 204,
+          "top3": [
+            "rust/src/packet_parser.rs",
+            "cpp/src/circular_queue.cpp",
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "rs_boundary_panic",
+          "category": "rust_boundary",
+          "query_kind": "vague",
+          "query": "worker aborts on empty optional metadata or silently truncates large sizes",
+          "gold_files": [
+            "rust/src/packet_parser.rs"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "lgb_tuned",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 34.47,
+          "response_bytes": 471,
+          "est_tokens": 157,
+          "top3": [
+            "rust/src/packet_parser.rs"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "rs_boundary_panic",
+          "category": "rust_boundary",
+          "query_kind": "inflected",
+          "query": "decoding oversized payloads wraps around to tiny lengths",
+          "gold_files": [
+            "rust/src/packet_parser.rs"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "lgb_tuned",
+          "pool_size": 2,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 36.69,
+          "response_bytes": 540,
+          "est_tokens": 180,
+          "top3": [
+            "py/billing/webhook.py",
+            "py/billing/ledger.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "rs_boundary_panic",
+          "category": "rust_boundary",
+          "query_kind": "terminology",
+          "query": "missing envelope metadata triggers panic during length extraction",
+          "gold_files": [
+            "rust/src/packet_parser.rs"
+          ],
+          "status": "NO_MATCH",
+          "ranker": "light_c1",
+          "pool_size": 0,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 31.37,
+          "response_bytes": 438,
+          "est_tokens": 146,
+          "top3": [],
+          "degraded": []
+        },
+        {
+          "task_id": "cpp_bounds_defect",
+          "category": "cpp_bounds",
+          "query_kind": "precise",
+          "query": "CircularQueue fetchSigned casts negative int32_t index to size_t",
+          "gold_files": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "status": "OK",
+          "ranker": "lgb_tuned",
+          "pool_size": 3,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 35.51,
+          "response_bytes": 587,
+          "est_tokens": 196,
+          "top3": [
+            "cpp/src/circular_queue.cpp",
+            "ts/web/voucherClient.ts",
+            "rust/src/packet_parser.rs"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "cpp_bounds_defect",
+          "category": "cpp_bounds",
+          "query_kind": "vague",
+          "query": "reading near the beginning with a negative offset hits out of range",
+          "gold_files": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "lgb_tuned",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 32.9,
+          "response_bytes": 472,
+          "est_tokens": 158,
+          "top3": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "cpp_bounds_defect",
+          "category": "cpp_bounds",
+          "query_kind": "inflected",
+          "query": "indexed slot lookups wrap signed offsets into huge positions",
+          "gold_files": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "status": "OK",
+          "ranker": "lgb_tuned",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 29.95,
+          "response_bytes": 431,
+          "est_tokens": 144,
+          "top3": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "cpp_bounds_defect",
+          "category": "cpp_bounds",
+          "query_kind": "terminology",
+          "query": "signed to unsigned conversion bypasses lower bound guard in buffer",
+          "gold_files": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "lgb_tuned",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 29.63,
+          "response_bytes": 472,
+          "est_tokens": 158,
+          "top3": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "php_logic_defect",
+          "category": "php_logic",
+          "query_kind": "precise",
+          "query": "TokenMatcher verifyDigest uses loose == instead of hash_equals",
+          "gold_files": [
+            "php/app/Security/TokenMatcher.php"
+          ],
+          "status": "OK",
+          "ranker": "lgb_tuned",
+          "pool_size": 2,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 31.74,
+          "response_bytes": 516,
+          "est_tokens": 172,
+          "top3": [
+            "php/app/Security/TokenMatcher.php",
+            "go/pkg/limiter/bucket.go"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "php_logic_defect",
+          "category": "php_logic",
+          "query_kind": "vague",
+          "query": "forged or type-juggled digests occasionally pass authenticity checks",
+          "gold_files": [
+            "php/app/Security/TokenMatcher.php"
+          ],
+          "status": "OK",
+          "ranker": "lgb_tuned",
+          "pool_size": 5,
+          "first_gold_rank": 2,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.5,
+          "ndcg10": 0.6309,
+          "latency_ms": 37.08,
+          "response_bytes": 744,
+          "est_tokens": 248,
+          "top3": [
+            "ts/web/voucherClient.ts",
+            "php/app/Security/TokenMatcher.php",
+            "py/billing/ledger.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "php_logic_defect",
+          "category": "php_logic",
+          "query_kind": "inflected",
+          "query": "comparing cryptographic signatures loosely accepts unexpected tokens",
+          "gold_files": [
+            "php/app/Security/TokenMatcher.php"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "lgb_tuned",
+          "pool_size": 2,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 31.65,
+          "response_bytes": 558,
+          "est_tokens": 186,
+          "top3": [
+            "php/app/Security/TokenMatcher.php",
+            "go/pkg/limiter/bucket.go"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "php_logic_defect",
+          "category": "php_logic",
+          "query_kind": "terminology",
+          "query": "non-constant-time equality allows magic hash validation bypass",
+          "gold_files": [
+            "php/app/Security/TokenMatcher.php"
+          ],
+          "status": "NO_MATCH",
+          "ranker": "light_c1",
+          "pool_size": 0,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 27.35,
+          "response_bytes": 438,
+          "est_tokens": 146,
+          "top3": [],
+          "degraded": []
+        },
+        {
+          "task_id": "cross_file_api_mismatch",
+          "category": "cross_file_api_mismatch",
+          "query_kind": "precise",
+          "query": "voucherClient sends voucherCode while voucherEndpoint reads voucher_code",
+          "gold_files": [
+            "ts/api/voucherEndpoint.ts",
+            "ts/web/voucherClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "lgb_tuned",
+          "pool_size": 5,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 38.97,
+          "response_bytes": 746,
+          "est_tokens": 249,
+          "top3": [
+            "ts/api/voucherEndpoint.ts",
+            "ts/web/voucherClient.ts",
+            "ts/billing/ledgerClient.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "cross_file_api_mismatch",
+          "category": "cross_file_api_mismatch",
+          "query_kind": "vague",
+          "query": "submitted promo codes vanish on the server and return zero discount",
+          "gold_files": [
+            "ts/api/voucherEndpoint.ts",
+            "ts/web/voucherClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "lgb_tuned",
+          "pool_size": 97,
+          "first_gold_rank": 2,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.5,
+          "ndcg10": 0.6509,
+          "latency_ms": 168.85,
+          "response_bytes": 1999,
+          "est_tokens": 667,
+          "top3": [
+            "ts/billing/discountCalc.ts",
+            "ts/api/voucherEndpoint.ts",
+            "ts/api/checkoutHandler.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "cross_file_api_mismatch",
+          "category": "cross_file_api_mismatch",
+          "query_kind": "inflected",
+          "query": "redeeming vouchers from the browser drops the entered field value",
+          "gold_files": [
+            "ts/api/voucherEndpoint.ts",
+            "ts/web/voucherClient.ts"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "lgb_tuned",
+          "pool_size": 4,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 34.36,
+          "response_bytes": 704,
+          "est_tokens": 235,
+          "top3": [
+            "ts/web/voucherClient.ts",
+            "ts/api/voucherEndpoint.ts",
+            "ts/billing/discountCalc.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "cross_file_api_mismatch",
+          "category": "cross_file_api_mismatch",
+          "query_kind": "terminology",
+          "query": "request payload key casing mismatch between frontend caller and handler",
+          "gold_files": [
+            "ts/api/voucherEndpoint.ts",
+            "ts/web/voucherClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "lgb_tuned",
+          "pool_size": 6,
+          "first_gold_rank": 6,
+          "any_in_pool": true,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": true,
+          "rr": 0.1667,
+          "ndcg10": 0.2184,
+          "latency_ms": 38.11,
+          "response_bytes": 814,
+          "est_tokens": 272,
+          "top3": [
+            "py/billing/webhook.py",
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/discountCalc.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "feature_impl_context",
+          "category": "feature_implementation",
+          "query_kind": "precise",
+          "query": "ingest_settlement webhook should surface record_payment errors instead of ignoring",
+          "gold_files": [
+            "py/billing/ledger.py",
+            "py/billing/webhook.py"
+          ],
+          "status": "OK",
+          "ranker": "lgb_tuned",
+          "pool_size": 5,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 41.55,
+          "response_bytes": 736,
+          "est_tokens": 246,
+          "top3": [
+            "py/billing/webhook.py",
+            "py/billing/ledger.py",
+            "ts/billing/discountCalc.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "feature_impl_context",
+          "category": "feature_implementation",
+          "query_kind": "vague",
+          "query": "add proper failure reporting when settlement callbacks fail to persist",
+          "gold_files": [
+            "py/billing/ledger.py",
+            "py/billing/webhook.py"
+          ],
+          "status": "OK",
+          "ranker": "lgb_tuned",
+          "pool_size": 5,
+          "first_gold_rank": 2,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.5,
+          "ndcg10": 0.6509,
+          "latency_ms": 40.87,
+          "response_bytes": 737,
+          "est_tokens": 246,
+          "top3": [
+            "ts/billing/ledgerClient.ts",
+            "py/billing/webhook.py",
+            "ts/billing/discountCalc.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "feature_impl_context",
+          "category": "feature_implementation",
+          "query_kind": "inflected",
+          "query": "reporting rejected payments back to webhook callers rather than returning ok",
+          "gold_files": [
+            "py/billing/ledger.py",
+            "py/billing/webhook.py"
+          ],
+          "status": "OK",
+          "ranker": "lgb_tuned",
+          "pool_size": 162,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 217.93,
+          "response_bytes": 1994,
+          "est_tokens": 665,
+          "top3": [
+            "py/billing/webhook.py",
+            "py/billing/ledger.py",
+            "ts/api/voucherEndpoint.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "feature_impl_context",
+          "category": "feature_implementation",
+          "query_kind": "terminology",
+          "query": "replace swallowed exception in callback handler with explicit error propagation",
+          "gold_files": [
+            "py/billing/ledger.py",
+            "py/billing/webhook.py"
+          ],
+          "status": "OK",
+          "ranker": "lgb_tuned",
+          "pool_size": 7,
+          "first_gold_rank": 2,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.5,
+          "ndcg10": 0.6241,
+          "latency_ms": 45.29,
+          "response_bytes": 895,
+          "est_tokens": 299,
+          "top3": [
+            "ts/api/checkoutHandler.ts",
+            "py/billing/webhook.py",
+            "ts/billing/discountCalc.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "architecture_understanding",
+          "category": "architecture_understanding",
+          "query_kind": "precise",
+          "query": "checkoutHandler calls computePromoDiscount and persistLedgerEntry",
+          "gold_files": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/discountCalc.ts",
+            "ts/billing/ledgerClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "lgb_tuned",
+          "pool_size": 47,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 91.75,
+          "response_bytes": 1968,
+          "est_tokens": 656,
+          "top3": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/ledgerClient.ts",
+            "ts/billing/discountCalc.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "architecture_understanding",
+          "category": "architecture_understanding",
+          "query_kind": "vague",
+          "query": "how does checkout flow from request entry through pricing into persistence",
+          "gold_files": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/discountCalc.ts",
+            "ts/billing/ledgerClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "lgb_tuned",
+          "pool_size": 6,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 0.9469,
+          "latency_ms": 44.08,
+          "response_bytes": 818,
+          "est_tokens": 273,
+          "top3": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/ledgerClient.ts",
+            "py/billing/ledger.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "architecture_understanding",
+          "category": "architecture_understanding",
+          "query_kind": "inflected",
+          "query": "tracing order pricing calculations and downstream storage writes",
+          "gold_files": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/discountCalc.ts",
+            "ts/billing/ledgerClient.ts"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "lgb_tuned",
+          "pool_size": 3,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 36.42,
+          "response_bytes": 629,
+          "est_tokens": 210,
+          "top3": [
+            "ts/billing/ledgerClient.ts",
+            "ts/billing/discountCalc.ts",
+            "ts/api/checkoutHandler.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "architecture_understanding",
+          "category": "architecture_understanding",
+          "query_kind": "terminology",
+          "query": "end to end path connecting purchase handler discount module and ledger writer",
+          "gold_files": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/discountCalc.ts",
+            "ts/billing/ledgerClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "lgb_tuned",
+          "pool_size": 7,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 0.906,
+          "latency_ms": 46.45,
+          "response_bytes": 898,
+          "est_tokens": 300,
+          "top3": [
+            "ts/api/checkoutHandler.ts",
+            "py/billing/ledger.py",
+            "ts/billing/ledgerClient.ts"
+          ],
+          "degraded": []
+        }
+      ]
+    },
+    "graph": {
+      "mode": "graph",
+      "query_count": 40,
+      "candidate_recall_any": 0.85,
+      "multifile_pool_coverage": 0.825,
+      "multifile_top10_coverage": 0.825,
+      "zero_candidate_rate": 0.075,
+      "no_match_rate": 0.075,
+      "hit_at_1": 0.65,
+      "hit_at_5": 0.85,
+      "hit_at_10": 0.85,
+      "mrr": 0.7375,
+      "ndcg_at_10": 0.7629,
+      "latency_p50_ms": 43.868,
+      "latency_p95_ms": 203.928,
+      "mean_response_bytes": 796.2,
+      "mean_est_tokens": 265.8,
+      "peak_py_alloc_mib": 57.5,
+      "rows": [
+        {
+          "task_id": "py_mutable_state",
+          "category": "python_mutable_state",
+          "query_kind": "precise",
+          "query": "attach_labels default list argument mutates shared state across calls",
+          "gold_files": [
+            "py/audit/marker.py"
+          ],
+          "status": "OK",
+          "ranker": "compact_gnn",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 4627.72,
+          "response_bytes": 424,
+          "est_tokens": 142,
+          "top3": [
+            "py/audit/marker.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "py_mutable_state",
+          "category": "python_mutable_state",
+          "query_kind": "vague",
+          "query": "metadata entries attached to one item leak into later unrelated items",
+          "gold_files": [
+            "py/audit/marker.py"
+          ],
+          "status": "OK",
+          "ranker": "compact_gnn",
+          "pool_size": 6,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 45.28,
+          "response_bytes": 813,
+          "est_tokens": 271,
+          "top3": [
+            "py/audit/marker.py",
+            "py/billing/ledger.py",
+            "ts/billing/ledgerClient.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "py_mutable_state",
+          "category": "python_mutable_state",
+          "query_kind": "inflected",
+          "query": "accumulating tags bleed across invocations even when none are passed",
+          "gold_files": [
+            "py/audit/marker.py"
+          ],
+          "status": "OK",
+          "ranker": "compact_gnn",
+          "pool_size": 2,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 39.82,
+          "response_bytes": 503,
+          "est_tokens": 168,
+          "top3": [
+            "py/billing/ledger.py",
+            "py/billing/webhook.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "py_mutable_state",
+          "category": "python_mutable_state",
+          "query_kind": "terminology",
+          "query": "previous record annotations unexpectedly persist on new objects",
+          "gold_files": [
+            "py/audit/marker.py"
+          ],
+          "status": "OK",
+          "ranker": "compact_gnn",
+          "pool_size": 7,
+          "first_gold_rank": 4,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.25,
+          "ndcg10": 0.4307,
+          "latency_ms": 45.88,
+          "response_bytes": 893,
+          "est_tokens": 298,
+          "top3": [
+            "py/billing/ledger.py",
+            "ts/billing/ledgerClient.ts",
+            "py/billing/webhook.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "java_string_eq",
+          "category": "java_string_comparison",
+          "query_kind": "precise",
+          "query": "TierSelector selectPlan compares planHeader string with == instead of equals",
+          "gold_files": [
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "status": "OK",
+          "ranker": "compact_gnn",
+          "pool_size": 12,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 61.6,
+          "response_bytes": 1326,
+          "est_tokens": 442,
+          "top3": [
+            "java/src/main/java/com/acme/TierSelector.java",
+            "rust/src/packet_parser.rs",
+            "py/audit/marker.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "java_string_eq",
+          "category": "java_string_comparison",
+          "query_kind": "vague",
+          "query": "some accounts are silently assigned to the wrong tier despite valid input",
+          "gold_files": [
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "status": "OK",
+          "ranker": "compact_gnn",
+          "pool_size": 2,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 37.96,
+          "response_bytes": 531,
+          "est_tokens": 177,
+          "top3": [
+            "java/src/main/java/com/acme/TierSelector.java",
+            "go/pkg/limiter/bucket.go"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "java_string_eq",
+          "category": "java_string_comparison",
+          "query_kind": "inflected",
+          "query": "selecting customer membership plans intermittently falls back to default",
+          "gold_files": [
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "status": "OK",
+          "ranker": "compact_gnn",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 37.29,
+          "response_bytes": 452,
+          "est_tokens": 151,
+          "top3": [
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "java_string_eq",
+          "category": "java_string_comparison",
+          "query_kind": "terminology",
+          "query": "valid header strings fail reference comparison during tier dispatching",
+          "gold_files": [
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "status": "OK",
+          "ranker": "compact_gnn",
+          "pool_size": 9,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 51.55,
+          "response_bytes": 1098,
+          "est_tokens": 366,
+          "top3": [
+            "java/src/main/java/com/acme/TierSelector.java",
+            "ts/api/voucherEndpoint.ts",
+            "php/app/Security/TokenMatcher.php"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "ts_currency_rounding",
+          "category": "ts_currency_contract",
+          "query_kind": "precise",
+          "query": "computePromoDiscount divides subtotalCents by 100 before multiplying percentOff",
+          "gold_files": [
+            "ts/billing/discountCalc.ts"
+          ],
+          "status": "OK",
+          "ranker": "compact_gnn",
+          "pool_size": 46,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 100.79,
+          "response_bytes": 1970,
+          "est_tokens": 657,
+          "top3": [
+            "ts/billing/discountCalc.ts",
+            "ts/api/voucherEndpoint.ts",
+            "ts/api/checkoutHandler.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "ts_currency_rounding",
+          "category": "ts_currency_contract",
+          "query_kind": "vague",
+          "query": "promotional savings appear roughly one hundred times smaller than expected",
+          "gold_files": [
+            "ts/billing/discountCalc.ts"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "compact_gnn",
+          "pool_size": 5,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 43.87,
+          "response_bytes": 797,
+          "est_tokens": 266,
+          "top3": [
+            "ts/billing/discountCalc.ts",
+            "php/app/Security/TokenMatcher.php",
+            "ts/api/checkoutHandler.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "ts_currency_rounding",
+          "category": "ts_currency_contract",
+          "query_kind": "inflected",
+          "query": "discounted totals barely change when a percentage coupon applies",
+          "gold_files": [
+            "ts/billing/discountCalc.ts"
+          ],
+          "status": "OK",
+          "ranker": "compact_gnn",
+          "pool_size": 4,
+          "first_gold_rank": 2,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.5,
+          "ndcg10": 0.6309,
+          "latency_ms": 49.52,
+          "response_bytes": 671,
+          "est_tokens": 224,
+          "top3": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/discountCalc.ts",
+            "ts/billing/ledgerClient.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "ts_currency_rounding",
+          "category": "ts_currency_contract",
+          "query_kind": "terminology",
+          "query": "off-by-factor currency arithmetic and strict threshold check on subtotal",
+          "gold_files": [
+            "ts/billing/discountCalc.ts"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "compact_gnn",
+          "pool_size": 4,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 45.98,
+          "response_bytes": 712,
+          "est_tokens": 238,
+          "top3": [
+            "ts/billing/discountCalc.ts",
+            "ts/api/voucherEndpoint.ts",
+            "ts/api/checkoutHandler.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "go_concurrency_race",
+          "category": "go_concurrency",
+          "query_kind": "precise",
+          "query": "TokenLedger Take updates concurrent map without mutex protection",
+          "gold_files": [
+            "go/pkg/limiter/bucket.go"
+          ],
+          "status": "OK",
+          "ranker": "compact_gnn",
+          "pool_size": 7,
+          "first_gold_rank": 2,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.5,
+          "ndcg10": 0.6309,
+          "latency_ms": 48.12,
+          "response_bytes": 908,
+          "est_tokens": 303,
+          "top3": [
+            "py/billing/ledger.py",
+            "go/pkg/limiter/bucket.go",
+            "ts/billing/ledgerClient.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "go_concurrency_race",
+          "category": "go_concurrency",
+          "query_kind": "vague",
+          "query": "service crashes under parallel bursts with inconsistent counter state",
+          "gold_files": [
+            "go/pkg/limiter/bucket.go"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "compact_gnn",
+          "pool_size": 2,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 37.35,
+          "response_bytes": 595,
+          "est_tokens": 199,
+          "top3": [
+            "py/billing/webhook.py",
+            "cpp/src/circular_queue.cpp"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "go_concurrency_race",
+          "category": "go_concurrency",
+          "query_kind": "inflected",
+          "query": "throttling quotas allow extra requests when goroutines compete",
+          "gold_files": [
+            "go/pkg/limiter/bucket.go"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "compact_gnn",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 33.18,
+          "response_bytes": 472,
+          "est_tokens": 158,
+          "top3": [
+            "go/pkg/limiter/bucket.go"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "go_concurrency_race",
+          "category": "go_concurrency",
+          "query_kind": "terminology",
+          "query": "unsynchronized shared balance lookup and decrement causes race",
+          "gold_files": [
+            "go/pkg/limiter/bucket.go"
+          ],
+          "status": "NO_MATCH",
+          "ranker": "light_c1",
+          "pool_size": 0,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 31.5,
+          "response_bytes": 439,
+          "est_tokens": 147,
+          "top3": [],
+          "degraded": []
+        },
+        {
+          "task_id": "rs_boundary_panic",
+          "category": "rust_boundary",
+          "query_kind": "precise",
+          "query": "parse_packet_size unwraps optional header and casts usize to u16",
+          "gold_files": [
+            "rust/src/packet_parser.rs"
+          ],
+          "status": "OK",
+          "ranker": "compact_gnn",
+          "pool_size": 3,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 40.28,
+          "response_bytes": 611,
+          "est_tokens": 204,
+          "top3": [
+            "rust/src/packet_parser.rs",
+            "cpp/src/circular_queue.cpp",
+            "java/src/main/java/com/acme/TierSelector.java"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "rs_boundary_panic",
+          "category": "rust_boundary",
+          "query_kind": "vague",
+          "query": "worker aborts on empty optional metadata or silently truncates large sizes",
+          "gold_files": [
+            "rust/src/packet_parser.rs"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "compact_gnn",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 36.88,
+          "response_bytes": 473,
+          "est_tokens": 158,
+          "top3": [
+            "rust/src/packet_parser.rs"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "rs_boundary_panic",
+          "category": "rust_boundary",
+          "query_kind": "inflected",
+          "query": "decoding oversized payloads wraps around to tiny lengths",
+          "gold_files": [
+            "rust/src/packet_parser.rs"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "compact_gnn",
+          "pool_size": 2,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 38.31,
+          "response_bytes": 542,
+          "est_tokens": 181,
+          "top3": [
+            "py/billing/webhook.py",
+            "py/billing/ledger.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "rs_boundary_panic",
+          "category": "rust_boundary",
+          "query_kind": "terminology",
+          "query": "missing envelope metadata triggers panic during length extraction",
+          "gold_files": [
+            "rust/src/packet_parser.rs"
+          ],
+          "status": "NO_MATCH",
+          "ranker": "light_c1",
+          "pool_size": 0,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 29.17,
+          "response_bytes": 439,
+          "est_tokens": 147,
+          "top3": [],
+          "degraded": []
+        },
+        {
+          "task_id": "cpp_bounds_defect",
+          "category": "cpp_bounds",
+          "query_kind": "precise",
+          "query": "CircularQueue fetchSigned casts negative int32_t index to size_t",
+          "gold_files": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "status": "OK",
+          "ranker": "compact_gnn",
+          "pool_size": 3,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 37.38,
+          "response_bytes": 590,
+          "est_tokens": 197,
+          "top3": [
+            "cpp/src/circular_queue.cpp",
+            "rust/src/packet_parser.rs",
+            "ts/web/voucherClient.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "cpp_bounds_defect",
+          "category": "cpp_bounds",
+          "query_kind": "vague",
+          "query": "reading near the beginning with a negative offset hits out of range",
+          "gold_files": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "compact_gnn",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 38.94,
+          "response_bytes": 474,
+          "est_tokens": 158,
+          "top3": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "cpp_bounds_defect",
+          "category": "cpp_bounds",
+          "query_kind": "inflected",
+          "query": "indexed slot lookups wrap signed offsets into huge positions",
+          "gold_files": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "status": "OK",
+          "ranker": "compact_gnn",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 38.51,
+          "response_bytes": 433,
+          "est_tokens": 145,
+          "top3": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "cpp_bounds_defect",
+          "category": "cpp_bounds",
+          "query_kind": "terminology",
+          "query": "signed to unsigned conversion bypasses lower bound guard in buffer",
+          "gold_files": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "compact_gnn",
+          "pool_size": 1,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 35.32,
+          "response_bytes": 474,
+          "est_tokens": 158,
+          "top3": [
+            "cpp/src/circular_queue.cpp"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "php_logic_defect",
+          "category": "php_logic",
+          "query_kind": "precise",
+          "query": "TokenMatcher verifyDigest uses loose == instead of hash_equals",
+          "gold_files": [
+            "php/app/Security/TokenMatcher.php"
+          ],
+          "status": "OK",
+          "ranker": "compact_gnn",
+          "pool_size": 2,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 36.49,
+          "response_bytes": 518,
+          "est_tokens": 173,
+          "top3": [
+            "php/app/Security/TokenMatcher.php",
+            "go/pkg/limiter/bucket.go"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "php_logic_defect",
+          "category": "php_logic",
+          "query_kind": "vague",
+          "query": "forged or type-juggled digests occasionally pass authenticity checks",
+          "gold_files": [
+            "php/app/Security/TokenMatcher.php"
+          ],
+          "status": "OK",
+          "ranker": "compact_gnn",
+          "pool_size": 5,
+          "first_gold_rank": 2,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.5,
+          "ndcg10": 0.6309,
+          "latency_ms": 45.3,
+          "response_bytes": 746,
+          "est_tokens": 249,
+          "top3": [
+            "ts/web/voucherClient.ts",
+            "php/app/Security/TokenMatcher.php",
+            "go/pkg/limiter/bucket.go"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "php_logic_defect",
+          "category": "php_logic",
+          "query_kind": "inflected",
+          "query": "comparing cryptographic signatures loosely accepts unexpected tokens",
+          "gold_files": [
+            "php/app/Security/TokenMatcher.php"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "compact_gnn",
+          "pool_size": 2,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 35.03,
+          "response_bytes": 560,
+          "est_tokens": 187,
+          "top3": [
+            "php/app/Security/TokenMatcher.php",
+            "go/pkg/limiter/bucket.go"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "php_logic_defect",
+          "category": "php_logic",
+          "query_kind": "terminology",
+          "query": "non-constant-time equality allows magic hash validation bypass",
+          "gold_files": [
+            "php/app/Security/TokenMatcher.php"
+          ],
+          "status": "NO_MATCH",
+          "ranker": "light_c1",
+          "pool_size": 0,
+          "first_gold_rank": null,
+          "any_in_pool": false,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": false,
+          "hit10": false,
+          "rr": 0.0,
+          "ndcg10": 0.0,
+          "latency_ms": 31.17,
+          "response_bytes": 439,
+          "est_tokens": 147,
+          "top3": [],
+          "degraded": []
+        },
+        {
+          "task_id": "cross_file_api_mismatch",
+          "category": "cross_file_api_mismatch",
+          "query_kind": "precise",
+          "query": "voucherClient sends voucherCode while voucherEndpoint reads voucher_code",
+          "gold_files": [
+            "ts/api/voucherEndpoint.ts",
+            "ts/web/voucherClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "compact_gnn",
+          "pool_size": 5,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 44.01,
+          "response_bytes": 747,
+          "est_tokens": 249,
+          "top3": [
+            "ts/api/voucherEndpoint.ts",
+            "ts/web/voucherClient.ts",
+            "ts/billing/discountCalc.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "cross_file_api_mismatch",
+          "category": "cross_file_api_mismatch",
+          "query_kind": "vague",
+          "query": "submitted promo codes vanish on the server and return zero discount",
+          "gold_files": [
+            "ts/api/voucherEndpoint.ts",
+            "ts/web/voucherClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "compact_gnn",
+          "pool_size": 97,
+          "first_gold_rank": 2,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.5,
+          "ndcg10": 0.6509,
+          "latency_ms": 203.93,
+          "response_bytes": 1996,
+          "est_tokens": 666,
+          "top3": [
+            "ts/billing/discountCalc.ts",
+            "ts/api/voucherEndpoint.ts",
+            "ts/api/checkoutHandler.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "cross_file_api_mismatch",
+          "category": "cross_file_api_mismatch",
+          "query_kind": "inflected",
+          "query": "redeeming vouchers from the browser drops the entered field value",
+          "gold_files": [
+            "ts/api/voucherEndpoint.ts",
+            "ts/web/voucherClient.ts"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "compact_gnn",
+          "pool_size": 4,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 41.56,
+          "response_bytes": 705,
+          "est_tokens": 235,
+          "top3": [
+            "ts/web/voucherClient.ts",
+            "ts/api/voucherEndpoint.ts",
+            "ts/api/checkoutHandler.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "cross_file_api_mismatch",
+          "category": "cross_file_api_mismatch",
+          "query_kind": "terminology",
+          "query": "request payload key casing mismatch between frontend caller and handler",
+          "gold_files": [
+            "ts/api/voucherEndpoint.ts",
+            "ts/web/voucherClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "compact_gnn",
+          "pool_size": 6,
+          "first_gold_rank": 4,
+          "any_in_pool": true,
+          "all_in_pool": false,
+          "all_in_top10": false,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.25,
+          "ndcg10": 0.2641,
+          "latency_ms": 46.31,
+          "response_bytes": 816,
+          "est_tokens": 272,
+          "top3": [
+            "py/billing/webhook.py",
+            "ts/api/checkoutHandler.ts",
+            "py/billing/ledger.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "feature_impl_context",
+          "category": "feature_implementation",
+          "query_kind": "precise",
+          "query": "ingest_settlement webhook should surface record_payment errors instead of ignoring",
+          "gold_files": [
+            "py/billing/ledger.py",
+            "py/billing/webhook.py"
+          ],
+          "status": "OK",
+          "ranker": "compact_gnn",
+          "pool_size": 5,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 45.56,
+          "response_bytes": 738,
+          "est_tokens": 246,
+          "top3": [
+            "py/billing/webhook.py",
+            "py/billing/ledger.py",
+            "ts/api/checkoutHandler.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "feature_impl_context",
+          "category": "feature_implementation",
+          "query_kind": "vague",
+          "query": "add proper failure reporting when settlement callbacks fail to persist",
+          "gold_files": [
+            "py/billing/ledger.py",
+            "py/billing/webhook.py"
+          ],
+          "status": "OK",
+          "ranker": "compact_gnn",
+          "pool_size": 5,
+          "first_gold_rank": 2,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.5,
+          "ndcg10": 0.6934,
+          "latency_ms": 42.89,
+          "response_bytes": 739,
+          "est_tokens": 247,
+          "top3": [
+            "ts/billing/ledgerClient.ts",
+            "py/billing/webhook.py",
+            "py/billing/ledger.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "feature_impl_context",
+          "category": "feature_implementation",
+          "query_kind": "inflected",
+          "query": "reporting rejected payments back to webhook callers rather than returning ok",
+          "gold_files": [
+            "py/billing/ledger.py",
+            "py/billing/webhook.py"
+          ],
+          "status": "OK",
+          "ranker": "compact_gnn",
+          "pool_size": 162,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 214.69,
+          "response_bytes": 1990,
+          "est_tokens": 664,
+          "top3": [
+            "py/billing/webhook.py",
+            "py/billing/ledger.py",
+            "ts/api/voucherEndpoint.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "feature_impl_context",
+          "category": "feature_implementation",
+          "query_kind": "terminology",
+          "query": "replace swallowed exception in callback handler with explicit error propagation",
+          "gold_files": [
+            "py/billing/ledger.py",
+            "py/billing/webhook.py"
+          ],
+          "status": "OK",
+          "ranker": "compact_gnn",
+          "pool_size": 7,
+          "first_gold_rank": 2,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": false,
+          "hit5": true,
+          "hit10": true,
+          "rr": 0.5,
+          "ndcg10": 0.6509,
+          "latency_ms": 50.38,
+          "response_bytes": 897,
+          "est_tokens": 299,
+          "top3": [
+            "ts/api/checkoutHandler.ts",
+            "py/billing/webhook.py",
+            "cpp/src/circular_queue.cpp"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "architecture_understanding",
+          "category": "architecture_understanding",
+          "query_kind": "precise",
+          "query": "checkoutHandler calls computePromoDiscount and persistLedgerEntry",
+          "gold_files": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/discountCalc.ts",
+            "ts/billing/ledgerClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "compact_gnn",
+          "pool_size": 47,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 101.65,
+          "response_bytes": 1970,
+          "est_tokens": 657,
+          "top3": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/ledgerClient.ts",
+            "ts/billing/discountCalc.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "architecture_understanding",
+          "category": "architecture_understanding",
+          "query_kind": "vague",
+          "query": "how does checkout flow from request entry through pricing into persistence",
+          "gold_files": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/discountCalc.ts",
+            "ts/billing/ledgerClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "compact_gnn",
+          "pool_size": 6,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 0.9325,
+          "latency_ms": 47.13,
+          "response_bytes": 818,
+          "est_tokens": 273,
+          "top3": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/ledgerClient.ts",
+            "py/billing/ledger.py"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "architecture_understanding",
+          "category": "architecture_understanding",
+          "query_kind": "inflected",
+          "query": "tracing order pricing calculations and downstream storage writes",
+          "gold_files": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/discountCalc.ts",
+            "ts/billing/ledgerClient.ts"
+          ],
+          "status": "WEAK_EVIDENCE",
+          "ranker": "compact_gnn",
+          "pool_size": 3,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 38.23,
+          "response_bytes": 631,
+          "est_tokens": 211,
+          "top3": [
+            "ts/billing/ledgerClient.ts",
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/discountCalc.ts"
+          ],
+          "degraded": []
+        },
+        {
+          "task_id": "architecture_understanding",
+          "category": "architecture_understanding",
+          "query_kind": "terminology",
+          "query": "end to end path connecting purchase handler discount module and ledger writer",
+          "gold_files": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/discountCalc.ts",
+            "ts/billing/ledgerClient.ts"
+          ],
+          "status": "OK",
+          "ranker": "compact_gnn",
+          "pool_size": 7,
+          "first_gold_rank": 1,
+          "any_in_pool": true,
+          "all_in_pool": true,
+          "all_in_top10": true,
+          "hit1": true,
+          "hit5": true,
+          "hit10": true,
+          "rr": 1.0,
+          "ndcg10": 1.0,
+          "latency_ms": 46.42,
+          "response_bytes": 899,
+          "est_tokens": 300,
+          "top3": [
+            "ts/api/checkoutHandler.ts",
+            "ts/billing/ledgerClient.ts",
+            "ts/billing/discountCalc.ts"
+          ],
+          "degraded": []
+        }
+      ]
+    }
+  },
+  "titan_replay_diagnostic_only": [
+    {
+      "query_id": "titan_orig_vague",
+      "mode": "light",
+      "actual_ranker": "light_c1",
+      "status": "WEAK_EVIDENCE",
+      "pool_size": 2,
+      "tenant_router_rank": 1,
+      "ranking_ms": 0.06,
+      "total_ms": 497.14,
+      "top5": [
+        "java/src/main/java/io/titan/TenantRouter.java",
+        "go.mod"
+      ],
+      "degraded": null
+    },
+    {
+      "query_id": "titan_orig_vague",
+      "mode": "fast",
+      "actual_ranker": "lgb_tuned",
+      "status": "WEAK_EVIDENCE",
+      "pool_size": 2,
+      "tenant_router_rank": 1,
+      "ranking_ms": 10.702,
+      "total_ms": 217.64,
+      "top5": [
+        "java/src/main/java/io/titan/TenantRouter.java",
+        "go.mod"
+      ],
+      "degraded": null
+    },
+    {
+      "query_id": "titan_orig_vague",
+      "mode": "graph",
+      "actual_ranker": "compact_gnn",
+      "status": "WEAK_EVIDENCE",
+      "pool_size": 2,
+      "tenant_router_rank": 1,
+      "ranking_ms": 18.113,
+      "total_ms": 219.47,
+      "top5": [
+        "java/src/main/java/io/titan/TenantRouter.java",
+        "go.mod"
+      ],
+      "degraded": null
+    },
+    {
+      "query_id": "titan_run2_vague",
+      "mode": "light",
+      "actual_ranker": "light_c1",
+      "status": "WEAK_EVIDENCE",
+      "pool_size": 2,
+      "tenant_router_rank": 1,
+      "ranking_ms": 0.051,
+      "total_ms": 217.3,
+      "top5": [
+        "java/src/main/java/io/titan/TenantRouter.java",
+        "go.mod"
+      ],
+      "degraded": null
+    },
+    {
+      "query_id": "titan_run2_vague",
+      "mode": "fast",
+      "actual_ranker": "lgb_tuned",
+      "status": "WEAK_EVIDENCE",
+      "pool_size": 2,
+      "tenant_router_rank": 1,
+      "ranking_ms": 0.568,
+      "total_ms": 204.81,
+      "top5": [
+        "java/src/main/java/io/titan/TenantRouter.java",
+        "go.mod"
+      ],
+      "degraded": null
+    },
+    {
+      "query_id": "titan_run2_vague",
+      "mode": "graph",
+      "actual_ranker": "compact_gnn",
+      "status": "WEAK_EVIDENCE",
+      "pool_size": 2,
+      "tenant_router_rank": 1,
+      "ranking_ms": 2.123,
+      "total_ms": 204.12,
+      "top5": [
+        "java/src/main/java/io/titan/TenantRouter.java",
+        "go.mod"
+      ],
+      "degraded": null
+    },
+    {
+      "query_id": "titan_precise",
+      "mode": "light",
+      "actual_ranker": "light_c1",
+      "status": "OK",
+      "pool_size": 2,
+      "tenant_router_rank": 1,
+      "ranking_ms": 0.048,
+      "total_ms": 208.75,
+      "top5": [
+        "java/src/main/java/io/titan/TenantRouter.java",
+        "go.mod"
+      ],
+      "degraded": null
+    },
+    {
+      "query_id": "titan_precise",
+      "mode": "fast",
+      "actual_ranker": "lgb_tuned",
+      "status": "OK",
+      "pool_size": 2,
+      "tenant_router_rank": 1,
+      "ranking_ms": 0.338,
+      "total_ms": 202.57,
+      "top5": [
+        "java/src/main/java/io/titan/TenantRouter.java",
+        "go.mod"
+      ],
+      "degraded": null
+    },
+    {
+      "query_id": "titan_precise",
+      "mode": "graph",
+      "actual_ranker": "compact_gnn",
+      "status": "OK",
+      "pool_size": 2,
+      "tenant_router_rank": 1,
+      "ranking_ms": 1.487,
+      "total_ms": 215.71,
+      "top5": [
+        "java/src/main/java/io/titan/TenantRouter.java",
+        "go.mod"
+      ],
+      "degraded": null
+    }
+  ]
+}
