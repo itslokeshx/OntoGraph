@@ -4,17 +4,25 @@
 
 ## 1. Install (Local Editable / Optional Extras)
 
-Basic local codebase intelligence + MCP server (no PyTorch or LightGBM required):
+Basic local codebase intelligence + MCP server (zero ML, isolated `~/.local/share/ontograph/venv`, stable `~/.local/bin/ontograph`):
 
 ```bash
-uv sync --extra mcp
+./scripts/install.sh
 ```
 
-Optional learned bug-localization rankers (`fast` = LightGBM, `graph` = PyTorch Compact GNN):
+Optional learned bug-localization rankers (`fast` = LightGBM, `graph` = CPU PyTorch Compact GNN):
 
 ```bash
-# Install `lightgbm` (fast mode) and/or CPU `torch` + `safetensors` (graph mode) in your env.
+./scripts/install.sh --with-lightgbm   # or --with-ml-cpu
+ontograph runtime status
 ontograph doctor --mcp
+```
+
+Provision a verified **local** model bundle (weights are never auto-downloaded until upstream dataset rights are cleared):
+
+```bash
+ontograph runtime provision-model --kind lightgbm --source /path/to/lightgbm_lambdamart_s42_tuned
+ontograph runtime provision-model --kind compact_gnn --source /path/to/compact_typed_s42_full_v1
 ```
 
 Index a repository once before starting the MCP server (read-only afterward):
@@ -42,7 +50,12 @@ ontograph mcp-config --client devin --workspace /path/to/repo --transport stream
 ontograph mcp-config --client generic --workspace /path/to/repo
 ```
 
-Use `--command /full/path/to/.venv/bin/ontograph` if your IDE does not inherit your shell `PATH`.
+Use `--command ~/.local/bin/ontograph` (or the absolute executable path printed by `./scripts/install.sh`) if your IDE does not inherit your shell `PATH`.
+Pass `--dynamic` (plus repeatable `--allowed-root /path/to/projects` for global `auto` configs) to avoid editing workspace paths when switching projects:
+- `vscode` / `cursor`: `${workspaceFolder}`
+- `claude-code`: `${CLAUDE_PROJECT_DIR:-.}`
+- `opencode` (project-local): `.`
+- `antigravity`, `codex`, `gemini-cli`, `windsurf`, `cline`, `roo-code`, `generic`: `auto` (resolves client env -> legacy MCP `roots/list` where supported -> authorized launch CWD with nearest `.git` root; deprecated in MCP `2026-07-28`, SEP-2577).
 Paths with spaces or Unicode are emitted safely as discrete JSON/TOML array elements.
 
 ## 3. Running Transports Manually
@@ -87,12 +100,12 @@ OpenCode initializes MCP servers asynchronously (`~1–3s` after server boot). R
 ### Installing Learned Ranking Models (Optional)
 Default `--bug-mode auto` selects `compact_gnn -> lgb_tuned -> light_c1` lazily (no eager loading on status checks). In `auto` mode, choosing `light_c1` on a zero-ML install returns `deg: false`. Explicit `--mode graph` or `--mode fast` overrides return `deg: true` with fallback metadata if unavailable. Note that exported Compact GNN `.npz` weights are pickle-free storage only — `CompactGNNRanker` still requires PyTorch.
 
-To install the dedicated CPU-only ML runtime separately without adding PyTorch to the lean core environment:
+To install the isolated CPU-only ML runtime separately without adding PyTorch to the lean core environment:
 
 ```bash
-uv venv .venv-ml --python 3.12
-uv pip install --python .venv-ml/bin/python -e ".[mcp]"
-uv pip install --python .venv-ml/bin/python --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-ml-cpu.txt
+./scripts/install.sh --with-ml-cpu
+# or equivalently:
+ontograph runtime install-ml --tier ml-cpu --requirements requirements-ml-cpu.txt
 ```
 
 Held-out single-seed (`seed=42`, `n = 1,892`) reference (`reports/phase03/test_final_evaluation.md`):

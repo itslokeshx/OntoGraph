@@ -1,0 +1,395 @@
+"""Safe dynamic workspace resolution and isolated per-workspace MCP state registry."""
+
+from __future__ import annotations
+
+import os
+import threading
+import urllib.parse
+import urllib.request
+from collections import OrderedDict
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from ontograph.errors import OntoGraphError, WorkspaceSecurityError
+from ontograph.mcp.config import MCPServerConfig
+from ontograph.mcp.lifecycle import MCPAppState
+
+ALLOWED_WORKSPACE_ENV_VARS: tuple[str, ...] = (
+    "ONTOGRAPH_WORKSPACE",
+    "CLAUDE_PROJECT_DIR",
+)
+
+
+class WorkspaceResolutionError(OntoGraphError):
+    """Raised when `--workspace auto` cannot safely identify one authorized workspace."""
+
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        *,
+        choices: tuple[str, ...] = (),
+    ) -> None:
+        super().__init__(message)
+        self.code = code
+        self.choices = choices
+
+
+@dataclass(frozen=True)
+class ResolvedWorkspace:
+    root: Path
+    source: str
+    repo_root_adjusted: bool = False
+
+
+def normalize_allowed_roots(raw_roots: Sequence[str | Path]) -> tuple[Path, ...]:
+    out: list[Path] = []
+    seen: set[Path] = set()
+    for raw in raw_roots:
+        s = str(raw).strip()
+        if not s or "\x00" in s or "://" in s:
+            raise WorkspaceSecurityError(f"Invalid --allowed-root value: {raw!r}")
+        p = Path(s).expanduser()
+        if not p.exists():
+            raise WorkspaceSecurityError(f"Authorized root does not exist: {raw}")
+        canon = Path(os.path.realpath(p))
+        if not canon.is_dir():
+            raise WorkspaceSecurityError(f"Authorized root is not a directory: {canon}")
+        if is_filesystem_root(canon):
+            raise WorkspaceSecurityError("Refusing filesystem root as --allowed-root.")
+        if canon not in seen:
+            seen.add(canon)
+            out.append(canon)
+    return tuple(out)
+
+
+def is_filesystem_root(path: Path) -> bool:
+    anchor = Path(path.anchor) if path.anchor else Path("/")
+    return path == anchor
+
+
+def is_forbidden_workspace_root(path: Path) -> bool:
+    if is_filesystem_root(path):
+        return True
+    try:
+        home = Path(os.path.realpath(Path.home()))
+    except Exception:
+        return False
+    return path == home
+
+
+def is_within_allowed_roots(path: Path, allowed_roots: tuple[Path, ...]) -> bool:
+    if not allowed_roots:
+        return True
+    for root in allowed_roots:
+        try:
+            path.relative_to(root)
+            return True
+        except ValueError:
+            continue
+    return False
+
+
+def parse_file_uri(uri: str) -> Path:
+    """Parse a local `file://` URI strictly, rejecting remote hosts, queries, and NUL bytes."""
+    if not uri or "\x00" in uri:
+        raise WorkspaceResolutionError("REMOTE_ROOT_REJECTED", "Empty or NUL-containing root URI.")
+    parsed = urllib.parse.urlparse(uri)
+    if parsed.scheme.lower() != "file":
+        raise WorkspaceResolutionError(
+            "REMOTE_ROOT_REJECTED",
+            f"Only local file:// workspace roots are accepted (got {parsed.scheme!r}).",
+        )
+    if parsed.netloc not in ("", "localhost"):
+        raise WorkspaceResolutionError(
+            "REMOTE_ROOT_REJECTED",
+            f"Remote file URI host rejected: {parsed.netloc!r}.",
+        )
+    if parsed.query or parsed.fragment:
+        raise WorkspaceResolutionError(
+            "REMOTE_ROOT_REJECTED",
+            "Root URI must not contain query or fragment components.",
+        )
+    raw_path = urllib.request.url2pathname(urllib.parse.unquote(parsed.path))
+    if not raw_path or "\x00" in raw_path:
+        raise WorkspaceResolutionError("REMOTE_ROOT_REJECTED", "Empty file URI path.")
+    p = Path(raw_path)
+    if not p.is_absolute():
+        raise WorkspaceResolutionError("REMOTE_ROOT_REJECTED", "Root URI must be absolute.")
+    if not p.exists():
+        raise WorkspaceResolutionError(
+            "WORKSPACE_UNRESOLVED", f"Declared root does not exist: {raw_path}"
+        )
+    canon = Path(os.path.realpath(p))
+    if not canon.is_dir():
+        raise WorkspaceResolutionError(
+            "WORKSPACE_UNRESOLVED", f"Declared root is not a directory: {canon}"
+        )
+    return canon
+
+
+def nearest_repo_root(
+    start: Path,
+    *,
+    allowed_roots: tuple[Path, ...] = (),
+) -> tuple[Path, bool]:
+    """Walk upward only to the nearest `.git` directory/file, stopping before home/root/boundary.
+
+    Handles both monorepo subdirectories (walks up to monorepo root) and nested repos (stops at
+    the nested repo's own `.git`).
+    """
+    cur = start
+    home = Path(os.path.realpath(Path.home()))
+    while True:
+        if (cur / ".git").exists():
+            return cur, cur != start
+        parent = cur.parent
+        if parent in (cur, home) or is_filesystem_root(parent):
+            return start, False
+        if allowed_roots and not is_within_allowed_roots(parent, allowed_roots):
+            return start, False
+        cur = parent
+
+
+def _validate_candidate_dir(
+    raw_path: str | Path,
+    *,
+    allowed_roots: tuple[Path, ...],
+    source: str,
+) -> ResolvedWorkspace:
+    raw_s = str(raw_path).strip()
+    if not raw_s or "\x00" in raw_s or "://" in raw_s:
+        raise WorkspaceResolutionError(
+            "WORKSPACE_UNAUTHORIZED",
+            f"Invalid workspace path from {source}.",
+        )
+    p = Path(raw_s).expanduser()
+    if not p.exists():
+        raise WorkspaceResolutionError(
+            "WORKSPACE_UNRESOLVED",
+            f"Workspace from {source} does not exist: {raw_s}",
+        )
+    canon = Path(os.path.realpath(p))
+    if not canon.is_dir():
+        raise WorkspaceResolutionError(
+            "WORKSPACE_UNRESOLVED",
+            f"Workspace from {source} is not a directory: {canon}",
+        )
+    if is_forbidden_workspace_root(canon):
+        raise WorkspaceResolutionError(
+            "WORKSPACE_UNAUTHORIZED",
+            f"Refusing filesystem root or home directory from {source}. "
+            "Pass --workspace /path/to/project.",
+        )
+    if not is_within_allowed_roots(canon, allowed_roots):
+        raise WorkspaceResolutionError(
+            "WORKSPACE_UNAUTHORIZED",
+            f"Workspace from {source} is outside configured --allowed-root boundaries.",
+        )
+    repo_root, adjusted = nearest_repo_root(canon, allowed_roots=allowed_roots)
+    if is_forbidden_workspace_root(repo_root) or not is_within_allowed_roots(
+        repo_root, allowed_roots
+    ):
+        return ResolvedWorkspace(root=canon, source=source, repo_root_adjusted=False)
+    return ResolvedWorkspace(root=repo_root, source=source, repo_root_adjusted=adjusted)
+
+
+def _has_existing_index(root: Path, cache_dir: Path | None = None) -> bool:
+    from ontograph.config import default_workspace_cache_dir
+
+    cdir = cache_dir if cache_dir is not None else default_workspace_cache_dir(root)
+    return (cdir / "index.db").is_file()
+
+
+def resolve_workspace_candidate(
+    *,
+    explicit_workspace: str | Path | None = None,
+    allowed_roots: Sequence[str | Path] = (),
+    env: Mapping[str, str] | None = None,
+    roots_uris: Sequence[str] = (),
+    cwd: str | Path | None = None,
+    cache_dir_override: Path | None = None,
+) -> ResolvedWorkspace:
+    """Resolve one authorized workspace deterministically with explicit fallback errors."""
+    norm_allowed = normalize_allowed_roots(allowed_roots)
+    if explicit_workspace is not None and str(explicit_workspace).strip().lower() != "auto":
+        raw_s = str(explicit_workspace).strip()
+        if not raw_s or "\x00" in raw_s or "://" in raw_s:
+            raise WorkspaceSecurityError("Invalid or remote workspace root is forbidden")
+        p = Path(raw_s).expanduser()
+        if not p.exists():
+            raise WorkspaceSecurityError(f"Configured workspace does not exist: {raw_s}")
+        canon = Path(os.path.realpath(p))
+        if not canon.is_dir():
+            raise WorkspaceSecurityError(f"Configured workspace is not a directory: {canon}")
+        if norm_allowed and not is_within_allowed_roots(canon, norm_allowed):
+            raise WorkspaceResolutionError(
+                "WORKSPACE_UNAUTHORIZED",
+                "Configured workspace is outside --allowed-root boundaries.",
+            )
+        return ResolvedWorkspace(root=canon, source="explicit")
+
+    eff_env = os.environ if env is None else env
+    for key in ALLOWED_WORKSPACE_ENV_VARS:
+        val = eff_env.get(key, "").strip()
+        if val:
+            return _validate_candidate_dir(
+                val, allowed_roots=norm_allowed, source=f"env:{key}"
+            )
+
+    if roots_uris:
+        valid_roots: list[Path] = []
+        seen: set[Path] = set()
+        for uri in roots_uris:
+            rpath = parse_file_uri(uri)
+            if is_forbidden_workspace_root(rpath):
+                continue
+            if not is_within_allowed_roots(rpath, norm_allowed):
+                continue
+            rr, _ = nearest_repo_root(rpath, allowed_roots=norm_allowed)
+            chosen = (
+                rr
+                if (
+                    not is_forbidden_workspace_root(rr)
+                    and is_within_allowed_roots(rr, norm_allowed)
+                )
+                else rpath
+            )
+            if chosen not in seen:
+                seen.add(chosen)
+                valid_roots.append(chosen)
+        if not valid_roots:
+            raise WorkspaceResolutionError(
+                "WORKSPACE_UNAUTHORIZED",
+                "No declared MCP root is authorized and non-root. "
+                "Run `ontograph setup --workspace /path/to/project`.",
+            )
+        if len(valid_roots) == 1:
+            return ResolvedWorkspace(root=valid_roots[0], source="mcp_roots")
+        indexed = [r for r in valid_roots if _has_existing_index(r, cache_dir_override)]
+        if len(indexed) == 1:
+            return ResolvedWorkspace(root=indexed[0], source="mcp_roots:indexed")
+        raise WorkspaceResolutionError(
+            "AMBIGUOUS_WORKSPACE",
+            "Multiple authorized workspace roots were provided; cannot pick one safely. "
+            "Configure an explicit --workspace or narrow to one project folder.",
+            choices=tuple(r.name for r in valid_roots),
+        )
+
+    eff_cwd = Path(os.getcwd()) if cwd is None else Path(cwd)
+    try:
+        return _validate_candidate_dir(eff_cwd, allowed_roots=norm_allowed, source="launch_cwd")
+    except WorkspaceResolutionError as exc:
+        raise WorkspaceResolutionError(
+            exc.code,
+            f"{exc} Fallback: run `ontograph setup --workspace /path/to/project` "
+            "or pass `--workspace /path/to/project`.",
+        ) from exc
+
+
+class WorkspaceStateRegistry:
+    """Thread-safe bounded LRU mapping of canonical workspace root -> isolated `MCPAppState`."""
+
+    def __init__(
+        self,
+        template_config: MCPServerConfig,
+        *,
+        max_workspaces: int = 8,
+    ) -> None:
+        self._template = template_config
+        self._max = max(1, int(max_workspaces))
+        self._lock = threading.Lock()
+        self._states: OrderedDict[Path, MCPAppState] = OrderedDict()
+
+    def get_or_create(self, workspace_root: Path) -> MCPAppState:
+        canon = Path(os.path.realpath(workspace_root))
+        if self._template.allowed_roots and not is_within_allowed_roots(
+            canon, self._template.allowed_roots
+        ):
+            raise WorkspaceResolutionError(
+                "WORKSPACE_UNAUTHORIZED",
+                "Workspace is outside authorized --allowed-root boundaries.",
+            )
+        if is_forbidden_workspace_root(canon):
+            raise WorkspaceResolutionError(
+                "WORKSPACE_UNAUTHORIZED",
+                "Refusing filesystem root or home directory as workspace.",
+            )
+        evicted: list[MCPAppState] = []
+        with self._lock:
+            existing = self._states.get(canon)
+            if existing is not None:
+                self._states.move_to_end(canon)
+                return existing
+            cfg = MCPServerConfig(
+                workspace=canon,
+                cache_dir=self._template.cache_dir,
+                transport=self._template.transport,
+                host=self._template.host,
+                port=self._template.port,
+                streamable_http_path=self._template.streamable_http_path,
+                allowed_hosts=self._template.allowed_hosts,
+                allowed_origins=self._template.allowed_origins,
+                output_mode=self._template.output_mode,
+                default_budget=self._template.default_budget,
+                default_bug_mode=self._template.default_bug_mode,
+                model_root=self._template.model_root,
+                lightgbm_dir=self._template.lightgbm_dir,
+                gnn_dir=self._template.gnn_dir,
+                cpu_threads=self._template.cpu_threads,
+                max_request_body_bytes=self._template.max_request_body_bytes,
+                inline_log_max_bytes=self._template.inline_log_max_bytes,
+                max_concurrent_requests=self._template.max_concurrent_requests,
+                rate_limit_per_minute=self._template.rate_limit_per_minute,
+                request_timeout_s=self._template.request_timeout_s,
+                expansion_ttl_s=self._template.expansion_ttl_s,
+                max_expansion_handles=self._template.max_expansion_handles,
+                log_file=self._template.log_file,
+                bearer_token_env=self._template.bearer_token_env,
+                issuer_url=self._template.issuer_url,
+                resource_server_url=self._template.resource_server_url,
+                required_scopes=self._template.required_scopes,
+                jwks_url=self._template.jwks_url,
+                jwt_algorithms=self._template.jwt_algorithms,
+                jwt_public_key_pem_env=self._template.jwt_public_key_pem_env,
+                workspace_claim=self._template.workspace_claim,
+                allow_non_loopback=self._template.allow_non_loopback,
+                tls_terminated=self._template.tls_terminated,
+                require_auth=self._template.require_auth,
+                dynamic_workspace=False,
+                allowed_roots=self._template.allowed_roots,
+            )
+            state = MCPAppState(cfg)
+            self._states[canon] = state
+            while len(self._states) > self._max:
+                _, old_state = self._states.popitem(last=False)
+                evicted.append(old_state)
+        for old in evicted:
+            old.close()
+        return state
+
+    def active_workspaces(self) -> list[Path]:
+        with self._lock:
+            return list(self._states.keys())
+
+    def close_all(self) -> None:
+        with self._lock:
+            items = list(self._states.values())
+            self._states.clear()
+        for st in items:
+            st.close()
+
+
+__all__ = [
+    "ALLOWED_WORKSPACE_ENV_VARS",
+    "ResolvedWorkspace",
+    "WorkspaceResolutionError",
+    "WorkspaceStateRegistry",
+    "is_forbidden_workspace_root",
+    "is_within_allowed_roots",
+    "nearest_repo_root",
+    "normalize_allowed_roots",
+    "parse_file_uri",
+    "resolve_workspace_candidate",
+]

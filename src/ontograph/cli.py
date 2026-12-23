@@ -216,6 +216,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
 
         ranker_status: dict[str, Any] = {
             "light": {
+                "runtime_installed": True,
                 "runtime_available": True,
                 "bundle_available": False,
                 "bundle_verified": True,
@@ -223,6 +224,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
                 "active": False,
             },
             "fast": {
+                "runtime_installed": lgb_pkg,
                 "runtime_available": lgb_pkg,
                 "bundle_available": bundle_health["lightgbm_tuned"]["bundle_available"],
                 "bundle_verified": bundle_health["lightgbm_tuned"]["bundle_verified"],
@@ -230,6 +232,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
                 "active": False,
             },
             "graph": {
+                "runtime_installed": torch_pkg,
                 "runtime_available": torch_pkg,
                 "bundle_available": bundle_health["compact_gnn"]["bundle_available"],
                 "bundle_verified": bundle_health["compact_gnn"]["bundle_verified"],
@@ -1287,9 +1290,14 @@ def _cmd_serve(args: argparse.Namespace) -> int:
     budget_val: str | int = args.budget
     if isinstance(budget_val, str) and budget_val.isdigit():
         budget_val = int(budget_val)
+    raw_ws = str(args.workspace).strip()
+    is_auto_ws = raw_ws.lower() == "auto"
+    allowed_roots = tuple(Path(p) for p in (args.allowed_root or ()))
     cfg = MCPServerConfig(
-        workspace=Path(args.workspace),
+        workspace=Path.cwd() if is_auto_ws else Path(raw_ws),
         cache_dir=Path(args.cache_dir) if args.cache_dir else None,
+        dynamic_workspace=is_auto_ws,
+        allowed_roots=allowed_roots,
         transport=args.transport,
         host=args.host,
         port=args.port,
@@ -1341,6 +1349,8 @@ def _cmd_mcp_config(args: argparse.Namespace) -> int:
             bug_mode=args.bug_mode,
             budget=args.budget,
             auth_header_env=args.auth_header_env,
+            dynamic_workspace=bool(getattr(args, "dynamic", False)),
+            allowed_roots=tuple(str(x) for x in (getattr(args, "allowed_root", None) or ())),
         )
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -1357,6 +1367,72 @@ def _cmd_mcp_config(args: argparse.Namespace) -> int:
     )
     _emit(payload, as_json=args.json, human_text=human)
     return 0
+
+
+def _cmd_runtime(args: argparse.Namespace) -> int:
+    from ontograph.runtime_manager import (
+        inspect_runtime_status,
+        install_ml_runtime,
+        provision_local_model_bundle,
+        verify_pinned_requirements,
+    )
+
+    action = str(args.runtime_action)
+    if action == "status":
+        data = inspect_runtime_status(
+            model_root=Path(args.model_dir) if args.model_dir else None
+        )
+        human_lines = [
+            f"OntoGraph Runtime ({data['platform']['os_name']}/{data['platform']['arch']}, "
+            f"Python {data['platform']['python_version']})",
+            f"Default bug mode: {data['default_bug_mode']} | "
+            f"MCP installed: {data['mcp_installed']}",
+            f"Install root: {data['platform']['install_root']}",
+            f"Models dir:   {data['platform']['models_dir']}",
+            f"Auto-download weights: {data['auto_download_allowed']} "
+            f"({data['auto_download_reason']})",
+        ]
+        for rk, info in data["rankers"].items():
+            human_lines.append(
+                f"  - {rk}: runtime_installed={info['runtime_installed']} "
+                f"bundle_present={info['bundle_present']} "
+                f"bundle_verified={info['bundle_verified']} "
+                f"loaded={info['loaded']} active={info['active']}"
+            )
+        _emit(data, as_json=bool(args.json), human_text="\n".join(human_lines))
+        return 0
+    if action == "verify":
+        req_p = Path(args.requirements)
+        ok_req, specs, errs = verify_pinned_requirements(req_p)
+        data = {"ok": ok_req, "requirements": str(req_p), "specs": specs, "errors": errs}
+        _emit(
+            data,
+            as_json=bool(args.json),
+            human_text=(
+                f"Requirements pin check: {'OK' if ok_req else 'FAILED'} ({len(specs)} pins)"
+            ),
+        )
+        return 0 if ok_req else 1
+    if action == "install-ml":
+        res = install_ml_runtime(
+            args.tier,
+            install_root=Path(args.install_root) if args.install_root else None,
+            requirements_path=Path(args.requirements) if args.requirements else None,
+            source_spec=args.source_spec,
+            dry_run=bool(args.dry_run),
+        )
+        _emit(res, as_json=bool(args.json), human_text=json.dumps(res, indent=2))
+        return 0 if res.get("ok") else 1
+    if action == "provision-model":
+        res = provision_local_model_bundle(
+            Path(args.source),
+            kind=args.kind,
+            models_root=Path(args.models_root) if args.models_root else None,
+            dry_run=bool(args.dry_run),
+        )
+        _emit(res, as_json=bool(args.json), human_text=json.dumps(res, indent=2))
+        return 0 if res.get("ok") else 1
+    return 2
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1678,7 +1754,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_srv = sub.add_parser(
         "serve", help="Phase 4E universal read-only MCP server (stdio | streamable-http)"
     )
-    p_srv.add_argument("--workspace", required=True)
+    p_srv.add_argument(
+        "--workspace",
+        required=True,
+        help="Explicit workspace directory, or 'auto' for STDIO dynamic resolution",
+    )
+    p_srv.add_argument(
+        "--allowed-root",
+        action="append",
+        default=None,
+        help="Repeatable authorized parent directory for --workspace auto",
+    )
     p_srv.add_argument("--transport", choices=("stdio", "streamable-http"), default="stdio")
     p_srv.add_argument("--host", default="127.0.0.1")
     p_srv.add_argument("--port", type=int, default=8765)
@@ -1725,8 +1811,53 @@ def build_parser() -> argparse.ArgumentParser:
     p_cfg.add_argument("--bug-mode", choices=("auto", "fast", "graph", "light"), default="auto")
     p_cfg.add_argument("--budget", default="balanced")
     p_cfg.add_argument("--auth-header-env", default=None)
+    p_cfg.add_argument(
+        "--dynamic",
+        action="store_true",
+        help="Use client workspace variable (${workspaceFolder}, ${CLAUDE_PROJECT_DIR:-.}) or auto",
+    )
+    p_cfg.add_argument(
+        "--allowed-root",
+        action="append",
+        default=None,
+        help="Repeatable authorized parent directory when emitting --workspace auto",
+    )
     p_cfg.add_argument("--json", action="store_true")
     p_cfg.set_defaults(func=_cmd_mcp_config)
+
+    p_rt = sub.add_parser("runtime", help="Inspect, install, and verify local runtimes and models")
+    rt_sub = p_rt.add_subparsers(dest="runtime_action", required=True)
+
+    p_rt_st = rt_sub.add_parser("status", help="Show installed runtimes and verified local bundles")
+    p_rt_st.add_argument("--model-dir", default=None)
+    p_rt_st.add_argument("--json", action="store_true")
+    p_rt_st.set_defaults(func=_cmd_runtime)
+
+    p_rt_vf = rt_sub.add_parser("verify", help="Verify pinned ML requirements file")
+    p_rt_vf.add_argument("--requirements", default="requirements-ml-cpu.txt")
+    p_rt_vf.add_argument("--json", action="store_true")
+    p_rt_vf.set_defaults(func=_cmd_runtime)
+
+    p_rt_in = rt_sub.add_parser(
+        "install-ml", help="Install optional pinned CPU ML packages into isolated ml-venv"
+    )
+    p_rt_in.add_argument("--tier", choices=("light", "lightgbm", "ml-cpu"), required=True)
+    p_rt_in.add_argument("--install-root", default=None)
+    p_rt_in.add_argument("--requirements", default=None)
+    p_rt_in.add_argument("--from", dest="source_spec", default=None)
+    p_rt_in.add_argument("--dry-run", action="store_true")
+    p_rt_in.add_argument("--json", action="store_true")
+    p_rt_in.set_defaults(func=_cmd_runtime)
+
+    p_rt_pm = rt_sub.add_parser(
+        "provision-model", help="Validate and copy a local verified model bundle (no downloads)"
+    )
+    p_rt_pm.add_argument("--kind", choices=("lightgbm", "compact_gnn"), required=True)
+    p_rt_pm.add_argument("--source", required=True)
+    p_rt_pm.add_argument("--models-root", default=None)
+    p_rt_pm.add_argument("--dry-run", action="store_true")
+    p_rt_pm.add_argument("--json", action="store_true")
+    p_rt_pm.set_defaults(func=_cmd_runtime)
 
     from ontograph.setup_ux import register_setup
 

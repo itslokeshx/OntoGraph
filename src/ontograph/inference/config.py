@@ -84,6 +84,19 @@ def _find_default_models_root(explicit_root: Path | None) -> Path | None:
     pkg_root = Path(__file__).resolve().parents[3] / DEFAULT_MODELS_SUBDIR
     if pkg_root.is_dir():
         return pkg_root
+    env_home = os.environ.get("ONTOGRAPH_HOME")
+    if env_home:
+        home_models = Path(env_home).expanduser() / "models"
+        if home_models.is_dir():
+            return home_models
+    xdg = os.environ.get("XDG_DATA_HOME")
+    xdg_models = (
+        (Path(xdg).expanduser() if xdg else (Path.home() / ".local" / "share"))
+        / "ontograph"
+        / "models"
+    )
+    if xdg_models.is_dir():
+        return xdg_models
     return None
 
 

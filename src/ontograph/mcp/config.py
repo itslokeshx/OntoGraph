@@ -95,6 +95,8 @@ class MCPServerConfig:
 
     workspace: Path
     cache_dir: Path | None = None
+    dynamic_workspace: bool = False
+    allowed_roots: tuple[Path, ...] = ()
     transport: TransportKind = "stdio"
     host: str = DEFAULT_HTTP_HOST
     port: int = DEFAULT_HTTP_PORT
@@ -130,8 +132,39 @@ class MCPServerConfig:
     require_auth: bool = False
 
     def __post_init__(self) -> None:
-        canon = validate_workspace_path(self.workspace)
-        object.__setattr__(self, "workspace", canon)
+        if self.dynamic_workspace and self.transport != "stdio":
+            raise WorkspaceSecurityError(
+                "Dynamic workspace resolution (--workspace auto) is supported on STDIO only; "
+                "Streamable HTTP requires an explicit workspace or authorized OAuth scope."
+            )
+        canon_allowed: list[Path] = []
+        for raw_r in self.allowed_roots:
+            sr = str(raw_r).strip()
+            if not sr or "\x00" in sr or "://" in sr:
+                raise WorkspaceSecurityError(f"Invalid allowed_root: {raw_r!r}")
+            pr = Path(sr).expanduser()
+            if not pr.exists():
+                raise WorkspaceSecurityError(f"Authorized root does not exist: {sr}")
+            cr = Path(os.path.realpath(pr))
+            if not cr.is_dir():
+                raise WorkspaceSecurityError(f"Authorized root is not a directory: {cr}")
+            anchor = Path(cr.anchor) if cr.anchor else Path("/")
+            if cr == anchor:
+                raise WorkspaceSecurityError("Refusing filesystem root as allowed_root.")
+            if cr not in canon_allowed:
+                canon_allowed.append(cr)
+        object.__setattr__(self, "allowed_roots", tuple(canon_allowed))
+
+        if self.dynamic_workspace:
+            raw_ws = str(self.workspace)
+            if raw_ws and raw_ws.lower() != "auto":
+                canon = validate_workspace_path(self.workspace)
+            else:
+                canon = Path(os.path.realpath(Path.cwd()))
+            object.__setattr__(self, "workspace", canon)
+        else:
+            canon = validate_workspace_path(self.workspace)
+            object.__setattr__(self, "workspace", canon)
 
         if self.cache_dir is not None:
             raw_c = str(self.cache_dir)

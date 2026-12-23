@@ -24,8 +24,8 @@
         "uv (recommended) or pipx / pip"
       ],
       "install": {
-        "recommended": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\nuv build\nuv tool install \"dist/ontograph-0.1.0rc1-py3-none-any.whl[mcp]\"\nontograph setup",
-        "advanced": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\nuv sync --locked --python 3.12 --extra mcp\nuv run --extra mcp ontograph setup"
+        "recommended": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\n./scripts/install.sh\nontograph setup",
+        "advanced": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\n./scripts/install.sh --with-ml-cpu\nontograph setup --dynamic"
       },
       "uninstall": "uv tool uninstall ontograph\nrm -rf ~/.cache/ontograph"
     },
@@ -54,8 +54,8 @@
         "uv (recommended) inside WSL"
       ],
       "install": {
-        "recommended": "# Inside WSL2 terminal (keep your repo on the Linux filesystem)\ngit clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\nuv build\nuv tool install \"dist/ontograph-0.1.0rc1-py3-none-any.whl[mcp]\"\nontograph setup",
-        "advanced": "# Inside WSL2 terminal (editable developer setup)\ngit clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\nuv sync --locked --extra mcp\nuv run --extra mcp ontograph setup"
+        "recommended": "# Inside WSL2 terminal (keep your repo on the Linux filesystem)\ngit clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\n./scripts/install.sh\nontograph setup",
+        "advanced": "# Inside WSL2 terminal (with optional CPU ML runtime)\ngit clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\n./scripts/install.sh --with-ml-cpu\nontograph setup --dynamic"
       },
       "uninstall": "uv tool uninstall ontograph\nrm -rf ~/.cache/ontograph"
     }
@@ -197,7 +197,7 @@
       "cli_template": null,
       "verification_status": "UNVERIFIED",
       "status_label": "Config generated",
-      "status_note": "Schema verified against official Gemini CLI docs. Not installed on this machine.",
+      "status_note": "Schema verified against official Gemini CLI docs (`httpUrl` for remote HTTP; `.gemini/settings.json` or `~/.gemini/settings.json`). Not installed on this machine.",
       "reload_hint": "Launch Gemini CLI and run /mcp list to confirm OntoGraph tools are loaded."
     },
     {
@@ -273,7 +273,7 @@
       "name": "Devin / Cloud",
       "category": "secondary",
       "default_scope": "project",
-      "project_path": ".devin/mcp_config.json",
+      "project_path": ".devin/mcp_config.local.json",
       "global_path": null,
       "format": "json",
       "root_key": "mcpServers",
@@ -282,7 +282,7 @@
       "cli_template": null,
       "verification_status": "UNVERIFIED",
       "status_label": "Remote config required",
-      "status_note": "Cloud agents cannot reach localhost (127.0.0.1). Run OntoGraph inside the agent container or deploy behind HTTPS + OAuth/JWT.",
+      "status_note": "Cloud agents cannot reach localhost (127.0.0.1). Prefer gitignored `.devin/mcp_config.local.json` for local STDIO inside the agent container, or Marketplace/HTTPS + OAuth/JWT for Cloud Devin.",
       "reload_hint": "Configure HTTPS + OAuth/JWT or run STDIO inside the agent sandbox."
     },
     {

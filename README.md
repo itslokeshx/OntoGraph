@@ -17,12 +17,13 @@ Requires **Linux** (or **WSL2** on Windows), Git, Python `3.11+`, and [`uv`](htt
 ```bash
 git clone https://github.com/itslokeshx/OntoGraph.git
 cd OntoGraph
-uv build
-uv tool install "dist/ontograph-0.1.0rc1-py3-none-any.whl[mcp]"
+./scripts/install.sh
 ontograph setup
 ```
 
-`ontograph setup` selects an editor, indexes an approved workspace, merges config safely (backups kept outside the repo), and runs a local STDIO handshake. Diagnostics: `ontograph doctor --mcp --workspace /path/to/repo`.
+`ontograph setup` selects an editor, indexes an approved workspace, merges config safely (preserving JSONC comments and unrelated entries, storing backups outside the repo), and runs a local STDIO handshake. Pass `--dynamic` to use client workspace variables (`${workspaceFolder}`, `${CLAUDE_PROJECT_DIR:-.}`) or `--workspace auto --allowed-root /path/to/projects` so switching projects requires no path edits. Diagnostics: `ontograph doctor --mcp --workspace /path/to/repo` and `ontograph runtime status`.
+
+Optional wheel install (explicit version `dist/ontograph-0.1.0rc1-py3-none-any.whl`): `./scripts/install.sh --from dist/ontograph-0.1.0rc1-py3-none-any.whl` (zero-ML default) or add `--with-lightgbm` / `--with-ml-cpu`. Model weights are never auto-downloaded until upstream dataset redistribution rights are cleared (`docs/release/licensing_review.md`).
 
 ### Minimal MCP Client Config Example
 
@@ -77,7 +78,7 @@ For general exploration: `get_codebase_context`, `get_task_context`, `find_symbo
 ## Limitations
 
 - **Token accounting:** Budgets (`minimal` `800`, `balanced` `1,600`, `deep` `3,200`) use the conservative offline `est_utf8_div3` estimator plus a hard UTF-8 byte ceiling; actual counts vary across LLM tokenizers.
-- **Optional ML packaging:** `pyproject.toml` does not yet define an ML extra (`lightgbm` / CPU `torch` / `safetensors` are listed in `requirements-ml-cpu.txt` for an isolated `.venv-ml` runtime). Without them, default `auto` mode selects deterministic `light_c1` with `deg: false` (`deg: true` is returned only when explicitly requesting `fast`/`graph` or when a present bundle is invalid or errors).
+- **Optional ML packaging:** `pyproject.toml` stays lean (zero ML deps). Optional pinned CPU ML packages (`requirements-ml-cpu.txt`) install into an isolated `~/.local/share/ontograph/ml-venv` via `./scripts/install.sh --with-ml-cpu` or `ontograph runtime install-ml --tier ml-cpu`. Model weights live outside the wheel under `~/.local/share/ontograph/models` (local verified provisioning only; no auto-downloads). Without them, default `auto` mode selects deterministic `light_c1` with `deg: false` (`deg: true` is returned only when explicitly requesting `fast`/`graph` or when a present bundle is invalid or errors).
 - **Tracked artifacts in Git:** `artifacts/` currently tracks `93` files (`156M`), including checkpoints/weights, even though `.gitignore` excludes `/artifacts/` and wheels omit weights.
 - **Platform & transport scope:** Tested on local Linux (`stdio` default, loopback HTTP). Remote non-loopback HTTP/OAuth, macOS, and native Windows NTFS security parity remain restricted/unverified (use WSL2 on Windows).
 - **Static analysis:** `"no static callers found"` is not proof that no runtime callers exist. Tree-sitter ASTs cover `Python`, `JS/JSX`, `TS/TSX`; other languages use static/lexical indexing.
