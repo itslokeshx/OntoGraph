@@ -24,6 +24,7 @@ from ontograph.context_packing.budget import BudgetPolicy, finalize_with_account
 from ontograph.context_packing.delivery import record_packed_delivery
 from ontograph.context_packing.excerpts import EvidenceSpan
 from ontograph.context_packing.graph_evidence import GraphEvidenceMode, collect_graph_evidence
+from ontograph.context_packing.markdown_renderer import render_pack_markdown
 from ontograph.context_packing.packers import (
     pack_bug_localization,
     pack_change_impact,
@@ -39,7 +40,7 @@ from ontograph.graph.ontology import RelationFamily
 from ontograph.index.inventory import require_visible_source
 from ontograph.inputs.contracts import DiagnosticInput
 from ontograph.mcp.auth import is_secret_relative_path, resolve_principal_and_authorize_workspace
-from ontograph.mcp.config import OutputMode
+from ontograph.mcp.config import OutputMode, WireFormat
 from ontograph.mcp.errors import pack_error_response
 from ontograph.mcp.lifecycle import MCPAppState
 from ontograph.mcp.observability import log_event
@@ -97,12 +98,13 @@ def format_call_tool_result(
     output_mode: OutputMode,
     protocol_version: str | None,
     is_error: bool = False,
+    wire_format: WireFormat = "json",
 ) -> CallToolResult:
     """Wrap packed `ontograph-pack-v1` output cleanly without duplicating payload bytes."""
     use_structured: bool
     if output_mode == "structured":
         use_structured = True
-    elif output_mode == "text":
+    elif output_mode == "text" or wire_format == "markdown":
         use_structured = False
     else:
         use_structured = bool(
@@ -115,8 +117,9 @@ def format_call_tool_result(
             structured_content=doc,
             is_error=is_error,
         )
+    text_out = render_pack_markdown(doc) if wire_format == "markdown" else raw.decode("utf-8")
     return CallToolResult(
-        content=[TextContent(type="text", text=raw.decode("utf-8"))],
+        content=[TextContent(type="text", text=text_out)],
         structured_content=None,
         is_error=is_error,
     )
@@ -204,13 +207,22 @@ def handle_get_codebase_context(
             ms=round((time.perf_counter() - t0) * 1000.0, 2),
         )
         return format_call_tool_result(
-            doc, raw, output_mode=mode, protocol_version=protocol_version
+            doc,
+            raw,
+            output_mode=mode,
+            protocol_version=protocol_version,
+            wire_format=state.config.wire_format,
         )
     except Exception as exc:
         state.metrics.record_error()
         doc, raw, _ = pack_error_response(exc, pol)
         return format_call_tool_result(
-            doc, raw, output_mode=mode, protocol_version=protocol_version, is_error=True
+            doc,
+            raw,
+            output_mode=mode,
+            protocol_version=protocol_version,
+            is_error=True,
+            wire_format=state.config.wire_format,
         )
 
 
@@ -294,6 +306,7 @@ def handle_get_task_context(
             mirror_default_scope=not bool(session_scope),
             path_sha={it.path: it.excerpt_sha256 for it in res.items if it.excerpt_sha256},
             eof_paths={it.path for it in res.items if it.excerpt_eof},
+            session_scope=session_scope,
         )
         log_event(
             state.logger,
@@ -305,13 +318,22 @@ def handle_get_task_context(
             ms=round((time.perf_counter() - t0) * 1000.0, 2),
         )
         return format_call_tool_result(
-            doc, raw, output_mode=mode, protocol_version=protocol_version
+            doc,
+            raw,
+            output_mode=mode,
+            protocol_version=protocol_version,
+            wire_format=state.config.wire_format,
         )
     except Exception as exc:
         state.metrics.record_error()
         doc, raw, _ = pack_error_response(exc, pol)
         return format_call_tool_result(
-            doc, raw, output_mode=mode, protocol_version=protocol_version, is_error=True
+            doc,
+            raw,
+            output_mode=mode,
+            protocol_version=protocol_version,
+            is_error=True,
+            wire_format=state.config.wire_format,
         )
 
 
@@ -886,13 +908,12 @@ def handle_locate_bug(
         )
         from ontograph.api import get_index_ready_meta
 
-        lc = state.lifecycle.progress()
-        building = (
-            not state.lifecycle.initial_done.is_set() and not state.lifecycle.has_generation()
-        )
-        if building or not get_index_ready_meta(
-            state.authorizer.root, cache_dir=state.cache_dir
-        ).get("ready"):
+        ready_meta = get_index_ready_meta(state.authorizer.root, cache_dir=state.cache_dir)
+        if not ready_meta.get("ready"):
+            lc = state.lifecycle.progress()
+            building = (
+                not state.lifecycle.initial_done.is_set() and not state.lifecycle.has_generation()
+            )
             hint = "Run ontograph index on this workspace."
             if lc["st"] == "PAUSED":
                 hint = "Resume indexing before retrying."
@@ -909,7 +930,11 @@ def handle_locate_bug(
                 hint=hint,
             )
             return format_call_tool_result(
-                doc, raw, output_mode=mode, protocol_version=protocol_version
+                doc,
+                raw,
+                output_mode=mode,
+                protocol_version=protocol_version,
+                wire_format=state.config.wire_format,
             )
         eng = state.get_bug_engine()
         req_mode = args.mode or state.config.default_bug_mode
@@ -945,7 +970,11 @@ def handle_locate_bug(
                 {}, pol, status="INDEX_NOT_READY", hint="Check index readiness and retry once."
             )
             return format_call_tool_result(
-                doc, raw, output_mode=mode, protocol_version=protocol_version
+                doc,
+                raw,
+                output_mode=mode,
+                protocol_version=protocol_version,
+                wire_format=state.config.wire_format,
             )
         if loc.retrieval_status == "NO_MATCH":
             if "no_reliable_candidate_not_proof_of_none" not in ev_notes:
@@ -981,6 +1010,29 @@ def handle_locate_bug(
                     )
                     if "explicit_query_identifiers_unmatched" not in ev_notes:
                         ev_notes.append("explicit_query_identifiers_unmatched")
+        if session_scope and loc.snapshot_id:
+            from ontograph.retrieval.lexical import tokenize_query_terms
+
+            q_terms_dedup = {
+                t.lower() for t in tokenize_query_terms(" ".join((args.query, *args.symbols)))
+            }
+            is_dup_q, prev_paths = state.expansions.check_repeat_query(
+                workspace_id=loc.workspace_id,
+                snapshot_id=loc.snapshot_id,
+                tool_name="locate_bug",
+                query_terms=q_terms_dedup,
+                budget_bytes=pol.max_bytes,
+                principal_id=principal,
+                session_scope=session_scope,
+            )
+            if is_dup_q and prev_paths:
+                novel_extra = {k: v for k, v in extra_spans.items() if k not in prev_paths}
+                if len(novel_extra) < len(extra_spans):
+                    extra_spans = novel_extra
+                    if "repeat_query_already_delivered_spans_omitted" not in ev_notes:
+                        ev_notes.append("repeat_query_already_delivered_spans_omitted")
+        else:
+            q_terms_dedup = set()
         doc, raw, _ = pack_bug_localization(
             loc,
             pol,
@@ -1080,7 +1132,19 @@ def handle_locate_bug(
             mirror_default_scope=not bool(session_scope),
             path_sha=cand_sha,
             eof_paths=eof_paths,
+            session_scope=session_scope,
         )
+        if session_scope and loc.snapshot_id and q_terms_dedup:
+            state.expansions.record_query_delivery(
+                workspace_id=loc.workspace_id,
+                snapshot_id=loc.snapshot_id,
+                tool_name="locate_bug",
+                query_terms=q_terms_dedup,
+                budget_bytes=pol.max_bytes,
+                delivered_paths=set(delivered.keys()),
+                principal_id=principal,
+                session_scope=session_scope,
+            )
         log_event(
             state.logger,
             logging.INFO,
@@ -1094,13 +1158,22 @@ def handle_locate_bug(
             ms=round((time.perf_counter() - t0) * 1000.0, 2),
         )
         return format_call_tool_result(
-            doc, raw, output_mode=mode, protocol_version=protocol_version
+            doc,
+            raw,
+            output_mode=mode,
+            protocol_version=protocol_version,
+            wire_format=state.config.wire_format,
         )
     except Exception as exc:
         state.metrics.record_error()
         doc, raw, _ = pack_error_response(exc, pol)
         return format_call_tool_result(
-            doc, raw, output_mode=mode, protocol_version=protocol_version, is_error=True
+            doc,
+            raw,
+            output_mode=mode,
+            protocol_version=protocol_version,
+            is_error=True,
+            wire_format=state.config.wire_format,
         )
 
 
@@ -1110,6 +1183,7 @@ def handle_find_symbol(
     *,
     output_mode: OutputMode | None = None,
     protocol_version: str | None = None,
+    session_scope: str = "",
 ) -> CallToolResult:
     t0 = time.perf_counter()
     pol = state.budget_policy(args.budget)
@@ -1135,6 +1209,7 @@ def handle_find_symbol(
         match_excerpts: dict[int, EvidenceSpan] = {}
         match_methods: dict[int, list[dict[str, Any]]] = {}
         match_handles: dict[int, dict[str, str]] = {}
+        already_delivered_ids: set[int] = set()
         sym_shas: dict[str, str] = {}
         cont: list[str] = []
 
@@ -1152,65 +1227,77 @@ def handle_find_symbol(
                     and m0.line_end >= m0.line_start
                 ):
                     require_visible_source(state.authorizer.root, m0.file_path)
-                    snap_s, _ = state.open_snapshot(check_live=False)
-                    try:
-                        if snap_s.snapshot_id == res.snapshot_id:
-                            span_len = m0.line_end - m0.line_start + 1
-                            if m0.subtype.lower() in _CONTAINER_SUBTYPES and span_len > 40:
-                                mrows = snap_s.conn.execute(
-                                    "SELECT n.qualname, n.short_name, n.subtype, n.line_start, "
-                                    "n.line_end FROM files f JOIN nodes n ON n.file_id = f.file_id "
-                                    "WHERE f.path = ? AND n.kind = ? AND n.line_start > ? "
-                                    "AND n.line_end <= ? ORDER BY n.line_start ASC LIMIT 16",
-                                    (
+                    if session_scope and state.expansions.is_range_delivered(
+                        workspace_id=res.workspace_id,
+                        snapshot_id=res.snapshot_id,
+                        path=m0.file_path,
+                        line_start=m0.line_start,
+                        line_end=m0.line_end,
+                        principal_id=principal,
+                        session_scope=session_scope,
+                    ):
+                        already_delivered_ids.add(m0.node_id)
+                    else:
+                        snap_s, _ = state.open_snapshot(check_live=False)
+                        try:
+                            if snap_s.snapshot_id == res.snapshot_id:
+                                span_len = m0.line_end - m0.line_start + 1
+                                if m0.subtype.lower() in _CONTAINER_SUBTYPES and span_len > 40:
+                                    mrows = snap_s.conn.execute(
+                                        "SELECT n.qualname, n.short_name, n.subtype, "
+                                        "n.line_start, n.line_end FROM files f "
+                                        "JOIN nodes n ON n.file_id = f.file_id "
+                                        "WHERE f.path = ? AND n.kind = ? AND n.line_start > ? "
+                                        "AND n.line_end <= ? ORDER BY n.line_start ASC LIMIT 16",
+                                        (
+                                            m0.file_path,
+                                            int(NodeKind.SYMBOL),
+                                            m0.line_start,
+                                            m0.line_end,
+                                        ),
+                                    ).fetchall()
+                                    if mrows:
+                                        match_methods[m0.node_id] = [
+                                            {
+                                                "q": str(mr[1] or mr[0]),
+                                                "k": str(mr[2]),
+                                                "l": [int(mr[3]), int(mr[4])],
+                                            }
+                                            for mr in mrows
+                                        ]
+                                else:
+                                    sl = snap_s.read_source(
                                         m0.file_path,
-                                        int(NodeKind.SYMBOL),
-                                        m0.line_start,
-                                        m0.line_end,
-                                    ),
-                                ).fetchall()
-                                if mrows:
-                                    match_methods[m0.node_id] = [
-                                        {
-                                            "q": str(mr[1] or mr[0]),
-                                            "k": str(mr[2]),
-                                            "l": [int(mr[3]), int(mr[4])],
-                                        }
-                                        for mr in mrows
-                                    ]
-                            else:
-                                sl = snap_s.read_source(
-                                    m0.file_path,
-                                    line_start=m0.line_start,
-                                    line_end=m0.line_end,
-                                )
-                                raw_lines = (sl.text or "").splitlines()
-                                if raw_lines:
-                                    sym_shas[m0.file_path] = sl.sha256
-                                    ex_cap = min(2400, max(256, pol.max_bytes - 650))
-                                    c_ls, c_le, c_txt, c_red, c_cut, c_inc = (
-                                        clip_lines_preserving_boundaries(
-                                            raw_lines, 1, len(raw_lines), ex_cap
-                                        )
+                                        line_start=m0.line_start,
+                                        line_end=m0.line_end,
                                     )
-                                    if c_txt:
-                                        match_excerpts[m0.node_id] = EvidenceSpan(
-                                            path=m0.file_path,
-                                            symbol_id=m0.node_id,
-                                            snapshot_id=res.snapshot_id,
-                                            content_sha256=sl.sha256,
-                                            qualname=m0.qualname,
-                                            kind=m0.subtype,
-                                            line_start=m0.line_start + c_ls - 1,
-                                            line_end=m0.line_start + c_le - 1,
-                                            text=c_txt,
-                                            complete=not c_cut and not c_inc,
-                                            partial=c_cut or c_inc,
-                                            redacted=c_red,
-                                            incomplete_line=c_inc,
+                                    raw_lines = (sl.text or "").splitlines()
+                                    if raw_lines:
+                                        sym_shas[m0.file_path] = sl.sha256
+                                        ex_cap = min(2400, max(256, pol.max_bytes - 650))
+                                        c_ls, c_le, c_txt, c_red, c_cut, c_inc = (
+                                            clip_lines_preserving_boundaries(
+                                                raw_lines, 1, len(raw_lines), ex_cap
+                                            )
                                         )
-                    finally:
-                        snap_s.close()
+                                        if c_txt:
+                                            match_excerpts[m0.node_id] = EvidenceSpan(
+                                                path=m0.file_path,
+                                                symbol_id=m0.node_id,
+                                                snapshot_id=res.snapshot_id,
+                                                content_sha256=sl.sha256,
+                                                qualname=m0.qualname,
+                                                kind=m0.subtype,
+                                                line_start=m0.line_start + c_ls - 1,
+                                                line_end=m0.line_start + c_le - 1,
+                                                text=c_txt,
+                                                complete=not c_cut and not c_inc,
+                                                partial=c_cut or c_inc,
+                                                redacted=c_red,
+                                                incomplete_line=c_inc,
+                                            )
+                        finally:
+                            snap_s.close()
 
             for m in res.matches[:4]:
                 if m.file_path and is_secret_relative_path(m.file_path):
@@ -1233,6 +1320,7 @@ def handle_find_symbol(
                 sp_del = match_excerpts.get(m.node_id)
                 need_src = (
                     m.file_path is not None
+                    and m.node_id not in already_delivered_ids
                     and (sp_del is None or not sp_del.complete)
                 )
                 if need_src and m.file_path is not None:
@@ -1268,6 +1356,7 @@ def handle_find_symbol(
             match_excerpts=match_excerpts,
             match_methods=match_methods,
             match_handles=match_handles,
+            already_delivered_ids=already_delivered_ids,
         )
         doc, raw = _attach_continuation(doc, raw, cont, pol)
         if res.snapshot_id:
@@ -1283,6 +1372,7 @@ def handle_find_symbol(
                 symbols=[
                     m.symbol_key for m in res.matches[: len(doc.get("matches", ()))] if m.symbol_key
                 ],
+                session_scope=session_scope,
             )
         log_event(
             state.logger,
@@ -1294,13 +1384,22 @@ def handle_find_symbol(
             ms=round((time.perf_counter() - t0) * 1000.0, 2),
         )
         return format_call_tool_result(
-            doc, raw, output_mode=mode, protocol_version=protocol_version
+            doc,
+            raw,
+            output_mode=mode,
+            protocol_version=protocol_version,
+            wire_format=state.config.wire_format,
         )
     except Exception as exc:
         state.metrics.record_error()
         doc, raw, _ = pack_error_response(exc, pol)
         return format_call_tool_result(
-            doc, raw, output_mode=mode, protocol_version=protocol_version, is_error=True
+            doc,
+            raw,
+            output_mode=mode,
+            protocol_version=protocol_version,
+            is_error=True,
+            wire_format=state.config.wire_format,
         )
 
 
@@ -1310,6 +1409,7 @@ def handle_trace_dependencies(
     *,
     output_mode: OutputMode | None = None,
     protocol_version: str | None = None,
+    session_scope: str = "",
 ) -> CallToolResult:
     t0 = time.perf_counter()
     pol = state.budget_policy(args.budget)
@@ -1401,7 +1501,28 @@ def handle_trace_dependencies(
                 if tr.snapshot_id
                 else []
             )
-            doc, raw, _ = pack_dependency_trace(tr, pol)
+            all_edges_sent = False
+            if session_scope and tr.snapshot_id and tr.edges:
+                seen_e = state.expansions.get_scope_edges(
+                    workspace_id=tr.workspace_id,
+                    snapshot_id=tr.snapshot_id,
+                    principal_id=principal,
+                    session_scope=session_scope,
+                )
+                if seen_e:
+                    novel_edges = tuple(
+                        e
+                        for e in tr.edges
+                        if f"{e.src_symbol}:{e.relation}:{e.dst_symbol}" not in seen_e
+                    )
+                    if not novel_edges:
+                        all_edges_sent = True
+                        tr = dc_replace(tr, edges=())
+                    elif len(novel_edges) < len(tr.edges):
+                        tr = dc_replace(tr, edges=novel_edges)
+            doc, raw, _ = pack_dependency_trace(
+                tr, pol, all_edges_already_sent=all_edges_sent
+            )
             doc, raw = _attach_continuation(doc, raw, cont, pol)
             if tr.snapshot_id:
                 record_packed_delivery(
@@ -1412,6 +1533,7 @@ def handle_trace_dependencies(
                     snapshot_id=tr.snapshot_id,
                     principal_id=principal,
                     family_id=fam_id,
+                    session_scope=session_scope,
                 )
 
         log_event(
@@ -1424,13 +1546,22 @@ def handle_trace_dependencies(
             ms=round((time.perf_counter() - t0) * 1000.0, 2),
         )
         return format_call_tool_result(
-            doc, raw, output_mode=mode, protocol_version=protocol_version
+            doc,
+            raw,
+            output_mode=mode,
+            protocol_version=protocol_version,
+            wire_format=state.config.wire_format,
         )
     except Exception as exc:
         state.metrics.record_error()
         doc, raw, _ = pack_error_response(exc, pol)
         return format_call_tool_result(
-            doc, raw, output_mode=mode, protocol_version=protocol_version, is_error=True
+            doc,
+            raw,
+            output_mode=mode,
+            protocol_version=protocol_version,
+            is_error=True,
+            wire_format=state.config.wire_format,
         )
 
 
@@ -1441,6 +1572,7 @@ def handle_expand_context(
     isolate_handle: bool = False,
     output_mode: OutputMode | None = None,
     protocol_version: str | None = None,
+    session_scope: str = "",
 ) -> CallToolResult:
     t0 = time.perf_counter()
     pol = state.budget_policy(args.budget)
@@ -1477,6 +1609,7 @@ def handle_expand_context(
             family_id=fam_id or None,
             is_expansion=True,
             sent_path_override=args.handle if isolate_handle else None,
+            session_scope=session_scope,
         )
         is_err = res.status in ("INVALID_HANDLE", "STALE_HANDLE", "BUDGET_EXCEEDED")
         log_event(
@@ -1489,13 +1622,23 @@ def handle_expand_context(
             ms=round((time.perf_counter() - t0) * 1000.0, 2),
         )
         return format_call_tool_result(
-            doc, raw, output_mode=mode, protocol_version=protocol_version, is_error=is_err
+            doc,
+            raw,
+            output_mode=mode,
+            protocol_version=protocol_version,
+            is_error=is_err,
+            wire_format=state.config.wire_format,
         )
     except Exception as exc:
         state.metrics.record_error()
         doc, raw, _ = pack_error_response(exc, pol)
         return format_call_tool_result(
-            doc, raw, output_mode=mode, protocol_version=protocol_version, is_error=True
+            doc,
+            raw,
+            output_mode=mode,
+            protocol_version=protocol_version,
+            is_error=True,
+            wire_format=state.config.wire_format,
         )
 
 
@@ -1657,13 +1800,22 @@ def handle_get_index_status(
                 if fits3:
                     doc, raw = cap_doc3, cap_raw3
         return format_call_tool_result(
-            doc, raw, output_mode=mode, protocol_version=protocol_version
+            doc,
+            raw,
+            output_mode=mode,
+            protocol_version=protocol_version,
+            wire_format=state.config.wire_format,
         )
     except Exception as exc:
         state.metrics.record_error()
         doc, raw, _ = pack_error_response(exc, pol)
         return format_call_tool_result(
-            doc, raw, output_mode=mode, protocol_version=protocol_version, is_error=True
+            doc,
+            raw,
+            output_mode=mode,
+            protocol_version=protocol_version,
+            is_error=True,
+            wire_format=state.config.wire_format,
         )
 
 

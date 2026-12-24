@@ -1,0 +1,381 @@
+from __future__ import annotations
+
+from pathlib import PurePosixPath
+from typing import Any
+
+_EXT_LANG: dict[str, str] = {
+    ".py": "python",
+    ".pyi": "python",
+    ".ts": "ts",
+    ".tsx": "tsx",
+    ".js": "js",
+    ".jsx": "jsx",
+    ".mjs": "js",
+    ".cjs": "js",
+    ".go": "go",
+    ".rs": "rust",
+    ".java": "java",
+    ".kt": "kotlin",
+    ".cs": "csharp",
+    ".cpp": "cpp",
+    ".cc": "cpp",
+    ".cxx": "cpp",
+    ".c": "c",
+    ".h": "c",
+    ".hpp": "cpp",
+    ".rb": "ruby",
+    ".php": "php",
+    ".swift": "swift",
+    ".dart": "dart",
+    ".sql": "sql",
+    ".sh": "bash",
+    ".json": "json",
+    ".yaml": "yaml",
+    ".yml": "yaml",
+    ".toml": "toml",
+    ".md": "md",
+}
+
+
+def _lang_for_path(path: str) -> str:
+    suf = PurePosixPath(path.lower()).suffix
+    return _EXT_LANG.get(suf, "")
+
+
+def _resolve_path(paths: list[str], idx: Any) -> str:
+    if isinstance(idx, int) and 0 <= idx < len(paths):
+        return str(paths[idx])
+    return str(idx or "")
+
+
+def _code_fence(text: str, lang: str) -> list[str]:
+    fence = "````" if "```" in text else "```"
+    return [f"{fence}{lang}", text, fence]
+
+
+def _render_bug_localization(doc: dict[str, Any]) -> str:
+    paths = [str(p) for p in doc.get("paths", ())]
+    st = str(doc.get("st", "OK"))
+    ranker = str(doc.get("ranker", ""))
+    items = [it for it in doc.get("items", ()) if isinstance(it, dict)]
+    out: list[str] = [f"# Bug Localization ({st}, {ranker})"]
+
+    has_complete_file = any(it.get("whole") for it in items)
+    has_complete_span = any(it.get("complete") for it in items)
+    if has_complete_file or has_complete_span:
+        out.append(
+            "> Complete source included below. Do NOT re-read [COMPLETE FILE] or [COMPLETE] spans "
+            "natively or re-query delivered symbols; stop once root cause is clear."
+        )
+
+    if doc.get("errs"):
+        errs = ", ".join(
+            f"{e.get('t') or e.get('k') or 'err'}: {e.get('m', '')}"
+            for e in doc["errs"]
+            if isinstance(e, dict)
+        )
+        if errs:
+            out.append(f"Errors: {errs}")
+    if doc.get("frames"):
+        frs = ", ".join(
+            f"{_resolve_path(paths, f.get('p'))}:{f.get('ln', '')}"
+            for f in doc["frames"]
+            if isinstance(f, dict)
+        )
+        if frs:
+            out.append(f"Frames: {frs}")
+
+    unexpanded: list[str] = []
+    for it in items:
+        p = _resolve_path(paths, it.get("p"))
+        rk = it.get("rk", "")
+        ex = it.get("ex")
+        if isinstance(ex, str) and ex:
+            ls, le = it.get("ls", 1), it.get("le", 1)
+            flags: list[str] = []
+            if it.get("primary"):
+                flags.append("PRIMARY")
+            if it.get("whole"):
+                flags.append("COMPLETE FILE")
+            elif it.get("complete"):
+                flags.append("COMPLETE")
+            elif it.get("folded"):
+                flags.append("FOLDED")
+            elif it.get("partial"):
+                flags.append("PARTIAL")
+            ftag = f" [{', '.join(flags)}]" if flags else ""
+            out.append(f"\n## #{rk} {p}:{ls}-{le}{ftag}")
+            out.extend(_code_fence(ex, _lang_for_path(p)))
+            for sp in it.get("spans", ()):
+                if not isinstance(sp, dict) or not sp.get("ex"):
+                    continue
+                sym = f" {sp['sym']}" if sp.get("sym") else ""
+                if sp.get("complete"):
+                    sflag = " [COMPLETE]"
+                elif sp.get("folded"):
+                    sflag = " [FOLDED]"
+                else:
+                    sflag = " [PARTIAL]"
+                out.append(f"### {p}:{sp.get('ls')}-{sp.get('le')}{sym}{sflag}")
+                out.extend(_code_fence(str(sp["ex"]), _lang_for_path(p)))
+        else:
+            unexpanded.append(f"#{rk} {p}")
+
+    if unexpanded:
+        out.append("\n## Other Ranked Files")
+        out.append(", ".join(unexpanded))
+
+    if doc.get("edges"):
+        out.append("\n## Links")
+        for e in doc["edges"]:
+            if isinstance(e, list) and len(e) >= 5:
+                sp = _resolve_path(paths, e[1])
+                dp = _resolve_path(paths, e[4])
+                out.append(f"- {e[0]} ({sp}) -[{e[2]}]-> {e[3]} ({dp})")
+
+    if doc.get("outline"):
+        out.append("\n## File Skeleton")
+        for o in doc["outline"]:
+            if isinstance(o, list) and len(o) >= 4:
+                op = _resolve_path(paths, o[0])
+                out.append(f"- {op}:{o[2]}-{o[3]} {o[1]}")
+
+    if doc.get("tests"):
+        out.append("\n## Tests")
+        out.append(
+            ", ".join(
+                _resolve_path(paths, t.get("p"))
+                for t in doc["tests"]
+                if isinstance(t, dict)
+            )
+        )
+
+    if doc.get("lim"):
+        out.append(f"\nNotes: {', '.join(str(x) for x in doc['lim'])}")
+    if doc.get("cont"):
+        out.append(f"Expand handles: {', '.join(str(c) for c in doc['cont'][:6])}")
+    return "\n".join(out)
+
+
+def _render_task_context(doc: dict[str, Any]) -> str:
+    paths = [str(p) for p in doc.get("paths", ())]
+    out: list[str] = [f"# Task Context ({doc.get('st', 'OK')}, intent={doc.get('intent', '')})"]
+    for it in doc.get("items", ()):
+        if not isinstance(it, dict):
+            continue
+        p = _resolve_path(paths, it.get("p"))
+        syms = f" syms={','.join(str(s) for s in it['sym'])}" if it.get("sym") else ""
+        exp = f" exp={it['exp']}" if it.get("exp") else ""
+        ex = it.get("ex")
+        if isinstance(ex, str) and ex:
+            ls, le = it.get("ls", 1), it.get("le", 1)
+            fl = " [PARTIAL]" if it.get("partial") else " [COMPLETE]"
+            out.append(f"\n## #{it.get('rk')} {p}:{ls}-{le} ({it.get('rl', '')}){fl}{exp}")
+            out.extend(_code_fence(ex, _lang_for_path(p)))
+        else:
+            out.append(f"- #{it.get('rk')} {p} ({it.get('rl', '')}){syms}{exp}")
+    if doc.get("tests"):
+        out.append("\n## Tests")
+        out.append(
+            ", ".join(
+                _resolve_path(paths, t.get("p"))
+                for t in doc["tests"]
+                if isinstance(t, dict)
+            )
+        )
+    if doc.get("cont"):
+        out.append(f"\nHandles: {', '.join(str(c) for c in doc['cont'][:6])}")
+    return "\n".join(out)
+
+
+def _render_symbol_lookup(doc: dict[str, Any]) -> str:
+    paths = [str(p) for p in doc.get("paths", ())]
+    out: list[str] = [f"# Symbol: {doc.get('q', '')} ({doc.get('st', 'OK')})"]
+    for m in doc.get("matches", ()):
+        if not isinstance(m, dict):
+            continue
+        p = _resolve_path(paths, m.get("p"))
+        ln = m.get("l")
+        lrange = f":{ln[0]}-{ln[1]}" if isinstance(ln, list) and len(ln) == 2 else ""
+        if m.get("already_sent"):
+            out.append(
+                f"- ALREADY DELIVERED: {m.get('q')} ({p}{lrange}) was already returned complete "
+                "above. Stop re-querying and synthesize your answer."
+            )
+            continue
+        hdls: list[str] = []
+        if m.get("src_exp"):
+            hdls.append(f"src={m['src_exp']}")
+        if m.get("refs_exp"):
+            hdls.append(f"refs={m['refs_exp']}")
+        hstr = f" ({', '.join(hdls)})" if hdls else ""
+        ex = m.get("ex")
+        if isinstance(ex, str) and ex:
+            fl = " [COMPLETE]" if m.get("complete") else " [PARTIAL]"
+            hdr = f"\n## {m.get('q')} ({m.get('k', '')}) {p}:{m.get('ls')}-{m.get('le')}{fl}{hstr}"
+            out.append(hdr)
+            out.extend(_code_fence(ex, _lang_for_path(p)))
+        elif m.get("methods"):
+            out.append(f"\n## {m.get('q')} ({m.get('k', '')}) {p}{lrange}{hstr}")
+            for mt in m["methods"]:
+                if isinstance(mt, dict):
+                    ml = mt.get("l", [])
+                    ml_s = f"L{ml[0]}-{ml[1]}" if isinstance(ml, list) and len(ml) == 2 else ""
+                    out.append(f"- {mt.get('q')} ({mt.get('k', '')}) {ml_s}")
+        else:
+            sig = f" `{m['sig']}`" if m.get("sig") else ""
+            out.append(f"- {m.get('q')} ({m.get('k', '')}) {p}{lrange}{sig}{hstr}")
+    if doc.get("notes"):
+        out.append(f"\nNotes: {', '.join(str(n) for n in doc['notes'])}")
+    return "\n".join(out)
+
+
+def _render_dependency_trace(doc: dict[str, Any]) -> str:
+    paths = [str(p) for p in doc.get("paths", ())]
+    seed = doc.get("seed", "")
+    st_s = doc.get("st", "OK")
+    dir_s = doc.get("dir", "")
+    out: list[str] = [f"# Dependency Trace: {seed} ({st_s}, dir={dir_s})"]
+    if doc.get("already_sent"):
+        out.append(
+            "All static edges for this target were already delivered earlier in this session. "
+            "Stop exploring and answer."
+        )
+        return "\n".join(out)
+    for e in doc.get("edges", ()):
+        if isinstance(e, list) and len(e) >= 5:
+            sp = _resolve_path(paths, e[1])
+            dp = _resolve_path(paths, e[4])
+            out.append(f"- {e[0]} ({sp}) -[{e[2]}]-> {e[3]} ({dp})")
+    if doc.get("cycles"):
+        out.append("\n## Cycles")
+        for c in doc["cycles"]:
+            out.append(f"- {' -> '.join(str(x) for x in c)}")
+    if doc.get("note"):
+        out.append(f"\nNote: {doc['note']}")
+    if doc.get("cont"):
+        out.append(f"Handles: {', '.join(str(c) for c in doc['cont'][:4])}")
+    return "\n".join(out)
+
+
+def _render_change_impact(doc: dict[str, Any]) -> str:
+    paths = [str(p) for p in doc.get("paths", ())]
+    out: list[str] = [f"# Change Impact ({doc.get('st', 'OK')})"]
+    if doc.get("targets"):
+        out.append(f"Targets: {', '.join(str(t) for t in doc['targets'])}")
+    for d in doc.get("direct", ()):
+        if isinstance(d, dict):
+            out.append(f"- {d.get('q')} ({_resolve_path(paths, d.get('p'))}) via {d.get('r')}")
+    if doc.get("tests"):
+        out.append("\n## Tests")
+        out.append(
+            ", ".join(_resolve_path(paths, t.get("p")) for t in doc["tests"] if isinstance(t, dict))
+        )
+    if doc.get("cont"):
+        out.append(f"\nHandles: {', '.join(str(c) for c in doc['cont'][:4])}")
+    return "\n".join(out)
+
+
+def _render_codebase_context(doc: dict[str, Any]) -> str:
+    out: list[str] = [f"# Codebase Context ({doc.get('st', 'OK')})"]
+    if doc.get("langs"):
+        out.append("Languages: " + ", ".join(f"{k}:{v}" for k, v in doc["langs"].items()))
+    if doc.get("fw"):
+        fws = ", ".join(str(f.get("n")) for f in doc["fw"] if isinstance(f, dict))
+        out.append(f"Frameworks: {fws}")
+    if doc.get("mods"):
+        out.append("\n## Modules")
+        for m in doc["mods"]:
+            if isinstance(m, dict):
+                out.append(f"- {m.get('m')} ({m.get('n')} files, {m.get('l')})")
+    if doc.get("entry"):
+        out.append("\n## Entry Points")
+        for ep in doc["entry"]:
+            if isinstance(ep, dict):
+                out.append(f"- {ep.get('p')} ({ep.get('l')})")
+    if doc.get("routes"):
+        out.append("\n## Routes")
+        for r in doc["routes"]:
+            if isinstance(r, dict):
+                out.append(f"- {r.get('r')} ({r.get('p')}:{r.get('ln', '')})")
+    if doc.get("cont"):
+        out.append(f"\nHandles: {', '.join(str(c) for c in doc['cont'][:4])}")
+    return "\n".join(out)
+
+
+def _render_expansion(doc: dict[str, Any]) -> str:
+    st = str(doc.get("st", "OK"))
+    kind = str(doc.get("kind", ""))
+    data = doc.get("data")
+    if not isinstance(data, dict):
+        return f"# Expand ({st}, {kind})\n{doc.get('err') or doc.get('hint') or ''}".strip()
+    if data.get("already_sent"):
+        p = data.get("path") or doc.get("key") or ""
+        lns = data.get("lines", [])
+        lr = f":{lns[0]}-{lns[1]}" if isinstance(lns, list) and len(lns) == 2 else ""
+        return (
+            f"# ALREADY DELIVERED: {p}{lr}\n"
+            "Lines were already sent earlier in this session (pass force=true only if lost)."
+        )
+    if isinstance(data.get("excerpt"), str) and data["excerpt"]:
+        p = str(data.get("path") or doc.get("key") or "")
+        lns = data.get("lines", [1, 1])
+        ls, le = (lns[0], lns[1]) if isinstance(lns, list) and len(lns) == 2 else (1, 1)
+        eof_tag = " [EOF]" if data.get("eof") else ""
+        out = [f"# {p}:{ls}-{le}{eof_tag}", *_code_fence(data["excerpt"], _lang_for_path(p))]
+        return "\n".join(out)
+    import json
+
+    dumped = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    return f"# Expand ({st}, {kind})\n{dumped}"
+
+
+def _render_status_or_error(doc: dict[str, Any]) -> str:
+    parts = [f"# Status: {doc.get('st', 'OK')}"]
+    if doc.get("err"):
+        parts.append(f"Error: {doc['err']}")
+    if doc.get("hint"):
+        parts.append(f"Hint: {doc['hint']}")
+    if doc.get("fresh"):
+        parts.append(f"Freshness: {doc['fresh']}")
+    if isinstance(doc.get("caps"), dict):
+        caps = doc["caps"]
+        parts.append(
+            f"Ranker: active={caps.get('active_ranker')} default={caps.get('default')} "
+            f"modes={','.join(caps.get('modes', ()))}"
+        )
+    if isinstance(doc.get("lc"), dict):
+        lc = doc["lc"]
+        parts.append(
+            f"Lifecycle: state={lc.get('st')} files={lc.get('proc', 0)}/{lc.get('disc', 0)}"
+        )
+    if isinstance(doc.get("ses"), dict):
+        ses = doc["ses"]
+        parts.append(
+            f"Session: calls={ses.get('calls', 0)} unique_B={ses.get('uniq_b', 0)} "
+            f"dup_B={ses.get('dup_b', 0)}"
+        )
+    return "\n".join(parts)
+
+
+def render_pack_markdown(doc: dict[str, Any]) -> str:
+    """Render any packed `ontograph-pack-v1` response dict into lean, token-native Markdown."""
+    rtype = str(doc.get("type") or "")
+    if rtype == "bug_localization":
+        return _render_bug_localization(doc)
+    if rtype == "task_context":
+        return _render_task_context(doc)
+    if rtype == "symbol_lookup":
+        return _render_symbol_lookup(doc)
+    if rtype == "dependency_trace":
+        return _render_dependency_trace(doc)
+    if rtype == "change_impact":
+        return _render_change_impact(doc)
+    if rtype == "codebase_context":
+        return _render_codebase_context(doc)
+    if rtype == "expansion":
+        return _render_expansion(doc)
+    return _render_status_or_error(doc)
+
+
+__all__ = ["render_pack_markdown"]

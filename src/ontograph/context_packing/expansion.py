@@ -151,6 +151,13 @@ class BudgetedExpansionStore:
         ] = OrderedDict()
         self._sessions: OrderedDict[tuple[str, str, str], _SessionStats] = OrderedDict()
         self._quotas: OrderedDict[tuple[str, str, str, str], _QuotaState] = OrderedDict()
+        self._scope_edges: OrderedDict[
+            tuple[str, str, str, str], tuple[set[str], float]
+        ] = OrderedDict()
+        self._scope_queries: OrderedDict[
+            tuple[str, str, str, str],
+            tuple[list[tuple[str, frozenset[str], int, frozenset[str]]], float],
+        ] = OrderedDict()
         self._lock = threading.Lock()
 
     def new_family_id(self) -> str:
@@ -416,6 +423,141 @@ class BudgetedExpansionStore:
             family_id=family_id,
         )
         return covered
+
+    def is_range_delivered(
+        self,
+        *,
+        workspace_id: str,
+        snapshot_id: str,
+        path: str,
+        line_start: int,
+        line_end: int,
+        principal_id: str | None = None,
+        content_sha256: str | None = None,
+        session_scope: str = "",
+    ) -> bool:
+        if not session_scope or not workspace_id or not snapshot_id or not path:
+            return False
+        covered, _ = self._sent_sha_if_covered(
+            workspace_id,
+            snapshot_id,
+            path,
+            line_start,
+            line_end,
+            principal_id,
+            content_sha256,
+            family_id=f"scope:{session_scope}",
+        )
+        return covered
+
+    def record_scope_edges(
+        self,
+        *,
+        workspace_id: str,
+        snapshot_id: str,
+        edges: list[str] | tuple[str, ...],
+        principal_id: str | None = None,
+        session_scope: str = "",
+    ) -> None:
+        if not session_scope or not workspace_id or not snapshot_id or not edges:
+            return
+        now = time.monotonic()
+        ekey = (workspace_id, snapshot_id, principal_id or "", session_scope)
+        with self._lock:
+            self._prune(now)
+            prev = self._scope_edges.get(ekey)
+            eset = set(prev[0]) if (prev is not None and prev[1] > now) else set()
+            for e in edges:
+                if len(eset) >= 512:
+                    break
+                eset.add(e)
+            while len(self._scope_edges) >= 128 and ekey not in self._scope_edges:
+                self._scope_edges.popitem(last=False)
+            self._scope_edges[ekey] = (eset, now + self._ttl_s)
+            self._scope_edges.move_to_end(ekey)
+
+    def get_scope_edges(
+        self,
+        *,
+        workspace_id: str,
+        snapshot_id: str,
+        principal_id: str | None = None,
+        session_scope: str = "",
+    ) -> frozenset[str]:
+        if not session_scope or not workspace_id or not snapshot_id:
+            return frozenset()
+        now = time.monotonic()
+        ekey = (workspace_id, snapshot_id, principal_id or "", session_scope)
+        with self._lock:
+            self._prune(now)
+            rec = self._scope_edges.get(ekey)
+            if rec is None or rec[1] <= now:
+                return frozenset()
+            return frozenset(rec[0])
+
+    def check_repeat_query(
+        self,
+        *,
+        workspace_id: str,
+        snapshot_id: str,
+        tool_name: str,
+        query_terms: set[str] | frozenset[str],
+        budget_bytes: int,
+        principal_id: str | None = None,
+        session_scope: str = "",
+    ) -> tuple[bool, set[str]]:
+        if not session_scope or not workspace_id or not snapshot_id or not query_terms:
+            return False, set()
+        now = time.monotonic()
+        qkey = (workspace_id, snapshot_id, principal_id or "", session_scope)
+        cur_terms = frozenset(query_terms)
+        with self._lock:
+            self._prune(now)
+            rec = self._scope_queries.get(qkey)
+            if rec is None or rec[1] <= now:
+                return False, set()
+            matched_paths: set[str] = set()
+            found_dup = False
+            for prev_tool, prev_terms, prev_budget, prev_paths in rec[0]:
+                if prev_tool != tool_name or budget_bytes > prev_budget:
+                    continue
+                union_n = len(cur_terms | prev_terms)
+                if union_n == 0:
+                    continue
+                jaccard = len(cur_terms & prev_terms) / union_n
+                if jaccard >= 0.75:
+                    found_dup = True
+                    matched_paths.update(prev_paths)
+            return found_dup, matched_paths
+
+    def record_query_delivery(
+        self,
+        *,
+        workspace_id: str,
+        snapshot_id: str,
+        tool_name: str,
+        query_terms: set[str] | frozenset[str],
+        budget_bytes: int,
+        delivered_paths: set[str] | frozenset[str],
+        principal_id: str | None = None,
+        session_scope: str = "",
+    ) -> None:
+        if not session_scope or not workspace_id or not snapshot_id or not query_terms:
+            return
+        now = time.monotonic()
+        qkey = (workspace_id, snapshot_id, principal_id or "", session_scope)
+        entry = (tool_name, frozenset(query_terms), int(budget_bytes), frozenset(delivered_paths))
+        with self._lock:
+            self._prune(now)
+            rec = self._scope_queries.get(qkey)
+            hist = list(rec[0]) if (rec is not None and rec[1] > now) else []
+            hist.append(entry)
+            if len(hist) > 16:
+                hist = hist[-16:]
+            while len(self._scope_queries) >= 128 and qkey not in self._scope_queries:
+                self._scope_queries.popitem(last=False)
+            self._scope_queries[qkey] = (hist, now + self._ttl_s)
+            self._scope_queries.move_to_end(qkey)
 
     def handle_family_id(self, token: str) -> str:
         with self._lock:
@@ -988,6 +1130,12 @@ class BudgetedExpansionStore:
         expired_q = [qk for qk, v in self._quotas.items() if v.expires_at <= now]
         for qk in expired_q:
             del self._quotas[qk]
+        expired_se = [ek for ek, v in self._scope_edges.items() if v[1] <= now]
+        for ek in expired_se:
+            del self._scope_edges[ek]
+        expired_sq = [sqk for sqk, v in self._scope_queries.items() if v[1] <= now]
+        for sqk in expired_sq:
+            del self._scope_queries[sqk]
 
 
 __all__ = [

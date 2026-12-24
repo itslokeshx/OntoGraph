@@ -22,6 +22,7 @@ def record_packed_delivery(
     is_expansion: bool = False,
     sent_path_override: str | None = None,
     incomplete_line: bool = False,
+    session_scope: str = "",
 ) -> dict[str, tuple[int, int]]:
     delivered_primary: dict[str, tuple[int, int]] = {}
     if not workspace_id or not snapshot_id:
@@ -73,6 +74,21 @@ def record_packed_delivery(
                 incomplete_line=inc_line,
                 record_stats=True,
             )
+        if session_scope:
+            store.mark_sent(
+                workspace_id=workspace_id,
+                snapshot_id=snapshot_id,
+                path=target,
+                line_start=ls,
+                line_end=le,
+                principal_id=principal_id,
+                content_sha256=sha,
+                text=text,
+                eof=eof,
+                family_id=f"scope:{session_scope}",
+                incomplete_line=inc_line,
+                record_stats=False,
+            )
 
     if rtype == "bug_localization":
         for it in doc.get("items", ()):
@@ -117,16 +133,25 @@ def record_packed_delivery(
 
         raw_edges = doc.get("edges")
         if isinstance(raw_edges, list) and raw_edges:
+            edge_sigs = [
+                f"{e[0]}:{e[2]}:{e[3]}"
+                for e in raw_edges
+                if isinstance(e, list) and len(e) >= 4
+            ]
             store.record_delivered_symbols_edges(
                 workspace_id=workspace_id,
                 snapshot_id=snapshot_id,
-                edges=[
-                    f"{e[0]}:{e[2]}:{e[3]}"
-                    for e in raw_edges
-                    if isinstance(e, list) and len(e) >= 4
-                ],
+                edges=edge_sigs,
                 principal_id=principal_id,
             )
+            if session_scope:
+                store.record_scope_edges(
+                    workspace_id=workspace_id,
+                    snapshot_id=snapshot_id,
+                    edges=edge_sigs,
+                    principal_id=principal_id,
+                    session_scope=session_scope,
+                )
 
     elif rtype == "task_context":
         for it in doc.get("items", ()):
@@ -187,16 +212,25 @@ def record_packed_delivery(
     elif rtype == "dependency_trace":
         raw_edges = doc.get("edges")
         if isinstance(raw_edges, list) and raw_edges:
+            edge_sigs = [
+                f"{e[0]}:{e[2]}:{e[3]}"
+                for e in raw_edges
+                if isinstance(e, list) and len(e) >= 4
+            ]
             store.record_delivered_symbols_edges(
                 workspace_id=workspace_id,
                 snapshot_id=snapshot_id,
-                edges=[
-                    f"{e[0]}:{e[2]}:{e[3]}"
-                    for e in raw_edges
-                    if isinstance(e, list) and len(e) >= 4
-                ],
+                edges=edge_sigs,
                 principal_id=principal_id,
             )
+            if session_scope:
+                store.record_scope_edges(
+                    workspace_id=workspace_id,
+                    snapshot_id=snapshot_id,
+                    edges=edge_sigs,
+                    principal_id=principal_id,
+                    session_scope=session_scope,
+                )
 
     elif rtype == "symbol_lookup":
         if symbols:

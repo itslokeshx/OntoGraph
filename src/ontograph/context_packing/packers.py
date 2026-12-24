@@ -800,12 +800,14 @@ def pack_symbol_lookup(
     match_excerpts: dict[int, EvidenceSpan] | None = None,
     match_methods: dict[int, list[dict[str, Any]]] | None = None,
     match_handles: dict[int, dict[str, str]] | None = None,
+    already_delivered_ids: set[int] | None = None,
 ) -> tuple[dict[str, Any], bytes, int]:
     pol = _policy(budget)
     all_m = list(res.matches)
     ex_by_id = match_excerpts or {}
     meth_by_id = match_methods or {}
     hdl_by_id = match_handles or {}
+    already_ids = already_delivered_ids or set()
     max_ex_cap = max(256, min(2400, pol.max_bytes - 650))
     ladder: tuple[tuple[int, bool, int, int], ...] = (
         (len(all_m), True, max_ex_cap, 16),
@@ -840,31 +842,34 @@ def pack_symbol_lookup(
                 if hdls.get("refs_exp"):
                     item["refs_exp"] = hdls["refs_exp"]
             if len(all_m) == 1 and not res.ambiguous:
-                meths = meth_by_id.get(m.node_id)
-                sp = ex_by_id.get(m.node_id)
-                if meths and max_meth > 0:
-                    item["methods"] = meths[:max_meth]
-                    if len(meths) > max_meth:
-                        ex_clipped_any = True
-                elif sp is not None and sp.text and ex_cap > 0:
-                    sp_lines = sp.text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-                    c_ls, c_le, c_txt, c_red, c_cut, c_inc = clip_lines_preserving_boundaries(
-                        sp_lines, 1, len(sp_lines), ex_cap
-                    )
-                    if c_txt:
-                        item["ls"] = sp.line_start + c_ls - 1
-                        item["le"] = sp.line_start + c_le - 1
-                        item["ex"] = c_txt
-                        if sp.complete and not c_cut and not c_inc and not sp.incomplete_line:
-                            item["complete"] = True
-                        else:
-                            item["partial"] = True
+                if m.node_id in already_ids:
+                    item["already_sent"] = True
+                else:
+                    meths = meth_by_id.get(m.node_id)
+                    sp = ex_by_id.get(m.node_id)
+                    if meths and max_meth > 0:
+                        item["methods"] = meths[:max_meth]
+                        if len(meths) > max_meth:
                             ex_clipped_any = True
-                        if sp.redacted or c_red:
-                            item["red"] = True
-                            red_any = True
-                elif sp is not None and sp.text and ex_cap == 0:
-                    ex_clipped_any = True
+                    elif sp is not None and sp.text and ex_cap > 0:
+                        sp_lines = sp.text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+                        c_ls, c_le, c_txt, c_red, c_cut, c_inc = clip_lines_preserving_boundaries(
+                            sp_lines, 1, len(sp_lines), ex_cap
+                        )
+                        if c_txt:
+                            item["ls"] = sp.line_start + c_ls - 1
+                            item["le"] = sp.line_start + c_le - 1
+                            item["ex"] = c_txt
+                            if sp.complete and not c_cut and not c_inc and not sp.incomplete_line:
+                                item["complete"] = True
+                            else:
+                                item["partial"] = True
+                                ex_clipped_any = True
+                            if sp.redacted or c_red:
+                                item["red"] = True
+                                red_any = True
+                    elif sp is not None and sp.text and ex_cap == 0:
+                        ex_clipped_any = True
             matches_out.append(drop_empty(item))
 
         env = base_envelope(
@@ -908,6 +913,8 @@ def pack_symbol_lookup(
 def pack_dependency_trace(
     res: DependencyTraceResult,
     budget: BudgetPolicy | str | int | None = None,
+    *,
+    all_edges_already_sent: bool = False,
 ) -> tuple[dict[str, Any], bytes, int]:
     pol = _policy(budget)
     confirmed = [e for e in res.edges if e.evidence_kind == "confirmed"]
@@ -997,10 +1004,16 @@ def pack_dependency_trace(
             env["unres_cnt"] = len(all_unres)
         if unres_out:
             env["unres"] = unres_out
+        if all_edges_already_sent:
+            env["already_sent"] = True
         env["note"] = (
-            "no_static_callers_found_not_proof_of_none"
-            if not ordered_edges
-            else "static_only_not_exhaustive"
+            "all_edges_already_delivered"
+            if all_edges_already_sent
+            else (
+                "no_static_callers_found_not_proof_of_none"
+                if not ordered_edges
+                else "static_only_not_exhaustive"
+            )
         )
         cand = _finish(
             env,

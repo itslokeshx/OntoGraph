@@ -1315,6 +1315,7 @@ def _cmd_serve(args: argparse.Namespace) -> int:
         allowed_hosts=tuple(args.allowed_host or ()),
         allowed_origins=tuple(args.allowed_origin or ()),
         output_mode=args.output_mode,
+        wire_format=getattr(args, "wire_format", "json"),
         default_budget=budget_val,
         default_bug_mode=args.bug_mode,
         model_root=Path(args.model_dir) if args.model_dir else None,
@@ -1926,6 +1927,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_srv.add_argument("--allowed-host", action="append", default=None)
     p_srv.add_argument("--allowed-origin", action="append", default=None)
     p_srv.add_argument("--output-mode", choices=("auto", "structured", "text"), default="auto")
+    p_srv.add_argument("--wire-format", choices=("json", "markdown"), default="json")
     p_srv.add_argument("--budget", default="balanced")
     p_srv.add_argument("--bug-mode", choices=("auto", "fast", "graph", "light"), default="auto")
     p_srv.add_argument("--model-dir", default=None)

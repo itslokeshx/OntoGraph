@@ -540,11 +540,16 @@ def build_mcp_server(
         if err is not None or target_state is None:
             assert err is not None
             return err
+        sscope = _session_scope(ctx)
         return await _run_bounded(
             target_state,
             ctx,
             lambda: handle_find_symbol(
-                target_state, args, output_mode=out_mode, protocol_version=proto
+                target_state,
+                args,
+                output_mode=out_mode,
+                protocol_version=proto,
+                session_scope=sscope,
             ),
             budget=budget,
         )
@@ -598,11 +603,16 @@ def build_mcp_server(
         if err is not None or target_state is None:
             assert err is not None
             return err
+        sscope = _session_scope(ctx)
         return await _run_bounded(
             target_state,
             ctx,
             lambda: handle_trace_dependencies(
-                target_state, args, output_mode=out_mode, protocol_version=proto
+                target_state,
+                args,
+                output_mode=out_mode,
+                protocol_version=proto,
+                session_scope=sscope,
             ),
             budget=budget,
         )
@@ -636,11 +646,16 @@ def build_mcp_server(
         if err is not None or target_state is None:
             assert err is not None
             return err
+        sscope = _session_scope(ctx)
         return await _run_bounded(
             target_state,
             ctx,
             lambda: handle_expand_context(
-                target_state, args, output_mode=out_mode, protocol_version=proto
+                target_state,
+                args,
+                output_mode=out_mode,
+                protocol_version=proto,
+                session_scope=sscope,
             ),
             budget=budget,
         )

@@ -12,6 +12,7 @@ from ontograph.errors import OntoGraphError, WorkspaceSecurityError
 
 TransportKind = Literal["stdio", "streamable-http"]
 OutputMode = Literal["auto", "structured", "text"]
+WireFormat = Literal["json", "markdown"]
 
 LOOPBACK_HOSTS: frozenset[str] = frozenset({"127.0.0.1", "localhost", "::1"})
 DEFAULT_HTTP_HOST = "127.0.0.1"
@@ -104,6 +105,7 @@ class MCPServerConfig:
     allowed_hosts: tuple[str, ...] = ()
     allowed_origins: tuple[str, ...] = ()
     output_mode: OutputMode = "auto"
+    wire_format: WireFormat = "json"
     default_budget: str | int = "balanced"
     default_bug_mode: str = "auto"
     model_root: Path | None = None
@@ -182,6 +184,8 @@ class MCPServerConfig:
             raise OntoGraphError(f"Unsupported MCP transport: {self.transport!r}")
         if self.output_mode not in ("auto", "structured", "text"):
             raise OntoGraphError(f"Unsupported output_mode: {self.output_mode!r}")
+        if self.wire_format not in ("json", "markdown"):
+            raise OntoGraphError(f"Unsupported wire_format: {self.wire_format!r}")
         if self.default_bug_mode not in ("auto", "fast", "graph", "light"):
             raise OntoGraphError(f"Unsupported default_bug_mode: {self.default_bug_mode!r}")
         if not (1 <= int(self.port) <= 65535):
@@ -311,6 +315,7 @@ __all__ = [
     "MCPServerConfig",
     "OutputMode",
     "TransportKind",
+    "WireFormat",
     "is_loopback_host",
     "validate_workspace_path",
 ]
