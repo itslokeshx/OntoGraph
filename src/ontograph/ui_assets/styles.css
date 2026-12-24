@@ -28,13 +28,13 @@
 [data-theme="dark"] {
   color-scheme: dark;
   --bg: #04060D;
-  --header-glass: rgba(4, 6, 13, 0.78);
-  --surface: rgba(7, 11, 22, 0.82);
+  --header-glass: rgba(4, 6, 13, 0.84);
+  --surface: rgba(5, 8, 18, 0.88);
   --surface-sunk: #04070F;
-  --text: #F7F8FA;
-  --muted: #8694B0;
-  --border: rgba(186, 214, 255, 0.11);
-  --border-strong: rgba(186, 214, 255, 0.20);
+  --text: #FFFFFF;
+  --muted: #B6C5DE;
+  --border: rgba(196, 220, 255, 0.14);
+  --border-strong: rgba(196, 220, 255, 0.24);
   --structure: #5B9EFF;
   --signal: #FF6B3D;
   --btn-bg: #F7F8FA;

@@ -38,17 +38,18 @@ const { title, current, prev, next } = Astro.props;
   >
     <aside
       aria-label="Documentation navigation"
-      style="position: sticky; top: calc(var(--header-h) + 20px); display: grid; gap: 1rem; min-width: 0;"
+      class="og-glass"
+      style="position: sticky; top: calc(var(--header-h) + 20px); padding: 1rem; display: grid; gap: 0.9rem; min-width: 0; border-radius: var(--radius-lg);"
     >
       <DocsSearch client:load />
-      <nav style="display: grid; gap: 0.15rem;">
+      <nav style="display: grid; gap: 0.18rem;">
         {SIDEBAR.map((item) => {
           const active = current === item.href;
           return (
             <a
               href={item.href}
               aria-current={active ? "page" : undefined}
-              style={`padding: 0.42rem 0.65rem; border-radius: var(--radius-sm); text-decoration: none; font-size: 0.88rem; border-left: 2px solid ${active ? "var(--structure)" : "transparent"}; background: ${active ? "var(--structure-soft)" : "transparent"}; color: ${active ? "var(--structure-text)" : "var(--text-muted)"}; font-weight: ${active ? "500" : "400"};`}
+              style={`padding: 0.44rem 0.65rem; border-radius: var(--radius-sm); text-decoration: none; font-size: 0.88rem; border-left: 2px solid ${active ? "var(--structure)" : "transparent"}; background: ${active ? "var(--structure-soft)" : "transparent"}; color: ${active ? "var(--text)" : "var(--text-secondary)"}; font-weight: ${active ? "500" : "400"};`}
             >
               {item.label}
             </a>
@@ -57,7 +58,10 @@ const { title, current, prev, next } = Astro.props;
       </nav>
     </aside>
 
-    <article class="og-prose" style="min-width: 0;">
+    <article
+      class="og-prose og-glass"
+      style="min-width: 0; max-width: none; padding: clamp(1.5rem, 3.6vw, 2.5rem);"
+    >
       <slot />
       {(prev || next) && (
         <nav

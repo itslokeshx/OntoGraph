@@ -96,8 +96,8 @@ export default function Navbar() {
             const restColor = active
               ? "var(--text)"
               : item.secondary
-                ? "var(--text-dim)"
-                : "var(--text-muted)";
+                ? "var(--text-muted)"
+                : "var(--text-secondary)";
             return (
               <a
                 key={item.href}
@@ -108,6 +108,7 @@ export default function Navbar() {
                   color: restColor,
                   fontWeight: active ? 500 : 400,
                   textDecoration: "none",
+                  textShadow: "0 1px 12px rgba(4, 6, 13, 0.88)",
                   paddingLeft: item.secondary ? "0.9rem" : "0",
                   borderLeft: item.secondary ? "1px solid var(--border)" : "none",
                   transition: "color var(--dur-feedback) var(--ease-standard)",
@@ -130,10 +131,10 @@ export default function Navbar() {
             href="https://github.com/itslokeshx/OntoGraph"
             target="_blank"
             rel="noreferrer"
-            className="og-btn og-btn-secondary og-btn-sm"
+            className="og-btn og-btn-github og-btn-sm"
             style={{ gap: "0.42rem" }}
           >
-            <Star size={14} aria-hidden="true" style={{ color: "var(--amber)" }} />
+            <Star size={14} aria-hidden="true" style={{ color: "#dce8ff", fill: "rgba(220, 232, 255, 0.22)" }} />
             <span>Star on GitHub</span>
           </a>
           <a href="/setup" className="og-btn og-btn-primary og-btn-sm">
@@ -210,7 +211,7 @@ export default function Navbar() {
                 borderBottom: "1px solid var(--border)",
               }}
             >
-              <Star size={14} aria-hidden="true" style={{ color: "var(--amber)" }} />
+              <Star size={14} aria-hidden="true" style={{ color: "#dce8ff", fill: "rgba(220, 232, 255, 0.22)" }} />
               <span>Star on GitHub</span>
             </a>
             <a
