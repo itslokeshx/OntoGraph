@@ -343,11 +343,21 @@ def test_aggregate_runs_and_deltas() -> None:
     assert agg["overall"]["delta_pct_mean_with_vs_without"]["execution_wall_s"] == -20.0
 
 
-def test_runner_refuses_rubric_inside_workspace() -> None:
+def test_runner_refuses_rubric_inside_workspace(tmp_path: Path) -> None:
+    tasks_data = json.loads(
+        (REPO_ROOT / "eval" / "phase05e_tasks.json").read_text(encoding="utf-8")
+    )
+    for task in tasks_data["tasks"]:
+        if task["id"] == "fi_ontograph_lifecycle_metric":
+            task["workspace_root"] = str(REPO_ROOT)
+    tasks_file = tmp_path / "phase05e_tasks.json"
+    tasks_file.write_text(json.dumps(tasks_data), encoding="utf-8")
     proc = subprocess.run(
         [
             sys.executable,
             str(REPO_ROOT / "scripts" / "run_phase05e_agent_eval.py"),
+            "--tasks-file",
+            str(tasks_file),
             "--tasks",
             "fi_ontograph_lifecycle_metric",
             "--dry-run",

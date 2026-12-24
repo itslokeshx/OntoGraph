@@ -14,6 +14,7 @@ from ontograph.context_packing.delivery import record_packed_delivery
 from ontograph.context_packing.excerpts import EvidenceSpan, fold_oversized_function
 from ontograph.context_packing.expansion import BudgetedExpansionStore
 from ontograph.context_packing.packers import pack_bug_localization
+from ontograph.extractors.universal_tags import is_universal_tags_available
 from ontograph.index.pipeline import SyncOptions, sync_workspace
 from ontograph.index.watcher import _LinuxInotifyBackend
 from ontograph.inference.contracts import (
@@ -226,6 +227,8 @@ def test_p1_ast_folding_and_delivery_semantics() -> None:
 
 
 def test_p1_polyglot_universal_call_edges(tmp_path: Path) -> None:
+    if not is_universal_tags_available():
+        pytest.skip("optional [grammars] extra not installed")
     repo = tmp_path / "poly"
     repo.mkdir()
     (repo / "go_pkg").mkdir()
