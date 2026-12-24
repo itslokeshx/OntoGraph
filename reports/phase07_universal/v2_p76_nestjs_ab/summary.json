@@ -1,0 +1,3906 @@
+{
+  "meta": {
+    "generated_at": "2026-12-24T07:59:11.762384+00:00",
+    "repo_label": "nestjs/nest (unseen TypeScript)",
+    "report_name": "ab_report.md",
+    "model": "gemini-helium-medium",
+    "workspace": "/home/loki/benchmarks/unseen_nestjs_nogit",
+    "git_stripped": true,
+    "ontograph_commit": "53cf37e",
+    "ontograph_bin": "/home/loki/Code/OntoGraph/.venv/bin/ontograph",
+    "allowed_root": "/home/loki/benchmarks",
+    "bug_mode": "auto",
+    "budget": "deep",
+    "wire_format": "markdown",
+    "tool_profile": "compact",
+    "install_rules_for_assisted": true,
+    "timeout_s": 240,
+    "skip_permissions": true,
+    "repeats": 1,
+    "arms": [
+      "baseline",
+      "guided",
+      "unguided"
+    ],
+    "planned_runs": 6,
+    "ok_runs": 6,
+    "stopped_on_quota": false,
+    "mcp_schema_overhead_bytes": 2101,
+    "indexing_metrics": {
+      "repo": "nestjs",
+      "rev": "4f555bf",
+      "workspace": "/home/loki/benchmarks/unseen_nestjs_nogit",
+      "git_stripped": true,
+      "cold_index_ms": 16752.54,
+      "discovered": 2833,
+      "indexed_files": 2761,
+      "partial_files": 43,
+      "failed_files": 0,
+      "nodes": 136626,
+      "edges": 49944,
+      "call_edges": 6594,
+      "vm_rss_mib": 298.6,
+      "torch_imported": false,
+      "snapshot_id": "gen:1:167b9cf51a6e"
+    }
+  },
+  "summary": {
+    "overall_equal_weighted": {
+      "by_arm": {
+        "baseline": {
+          "input_tokens": {
+            "n": 2,
+            "mean": 39968.5,
+            "median": 39968.5,
+            "min": 28666.0,
+            "max": 51271.0
+          },
+          "cache_read_tokens": {
+            "n": 2,
+            "mean": 119197.5,
+            "median": 119197.5,
+            "min": 68555.0,
+            "max": 169840.0
+          },
+          "cumulative_input": {
+            "n": 2,
+            "mean": 159166.0,
+            "median": 159166.0,
+            "min": 97221.0,
+            "max": 221111.0
+          },
+          "cache_hit_ratio": {
+            "n": 2,
+            "mean": 0.736,
+            "median": 0.737,
+            "min": 0.705,
+            "max": 0.768
+          },
+          "output_tokens": {
+            "n": 2,
+            "mean": 4359.0,
+            "median": 4359.0,
+            "min": 3952.0,
+            "max": 4766.0
+          },
+          "thinking_tokens": {
+            "n": 2,
+            "mean": 583.5,
+            "median": 583.5,
+            "min": 472.0,
+            "max": 695.0
+          },
+          "total_tokens": {
+            "n": 2,
+            "mean": 44327.5,
+            "median": 44327.5,
+            "min": 32618.0,
+            "max": 56037.0
+          },
+          "num_turns": {
+            "n": 2,
+            "mean": 1.0,
+            "median": 1.0,
+            "min": 1.0,
+            "max": 1.0
+          },
+          "llm_steps": {
+            "n": 2,
+            "mean": 7.0,
+            "median": 7.0,
+            "min": 6.0,
+            "max": 8.0
+          },
+          "duration_seconds": {
+            "n": 2,
+            "mean": 32.215,
+            "median": 32.215,
+            "min": 30.63,
+            "max": 33.8
+          },
+          "native_calls_total": {
+            "n": 2,
+            "mean": 16.0,
+            "median": 16.0,
+            "min": 12.0,
+            "max": 20.0
+          },
+          "mcp_schema_reads": {
+            "n": 2,
+            "mean": 0.0,
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "mcp_calls_total": {
+            "n": 2,
+            "mean": 0.0,
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "mcp_payload_bytes": {
+            "n": 2,
+            "mean": 0.0,
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "correctness_score": {
+            "n": 2,
+            "mean": 1.0,
+            "median": 1.0,
+            "min": 1.0,
+            "max": 1.0
+          },
+          "call_1_adoption_rate": 0.0,
+          "runs_ok": 2,
+          "runs_total": 2
+        },
+        "guided": {
+          "input_tokens": {
+            "n": 2,
+            "mean": 43026.5,
+            "median": 43026.5,
+            "min": 35368.0,
+            "max": 50685.0
+          },
+          "cache_read_tokens": {
+            "n": 2,
+            "mean": 140312.5,
+            "median": 140312.5,
+            "min": 122548.0,
+            "max": 158077.0
+          },
+          "cumulative_input": {
+            "n": 2,
+            "mean": 183339.0,
+            "median": 183339.0,
+            "min": 157916.0,
+            "max": 208762.0
+          },
+          "cache_hit_ratio": {
+            "n": 2,
+            "mean": 0.766,
+            "median": 0.767,
+            "min": 0.757,
+            "max": 0.776
+          },
+          "output_tokens": {
+            "n": 2,
+            "mean": 6475.5,
+            "median": 6475.5,
+            "min": 6208.0,
+            "max": 6743.0
+          },
+          "thinking_tokens": {
+            "n": 2,
+            "mean": 2168.0,
+            "median": 2168.0,
+            "min": 1615.0,
+            "max": 2721.0
+          },
+          "total_tokens": {
+            "n": 2,
+            "mean": 49502.0,
+            "median": 49502.0,
+            "min": 42111.0,
+            "max": 56893.0
+          },
+          "num_turns": {
+            "n": 2,
+            "mean": 1.0,
+            "median": 1.0,
+            "min": 1.0,
+            "max": 1.0
+          },
+          "llm_steps": {
+            "n": 2,
+            "mean": 9.0,
+            "median": 9.0,
+            "min": 8.0,
+            "max": 10.0
+          },
+          "duration_seconds": {
+            "n": 2,
+            "mean": 51.445,
+            "median": 51.446,
+            "min": 40.305,
+            "max": 62.586
+          },
+          "native_calls_total": {
+            "n": 2,
+            "mean": 16.5,
+            "median": 16.5,
+            "min": 13.0,
+            "max": 20.0
+          },
+          "mcp_schema_reads": {
+            "n": 2,
+            "mean": 1.0,
+            "median": 1.0,
+            "min": 1.0,
+            "max": 1.0
+          },
+          "mcp_calls_total": {
+            "n": 2,
+            "mean": 1.0,
+            "median": 1.0,
+            "min": 1.0,
+            "max": 1.0
+          },
+          "mcp_payload_bytes": {
+            "n": 2,
+            "mean": 0.0,
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "correctness_score": {
+            "n": 2,
+            "mean": 1.0,
+            "median": 1.0,
+            "min": 1.0,
+            "max": 1.0
+          },
+          "call_1_adoption_rate": 1.0,
+          "runs_ok": 2,
+          "runs_total": 2
+        },
+        "unguided": {
+          "input_tokens": {
+            "n": 2,
+            "mean": 35362.5,
+            "median": 35362.5,
+            "min": 32272.0,
+            "max": 38453.0
+          },
+          "cache_read_tokens": {
+            "n": 2,
+            "mean": 120555.5,
+            "median": 120555.5,
+            "min": 113393.0,
+            "max": 127718.0
+          },
+          "cumulative_input": {
+            "n": 2,
+            "mean": 155918.0,
+            "median": 155918.0,
+            "min": 145665.0,
+            "max": 166171.0
+          },
+          "cache_hit_ratio": {
+            "n": 2,
+            "mean": 0.774,
+            "median": 0.774,
+            "min": 0.769,
+            "max": 0.778
+          },
+          "output_tokens": {
+            "n": 2,
+            "mean": 5093.0,
+            "median": 5093.0,
+            "min": 4569.0,
+            "max": 5617.0
+          },
+          "thinking_tokens": {
+            "n": 2,
+            "mean": 897.0,
+            "median": 897.0,
+            "min": 807.0,
+            "max": 987.0
+          },
+          "total_tokens": {
+            "n": 2,
+            "mean": 40455.5,
+            "median": 40455.5,
+            "min": 36841.0,
+            "max": 44070.0
+          },
+          "num_turns": {
+            "n": 2,
+            "mean": 1.0,
+            "median": 1.0,
+            "min": 1.0,
+            "max": 1.0
+          },
+          "llm_steps": {
+            "n": 2,
+            "mean": 8.0,
+            "median": 8.0,
+            "min": 8.0,
+            "max": 8.0
+          },
+          "duration_seconds": {
+            "n": 2,
+            "mean": 39.377,
+            "median": 39.377,
+            "min": 30.832,
+            "max": 47.921
+          },
+          "native_calls_total": {
+            "n": 2,
+            "mean": 14.0,
+            "median": 14.0,
+            "min": 14.0,
+            "max": 14.0
+          },
+          "mcp_schema_reads": {
+            "n": 2,
+            "mean": 1.0,
+            "median": 1.0,
+            "min": 1.0,
+            "max": 1.0
+          },
+          "mcp_calls_total": {
+            "n": 2,
+            "mean": 1.0,
+            "median": 1.0,
+            "min": 1.0,
+            "max": 1.0
+          },
+          "mcp_payload_bytes": {
+            "n": 2,
+            "mean": 3221.0,
+            "median": 3221.0,
+            "min": 0.0,
+            "max": 6442.0
+          },
+          "correctness_score": {
+            "n": 2,
+            "mean": 1.0,
+            "median": 1.0,
+            "min": 1.0,
+            "max": 1.0
+          },
+          "call_1_adoption_rate": 1.0,
+          "runs_ok": 2,
+          "runs_total": 2
+        }
+      },
+      "delta_pct_vs_baseline": {
+        "guided": {
+          "input_tokens": 7.65,
+          "cache_read_tokens": 17.71,
+          "cumulative_input": 15.19,
+          "cache_hit_ratio": 4.08,
+          "output_tokens": 48.55,
+          "thinking_tokens": 271.55,
+          "total_tokens": 11.67,
+          "num_turns": 0.0,
+          "llm_steps": 28.57,
+          "duration_seconds": 59.69,
+          "native_calls_total": 3.12,
+          "mcp_schema_reads": null,
+          "mcp_calls_total": null,
+          "mcp_payload_bytes": null,
+          "correctness_score": 0.0
+        },
+        "unguided": {
+          "input_tokens": -11.52,
+          "cache_read_tokens": 1.14,
+          "cumulative_input": -2.04,
+          "cache_hit_ratio": 5.16,
+          "output_tokens": 16.84,
+          "thinking_tokens": 53.73,
+          "total_tokens": -8.73,
+          "num_turns": 0.0,
+          "llm_steps": 14.29,
+          "duration_seconds": 22.23,
+          "native_calls_total": -12.5,
+          "mcp_schema_reads": null,
+          "mcp_calls_total": null,
+          "mcp_payload_bytes": null,
+          "correctness_score": 0.0
+        }
+      }
+    },
+    "per_task": {
+      "nestjs_task1_route_specificity_conflicts": {
+        "by_arm": {
+          "baseline": {
+            "input_tokens": {
+              "n": 1,
+              "mean": 51271.0,
+              "median": 51271.0,
+              "min": 51271.0,
+              "max": 51271.0
+            },
+            "cache_read_tokens": {
+              "n": 1,
+              "mean": 169840.0,
+              "median": 169840.0,
+              "min": 169840.0,
+              "max": 169840.0
+            },
+            "cumulative_input": {
+              "n": 1,
+              "mean": 221111.0,
+              "median": 221111.0,
+              "min": 221111.0,
+              "max": 221111.0
+            },
+            "cache_hit_ratio": {
+              "n": 1,
+              "mean": 0.768,
+              "median": 0.768,
+              "min": 0.768,
+              "max": 0.768
+            },
+            "output_tokens": {
+              "n": 1,
+              "mean": 4766.0,
+              "median": 4766.0,
+              "min": 4766.0,
+              "max": 4766.0
+            },
+            "thinking_tokens": {
+              "n": 1,
+              "mean": 695.0,
+              "median": 695.0,
+              "min": 695.0,
+              "max": 695.0
+            },
+            "total_tokens": {
+              "n": 1,
+              "mean": 56037.0,
+              "median": 56037.0,
+              "min": 56037.0,
+              "max": 56037.0
+            },
+            "num_turns": {
+              "n": 1,
+              "mean": 1.0,
+              "median": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            },
+            "llm_steps": {
+              "n": 1,
+              "mean": 8.0,
+              "median": 8.0,
+              "min": 8.0,
+              "max": 8.0
+            },
+            "duration_seconds": {
+              "n": 1,
+              "mean": 33.8,
+              "median": 33.8,
+              "min": 33.8,
+              "max": 33.8
+            },
+            "native_calls_total": {
+              "n": 1,
+              "mean": 20.0,
+              "median": 20.0,
+              "min": 20.0,
+              "max": 20.0
+            },
+            "mcp_schema_reads": {
+              "n": 1,
+              "mean": 0.0,
+              "median": 0.0,
+              "min": 0.0,
+              "max": 0.0
+            },
+            "mcp_calls_total": {
+              "n": 1,
+              "mean": 0.0,
+              "median": 0.0,
+              "min": 0.0,
+              "max": 0.0
+            },
+            "mcp_payload_bytes": {
+              "n": 1,
+              "mean": 0.0,
+              "median": 0.0,
+              "min": 0.0,
+              "max": 0.0
+            },
+            "correctness_score": {
+              "n": 1,
+              "mean": 1.0,
+              "median": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            },
+            "call_1_adoption_rate": 0.0,
+            "runs_ok": 1,
+            "runs_total": 1
+          },
+          "guided": {
+            "input_tokens": {
+              "n": 1,
+              "mean": 50685.0,
+              "median": 50685.0,
+              "min": 50685.0,
+              "max": 50685.0
+            },
+            "cache_read_tokens": {
+              "n": 1,
+              "mean": 158077.0,
+              "median": 158077.0,
+              "min": 158077.0,
+              "max": 158077.0
+            },
+            "cumulative_input": {
+              "n": 1,
+              "mean": 208762.0,
+              "median": 208762.0,
+              "min": 208762.0,
+              "max": 208762.0
+            },
+            "cache_hit_ratio": {
+              "n": 1,
+              "mean": 0.757,
+              "median": 0.757,
+              "min": 0.757,
+              "max": 0.757
+            },
+            "output_tokens": {
+              "n": 1,
+              "mean": 6208.0,
+              "median": 6208.0,
+              "min": 6208.0,
+              "max": 6208.0
+            },
+            "thinking_tokens": {
+              "n": 1,
+              "mean": 1615.0,
+              "median": 1615.0,
+              "min": 1615.0,
+              "max": 1615.0
+            },
+            "total_tokens": {
+              "n": 1,
+              "mean": 56893.0,
+              "median": 56893.0,
+              "min": 56893.0,
+              "max": 56893.0
+            },
+            "num_turns": {
+              "n": 1,
+              "mean": 1.0,
+              "median": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            },
+            "llm_steps": {
+              "n": 1,
+              "mean": 10.0,
+              "median": 10.0,
+              "min": 10.0,
+              "max": 10.0
+            },
+            "duration_seconds": {
+              "n": 1,
+              "mean": 62.586,
+              "median": 62.586,
+              "min": 62.586,
+              "max": 62.586
+            },
+            "native_calls_total": {
+              "n": 1,
+              "mean": 20.0,
+              "median": 20.0,
+              "min": 20.0,
+              "max": 20.0
+            },
+            "mcp_schema_reads": {
+              "n": 1,
+              "mean": 1.0,
+              "median": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            },
+            "mcp_calls_total": {
+              "n": 1,
+              "mean": 1.0,
+              "median": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            },
+            "mcp_payload_bytes": {
+              "n": 1,
+              "mean": 0.0,
+              "median": 0.0,
+              "min": 0.0,
+              "max": 0.0
+            },
+            "correctness_score": {
+              "n": 1,
+              "mean": 1.0,
+              "median": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            },
+            "call_1_adoption_rate": 1.0,
+            "runs_ok": 1,
+            "runs_total": 1
+          },
+          "unguided": {
+            "input_tokens": {
+              "n": 1,
+              "mean": 38453.0,
+              "median": 38453.0,
+              "min": 38453.0,
+              "max": 38453.0
+            },
+            "cache_read_tokens": {
+              "n": 1,
+              "mean": 127718.0,
+              "median": 127718.0,
+              "min": 127718.0,
+              "max": 127718.0
+            },
+            "cumulative_input": {
+              "n": 1,
+              "mean": 166171.0,
+              "median": 166171.0,
+              "min": 166171.0,
+              "max": 166171.0
+            },
+            "cache_hit_ratio": {
+              "n": 1,
+              "mean": 0.769,
+              "median": 0.769,
+              "min": 0.769,
+              "max": 0.769
+            },
+            "output_tokens": {
+              "n": 1,
+              "mean": 5617.0,
+              "median": 5617.0,
+              "min": 5617.0,
+              "max": 5617.0
+            },
+            "thinking_tokens": {
+              "n": 1,
+              "mean": 807.0,
+              "median": 807.0,
+              "min": 807.0,
+              "max": 807.0
+            },
+            "total_tokens": {
+              "n": 1,
+              "mean": 44070.0,
+              "median": 44070.0,
+              "min": 44070.0,
+              "max": 44070.0
+            },
+            "num_turns": {
+              "n": 1,
+              "mean": 1.0,
+              "median": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            },
+            "llm_steps": {
+              "n": 1,
+              "mean": 8.0,
+              "median": 8.0,
+              "min": 8.0,
+              "max": 8.0
+            },
+            "duration_seconds": {
+              "n": 1,
+              "mean": 47.921,
+              "median": 47.921,
+              "min": 47.921,
+              "max": 47.921
+            },
+            "native_calls_total": {
+              "n": 1,
+              "mean": 14.0,
+              "median": 14.0,
+              "min": 14.0,
+              "max": 14.0
+            },
+            "mcp_schema_reads": {
+              "n": 1,
+              "mean": 1.0,
+              "median": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            },
+            "mcp_calls_total": {
+              "n": 1,
+              "mean": 1.0,
+              "median": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            },
+            "mcp_payload_bytes": {
+              "n": 1,
+              "mean": 0.0,
+              "median": 0.0,
+              "min": 0.0,
+              "max": 0.0
+            },
+            "correctness_score": {
+              "n": 1,
+              "mean": 1.0,
+              "median": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            },
+            "call_1_adoption_rate": 1.0,
+            "runs_ok": 1,
+            "runs_total": 1
+          }
+        },
+        "delta_pct_vs_baseline": {
+          "guided": {
+            "input_tokens": -1.14,
+            "cache_read_tokens": -6.93,
+            "cumulative_input": -5.58,
+            "cache_hit_ratio": -1.43,
+            "output_tokens": 30.26,
+            "thinking_tokens": 132.37,
+            "total_tokens": 1.53,
+            "num_turns": 0.0,
+            "llm_steps": 25.0,
+            "duration_seconds": 85.17,
+            "native_calls_total": 0.0,
+            "mcp_schema_reads": null,
+            "mcp_calls_total": null,
+            "mcp_payload_bytes": null,
+            "correctness_score": 0.0
+          },
+          "unguided": {
+            "input_tokens": -25.0,
+            "cache_read_tokens": -24.8,
+            "cumulative_input": -24.85,
+            "cache_hit_ratio": 0.13,
+            "output_tokens": 17.86,
+            "thinking_tokens": 16.12,
+            "total_tokens": -21.36,
+            "num_turns": 0.0,
+            "llm_steps": 0.0,
+            "duration_seconds": 41.78,
+            "native_calls_total": -30.0,
+            "mcp_schema_reads": null,
+            "mcp_calls_total": null,
+            "mcp_payload_bytes": null,
+            "correctness_score": 0.0
+          }
+        }
+      },
+      "nestjs_task2_circular_dep_settlement": {
+        "by_arm": {
+          "baseline": {
+            "input_tokens": {
+              "n": 1,
+              "mean": 28666.0,
+              "median": 28666.0,
+              "min": 28666.0,
+              "max": 28666.0
+            },
+            "cache_read_tokens": {
+              "n": 1,
+              "mean": 68555.0,
+              "median": 68555.0,
+              "min": 68555.0,
+              "max": 68555.0
+            },
+            "cumulative_input": {
+              "n": 1,
+              "mean": 97221.0,
+              "median": 97221.0,
+              "min": 97221.0,
+              "max": 97221.0
+            },
+            "cache_hit_ratio": {
+              "n": 1,
+              "mean": 0.705,
+              "median": 0.705,
+              "min": 0.705,
+              "max": 0.705
+            },
+            "output_tokens": {
+              "n": 1,
+              "mean": 3952.0,
+              "median": 3952.0,
+              "min": 3952.0,
+              "max": 3952.0
+            },
+            "thinking_tokens": {
+              "n": 1,
+              "mean": 472.0,
+              "median": 472.0,
+              "min": 472.0,
+              "max": 472.0
+            },
+            "total_tokens": {
+              "n": 1,
+              "mean": 32618.0,
+              "median": 32618.0,
+              "min": 32618.0,
+              "max": 32618.0
+            },
+            "num_turns": {
+              "n": 1,
+              "mean": 1.0,
+              "median": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            },
+            "llm_steps": {
+              "n": 1,
+              "mean": 6.0,
+              "median": 6.0,
+              "min": 6.0,
+              "max": 6.0
+            },
+            "duration_seconds": {
+              "n": 1,
+              "mean": 30.63,
+              "median": 30.63,
+              "min": 30.63,
+              "max": 30.63
+            },
+            "native_calls_total": {
+              "n": 1,
+              "mean": 12.0,
+              "median": 12.0,
+              "min": 12.0,
+              "max": 12.0
+            },
+            "mcp_schema_reads": {
+              "n": 1,
+              "mean": 0.0,
+              "median": 0.0,
+              "min": 0.0,
+              "max": 0.0
+            },
+            "mcp_calls_total": {
+              "n": 1,
+              "mean": 0.0,
+              "median": 0.0,
+              "min": 0.0,
+              "max": 0.0
+            },
+            "mcp_payload_bytes": {
+              "n": 1,
+              "mean": 0.0,
+              "median": 0.0,
+              "min": 0.0,
+              "max": 0.0
+            },
+            "correctness_score": {
+              "n": 1,
+              "mean": 1.0,
+              "median": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            },
+            "call_1_adoption_rate": 0.0,
+            "runs_ok": 1,
+            "runs_total": 1
+          },
+          "guided": {
+            "input_tokens": {
+              "n": 1,
+              "mean": 35368.0,
+              "median": 35368.0,
+              "min": 35368.0,
+              "max": 35368.0
+            },
+            "cache_read_tokens": {
+              "n": 1,
+              "mean": 122548.0,
+              "median": 122548.0,
+              "min": 122548.0,
+              "max": 122548.0
+            },
+            "cumulative_input": {
+              "n": 1,
+              "mean": 157916.0,
+              "median": 157916.0,
+              "min": 157916.0,
+              "max": 157916.0
+            },
+            "cache_hit_ratio": {
+              "n": 1,
+              "mean": 0.776,
+              "median": 0.776,
+              "min": 0.776,
+              "max": 0.776
+            },
+            "output_tokens": {
+              "n": 1,
+              "mean": 6743.0,
+              "median": 6743.0,
+              "min": 6743.0,
+              "max": 6743.0
+            },
+            "thinking_tokens": {
+              "n": 1,
+              "mean": 2721.0,
+              "median": 2721.0,
+              "min": 2721.0,
+              "max": 2721.0
+            },
+            "total_tokens": {
+              "n": 1,
+              "mean": 42111.0,
+              "median": 42111.0,
+              "min": 42111.0,
+              "max": 42111.0
+            },
+            "num_turns": {
+              "n": 1,
+              "mean": 1.0,
+              "median": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            },
+            "llm_steps": {
+              "n": 1,
+              "mean": 8.0,
+              "median": 8.0,
+              "min": 8.0,
+              "max": 8.0
+            },
+            "duration_seconds": {
+              "n": 1,
+              "mean": 40.305,
+              "median": 40.305,
+              "min": 40.305,
+              "max": 40.305
+            },
+            "native_calls_total": {
+              "n": 1,
+              "mean": 13.0,
+              "median": 13.0,
+              "min": 13.0,
+              "max": 13.0
+            },
+            "mcp_schema_reads": {
+              "n": 1,
+              "mean": 1.0,
+              "median": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            },
+            "mcp_calls_total": {
+              "n": 1,
+              "mean": 1.0,
+              "median": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            },
+            "mcp_payload_bytes": {
+              "n": 1,
+              "mean": 0.0,
+              "median": 0.0,
+              "min": 0.0,
+              "max": 0.0
+            },
+            "correctness_score": {
+              "n": 1,
+              "mean": 1.0,
+              "median": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            },
+            "call_1_adoption_rate": 1.0,
+            "runs_ok": 1,
+            "runs_total": 1
+          },
+          "unguided": {
+            "input_tokens": {
+              "n": 1,
+              "mean": 32272.0,
+              "median": 32272.0,
+              "min": 32272.0,
+              "max": 32272.0
+            },
+            "cache_read_tokens": {
+              "n": 1,
+              "mean": 113393.0,
+              "median": 113393.0,
+              "min": 113393.0,
+              "max": 113393.0
+            },
+            "cumulative_input": {
+              "n": 1,
+              "mean": 145665.0,
+              "median": 145665.0,
+              "min": 145665.0,
+              "max": 145665.0
+            },
+            "cache_hit_ratio": {
+              "n": 1,
+              "mean": 0.778,
+              "median": 0.778,
+              "min": 0.778,
+              "max": 0.778
+            },
+            "output_tokens": {
+              "n": 1,
+              "mean": 4569.0,
+              "median": 4569.0,
+              "min": 4569.0,
+              "max": 4569.0
+            },
+            "thinking_tokens": {
+              "n": 1,
+              "mean": 987.0,
+              "median": 987.0,
+              "min": 987.0,
+              "max": 987.0
+            },
+            "total_tokens": {
+              "n": 1,
+              "mean": 36841.0,
+              "median": 36841.0,
+              "min": 36841.0,
+              "max": 36841.0
+            },
+            "num_turns": {
+              "n": 1,
+              "mean": 1.0,
+              "median": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            },
+            "llm_steps": {
+              "n": 1,
+              "mean": 8.0,
+              "median": 8.0,
+              "min": 8.0,
+              "max": 8.0
+            },
+            "duration_seconds": {
+              "n": 1,
+              "mean": 30.832,
+              "median": 30.832,
+              "min": 30.832,
+              "max": 30.832
+            },
+            "native_calls_total": {
+              "n": 1,
+              "mean": 14.0,
+              "median": 14.0,
+              "min": 14.0,
+              "max": 14.0
+            },
+            "mcp_schema_reads": {
+              "n": 1,
+              "mean": 1.0,
+              "median": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            },
+            "mcp_calls_total": {
+              "n": 1,
+              "mean": 1.0,
+              "median": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            },
+            "mcp_payload_bytes": {
+              "n": 1,
+              "mean": 6442.0,
+              "median": 6442.0,
+              "min": 6442.0,
+              "max": 6442.0
+            },
+            "correctness_score": {
+              "n": 1,
+              "mean": 1.0,
+              "median": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            },
+            "call_1_adoption_rate": 1.0,
+            "runs_ok": 1,
+            "runs_total": 1
+          }
+        },
+        "delta_pct_vs_baseline": {
+          "guided": {
+            "input_tokens": 23.38,
+            "cache_read_tokens": 78.76,
+            "cumulative_input": 62.43,
+            "cache_hit_ratio": 10.07,
+            "output_tokens": 70.62,
+            "thinking_tokens": 476.48,
+            "total_tokens": 29.1,
+            "num_turns": 0.0,
+            "llm_steps": 33.33,
+            "duration_seconds": 31.59,
+            "native_calls_total": 8.33,
+            "mcp_schema_reads": null,
+            "mcp_calls_total": null,
+            "mcp_payload_bytes": null,
+            "correctness_score": 0.0
+          },
+          "unguided": {
+            "input_tokens": 12.58,
+            "cache_read_tokens": 65.4,
+            "cumulative_input": 49.83,
+            "cache_hit_ratio": 10.35,
+            "output_tokens": 15.61,
+            "thinking_tokens": 109.11,
+            "total_tokens": 12.95,
+            "num_turns": 0.0,
+            "llm_steps": 33.33,
+            "duration_seconds": 0.66,
+            "native_calls_total": 16.67,
+            "mcp_schema_reads": null,
+            "mcp_calls_total": null,
+            "mcp_payload_bytes": null,
+            "correctness_score": 0.0
+          }
+        }
+      }
+    },
+    "harness_5e_pairwise": {
+      "guided_vs_baseline": {
+        "total_runs": 4,
+        "ok_runs": 4,
+        "timeout_runs": 0,
+        "error_runs": 0,
+        "protocol_violations": 0,
+        "leak_violations": 0,
+        "baseline_contamination_count": 0,
+        "snapshot_mismatches": 0,
+        "statistical_note": "Descriptive summary only; n=3 repeats per arm is insufficient for formal statistical significance claims.",
+        "scoring_note": "Automated rubric scores are path/symbol/keyword proxies; review final assistant answers manually before product claims.",
+        "overall": {
+          "by_arm": {
+            "without_ontograph": {
+              "correctness_score": {
+                "n": 2,
+                "mean": 1.0,
+                "median": 1.0,
+                "min": 1.0,
+                "max": 1.0
+              },
+              "fresh_input_tokens": {
+                "n": 2,
+                "mean": 39968.5,
+                "median": 39968.5,
+                "min": 28666.0,
+                "max": 51271.0
+              },
+              "cached_input_tokens": {
+                "n": 2,
+                "mean": 119197.5,
+                "median": 119197.5,
+                "min": 68555.0,
+                "max": 169840.0
+              },
+              "total_input_tokens": {
+                "n": 2,
+                "mean": 159166.0,
+                "median": 159166.0,
+                "min": 97221.0,
+                "max": 221111.0
+              },
+              "output_tokens": {
+                "n": 2,
+                "mean": 4359.0,
+                "median": 4359.0,
+                "min": 3952.0,
+                "max": 4766.0
+              },
+              "execution_wall_s": {
+                "n": 2,
+                "mean": 32.215,
+                "median": 32.215,
+                "min": 30.63,
+                "max": 33.8
+              },
+              "mcp_calls_total": {
+                "n": 2,
+                "mean": 0.0,
+                "median": 0.0,
+                "min": 0.0,
+                "max": 0.0
+              },
+              "native_tool_calls_total": {
+                "n": 2,
+                "mean": 16.0,
+                "median": 16.0,
+                "min": 12.0,
+                "max": 20.0
+              },
+              "duplicate_evidence_count": {
+                "n": 2,
+                "mean": 0.0,
+                "median": 0.0,
+                "min": 0.0,
+                "max": 0.0
+              },
+              "all_runs": {
+                "n": 2,
+                "mean": null,
+                "median": null,
+                "min": null,
+                "max": null
+              }
+            },
+            "with_ontograph": {
+              "correctness_score": {
+                "n": 2,
+                "mean": 1.0,
+                "median": 1.0,
+                "min": 1.0,
+                "max": 1.0
+              },
+              "fresh_input_tokens": {
+                "n": 2,
+                "mean": 43026.5,
+                "median": 43026.5,
+                "min": 35368.0,
+                "max": 50685.0
+              },
+              "cached_input_tokens": {
+                "n": 2,
+                "mean": 140312.5,
+                "median": 140312.5,
+                "min": 122548.0,
+                "max": 158077.0
+              },
+              "total_input_tokens": {
+                "n": 2,
+                "mean": 183339.0,
+                "median": 183339.0,
+                "min": 157916.0,
+                "max": 208762.0
+              },
+              "output_tokens": {
+                "n": 2,
+                "mean": 6475.5,
+                "median": 6475.5,
+                "min": 6208.0,
+                "max": 6743.0
+              },
+              "execution_wall_s": {
+                "n": 2,
+                "mean": 51.446,
+                "median": 51.446,
+                "min": 40.305,
+                "max": 62.586
+              },
+              "mcp_calls_total": {
+                "n": 2,
+                "mean": 1.0,
+                "median": 1.0,
+                "min": 1.0,
+                "max": 1.0
+              },
+              "native_tool_calls_total": {
+                "n": 2,
+                "mean": 16.5,
+                "median": 16.5,
+                "min": 13.0,
+                "max": 20.0
+              },
+              "duplicate_evidence_count": {
+                "n": 2,
+                "mean": 0.0,
+                "median": 0.0,
+                "min": 0.0,
+                "max": 0.0
+              },
+              "all_runs": {
+                "n": 2,
+                "mean": null,
+                "median": null,
+                "min": null,
+                "max": null
+              }
+            }
+          },
+          "delta_pct_mean_with_vs_without": {
+            "correctness_score": 0.0,
+            "fresh_input_tokens": 7.65,
+            "cached_input_tokens": 17.71,
+            "total_input_tokens": 15.19,
+            "output_tokens": 48.55,
+            "execution_wall_s": 59.7,
+            "mcp_calls_total": null,
+            "native_tool_calls_total": 3.12,
+            "duplicate_evidence_count": null
+          }
+        },
+        "per_category": {
+          "bug_localization": {
+            "by_arm": {
+              "without_ontograph": {
+                "correctness_score": {
+                  "n": 2,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "max": 1.0
+                },
+                "fresh_input_tokens": {
+                  "n": 2,
+                  "mean": 39968.5,
+                  "median": 39968.5,
+                  "min": 28666.0,
+                  "max": 51271.0
+                },
+                "cached_input_tokens": {
+                  "n": 2,
+                  "mean": 119197.5,
+                  "median": 119197.5,
+                  "min": 68555.0,
+                  "max": 169840.0
+                },
+                "total_input_tokens": {
+                  "n": 2,
+                  "mean": 159166.0,
+                  "median": 159166.0,
+                  "min": 97221.0,
+                  "max": 221111.0
+                },
+                "output_tokens": {
+                  "n": 2,
+                  "mean": 4359.0,
+                  "median": 4359.0,
+                  "min": 3952.0,
+                  "max": 4766.0
+                },
+                "execution_wall_s": {
+                  "n": 2,
+                  "mean": 32.215,
+                  "median": 32.215,
+                  "min": 30.63,
+                  "max": 33.8
+                },
+                "mcp_calls_total": {
+                  "n": 2,
+                  "mean": 0.0,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "max": 0.0
+                },
+                "native_tool_calls_total": {
+                  "n": 2,
+                  "mean": 16.0,
+                  "median": 16.0,
+                  "min": 12.0,
+                  "max": 20.0
+                },
+                "duplicate_evidence_count": {
+                  "n": 2,
+                  "mean": 0.0,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "max": 0.0
+                },
+                "all_runs": {
+                  "n": 2,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "max": null
+                }
+              },
+              "with_ontograph": {
+                "correctness_score": {
+                  "n": 2,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "max": 1.0
+                },
+                "fresh_input_tokens": {
+                  "n": 2,
+                  "mean": 43026.5,
+                  "median": 43026.5,
+                  "min": 35368.0,
+                  "max": 50685.0
+                },
+                "cached_input_tokens": {
+                  "n": 2,
+                  "mean": 140312.5,
+                  "median": 140312.5,
+                  "min": 122548.0,
+                  "max": 158077.0
+                },
+                "total_input_tokens": {
+                  "n": 2,
+                  "mean": 183339.0,
+                  "median": 183339.0,
+                  "min": 157916.0,
+                  "max": 208762.0
+                },
+                "output_tokens": {
+                  "n": 2,
+                  "mean": 6475.5,
+                  "median": 6475.5,
+                  "min": 6208.0,
+                  "max": 6743.0
+                },
+                "execution_wall_s": {
+                  "n": 2,
+                  "mean": 51.446,
+                  "median": 51.446,
+                  "min": 40.305,
+                  "max": 62.586
+                },
+                "mcp_calls_total": {
+                  "n": 2,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "max": 1.0
+                },
+                "native_tool_calls_total": {
+                  "n": 2,
+                  "mean": 16.5,
+                  "median": 16.5,
+                  "min": 13.0,
+                  "max": 20.0
+                },
+                "duplicate_evidence_count": {
+                  "n": 2,
+                  "mean": 0.0,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "max": 0.0
+                },
+                "all_runs": {
+                  "n": 2,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "max": null
+                }
+              }
+            },
+            "delta_pct_mean_with_vs_without": {
+              "correctness_score": 0.0,
+              "fresh_input_tokens": 7.65,
+              "cached_input_tokens": 17.71,
+              "total_input_tokens": 15.19,
+              "output_tokens": 48.55,
+              "execution_wall_s": 59.7,
+              "mcp_calls_total": null,
+              "native_tool_calls_total": 3.12,
+              "duplicate_evidence_count": null
+            }
+          }
+        },
+        "per_task": {
+          "nestjs_task1_route_specificity_conflicts": {
+            "by_arm": {
+              "without_ontograph": {
+                "correctness_score": {
+                  "n": 1,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "max": 1.0
+                },
+                "fresh_input_tokens": {
+                  "n": 1,
+                  "mean": 51271.0,
+                  "median": 51271.0,
+                  "min": 51271.0,
+                  "max": 51271.0
+                },
+                "cached_input_tokens": {
+                  "n": 1,
+                  "mean": 169840.0,
+                  "median": 169840.0,
+                  "min": 169840.0,
+                  "max": 169840.0
+                },
+                "total_input_tokens": {
+                  "n": 1,
+                  "mean": 221111.0,
+                  "median": 221111.0,
+                  "min": 221111.0,
+                  "max": 221111.0
+                },
+                "output_tokens": {
+                  "n": 1,
+                  "mean": 4766.0,
+                  "median": 4766.0,
+                  "min": 4766.0,
+                  "max": 4766.0
+                },
+                "execution_wall_s": {
+                  "n": 1,
+                  "mean": 33.8,
+                  "median": 33.8,
+                  "min": 33.8,
+                  "max": 33.8
+                },
+                "mcp_calls_total": {
+                  "n": 1,
+                  "mean": 0.0,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "max": 0.0
+                },
+                "native_tool_calls_total": {
+                  "n": 1,
+                  "mean": 20.0,
+                  "median": 20.0,
+                  "min": 20.0,
+                  "max": 20.0
+                },
+                "duplicate_evidence_count": {
+                  "n": 1,
+                  "mean": 0.0,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "max": 0.0
+                },
+                "all_runs": {
+                  "n": 1,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "max": null
+                }
+              },
+              "with_ontograph": {
+                "correctness_score": {
+                  "n": 1,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "max": 1.0
+                },
+                "fresh_input_tokens": {
+                  "n": 1,
+                  "mean": 50685.0,
+                  "median": 50685.0,
+                  "min": 50685.0,
+                  "max": 50685.0
+                },
+                "cached_input_tokens": {
+                  "n": 1,
+                  "mean": 158077.0,
+                  "median": 158077.0,
+                  "min": 158077.0,
+                  "max": 158077.0
+                },
+                "total_input_tokens": {
+                  "n": 1,
+                  "mean": 208762.0,
+                  "median": 208762.0,
+                  "min": 208762.0,
+                  "max": 208762.0
+                },
+                "output_tokens": {
+                  "n": 1,
+                  "mean": 6208.0,
+                  "median": 6208.0,
+                  "min": 6208.0,
+                  "max": 6208.0
+                },
+                "execution_wall_s": {
+                  "n": 1,
+                  "mean": 62.586,
+                  "median": 62.586,
+                  "min": 62.586,
+                  "max": 62.586
+                },
+                "mcp_calls_total": {
+                  "n": 1,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "max": 1.0
+                },
+                "native_tool_calls_total": {
+                  "n": 1,
+                  "mean": 20.0,
+                  "median": 20.0,
+                  "min": 20.0,
+                  "max": 20.0
+                },
+                "duplicate_evidence_count": {
+                  "n": 1,
+                  "mean": 0.0,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "max": 0.0
+                },
+                "all_runs": {
+                  "n": 1,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "max": null
+                }
+              }
+            },
+            "delta_pct_mean_with_vs_without": {
+              "correctness_score": 0.0,
+              "fresh_input_tokens": -1.14,
+              "cached_input_tokens": -6.93,
+              "total_input_tokens": -5.58,
+              "output_tokens": 30.26,
+              "execution_wall_s": 85.17,
+              "mcp_calls_total": null,
+              "native_tool_calls_total": 0.0,
+              "duplicate_evidence_count": null
+            }
+          },
+          "nestjs_task2_circular_dep_settlement": {
+            "by_arm": {
+              "without_ontograph": {
+                "correctness_score": {
+                  "n": 1,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "max": 1.0
+                },
+                "fresh_input_tokens": {
+                  "n": 1,
+                  "mean": 28666.0,
+                  "median": 28666.0,
+                  "min": 28666.0,
+                  "max": 28666.0
+                },
+                "cached_input_tokens": {
+                  "n": 1,
+                  "mean": 68555.0,
+                  "median": 68555.0,
+                  "min": 68555.0,
+                  "max": 68555.0
+                },
+                "total_input_tokens": {
+                  "n": 1,
+                  "mean": 97221.0,
+                  "median": 97221.0,
+                  "min": 97221.0,
+                  "max": 97221.0
+                },
+                "output_tokens": {
+                  "n": 1,
+                  "mean": 3952.0,
+                  "median": 3952.0,
+                  "min": 3952.0,
+                  "max": 3952.0
+                },
+                "execution_wall_s": {
+                  "n": 1,
+                  "mean": 30.63,
+                  "median": 30.63,
+                  "min": 30.63,
+                  "max": 30.63
+                },
+                "mcp_calls_total": {
+                  "n": 1,
+                  "mean": 0.0,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "max": 0.0
+                },
+                "native_tool_calls_total": {
+                  "n": 1,
+                  "mean": 12.0,
+                  "median": 12.0,
+                  "min": 12.0,
+                  "max": 12.0
+                },
+                "duplicate_evidence_count": {
+                  "n": 1,
+                  "mean": 0.0,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "max": 0.0
+                },
+                "all_runs": {
+                  "n": 1,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "max": null
+                }
+              },
+              "with_ontograph": {
+                "correctness_score": {
+                  "n": 1,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "max": 1.0
+                },
+                "fresh_input_tokens": {
+                  "n": 1,
+                  "mean": 35368.0,
+                  "median": 35368.0,
+                  "min": 35368.0,
+                  "max": 35368.0
+                },
+                "cached_input_tokens": {
+                  "n": 1,
+                  "mean": 122548.0,
+                  "median": 122548.0,
+                  "min": 122548.0,
+                  "max": 122548.0
+                },
+                "total_input_tokens": {
+                  "n": 1,
+                  "mean": 157916.0,
+                  "median": 157916.0,
+                  "min": 157916.0,
+                  "max": 157916.0
+                },
+                "output_tokens": {
+                  "n": 1,
+                  "mean": 6743.0,
+                  "median": 6743.0,
+                  "min": 6743.0,
+                  "max": 6743.0
+                },
+                "execution_wall_s": {
+                  "n": 1,
+                  "mean": 40.305,
+                  "median": 40.305,
+                  "min": 40.305,
+                  "max": 40.305
+                },
+                "mcp_calls_total": {
+                  "n": 1,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "max": 1.0
+                },
+                "native_tool_calls_total": {
+                  "n": 1,
+                  "mean": 13.0,
+                  "median": 13.0,
+                  "min": 13.0,
+                  "max": 13.0
+                },
+                "duplicate_evidence_count": {
+                  "n": 1,
+                  "mean": 0.0,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "max": 0.0
+                },
+                "all_runs": {
+                  "n": 1,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "max": null
+                }
+              }
+            },
+            "delta_pct_mean_with_vs_without": {
+              "correctness_score": 0.0,
+              "fresh_input_tokens": 23.38,
+              "cached_input_tokens": 78.76,
+              "total_input_tokens": 62.43,
+              "output_tokens": 70.62,
+              "execution_wall_s": 31.59,
+              "mcp_calls_total": null,
+              "native_tool_calls_total": 8.33,
+              "duplicate_evidence_count": null
+            }
+          }
+        }
+      },
+      "unguided_vs_baseline": {
+        "total_runs": 4,
+        "ok_runs": 4,
+        "timeout_runs": 0,
+        "error_runs": 0,
+        "protocol_violations": 0,
+        "leak_violations": 0,
+        "baseline_contamination_count": 0,
+        "snapshot_mismatches": 0,
+        "statistical_note": "Descriptive summary only; n=3 repeats per arm is insufficient for formal statistical significance claims.",
+        "scoring_note": "Automated rubric scores are path/symbol/keyword proxies; review final assistant answers manually before product claims.",
+        "overall": {
+          "by_arm": {
+            "without_ontograph": {
+              "correctness_score": {
+                "n": 2,
+                "mean": 1.0,
+                "median": 1.0,
+                "min": 1.0,
+                "max": 1.0
+              },
+              "fresh_input_tokens": {
+                "n": 2,
+                "mean": 39968.5,
+                "median": 39968.5,
+                "min": 28666.0,
+                "max": 51271.0
+              },
+              "cached_input_tokens": {
+                "n": 2,
+                "mean": 119197.5,
+                "median": 119197.5,
+                "min": 68555.0,
+                "max": 169840.0
+              },
+              "total_input_tokens": {
+                "n": 2,
+                "mean": 159166.0,
+                "median": 159166.0,
+                "min": 97221.0,
+                "max": 221111.0
+              },
+              "output_tokens": {
+                "n": 2,
+                "mean": 4359.0,
+                "median": 4359.0,
+                "min": 3952.0,
+                "max": 4766.0
+              },
+              "execution_wall_s": {
+                "n": 2,
+                "mean": 32.215,
+                "median": 32.215,
+                "min": 30.63,
+                "max": 33.8
+              },
+              "mcp_calls_total": {
+                "n": 2,
+                "mean": 0.0,
+                "median": 0.0,
+                "min": 0.0,
+                "max": 0.0
+              },
+              "native_tool_calls_total": {
+                "n": 2,
+                "mean": 16.0,
+                "median": 16.0,
+                "min": 12.0,
+                "max": 20.0
+              },
+              "duplicate_evidence_count": {
+                "n": 2,
+                "mean": 0.0,
+                "median": 0.0,
+                "min": 0.0,
+                "max": 0.0
+              },
+              "all_runs": {
+                "n": 2,
+                "mean": null,
+                "median": null,
+                "min": null,
+                "max": null
+              }
+            },
+            "with_ontograph": {
+              "correctness_score": {
+                "n": 2,
+                "mean": 1.0,
+                "median": 1.0,
+                "min": 1.0,
+                "max": 1.0
+              },
+              "fresh_input_tokens": {
+                "n": 2,
+                "mean": 35362.5,
+                "median": 35362.5,
+                "min": 32272.0,
+                "max": 38453.0
+              },
+              "cached_input_tokens": {
+                "n": 2,
+                "mean": 120555.5,
+                "median": 120555.5,
+                "min": 113393.0,
+                "max": 127718.0
+              },
+              "total_input_tokens": {
+                "n": 2,
+                "mean": 155918.0,
+                "median": 155918.0,
+                "min": 145665.0,
+                "max": 166171.0
+              },
+              "output_tokens": {
+                "n": 2,
+                "mean": 5093.0,
+                "median": 5093.0,
+                "min": 4569.0,
+                "max": 5617.0
+              },
+              "execution_wall_s": {
+                "n": 2,
+                "mean": 39.377,
+                "median": 39.377,
+                "min": 30.832,
+                "max": 47.921
+              },
+              "mcp_calls_total": {
+                "n": 2,
+                "mean": 1.0,
+                "median": 1.0,
+                "min": 1.0,
+                "max": 1.0
+              },
+              "native_tool_calls_total": {
+                "n": 2,
+                "mean": 14.0,
+                "median": 14.0,
+                "min": 14.0,
+                "max": 14.0
+              },
+              "duplicate_evidence_count": {
+                "n": 2,
+                "mean": 0.0,
+                "median": 0.0,
+                "min": 0.0,
+                "max": 0.0
+              },
+              "all_runs": {
+                "n": 2,
+                "mean": null,
+                "median": null,
+                "min": null,
+                "max": null
+              }
+            }
+          },
+          "delta_pct_mean_with_vs_without": {
+            "correctness_score": 0.0,
+            "fresh_input_tokens": -11.52,
+            "cached_input_tokens": 1.14,
+            "total_input_tokens": -2.04,
+            "output_tokens": 16.84,
+            "execution_wall_s": 22.23,
+            "mcp_calls_total": null,
+            "native_tool_calls_total": -12.5,
+            "duplicate_evidence_count": null
+          }
+        },
+        "per_category": {
+          "bug_localization": {
+            "by_arm": {
+              "without_ontograph": {
+                "correctness_score": {
+                  "n": 2,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "max": 1.0
+                },
+                "fresh_input_tokens": {
+                  "n": 2,
+                  "mean": 39968.5,
+                  "median": 39968.5,
+                  "min": 28666.0,
+                  "max": 51271.0
+                },
+                "cached_input_tokens": {
+                  "n": 2,
+                  "mean": 119197.5,
+                  "median": 119197.5,
+                  "min": 68555.0,
+                  "max": 169840.0
+                },
+                "total_input_tokens": {
+                  "n": 2,
+                  "mean": 159166.0,
+                  "median": 159166.0,
+                  "min": 97221.0,
+                  "max": 221111.0
+                },
+                "output_tokens": {
+                  "n": 2,
+                  "mean": 4359.0,
+                  "median": 4359.0,
+                  "min": 3952.0,
+                  "max": 4766.0
+                },
+                "execution_wall_s": {
+                  "n": 2,
+                  "mean": 32.215,
+                  "median": 32.215,
+                  "min": 30.63,
+                  "max": 33.8
+                },
+                "mcp_calls_total": {
+                  "n": 2,
+                  "mean": 0.0,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "max": 0.0
+                },
+                "native_tool_calls_total": {
+                  "n": 2,
+                  "mean": 16.0,
+                  "median": 16.0,
+                  "min": 12.0,
+                  "max": 20.0
+                },
+                "duplicate_evidence_count": {
+                  "n": 2,
+                  "mean": 0.0,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "max": 0.0
+                },
+                "all_runs": {
+                  "n": 2,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "max": null
+                }
+              },
+              "with_ontograph": {
+                "correctness_score": {
+                  "n": 2,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "max": 1.0
+                },
+                "fresh_input_tokens": {
+                  "n": 2,
+                  "mean": 35362.5,
+                  "median": 35362.5,
+                  "min": 32272.0,
+                  "max": 38453.0
+                },
+                "cached_input_tokens": {
+                  "n": 2,
+                  "mean": 120555.5,
+                  "median": 120555.5,
+                  "min": 113393.0,
+                  "max": 127718.0
+                },
+                "total_input_tokens": {
+                  "n": 2,
+                  "mean": 155918.0,
+                  "median": 155918.0,
+                  "min": 145665.0,
+                  "max": 166171.0
+                },
+                "output_tokens": {
+                  "n": 2,
+                  "mean": 5093.0,
+                  "median": 5093.0,
+                  "min": 4569.0,
+                  "max": 5617.0
+                },
+                "execution_wall_s": {
+                  "n": 2,
+                  "mean": 39.377,
+                  "median": 39.377,
+                  "min": 30.832,
+                  "max": 47.921
+                },
+                "mcp_calls_total": {
+                  "n": 2,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "max": 1.0
+                },
+                "native_tool_calls_total": {
+                  "n": 2,
+                  "mean": 14.0,
+                  "median": 14.0,
+                  "min": 14.0,
+                  "max": 14.0
+                },
+                "duplicate_evidence_count": {
+                  "n": 2,
+                  "mean": 0.0,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "max": 0.0
+                },
+                "all_runs": {
+                  "n": 2,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "max": null
+                }
+              }
+            },
+            "delta_pct_mean_with_vs_without": {
+              "correctness_score": 0.0,
+              "fresh_input_tokens": -11.52,
+              "cached_input_tokens": 1.14,
+              "total_input_tokens": -2.04,
+              "output_tokens": 16.84,
+              "execution_wall_s": 22.23,
+              "mcp_calls_total": null,
+              "native_tool_calls_total": -12.5,
+              "duplicate_evidence_count": null
+            }
+          }
+        },
+        "per_task": {
+          "nestjs_task1_route_specificity_conflicts": {
+            "by_arm": {
+              "without_ontograph": {
+                "correctness_score": {
+                  "n": 1,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "max": 1.0
+                },
+                "fresh_input_tokens": {
+                  "n": 1,
+                  "mean": 51271.0,
+                  "median": 51271.0,
+                  "min": 51271.0,
+                  "max": 51271.0
+                },
+                "cached_input_tokens": {
+                  "n": 1,
+                  "mean": 169840.0,
+                  "median": 169840.0,
+                  "min": 169840.0,
+                  "max": 169840.0
+                },
+                "total_input_tokens": {
+                  "n": 1,
+                  "mean": 221111.0,
+                  "median": 221111.0,
+                  "min": 221111.0,
+                  "max": 221111.0
+                },
+                "output_tokens": {
+                  "n": 1,
+                  "mean": 4766.0,
+                  "median": 4766.0,
+                  "min": 4766.0,
+                  "max": 4766.0
+                },
+                "execution_wall_s": {
+                  "n": 1,
+                  "mean": 33.8,
+                  "median": 33.8,
+                  "min": 33.8,
+                  "max": 33.8
+                },
+                "mcp_calls_total": {
+                  "n": 1,
+                  "mean": 0.0,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "max": 0.0
+                },
+                "native_tool_calls_total": {
+                  "n": 1,
+                  "mean": 20.0,
+                  "median": 20.0,
+                  "min": 20.0,
+                  "max": 20.0
+                },
+                "duplicate_evidence_count": {
+                  "n": 1,
+                  "mean": 0.0,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "max": 0.0
+                },
+                "all_runs": {
+                  "n": 1,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "max": null
+                }
+              },
+              "with_ontograph": {
+                "correctness_score": {
+                  "n": 1,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "max": 1.0
+                },
+                "fresh_input_tokens": {
+                  "n": 1,
+                  "mean": 38453.0,
+                  "median": 38453.0,
+                  "min": 38453.0,
+                  "max": 38453.0
+                },
+                "cached_input_tokens": {
+                  "n": 1,
+                  "mean": 127718.0,
+                  "median": 127718.0,
+                  "min": 127718.0,
+                  "max": 127718.0
+                },
+                "total_input_tokens": {
+                  "n": 1,
+                  "mean": 166171.0,
+                  "median": 166171.0,
+                  "min": 166171.0,
+                  "max": 166171.0
+                },
+                "output_tokens": {
+                  "n": 1,
+                  "mean": 5617.0,
+                  "median": 5617.0,
+                  "min": 5617.0,
+                  "max": 5617.0
+                },
+                "execution_wall_s": {
+                  "n": 1,
+                  "mean": 47.921,
+                  "median": 47.921,
+                  "min": 47.921,
+                  "max": 47.921
+                },
+                "mcp_calls_total": {
+                  "n": 1,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "max": 1.0
+                },
+                "native_tool_calls_total": {
+                  "n": 1,
+                  "mean": 14.0,
+                  "median": 14.0,
+                  "min": 14.0,
+                  "max": 14.0
+                },
+                "duplicate_evidence_count": {
+                  "n": 1,
+                  "mean": 0.0,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "max": 0.0
+                },
+                "all_runs": {
+                  "n": 1,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "max": null
+                }
+              }
+            },
+            "delta_pct_mean_with_vs_without": {
+              "correctness_score": 0.0,
+              "fresh_input_tokens": -25.0,
+              "cached_input_tokens": -24.8,
+              "total_input_tokens": -24.85,
+              "output_tokens": 17.86,
+              "execution_wall_s": 41.78,
+              "mcp_calls_total": null,
+              "native_tool_calls_total": -30.0,
+              "duplicate_evidence_count": null
+            }
+          },
+          "nestjs_task2_circular_dep_settlement": {
+            "by_arm": {
+              "without_ontograph": {
+                "correctness_score": {
+                  "n": 1,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "max": 1.0
+                },
+                "fresh_input_tokens": {
+                  "n": 1,
+                  "mean": 28666.0,
+                  "median": 28666.0,
+                  "min": 28666.0,
+                  "max": 28666.0
+                },
+                "cached_input_tokens": {
+                  "n": 1,
+                  "mean": 68555.0,
+                  "median": 68555.0,
+                  "min": 68555.0,
+                  "max": 68555.0
+                },
+                "total_input_tokens": {
+                  "n": 1,
+                  "mean": 97221.0,
+                  "median": 97221.0,
+                  "min": 97221.0,
+                  "max": 97221.0
+                },
+                "output_tokens": {
+                  "n": 1,
+                  "mean": 3952.0,
+                  "median": 3952.0,
+                  "min": 3952.0,
+                  "max": 3952.0
+                },
+                "execution_wall_s": {
+                  "n": 1,
+                  "mean": 30.63,
+                  "median": 30.63,
+                  "min": 30.63,
+                  "max": 30.63
+                },
+                "mcp_calls_total": {
+                  "n": 1,
+                  "mean": 0.0,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "max": 0.0
+                },
+                "native_tool_calls_total": {
+                  "n": 1,
+                  "mean": 12.0,
+                  "median": 12.0,
+                  "min": 12.0,
+                  "max": 12.0
+                },
+                "duplicate_evidence_count": {
+                  "n": 1,
+                  "mean": 0.0,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "max": 0.0
+                },
+                "all_runs": {
+                  "n": 1,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "max": null
+                }
+              },
+              "with_ontograph": {
+                "correctness_score": {
+                  "n": 1,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "max": 1.0
+                },
+                "fresh_input_tokens": {
+                  "n": 1,
+                  "mean": 32272.0,
+                  "median": 32272.0,
+                  "min": 32272.0,
+                  "max": 32272.0
+                },
+                "cached_input_tokens": {
+                  "n": 1,
+                  "mean": 113393.0,
+                  "median": 113393.0,
+                  "min": 113393.0,
+                  "max": 113393.0
+                },
+                "total_input_tokens": {
+                  "n": 1,
+                  "mean": 145665.0,
+                  "median": 145665.0,
+                  "min": 145665.0,
+                  "max": 145665.0
+                },
+                "output_tokens": {
+                  "n": 1,
+                  "mean": 4569.0,
+                  "median": 4569.0,
+                  "min": 4569.0,
+                  "max": 4569.0
+                },
+                "execution_wall_s": {
+                  "n": 1,
+                  "mean": 30.832,
+                  "median": 30.832,
+                  "min": 30.832,
+                  "max": 30.832
+                },
+                "mcp_calls_total": {
+                  "n": 1,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "max": 1.0
+                },
+                "native_tool_calls_total": {
+                  "n": 1,
+                  "mean": 14.0,
+                  "median": 14.0,
+                  "min": 14.0,
+                  "max": 14.0
+                },
+                "duplicate_evidence_count": {
+                  "n": 1,
+                  "mean": 0.0,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "max": 0.0
+                },
+                "all_runs": {
+                  "n": 1,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "max": null
+                }
+              }
+            },
+            "delta_pct_mean_with_vs_without": {
+              "correctness_score": 0.0,
+              "fresh_input_tokens": 12.58,
+              "cached_input_tokens": 65.4,
+              "total_input_tokens": 49.83,
+              "output_tokens": 15.61,
+              "execution_wall_s": 0.66,
+              "mcp_calls_total": null,
+              "native_tool_calls_total": 16.67,
+              "duplicate_evidence_count": null
+            }
+          }
+        }
+      }
+    }
+  },
+  "runs": [
+    {
+      "task_id": "nestjs_task1_route_specificity_conflicts",
+      "category": "bug_localization",
+      "arm": "baseline",
+      "repeat": 1,
+      "status": "OK",
+      "exit_code": 0,
+      "wall_seconds": 41.068,
+      "raw_ndjson": "/home/loki/Code/OntoGraph/reports/phase07_universal/v2_p76_nestjs_ab/raw/nestjs_task1_route_specificity_conflicts__baseline__r1.ndjson",
+      "stderr_tail": "warning: --mode plan has no effect while slash command expansion is disabled.",
+      "conversation_id": "8524cb23-b494-4ebc-9bb2-e56531ed8b1f",
+      "terminal_status": "SUCCESS",
+      "denied_actions_count": 0,
+      "duration_seconds": 33.800332834,
+      "num_turns": 1,
+      "llm_steps": 8,
+      "input_tokens": 51271,
+      "cache_read_tokens": 169840,
+      "cumulative_input": 221111,
+      "cache_hit_ratio": 0.7681,
+      "output_tokens": 4766,
+      "thinking_tokens": 695,
+      "total_tokens": 56037,
+      "init_has_mcp_tool": true,
+      "raw_call_1_tool": "run_command",
+      "call_1_tool": "run_command",
+      "call_1_is_ontograph": false,
+      "mcp_schema_reads": 0,
+      "mcp_calls_total": 0,
+      "mcp_calls_by_tool": {},
+      "mcp_payload_bytes": 0,
+      "mcp_error_count": 0,
+      "first_mcp_error": null,
+      "active_rankers": [],
+      "native_calls_total": 20,
+      "native_calls_by_tool": {
+        "run_command": 4,
+        "read_file": 16
+      },
+      "tool_calls_seq": [
+        {
+          "step_index": 2,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "run_command",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 84,
+          "duration_seconds": 0.010191428
+        },
+        {
+          "step_index": 4,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "run_command",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 1070,
+          "duration_seconds": 0.016200117
+        },
+        {
+          "step_index": 6,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 21,
+          "duration_seconds": 0.647961447
+        },
+        {
+          "step_index": 7,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.581386659
+        },
+        {
+          "step_index": 8,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 19,
+          "duration_seconds": 0.441006564
+        },
+        {
+          "step_index": 9,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 20,
+          "duration_seconds": 0.323887153
+        },
+        {
+          "step_index": 10,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 18,
+          "duration_seconds": 0.147143246
+        },
+        {
+          "step_index": 11,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.089845165
+        },
+        {
+          "step_index": 13,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.138351033
+        },
+        {
+          "step_index": 14,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "run_command",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 7900,
+          "duration_seconds": 0.106350796
+        },
+        {
+          "step_index": 16,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.50875872
+        },
+        {
+          "step_index": 17,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.46243163
+        },
+        {
+          "step_index": 18,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.318936841
+        },
+        {
+          "step_index": 19,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.008535287
+        },
+        {
+          "step_index": 21,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "run_command",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 1113,
+          "duration_seconds": 0.391846837
+        },
+        {
+          "step_index": 22,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.031827295
+        },
+        {
+          "step_index": 23,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 21,
+          "duration_seconds": 0.031880549
+        },
+        {
+          "step_index": 25,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 23,
+          "duration_seconds": 0.425099804
+        },
+        {
+          "step_index": 26,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 23,
+          "duration_seconds": 0.075821028
+        },
+        {
+          "step_index": 27,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 20,
+          "duration_seconds": 0.073774305
+        }
+      ],
+      "event_count": 425,
+      "response_preview": "When `routeResolutionStrategy: 'specificity'` and/or `routeConflictPolicy` are passed to `NestFactory.create()` (stored via `ApplicationConfig.setRouteConflictPolicy` / `setRouteResolutionStrategy` in [nest-application.ts](file:///home/loki/benchmarks/unseen_nestjs_nogit/packages/core/nest-application.ts#L90-L91)), route ordering, overlap detection, filtering, and registration are orchestrated by `NestApplication.registerRouter()` ([nest-application.ts](file:///home/loki/benchmarks/unseen_nestjs",
+      "correctness_score": 1.0,
+      "all_required_hit": true,
+      "file_recall": 1.0,
+      "symbol_recall": 1.0,
+      "concept_recall": 1.0,
+      "matched_files": [
+        "packages/core/nest-application.ts",
+        "packages/core/router/route-specificity-sorter.ts",
+        "packages/core/router/route-conflict-detector.ts"
+      ],
+      "missing_files": [],
+      "matched_symbols": [
+        "RouteSpecificitySorter",
+        "RouteConflictDetector",
+        "comparePathSpecificity",
+        "filterSortResolvedShadows",
+        "detect"
+      ],
+      "missing_symbols": [],
+      "matched_concepts": [
+        "literal",
+        "missing",
+        "winnerdeclidx",
+        "deferregistration"
+      ],
+      "missing_concepts": []
+    },
+    {
+      "task_id": "nestjs_task1_route_specificity_conflicts",
+      "category": "bug_localization",
+      "arm": "guided",
+      "repeat": 1,
+      "status": "OK",
+      "exit_code": 0,
+      "wall_seconds": 70.105,
+      "raw_ndjson": "/home/loki/Code/OntoGraph/reports/phase07_universal/v2_p76_nestjs_ab/raw/nestjs_task1_route_specificity_conflicts__guided__r1.ndjson",
+      "stderr_tail": "warning: --mode plan has no effect while slash command expansion is disabled.",
+      "conversation_id": "bbee13f9-b5a0-4a5c-8a16-44c90c36aab0",
+      "terminal_status": "SUCCESS",
+      "denied_actions_count": 0,
+      "duration_seconds": 62.586319218,
+      "num_turns": 1,
+      "llm_steps": 10,
+      "input_tokens": 50685,
+      "cache_read_tokens": 158077,
+      "cumulative_input": 208762,
+      "cache_hit_ratio": 0.7572,
+      "output_tokens": 6208,
+      "thinking_tokens": 1615,
+      "total_tokens": 56893,
+      "init_has_mcp_tool": true,
+      "raw_call_1_tool": "read_file",
+      "call_1_tool": "locate_bug",
+      "call_1_is_ontograph": true,
+      "mcp_schema_reads": 1,
+      "mcp_calls_total": 1,
+      "mcp_calls_by_tool": {
+        "locate_bug": 1
+      },
+      "mcp_payload_bytes": 0,
+      "mcp_error_count": 0,
+      "first_mcp_error": null,
+      "active_rankers": [],
+      "native_calls_total": 20,
+      "native_calls_by_tool": {
+        "read_file": 17,
+        "run_command": 3
+      },
+      "tool_calls_seq": [
+        {
+          "step_index": 2,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": true,
+          "output_bytes": 18,
+          "duration_seconds": 0.005698377
+        },
+        {
+          "step_index": 4,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "locate_bug",
+          "is_ontograph": true,
+          "is_mcp_schema_read": false,
+          "output_bytes": 0,
+          "duration_seconds": 0.29513214
+        },
+        {
+          "step_index": 6,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.606346571
+        },
+        {
+          "step_index": 8,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 1.031558521
+        },
+        {
+          "step_index": 9,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.640084158
+        },
+        {
+          "step_index": 10,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 19,
+          "duration_seconds": 0.638838402
+        },
+        {
+          "step_index": 11,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 19,
+          "duration_seconds": 0.559971267
+        },
+        {
+          "step_index": 12,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "run_command",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 84,
+          "duration_seconds": 0.17216822
+        },
+        {
+          "step_index": 14,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "run_command",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 8177,
+          "duration_seconds": 0.455526641
+        },
+        {
+          "step_index": 15,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.32024459
+        },
+        {
+          "step_index": 17,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 1.081327592
+        },
+        {
+          "step_index": 18,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 21,
+          "duration_seconds": 0.830263894
+        },
+        {
+          "step_index": 19,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 20,
+          "duration_seconds": 0.700277988
+        },
+        {
+          "step_index": 20,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 18,
+          "duration_seconds": 0.522770006
+        },
+        {
+          "step_index": 21,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.315317218
+        },
+        {
+          "step_index": 23,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "run_command",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 2602,
+          "duration_seconds": 0.107168146
+        },
+        {
+          "step_index": 25,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.926571985
+        },
+        {
+          "step_index": 26,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.859935273
+        },
+        {
+          "step_index": 27,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 23,
+          "duration_seconds": 0.724020695
+        },
+        {
+          "step_index": 28,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 23,
+          "duration_seconds": 0.51218444
+        },
+        {
+          "step_index": 29,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 23,
+          "duration_seconds": 0.322340688
+        },
+        {
+          "step_index": 31,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.149202897
+        }
+      ],
+      "event_count": 477,
+      "response_preview": "Here is the exact mechanism in NestJS for specificity-based route ordering, overlap detection, conflict filtering, and deferred registration on duplicate-rejecting adapters.\n\n---\n\n### Execution Flow Overview\n\nAll orchestration lives in [`NestApplication.registerRouter()`](file:///home/loki/benchmarks/unseen_nestjs_nogit/packages/core/nest-application.ts#L274-L387):\n\n1. Reads `routeConflictPolicy` and `routeResolutionStrategy` from `ApplicationConfig` (set in the constructor from `appOptions` at ",
+      "correctness_score": 1.0,
+      "all_required_hit": true,
+      "file_recall": 1.0,
+      "symbol_recall": 1.0,
+      "concept_recall": 1.0,
+      "matched_files": [
+        "packages/core/nest-application.ts",
+        "packages/core/router/route-specificity-sorter.ts",
+        "packages/core/router/route-conflict-detector.ts"
+      ],
+      "missing_files": [],
+      "matched_symbols": [
+        "RouteSpecificitySorter",
+        "RouteConflictDetector",
+        "comparePathSpecificity",
+        "filterSortResolvedShadows",
+        "detect"
+      ],
+      "missing_symbols": [],
+      "matched_concepts": [
+        "literal",
+        "missing",
+        "winnerdeclidx",
+        "deferregistration"
+      ],
+      "missing_concepts": []
+    },
+    {
+      "task_id": "nestjs_task1_route_specificity_conflicts",
+      "category": "bug_localization",
+      "arm": "unguided",
+      "repeat": 1,
+      "status": "OK",
+      "exit_code": 0,
+      "wall_seconds": 55.682,
+      "raw_ndjson": "/home/loki/Code/OntoGraph/reports/phase07_universal/v2_p76_nestjs_ab/raw/nestjs_task1_route_specificity_conflicts__unguided__r1.ndjson",
+      "stderr_tail": "warning: --mode plan has no effect while slash command expansion is disabled.",
+      "conversation_id": "a0a2b30c-4a2e-42ea-a3c4-919f434b6c41",
+      "terminal_status": "SUCCESS",
+      "denied_actions_count": 0,
+      "duration_seconds": 47.921324963,
+      "num_turns": 1,
+      "llm_steps": 8,
+      "input_tokens": 38453,
+      "cache_read_tokens": 127718,
+      "cumulative_input": 166171,
+      "cache_hit_ratio": 0.7686,
+      "output_tokens": 5617,
+      "thinking_tokens": 807,
+      "total_tokens": 44070,
+      "init_has_mcp_tool": true,
+      "raw_call_1_tool": "read_file",
+      "call_1_tool": "locate_bug",
+      "call_1_is_ontograph": true,
+      "mcp_schema_reads": 1,
+      "mcp_calls_total": 1,
+      "mcp_calls_by_tool": {
+        "locate_bug": 1
+      },
+      "mcp_payload_bytes": 0,
+      "mcp_error_count": 0,
+      "first_mcp_error": null,
+      "active_rankers": [],
+      "native_calls_total": 14,
+      "native_calls_by_tool": {
+        "read_file": 12,
+        "run_command": 2
+      },
+      "tool_calls_seq": [
+        {
+          "step_index": 2,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": true,
+          "output_bytes": 18,
+          "duration_seconds": 0.097468971
+        },
+        {
+          "step_index": 4,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "locate_bug",
+          "is_ontograph": true,
+          "is_mcp_schema_read": false,
+          "output_bytes": 0,
+          "duration_seconds": 0.334556854
+        },
+        {
+          "step_index": 6,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.005196462
+        },
+        {
+          "step_index": 8,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 21,
+          "duration_seconds": 0.754502784
+        },
+        {
+          "step_index": 9,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.615310694
+        },
+        {
+          "step_index": 10,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.389958728
+        },
+        {
+          "step_index": 11,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.119409131
+        },
+        {
+          "step_index": 12,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 21,
+          "duration_seconds": 0.087230337
+        },
+        {
+          "step_index": 14,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.147599829
+        },
+        {
+          "step_index": 15,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "run_command",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 84,
+          "duration_seconds": 0.115090761
+        },
+        {
+          "step_index": 17,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "run_command",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 4056,
+          "duration_seconds": 0.035217889
+        },
+        {
+          "step_index": 19,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.684280347
+        },
+        {
+          "step_index": 20,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 23,
+          "duration_seconds": 0.316699603
+        },
+        {
+          "step_index": 21,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 23,
+          "duration_seconds": 0.315024484
+        },
+        {
+          "step_index": 22,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 23,
+          "duration_seconds": 0.112406501
+        },
+        {
+          "step_index": 23,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 18,
+          "duration_seconds": 0.109278733
+        }
+      ],
+      "event_count": 280,
+      "response_preview": "The end-to-end orchestration lives in [nest-application.ts](file:///home/loki/benchmarks/unseen_nestjs_nogit/packages/core/nest-application.ts#L274-L393) (`NestApplication.registerRouter()`), delegating sorting to [route-specificity-sorter.ts](file:///home/loki/benchmarks/unseen_nestjs_nogit/packages/core/router/route-specificity-sorter.ts), conflict detection/filtering/reporting to [route-conflict-detector.ts](file:///home/loki/benchmarks/unseen_nestjs_nogit/packages/core/router/route-conflict-",
+      "correctness_score": 1.0,
+      "all_required_hit": true,
+      "file_recall": 1.0,
+      "symbol_recall": 1.0,
+      "concept_recall": 1.0,
+      "matched_files": [
+        "packages/core/nest-application.ts",
+        "packages/core/router/route-specificity-sorter.ts",
+        "packages/core/router/route-conflict-detector.ts"
+      ],
+      "missing_files": [],
+      "matched_symbols": [
+        "RouteSpecificitySorter",
+        "RouteConflictDetector",
+        "comparePathSpecificity",
+        "filterSortResolvedShadows",
+        "detect"
+      ],
+      "missing_symbols": [],
+      "matched_concepts": [
+        "literal",
+        "missing",
+        "winnerdeclidx",
+        "deferregistration"
+      ],
+      "missing_concepts": []
+    },
+    {
+      "task_id": "nestjs_task2_circular_dep_settlement",
+      "category": "bug_localization",
+      "arm": "baseline",
+      "repeat": 1,
+      "status": "OK",
+      "exit_code": 0,
+      "wall_seconds": 38.785,
+      "raw_ndjson": "/home/loki/Code/OntoGraph/reports/phase07_universal/v2_p76_nestjs_ab/raw/nestjs_task2_circular_dep_settlement__baseline__r1.ndjson",
+      "stderr_tail": "warning: --mode plan has no effect while slash command expansion is disabled.",
+      "conversation_id": "8a7d52ae-e5c1-4bbe-9af7-a0f3f6992929",
+      "terminal_status": "SUCCESS",
+      "denied_actions_count": 0,
+      "duration_seconds": 30.630428044,
+      "num_turns": 1,
+      "llm_steps": 6,
+      "input_tokens": 28666,
+      "cache_read_tokens": 68555,
+      "cumulative_input": 97221,
+      "cache_hit_ratio": 0.7051,
+      "output_tokens": 3952,
+      "thinking_tokens": 472,
+      "total_tokens": 32618,
+      "init_has_mcp_tool": true,
+      "raw_call_1_tool": "run_command",
+      "call_1_tool": "run_command",
+      "call_1_is_ontograph": false,
+      "mcp_schema_reads": 0,
+      "mcp_calls_total": 0,
+      "mcp_calls_by_tool": {},
+      "mcp_payload_bytes": 0,
+      "mcp_error_count": 0,
+      "first_mcp_error": null,
+      "active_rankers": [],
+      "native_calls_total": 12,
+      "native_calls_by_tool": {
+        "run_command": 3,
+        "read_file": 9
+      },
+      "tool_calls_seq": [
+        {
+          "step_index": 2,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "run_command",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 84,
+          "duration_seconds": 0.332914864
+        },
+        {
+          "step_index": 4,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "run_command",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 4922,
+          "duration_seconds": 0.202972678
+        },
+        {
+          "step_index": 6,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 20,
+          "duration_seconds": 0.835487504
+        },
+        {
+          "step_index": 7,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 23,
+          "duration_seconds": 0.78050634
+        },
+        {
+          "step_index": 8,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 23,
+          "duration_seconds": 0.617141198
+        },
+        {
+          "step_index": 9,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 23,
+          "duration_seconds": 0.495301665
+        },
+        {
+          "step_index": 10,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 23,
+          "duration_seconds": 0.336363278
+        },
+        {
+          "step_index": 12,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "run_command",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 2676,
+          "duration_seconds": 0.734215235
+        },
+        {
+          "step_index": 13,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.601247926
+        },
+        {
+          "step_index": 15,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.231473439
+        },
+        {
+          "step_index": 16,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 23,
+          "duration_seconds": 0.230580763
+        },
+        {
+          "step_index": 17,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 23,
+          "duration_seconds": 0.229838386
+        }
+      ],
+      "event_count": 403,
+      "response_preview": "In NestJS's dependency injection container, pending provider loads and transitive circular dependency detection are coordinated by three files:\n\n- [settlement-signal.ts](file:///home/loki/benchmarks/unseen_nestjs_nogit/packages/core/injector/settlement-signal.ts) \u2014 `SettlementSignal` (and `SettlementSignalRef`)\n- [injector.ts](file:///home/loki/benchmarks/unseen_nestjs_nogit/packages/core/injector/injector.ts) \u2014 `Injector` (`loadInstance`, `applySettlementSignal`, `resolveComponentHost`, `insert",
+      "correctness_score": 1.0,
+      "all_required_hit": true,
+      "file_recall": 1.0,
+      "symbol_recall": 1.0,
+      "concept_recall": 1.0,
+      "matched_files": [
+        "packages/core/injector/injector.ts",
+        "packages/core/injector/settlement-signal.ts"
+      ],
+      "missing_files": [],
+      "matched_symbols": [
+        "loadInstance",
+        "applySettlementSignal",
+        "SettlementSignal",
+        "isCycle",
+        "waitsOn"
+      ],
+      "missing_symbols": [],
+      "matched_concepts": [
+        "ispending",
+        "insertref",
+        "visited",
+        "marksettled"
+      ],
+      "missing_concepts": []
+    },
+    {
+      "task_id": "nestjs_task2_circular_dep_settlement",
+      "category": "bug_localization",
+      "arm": "guided",
+      "repeat": 1,
+      "status": "OK",
+      "exit_code": 0,
+      "wall_seconds": 46.381,
+      "raw_ndjson": "/home/loki/Code/OntoGraph/reports/phase07_universal/v2_p76_nestjs_ab/raw/nestjs_task2_circular_dep_settlement__guided__r1.ndjson",
+      "stderr_tail": "warning: --mode plan has no effect while slash command expansion is disabled.",
+      "conversation_id": "cd2c30b1-8128-4e69-a7d4-a20cdb77a271",
+      "terminal_status": "SUCCESS",
+      "denied_actions_count": 0,
+      "duration_seconds": 40.305452182,
+      "num_turns": 1,
+      "llm_steps": 8,
+      "input_tokens": 35368,
+      "cache_read_tokens": 122548,
+      "cumulative_input": 157916,
+      "cache_hit_ratio": 0.776,
+      "output_tokens": 6743,
+      "thinking_tokens": 2721,
+      "total_tokens": 42111,
+      "init_has_mcp_tool": true,
+      "raw_call_1_tool": "read_file",
+      "call_1_tool": "locate_bug",
+      "call_1_is_ontograph": true,
+      "mcp_schema_reads": 1,
+      "mcp_calls_total": 1,
+      "mcp_calls_by_tool": {
+        "locate_bug": 1
+      },
+      "mcp_payload_bytes": 0,
+      "mcp_error_count": 0,
+      "first_mcp_error": null,
+      "active_rankers": [],
+      "native_calls_total": 13,
+      "native_calls_by_tool": {
+        "read_file": 10,
+        "run_command": 3
+      },
+      "tool_calls_seq": [
+        {
+          "step_index": 2,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": true,
+          "output_bytes": 18,
+          "duration_seconds": 0.509669362
+        },
+        {
+          "step_index": 4,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "locate_bug",
+          "is_ontograph": true,
+          "is_mcp_schema_read": false,
+          "output_bytes": 0,
+          "duration_seconds": 0.452819395
+        },
+        {
+          "step_index": 6,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.004733959
+        },
+        {
+          "step_index": 8,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 20,
+          "duration_seconds": 0.614112188
+        },
+        {
+          "step_index": 9,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "run_command",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 84,
+          "duration_seconds": 0.411382981
+        },
+        {
+          "step_index": 10,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 23,
+          "duration_seconds": 0.222328367
+        },
+        {
+          "step_index": 11,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.009838389
+        },
+        {
+          "step_index": 13,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "run_command",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 6945,
+          "duration_seconds": 0.301093318
+        },
+        {
+          "step_index": 14,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.005528083
+        },
+        {
+          "step_index": 16,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 23,
+          "duration_seconds": 0.339729106
+        },
+        {
+          "step_index": 17,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 23,
+          "duration_seconds": 0.340038848
+        },
+        {
+          "step_index": 18,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 23,
+          "duration_seconds": 0.148602004
+        },
+        {
+          "step_index": 19,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 23,
+          "duration_seconds": 0.096081689
+        },
+        {
+          "step_index": 21,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 23,
+          "duration_seconds": 0.216786321
+        },
+        {
+          "step_index": 22,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "run_command",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 158,
+          "duration_seconds": 0.08165145
+        }
+      ],
+      "event_count": 416,
+      "response_preview": "### Responsible Files & Types\n\n- [`packages/core/injector/settlement-signal.ts`](file:///home/loki/benchmarks/unseen_nestjs_nogit/packages/core/injector/settlement-signal.ts): `SettlementSignal`, `SettlementSignalRef`\n- [`packages/core/injector/injector.ts`](file:///home/loki/benchmarks/unseen_nestjs_nogit/packages/core/injector/injector.ts): `Injector` (`loadInstance`, `applySettlementSignal`, `resolveComponentHost`, `insertSettlementRef`, `getEffectiveResolutionContext`, `getInstanceHost`), `R",
+      "correctness_score": 1.0,
+      "all_required_hit": true,
+      "file_recall": 1.0,
+      "symbol_recall": 1.0,
+      "concept_recall": 1.0,
+      "matched_files": [
+        "packages/core/injector/injector.ts",
+        "packages/core/injector/settlement-signal.ts"
+      ],
+      "missing_files": [],
+      "matched_symbols": [
+        "loadInstance",
+        "applySettlementSignal",
+        "SettlementSignal",
+        "isCycle",
+        "waitsOn"
+      ],
+      "missing_symbols": [],
+      "matched_concepts": [
+        "ispending",
+        "insertref",
+        "visited",
+        "marksettled"
+      ],
+      "missing_concepts": []
+    },
+    {
+      "task_id": "nestjs_task2_circular_dep_settlement",
+      "category": "bug_localization",
+      "arm": "unguided",
+      "repeat": 1,
+      "status": "OK",
+      "exit_code": 0,
+      "wall_seconds": 38.228,
+      "raw_ndjson": "/home/loki/Code/OntoGraph/reports/phase07_universal/v2_p76_nestjs_ab/raw/nestjs_task2_circular_dep_settlement__unguided__r1.ndjson",
+      "stderr_tail": "warning: --mode plan has no effect while slash command expansion is disabled.",
+      "conversation_id": "345882e1-9692-41ef-939c-918db4c84ac5",
+      "terminal_status": "SUCCESS",
+      "denied_actions_count": 0,
+      "duration_seconds": 30.832322912,
+      "num_turns": 1,
+      "llm_steps": 8,
+      "input_tokens": 32272,
+      "cache_read_tokens": 113393,
+      "cumulative_input": 145665,
+      "cache_hit_ratio": 0.7785,
+      "output_tokens": 4569,
+      "thinking_tokens": 987,
+      "total_tokens": 36841,
+      "init_has_mcp_tool": true,
+      "raw_call_1_tool": "read_file",
+      "call_1_tool": "locate_bug",
+      "call_1_is_ontograph": true,
+      "mcp_schema_reads": 1,
+      "mcp_calls_total": 1,
+      "mcp_calls_by_tool": {
+        "locate_bug": 1
+      },
+      "mcp_payload_bytes": 6442,
+      "mcp_error_count": 0,
+      "first_mcp_error": null,
+      "active_rankers": [
+        "compact_gnn"
+      ],
+      "native_calls_total": 14,
+      "native_calls_by_tool": {
+        "run_command": 3,
+        "read_file": 11
+      },
+      "tool_calls_seq": [
+        {
+          "step_index": 2,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": true,
+          "output_bytes": 18,
+          "duration_seconds": 0.086820021
+        },
+        {
+          "step_index": 4,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "locate_bug",
+          "is_ontograph": true,
+          "is_mcp_schema_read": false,
+          "output_bytes": 6442,
+          "duration_seconds": 0.273098477
+        },
+        {
+          "step_index": 6,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "run_command",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 84,
+          "duration_seconds": 0.091104447
+        },
+        {
+          "step_index": 8,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "run_command",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 10239,
+          "duration_seconds": 0.010489606
+        },
+        {
+          "step_index": 10,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 20,
+          "duration_seconds": 0.754786182
+        },
+        {
+          "step_index": 11,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 23,
+          "duration_seconds": 0.698533923
+        },
+        {
+          "step_index": 12,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 23,
+          "duration_seconds": 0.496773706
+        },
+        {
+          "step_index": 13,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 23,
+          "duration_seconds": 0.362736596
+        },
+        {
+          "step_index": 14,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 23,
+          "duration_seconds": 0.249971174
+        },
+        {
+          "step_index": 15,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.046220644
+        },
+        {
+          "step_index": 17,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "run_command",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 1507,
+          "duration_seconds": 0.72985135
+        },
+        {
+          "step_index": 18,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 23,
+          "duration_seconds": 0.496048968
+        },
+        {
+          "step_index": 19,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 23,
+          "duration_seconds": 0.371277449
+        },
+        {
+          "step_index": 20,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 23,
+          "duration_seconds": 0.085992635
+        },
+        {
+          "step_index": 21,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.084257852
+        },
+        {
+          "step_index": 23,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.09645728
+        }
+      ],
+      "event_count": 394,
+      "response_preview": "During asynchronous provider instantiation, NestJS prevents circular-dependency deadlocks using a per-load **`SettlementSignal`** graph attached to each pending **`InstancePerContext`** and wired through **`ResolutionContext`** inside the **`Injector`**.\n\n### Responsible Files & Key Types\n\n- [settlement-signal.ts](file:///home/loki/benchmarks/unseen_nestjs_nogit/packages/core/injector/settlement-signal.ts): `SettlementSignal`, `SettlementSignalRef`\n- [instance-wrapper.ts](file:///home/loki/bench",
+      "correctness_score": 1.0,
+      "all_required_hit": true,
+      "file_recall": 1.0,
+      "symbol_recall": 1.0,
+      "concept_recall": 1.0,
+      "matched_files": [
+        "packages/core/injector/injector.ts",
+        "packages/core/injector/settlement-signal.ts"
+      ],
+      "missing_files": [],
+      "matched_symbols": [
+        "loadInstance",
+        "applySettlementSignal",
+        "SettlementSignal",
+        "isCycle",
+        "waitsOn"
+      ],
+      "missing_symbols": [],
+      "matched_concepts": [
+        "ispending",
+        "insertref",
+        "visited",
+        "marksettled"
+      ],
+      "missing_concepts": []
+    }
+  ]
+}
