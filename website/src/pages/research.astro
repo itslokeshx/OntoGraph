@@ -29,9 +29,12 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       <strong>Privacy &amp; licensing note:</strong> Because <code>license_commit_verified=False</code> on upstream rows in <code>OntoGraph-20K v1.1</code>, all raw corpora and generated graph releases remain strictly private and excluded from this repository. Trained ranking weights stay outside the MIT-licensed wheel pending upstream dataset-term review.
     </p>
 
-    <h2>Upcoming: Phase 5 (Gate G5)</h2>
+    <h2>Phase 6 &amp; Phase 7 validation</h2>
     <p>
-      Formal controlled paired coding-agent evaluation measuring real task success, fix rate non-inferiority (<code>LCB_0.95 &gt; -3 pp</code>), and provider-reported end-to-end token savings.
+      <strong>Pure-NumPy runtime &amp; ablations (Phase 6):</strong> Executing <code>compact_gnn</code> in float32 NumPy/SciPy matches PyTorch within <code>2.44e-6</code> max abs diff across <code>1,951</code> validation graphs with zero PyTorch imports (<code>10.54 ms</code> cold init). Inference-time ablations beat untyped, edge-shuffled, and edge-dropped controls; <code>R1</code> GNN+LightGBM fusion tied standalone <code>compact_gnn</code> and was not promoted. Retrained multi-seed Gate G3 (≥ 3 seeds) remains pending GPU execution.
+    </p>
+    <p>
+      <strong>Universal Context Compiler (Phase 7):</strong> Live headless <code>agy</code> A/B tests across <code>697</code>-file Python (<code>sqlalchemy</code>), <code>2,761</code>-file TypeScript (<code>nestjs</code>), and <code>73,771</code>-file monorepo (<code>PostHog</code>) validated <code>100%</code> unguided Call-1 adoption, <code>1.000</code> correctness, and up to <code>−37.0%</code> (NestJS) / <code>−45.7%</code> (PostHog T1 inline) cumulative input token reductions via compact 3-tool schemas and <code>≤ 9,800 B</code> Token-Native Markdown.
     </p>
 
     <p>

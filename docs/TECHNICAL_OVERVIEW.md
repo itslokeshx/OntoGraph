@@ -1,15 +1,15 @@
-# OntoGraph — Technical Overview, Architecture & Phase Progress
+# OntoGraph — Technical Overview (A–Z)
 
-This document consolidates OntoGraph's complete system architecture, technology stack, ontology and feature schema, dataset statistics, training and held-out benchmark results, validation gates (`G1`–`G5`), phase-by-phase progress (Phases 1–4G and upcoming Phase 5), known limitations, and repository layout.
+Complete engineering reference for OntoGraph `main`: stack, architecture, Phase 6 Pure-NumPy inference & fast sync, Phase 7 universal cross-IDE context compiler, canonical `6/9/18` ontology, frozen `features-v1` schema, `OntoGraph-20K v1.1` dataset statistics, held-out & live agent benchmarks, validation gates (`G1`–`G5`), known limitations, operations, and repository layout.
 
-For installation and day-to-day usage, see the root [`README.md`](../README.md).
+For quick installation and minimal client setup, see the root [`README.md`](../README.md).
 
-- **Release Candidate:** `0.1.0rc1` on branch `phase4` (pre-merge into `main`, pre-PyPI publication)
-- **License:** MIT ([`LICENSE`](../LICENSE)) for OntoGraph source code *(private `Corpus/` and `data/phase03*` datasets remain excluded; trained weights stay outside the wheel pending upstream dataset-term review — see [`release/licensing_review.md`](release/licensing_review.md))*
-- **Binding specification:** [`blueprints/v1-final-architecture.pdf`](blueprints/v1-final-architecture.pdf) *(overrides earlier drafts)*
-- **Documentation index:** [`README.md`](README.md) · **ADRs:** [`adr/README.md`](adr/README.md) · **Threat model:** [`security/threat_model.md`](security/threat_model.md)
-- **Frozen held-out protocol:** [`../reports/phase03/test_evaluation_protocol.md`](../reports/phase03/test_evaluation_protocol.md) · **Final test report:** [`../reports/phase03/test_final_evaluation.md`](../reports/phase03/test_final_evaluation.md)
-- **Interactive sprint checklist:** [`plan/implementation-plan.html`](plan/implementation-plan.html)
+- **Release candidate:** `0.1.0rc1` on `main` (pre-PyPI publication)
+- **License:** MIT ([`LICENSE`](../LICENSE)) for source code *(raw datasets `Corpus/`, `data/phase03*` stay private; trained weights stay outside the wheel pending upstream dataset-term review — [`release/licensing_review.md`](release/licensing_review.md))*
+- **Binding v1 spec:** [`blueprints/v1-final-architecture.pdf`](blueprints/v1-final-architecture.pdf)
+- **Frozen held-out evaluation:** [`../reports/phase03/test_evaluation_protocol.md`](../reports/phase03/test_evaluation_protocol.md) · [`../reports/phase03/test_final_evaluation.md`](../reports/phase03/test_final_evaluation.md)
+- **Phase 6 & Phase 7 reports:** [`../reports/phase06_research/frontier_upgrade_final_report.md`](../reports/phase06_research/frontier_upgrade_final_report.md) · [`../reports/phase07_universal/phase07_final_report.md`](../reports/phase07_universal/phase07_final_report.md)
+- **ADRs & security:** [`adr/README.md`](adr/README.md) · [`security/threat_model.md`](security/threat_model.md)
 
 ---
 
@@ -17,94 +17,127 @@ For installation and day-to-day usage, see the root [`README.md`](../README.md).
 
 | Layer | Technology | Role |
 | --- | --- | --- |
-| **Language & Packaging** | Python `3.11+` (`3.12.3` tested on Linux), `uv`, `hatchling>=1.27` (PEP 639) | Core package, locked dependencies, lean wheel |
-| **Parsing & Extraction** | `tree-sitter` (`0.27.0`), `tree-sitter-python`, `tree-sitter-javascript`, `tree-sitter-typescript`, optional `[grammars]` (`tree-sitter-language-pack`) | Offline Level A AST extraction (`Python`, `JS/JSX`, `TS/TSX`) + Level B static extraction |
-| **Storage & Search** | SQLite `WAL` + external-content `FTS5`, SHA-256 content-addressed store (`CAS`), `mmap`ped **`OGCSR v1`** binary CSR graph | Transactional lexical index, byte-exact source recovery, immutable snapshot graphs |
-| **Math & Retrieval** | `numpy>=1.26`, `scipy>=1.13`, `pathspec>=0.12` | Deterministic `C1` retrieval, graph traversal, frozen 40-slot `features-v1` schema |
-| **Optional Learned Rankers** | `lightgbm` (`4.7.0`), CPU `torch` (`2.16.0+cpu`), `safetensors` (`0.8.0`) | Optional bug-localization rerankers (`fast` LambdaMART / `graph` sparse `Rel-GATv2`); **not** loaded on non-bug tasks |
-| **Context Packing** | `ontograph-pack-v1` (`est_utf8_div3` + hard UTF-8 byte ceiling) | Token-budgeted responses & snapshot-pinned progressive expansion |
-| **MCP Server (`[mcp]`)** | Official Python SDK `mcp==2.4.0` (`2026-07-28` + `2025-11-25`), `starlette`, `uvicorn` (`proxy_headers=False`), `PyJWT`, `cryptography` | Universal read-only `stdio` and loopback `streamable-http` server |
-| **Quality & Testing** | `pytest`, `hypothesis`, `ruff`, `mypy --strict`, `@modelcontextprotocol/conformance@0.2.0` | Unit, property, security, ML parity, conformance, and 50K-file scale testing |
+| **Language & Packaging** | Python `3.11+` (`3.12.3` verified on Linux), `uv`, `hatchling>=1.27` (PEP 639) | Core package, lockfile, lean zero-ML wheel |
+| **Parsing & Extraction** | `tree-sitter` (`0.27.0`), `tree-sitter-python`, `tree-sitter-javascript`, `tree-sitter-typescript`, optional `[grammars]` (`tree-sitter-language-pack`) | Level A ASTs (`Python`, `JS/JSX`, `TS/TSX`) + Universal Tags (`T`: C/C++, C#, Dart, Go, Java, Kotlin, PHP, Ruby, Rust, Swift) with `@reference.call` resolution + passive SCIP auto-discovery |
+| **Storage, Cache & Graph** | SQLite `WAL` + external-content `FTS5`, SHA-256 `CAS` (`pack_cas_blobs`), directory-Merkle + git dirty-path sync, Linux `ctypes` `inotify` watcher, `mmap` **`OGCSR v1`** | Atomic snapshot indexing, byte-exact source recovery, fast incremental updates |
+| **Math & Default Inference** | `numpy>=1.26`, `scipy>=1.13`, `pathspec>=0.12` | Deterministic `C1` retrieval, frozen 40-slot `features-v1`, **Pure-NumPy float32 `compact_gnn`** (`torch_imported = false`) |
+| **Optional ML / Training** | `lightgbm` (`4.7.0`), CPU/CUDA `torch`, `safetensors` | Optional `fast` (`lgb_tuned`) ranker, PyTorch parity backend (`ONTOGRAPH_GNN_BACKEND=torch`), offline model training |
+| **Context Compiler** | `selection.py`, `excerpts.py`, `planner.py`, `graph_evidence.py`, `markdown_renderer.py`, `delivery.py`, `expansion.py` | Behavioral handler selection, 3-pass AST branch folding, docstring compaction, concave knapsack, `<= 9,800 B` Token-Native Markdown, cross-tool anti-churn |
+| **MCP Server (`[mcp]`)** | Official Python SDK `mcp==2.4.0` (`2026-07-28` + `2025-11-25`), `starlette`, `uvicorn` (`proxy_headers=False`), `PyJWT`, `cryptography` | Read-only `stdio` and loopback `streamable-http`; `compact` (3 tools) & `full` (7 tools) profiles |
+| **Testing & Quality** | `pytest`, `hypothesis`, `ruff`, `mypy --strict`, `@modelcontextprotocol/conformance@0.2.0`, `scripts/run_agy_ab_eval.py` | Unit, property, security, parity, conformance, 50K scale, and automated headless A/B evaluation |
 
 ---
 
 ## 2. System Architecture
 
-All ranking modes and MCP tools share **one index, one candidate pool, one frozen 40-feature schema (`features-v1`), and one read-only snapshot contract**—switching rankers never requires re-indexing.
+All ranking modes, wire formats, and MCP profiles share **one index, one candidate pool, one frozen 40-slot feature schema (`features-v1`), and one read-only snapshot contract** — switching rankers or tool profiles never requires re-indexing.
 
 ```text
-Repository (indexed on demand or watched)              User Request / Error Log / Stack Trace
+Repository (read-only)                                 User Query / Stack Trace / Log
   WorkspaceJail (O_NOFOLLOW, O_NONBLOCK, fstat)          Phase 4B streaming input processor
-  Inventory → Tree-sitter AST → Typed Resolver           UTF-8 byte caps + ProductionRedactor
-  Atomic SQLite WAL/FTS5 + OGCSR v1 + SHA-256 CAS        Deterministic diagnostic distillation
+  Merkle / git dirty-path / Linux inotify watcher        UTF-8 byte caps + ProductionRedactor
+  Parallel Tree-sitter AST + Universal Tags + SCIP       Deterministic diagnostic distillation
+  Atomic SQLite WAL/FTS5 + OGCSR v1 + packed CAS
                     │                                                  │
                     └───────────────────────┬──────────────────────────┘
                                             ▼
-          Phase 4C: Task-Aware Intent Router (9 intents, zero ML on non-bug tasks)
+          Task-Aware Intent Router (9 intents; zero ML on non-bug tasks)
             ├─ General tasks (architecture / task-context / find_symbol / trace / impact)
-            │    └─ Lexical FTS5 + hub-dampened ontology graph traversal (deterministic)
+            │    └─ Single-scan FTS5 + hub-dampened typed ontology traversal
             └─ Bug localization (`locate_bug` / `ontograph locate`)
                  │
                  ▼
-          Stage 1: Repository-Wide Candidate Retrieval (Lanes A–D)
+          Stage 1: Candidate Retrieval (Lanes A–D)
             • Lane A (direct):  exact paths, stack frames, symbols, routes (protected)
-            • Lane B (flat):    weighted BM25 FTS5 (path 3, ident 2.5, literal 2, body 1)
+            • Lane B (flat):    single-scan weighted BM25 FTS5 (path 3, ident 2.5, lit 2, body 1)
             • Lane C (graph):   1–2 hop traversal on trusted edges (fanout ≤ 32, hub-dampened)
             • Lane D (recover): broadened search when initial overlap is weak
                  │
                  ▼
-          Stage 2: Bounded Projection & Frozen 40-Feature Schema (features-v1)
+          Stage 2: Bounded Projection & Frozen features-v1 (40 slots)
             • Subgraph cap: ≤ 512 nodes, ≤ 8,192 directed edges (18 directional relations)
-            • Pre-fix isolation for research graphs; labels attached strictly post-hoc
                  │
                  ▼
-          Stage 3: Phase 4A Local CPU Ranking (single schema, pluggable scorers)
-            • light (`graph_assisted_c1`, C1) — zero-ML deterministic floor
-            • fast  (`lgb_tuned`, 976.5 KB)   — provisional default (no PyTorch)
-            • graph (`compact_gnn`, 511.6 KB) — optional sparse Rel-GATv2 reranker
+          Stage 3: Local CPU Ranking (`auto`: compact_gnn → lgb_tuned → light_c1)
+            • compact_gnn (511.6 KB .npz) — Pure-NumPy float32 default (zero PyTorch)
+            • lgb_tuned   (976.5 KB .txt) — optional LightGBM LambdaMART
+            • light_c1    (deterministic) — zero-dependency floor
                  │
                  ▼
-          Stage 4: Phase 4D Context Packer (`ontograph-pack-v1`)
-            • Profiles: minimal (800) / balanced (1,600) / deep (3,200) est. tokens + byte cap
-            • Snapshot-pinned verbatim excerpts, redaction, opaque expansion handles
+          Stage 4: Phase 7 Universal Context Compiler
+            • Behavioral selector (`selection.py`) + handler-aware `<anon>` closure logic
+            • Mounted-router & rare shared-literal post-ranking links (`graph_evidence.py`)
+            • 3-pass stopword-aware AST folding & docstring compaction (`excerpts.py`)
+            • Concave knapsack (`cost**0.35`) + 1-hop intra/cross-file bundling (`planner.py`)
+            • `COMPLETE FILE` + skeleton tiers; strict `include_tests=False` suppression
+            • Cross-tool session anti-churn (`delivery.py` / `expansion.py`)
+            • Token-Native Markdown (`markdown_renderer.py`, `<= 9,800 B` inline) or JSON (`ontograph-pack-v1`)
                  │
                  ▼
-          Stage 5: Phase 4E–4G Universal Read-Only MCP Server (`mcp==2.4.0`)
-            • 7 read-only tools • `stdio` (default) & loopback `streamable-http`
-            • Spec `2026-07-28` (+ `2025-11-25` legacy) • strict arg validation • 32/32 conformance
+          Stage 5: Universal Read-Only MCP Server (`mcp==2.4.0`)
+            • `compact` (3 tools: 2,101 B) or `full` (7 tools: 5,017 B)
+            • `stdio` (default) & loopback `streamable-http` • 32/32 conformance
 ```
 
-### Ranking Modes (`C1`, `C4`, `C3`)
+### Ranking Modes
 
-| CLI / MCP Mode | Research ID | Model / Role | How It Scores Candidates | Runtime Deps | Status |
-| --- | --- | --- | --- | --- | --- |
-| **`light`** | `C1` / `graph_assisted_c1` | Deterministic fallback | Exact path/symbol/route/stack-frame anchors + weighted BM25 + 1–2 hop trusted graph discovery | Core only (offline, zero ML) | Complete & verified |
-| **`fast`** *(default)* | `C4` / `lgb_tuned` | Provisional default | LightGBM LambdaMART (`366` trees) on 40 raw `features-v1` slots (`protect_direct_anchors=False` natively) | `lightgbm` | Trained (`seed=42`) & test-evaluated |
-| **`graph`** | `C3` / `compact_gnn` | Optional ranker | 2-layer sparse typed `RelGATv2Reranker` (`H=64`, `4` heads, `126,151` params, `511.6 KB` `.npz`, `protect_direct_anchors=True`) | `torch` (+ optional `safetensors`) | Trained (`seed=42`) & test-evaluated |
+| CLI / MCP Mode | Model / ID | Scoring Method | Default Runtime Deps | Selection / Fallback |
+| --- | --- | --- | --- | --- |
+| **`auto`** *(default)* | `compact_gnn → lgb_tuned → light_c1` | Picks highest available verified local ranker lazily | Core NumPy/SciPy only for `compact_gnn` & `light_c1` | `deg: false` for normal selection; `deg: true` only on bundle error or explicit override miss |
+| **`graph`** | `compact_gnn` (`RelGATv2Reranker`) | 2-layer sparse typed attention (`H=64`, `4` heads, `126,151` params, `511.6 KB` `.npz`) | **`numpy` + `scipy` (default)**; optional `ONTOGRAPH_GNN_BACKEND=torch` | Falls back to `fast` → `light` |
+| **`fast`** | `lgb_tuned` (LambdaMART) | `366` trees on raw `features-v1` (`976.5 KB` `.txt`, in-memory SHA-256 TOCTOU-safe load) | `lightgbm` | Falls back to `light` |
+| **`light`** | `graph_assisted_c1` (`C1`) | Exact anchors + weighted BM25 + 1–2 hop trusted graph discovery | Core only | Always available |
 
-*(Additional evaluated research controls, excluded from production routing: `lgb_default` [`best_iteration=2`, underfit], `mlp_control` [`528,964` params, feature-only residual MLP, no edges], and `primary_gnn` [`1,070,088` params, `3L, H=160, 4h`, `4.20 MiB` — outperformed by `compact_gnn`].)*
+*(Excluded research controls retained for reproducibility: `lgb_default` [`best_iteration=2`], `mlp_control` [`528,964` params, feature-only residual MLP], `primary_gnn` [`1,070,088` params, `3L, H=160, 4h`].)*
 
-Fallback chain: `graph` → `fast` → `light`; `fast` → `light`; `light` always available. Every degradation explicitly reports `deg: true`, actual `ranker`, and `fallback_reason`.
+### Key Architectural Decisions (`A1`–`A9`, [`adr/README.md`](adr/README.md))
 
-### Key Architectural Decisions ([`adr/README.md`](adr/README.md), A1–A9)
+- **A1 (Offline / Zero ML in indexing):** Deterministic parsing, SQLite FTS5, and binary graph compilation; zero bulk embeddings.
+- **A2 (External-content FTS5):** Transactional SQLite `WAL` + `fts_docs` / `fts_files` with single-scan `all_bm25_by_id` scoring.
+- **A3 (Crash-safe snapshots):** Immutable `graph_gen_<N>/` `OGCSR v1` directories + packed SHA-256 `CAS` with reader leases and session snapshot pinning (`pin_snapshot(..., generation=...)`).
+- **A4 (Canonical `6/9/18` ontology):** `6` node kinds (`PACKAGE`, `FILE`, `SYMBOL`, `ROUTE`, `DATA_ENTITY`, `UNRESOLVED`), `9` forward relation families (`CONTAINS`, `IMPORTS`, `CALLS`, `INHERITS`, `UI_LINK`, `HTTP_LINK`, `ACCESSES_DATA`, `TESTS`, `CO_CHANGE` [disabled in v1]), and `9` reverse edges (`family + 9` = `18` directional IDs).
+- **A5 (Uncertainty isolation):** Unresolved/ambiguous refs remain in `refs` and never enter trusted message-passing arrays.
+- **A6 (Pickle-free artifacts):** `OGCSR v1`, `.npz` (`allow_pickle=False`), `.safetensors`, and in-memory UTF-8 LightGBM `model_str`.
+- **A7 (Workspace jail & zero execution):** `WorkspaceJail` (`realpath`, `O_NOFOLLOW`, `O_NONBLOCK`, `fstat`), credential exclusions, zero repo execution.
+- **A8 (Leakage prevention):** Strict pre-fix `base_commit` graphs; post-hoc ground truth; zero owner/family/commit/hash overlap across splits.
+- **A9 (Evidence-driven gating):** Rankers promote only when paired repo-family-clustered bootstrap 95% CIs beat baselines under pre-registered protocols.
 
-- **A1 (Offline / Zero ML in indexing):** Pure deterministic parsing, SQLite FTS5, and graph compilation; optional bulk embeddings disabled in v1.
-- **A2 (External-content FTS5):** Transactional SQLite WAL + `fts_docs` / `fts_files` full-text search with integrity checks.
-- **A3 (Crash-safe snapshots):** Immutable `graph_gen_<N>/` `OGCSR v1` directories + SHA-256 content-addressed source cache (`CAS`) with reader leases.
-- **A4 (Canonical 6/9/18 ontology):** `6` node kinds (`PACKAGE`, `FILE`, `SYMBOL`, `ROUTE`, `DATA_ENTITY`, `UNRESOLVED`), `9` forward relation families (`CONTAINS`, `IMPORTS`, `CALLS`, `INHERITS`, `UI_LINK`, `HTTP_LINK`, `ACCESSES_DATA`, `TESTS`, `CO_CHANGE` [disabled in v1]), and `9` reverse edges (`family + 9` = `18` directional IDs).
-- **A5 (Uncertainty isolation):** Ambiguous/speculative/unresolved references remain in `refs` and are excluded from trusted message-passing arrays.
-- **A6 (Pickle-free deployment artifacts):** `OGCSR v1` arrays, `.npz` (`allow_pickle=False`), `.safetensors`, and LightGBM `.txt` models (loaded from SHA-256-verified in-memory UTF-8 `model_str` to prevent TOCTOU).
-- **A7 (Workspace jail & zero execution):** `WorkspaceJail` (`realpath`, `O_NOFOLLOW`, `O_NONBLOCK`, `fstat` checks), credential-file exclusions, and never executing repository code.
-- **A8 (Leakage prevention):** Strict pre-fix `base_commit` graphs; post-hoc ground-truth labels; zero owner/family/commit/hash overlap across splits.
-- **A9 (Evidence-driven gating):** Learned rankers promote only when paired repo-family-clustered bootstrap 95% CIs beat baselines under pre-registered protocols.
+---
 
-### Supported Languages (v1)
+## 3. Phase 6 & Phase 7 Subsystems
 
-- **Deep AST extraction (`P0`):** Python, JavaScript, JSX, TypeScript, and TSX via official Tree-sitter grammars (covering `1,302 / 1,892` = **`68.8%`** of eligible held-out test cases).
-- **Lexical / basic search:** Java, PHP, Rust, Go, SQL, config, and other files (`590 / 1,892` = **`31.2%`** of held-out test cases).
+### Pure-NumPy Exact `compact_gnn` (`src/ontograph/inference/numpy_gnn.py`)
+Implements exact float32 `RelGATv2Reranker.forward` directly from verified `ontograph_compact.npz` using `numpy` and `scipy.special.erf` (`np.maximum.at` / `np.add.at` segmented softmax). PyTorch is never imported on the default MCP/inference read path (`torch_imported = false`). `ONTOGRAPH_GNN_BACKEND=torch` remains available for parity and training checks.
 
-### Frozen 40-Feature Schema (`features-v1`)
+### Parallel Sync, Merkle Fast Path & Polyglot Calls (`src/ontograph/index/`, `resolve/`)
+- **Parsing:** `_parse_single_file` runs in `ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1))`; SQLite writes remain batched and single-threaded.
+- **Sync:** Per-directory `(mtime_ns, child_count, subtree_hash)` Merkle metadata, `git status --porcelain` dirty-path fast path (`partial_inventory=True`), zero-dependency Linux `ctypes` `inotify` watcher with automatic Merkle polling fallback, and `reuse_ogcsr_generation` manifest reuse (`454 ms → 1.32 ms` on body-only edits).
+- **Cross-boundary linking:** Mounted-router prefix propagation (`mount_targets`) with parameterized template-literal normalization (`/items/${id}/action` → `/items/:param/action`) in `resolve/routes.py`, plus language-agnostic rare shared-literal post-ranking linking (`2 <= df <= 8` across call-arg string literals in non-test, non-locale files) in `resolve/literals.py`.
+- **Polyglot & SCIP:** `universal_tags.py` maps `@reference.call` captures into `ExtractedCall` records resolved via import-scoped + unique-name matching (`resolve_all_calls`). `resolve/scip.py` passively auto-discovers valid local `index.scip.json` / `.ontograph/scip.json` artifacts with SHA-256 freshness validation.
 
+### Universal Context Compiler & Lean MCP (`src/ontograph/context_packing/`, `mcp/`)
+- **Behavioral selection (`selection.py`):** AST-aware `<anon>` closure scoring (keeps `0.0` penalty for substantive `>= 4`-line closures with branching, state mutation, `await`, or `return`; penalizes `< 4`-line callbacks by `-8.0`), local IDF weighting, passive-type/generated-file filtering, and substance floor.
+- **Folding & compaction (`excerpts.py`):** 3-pass stopword-aware AST branch folding for oversized functions (retains signature, guards, concept-matching blocks, return/throw; collapses unrelated `>= 8`-line siblings into line-numbered markers with `complete=False, folded=True` + `expand_context` handle) and lossless `compact_verbose_docstrings()`.
+- **Joint packing (`planner.py`):** Concave knapsack (`cost**0.35`) with second-pass fill, 1-hop intra-file callee + cross-file caller/callee auto-bundling, `deep`-mode 3-tier `COMPLETE FILE` + skeleton delivery, and strict `include_tests=False` suppression across spans, paths, and unexpanded lists.
+- **Token-Native Markdown (`markdown_renderer.py`):** Cuts BPE overhead vs escaped JSON and enforces `MAX_INLINE_MARKDOWN_BYTES = 9_800` so responses stay strictly below `10 KiB` MCP client disk-spill thresholds (preventing extra `read_file(output.txt)` turns).
+- **Cross-tool session memory (`delivery.py`, `expansion.py`):** Post-pack accounting with `ALREADY DELIVERED`, duplicate-edge, and repeat-query Jaccard guards; STDIO scope isolated via `stdio:{id(state)}`.
+- **High-speed 75K retrieval (`retrieval/`, `storage/`):** Single-scan FTS5 (`all_bm25_by_id`), `O(1)` boundary `_field_mask` + `sha256` cache + `skip_bits`, cached OGCSR reuse, indexed intra-file callee `CROSS JOIN` (`265.6 ms → 0.12 ms`), `symbol_key` `FILE`-node lookup (`6.4×` faster), and cached `.gitignore` specs.
+- **MCP surface & IDE rules (`mcp/server.py`, `client_configs.py`, `setup_ux.py`):**
+  - **`full` profile (7 tools, `5,017 B`):** `get_codebase_context`, `get_task_context`, `locate_bug`, `find_symbol`, `trace_dependencies`, `expand_context`, `get_index_status`.
+  - **`compact` profile (3 tools, `2,101 B`, `-58.1%`):** `locate_bug` (supports `task_type='task'|'architecture'`), `inspect_symbol` (batched up to 8 via `symbols=[...]`), `expand_context` (supports `handle='status'`).
+  - **`--wire-format markdown`:** Default in `ontograph setup` (note: `ontograph serve` defaults to `json` unless `--wire-format markdown` is passed for backwards compatibility).
+  - **`--install-rules`:** Safely inserts/updates a marked universal rules block (`<!-- ontograph:rules:start/end -->`) for all 13 clients (e.g., `GEMINI.md`, `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/ontograph.mdc`, `.github/copilot-instructions.md`), instructing single-schema-read Call-1 `locate_bug`, trusting `[COMPLETE FILE]`/`[COMPLETE]` blocks, and batching gap fills.
+
+---
+
+## 4. Supported Languages & Frozen Feature Schema (`features-v1`)
+
+### Language Tiers
+- **Level A (Tree-sitter AST):** `Python`, `JavaScript`, `JSX`, `TypeScript`, `TSX` (`1,302 / 1,892` = `68.8%` of held-out test cases).
+- **Level T (optional `[grammars]` Universal Tags + `@reference.call`):** `C`, `C++`, `C#`, `Dart`, `Go`, `Java`, `Kotlin`, `PHP`, `Ruby`, `Rust`, `Swift`.
+- **Level B / C (lexical + weighted FTS5):** All remaining text, config, SQL, and documentation files.
+
+### Frozen 40-Slot Schema (`features-v1`)
 Digest: `1347d8e6ea62edae0af02394c5b8e55cfff2b26488c85db3ce6ce3fb95552bb2` · Ontology hash: `9e4fbd6ff8a04394a55fc75d82e427ba8aed631e9998970db72043affbed1ebc`
 
 | Slots | Group | Count | Notes |
@@ -116,225 +149,191 @@ Digest: `1347d8e6ea62edae0af02394c5b8e55cfff2b26488c85db3ce6ce3fb95552bb2` · On
 | `32–37` | File Properties (log size, parse status flags, test/doc/vendor flags) | `6` | Active |
 | `38–39` | Meta / History (`channel_count_norm`, `cochange_prebase_score`) | `2` | Slot `39` disabled (`0.0`) in v1 |
 
-*(Full slot math, transforms, and `.npz` array layouts: [`../reports/phase03/phase03c_schema.md`](../reports/phase03/phase03c_schema.md).)*
+---
+
+## 5. Phase-by-Phase Progress & Gates
+
+| Phase | Summary | Gate / Receipt |
+| --- | --- | --- |
+| **Phase 1** | Tree-sitter AST, typed resolver, SQLite WAL + FTS5, `OGCSR v1`, SHA-256 CAS, incremental sync, `WorkspaceJail` | **G1 PASS** ([`reports/phase01/`](../reports/phase01/)) |
+| **Phase 2** | Streaming log distiller, query compaction, Lanes A–D retrieval, frozen `features-v1` | **G2 PASS** ([`reports/phase02/`](../reports/phase02/)) |
+| **Phase 3B–3F** | `OntoGraph-20K v1.1` graphs (`17,068` succeeded), 5 `seed=42` models, frozen held-out test (`n=1,892`) | **G3 Partial** (single seed; [`test_final_evaluation.md`](../reports/phase03/test_final_evaluation.md)) |
+| **Phase 4A–4G** | TOCTOU-safe inference, diagnostic processor, 9-intent intelligence, `ontograph-pack-v1`, MCP server (`mcp==2.4.0`), `proxy_headers=False`, `32/32` conformance, `0.1.0rc1` RC, MIT license | **G4 `PASS_WITH_WARNINGS`** ([`reports/phase04/`](../reports/phase04/)) |
+| **Phase 5A–5E.3** | Unified expansion store, NL morph/prefix recovery, MCP progress notifications, optional tray UI, behavioral span selection, post-pack delivery accounting, pre-registered agent eval harness | Verified ([`reports/phase05/`](../reports/phase05/)) |
+| **Phase 6 (`P0`/`P1`/`R0`/`R1`)** | Pure-NumPy `compact_gnn` default (`torch_imported=False`), parallel Merkle/dirty-path/inotify sync, AST folding, `poly10k` Universal Tags calls + passive SCIP, schema slimming, `R0` inference controls, `R1` fusion ablation (rejected as neutral) | **PASS** (R0 GPU retrain pending; [`frontier_upgrade_final_report.md`](../reports/phase06_research/frontier_upgrade_final_report.md)) |
+| **Phase 7.1–7.6** | Universal Cross-IDE Token Compiler: concave knapsack, 3-pass folding, docstring compaction, Token-Native Markdown (`<= 9,800 B` zero-spill), `compact` 3-tool profile (`2,101 B`), batched `inspect_symbol`, cross-tool anti-churn, `--install-rules`, sub-second 75K SQLite, live headless `agy` A/B across 3 scales | **PASS** ([`phase07_final_report.md`](../reports/phase07_universal/phase07_final_report.md)) |
+
+| Gate | Criteria | Status |
+| --- | --- | --- |
+| **G1** | Inventory, CAS recovery, incremental equivalence, crash safety, edge precision | Complete |
+| **G2** | Protected-anchor retention, `≥ 90%` any-gold dev coverage, log distill speed, frozen config | Complete |
+| **G3** | Zero leakage, `≥ 3` seeds, `.npz` parity `≤ 1e-5`, paired CI over `C4`/MLP/controls | Partial *(single seed `42`; parity `2.44e-6` met; retrained multi-seed GPU run pending)* |
+| **G4** | Read-only MCP tools, cancel/timeout, budget, byte-fidelity, jail, conformance, 50K scale | `PASS_WITH_WARNINGS` *(local Linux complete; remote OAuth IdP & macOS/Windows NTFS unverified)* |
+| **G5** | Live agent evaluation, accuracy preservation, end-to-end token/latency savings | Live headless `agy` A/B validated across 3 scales (`697` / `2,761` / `73,771` files); larger multi-repeat cross-client trials open |
 
 ---
 
-## 3. Phase-by-Phase Progress
+## 6. Dataset Statistics (`OntoGraph-20K v1.1`, Private)
 
-| Phase | Commit / Branch | Summary & Key Verified Metrics | Gate / Report |
-| --- | --- | --- | --- |
-| **Phase 1** — Indexer & Graph Store | `main` | Tree-sitter AST (`JS/JSX/TS/TSX/Python`), typed resolver, SQLite WAL + FTS5, `OGCSR v1` binary graph, SHA-256 CAS byte-exact recovery, incremental sync & watcher, crash safety, `WorkspaceJail`. | **G1 PASS** ([`reports/phase01/`](../reports/phase01/)) |
-| **Phase 2** — Diagnostic Retrieval | `main` | Streaming log distiller (`50K`-line `≤ 1.5s`), query compaction, Lanes A–D multi-channel retrieval, protected anchors, frozen `features-v1` 40-slot schema. | **G2 PASS** ([`reports/phase02/`](../reports/phase02/)) |
-| **Phase 3B/3C** — Graph Corpus | `main` | Preflight, 99-case pilot, and train/val graph release: **`15,178 / 15,232` (`99.65%`)**, `1,222 / 1,222` SHA-256 verified, `0` cross-split overlap. | `PASS_WITH_WARNINGS` ([`phase03c_final_acceptance.md`](../reports/phase03/phase03c_final_acceptance.md)) |
-| **Phase 3D–3F** — Training & Holdout | `ddcfaf3` / `main` | 5 full verified `seed=42` model bundles, isolated held-out test release (**`1,890 / 1,892`**, `99.89%`), and frozen E2E evaluation (`n = 1,892`). | **G3 Partial** (single seed; [`test_final_evaluation.md`](../reports/phase03/test_final_evaluation.md)) |
-| **Phase 4A** — Local CPU Inference | `918544f` (`phase4`) | `src/ontograph/inference/` (`fast`/`graph`/`light`), pickle-free SHA-256 + in-memory UTF-8 `model_str` LightGBM loader (TOCTOU fix), **`1,951`-case parity `0.0`**, zero PyTorch in `fast`/`light`. | **PASS** ([`phase04a_acceptance.md`](../reports/phase04/phase04a_acceptance.md)) |
-| **Phase 4B** — Input Processing | `0939638` (`phase4`) | `src/ontograph/inputs/` typed `DiagnosticInput`, UTF-8 byte caps, `ProductionRedactor`, authorized FD-based log reading, `50K`-line `< 0.5s`. | **PASS** ([`phase04b_acceptance.md`](../reports/phase04/phase04b_acceptance.md)) |
-| **Phase 4C** — Codebase Intelligence | `2d9df2d` (`phase4`) | `src/ontograph/intelligence/` 9-intent task router, `get_codebase_context`, `get_task_context`, `find_symbol`, `trace_dependencies`, `analyze_change_impact`, zero ML on non-bug tasks. | **PASS** ([`phase04c_acceptance.md`](../reports/phase04/phase04c_acceptance.md)) |
-| **Phase 4D** — Context Packing | `e734c08` (`phase4`) | `src/ontograph/context_packing/` (`ontograph-pack-v1`), `minimal=800` / `balanced=1600` / `deep=3200` `est_utf8_div3` + byte ceiling, `100%` budget compliance, `1.7461 ms` max p95. | **PASS** ([`phase04d_acceptance.md`](../reports/phase04/phase04d_acceptance.md)) |
-| **Phase 4E** — Universal MCP Server | `1922807` (`phase4`) | `src/ontograph/mcp/` (`mcp==2.4.0`, spec `2026-07-28` + `2025-11-25`), 7 read-only tools, `stdio` + loopback `streamable-http`, 13 client config generators, `33.77 ms` max incremental overhead. | `PASS_WITH_WARNINGS` ([`phase04e_acceptance.md`](../reports/phase04/phase04e_acceptance.md)) |
-| **Phase 4F** — Security & 50K Scale | `43e2846` (`phase4`) | Fixed `proxy_headers=False`, strict `additionalProperties: false` + unknown-arg rejection, UTF-8 transport caps, **`52×` concurrency speedup** (`400f` `n=8`: `2,706 ms → 51.2 ms`), `50K`-file stress test, **`32/32`** `@modelcontextprotocol/conformance@0.2.0` checks. | `PASS_WITH_WARNINGS` ([`phase04f_acceptance.md`](../reports/phase04/phase04f_acceptance.md)) |
-| **Phase 4G** — Release Candidate | `43a60ab`–`8c9f5e7` (`phase4`) | `0.1.0rc1` PEP 440 alignment, `pathspec` wheel fix, `>11×` `5K`-file scan optimization, `doctor --mcp --model-dir`, OpenCode `v2.6.6` live connect/reconnect proof, Codex `0.179.0` TOML match, 5 live STDIO demos, clean wheel `light`/`fast`/`graph` verification, licensing review, MIT `LICENSE`. | **G4 `PASS_WITH_WARNINGS`** ([`phase04g_acceptance.md`](../reports/phase04/phase04g_acceptance.md)) |
-| **Phase 5** *(upcoming)* | — | Controlled end-to-end paired coding-agent evaluation (task success, fix rate `LCB_0.95 > -3 pp`, provider-reported token/cost savings). | **Upcoming (G5)** |
+| Split | Source Rows | Excluded | Eligible | Succeeded | Failed (0.0 Credit) | Shards / Size | `SHA256SUMS` |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| **Train** | `13,278` | `1` | `13,277` | `13,227` (`99.62%`) | `50` | `607` (train+val, `194 MB`) | `1,222 / 1,222` |
+| **Validation** | `2,000` | `45` | `1,955` | `1,951` (`99.80%`) | `4` | *(included above)* | *(included above)* |
+| **Held-Out Test** | `2,000` | `108` | `1,892` | `1,890` (`99.89%`) | `2` | `91` (`20.6 MB`) | `190 / 190` |
+| **Total** | **`17,278`** | **`154`** | **`17,124`** | **`17,068` (`99.67%`)** | **`56`** | `698` | Verified |
 
-### Validation Gates (`G1`–`G5`)
-
-| Gate | Phase | Criteria | Status |
-| --- | --- | --- | --- |
-| **G1** | Phase 1 — Indexer & Graph Store | Inventory, CAS recovery, incremental equivalence, crash safety, `≥ 95%` sampled edge precision | Complete ([`reports/phase01/`](../reports/phase01/)) |
-| **G2** | Phase 2 — Diagnostic Retrieval | Protected-anchor retention, `≥ 90%` any-gold dev coverage, `50K`-line log distill `≤ 1.5s`, frozen config | Complete ([`reports/phase02/`](../reports/phase02/)) |
-| **G3** | Phase 3 — Ranking & Holdout | Zero leakage, `≥ 3` seeds, `.npz` parity `≤ 1e-5`, paired CI over `C4`/MLP/controls | **Partial** *(single seed `seed=42` complete; multi-seed & homogenized control pending)* |
-| **G4** | Phase 4 — MCP Server | Read-only MCP tools, cancel/timeout, budget, byte-fidelity, workspace jail, conformance, `50K` scale | **`PASS_WITH_WARNINGS`** *(local Linux complete; remote OAuth IdP & Windows/macOS CI unverified; [`reports/phase04/`](../reports/phase04/))* |
-| **G5** | Phase 5 — Paired Agent Eval | Non-inferior fix rate (`LCB_0.95 > -3 pp`), end-to-end token/cost savings, release candidate | **Upcoming** |
+- **Zero cross-split overlap:** `train∩val = train∩test = val∩test = 0` across `instance_id`, canonical/original repo & owner, `repo_family_id`, source/issue URLs, `base_commit`, `statement_sha256`, and `gt_patch_sha256`.
+- **Test composition (`n=1,892`):** `Python` `685`, `TypeScript/TSX` `409`, `Other` `254`, `JavaScript/JSX` `208`, `Java` `125`, `PHP` `92`, `Rust` `61`, `Go` `58` · `multi_file=1,056` (`55.8%`), `cross_stack=96` (`5.1%`), `mixed_language=79` (`4.2%`), `has_explicit_gold_path=304` (`16.1%`).
 
 ---
 
-## 4. Dataset Statistics & Split Isolation (`OntoGraph-20K v1.1`)
+## 7. Frozen Held-Out Bug-Localization Benchmarks (`n = 1,892`, Seed `42`)
 
-All graph releases are **gitignored and kept strictly private** (never uploaded publicly).
-
-| Split | Source Rows | Quarantined / Excluded | Eligible | Succeeded Graphs | Failed (in E2E Denom) | Shards / Compressed Size | `SHA256SUMS` Verified | Verdict |
-| --- | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |
-| **Train** | `13,278` | `1` | `13,277` | `13,227` (`99.62%`) | `50` | Combined with val (`607` shards, `194 MB` on disk / `198.83 MB` dec.) | `1,222 / 1,222` (`91fd7a46...`) | `PASS_WITH_WARNINGS` |
-| **Validation** | `2,000` | `45` | `1,955` | `1,951` (`99.80%`) | `4` | *(included above)* | *(included above)* | `PASS_WITH_WARNINGS` |
-| **Held-Out Test** *(isolated)* | `2,000` | `108` | `1,892` | **`1,890` (`99.89%`)** | **`2`** | `91` shards (`20.6 MB`) | `190 / 190` (`ff299b79...`) | `PASS_WITH_WARNINGS` |
-| **Total** | **`17,278`** | **`154`** | **`17,124`** | **`17,068` (`99.67%`)** | **`56`** | `698` shards | All verified | Isolated |
-
-- **Split isolation verified (`0` overlap):** `train∩val = 0`, `train∩test = 0`, `val∩test = 0` across `instance_id`, `canonical_repo` (repo & owner), `original_repo` (repo & owner), `canonical_owner`, `repo_family_id`, `source_url` (repo & owner), `issue_url`, `base_commit`, `statement_sha256`, `gt_patch_sha256`, and cross-field union owners. All 11 shared short repo names are distinct unrelated projects.
-- **Train/Val package (`dataset_digest = c48d1f6c8771c38b3717c037f9575b109b7522cbae59ad2210b5516e29a8ecb1`):** `1,504,762` candidate rows (`33,110` positive, `0.0225` ratio), `319` zero-positive cases, `2` gold files lost in 512-node cap, `54` documented exclusions (`24` `open-mercato` monorepo scale limit, `22` HTTP-404 repos, `5` backslash fixture paths, `2` `>512` protected anchors, `1` FTS surrogate Unicode). Details: [`phase03c_final_acceptance.md`](../reports/phase03/phase03c_final_acceptance.md), [`phase03c_failure_report.md`](../reports/phase03/phase03c_failure_report.md).
-- **Held-Out Test package (private `data/phase03_test_release_OntoGraph_20K_graphs_v1/`):** `914` unique repos (`2.07` cases/repo), `912` `repo_family_id` clusters, generated in **`52.08 min`** (`36.33 cases/min`, adaptive `2–3` workers, max `1` heavy repo, `peak_system_ram=10.20 GiB`, `0 MB` swap, `0` network outages). All `13` final `sealed_unflushed` graphs reconciled into `shard_test_0090.manifest.json` (`0` leftover staging files). `0` gold files lost in 512-node cap. `2` failures retained as `0.0` misses: `marcoplaisier__quotepad-27` (upstream GitHub `HTTP 404`) and `meshery__meshery-14095` (hard `300s` watchdog timeout; earlier commit `meshery__meshery-3412` succeeded in `8.30s`). `1` expired `2021-06-14` presigned S3 URL hit flagged in upstream issue text (`nvidia__hpc-container-maker-378/metadata.json`)—keep release strictly private. Details: [`test_release_acceptance.md`](../reports/phase03/test_release_acceptance.md), [`test_failure_report.md`](../reports/phase03/test_failure_report.md).
-- **Test composition (`n = 1,892`):** `Python` `685`, `TypeScript/TSX` `409`, `Other` `254`, `JavaScript/JSX` `208`, `Java` `125`, `PHP` `92`, `Rust` `61`, `Go` `58` · `multi_file=1,056` (`55.8%`), `cross_stack=96` (`5.1%`), `mixed_language=79` (`4.2%`), `has_explicit_gold_path=304` (`16.1%`) · `new_unseen_family=963`, `preserved_v10_test=929`.
-
----
-
-## 5. Training Results (Validation Split, `E2E n = 1,955`, Single Seed `seed=42`)
-
-All five full model bundles match `dataset_digest = c48d1f6c...`, `schema_digest = 1347d8e6...`, `ontology_schema_hash = 9e4fbd6f...`, and `training_code_commit = ddcfaf36e4d2451731d166d799b989f1b950115d`. All 3 neural models share bit-identical `gnn_preprocessing.json` (`0021ca07d5310f67`). Smoke/incomplete directories are excluded.
-
-| Model | Architecture | Params / Trees | Best Ep/Iter | Artifact Size | Anchor Prot | Val E2E `nDCG@10` | Val `MRR` | Val `Hit@1` | Val `Hit@5` | Val `Hit@10` |
-| --- | --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |
-| `weighted_bm25` | Baseline | — | — | — | n/a | `0.5557` | `0.5833` | `0.4399` | `0.7703` | `0.8578` |
-| `graph_assisted_c1` | Deterministic floor (`C1`) | — | — | — | `True` (band) | `0.5562` | `0.5834` | `0.4399` | `0.7693` | `0.8588` |
-| `lgb_default` | LightGBM LambdaMART | `2` trees | `2` | `11.1 KB` | `False` | `0.5896` | `0.6252` | `0.4931` | `0.8000` | `0.8788` |
-| **`lgb_tuned`** | LightGBM LambdaMART | `366` trees | `366` | `976.5 KB` | `False` | `0.6229` | `0.6572` | **`0.5274`** | `0.8302` | `0.8916` |
-| `mlp_control` | `FeatureOnlyMLPReranker` | `528,964` | `20` | `2.03 MiB` `.npz` | `True` | `0.6145` | `0.6468` | `0.5130` | `0.8246` | `0.8936` |
-| **`compact_gnn`** | `RelGATv2Reranker` (`2L, H=64, 4h`) | `126,151` | `20` | **`511.6 KB`** `.npz` | `True` | **`0.6274`** | **`0.6573`** | `0.5228` | **`0.8379`** | **`0.9028`** |
-| `primary_gnn` | `RelGATv2Reranker` (`3L, H=160, 4h`) | `1,070,088` | `18` | `4.11 MiB` `.npz` | `True` | `0.6182` | `0.6522` | `0.5207` | `0.8297` | `0.8972` |
-
-*(Validation `graph_disabled_G` diagnostic: `compact_gnn` `0.6274 → 0.5965`, `primary_gnn` `0.6182 → 0.6042`. `0.00e+00` reload/checkpoint parity verified offline across `19` validation + `98` test cases, and `1,951` validation cases in Phase 4A production inference.)*
-
----
-
-## 6. Held-Out Test Benchmarks (`E2E n = 1,892`, Frozen Protocol)
-
-Protocol frozen prior to test generation and scoring: [`test_evaluation_protocol.md`](../reports/phase03/test_evaluation_protocol.md) (`SHA-256: 94cc6ef1...`). Zero retraining or test-based tuning. Both failed test cases are counted as `0.0` credit in all end-to-end metrics. Full machine-readable report: [`test_final_evaluation.json`](../reports/phase03/test_final_evaluation.json).
+Protocol frozen prior to test scoring ([`test_evaluation_protocol.md`](../reports/phase03/test_evaluation_protocol.md), `SHA-256: 94cc6ef1...`). Zero retraining or test tuning. Full JSON: [`test_final_evaluation.json`](../reports/phase03/test_final_evaluation.json).
 
 ### Main Results (Native Exported Policies)
 
-| System | E2E `nDCG@10` | `nDCG@5` | `MRR` | `Hit@1` | `Hit@3` | `Hit@5` | `Hit@10` | `R@5` | `R@10` | `Any-Gold` | `All-Gold` | `Micro` | Succ `nDCG@10` |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `weighted_bm25` | `0.5487` | `0.4998` | `0.5720` | `0.4228` | `0.6702` | `0.7574` | `0.8462` | `0.5754` | `0.7057` | `0.9783` | `0.8938` | `0.9256` | `0.5492` |
-| `graph_assisted_c1` *(fallback)* | `0.5490` | `0.4994` | `0.5717` | `0.4218` | `0.6707` | `0.7579` | `0.8462` | `0.5752` | `0.7070` | **`0.9836`** | **`0.9228`** | **`0.9435`** | `0.5496` |
-| `lgb_default` (`protect=False`) | `0.5788` | `0.5301` | `0.6062` | `0.4757` | `0.6882` | `0.7733` | `0.8584` | `0.5937` | `0.7244` | `0.9836` | `0.9228` | `0.9435` | `0.5794` |
-| **`lgb_tuned`** *(provisional default)* | `0.6051` | `0.5606` | `0.6327` | **`0.4989`** | `0.7236` | `0.8013` | `0.8774` | `0.6267` | `0.7468` | `0.9836` | `0.9228` | `0.9435` | `0.6057` |
-| `mlp_control` (`protect=True`) | `0.6013` | `0.5556` | `0.6262` | `0.4873` | `0.7183` | `0.7997` | `0.8795` | `0.6250` | `0.7491` | `0.9836` | `0.9228` | `0.9435` | `0.6020` |
-| **`compact_gnn`** *(optional)* | **`0.6116`** | **`0.5677`** | **`0.6345`** | `0.4963` | **`0.7315`** | **`0.8087`** | **`0.8916`** | **`0.6405`** | **`0.7612`** | `0.9836` | `0.9228` | `0.9435` | **`0.6123`** |
-| `primary_gnn` (`protect=True`) | `0.6054` | `0.5587` | `0.6290` | `0.4905` | `0.7225` | `0.8029` | `0.8901` | `0.6301` | `0.7570` | `0.9836` | `0.9228` | `0.9435` | `0.6060` |
-
-- **Inference-time diagnostic ablations *(NOT retrained controls)*:** `compact_gnn_graph_disabled_G` **`0.5854`**, `compact_gnn_edge_shuffled_diag` **`0.5976`**, `primary_gnn_graph_disabled_G` **`0.5917`**, `primary_gnn_edge_shuffled_diag` **`0.6041`**.
-- **Retrieval lift before ranking:** Graph-assisted discovery lifted `All-Gold` recall **`+2.90 pp`** (`89.38% → 92.28%`), `Gold Micro` recall **`+1.79 pp`** (`92.56% → 94.35%`), reduced zero-positive pools (`39 → 29`), and lost **`0`** gold files at the 512-node cap.
+| System | E2E `nDCG@10` | `nDCG@5` | `MRR` | `Hit@1` | `Hit@3` | `Hit@5` | `Hit@10` | `R@5` | `R@10` | `Any-Gold` | `All-Gold` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `weighted_bm25` | `0.5487` | `0.4998` | `0.5720` | `0.4228` | `0.6702` | `0.7574` | `0.8462` | `0.5754` | `0.7057` | `0.9783` | `0.8938` |
+| `graph_assisted_c1` (`light`) | `0.5490` | `0.4994` | `0.5717` | `0.4218` | `0.6707` | `0.7579` | `0.8462` | `0.5752` | `0.7070` | **`0.9836`** | **`0.9228`** |
+| `lgb_default` (`protect=False`) | `0.5788` | `0.5301` | `0.6062` | `0.4757` | `0.6882` | `0.7733` | `0.8584` | `0.5937` | `0.7244` | `0.9836` | `0.9228` |
+| **`lgb_tuned`** (`fast`) | `0.6051` | `0.5606` | `0.6327` | **`0.4989`** | `0.7236` | `0.8013` | `0.8774` | `0.6267` | `0.7468` | `0.9836` | `0.9228` |
+| `mlp_control` (`protect=True`) | `0.6013` | `0.5556` | `0.6262` | `0.4873` | `0.7183` | `0.7997` | `0.8795` | `0.6250` | `0.7491` | `0.9836` | `0.9228` |
+| **`compact_gnn`** (`graph`, default) | **`0.6116`** | **`0.5677`** | **`0.6345`** | `0.4963` | **`0.7315`** | **`0.8087`** | **`0.8916`** | **`0.6405`** | **`0.7612`** | `0.9836` | `0.9228` |
+| `primary_gnn` (`protect=True`) | `0.6054` | `0.5587` | `0.6290` | `0.4905` | `0.7225` | `0.8029` | `0.8901` | `0.6301` | `0.7570` | `0.9836` | `0.9228` |
 
 ### Paired Repo-Family-Clustered Bootstrap 95% CIs (`912` Clusters, `2,000` Resamples)
 
-| Comparison (`A − B`) | `Δ nDCG@10` | 95% CI | Sig `+`? | `Δ MRR` | `Δ Hit@1` |
-| --- | ---: | --- | --- | ---: | ---: |
-| `compact_gnn − graph_assisted_c1` | `+0.0626` | `[+0.0548, +0.0704]` | `True` | `+0.0627` | `+0.0745` |
-| `compact_gnn − weighted_bm25` | `+0.0630` | `[+0.0550, +0.0707]` | `True` | `+0.0625` | `+0.0735` |
-| **`compact_gnn − lgb_tuned`** *(native primary)* | **`+0.0065`** | **`[-0.0001, +0.0129]`** | **`False`** | `+0.0018` | `-0.0026` |
-| `compact_gnn − mlp_control` | `+0.0103` | `[+0.0046, +0.0159]` | `True` | `+0.0083` | `+0.0090` |
-| `compact_gnn − primary_gnn` | `+0.0062` | `[+0.0015, +0.0110]` | `True` | `+0.0055` | `+0.0058` |
-| `compact_gnn − compact_gnn_graph_disabled_G` | `+0.0262` | `[+0.0199, +0.0328]` | `True` | `+0.0269` | `+0.0333` |
-| `compact_gnn − compact_gnn_edge_shuffled_diag` | `+0.0140` | `[+0.0091, +0.0191]` | `True` | `+0.0121` | `+0.0127` |
-| `primary_gnn − lgb_tuned` | `+0.0003` | `[-0.0056, +0.0063]` | `False` | `-0.0037` | `-0.0085` |
-| `primary_gnn − mlp_control` | `+0.0041` | `[-0.0007, +0.0086]` | `False` | `+0.0027` | `+0.0032` |
-| `primary_gnn − primary_gnn_edge_shuffled_diag` | `+0.0013` | `[-0.0005, +0.0034]` | `False` | `+0.0010` | `+0.0026` |
-| `lgb_tuned − graph_assisted_c1` | `+0.0561` | `[+0.0475, +0.0651]` | `True` | `+0.0609` | `+0.0772` |
-| `lgb_tuned − mlp_control` | `+0.0038` | `[-0.0001, +0.0076]` | `False` | `+0.0065` | `+0.0116` |
-| `lgb_tuned − lgb_default` | `+0.0263` | `[+0.0207, +0.0324]` | `True` | `+0.0265` | `+0.0233` |
+| Comparison (`A − B`) | `Δ nDCG@10` | 95% CI | Sig `+`? |
+| --- | ---: | --- | --- |
+| `compact_gnn − graph_assisted_c1` | `+0.0626` | `[+0.0548, +0.0704]` | `True` |
+| `compact_gnn − weighted_bm25` | `+0.0630` | `[+0.0550, +0.0707]` | `True` |
+| **`compact_gnn − lgb_tuned`** *(native primary)* | **`+0.0065`** | **`[-0.0001, +0.0129]`** | **`False`** |
+| `compact_gnn − mlp_control` | `+0.0103` | `[+0.0046, +0.0159]` | `True` |
+| `compact_gnn − primary_gnn` | `+0.0062` | `[+0.0015, +0.0110]` | `True` |
+| `lgb_tuned − graph_assisted_c1` | `+0.0561` | `[+0.0475, +0.0651]` | `True` |
 
-### Matched Anchor-Protection Sensitivity *(Diagnostic Only)*
-
-- **`hard_band_on` (`enforce_direct_anchor_protection` on all 5):** `compact_gnn − lgb_tuned = +0.0068 [+0.0003, +0.0130]` (`98.2% > 0`, `True`); `compact_gnn − mlp_control = +0.0107 [+0.0052, +0.0162]` (`True`).
-- **`anchor_off` (`protect_direct_anchors=False` on all 5):** `compact_gnn − lgb_tuned = +0.0064 [-0.0001, +0.0128]` (`97.25% > 0`, `False`); `compact_gnn − mlp_control = +0.0100 [+0.0043, +0.0156]` (`True`).
-- **Inherent zero-anchor slice (`no_direct_anchor`, `n = 1,471`):** `compact_gnn = 0.6016`, `primary_gnn = 0.5956`, `lgb_tuned = 0.5935`, `mlp_control = 0.5894`, `lgb_default = 0.5696`.
-
-### Language & Provenance Slices (`nDCG@10`, Succeeded `n = 1,890`)
-
-| Slice | `n` | `C1` | `lgb_tuned` | `mlp_control` | `compact_gnn` | `primary_gnn` |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `Python` | `684` | `0.6692` | `0.7178` | `0.7140` | **`0.7258`** | `0.7160` |
-| `TypeScript/TSX` | `409` | `0.4587` | `0.5248` | `0.5226` | **`0.5475`** | `0.5293` |
-| `Other` *(lexical)* | `254` | `0.5136` | `0.5492` | `0.5437` | `0.5522` | **`0.5528`** |
-| `JavaScript/JSX` | `208` | `0.5952` | **`0.6847`** | `0.6772` | `0.6639` | `0.6688` |
-| `Java` *(lexical)* | `125` | `0.4035` | `0.4628` | `0.4623` | `0.4684` | **`0.4715`** |
-| `PHP` *(lexical)* | `92` | `0.3894` | **`0.4777`** | `0.4689` | `0.4719` | `0.4757` |
-| `Rust` *(lexical)* | `61` | `0.5247` | `0.5511` | `0.5596` | `0.5647` | **`0.5734`** |
-| `Go` *(lexical)* | `57` | `0.3666` | `0.3847` | `0.3793` | `0.3861` | **`0.3863`** |
-| `new_unseen_family` | `961` | `0.5100` | `0.5749` | `0.5710` | **`0.5827`** | `0.5749` |
-| `preserved_v10_test` | `929` | `0.5906` | `0.6376` | `0.6340` | **`0.6428`** | `0.6382` |
-
-### CPU Latency, Cold-Eval Peak RSS & Artifact Size
-
-| Model | Artifact Size | `< 2 MB`? | Single `mean / p50 / p95 / max` (ms) | `512`-node `p95` (`n=2`) | Batched (`ms/case`) | Cold Eval Peak RSS (MiB)* |
-| --- | ---: | --- | --- | ---: | ---: | ---: |
-| `lgb_default` | `11.1 KB` | `True` | `0.07 / 0.06 / 0.13 / 1.58` | `0.26 ms` | `0.0089` | `416.7` |
-| **`lgb_tuned`** | **`976.5 KB`** | `True` | `0.54 / 0.44 / 1.31 / 2.36` | `2.35 ms` | `0.3534` | `460.4` |
-| `mlp_control` | `2,075.4 KB` | `False` | `2.19 / 2.00 / 3.87 / 18.00` | `4.58 ms` | `1.1181` | `533.9` |
-| **`compact_gnn`** | **`511.6 KB`** | `True` | `4.54 / 4.18 / 8.20 / 26.76` | `6.19 ms` | `1.9133` | `831.3` |
-| `primary_gnn` | `4,204.7 KB` | `False` | `8.87 / 8.06 / 16.85 / 46.61` | `14.95 ms` | `6.5932` | `1,246.9` |
-
-*\*Measured in an isolated subprocess holding Python + PyTorch/LightGBM + all `1,890` loaded test graphs simultaneously (not steady MCP single-query RSS).*
-
-**Why `lgb_tuned` is the provisional default:** Under the pre-registered native primary comparison, `compact_gnn − lgb_tuned` is **`+0.0065 [-0.0001, +0.0129]`** (crosses `0` by `0.0001`). We do not retroactively swap the primary rule to `hard_band_on` (`[+0.0003, +0.0130]`). **`lgb_tuned`** (`976.5 KB`, `1.31 ms` p95, zero PyTorch) ships as default, **`compact_gnn`** (`511.6 KB`, `8.20 ms` p95) is optional, and **`graph_assisted_c1`** is the always-on deterministic floor.
+*(Matched `hard_band_on` diagnostic sensitivity: `compact_gnn − lgb_tuned = +0.0068 [+0.0003, +0.0130]`. Language slices & original PyTorch cold-eval latency live in [`test_final_evaluation.md`](../reports/phase03/test_final_evaluation.md).)*
 
 ---
 
-## 7. Explicit Limitations
+## 8. Phase 6 Systems & Research Results
 
-1. **Single training seed (`seed=42`):** Blueprint Gate G3 (`≥ 3` seeds) is **not** satisfied.
-2. **Homogenized (untyped) GNN skipped:** **No claim is made that typed relations outperform untyped relations.**
-3. **No retrained edge-shuffled control:** `graph_disabled_G` and `edge_shuffled_diag` are inference-time diagnostics only.
-4. **Default LightGBM underfit:** `lgb_default` stopped at `best_iteration=2`.
-5. **Anchor-protection asymmetry:** Native LightGBM bundles use `protect_direct_anchors=False`; neural bundles use `True`.
-6. **Dataset provenance warnings:** `12,685` train/val and `1,892` test rows carry `license_commit_verified=False`; `1,216` test rows lack `source_url` and `1,888` lack `issue_url`. Inner shard `metadata.json` files retain local paths; `1` expired `2021-06-14` presigned S3 URL exists in upstream test issue text (`nvidia__hpc-container-maker-378`)—keep generated releases private.
-7. **Model size target (`< 2 MB`):** Met by `lgb_default`, `lgb_tuned`, and `compact_gnn`; exceeded by `mlp_control` (`2.03 MiB`) and `primary_gnn` (`4.11 MiB`).
-8. **Runtime skew vs Colab training:** `torch 2.14.1+cu130 → 2.16.0+cpu` and `lightgbm 4.6.0 → 4.7.0` (`0.00e+00` parity verified).
-9. **Language & scale coverage:** Deep AST extractors cover Python/JS/JSX/TS/TSX (`68.8%` of test); only `2` test cases reached `512` nodes.
-10. **Remote & OS restrictions:** Non-loopback remote HTTP / live external OAuth IdP remain disabled and unverified. CI matrix committed in `.github/workflows/mcp-compat.yml` is unexecuted on macOS and native Windows NTFS (use WSL on Windows).
-11. **Token-efficiency claims:** Estimator `est_utf8_div3` is an approximate conservative bound; formal controlled end-to-end coding-agent token savings belong to Phase 5.
-12. **Colab notebook formatting:** `notebooks/*.ipynb` are preserved as executed/ready Colab references and carry minor Ruff style warnings.
+Full report: [`../reports/phase06_research/frontier_upgrade_final_report.md`](../reports/phase06_research/frontier_upgrade_final_report.md).
+
+| Metric | Before | After | Status |
+| --- | ---: | ---: | --- |
+| `compact_gnn` max abs diff vs PyTorch (`1,951` val) | — | `2.44e-06` (`2.38e-07` in `.venv-ml`) | PASS (`< 1e-5`) |
+| Cold model init (`.venv-ml` / base `.venv`) | `1,113.52 ms` | **`10.27 ms` / `10.54 ms`** (`108.4×` faster) | PASS (`< 25 ms`) |
+| Steady RSS (standalone / full MCP server) | `349–831 MiB` (torch) | **`63.36 MiB` / `115.04 MiB`** | PASS (`< 180 MiB`) |
+| Warm `locate_bug` (small repo, base `.venv`) | — | **`8.58 ms` median / `9.11 ms` p95** | PASS (`torch=False`) |
+| 50K cold index (packed CAS + bulk FTS5) | `25,311 ms` | **`13,703.65 ms`** (`13,952.30 ms` wall) | PASS (`< 15 s`) |
+| 50K 1-file body `dirty_paths` sync | `5,561 ms` | **`61.64–107.30 ms`** (`87.46–131.60 ms` wall) | PASS (`< 150 ms`) |
+| 50K `graph_compile` (body-only edit) | `448 ms` | **`1.32–1.43 ms`** (`payload_reused=True`) | PASS |
+| `poly10k` trusted call edges (`10,000` files) | `0` | **`5,000`** (`1,000` each: C++, Go, Java, PHP, Rust) | PASS |
+| MCP `tools/list` (`full` 7-tool slimming) | `10,098 B` | **`5,022 B`** (`5,017 B` in Phase 7; `compact`: **`2,101 B`**) | PASS |
+
+- **`R0` inference-time causal controls (`nDCG@10`, `n=1,892`):** `compact_gnn` (`0.6117` torch) beats `homogenized_infer` (`0.5888`, **`+0.0229 [+0.0163, +0.0297]`**), `edge_shuffled_infer` (`0.5977`, **`+0.0139 [+0.0085, +0.0190]`**), and `drop_edges_infer` (`0.5833`, **`+0.0284 [+0.0217, +0.0354]`**). Retrained 3-seed + retrained controls remain **`PENDING_GPU_TRAINING`**: `python scripts/run_phase06_r0_r1.py --all --device cuda`.
+- **`R1` fusion ablation (`0.35 * gnn + 0.65 * lgb`):** Scored `0.6117` `nDCG@10` — neutral vs standalone `compact_gnn` (`+0.0001 [-0.0039, +0.0038]`), so **not promoted**. Standalone Pure-NumPy `compact_gnn` remains the default.
 
 ---
 
-## 8. Phase 3 Operations & Evaluation Commands
+## 9. Phase 7 Universal Token Compiler — Live Headless `agy` A/B Results
+
+All runs executed sequentially on `.git`-stripped workspaces (`gemini-helium-medium`, `--mode plan --output-format stream-json --no-server --disable-slash-commands`, zero-PyTorch `.venv/bin/ontograph`, `--tool-profile compact --wire-format markdown --budget deep`, opt-in `GEMINI.md` rules on assisted arms only). Full report: [`../reports/phase07_universal/phase07_final_report.md`](../reports/phase07_universal/phase07_final_report.md).
+
+### 9A. 3-Scale Results (Small, Medium, and 75K)
+
+| Codebase (Scale & Split) | Runs | Arm | Fresh Input | Cumul Input (`in+cache`) | Total (`in+out`) | Wall Sec | Native Calls | Sch / MCP | Unguided Call-1 | Score |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **`sqlalchemy/sqlalchemy`** (`697` Py, unseen, `bed55b4`) | `6/6` | `baseline` | `31,912` | `89,935` | `37,793` | `31.2s` | `6.0` | `0 / 0` | `0%` | `1.000` |
+| | | `guided` | **`27,355` (`-14.3%`)** | `93,569` (`+4.0%`) | **`32,203` (`-14.8%`)** | **`27.9s` (`-10.5%`)** | **`5.0` (`-16.7%`)** | `1 / 1` | — | `1.000` |
+| | | `unguided` | **`31,498` (`-1.3%`)** | `122,472` (`+36.2%`; T1 **`-22.2%`**) | **`37,293` (`-1.3%`)** | `36.5s` (T1 `-2.7%`) | `7.5` | `1 / 1` | **`100%`** | `1.000` |
+| **`nestjs/nest`** (`2,761` TS, unseen, `bed55b4`) | `6/6` | `baseline` | `37,702` | `182,054` | `43,036` | `51.7s` | `18.0` | `0 / 0` | `0%` | `1.000` |
+| | | `guided` | **`30,729` (`-18.5%`)** | **`114,656` (`-37.0%`)** | **`36,315` (`-15.6%`)** | **`37.5s` (`-27.4%`)** | **`10.0` (`-44.4%`)** | `1 / 1` | — | `1.000` |
+| | | `unguided` | **`34,937` (`-7.3%`)** | **`153,424` (`-15.7%`)** | **`39,252` (`-8.8%`)** | **`34.8s` (`-32.7%`)** | **`11.5` (`-36.1%`)** | `1 / 1` | **`100%`** | `1.000` |
+| **`PostHog/posthog`** (`73,771` files, `28e51a8` 18-run) | `18/18` | `baseline` | `46,735` | `252,669` (`med 232,582`) | `53,862` | `44.2s` | `11.0` | `0 / 0` | `0%` | `0.990` |
+| | | `guided` | **`35,532` (`-24.0%`)** | **`241,468` (`-4.4%`)** | **`42,035` (`-22.0%`)** | `46.2s` | **`4.8` (`-56.1%`)** | `2.8 / 2.2` | — | **`1.000`** |
+| | | `unguided` | `51,064` (`+9.3%`) | `255,026` (**`med -10.7%`**) | `57,727` | **`42.4s` (`-4.1%`)** | **`6.7` (`-39.4%`)** | `2.0 / 1.0` | **`100%`** | **`1.000`** |
+| **`PostHog` Task 1 inline** (`53cf37e`) | `2/2` | `guided` vs `base` | **`43,094` vs `63,333` (`-32.0%`)** | **`139,466` vs `256,987` (`-45.7%`)** | **`47,940` vs `70,689` (`-32.2%`)** | **`29.1s` vs `42.6s` (`-31.7%`)** | **`2` vs `7` (`-71.4%`)** | `1 / 1` | — | `1.000` |
+
+### 9B. Natural Ablation: Real Markdown vs Escaped JSON (`compact` + rules)
+Fixing `WorkspaceStateRegistry.get_or_create` (`28e51a8`) switched `--workspace auto` from escaped JSON (`4a4f972`) to real Markdown under the identical compact profile and IDE rules, cutting live `guided` cumulative input by **`-37.0%`** on NestJS and **`-34.8%`** on SQLAlchemy. On 75K PostHog, warm `locate_bug` dropped from `3,681–4,952 ms` to **`647–1,010 ms`** (`4.6×–7.7×` faster), and intra-file callee SQL dropped from `265.6 ms` to **`0.12 ms`**.
+
+---
+
+## 10. Explicit Limitations
+
+1. **Single training seed (`seed=42`):** Frozen Gate G3 (`≥ 3` seeds) requires running `scripts/run_phase06_r0_r1.py --all --device cuda`. Inference-time `homogenized_infer` / `edge_shuffled_infer` are not retrained controls.
+2. **Sample size on final `bed55b4` unseen checks:** `n=1` repeat per task (2 tasks per repo) on SQLAlchemy and NestJS; single-task variance still occurs (e.g., `sqlalchemy_task2` `unguided` took `9` steps).
+3. **Lazy-schema CLI tax:** `agy` CLI reads `locate_bug.json` on Turn 1 (`sch=1`). Eager MCP clients (OpenCode, Claude Code, Cursor, VS Code) inject the `2,101 B` compact schema directly at Turn 0 with zero extra turn.
+4. **Anchor-protection asymmetry in frozen Phase 3:** Native LightGBM bundles use `protect_direct_anchors=False`; neural bundles use `True`.
+5. **Dataset provenance & private files:** `OntoGraph-20K v1.1` carries `license_commit_verified=False` on upstream rows; keep `Corpus/`, `data/`, and model redistribution private until cleared.
+6. **Platform & transport scope:** Non-loopback remote HTTP/OAuth IdP, macOS CI, and native Windows NTFS reparse-point/TOCTOU parity remain unverified (use WSL2 on Windows).
+7. **Tracked `artifacts/`:** `93` files (`~156 MB`) remain tracked in Git history despite `.gitignore` excluding `/artifacts/` (wheels omit weights).
+8. **Static analysis:** Static call/import resolution never proves zero dynamic/runtime callers.
+
+---
+
+## 11. Operations & Verification Commands
 
 ```bash
-# Train/val generation daemon (isolated to data/phase03/full_generation/)
-python3 scripts/phase03_ctl.py status
+# Quality checks (zero-PyTorch base venv)
+.venv/bin/ruff check src/ tests/ eval/ benchmarks/ scripts/run_agy_ab_eval.py
+.venv/bin/mypy src/
+.venv/bin/pytest -q -rs
 
-# Held-out test generation daemon (isolated to data/phase03_test_out/)
-python3 scripts/phase03_test_ctl.py status
+# Automated blind headless agy A/B evaluation
+.venv/bin/python scripts/run_agy_ab_eval.py --repo /path/to/repo --tasks benchmarks/unseen_nestjs_tasks.json --repeats 2
 
-# Verify & package isolated test release
-uv run --offline --locked --extra dev python scripts/accept_and_package_phase03_test.py
+# Frozen held-out test re-evaluation (optional ML venv; read-only)
+.venv-ml/bin/python scripts/evaluate_phase03_test.py
 
-# Re-run frozen held-out test evaluation (optional ML wheels; read-only)
-uv run --offline --locked --extra dev \
-  --extra-index-url https://download.pytorch.org/whl/cpu \
-  --with pyarrow==26.0.1 --with torch==2.16.0+cpu \
-  --with lightgbm==4.7.0 --with safetensors==0.8.0 \
-  python scripts/evaluate_phase03_test.py
+# Phase 6 R0 multi-seed & retrained controls (requires GPU)
+python scripts/run_phase06_r0_r1.py --all --device cuda
+
+# Website build & typecheck
+cd website && npm run typecheck && npm run build
 ```
 
 ---
 
-## 9. Repository Layout
+## 12. Repository Layout
 
 ```text
 OntoGraph/
 ├── LICENSE                          # MIT License (source code only)
-├── README.md                        # End-user quick start, install, MCP tools & CLI
-├── pyproject.toml                   # Package metadata (0.1.0rc1, PEP 639 MIT, [mcp]/[dev]/[grammars])
+├── README.md                        # Concise overview, quickstart & verified highlights
+├── pyproject.toml                   # 0.1.0rc1, PEP 639 MIT, [grammars]/[mcp]/[dev]
 ├── uv.lock                          # Locked dependencies
-├── .gitignore                       # Excludes Corpus/, data/, artifacts/, caches, checkpoints & secrets
-├── .github/workflows/mcp-compat.yml # Cross-platform MCP CI matrix (Linux/macOS/Windows)
+├── requirements-ml-cpu.txt          # Optional isolated CPU ML tier
+├── .github/workflows/               # CI (ruff, mypy, pytest, website) & mcp-compat matrix
 ├── src/ontograph/
 │   ├── api.py, cli.py, config.py, errors.py, snapshots.py, workspace.py
-│   ├── context_packing/             # Phase 4D ontograph-pack-v1 budget packing & expansion handles
-│   ├── extractors/                  # Tree-sitter AST parsers (JS/JSX/TS/TSX/Python) + web static
-│   ├── graph/                       # 6-node / 18-edge ontology & OGCSR v1 binary CSR graph
-│   ├── index/                       # Inventory, hashing, incremental sync, delta, git cochange, watcher
-│   ├── inference/                   # Phase 4A local CPU inference (fast|graph|light, TOCTOU-safe loaders)
-│   ├── inputs/                      # Phase 4B diagnostic input processor & ProductionRedactor
-│   ├── intelligence/                # Phase 4C 9-intent router, architecture, task context, symbols/trace
-│   ├── mcp/                         # Phase 4E–4F universal read-only MCP server (mcp==2.4.0)
-│   ├── resolve/                     # Scope/binding/receiver/call/route/data/SCIP edge resolution
-│   ├── retrieval/                   # Lanes A–D, diagnostics, compaction, features-v1, projection
-│   ├── storage/                     # SQLite WAL + FTS5, SHA-256 CAS, quotas, migrations
-│   └── training/                    # Shared loader, preprocessor, losses, LightGBM & sparse Rel-GATv2
-├── configs/phase03/                 # YAML training configs & Colab requirements
-├── notebooks/                       # Colab generation & training notebooks (01–03)
-├── scripts/                         # Indexed in scripts/README.md (Phases 1–4 ops, eval & benchmarks)
-├── eval/, benchmarks/               # Evaluation & benchmark harnesses
-├── docs/                            # Technical overview, blueprints, ADRs, contracts, MCP & release docs
-├── reports/
-│   ├── phase01/, phase02/           # G1/G2 validation receipts
-│   ├── phase03/                     # Preflight, pilot, 3C acceptance, frozen protocol & test eval
-│   └── phase04/                     # Phase 4A–4G acceptance, parity, security, scale & live demo JSONs
-├── tests/                           # Unit, integration, property, regression, security & phase02–04 tests
-├── Corpus/                          # Frozen OntoGraph-20K-v1.1 corpus (gitignored, private)
-├── data/                            # Train/val & isolated test graph releases (gitignored, private)
-└── artifacts/                       # Trained model bundles & checkpoints (gitignored; see note below)
+│   ├── runtime_manager.py, setup_ux.py, tray.py, ui_server.py
+│   ├── context_packing/             # budget, contracts, delivery, excerpts, expansion,
+│   │                                # graph_evidence, markdown_renderer, packers, planner, selection
+│   ├── extractors/                  # Tree-sitter (JS/JSX/TS/TSX/Python), web, universal_tags
+│   ├── graph/                       # 6/9/18 ontology, OGCSR v1 compiler, reader, traversal, validation
+│   ├── index/                       # delta, git_cochange, hashing, incremental, inventory,
+│   │                                # languages, lifecycle, pipeline (parallel), watcher (inotify)
+│   ├── inference/                   # numpy_gnn (default), gnn_ranker, lightgbm_ranker, artifacts, engine
+│   ├── inputs/                      # streaming diagnostic processor & ProductionRedactor
+│   ├── intelligence/                # 9-intent router, architecture, context, symbols, service
+│   ├── mcp/                         # mcp==2.4.0 server (compact/full), handlers, schemas, auth,
+│   │                                # client_configs (13 clients + --install-rules), jsonc, workspace_resolver
+│   ├── resolve/                     # calls, data, imports, literals, receivers, routes, scip, symbols
+│   ├── retrieval/                   # baseline, diagnostics, discovery, features (v1), lexical,
+│   │                                # policy, query_compaction, semantic, service
+│   ├── storage/                     # SQLite WAL/FTS5, migrations, quotas, schema, source_store (CAS)
+│   └── training/                    # dataset, batching, losses, LightGBM & sparse Rel-GATv2
+├── benchmarks/                      # generate_repository, level_a, posthog & unseen task manifests
+├── eval/, configs/, notebooks/      # Eval harnesses, Phase 3 YAML configs, Colab notebooks
+├── scripts/                         # Installers, Phase 1–7 ops, R0/R1 trainer, run_agy_ab_eval.py
+├── docs/                            # TECHNICAL_OVERVIEW (this file), ADRs, contracts, MCP, security, design
+├── reports/                         # phase01–phase07 verified JSON & Markdown receipts
+├── tests/                           # Unit, property, security, parity & Phase 2–7 test suites
+├── website/                         # Static Astro marketing/docs site (data-driven from metrics/manifest)
+├── Corpus/, data/, artifacts/       # Private corpora, graph releases & local model bundles (gitignored)
 ```
-
-*Note: `artifacts/` (`~155 MB`) is excluded in `.gitignore`, though files previously committed in `208c6fc` remain tracked in Git history until explicitly untracked.*

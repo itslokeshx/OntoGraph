@@ -19,26 +19,25 @@ import DocsLayout from "../../layouts/DocsLayout.astro";
   </p>
   <pre><code>git clone https://github.com/itslokeshx/OntoGraph.git
 cd OntoGraph
-uv build
-uv tool install "dist/ontograph-0.1.0rc1-py3-none-any.whl[mcp]"</code></pre>
+./scripts/install.sh</code></pre>
 
   <h2>2. Connect a project</h2>
   <pre><code>cd /path/to/your/project
-ontograph setup</code></pre>
+ontograph setup --tool-profile compact --wire-format markdown --install-rules</code></pre>
   <p>
     Or run non-interactively:
   </p>
-  <pre><code>ontograph setup --client antigravity --workspace . --dry-run
-ontograph setup --client antigravity --workspace .</code></pre>
+  <pre><code>ontograph setup --client antigravity --workspace . --tool-profile compact --wire-format markdown --install-rules --dry-run
+ontograph setup --client antigravity --workspace . --tool-profile compact --wire-format markdown --install-rules</code></pre>
   <p>
-    <code>ontograph setup</code> checks Python and dependencies, builds the local index under <code>~/.cache/ontograph/</code>, previews editor config changes before writing (keeping backups outside the repo), and runs a real temporary STDIO MCP handshake checking <code>tools/list</code> and <code>get_index_status</code>.
+    <code>ontograph setup</code> checks Python and dependencies, builds the local index under <code>~/.cache/ontograph/</code>, previews editor config changes before writing (keeping backups outside the repo), optionally installs a marked agent rules block (<code>--install-rules</code>), and runs a real temporary STDIO MCP handshake.
   </p>
 
   <h2>3. Try your first prompt</h2>
   <p>
     Reload your editor, approve OntoGraph when prompted, and ask:
   </p>
-  <pre><code>Call OntoGraph's get_index_status and get_codebase_context for this repository.</code></pre>
+  <pre><code>Call OntoGraph's locate_bug tool for this error and stop once the returned code explains it.</code></pre>
 
   <h2>Multiple repositories</h2>
   <p>

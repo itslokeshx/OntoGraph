@@ -2,7 +2,9 @@
   "source_reports": [
     "reports/phase03/test_final_evaluation.json",
     "reports/phase04/phase04d_benchmarks.json",
-    "reports/phase04/phase04f_scalability.json"
+    "reports/phase04/phase04f_scalability.json",
+    "reports/phase06_research/frontier_upgrade_final_report.md",
+    "reports/phase07_universal/phase07_final_report.md"
   ],
   "held_out": {
     "denominator": 1892,
@@ -39,11 +41,11 @@
         "mrr": 0.6345,
         "size_kb": 511.6,
         "p95_ms": 8.2,
-        "deps": "torch (126,151 params)"
+        "deps": "numpy + scipy (default, 126,151 params)"
       }
     ],
     "native_ci_gnn_vs_lgb": "+0.0065 [-0.0001, +0.0129]",
-    "hardware_note": "Single-query CPU latency measured on Intel Core i5-1135G7 (4C/8T) over 1,890 succeeded held-out graphs. Not end-to-end MCP round-trip latency."
+    "hardware_note": "Held-out latency column shows frozen Phase 3 single-query CPU model inference on Intel Core i5-1135G7 (4C/8T). Phase 6 Pure-NumPy default runtime hits 10.54 ms cold init, 8.58 ms warm locate_bug median, and 115.04 MiB MCP RSS with zero PyTorch imports."
   },
   "packing_examples": {
     "bug_locate_50000_lines": {
@@ -354,6 +356,103 @@
       "rss_mib": null,
       "hwm_mib": null,
       "budget_ok_pct": 100.0
+    }
+  ],
+  "phase6_perf": {
+    "numpy_max_diff_vs_torch": "2.44e-6",
+    "numpy_cold_init_ms": 10.54,
+    "torch_cold_init_ms": 1113.52,
+    "warm_locate_bug_median_ms": 8.58,
+    "warm_locate_bug_p95_ms": 9.11,
+    "mcp_server_rss_mib": 115.04,
+    "sync_50k_cold_ms": 13703.65,
+    "sync_50k_cold_before_ms": 25311,
+    "sync_50k_dirty_1file_ms": "61.6–107.3",
+    "sync_50k_dirty_before_ms": 5561,
+    "poly10k_call_edges": 5000,
+    "r1_fusion_promoted": false,
+    "r1_fusion_note": "0.35*gnn + 0.65*lgb tied standalone compact_gnn (+0.0001 [-0.0039, +0.0038]) and was not promoted."
+  },
+  "phase7_mcp": {
+    "full_tools_count": 7,
+    "full_tools_bytes": 5017,
+    "compact_tools_count": 3,
+    "compact_tools_bytes": 2101,
+    "schema_reduction_pct": -58.1,
+    "inline_markdown_cap_bytes": 9800,
+    "posthog_callee_sql_before_ms": 265.6,
+    "posthog_callee_sql_after_ms": 0.12
+  },
+  "agent_ab": [
+    {
+      "repo": "sqlalchemy/sqlalchemy",
+      "scale": "697 files · unseen Python",
+      "commit": "bed55b4",
+      "runs": "6/6 (n=1/task)",
+      "arm": "guided",
+      "fresh_delta": "−14.3%",
+      "cumul_delta": "+4.0%",
+      "total_delta": "−14.8%",
+      "wall_delta": "−10.5%",
+      "native_delta": "−16.7%",
+      "unguided_call1": "100%",
+      "score": "1.000"
+    },
+    {
+      "repo": "nestjs/nest",
+      "scale": "2,761 files · unseen TypeScript",
+      "commit": "bed55b4",
+      "runs": "6/6 (n=1/task)",
+      "arm": "guided",
+      "fresh_delta": "−18.5%",
+      "cumul_delta": "−37.0%",
+      "total_delta": "−15.6%",
+      "wall_delta": "−27.4%",
+      "native_delta": "−44.4%",
+      "unguided_call1": "100%",
+      "score": "1.000"
+    },
+    {
+      "repo": "nestjs/nest",
+      "scale": "2,761 files · unseen TypeScript",
+      "commit": "bed55b4",
+      "runs": "6/6 (n=1/task)",
+      "arm": "unguided",
+      "fresh_delta": "−7.3%",
+      "cumul_delta": "−15.7%",
+      "total_delta": "−8.8%",
+      "wall_delta": "−32.7%",
+      "native_delta": "−36.1%",
+      "unguided_call1": "100%",
+      "score": "1.000"
+    },
+    {
+      "repo": "PostHog/posthog",
+      "scale": "73,771 files · full 18-run",
+      "commit": "28e51a8",
+      "runs": "18/18",
+      "arm": "guided",
+      "fresh_delta": "−24.0%",
+      "cumul_delta": "−4.4%",
+      "total_delta": "−22.0%",
+      "wall_delta": "+4.5%",
+      "native_delta": "−56.1%",
+      "unguided_call1": "100%",
+      "score": "1.000"
+    },
+    {
+      "repo": "PostHog/posthog (Task 1 inline)",
+      "scale": "73,771 files · zero-spill check",
+      "commit": "53cf37e",
+      "runs": "2/2",
+      "arm": "guided",
+      "fresh_delta": "−32.0%",
+      "cumul_delta": "−45.7%",
+      "total_delta": "−32.2%",
+      "wall_delta": "−31.7%",
+      "native_delta": "−71.4%",
+      "unguided_call1": "—",
+      "score": "1.000"
     }
   ]
 }

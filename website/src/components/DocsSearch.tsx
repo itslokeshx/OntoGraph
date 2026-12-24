@@ -9,7 +9,7 @@ const DOC_INDEX = [
   { href: "/docs/editors/cursor", title: "Cursor Setup", summary: ".cursor/mcp.json and cursor:// deeplink configuration." },
   { href: "/docs/editors/antigravity", title: "Google Antigravity Setup", summary: "agy mcp add and ~/.gemini/config/mcp_config.json (0600)." },
   { href: "/docs/editors/opencode", title: "OpenCode Setup", summary: "opencode.json v2 mcp.servers schema and async startup note." },
-  { href: "/docs/tools", title: "MCP Tools Reference", summary: "The 7 read-only tools, parameters, and ontograph-pack-v1 budgets." },
+  { href: "/docs/tools", title: "MCP Tools Reference", summary: "Compact 3-tool and full 7-tool profiles, Token-Native Markdown, and budgets." },
   { href: "/docs/models", title: "Ranking Modes & Models", summary: "light (zero ML), fast (LightGBM), graph (compact Rel-GATv2)." },
   { href: "/docs/security", title: "Security & Privacy", summary: "WorkspaceJail, redaction limits, loopback HTTP, OAuth restrictions." },
   { href: "/docs/troubleshooting", title: "Troubleshooting", summary: "PATH issues, NOT_INDEXED, deg: true, OpenCode async init, WSL." },

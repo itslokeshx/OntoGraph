@@ -16,14 +16,14 @@ import DocsLayout from "../../layouts/DocsLayout.astro";
   <ul>
     <li><a href="/docs/quickstart" class="og-link">Quickstart</a> — install once, run <code>ontograph setup</code>, verify your local handshake.</li>
     <li><a href="/docs/editors" class="og-link">Editor compatibility</a> — honest verification status across 13 MCP clients.</li>
-    <li><a href="/docs/tools" class="og-link">MCP tools reference</a> — the 7 read-only tools and <code>ontograph-pack-v1</code> budgets.</li>
-    <li><a href="/docs/models" class="og-link">Ranking modes &amp; models</a> — <code>light</code> (zero ML), <code>fast</code> (LightGBM), and <code>graph</code> (compact <code>Rel-GATv2</code>).</li>
+    <li><a href="/docs/tools" class="og-link">MCP tools reference</a> — compact 3-tool &amp; full 7-tool profiles, Token-Native Markdown, and budgets.</li>
+    <li><a href="/docs/models" class="og-link">Ranking modes &amp; models</a> — Pure-NumPy <code>compact_gnn</code> (default), <code>lgb_tuned</code>, and <code>light_c1</code>.</li>
     <li><a href="/docs/security" class="og-link">Security &amp; privacy</a> — workspace confinement, redaction limits, and network defaults.</li>
     <li><a href="/docs/troubleshooting" class="og-link">Troubleshooting</a> — fixes for common setup and editor issues.</li>
   </ul>
 
   <h2>Deep engineering documentation</h2>
   <p>
-    Full architecture, frozen 40-slot feature schema, dataset statistics, validation gates (<code>G1</code>–<code>G5</code>), and phase-by-phase progress live in <a href="https://github.com/itslokeshx/OntoGraph/blob/main/docs/TECHNICAL_OVERVIEW.md" target="_blank" rel="noreferrer" class="og-link">docs/TECHNICAL_OVERVIEW.md</a>.
+    Full A–Z architecture, context compiler internals, frozen 40-slot feature schema, dataset statistics, Phase 1–7.6 benchmarks, and validation gates (<code>G1</code>–<code>G5</code>) live in <a href="https://github.com/itslokeshx/OntoGraph/blob/main/docs/TECHNICAL_OVERVIEW.md" target="_blank" rel="noreferrer" class="og-link">docs/TECHNICAL_OVERVIEW.md</a>.
   </p>
 </DocsLayout>

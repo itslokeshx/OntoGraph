@@ -18,7 +18,7 @@ const FAQS = [
   },
   {
     q: "How do I connect my editor?",
-    a: "Run `ontograph setup` and pick your editor (or pass `--client vscode`, `cursor`, `antigravity`, `opencode`, `claude-code`, `codex`, or `gemini-cli`). It indexes your workspace, safely merges config, and verifies a live local STDIO handshake.",
+    a: "Run `ontograph setup --tool-profile compact --wire-format markdown --install-rules` and pick your editor (or pass `--client vscode`, `cursor`, `antigravity`, `opencode`, `claude-code`, `codex`, or `gemini-cli`). It indexes your workspace, safely merges config, installs the marked rules block, and verifies a live local STDIO handshake.",
   },
   {
     q: "Can I use it with multiple repositories?",
@@ -30,11 +30,11 @@ const FAQS = [
   },
   {
     q: "Which programming languages are supported?",
-    a: "Deep Tree-sitter AST extraction covers Python, JavaScript, JSX, TypeScript, and TSX. Java, PHP, Rust, Go, SQL, config, and other text files are indexed via weighted lexical search.",
+    a: "Deep Tree-sitter AST extraction covers Python, JavaScript, JSX, TypeScript, and TSX. Optional Universal Tags ([grammars]) add C, C++, C#, Dart, Go, Java, Kotlin, PHP, Ruby, Rust, and Swift with call resolution, plus passive SCIP artifact auto-discovery.",
   },
   {
     q: "How do I enable GNN ranking?",
-    a: "Install optional CPU `torch` and `safetensors` alongside the checksum-verified compact model bundle (`artifacts/models/compact_typed_s42_full_v1/`), then pass `--mode graph`. Without them, `locate_bug` falls back explicitly to deterministic `light`.",
+    a: "Provision a verified local compact_gnn bundle (`ontograph runtime provision-model --kind compact_gnn --source <bundle_dir>`). OntoGraph executes `compact_gnn` natively in float32 NumPy/SciPy with zero PyTorch imports — PyTorch is only needed for training or parity checks.",
   },
   {
     q: "Where is my data stored?",

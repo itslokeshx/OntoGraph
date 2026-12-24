@@ -135,7 +135,7 @@ export default function TokenComparison() {
             : "All critical evidence retained without truncation."}
         </span>
         <span>
-          Estimate: <code>est_utf8_div3</code> (approximate, <code>x=false</code>). End-to-end LLM token savings pending Phase 5.
+          Estimate: <code>est_utf8_div3</code> (approximate, <code>x=false</code>). Live agent A/B savings are reported on the Benchmarks page.
         </span>
       </div>
     </div>

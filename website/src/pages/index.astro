@@ -13,7 +13,7 @@ import SpotlightCard from "../components/SpotlightCard";
 import ScrollChoreography from "../components/ScrollChoreography";
 import { ArrowDown, ShieldCheck, Lock, EyeOff, HardDrive } from "lucide-react";
 
-const QUICK_CMD = `git clone https://github.com/itslokeshx/OntoGraph.git && cd OntoGraph && uv build && uv tool install "dist/ontograph-0.1.0rc1-py3-none-any.whl[mcp]" && ontograph setup`;
+const QUICK_CMD = `git clone https://github.com/itslokeshx/OntoGraph.git && cd OntoGraph && ./scripts/install.sh && ontograph setup --tool-profile compact --wire-format markdown --install-rules`;
 ---
 
 <BaseLayout title="OntoGraph — Your codebase, in context." showShader>
@@ -47,7 +47,7 @@ const QUICK_CMD = `git clone https://github.com/itslokeshx/OntoGraph.git && cd O
           <code
             class="font-mono"
             style="font-size: 0.76rem; line-height: 1.5; color: var(--text); overflow-x: auto; min-width: 0; white-space: pre;"
-          >{`uv build && uv tool install "dist/ontograph-0.1.0rc1-py3-none-any.whl[mcp]"\nontograph setup`}</code>
+          >{`./scripts/install.sh\nontograph setup --tool-profile compact --wire-format markdown --install-rules`}</code>
           <CopyButton client:load text={QUICK_CMD} label="Copy" compact />
         </div>
         <div data-hero-stagger style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-top: -0.6rem;">
@@ -125,7 +125,7 @@ const QUICK_CMD = `git clone https://github.com/itslokeshx/OntoGraph.git && cd O
       <div style="max-width: 64ch;">
         <h2 style="font-size: var(--text-h2); margin: 0 0 0.5rem;">Bounded context, zero silent drops</h2>
         <p style="margin: 0; color: var(--text-muted);">
-          Compare measured raw outputs against compact <code>ontograph-pack-v1</code> responses from Phase 4D across all three budget profiles.
+          Compare measured raw outputs against compact <code>ontograph-pack-v1</code> responses across all three budget profiles (Phase 7 adds Token-Native Markdown capped at ≤ 9,800 B inline).
         </p>
       </div>
       <TokenComparison client:visible />
@@ -139,7 +139,7 @@ const QUICK_CMD = `git clone https://github.com/itslokeshx/OntoGraph.git && cd O
         <div style="max-width: 60ch;">
           <h2 style="font-size: var(--text-h2); margin: 0 0 0.5rem;">Measured, frozen benchmarks</h2>
           <p style="margin: 0; color: var(--text-muted);">
-            Held-out bug localization on n = 1,892 cases, 32/32 applicable MCP conformance checks, and 100% response-budget compliance.
+            Held-out bug localization on n = 1,892 cases, Pure-NumPy zero-PyTorch runtime, 32/32 MCP conformance checks, and live headless A/B validation across 697–73,771 files.
           </p>
         </div>
         <a href="/benchmarks" class="og-btn og-btn-secondary">Full benchmark report</a>

@@ -24,8 +24,8 @@
         "uv (recommended) or pipx / pip"
       ],
       "install": {
-        "recommended": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\n./scripts/install.sh\nontograph setup",
-        "advanced": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\n./scripts/install.sh --with-ml-cpu\nontograph setup --dynamic"
+        "recommended": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\n./scripts/install.sh\nontograph setup --tool-profile compact --wire-format markdown --install-rules",
+        "advanced": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\n./scripts/install.sh --with-lightgbm\nontograph setup --tool-profile compact --wire-format markdown --install-rules --dynamic"
       },
       "uninstall": "uv tool uninstall ontograph\nrm -rf ~/.cache/ontograph"
     },
@@ -39,8 +39,8 @@
         "uv (recommended) or pipx / pip"
       ],
       "install": {
-        "recommended": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\nuv build\nuv tool install \"dist/ontograph-0.1.0rc1-py3-none-any.whl[mcp]\"\nontograph setup",
-        "advanced": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\nuv sync --locked --extra mcp\nuv run --extra mcp ontograph setup"
+        "recommended": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\nuv build\nuv tool install \"dist/ontograph-0.1.0rc1-py3-none-any.whl[mcp]\"\nontograph setup --tool-profile compact --wire-format markdown --install-rules",
+        "advanced": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\nuv sync --locked --extra mcp\nuv run --extra mcp ontograph setup --tool-profile compact --wire-format markdown --install-rules --dynamic"
       },
       "uninstall": "uv tool uninstall ontograph\nrm -rf ~/.cache/ontograph"
     },
@@ -54,8 +54,8 @@
         "uv (recommended) inside WSL"
       ],
       "install": {
-        "recommended": "# Inside WSL2 terminal (keep your repo on the Linux filesystem)\ngit clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\n./scripts/install.sh\nontograph setup",
-        "advanced": "# Inside WSL2 terminal (with optional CPU ML runtime)\ngit clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\n./scripts/install.sh --with-ml-cpu\nontograph setup --dynamic"
+        "recommended": "# Inside WSL2 terminal (keep your repo on the Linux filesystem)\ngit clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\n./scripts/install.sh\nontograph setup --tool-profile compact --wire-format markdown --install-rules",
+        "advanced": "# Inside WSL2 terminal (with optional LightGBM / fast ranker)\ngit clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\n./scripts/install.sh --with-lightgbm\nontograph setup --tool-profile compact --wire-format markdown --install-rules --dynamic"
       },
       "uninstall": "uv tool uninstall ontograph\nrm -rf ~/.cache/ontograph"
     }
@@ -73,7 +73,7 @@
     },
     {
       "symptom": "deg: true on locate_bug",
-      "fix": "Expected in lightweight mode (zero ML). Install optional lightgbm or CPU torch + safetensors and model bundles only if you want fast/graph bug ranking."
+      "fix": "Only returned when an explicit --mode graph/fast request is unavailable or a provisioned bundle errors. In default --bug-mode auto, Pure-NumPy compact_gnn needs only numpy/scipy plus a provisioned bundle (zero PyTorch), falling back cleanly to light_c1 with deg: false."
     },
     {
       "symptom": "OpenCode shows 'No MCP servers configured'",
@@ -93,9 +93,9 @@
       "transports": ["stdio", "streamable-http"],
       "deeplink_scheme": null,
       "cli_template": "agy mcp add {name} {command} serve --workspace {workspace} --transport stdio --bug-mode {mode} --budget {budget}",
-      "verification_status": "PARTIALLY VERIFIED",
-      "status_label": "Config CLI verified",
-      "status_note": "agy 1.6.1 writes ~/.gemini/config/mcp_config.json (0600, disabled: false) via `agy mcp add`. Verified in isolated temp HOME; live GUI/LLM turn untested.",
+      "verification_status": "VERIFIED",
+      "status_label": "Live A/B verified",
+      "status_note": "Verified headless via agy CLI (gemini-helium-medium) with compact 3-tool profile, Markdown wire format, and GEMINI.md rules: 100% unguided Call-1 adoption and 1.000 correctness across SQLAlchemy, NestJS, and PostHog. Interactive GUI untested.",
       "reload_hint": "Restart or reload Antigravity and confirm OntoGraph appears in MCP settings."
     },
     {

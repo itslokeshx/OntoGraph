@@ -10,18 +10,25 @@ import DocsLayout from "../../layouts/DocsLayout.astro";
 >
   <h1>MCP Tools Reference</h1>
   <p>
-    All seven tools are read-only, idempotent, non-destructive, and packed under <code>ontograph-pack-v1</code> (<code>balanced</code> default = 1,600 conservative estimated tokens).
+    All tools are read-only, idempotent, non-destructive, and enforce strict argument validation (unknown args return <code>INVALID_INPUT</code>). Responses render as Token-Native Markdown (<code>--wire-format markdown</code>, capped at <code>≤ 9,800 B</code> inline to avoid client disk-spill turns) or JSON (<code>ontograph-pack-v1</code>).
   </p>
+
+  <h2>Compact profile (<code>--tool-profile compact</code>, 2,101 B — recommended)</h2>
+  <p>Cuts MCP tool-surface overhead by <strong>58.1%</strong> vs the full 7-tool profile (5,017 B):</p>
   <ul>
-    <li><strong><code>get_codebase_context</code></strong> — languages, manifest-verified frameworks, entry points, modules, routes, and boundaries.</li>
-    <li><strong><code>get_task_context</code></strong> — prioritized files, symbols, dependencies, and tests for feature implementation or refactoring. Zero ML imports.</li>
-    <li><strong><code>locate_bug</code></strong> — deterministic error/log distillation plus <code>light</code>, <code>fast</code>, or <code>graph</code> localization. Reports fallback explicitly via <code>deg: true</code>.</li>
-    <li><strong><code>find_symbol</code></strong> — exact and partial symbol definitions with explicit ambiguity metadata.</li>
-    <li><strong><code>trace_dependencies</code></strong> — bounded, cycle-safe neighborhood traversal (<code>mode="trace"</code>) or incoming blast radius (<code>mode="impact"</code>). Uses <code>max_depth</code> (default <code>2</code>).</li>
-    <li><strong><code>expand_context</code></strong> — progressive expansion from opaque, TTL/workspace/snapshot-bound continuation handles.</li>
-    <li><strong><code>get_index_status</code></strong> — index readiness, freshness, revision, coverage, and available ranking modes.</li>
+    <li><strong><code>locate_bug</code></strong> — 1-call context for bugs (default), tasks (<code>task_type="task"</code>), or architecture (<code>task_type="architecture"</code>). Bundles complete/folded code, 1-hop callees/callers, and cross-file links.</li>
+    <li><strong><code>inspect_symbol</code></strong> — symbol lookup batched up to 8 symbols via <code>symbols=[...]</code>, returning bodies and 1-hop dependencies.</li>
+    <li><strong><code>expand_context</code></strong> — expands opaque continuation/fold handles, or returns index status when passed <code>handle="status"</code>.</li>
   </ul>
-  <p>
-    Unknown tool arguments are rejected explicitly with <code>INVALID_INPUT</code>.
-  </p>
+
+  <h2>Full profile (<code>--tool-profile full</code>, 5,017 B)</h2>
+  <ul>
+    <li><strong><code>get_codebase_context</code></strong> — languages, frameworks, entry points, modules, routes, and boundaries.</li>
+    <li><strong><code>get_task_context</code></strong> — prioritized files, symbols, dependencies, and tests (zero ML imports).</li>
+    <li><strong><code>locate_bug</code></strong> — deterministic error/log distillation plus <code>auto</code>, <code>graph</code>, <code>fast</code>, or <code>light</code> localization.</li>
+    <li><strong><code>find_symbol</code></strong> — exact and partial symbol lookup with explicit disambiguation.</li>
+    <li><strong><code>trace_dependencies</code></strong> — bounded, cycle-safe traversal (<code>trace</code> / <code>impact</code>); excludes <code>CONTAINS</code> by default.</li>
+    <li><strong><code>expand_context</code></strong> — progressive expansion from snapshot-bound opaque handles.</li>
+    <li><strong><code>get_index_status</code></strong> — readiness, freshness, ranker status, and session delivery usage.</li>
+  </ul>
 </DocsLayout>

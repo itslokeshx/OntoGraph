@@ -66,5 +66,6 @@ id_ed25519.*
 # OS/editor noise
 .DS_Store
 Thumbs.db
+*.bak
 .vscode/
 .idea/

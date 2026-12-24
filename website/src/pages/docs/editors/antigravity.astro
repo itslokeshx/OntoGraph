@@ -10,16 +10,16 @@ import DocsLayout from "../../../layouts/DocsLayout.astro";
 >
   <h1>Google Antigravity</h1>
   <p>
-    <strong>Status:</strong> Config CLI verified on <code>agy 1.6.1</code> in an isolated temp <code>HOME</code>. Live GUI/LLM turn untested without user approval.
+    <strong>Status:</strong> Live headless A/B verified on <code>agy</code> CLI (<code>gemini-helium-medium</code>) with <code>--tool-profile compact --wire-format markdown --install-rules</code>: <code>100%</code> unguided Call-1 adoption and <code>1.000</code> correctness across SQLAlchemy, NestJS, and PostHog. Interactive GUI untested.
   </p>
   <h2>Config location</h2>
   <p>
     <code>agy mcp add</code> writes <code>~/.gemini/config/mcp_config.json</code> (mode <code>0600</code>, <code>"disabled": false</code>). Project-local <code>.antigravitycli/mcp_config.json</code> is ignored by the CLI.
   </p>
-  <h2>Setup</h2>
-  <pre><code>ontograph setup --client antigravity --workspace /path/to/repo</code></pre>
+  <h2>Setup (recommended)</h2>
+  <pre><code>ontograph setup --client antigravity --workspace /path/to/repo --tool-profile compact --wire-format markdown --install-rules</code></pre>
   <p>Or register directly with <code>agy</code>:</p>
-  <pre><code>agy mcp add ontograph /full/path/to/ontograph serve --workspace /path/to/repo --transport stdio --bug-mode light --budget balanced
+  <pre><code>agy mcp add ontograph /full/path/to/ontograph serve --workspace /path/to/repo --transport stdio --bug-mode auto --budget balanced --wire-format markdown --tool-profile compact --output-mode text
 agy mcp list</code></pre>
-  <p>Reload Antigravity, confirm OntoGraph appears in MCP settings, and ask it to call <code>get_index_status</code>.</p>
+  <p>Reload Antigravity, confirm OntoGraph appears in MCP settings, and let <code>GEMINI.md</code> route bug/architecture queries directly to <code>locate_bug</code>.</p>
 </DocsLayout>

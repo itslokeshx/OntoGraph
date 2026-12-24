@@ -1,23 +1,27 @@
 # OntoGraph Documentation Index
 
 ## Start Here
-- [`../README.md`](../README.md) — End-user installation, quick start, MCP tools, and CLI cheat sheet.
-- [`TECHNICAL_OVERVIEW.md`](TECHNICAL_OVERVIEW.md) — Full architecture, technology stack, schema, benchmarks, validation gates (`G1`–`G5`), phase-by-phase progress, limitations, and repository layout.
+- [`../README.md`](../README.md) — Concise overview, quickstart, minimal MCP config, and verified results.
+- [`TECHNICAL_OVERVIEW.md`](TECHNICAL_OVERVIEW.md) — Complete A–Z technical breakdown: stack, architecture, Pure-NumPy inference, Phase 7 context compiler, ontology, `features-v1`, datasets, held-out & live A/B benchmarks, limitations, and repo layout.
 
 ## MCP & Agent Integration
 - [`mcp/README.md`](mcp/README.md) — Universal client compatibility matrix and honest verification labels.
-- [`mcp/clients.md`](mcp/clients.md) — Setup snippets for all 13 client config generators.
-- [`mcp/AGENT_INSTRUCTIONS.md`](mcp/AGENT_INSTRUCTIONS.md) — Optional `AGENTS.md` / `CLAUDE.md` guidance snippet.
+- [`mcp/clients.md`](mcp/clients.md) — Setup snippets for all 13 client config generators (`compact` / `full`, `markdown`, `--install-rules`).
+- [`mcp/AGENT_INSTRUCTIONS.md`](mcp/AGENT_INSTRUCTIONS.md) — Optional marked rules snippet (`--install-rules`).
+
+## Verified Reports
+- [`../reports/phase07_universal/phase07_final_report.md`](../reports/phase07_universal/phase07_final_report.md) — Phase 7 Universal Token Compiler & 3-scale live headless `agy` A/B results.
+- [`../reports/phase06_research/frontier_upgrade_final_report.md`](../reports/phase06_research/frontier_upgrade_final_report.md) — Phase 6 Pure-NumPy `compact_gnn`, 50K fast sync, `poly10k` calls, and `R0`/`R1` ablations.
+- [`../reports/phase03/test_final_evaluation.md`](../reports/phase03/test_final_evaluation.md) — Frozen held-out bug-localization benchmark (`n = 1,892`, seed `42`).
 
 ## Release & Licensing
-- [`release/release_notes_v0.1.0.md`](release/release_notes_v0.1.0.md) — `0.1.0rc1` highlights and dependency license inventory.
+- [`release/release_notes_v0.1.0.md`](release/release_notes_v0.1.0.md) — Historical `0.1.0rc1` Phase 4G release notes and dependency license inventory.
 - [`release/licensing_review.md`](release/licensing_review.md) — MIT license adoption, dataset compliance findings, and model redistribution notes.
 - [`release/model_provenance.md`](release/model_provenance.md) — Production model bundle digests and verification rules.
 
 ## Website & Design System
 - [`../website/README.md`](../website/README.md) — Static Astro website local dev, demo-data export, and Vercel deployment guide.
 - [`design/DESIGN_SYSTEM.md`](design/DESIGN_SYSTEM.md) · [`design/INTERACTION_GUIDELINES.md`](design/INTERACTION_GUIDELINES.md) · [`design/EFFECTS_ARCHITECTURE.md`](design/EFFECTS_ARCHITECTURE.md) — Visual tokens, motion rules, and WebGL/effect architecture.
-- [`design/DESIGN_RESEARCH.md`](design/DESIGN_RESEARCH.md) · [`design/DX_IMPLEMENTATION_PLAN.md`](design/DX_IMPLEMENTATION_PLAN.md) — Design research notes and DX rollout plan.
 
 ## Contracts, ADRs & Security
 - [`adr/README.md`](adr/README.md) — Architecture Decision Records (`A1`–`A9`).
@@ -31,9 +35,6 @@
 - [`contracts/phase04f_production_hardening.md`](contracts/phase04f_production_hardening.md) — Phase 4F security & scalability hardening.
 - [`contracts/phase04g_release.md`](contracts/phase04g_release.md) — Phase 4G release readiness boundaries.
 
-## Phase 1 Details, Blueprints & Research
-- [`architecture.md`](architecture.md) · [`phase01.md`](phase01.md) — Phase 1 subsystem notes.
-- [`blueprints/v1-final-architecture.pdf`](blueprints/v1-final-architecture.pdf) — **Binding v1 engineering specification** (27 pp.).
-- [`plan/implementation-plan.html`](plan/implementation-plan.html) — Interactive 21-day sprint, 5-phase checklist.
+## Blueprints & Research
+- [`blueprints/v1-final-architecture.pdf`](blueprints/v1-final-architecture.pdf) — Binding v1 engineering specification (27 pp.).
 - [`research/ontograph-research.pdf`](research/ontograph-research.pdf) — Foundational research investigation (71 pp.).
-- [`blueprints/v1-blueprint-chatgpt.pdf`](blueprints/v1-blueprint-chatgpt.pdf) · [`blueprints/v1-blueprint-gemini.pdf`](blueprints/v1-blueprint-gemini.pdf) — Earlier reference blueprints.
