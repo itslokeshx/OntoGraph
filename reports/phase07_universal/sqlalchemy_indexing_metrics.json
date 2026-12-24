@@ -1,0 +1,17 @@
+{
+  "repo": "sqlalchemy",
+  "rev": "ee6b3f9",
+  "workspace": "/home/loki/benchmarks/unseen_sqlalchemy_nogit",
+  "git_stripped": true,
+  "cold_index_ms": 22115.57,
+  "discovered": 704,
+  "indexed_files": 697,
+  "partial_files": 0,
+  "failed_files": 0,
+  "nodes": 134691,
+  "edges": 64273,
+  "call_edges": 13377,
+  "vm_rss_mib": 316.84,
+  "torch_imported": false,
+  "snapshot_id": "gen:1:654975593828"
+}

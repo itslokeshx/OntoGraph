@@ -1,0 +1,17 @@
+{
+  "repo": "nestjs",
+  "rev": "4f555bf",
+  "workspace": "/home/loki/benchmarks/unseen_nestjs_nogit",
+  "git_stripped": true,
+  "cold_index_ms": 16752.54,
+  "discovered": 2833,
+  "indexed_files": 2761,
+  "partial_files": 43,
+  "failed_files": 0,
+  "nodes": 136626,
+  "edges": 49944,
+  "call_edges": 6594,
+  "vm_rss_mib": 298.6,
+  "torch_imported": false,
+  "snapshot_id": "gen:1:167b9cf51a6e"
+}

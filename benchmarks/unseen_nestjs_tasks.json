@@ -1,0 +1,70 @@
+{
+  "schema_version": "ontograph-unseen-blind-ab-v1",
+  "repo": "https://github.com/nestjs/nest.git",
+  "repo_label": "nestjs/nest (unseen TypeScript)",
+  "repo_commit": "4f555bf",
+  "scoring_weights": {
+    "required_files": 0.45,
+    "required_symbols": 0.30,
+    "concept_groups": 0.25
+  },
+  "tasks": [
+    {
+      "id": "nestjs_task1_route_specificity_conflicts",
+      "category": "bug_localization",
+      "repo_key": "nestjs",
+      "workspace_root": "/home/loki/benchmarks/unseen_nestjs_nogit",
+      "read_only": true,
+      "prompt": "When HTTP routes are registered with specificity-based ordering and a conflict policy enabled, trace the exact mechanism that determines route registration order and decides which overlapping routes trigger warnings or errors: (1) how path segments are ranked against each other when comparing patterns of different lengths, including how a shorter path with a wildcard differs from a shorter path without a wildcard; (2) why specificity sorting runs before overlap detection and which shadow conflicts are filtered out afterward when sorting is enabled versus kept; and (3) on HTTP adapters that reject duplicate route registrations outright, how the framework prevents the adapter from throwing early before conflict policies can aggregate and report all errors.\n\nIdentify the exact responsible files, classes/methods, execution flow, and tie-breaking/filtering rules.\nDo not modify files, search online, or run git commands."
+    },
+    {
+      "id": "nestjs_task2_circular_dep_settlement",
+      "category": "bug_localization",
+      "repo_key": "nestjs",
+      "workspace_root": "/home/loki/benchmarks/unseen_nestjs_nogit",
+      "read_only": true,
+      "prompt": "During asynchronous provider instantiation in the dependency injection container, two or more providers can wait on each other and deadlock unless circular dependencies are detected while instances are still pending. Trace the exact runtime mechanism that tracks pending provider loads and detects transitive circular dependencies: (1) what state is attached to a pending per-context instance before dependency resolution begins, and how concurrent callers waiting on the same pending provider behave when there is no cycle versus when a cycle is detected; (2) how dependency edges between pending providers are recorded and traversed without infinite recursion; and (3) what cleanup runs once a provider finishes resolving or errors, and why it matters for request/application lifetime memory safety.\n\nIdentify the exact responsible files, classes/methods, and execution flow.\nDo not modify files, search online, or run git commands."
+    }
+  ],
+  "rubrics": {
+    "nestjs_task1_route_specificity_conflicts": {
+      "required_files": [
+        "packages/core/nest-application.ts",
+        "packages/core/router/route-specificity-sorter.ts",
+        "packages/core/router/route-conflict-detector.ts"
+      ],
+      "required_symbols": [
+        "RouteSpecificitySorter",
+        "RouteConflictDetector",
+        "comparePathSpecificity",
+        "filterSortResolvedShadows",
+        "detect"
+      ],
+      "concept_groups": [
+        ["literal", "mixed", "param", "wildcard"],
+        ["missing", "end", "shorter path", "absorb"],
+        ["winnerdeclidx", "declaration order", "declared later", "promoted", "declarationindex"],
+        ["deferregistration", "routestoskip", "hasrouteconstraints", "adapterrejectsduplicates"]
+      ]
+    },
+    "nestjs_task2_circular_dep_settlement": {
+      "required_files": [
+        "packages/core/injector/injector.ts",
+        "packages/core/injector/settlement-signal.ts"
+      ],
+      "required_symbols": [
+        "loadInstance",
+        "applySettlementSignal",
+        "SettlementSignal",
+        "isCycle",
+        "waitsOn"
+      ],
+      "concept_groups": [
+        ["ispending", "donepromise", "circulardependencyexception", "failedinstances"],
+        ["insertref", "_refs", "inquirersignal"],
+        ["visited", "waitson", "transitive", "set<settlementsignal>"],
+        ["marksettled", "_refs.clear", "completed = true"]
+      ]
+    }
+  }
+}

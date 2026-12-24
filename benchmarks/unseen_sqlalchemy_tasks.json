@@ -1,0 +1,69 @@
+{
+  "schema_version": "ontograph-unseen-blind-ab-v1",
+  "repo": "https://github.com/sqlalchemy/sqlalchemy.git",
+  "repo_label": "sqlalchemy/sqlalchemy (unseen Python)",
+  "repo_commit": "ee6b3f9",
+  "scoring_weights": {
+    "required_files": 0.45,
+    "required_symbols": 0.30,
+    "concept_groups": 0.25
+  },
+  "tasks": [
+    {
+      "id": "sqlalchemy_task1_queuepool_overflow_invalidation",
+      "category": "bug_localization",
+      "repo_key": "sqlalchemy",
+      "workspace_root": "/home/loki/benchmarks/unseen_sqlalchemy_nogit",
+      "read_only": true,
+      "prompt": "In the default queue-backed database connection pool, trace two interacting lifecycle behaviors across the pool implementation and the connection record/checkout machinery: (1) how the overflow counter is initialized, incremented, decremented, and synchronized when checkout requests exceed the base pool size, and under what exact condition checkout raises a timeout error instead of creating an overflow connection or retrying; (2) during connection checkout, what three timestamp/state conditions trigger recycling an existing underlying DBAPI connection, and how pool-wide invalidation differs from local soft versus hard invalidation (including what happens if hard invalidation is interrupted before closing the connection); and (3) if obtaining the underlying connection fails during checkout before a proxy wrapper is returned, how the pool slot is prevented from leaking.\n\nIdentify the exact responsible files, classes/methods, and execution path.\nDo not modify files, search online, or run git commands."
+    },
+    {
+      "id": "sqlalchemy_task2_session_state_machine",
+      "category": "bug_localization",
+      "repo_key": "sqlalchemy",
+      "workspace_root": "/home/loki/benchmarks/unseen_sqlalchemy_nogit",
+      "read_only": true,
+      "prompt": "In the ORM session transaction lifecycle, invoking a state-transitioning transaction operation while another state change is already in progress (for example re-entrantly from an event hook during commit, prepare, or rollback) raises an illegal state change error rather than silently corrupting transaction state. Trace the exact decorator and context-manager state machine that enforces valid transaction transitions: (1) how allowed prerequisite states and target destination states are declared on transaction methods, and what happens if a method finishes without actually moving into its declared target state; (2) how the internal guard detects and rejects re-entrant calls while another state-changing method is running, and how an outer method explicitly permits a nested helper transition (such as commit invoking prepare/close or two-phase prepare invoking rollback on failure); and (3) during preparation before commit, what safeguard prevents infinite flush loops caused by hooks creating new objects.\n\nIdentify the exact responsible files, classes/methods, and execution path.\nDo not modify files, search online, or run git commands."
+    }
+  ],
+  "rubrics": {
+    "sqlalchemy_task1_queuepool_overflow_invalidation": {
+      "required_files": [
+        "lib/sqlalchemy/pool/impl.py",
+        "lib/sqlalchemy/pool/base.py"
+      ],
+      "required_symbols": [
+        "QueuePool",
+        "_do_get",
+        "_ConnectionRecord",
+        "get_connection",
+        "invalidate"
+      ],
+      "concept_groups": [
+        ["0 - pool_size", "_overflow_lock", "_inc_overflow", "_dec_overflow", "_max_overflow"],
+        ["_recycle", "_invalidate_time", "_soft_invalidate_time", "starttime"],
+        ["soft invalidation", "soft=true", "terminate=true", "interrupted", "finally"],
+        ["_checkin_failed", "_fairy_was_created=false", "_fairy_was_created = false", "safe_reraise"]
+      ]
+    },
+    "sqlalchemy_task2_session_state_machine": {
+      "required_files": [
+        "lib/sqlalchemy/orm/state_changes.py",
+        "lib/sqlalchemy/orm/session.py"
+      ],
+      "required_symbols": [
+        "_StateChange",
+        "declare_states",
+        "_expect_state",
+        "SessionTransaction",
+        "_prepare_impl"
+      ],
+      "concept_groups": [
+        ["prerequisite_states", "moves_to", "illegalstatechangeerror", "failed to change state"],
+        ["change_in_progress", "_current_fn", "_next_state", "already in progress"],
+        ["_expect_state", "contextmanager", "prepared", "closed"],
+        ["range(100)", "100 subsequent flushes", "flusherror", "_flush_guard", "after_flush"]
+      ]
+    }
+  }
+}
