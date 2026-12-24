@@ -29,7 +29,9 @@ ARMS_ORDER: tuple[str, ...] = ("baseline", "guided", "unguided")
 DEFAULT_MODEL = "gemini-helium-medium"
 DEFAULT_TIMEOUT_S = 300
 DEFAULT_MCP_SERVER_NAME = "ontograph"
-MCP_SCHEMA_OVERHEAD_BYTES = 5022
+MCP_SCHEMA_OVERHEAD_BYTES_FULL = 5017
+MCP_SCHEMA_OVERHEAD_BYTES_COMPACT = 2101
+MCP_SCHEMA_OVERHEAD_BYTES = MCP_SCHEMA_OVERHEAD_BYTES_FULL
 
 _ONTOGRAPH_TOOLS = frozenset(
     {
@@ -615,8 +617,10 @@ def _render_markdown(
     arms: tuple[str, ...],
     meta: dict[str, Any],
 ) -> str:
+    repo_label = str(meta.get("repo_label") or Path(str(meta["workspace"])).name)
+    schema_bytes = int(meta.get("mcp_schema_overhead_bytes", MCP_SCHEMA_OVERHEAD_BYTES))
     lines = [
-        "# Blind `PostHog/posthog` Headless `agy` A/B Benchmark Report",
+        f"# Blind `{repo_label}` Headless `agy` A/B Benchmark Report",
         "",
         f"- **Generated:** `{meta['generated_at']}`",
         f"- **Model:** `{meta['model']}` "
@@ -625,7 +629,11 @@ def _render_markdown(
         f"(`.git` stripped: `{meta['git_stripped']}`)",
         f"- **OntoGraph commit / binary:** `{meta['ontograph_commit']}` / "
         f"`{meta['ontograph_bin']}`",
-        f"- **OntoGraph MCP schema overhead (deterministic):** `{MCP_SCHEMA_OVERHEAD_BYTES:,} B`",
+        f"- **OntoGraph profile / wire / budget / rules:** "
+        f"`{meta.get('tool_profile', 'full')}` / `{meta.get('wire_format', 'json')}` / "
+        f"`{meta.get('budget', 'balanced')}` / "
+        f"rules=`{meta.get('install_rules_for_assisted', False)}`",
+        f"- **OntoGraph MCP schema overhead (deterministic):** `{schema_bytes:,} B`",
         f"- **Runs completed:** `{meta['ok_runs']}/{meta['planned_runs']}` "
         f"(stopped on quota: `{meta['stopped_on_quota']}`)",
     ]
@@ -633,7 +641,7 @@ def _render_markdown(
         im = meta["indexing_metrics"]
         lines.extend(
             [
-                f"- **PostHog cold index:** `{im.get('cold_index_ms', '—')} ms`, "
+                f"- **{repo_label} cold index:** `{im.get('cold_index_ms', '—')} ms`, "
                 f"files=`{im.get('indexed_files', '—')}`, nodes=`{im.get('nodes', '—')}`, "
                 f"edges=`{im.get('edges', '—')}`, call_edges=`{im.get('call_edges', '—')}`, "
                 f"RSS=`{im.get('vm_rss_mib', '—')} MiB`, "
@@ -728,7 +736,8 @@ def _save_outputs(
     summary = _summarize_runs_3arm(runs, arms)
     payload = {"meta": meta, "summary": summary, "runs": runs}
     (out_dir / "summary.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    (out_dir / "posthog_ab_report.md").write_text(
+    report_name = str(meta.get("report_name") or "ab_report.md")
+    (out_dir / report_name).write_text(
         _render_markdown(summary, runs, arms, meta), encoding="utf-8"
     )
     return summary
@@ -754,6 +763,8 @@ def main() -> int:
     parser.add_argument("--wire-format", choices=("json", "markdown"), default="markdown")
     parser.add_argument("--tool-profile", choices=("full", "compact"), default="compact")
     parser.add_argument("--install-rules-for-assisted", action="store_true")
+    parser.add_argument("--report-name", default="ab_report.md")
+    parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
 
     workspace = args.workspace.resolve()
@@ -795,10 +806,36 @@ def main() -> int:
 
     orig_mcp = _snapshot_mcp_config(args.server_name)
     runs: list[dict[str, Any]] = []
+    completed_keys: set[tuple[str, str, int]] = set()
+    summary_path = out_dir / "summary.json"
+    if args.resume and summary_path.is_file():
+        try:
+            prev = json.loads(summary_path.read_text(encoding="utf-8"))
+            for prev_run in prev.get("runs", []):
+                if isinstance(prev_run, dict) and prev_run.get("status") == "OK":
+                    runs.append(prev_run)
+                    completed_keys.add(
+                        (
+                            str(prev_run.get("task_id", "")),
+                            str(prev_run.get("arm", "")),
+                            int(prev_run.get("repeat", 0)),
+                        )
+                    )
+        except (OSError, json.JSONDecodeError, ValueError):
+            runs = []
+            completed_keys = set()
     planned = len(tasks) * len(arms) * args.repeats
     stopped_on_quota = False
+    schema_overhead_bytes = (
+        MCP_SCHEMA_OVERHEAD_BYTES_COMPACT
+        if args.tool_profile == "compact"
+        else MCP_SCHEMA_OVERHEAD_BYTES_FULL
+    )
+    repo_label = str(raw_tasks.get("repo_label") or raw_tasks.get("repo") or workspace.name)
     meta: dict[str, Any] = {
         "generated_at": datetime.now(UTC).isoformat(),
+        "repo_label": repo_label,
+        "report_name": args.report_name,
         "model": args.model,
         "workspace": str(workspace),
         "git_stripped": not (workspace / ".git").exists(),
@@ -817,7 +854,7 @@ def main() -> int:
         "planned_runs": planned,
         "ok_runs": 0,
         "stopped_on_quota": False,
-        "mcp_schema_overhead_bytes": MCP_SCHEMA_OVERHEAD_BYTES,
+        "mcp_schema_overhead_bytes": schema_overhead_bytes,
         "indexing_metrics": idx_metrics,
     }
 
@@ -842,6 +879,13 @@ def main() -> int:
                 rubric = rubrics.get(tid, {})
                 for arm in arms:
                     run_no += 1
+                    if (tid, arm, rep) in completed_keys:
+                        print(
+                            f"[{run_no}/{planned}] task={tid} arm={arm} rep={rep} "
+                            "(resumed: already OK, skipping)",
+                            flush=True,
+                        )
+                        continue
                     _set_mcp_enabled(args.server_name, arm != "baseline")
                     if args.install_rules_for_assisted:
                         if arm != "baseline":
@@ -986,7 +1030,7 @@ def main() -> int:
         _restore_mcp_config(args.server_name, orig_mcp)
 
     _save_outputs(out_dir, runs, arms, meta)
-    print(f"Saved report to {out_dir / 'posthog_ab_report.md'}", flush=True)
+    print(f"Saved report to {out_dir / args.report_name}", flush=True)
     return 0 if not stopped_on_quota else 3
 
 

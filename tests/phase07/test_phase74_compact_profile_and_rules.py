@@ -93,6 +93,16 @@ def test_compact_3_tool_profile_schema_size_and_end_to_end(tmp_path: Path) -> No
             )
             assert "# Codebase Context" in r_arch.content[0].text
 
+            r_arch_q = await client.call_tool(
+                "locate_bug",
+                {
+                    "query": "calculate_price discount",
+                    "task_type": "architecture",
+                    "budget": "deep",
+                },
+            )
+            assert "# Bug Localization" in r_arch_q.content[0].text
+
             r_st = await client.call_tool("expand_context", {"handle": "status"})
             assert "# Status: OK" in r_st.content[0].text
 
@@ -100,6 +110,33 @@ def test_compact_3_tool_profile_schema_size_and_end_to_end(tmp_path: Path) -> No
         asyncio.run(_run())
     finally:
         state.close()
+
+
+def test_dynamic_workspace_registry_propagates_wire_format_and_tool_profile(
+    tmp_path: Path,
+) -> None:
+    from ontograph.mcp.workspace_resolver import WorkspaceStateRegistry
+
+    repo = tmp_path / "dyn_repo"
+    repo.mkdir()
+    (repo / "app.py").write_text("def greet():\n    return 'hi'\n", encoding="utf-8")
+    tpl = MCPServerConfig(
+        workspace=repo,
+        cache_dir=tmp_path / "cache",
+        dynamic_workspace=True,
+        allowed_roots=(tmp_path,),
+        output_mode="text",
+        wire_format="markdown",
+        tool_profile="compact",
+        default_bug_mode="fast",
+    )
+    reg = WorkspaceStateRegistry(tpl)
+    try:
+        st = reg.get_or_create(repo)
+        assert st.config.wire_format == "markdown"
+        assert st.config.tool_profile == "compact"
+    finally:
+        reg.close_all()
 
 
 def test_universal_ide_rules_generation_and_idempotent_merge(tmp_path: Path) -> None:

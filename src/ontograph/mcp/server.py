@@ -244,6 +244,7 @@ async def _run_bounded(
             output_mode=_effective_output_mode(state.config, ctx),
             protocol_version=proto,
             is_error=True,
+            wire_format=state.config.wire_format,
         )
     finally:
         state.metrics.request_finished()
@@ -307,6 +308,7 @@ async def _resolve_tool_state(
             output_mode=_effective_output_mode(config, ctx),
             protocol_version=_protocol_version(ctx),
             is_error=True,
+            wire_format=config.wire_format,
         )
     except Exception as exc:
         base_state.metrics.record_error()
@@ -318,6 +320,7 @@ async def _resolve_tool_state(
             output_mode=_effective_output_mode(config, ctx),
             protocol_version=_protocol_version(ctx),
             is_error=True,
+            wire_format=config.wire_format,
         )
 
 
@@ -398,7 +401,14 @@ def build_mcp_server(
             out_mode = _effective_output_mode(config, ctx)
             sscope = _session_scope(ctx, target_state)
             tt = str(task_type or "bug").strip().lower()
-            if tt == "architecture":
+            if (
+                tt == "architecture"
+                and not (query or "").strip()
+                and not paths
+                and not symbols
+                and not log
+                and not stack
+            ):
                 c_args = CodebaseContextArgs(budget=budget)
                 return await _run_bounded(
                     target_state,

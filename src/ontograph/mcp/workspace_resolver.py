@@ -362,6 +362,8 @@ class WorkspaceStateRegistry:
                 allowed_hosts=self._template.allowed_hosts,
                 allowed_origins=self._template.allowed_origins,
                 output_mode=self._template.output_mode,
+                wire_format=self._template.wire_format,
+                tool_profile=self._template.tool_profile,
                 default_budget=self._template.default_budget,
                 default_bug_mode=self._template.default_bug_mode,
                 model_root=self._template.model_root,
