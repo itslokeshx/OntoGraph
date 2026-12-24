@@ -57,6 +57,12 @@ def serialize_extraction(ext: ExtractionResult) -> bytes:
     return zlib.compress(json.dumps(payload, separators=(",", ":")).encode("utf-8"), level=4)
 
 
+def extract_fts_texts_from_blob(blob: bytes) -> tuple[str, str]:
+    """Read only FTS identifier/literal texts from a cached extraction payload."""
+    data = json.loads(zlib.decompress(blob).decode("utf-8"))
+    return str(data.get("identifiers_text", "")), str(data.get("literals_text", ""))
+
+
 def deserialize_extraction(blob: bytes) -> ExtractionResult:
     """Reconstruct ExtractionResult from extraction_cache blob."""
     data = json.loads(zlib.decompress(blob).decode("utf-8"))

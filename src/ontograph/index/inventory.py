@@ -51,7 +51,7 @@ class ParseStatus(StrEnum):
     NOT_APPLICABLE = "NOT_APPLICABLE"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class InventoryEntry:
     """Accounted entry discovered in a workspace."""
 
@@ -198,6 +198,11 @@ def require_visible_source(root: Path, rel_path: str) -> None:
         raise WorkspaceSecurityError(reason)
 
 
+_RETAIN_ALWAYS_FILENAMES: frozenset[str] = frozenset(
+    {"package.json", "tsconfig.json", "jsconfig.json", "pyproject.toml"}
+)
+
+
 def discover_inventory(
     workspace: str | Path | WorkspaceJail,
     policy: IndexPolicy | None = None,
@@ -205,6 +210,8 @@ def discover_inventory(
     *,
     cache_dir: Path | None = None,
     known_hints: dict[str, tuple[int, int, str, str, bool, str]] | None = None,
+    retain_contents_max_bytes: int | None = None,
+    retain_text: bool = True,
 ) -> InventoryResult:
     """Walk the workspace deterministically and account for every discovered entry."""
     pol = policy or IndexPolicy()
@@ -221,6 +228,7 @@ def discover_inventory(
 
     entries: list[InventoryEntry] = []
     contents: dict[str, tuple[bytes, SourceObservation]] = {}
+    retained_bytes = 0
     seen_paths: set[str] = set()
     dirs_scanned = 0
     files_opened = 0
@@ -232,7 +240,7 @@ def discover_inventory(
         rel_dir: str,
         ignore_stack: list[tuple[str, pathspec.GitIgnoreSpec]],
     ) -> None:
-        nonlocal dirs_scanned, files_opened, bytes_read, bytes_hashed
+        nonlocal dirs_scanned, files_opened, bytes_read, bytes_hashed, retained_bytes
         dirs_scanned += 1
         local_stack = ignore_stack
         if pol.respect_gitignore:
@@ -683,7 +691,7 @@ def discover_inventory(
                 )
                 continue
 
-            obs = observe_source_bytes(safe.data)
+            obs = observe_source_bytes(safe.data, retain_text=retain_text)
             bytes_hashed += len(safe.data)
             if obs.is_binary:
                 entries.append(
@@ -706,7 +714,13 @@ def discover_inventory(
                 )
                 continue
 
-            contents[rel_path] = (safe.data, obs)
+            if (
+                retain_contents_max_bytes is None
+                or name in _RETAIN_ALWAYS_FILENAMES
+                or retained_bytes + len(safe.data) <= retain_contents_max_bytes
+            ):
+                contents[rel_path] = (safe.data, obs)
+                retained_bytes += len(safe.data)
             entries.append(
                 InventoryEntry(
                     path=rel_path,

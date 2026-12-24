@@ -15,6 +15,7 @@ from ontograph.extractors.base import (
     ExtractedSymbol,
     ExtractedUiFact,
     ExtractionResult,
+    bounded_node_text,
     node_lines,
     node_text,
     unquote_string,
@@ -42,7 +43,9 @@ def _count_args(args_node: tree_sitter.Node | None) -> int:
 def _arg_texts(src: bytes, args_node: tree_sitter.Node | None) -> list[str]:
     if args_node is None:
         return []
-    return [node_text(src, c) for c in args_node.named_children if c.type != "comment"]
+    return [
+        bounded_node_text(src, c, 4096) for c in args_node.named_children if c.type != "comment"
+    ]
 
 
 def _extract_type_name(src: bytes, type_node: tree_sitter.Node | None) -> str | None:
@@ -215,7 +218,7 @@ def extract_js_ts_tree(
     def add_data_fact_from_call(
         owner_q: str,
         callee: str,
-        args_list: list[str],
+        args_node: tree_sitter.Node | None,
         node: tree_sitter.Node,
     ) -> None:
         ls, le = node_lines(node)
@@ -266,22 +269,25 @@ def extract_js_ts_tree(
                     )
                 )
         # Raw SQL strings inside db.query("SELECT * FROM orders")
-        for arg in args_list:
-            unq = unquote_string(arg)
-            for m in _SQL_KW_RE.finditer(unq):
-                tbl = m.group(1).strip('`"').lower()
-                res.data_facts.append(
-                    ExtractedDataFact(
-                        owner_qualname=owner_q,
-                        domain="sql",
-                        entity_key=f"table:{tbl}",
-                        access_mode="read",
-                        byte_start=node.start_byte,
-                        byte_end=node.end_byte,
-                        line_start=ls,
-                        line_end=le,
+        if args_node is not None:
+            for arg_n in args_node.named_children:
+                if arg_n.type not in ("string", "template_string"):
+                    continue
+                unq = unquote_string(bounded_node_text(source_bytes, arg_n, 4096))
+                for m in _SQL_KW_RE.finditer(unq):
+                    tbl = m.group(1).strip('`"').lower()
+                    res.data_facts.append(
+                        ExtractedDataFact(
+                            owner_qualname=owner_q,
+                            domain="sql",
+                            entity_key=f"table:{tbl}",
+                            access_mode="read",
+                            byte_start=node.start_byte,
+                            byte_end=node.end_byte,
+                            line_start=ls,
+                            line_end=le,
+                        )
                     )
-                )
 
     def handle_import_statement(node: tree_sitter.Node) -> None:
         src_node = node.child_by_field_name("source")
@@ -769,7 +775,7 @@ def extract_js_ts_tree(
                     bindings[var_name] = "local_var"
                 visit(val_node)
         elif name_node.type in ("object_pattern", "array_pattern") and val_node is not None:
-            src_expr = node_text(source_bytes, val_node)
+            src_expr = bounded_node_text(source_bytes, val_node, 160)
             _parse_destructuring_pattern(source_bytes, name_node, src_expr, destr)
             visit(val_node)
 
@@ -781,7 +787,7 @@ def extract_js_ts_tree(
         if fn_node is None:
             return
 
-        callee_expr = _strip_optional_chain(node_text(source_bytes, fn_node))
+        callee_expr = _strip_optional_chain(bounded_node_text(source_bytes, fn_node, 240))
         ls, le = node_lines(node)
         arity = _count_args(args_node)
         args_list = _arg_texts(source_bytes, args_node)
@@ -792,8 +798,8 @@ def extract_js_ts_tree(
             obj = fn_node.child_by_field_name("object")
             prop = fn_node.child_by_field_name("property")
             if obj is not None and prop is not None:
-                receiver_expr = _strip_optional_chain(node_text(source_bytes, obj))
-                raw_name = node_text(source_bytes, prop)
+                receiver_expr = _strip_optional_chain(bounded_node_text(source_bytes, obj, 160))
+                raw_name = bounded_node_text(source_bytes, prop, 160)
         elif "." in callee_expr:
             receiver_expr, raw_name = callee_expr.rsplit(".", 1)
 
@@ -805,7 +811,7 @@ def extract_js_ts_tree(
             ExtractedCall(
                 owner_qualname=owner_q,
                 raw_name=raw_name,
-                raw_expr=node_text(source_bytes, node),
+                raw_expr=bounded_node_text(source_bytes, node, 240),
                 byte_start=node.start_byte,
                 byte_end=node.end_byte,
                 line_start=ls,
@@ -856,7 +862,7 @@ def extract_js_ts_tree(
                 receiver_kind=recv_kind,
                 router_scope=r_scope,
             )
-            add_data_fact_from_call(owner_q, callee_expr, args_list, node)
+            add_data_fact_from_call(owner_q, callee_expr, args_node, node)
 
         # Visit arguments/children for nested calls & inline callbacks
         if fn_node.type == "member_expression":

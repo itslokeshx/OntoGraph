@@ -8,7 +8,7 @@ from typing import Any
 from ontograph.graph.ontology import NodeKind, RelationFamily, ResolutionTier
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class GraphNode:
     """Canonical persistent node record."""
 
@@ -27,7 +27,7 @@ class GraphNode:
     node_id: int | None = None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class ReferenceSite:
     """Concrete syntactic reference site preserving provenance and uncertainty."""
 
@@ -49,7 +49,7 @@ class ReferenceSite:
     evidence: dict[str, Any] = field(default_factory=dict)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class GraphEdge:
     """Canonical forward directed relationship (reverse derived deterministically)."""
 
@@ -72,7 +72,7 @@ class GraphEdge:
     metadata: dict[str, Any] = field(default_factory=dict)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class SourceSlice:
     """Byte-exact source span anchored to a pinned snapshot."""
 

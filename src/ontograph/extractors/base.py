@@ -9,7 +9,7 @@ import tree_sitter
 from ontograph.index.inventory import ParseStatus
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class ExtractedSymbol:
     """Declared or inferred code symbol extracted from CST/AST."""
 
@@ -37,7 +37,7 @@ class ExtractedSymbol:
     reliability: str = "exact"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class ExtractedImport:
     """Module/symbol import or require site."""
 
@@ -53,7 +53,7 @@ class ExtractedImport:
     relative_level: int = 0
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class ExtractedExport:
     """Module export or re-export declaration."""
 
@@ -68,7 +68,7 @@ class ExtractedExport:
     is_star: bool = False
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class ExtractedCall:
     """Call or constructor invocation site."""
 
@@ -85,7 +85,7 @@ class ExtractedCall:
     reliability: str = "exact"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class ExtractedUiFact:
     """React/JSX component rendering or event handler binding evidence."""
 
@@ -100,7 +100,7 @@ class ExtractedUiFact:
     line_end: int
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class ExtractedHttpFact:
     """Frontend HTTP call, backend route definition, or Express/FastAPI router mount."""
 
@@ -123,7 +123,7 @@ class ExtractedHttpFact:
     has_dynamic_leading_segment: bool = False
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class ExtractedDataFact:
     """Static database table, ORM model, or config/env key reference (never secrets)."""
 
@@ -137,7 +137,7 @@ class ExtractedDataFact:
     line_end: int
 
 
-@dataclass
+@dataclass(slots=True)
 class ExtractionResult:
     """Complete structural facts extracted from a single file."""
 
@@ -165,6 +165,16 @@ class ExtractionResult:
 def node_text(src: bytes, node: tree_sitter.Node) -> str:
     """Decode UTF-8 slice for a Tree-sitter node safely."""
     return src[node.start_byte : node.end_byte].decode("utf-8", "replace")
+
+
+def bounded_node_text(src: bytes, node: tree_sitter.Node, max_bytes: int = 240) -> str:
+    """Decode a bounded UTF-8 slice without allocating giant nested subtrees."""
+    start = node.start_byte
+    end = node.end_byte
+    if end - start <= max_bytes:
+        return src[start:end].decode("utf-8", "replace")
+    raw = src[start : start + max_bytes].decode("utf-8", "replace")
+    return " ".join(raw.split())
 
 
 def node_lines(node: tree_sitter.Node) -> tuple[int, int]:

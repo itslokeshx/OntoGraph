@@ -69,7 +69,7 @@ def _detect_bom(data: bytes) -> str | None:
     return None
 
 
-def observe_source_bytes(data: bytes) -> SourceObservation:
+def observe_source_bytes(data: bytes, *, retain_text: bool = True) -> SourceObservation:
     """Inspect raw source bytes without mutating or normalizing canonical content."""
     digest = sha256_bytes(data)
     size = len(data)
@@ -87,7 +87,7 @@ def observe_source_bytes(data: bytes) -> SourceObservation:
                 encoding_reliable=False,
                 bom=bom,
                 line_ending=detect_line_ending(data),
-                text=text,
+                text=text if retain_text else None,
             )
         except UnicodeDecodeError:
             pass
@@ -114,11 +114,11 @@ def observe_source_bytes(data: bytes) -> SourceObservation:
             encoding_reliable=True,
             bom=bom,
             line_ending=detect_line_ending(data),
-            text=text,
+            text=text if retain_text else None,
         )
     except UnicodeDecodeError:
         # Fallback for non-UTF-8 text: searchable, explicitly marked unreliable for byte spans
-        text = data.decode("latin-1")
+        fallback_text: str | None = data.decode("latin-1") if retain_text else None
         return SourceObservation(
             sha256=digest,
             size=size,
@@ -127,5 +127,5 @@ def observe_source_bytes(data: bytes) -> SourceObservation:
             encoding_reliable=False,
             bom=bom,
             line_ending=detect_line_ending(data),
-            text=text,
+            text=fallback_text,
         )

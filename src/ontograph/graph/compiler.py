@@ -120,14 +120,13 @@ def compile_ogcsr_generation(
     n = len(node_rows)
     node_ids = np.array([int(r[0]) for r in node_rows], dtype="<u8")
     db_id_to_dense = {int(r[0]): idx for idx, r in enumerate(node_rows)}
-
-    edge_rows = conn.execute(
-        "SELECT src_id, dst_id, family, confidence FROM edges WHERE trusted = 1"
-    ).fetchall()
+    del node_rows
 
     # Deduplicate canonical (src_dense, dst_dense, family) tuples keeping highest confidence
     dedup_fwd: dict[tuple[int, int, int], float] = {}
-    for row in edge_rows:
+    for row in conn.execute(
+        "SELECT src_id, dst_id, family, confidence FROM edges WHERE trusted = 1"
+    ):
         s_id = int(row[0])
         d_id = int(row[1])
         fam = int(row[2])
@@ -142,6 +141,7 @@ def compile_ogcsr_generation(
         prev = dedup_fwd.get(key)
         if prev is None or conf_val > prev:
             dedup_fwd[key] = conf_val
+    del db_id_to_dense
 
     e_canon = len(dedup_fwd)
     indptr = np.zeros(n + 1, dtype="<u8")
@@ -149,10 +149,12 @@ def compile_ogcsr_generation(
 
     if e_canon > 0:
         fwd_sorted = sorted(dedup_fwd.items(), key=lambda kv: (kv[0][0], kv[0][2], kv[0][1]))
+        del dedup_fwd
         src_arr = np.fromiter((kv[0][0] for kv in fwd_sorted), dtype=np.int64, count=e_canon)
         indices = np.fromiter((kv[0][1] for kv in fwd_sorted), dtype="<u4", count=e_canon)
         edge_type = np.fromiter((kv[0][2] for kv in fwd_sorted), dtype="u1", count=e_canon)
         conf = np.fromiter((kv[1] for kv in fwd_sorted), dtype="<f4", count=e_canon)
+        del fwd_sorted
 
         if n > 0:
             np.cumsum(np.bincount(src_arr, minlength=n).astype("<u8"), out=indptr[1:])

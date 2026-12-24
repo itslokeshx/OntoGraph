@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import posixpath
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 
 from ontograph.extractors.base import ExtractedCall, ExtractedSymbol
@@ -164,9 +164,16 @@ def _resolve_single_call(
     imp_res: ImportResolutionResult,
     supers_map: dict[str, list[GraphNode]],
     global_short_lookup: Callable[[str], list[GraphNode]] | None = None,
+    scope_cache: dict[str, list[ExtractedSymbol]] | None = None,
 ) -> tuple[GraphNode | None, ResolutionTier, str, bool]:
     owner_esym = table.extracted_sym_map.get(owner_node.symbol_key)
-    scope_chain = _scope_chain_for(table, file_path, call.owner_qualname)
+    if scope_cache is not None:
+        scope_chain = scope_cache.get(call.owner_qualname)
+        if scope_chain is None:
+            scope_chain = _scope_chain_for(table, file_path, call.owner_qualname)
+            scope_cache[call.owner_qualname] = scope_chain
+    else:
+        scope_chain = _scope_chain_for(table, file_path, call.owner_qualname)
     file_imps = imp_res.local_import_bindings.get(file_path, {})
 
     # 1. Qualified call: recv.method(...)
@@ -450,13 +457,25 @@ def _resolve_single_call(
             if global_short_lookup is not None
             else table.by_short_name.get(name, ())
         )
-        global_free = [
-            n
-            for n in pool
-            if n.subtype not in ("method", "constructor")
-            and "." not in n.qualname
-            and _arity_compatible(call.arity, n.signature)
-        ]
+        if call.reliability == "tags_ast":
+            global_free = [
+                n
+                for n in pool
+                if n.subtype not in ("method", "constructor")
+                and "." not in n.qualname
+                and _arity_compatible(call.arity, n.signature)
+            ]
+        else:
+            global_free = []
+            for n in pool:
+                if (
+                    n.subtype not in ("method", "constructor")
+                    and "." not in n.qualname
+                    and _arity_compatible(call.arity, n.signature)
+                ):
+                    global_free.append(n)
+                    if len(global_free) >= 2:
+                        break
         if call.reliability == "tags_ast" and len(global_free) > 1:
             src_ext = posixpath.splitext(file_path)[1].lower()
             same_lang_free = [
@@ -476,6 +495,162 @@ def _resolve_single_call(
     return None, ResolutionTier.UNRESOLVED, "unresolved_plain_call", True
 
 
+def iter_resolved_call_batches(
+    table: SymbolTable,
+    imp_res: ImportResolutionResult,
+    supers_map: dict[str, list[GraphNode]],
+    file_hashes: dict[str, str],
+    generation: int,
+    *,
+    target_files: set[str] | None = None,
+    global_short_lookup: Callable[[str], list[GraphNode]] | None = None,
+    batch_size: int = 500,
+) -> Iterator[CallResolutionResult]:
+    """Stream resolved call batches over bounded file slices to bound peak memory."""
+    active_paths = sorted(
+        p for p in table.extractions if target_files is None or p in target_files
+    )
+    step = max(1, batch_size)
+    for start in range(0, len(active_paths), step):
+        batch = CallResolutionResult()
+        for rel_path in active_paths[start : start + step]:
+            ext = table.extractions[rel_path]
+            if not ext.calls:
+                continue
+            fhash = file_hashes.get(rel_path, "")
+            fkey = file_node_key(rel_path)
+            owner_fallback = table.nodes[fkey]
+            seen_edges: dict[str, GraphEdge] = {}
+            scope_cache: dict[str, list[ExtractedSymbol]] = {}
+
+            for call in ext.calls:
+                owner_node = (
+                    owner_fallback
+                    if call.owner_qualname == "<module>"
+                    else table.by_file_qualname.get((rel_path, call.owner_qualname), owner_fallback)
+                )
+                target_node, tier, prov, used_bare_fallback = _resolve_single_call(
+                    call,
+                    rel_path,
+                    owner_node,
+                    table,
+                    imp_res,
+                    supers_map,
+                    global_short_lookup=global_short_lookup,
+                    scope_cache=scope_cache,
+                )
+                if used_bare_fallback:
+                    batch.bare_fallback_calls.append((rel_path, call.raw_name))
+                conf = TIER_HEURISTIC_CONFIDENCE[tier]
+                if call.reliability == "exact":
+                    trusted = tier in TRUSTED_TIERS
+                elif call.reliability == "tags_ast":
+                    trusted = tier in TRUSTED_TIERS
+                    conf = min(conf, 0.65)
+                    prov = f"tags:{prov}"
+                else:
+                    conf = min(conf, 0.35)
+                    trusted = False
+
+                if target_node is not None:
+                    fam = (
+                        RelationFamily.TESTS
+                        if owner_node.metadata.get("is_test")
+                        and not target_node.metadata.get("is_test")
+                        and trusted
+                        else RelationFamily.CALLS
+                    )
+                    ekey = f"{fam.name.lower()}:{owner_node.symbol_key}->{target_node.symbol_key}"
+                    if trusted:
+                        prev_edge = seen_edges.get(ekey)
+                        if prev_edge is None:
+                            edge = GraphEdge(
+                                edge_key=ekey,
+                                src_key=owner_node.symbol_key,
+                                dst_key=target_node.symbol_key,
+                                family=fam,
+                                subtype="constructor" if call.is_constructor else "call",
+                                confidence=conf,
+                                provenance=prov,
+                                resolution_tier=tier,
+                                trusted=True,
+                                source_file=rel_path,
+                                byte_start=call.byte_start,
+                                byte_end=call.byte_end,
+                                line_start=call.line_start,
+                                line_end=call.line_end,
+                                source_sha256=fhash,
+                                generation=generation,
+                                metadata={"support_count": 1},
+                            )
+                            seen_edges[ekey] = edge
+                            batch.edges.append(edge)
+                        else:
+                            prev_edge.metadata["support_count"] = (
+                                int(prev_edge.metadata.get("support_count", 1)) + 1
+                            )
+                    batch.refs.append(
+                        ReferenceSite(
+                            ref_key=f"ref_call:{rel_path}:{call.byte_start}",
+                            owner_key=owner_node.symbol_key,
+                            source_file=rel_path,
+                            raw_name=call.raw_expr,
+                            kind="call",
+                            byte_start=call.byte_start,
+                            byte_end=call.byte_end,
+                            line_start=call.line_start,
+                            line_end=call.line_end,
+                            receiver_expr=call.receiver_expr,
+                            arity=call.arity,
+                            resolution_status=tier,
+                            provenance=prov,
+                            target_key=target_node.symbol_key,
+                            confidence=conf,
+                            evidence={
+                                "target_file": target_node.file_path,
+                                "target_line": target_node.line_start,
+                            },
+                        )
+                    )
+                else:
+                    ukey = unresolved_node_key(rel_path, "call", call.raw_expr, call.byte_start)
+                    if tier in (ResolutionTier.UNRESOLVED, ResolutionTier.AMBIGUOUS):
+                        batch.unresolved_nodes[ukey] = GraphNode(
+                            symbol_key=ukey,
+                            kind=NodeKind.UNRESOLVED,
+                            subtype="call",
+                            qualname=call.raw_expr,
+                            short_name=call.raw_name,
+                            file_path=rel_path,
+                            byte_start=call.byte_start,
+                            byte_end=call.byte_end,
+                            line_start=call.line_start,
+                            line_end=call.line_end,
+                            metadata={"reason": prov, "receiver": call.receiver_expr},
+                        )
+                    batch.refs.append(
+                        ReferenceSite(
+                            ref_key=f"ref_call:{rel_path}:{call.byte_start}",
+                            owner_key=owner_node.symbol_key,
+                            source_file=rel_path,
+                            raw_name=call.raw_expr,
+                            kind="call",
+                            byte_start=call.byte_start,
+                            byte_end=call.byte_end,
+                            line_start=call.line_start,
+                            line_end=call.line_end,
+                            receiver_expr=call.receiver_expr,
+                            arity=call.arity,
+                            resolution_status=tier,
+                            provenance=prov,
+                            target_key=None if tier == ResolutionTier.EXTERNAL else ukey,
+                            confidence=conf,
+                            evidence={"receiver": call.receiver_expr},
+                        )
+                    )
+        yield batch
+
+
 def resolve_all_calls(
     table: SymbolTable,
     imp_res: ImportResolutionResult,
@@ -488,140 +663,18 @@ def resolve_all_calls(
 ) -> CallResolutionResult:
     """Resolve all extracted call sites into CALLS/TESTS edges and ReferenceSites."""
     result = CallResolutionResult()
-    seen_edges: dict[str, GraphEdge] = {}
-    active_paths = sorted(
-        p for p in table.extractions if target_files is None or p in target_files
-    )
-
-    for rel_path in active_paths:
-        ext = table.extractions[rel_path]
-        fhash = file_hashes.get(rel_path, "")
-        fkey = file_node_key(rel_path)
-        owner_fallback = table.nodes[fkey]
-
-        for call in ext.calls:
-            owner_node = (
-                owner_fallback
-                if call.owner_qualname == "<module>"
-                else table.by_file_qualname.get((rel_path, call.owner_qualname), owner_fallback)
-            )
-            target_node, tier, prov, used_bare_fallback = _resolve_single_call(
-                call,
-                rel_path,
-                owner_node,
-                table,
-                imp_res,
-                supers_map,
-                global_short_lookup=global_short_lookup,
-            )
-            if used_bare_fallback:
-                result.bare_fallback_calls.append((rel_path, call.raw_name))
-            conf = TIER_HEURISTIC_CONFIDENCE[tier]
-            if call.reliability == "exact":
-                trusted = tier in TRUSTED_TIERS
-            elif call.reliability == "tags_ast":
-                trusted = tier in TRUSTED_TIERS
-                conf = min(conf, 0.65)
-                prov = f"tags:{prov}"
-            else:
-                conf = min(conf, 0.35)
-                trusted = False
-
-            if target_node is not None:
-                fam = (
-                    RelationFamily.TESTS
-                    if owner_node.metadata.get("is_test")
-                    and not target_node.metadata.get("is_test")
-                    and trusted
-                    else RelationFamily.CALLS
-                )
-                ekey = f"{fam.name.lower()}:{owner_node.symbol_key}->{target_node.symbol_key}"
-                if trusted:
-                    prev_edge = seen_edges.get(ekey)
-                    if prev_edge is None:
-                        edge = GraphEdge(
-                            edge_key=ekey,
-                            src_key=owner_node.symbol_key,
-                            dst_key=target_node.symbol_key,
-                            family=fam,
-                            subtype="constructor" if call.is_constructor else "call",
-                            confidence=conf,
-                            provenance=prov,
-                            resolution_tier=tier,
-                            trusted=True,
-                            source_file=rel_path,
-                            byte_start=call.byte_start,
-                            byte_end=call.byte_end,
-                            line_start=call.line_start,
-                            line_end=call.line_end,
-                            source_sha256=fhash,
-                            generation=generation,
-                            metadata={"support_count": 1},
-                        )
-                        seen_edges[ekey] = edge
-                        result.edges.append(edge)
-                    else:
-                        prev_edge.metadata["support_count"] = (
-                            int(prev_edge.metadata.get("support_count", 1)) + 1
-                        )
-                result.refs.append(
-                    ReferenceSite(
-                        ref_key=f"ref_call:{rel_path}:{call.byte_start}",
-                        owner_key=owner_node.symbol_key,
-                        source_file=rel_path,
-                        raw_name=call.raw_expr,
-                        kind="call",
-                        byte_start=call.byte_start,
-                        byte_end=call.byte_end,
-                        line_start=call.line_start,
-                        line_end=call.line_end,
-                        receiver_expr=call.receiver_expr,
-                        arity=call.arity,
-                        resolution_status=tier,
-                        provenance=prov,
-                        target_key=target_node.symbol_key,
-                        confidence=conf,
-                        evidence={
-                            "target_file": target_node.file_path,
-                            "target_line": target_node.line_start,
-                        },
-                    )
-                )
-            else:
-                ukey = unresolved_node_key(rel_path, "call", call.raw_expr, call.byte_start)
-                if tier in (ResolutionTier.UNRESOLVED, ResolutionTier.AMBIGUOUS):
-                    result.unresolved_nodes[ukey] = GraphNode(
-                        symbol_key=ukey,
-                        kind=NodeKind.UNRESOLVED,
-                        subtype="call",
-                        qualname=call.raw_expr,
-                        short_name=call.raw_name,
-                        file_path=rel_path,
-                        byte_start=call.byte_start,
-                        byte_end=call.byte_end,
-                        line_start=call.line_start,
-                        line_end=call.line_end,
-                        metadata={"reason": prov, "receiver": call.receiver_expr},
-                    )
-                result.refs.append(
-                    ReferenceSite(
-                        ref_key=f"ref_call:{rel_path}:{call.byte_start}",
-                        owner_key=owner_node.symbol_key,
-                        source_file=rel_path,
-                        raw_name=call.raw_expr,
-                        kind="call",
-                        byte_start=call.byte_start,
-                        byte_end=call.byte_end,
-                        line_start=call.line_start,
-                        line_end=call.line_end,
-                        receiver_expr=call.receiver_expr,
-                        arity=call.arity,
-                        resolution_status=tier,
-                        provenance=prov,
-                        target_key=None if tier == ResolutionTier.EXTERNAL else ukey,
-                        confidence=conf,
-                        evidence={"receiver": call.receiver_expr},
-                    )
-                )
-
+    for batch in iter_resolved_call_batches(
+        table,
+        imp_res,
+        supers_map,
+        file_hashes,
+        generation,
+        target_files=target_files,
+        global_short_lookup=global_short_lookup,
+        batch_size=500,
+    ):
+        result.edges.extend(batch.edges)
+        result.refs.extend(batch.refs)
+        result.unresolved_nodes.update(batch.unresolved_nodes)
+        result.bare_fallback_calls.extend(batch.bare_fallback_calls)
     return result

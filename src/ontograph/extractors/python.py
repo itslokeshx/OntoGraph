@@ -13,6 +13,7 @@ from ontograph.extractors.base import (
     ExtractedImport,
     ExtractedSymbol,
     ExtractionResult,
+    bounded_node_text,
     node_lines,
     node_text,
     unquote_string,
@@ -522,7 +523,7 @@ def extract_python_tree(
         if fn_node is None:
             return
 
-        callee_expr = node_text(source_bytes, fn_node)
+        callee_expr = bounded_node_text(source_bytes, fn_node, 240)
         ls, le = node_lines(node)
         positional_args = (
             [
@@ -542,8 +543,8 @@ def extract_python_tree(
             obj_n = fn_node.child_by_field_name("object")
             attr_n = fn_node.child_by_field_name("attribute")
             if obj_n is not None and attr_n is not None:
-                receiver_expr = node_text(source_bytes, obj_n)
-                raw_name = node_text(source_bytes, attr_n)
+                receiver_expr = bounded_node_text(source_bytes, obj_n, 160)
+                raw_name = bounded_node_text(source_bytes, attr_n, 160)
         elif "." in callee_expr:
             receiver_expr, raw_name = callee_expr.rsplit(".", 1)
 
@@ -551,7 +552,7 @@ def extract_python_tree(
             ExtractedCall(
                 owner_qualname=owner_q,
                 raw_name=raw_name,
-                raw_expr=node_text(source_bytes, node),
+                raw_expr=bounded_node_text(source_bytes, node, 240),
                 byte_start=node.start_byte,
                 byte_end=node.end_byte,
                 line_start=ls,

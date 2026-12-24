@@ -1,0 +1,95 @@
+{
+  "schema_version": "ontograph-posthog-blind-ab-v1",
+  "repo": "https://github.com/PostHog/posthog.git",
+  "posthog_commit": "91bf421c3992a75773e7b2a5194978f76b57fa22",
+  "scoring_weights": {
+    "required_files": 0.45,
+    "required_symbols": 0.30,
+    "concept_groups": 0.25
+  },
+  "tasks": [
+    {
+      "id": "task1_python_backend",
+      "category": "bug_localization",
+      "repo_key": "posthog",
+      "workspace_root": "/home/loki/benchmarks/posthog_nogit",
+      "read_only": true,
+      "prompt": "In the backend team-level event filtering configuration endpoint (the boolean expression tree with test cases), submitting an empty JSON object for the filter tree is accepted without returning a validation error. Separately, saving a negated empty group whose test case expects events to be dropped passes API validation, yet ends up silently persisted as null/empty without failing test-case validation against what is actually stored.\n\nFind the root cause across the relevant backend files, exact affected functions/methods, execution path, and concrete fix.\nDo not modify files, search online, or run git commands."
+    },
+    {
+      "id": "task2_ts_frontend",
+      "category": "bug_localization",
+      "repo_key": "posthog",
+      "workspace_root": "/home/loki/benchmarks/posthog_nogit",
+      "read_only": true,
+      "prompt": "On the original 30-day event ingestion warnings screen in the frontend, three issues happen together: (1) typing search strings containing characters like '&', '#', '+', or '%' breaks or truncates the query sent to the backend; (2) typing quickly can allow results from an earlier, slower request to overwrite newer search results; and (3) the 30-day sparkline trend bars can drift or misalign against the date labels when bucket timestamps fall outside the local 0-to-29-day offset (for example across timezone boundaries).\n\nFind the root cause across the relevant frontend files, exact affected functions/selectors/handlers, execution path, and concrete fix.\nDo not modify files, search online, or run git commands."
+    },
+    {
+      "id": "task3_cross_boundary",
+      "category": "bug_localization",
+      "repo_key": "posthog",
+      "workspace_root": "/home/loki/benchmarks/posthog_nogit",
+      "read_only": true,
+      "prompt": "On the instance dead-letter queue metrics page, several bugs occur together across the frontend and backend: (1) clicking to load more table rows skips a record on each page and can produce an invalid offset when no rows are loaded yet for that metric key; (2) fetching a single scalar metric endpoint always returns a null value even though the list endpoint returns the real value; (3) omitting the 'after' time filter gives inconsistent time windows between the list endpoint and the single-metric endpoint; and (4) requesting an unknown metric key or rendering a table metric before its rows map entry is populated fails with an unhandled error.\n\nFind the root cause across both backend and frontend files, exact affected functions/methods, execution path, and concrete fix.\nDo not modify files, search online, or run git commands."
+    }
+  ],
+  "rubrics": {
+    "task1_python_backend": {
+      "required_files": [
+        "posthog/api/event_filter_config.py",
+        "posthog/models/event_filter_config.py"
+      ],
+      "required_symbols": [
+        "EventFilterConfigSerializer",
+        "validate_filter_tree",
+        "prune_filter_tree",
+        "run_test_cases",
+        "evaluate_filter_tree"
+      ],
+      "concept_groups": [
+        ["if value:", "if self.filter_tree:", "falsy", "empty dict", "empty object", "is not none"],
+        ["not false", "returns true", "evaluates to true", "drop all", "every event"],
+        ["returns none", "pruned to none", "becomes none", "collapses to none", "prunes to none", "prune before", "prune_filter_tree"],
+        ["clean()", "if self.filter_tree and self.test_cases", "skips run_test_cases", "after pruning", "before running test"]
+      ]
+    },
+    "task2_ts_frontend": {
+      "required_files": [
+        "frontend/src/scenes/data-management/ingestion-warnings/ingestionWarningsLogic.ts",
+        "frontend/src/scenes/data-management/ingestion-warnings/IngestionWarningsView.tsx"
+      ],
+      "required_symbols": [
+        "ingestionWarningsLogic",
+        "loadData",
+        "summaryDatasets",
+        "setSearchQuery"
+      ],
+      "concept_groups": [
+        ["encodeuricomponent", "urlsearchparams", "toparams", "unencoded", "not encoded", "not url-encoded"],
+        ["breakpoint()", "stale", "out-of-order", "race condition", "after await", "cancel"],
+        ["dayindex < 0", "dayindex >= 30", "bounds check", "out of bounds", "negative index", "extends the array", "sparse"],
+        ["reverse()", "misalign", "shift", "offset"]
+      ]
+    },
+    "task3_cross_boundary": {
+      "required_files": [
+        "posthog/api/dead_letter_queue.py",
+        "frontend/src/scenes/instance/DeadLetterQueue/deadLetterQueueLogic.ts",
+        "frontend/src/scenes/instance/DeadLetterQueue/MetricsTab.tsx"
+      ],
+      "required_symbols": [
+        "loadMoreRows",
+        "get_dlq_metric",
+        "get_queryset",
+        "get_object",
+        "DEAD_LETTER_QUEUE_METRICS"
+      ],
+      "concept_groups": [
+        ["length + 1", "off-by-one", "nan", "skip"],
+        ["metric_context.get(\"value\")", "metric_context.get('value')", "fn_result.get(\"value\")", "fn_result.get('value')", "fn_result"],
+        ["-7d", "after_datetime", "inconsistent", "mismatch", "time window"],
+        ["keyerror", "notfound", "404", "optional chaining", "rowspermetric[row.key]?.", "?? []"]
+      ]
+    }
+  }
+}
