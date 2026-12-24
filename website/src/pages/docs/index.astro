@@ -15,7 +15,7 @@ import manifest from "../../data/install_manifest.json";
 
   <h2>MCP tool profiles</h2>
   <p>
-    The default <code>compact</code> profile cuts tool schema overhead by <strong>58.1%</strong> (<code>2,101 B</code> vs <code>5,017 B</code> for <code>full</code>) while preserving all core localization, symbol lookup, and progressive expansion workflows.
+    The recommended <code>compact</code> profile cuts tool schema overhead by <strong>58.1%</strong> (<code>2,101 B</code> vs <code>5,017 B</code> for default <code>full</code>) while preserving all core localization, symbol lookup, and progressive expansion workflows.
   </p>
 
   <table>
@@ -28,12 +28,12 @@ import manifest from "../../data/install_manifest.json";
     </thead>
     <tbody>
       <tr>
-        <td><code>--tool-profile compact</code> (default)</td>
+        <td><code>--tool-profile compact</code> (recommended)</td>
         <td><code>2,101 B</code></td>
         <td><code>locate_bug</code> (bugs, tasks, architecture), batched <code>inspect_symbol</code> (up to 8 symbols), <code>expand_context</code> (handles &amp; <code>handle="status"</code>)</td>
       </tr>
       <tr>
-        <td><code>--tool-profile full</code></td>
+        <td><code>--tool-profile full</code> (default)</td>
         <td><code>5,017 B</code></td>
         <td><code>get_codebase_context</code>, <code>get_task_context</code>, <code>locate_bug</code>, <code>find_symbol</code>, <code>trace_dependencies</code>, <code>expand_context</code>, <code>get_index_status</code></td>
       </tr>
@@ -57,8 +57,8 @@ import manifest from "../../data/install_manifest.json";
       </tr>
       <tr>
         <td><code>--wire-format</code></td>
-        <td><code>auto</code> | <code>markdown</code> | <code>json</code></td>
-        <td><code>markdown</code> compiles token-native output capped at <code>&le; 9,800 B</code> inline to avoid client disk-spill turns; <code>json</code> emits <code>ontograph-pack-v1</code>.</td>
+        <td><code>markdown</code> | <code>json</code></td>
+        <td><code>markdown</code> (default on <code>setup</code>) compiles token-native output capped at <code>&le; 9,800 B</code> inline to avoid client disk-spill turns; <code>json</code> (default on <code>serve</code>) emits <code>ontograph-pack-v1</code>.</td>
       </tr>
       <tr>
         <td><code>--workspace</code></td>
@@ -66,9 +66,9 @@ import manifest from "../../data/install_manifest.json";
         <td>Pins one repository or resolves the active authorized project dynamically via MCP roots (<code>--allowed-root</code>).</td>
       </tr>
       <tr>
-        <td><code>--bug-mode</code></td>
+        <td><code>--bug-mode</code> / <code>--mode</code></td>
         <td><code>auto</code> | <code>graph</code> | <code>fast</code> | <code>light</code></td>
-        <td>Selects Pure-NumPy <code>compact_gnn</code> automatically when provisioned, falling back cleanly to <code>lgb_tuned</code> or zero-ML <code>light_c1</code>.</td>
+        <td><code>--bug-mode</code> on <code>serve</code> (<code>--mode</code> on <code>setup</code>) selects Pure-NumPy <code>compact_gnn</code> automatically when provisioned, falling back cleanly to <code>lgb_tuned</code> or zero-ML <code>light_c1</code>.</td>
       </tr>
       <tr>
         <td><code>--install-rules</code></td>

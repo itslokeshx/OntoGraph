@@ -281,15 +281,11 @@ export default function NodeInspector({
 
               {node.excerpt ? (
                 <pre
-                  className="og-code-well"
+                  className="og-code-excerpt"
                   style={{
                     margin: 0,
                     padding: "0.75rem 0.85rem",
-                    fontSize: "0.74rem",
-                    lineHeight: 1.58,
                     maxHeight: "220px",
-                    overflow: "auto",
-                    whiteSpace: "pre",
                   }}
                 >
                   <code>{node.excerpt.code}</code>

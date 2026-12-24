@@ -61,7 +61,16 @@ html, body {
   font-size: 15px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(196, 220, 255, 0.16) transparent;
 }
+
+html::-webkit-scrollbar, body::-webkit-scrollbar { width: 6px; height: 6px; }
+html::-webkit-scrollbar-track, body::-webkit-scrollbar-track { background: transparent; }
+html::-webkit-scrollbar-thumb, body::-webkit-scrollbar-thumb { background-color: rgba(196, 220, 255, 0.16); border-radius: 999px; }
+html::-webkit-scrollbar-button, body::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+pre, .code-scroll, .table-wrap { scrollbar-width: none; -ms-overflow-style: none; }
+pre::-webkit-scrollbar, .code-scroll::-webkit-scrollbar, .table-wrap::-webkit-scrollbar { display: none; width: 0; height: 0; }
 
 .bg-canvas {
   position: fixed;
@@ -443,18 +452,18 @@ html, body {
   font-family: var(--font-sans);
   font-size: 0.84rem;
   cursor: pointer;
-  transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease;
 }
-.btn:hover { background: var(--surface-sunk); }
+.btn:hover { background: rgba(255, 255, 255, 0.06); border-color: var(--border-strong); color: var(--text); }
 .btn-primary {
   background: var(--btn-bg);
   color: var(--btn-fg);
   border-color: var(--btn-bg);
   font-weight: 500;
 }
-.btn-primary:hover { background: var(--btn-hover); border-color: var(--btn-hover); }
+.btn-primary:hover { background: #eaf0f8; border-color: #eaf0f8; opacity: 0.92; color: var(--btn-fg); }
 .btn-quiet { border-color: transparent; background: transparent; color: var(--muted); }
-.btn-quiet:hover { color: var(--text); background: var(--surface); }
+.btn-quiet:hover { color: var(--text); background: rgba(255, 255, 255, 0.055); border-color: transparent; }
 .btn-danger-outline { color: var(--err); border-color: var(--err); }
 .btn-danger-outline:hover { background: var(--err-soft); }
 .btn-sm { padding: 0.28rem 0.7rem; font-size: 0.79rem; }

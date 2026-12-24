@@ -97,17 +97,7 @@ export default function Installer() {
                   type="button"
                   aria-pressed={active}
                   onClick={() => setClientId(c.id)}
-                  style={{
-                    minHeight: "34px",
-                    paddingInline: "0.85rem",
-                    borderRadius: "var(--radius-pill)",
-                    fontSize: "0.82rem",
-                    border: `1px solid ${active ? "var(--structure-line)" : "var(--border)"}`,
-                    background: active ? "var(--structure-soft)" : "transparent",
-                    color: active ? "var(--structure-text)" : "var(--text-secondary)",
-                    fontWeight: active ? 500 : 400,
-                    cursor: "pointer",
-                  }}
+                  className="og-client-btn"
                 >
                   {c.name}
                 </button>
@@ -117,18 +107,11 @@ export default function Installer() {
               type="button"
               onClick={() => setShowOther((v) => !v)}
               aria-expanded={showOther}
+              className="og-client-btn"
               style={{
-                minHeight: "34px",
-                paddingInline: "0.85rem",
-                borderRadius: "var(--radius-pill)",
-                fontSize: "0.82rem",
-                border: "1px solid var(--border)",
-                background: "transparent",
-                color: "var(--text-muted)",
                 display: "inline-flex",
                 alignItems: "center",
                 gap: "0.3rem",
-                cursor: "pointer",
               }}
             >
               <span>More clients</span>
@@ -152,16 +135,8 @@ export default function Installer() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setClientId(c.id)}
-                    style={{
-                      minHeight: "32px",
-                      paddingInline: "0.8rem",
-                      borderRadius: "var(--radius-pill)",
-                      fontSize: "0.78rem",
-                      border: `1px solid ${active ? "var(--structure-line)" : "var(--border)"}`,
-                      background: active ? "var(--structure-soft)" : "transparent",
-                      color: active ? "var(--structure-text)" : "var(--text-muted)",
-                      cursor: "pointer",
-                    }}
+                    className="og-client-btn"
+                    style={{ minHeight: "32px", paddingInline: "0.8rem", fontSize: "0.78rem" }}
                   >
                     {c.name}
                   </button>

@@ -919,8 +919,8 @@ export default function FileConstellationStage() {
                   {selectedFile.lines && <span className="font-mono">{selectedFile.lines}</span>}
                 </div>
                 <pre
-                  className="og-code-well"
-                  style={{ margin: 0, padding: "0.65rem 0.75rem", fontSize: "0.72rem", maxHeight: "115px", overflow: "auto" }}
+                  className="og-code-excerpt"
+                  style={{ margin: 0, padding: "0.65rem 0.75rem", fontSize: "0.72rem", maxHeight: "115px" }}
                 >
                   <code>{selectedFile.excerpt}</code>
                 </pre>

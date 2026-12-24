@@ -118,7 +118,7 @@ def register_setup(parser: argparse.ArgumentParser) -> None:
         "--wire-format",
         choices=("markdown", "json"),
         default="markdown",
-        help="LLM text wire format (default: markdown saves ~30% tokens)",
+        help="LLM text wire format (default: markdown saves ~30%% tokens)",
     )
     parser.add_argument(
         "--tool-profile",

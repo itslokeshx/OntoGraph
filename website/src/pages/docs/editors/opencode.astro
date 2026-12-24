@@ -14,7 +14,7 @@ import DocsLayout from "../../../layouts/DocsLayout.astro";
   </p>
   <h2>Config schema (v2)</h2>
   <p>OpenCode v2 nests servers under <code>mcp.servers.&lt;name&gt;</code> with <code>"type": "local"</code> and a <code>command</code> array:</p>
-  <pre><code>ontograph setup --client opencode --workspace /path/to/repo</code></pre>
+  <pre><code>ontograph setup --client opencode --workspace /path/to/repo --tool-profile compact --wire-format markdown --install-rules</code></pre>
   <h2>Async startup note</h2>
   <p>
     OpenCode initializes MCP servers asynchronously (~1–3 seconds after startup). Running <code>opencode mcp list --standalone</code> immediately exits before init finishes and prints <code>No MCP servers configured</code>. Wait a moment in an active session or query <code>/api/mcp?location[directory]=&lt;abs_workspace&gt;</code>.

@@ -13,7 +13,7 @@ import DocsLayout from "../../../layouts/DocsLayout.astro";
     <strong>Status:</strong> Partially verified (<code>1.151.1</code> installed locally with <code>--add-mcp</code> and official <code>vscode:mcp/install</code> deep link). GUI Copilot LLM turn untested.
   </p>
   <h2>Workspace config (<code>.vscode/mcp.json</code>)</h2>
-  <pre><code>ontograph setup --client vscode --workspace /path/to/repo</code></pre>
+  <pre><code>ontograph setup --client vscode --workspace /path/to/repo --tool-profile compact --wire-format markdown --install-rules</code></pre>
   <p>
     VS Code workspace configs use the top-level <code>servers</code> key, whereas portable Copilot configs (<code>~/.copilot/mcp-config.json</code> / <code>.mcp.json</code>) use <code>mcpServers</code>.
   </p>

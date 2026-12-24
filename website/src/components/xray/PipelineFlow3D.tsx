@@ -904,8 +904,8 @@ export default function PipelineFlow3D() {
                   <span className="font-mono">{TRACE.delivery?.wire_bytes ?? 2504} B</span>
                 </div>
                 <pre
-                  className="og-code-well"
-                  style={{ margin: 0, padding: "0.65rem 0.75rem", fontSize: "0.7rem", maxHeight: "120px", overflow: "auto" }}
+                  className="og-code-excerpt"
+                  style={{ margin: 0, padding: "0.65rem 0.75rem", fontSize: "0.7rem", maxHeight: "120px" }}
                 >
                   <code>{packetPreview}</code>
                 </pre>
