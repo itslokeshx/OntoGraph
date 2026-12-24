@@ -1,0 +1,9 @@
+{
+  "torch_imported": false,
+  "actual_ranker": "compact_gnn",
+  "cold_init_plus_first_locate_ms": 45.26,
+  "warm_locate_bug_p95_ms": 9.11,
+  "warm_locate_bug_median_ms": 8.58,
+  "vm_rss_mib": 115.04,
+  "vm_hwm_mib": 115.04
+}
