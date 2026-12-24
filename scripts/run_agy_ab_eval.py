@@ -37,6 +37,7 @@ _ONTOGRAPH_TOOLS = frozenset(
         "get_task_context",
         "locate_bug",
         "find_symbol",
+        "inspect_symbol",
         "trace_dependencies",
         "expand_context",
         "get_index_status",
@@ -108,6 +109,8 @@ def _configure_ontograph_for_bench(
     allowed_root: Path,
     bug_mode: str,
     budget: str,
+    wire_format: str = "markdown",
+    tool_profile: str = "compact",
 ) -> None:
     add_args = [
         "add",
@@ -125,6 +128,10 @@ def _configure_ontograph_for_bench(
         budget,
         "--output-mode",
         "text",
+        "--wire-format",
+        wire_format,
+        "--tool-profile",
+        tool_profile,
         "--no-auto-index",
         "--no-live-sync",
         "--allowed-root",
@@ -333,12 +340,17 @@ def parse_stream_json(ndjson_text: str) -> dict[str, Any]:
         if is_mcp:
             mcp_by_tool[sub_name] = mcp_by_tool.get(sub_name, 0) + 1
             mcp_payload_bytes += len(tout.encode("utf-8", "replace"))
+            rk_found: str | None = None
             with contextlib.suppress(json.JSONDecodeError, TypeError):
                 out_doc = json.loads(tout)
                 if isinstance(out_doc, dict) and isinstance(out_doc.get("ranker"), str):
-                    rk = out_doc["ranker"]
-                    if rk and rk not in active_rankers:
-                        active_rankers.append(rk)
+                    rk_found = out_doc["ranker"]
+            if not rk_found:
+                m_rk = re.search(r"# Bug Localization \([^,]+,\s*([A-Za-z0-9_]+)\)", tout)
+                if m_rk:
+                    rk_found = m_rk.group(1)
+            if rk_found and rk_found not in active_rankers:
+                active_rankers.append(rk_found)
             low_out = (tout + "\n" + (terr or "")).lower()
             if (
                 terr
@@ -739,6 +751,9 @@ def main() -> int:
     parser.add_argument("--server-name", default=DEFAULT_MCP_SERVER_NAME)
     parser.add_argument("--indexing-metrics-json", type=Path, default=None)
     parser.add_argument("--skip-permissions", action="store_true")
+    parser.add_argument("--wire-format", choices=("json", "markdown"), default="markdown")
+    parser.add_argument("--tool-profile", choices=("full", "compact"), default="compact")
+    parser.add_argument("--install-rules-for-assisted", action="store_true")
     args = parser.parse_args()
 
     workspace = args.workspace.resolve()
@@ -792,6 +807,9 @@ def main() -> int:
         "allowed_root": str(allowed_root),
         "bug_mode": args.bug_mode,
         "budget": args.budget,
+        "wire_format": args.wire_format,
+        "tool_profile": args.tool_profile,
+        "install_rules_for_assisted": bool(args.install_rules_for_assisted),
         "timeout_s": args.timeout_s,
         "skip_permissions": bool(args.skip_permissions),
         "repeats": args.repeats,
@@ -803,6 +821,10 @@ def main() -> int:
         "indexing_metrics": idx_metrics,
     }
 
+    rules_path = workspace / "GEMINI.md"
+    had_rules_before = rules_path.exists()
+    orig_rules_text = rules_path.read_text(encoding="utf-8") if had_rules_before else None
+
     try:
         _configure_ontograph_for_bench(
             args.server_name,
@@ -810,6 +832,8 @@ def main() -> int:
             allowed_root,
             args.bug_mode,
             args.budget,
+            wire_format=args.wire_format,
+            tool_profile=args.tool_profile,
         )
         run_no = 0
         for rep in range(1, args.repeats + 1):
@@ -819,6 +843,19 @@ def main() -> int:
                 for arm in arms:
                     run_no += 1
                     _set_mcp_enabled(args.server_name, arm != "baseline")
+                    if args.install_rules_for_assisted:
+                        if arm != "baseline":
+                            from ontograph.mcp.client_configs import generate_ide_rules
+
+                            rules_obj = generate_ide_rules(
+                                "antigravity", server_name=args.server_name
+                            )
+                            rules_path.write_text(rules_obj.content, encoding="utf-8")
+                        else:
+                            if had_rules_before and orig_rules_text is not None:
+                                rules_path.write_text(orig_rules_text, encoding="utf-8")
+                            elif rules_path.exists():
+                                rules_path.unlink()
                     prompt = _build_prompt(str(task["prompt"]), arm)
                     cmd = [
                         "agy",
@@ -941,6 +978,11 @@ def main() -> int:
                         )
                         return 3
     finally:
+        if args.install_rules_for_assisted:
+            if had_rules_before and orig_rules_text is not None:
+                rules_path.write_text(orig_rules_text, encoding="utf-8")
+            elif rules_path.exists():
+                rules_path.unlink()
         _restore_mcp_config(args.server_name, orig_mcp)
 
     _save_outputs(out_dir, runs, arms, meta)

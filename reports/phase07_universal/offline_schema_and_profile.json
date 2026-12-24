@@ -1,0 +1,34 @@
+{
+  "full": {
+    "profile": "full",
+    "tools": [
+      "expand_context",
+      "find_symbol",
+      "get_codebase_context",
+      "get_index_status",
+      "get_task_context",
+      "locate_bug",
+      "trace_dependencies"
+    ],
+    "count": 7,
+    "schemas_b": 4225,
+    "desc_b": 411,
+    "instr_b": 381,
+    "total_b": 5017
+  },
+  "compact": {
+    "profile": "compact",
+    "tools": [
+      "expand_context",
+      "inspect_symbol",
+      "locate_bug"
+    ],
+    "count": 3,
+    "schemas_b": 1450,
+    "desc_b": 270,
+    "instr_b": 381,
+    "total_b": 2101
+  },
+  "schema_reduction_pct": -58.1,
+  "torch_imported": false
+}
