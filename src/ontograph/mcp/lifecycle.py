@@ -93,6 +93,8 @@ class MCPAppState:
         self._context_cache: OrderedDict[tuple[str, int, str, str, int], CodebaseContext] = (
             OrderedDict()
         )
+        self._session_pins_lock = threading.Lock()
+        self._session_pinned_gen: OrderedDict[str, tuple[int, str]] = OrderedDict()
         self.intelligence = CodebaseIntelligenceService(
             expansion_store=self.expansions,
             expansion_ttl_s=config.expansion_ttl_s,
@@ -206,7 +208,30 @@ class MCPAppState:
         finally:
             snap.close()
 
-    def open_snapshot(self, *, check_live: bool = False) -> tuple[SnapshotHandle, dict[str, Any]]:
+    def pin_session_generation(
+        self, session_scope: str, *, generation: int, snapshot_id: str
+    ) -> None:
+        if not session_scope or generation <= 0:
+            return
+        with self._session_pins_lock:
+            self._session_pinned_gen[session_scope] = (generation, snapshot_id)
+            self._session_pinned_gen.move_to_end(session_scope)
+            while len(self._session_pinned_gen) > 64:
+                self._session_pinned_gen.popitem(last=False)
+
+    def get_pinned_session_generation(self, session_scope: str) -> tuple[int, str] | None:
+        if not session_scope:
+            return None
+        with self._session_pins_lock:
+            return self._session_pinned_gen.get(session_scope)
+
+    def open_snapshot(
+        self,
+        *,
+        check_live: bool = False,
+        session_scope: str = "",
+        refresh_pin: bool = False,
+    ) -> tuple[SnapshotHandle, dict[str, Any]]:
         status = (
             self.index_status(check_live=True)
             if check_live
@@ -221,7 +246,26 @@ class MCPAppState:
                 f"processed={lc.get('files_processed', 0)}/"
                 f"{lc.get('files_discovered', 0)}). {hint}"
             )
+        if session_scope and not check_live and not refresh_pin:
+            pinned = self.get_pinned_session_generation(session_scope)
+            if pinned is not None:
+                p_gen, _p_snap = pinned
+                try:
+                    snap_p = pin_snapshot(
+                        self.authorizer.root,
+                        cache_dir=self.cache_dir,
+                        generation=p_gen,
+                        validate_checksums=True,
+                        cached_graph_provider=self._get_cached_graph,
+                    )
+                    return snap_p, status
+                except Exception:
+                    pass
         snap = self._open_cached_snapshot(self.authorizer.root, cache_dir=self.cache_dir)
+        if session_scope:
+            self.pin_session_generation(
+                session_scope, generation=snap.generation, snapshot_id=snap.snapshot_id
+            )
         return snap, status
 
     def get_bug_engine(self) -> Any:

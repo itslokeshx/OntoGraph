@@ -430,6 +430,7 @@ def plan_and_expand_closure(
     newly_parsed: dict[str, ExtractionResult],
     eligible_entries: dict[str, InventoryEntry],
     has_scip_change: bool = False,
+    total_eligible_override: int | None = None,
 ) -> tuple[ChangePlan, set[str], dict[str, FileSurface]]:
     """Construct a bounded ChangePlan and expand invalidation closure via SQLite lookup_deps."""
     added = tuple(sorted(p for p, k in changes.items() if k == ChangeKind.ADDED))
@@ -461,7 +462,10 @@ def plan_and_expand_closure(
         and not has_scip_change
     )
 
-    total_eligible = max(1, len(eligible_entries))
+    total_eligible = max(
+        1,
+        total_eligible_override if total_eligible_override is not None else len(eligible_entries),
+    )
     change_ratio = (len(direct_changed) + len(removed)) / total_eligible
 
     full_reason: str | None = None
@@ -756,8 +760,10 @@ def gather_context_paths_for_delta(
     *,
     newly_parsed: Mapping[str, ExtractionResult] | None = None,
     cfg_contents: Mapping[str, tuple[bytes, object]] | None = None,
+    all_known_override: set[str] | None = None,
 ) -> set[str]:
     """Expand `active_affected` with transitive outbound targets/mounts/configs for delta runs."""
+    all_known = all_known_override if all_known_override is not None else set(eligible_entries)
     ctx: set[str] = set(active_affected)
     for p in eligible_entries:
         fname = posixpath.basename(p)
@@ -768,10 +774,9 @@ def gather_context_paths_for_delta(
     if active_affected:
         mount_keys = {f"mount:{p}" for p in active_affected}
         for m in _query_consumers_for_keys(conn, mount_keys):
-            if m in eligible_entries:
+            if m in all_known:
                 ctx.add(m)
 
-    all_known = set(eligible_entries)
     cfg_map = cfg_contents or {}
     tsconfigs = load_tsconfig_map(cfg_map)
     _, pkg_names = _discover_packages(cfg_map)
@@ -801,7 +806,7 @@ def gather_context_paths_for_delta(
                             pkg_names,
                             cfg_map,
                         )
-                    if tgt is not None and tgt in eligible_entries:
+                    if tgt is not None and tgt in all_known:
                         targets.add(tgt)
             else:
                 sql_lookup_paths.append(p)
@@ -816,7 +821,7 @@ def gather_context_paths_for_delta(
             ).fetchall()
             for r in rows:
                 t = str(r[0])[5:]
-                if t in eligible_entries:
+                if t in all_known:
                     targets.add(t)
 
         new_nodes = sorted(t for t in targets if t not in seen)
@@ -988,6 +993,8 @@ def _reconcile_table_rows(
     new_deps: dict[str, set[str]],
     cas: SourceStore,
     next_gen: int,
+    partial_inventory: bool = False,
+    last_ready_gen: int = 0,
 ) -> dict[str, int]:
     """Surgically update only changed inventory, files, FTS, nodes, refs, and edges."""
     wc: dict[str, int] = {
@@ -1003,34 +1010,64 @@ def _reconcile_table_rows(
         "sql_edges_inserted": 0,
         "sql_edges_updated": 0,
         "sql_edges_deleted": 0,
+        "ogcsr_topology_changed": 0,
     }
 
-    # 1. Diff inventory cleanly without DELETE FROM inventory
     inv_new_map = {e.path: e for e in final_inventory}
-    old_inv_rows = {
-        str(r[0]): (
-            str(r[1]),
-            str(r[2]),
-            r[3],
-            r[4],
-            r[5],
-            int(r[6]),
-            int(r[7]),
-            r[8],
-            str(r[9]),
-            int(r[10]),
-            int(r[11]),
-            r[12],
-            int(r[13]),
-            r[14],
-        )
-        for r in conn.execute(
-            "SELECT path, entry_kind, status, reason, language, support_level, size, mtime_ns, "
-            "sha256, parse_status, git_tracked, is_binary, encoding, encoding_reliable, "
-            "line_ending FROM inventory"
-        ).fetchall()
-    }
-    inv_deletes = sorted(p for p in old_inv_rows if p not in inv_new_map)
+    if partial_inventory:
+        inv_deletes = sorted(removed_paths)
+        old_inv_rows: dict[str, tuple[Any, ...]] = {}
+        inv_keys = sorted(inv_new_map)
+        for i in range(0, len(inv_keys), 400):
+            chunk = inv_keys[i : i + 400]
+            ph = ",".join("?" for _ in chunk)
+            for r in conn.execute(
+                f"SELECT path, entry_kind, status, reason, language, support_level, size, "
+                f"mtime_ns, sha256, parse_status, git_tracked, is_binary, encoding, "
+                f"encoding_reliable, line_ending FROM inventory WHERE path IN ({ph})",
+                chunk,
+            ).fetchall():
+                old_inv_rows[str(r[0])] = (
+                    str(r[1]),
+                    str(r[2]),
+                    r[3],
+                    r[4],
+                    r[5],
+                    int(r[6]),
+                    int(r[7]),
+                    r[8],
+                    str(r[9]),
+                    int(r[10]),
+                    int(r[11]),
+                    r[12],
+                    int(r[13]),
+                    r[14],
+                )
+    else:
+        old_inv_rows = {
+            str(r[0]): (
+                str(r[1]),
+                str(r[2]),
+                r[3],
+                r[4],
+                r[5],
+                int(r[6]),
+                int(r[7]),
+                r[8],
+                str(r[9]),
+                int(r[10]),
+                int(r[11]),
+                r[12],
+                int(r[13]),
+                r[14],
+            )
+            for r in conn.execute(
+                "SELECT path, entry_kind, status, reason, language, support_level, size, mtime_ns, "
+                "sha256, parse_status, git_tracked, is_binary, encoding, encoding_reliable, "
+                "line_ending FROM inventory"
+            ).fetchall()
+        }
+        inv_deletes = sorted(p for p in old_inv_rows if p not in inv_new_map)
     if inv_deletes:
         for i in range(0, len(inv_deletes), 400):
             chunk = inv_deletes[i : i + 400]
@@ -1082,14 +1119,34 @@ def _reconcile_table_rows(
         )
         wc["sql_inventory_touched"] += len(inv_upserts)
 
-    # 2. Diff files & FTS5 strictly for changed/added/removed files (preserve file_id!)
-    existing_files: dict[str, tuple[int, str, str]] = {
-        str(r[0]): (int(r[1]), str(r[2]), str(r[3]))
-        for r in conn.execute("SELECT path, file_id, sha256, parse_status FROM files").fetchall()
+    if partial_inventory:
+        existing_files: dict[str, tuple[int, str, str]] = {}
+        file_q_paths = sorted(active_affected | removed_paths)
+        for i in range(0, len(file_q_paths), 400):
+            chunk = file_q_paths[i : i + 400]
+            ph = ",".join("?" for _ in chunk)
+            for r in conn.execute(
+                f"SELECT path, file_id, sha256, parse_status FROM files WHERE path IN ({ph})",
+                chunk,
+            ).fetchall():
+                existing_files[str(r[0])] = (int(r[1]), str(r[2]), str(r[3]))
+        del_file_paths = sorted(p for p in removed_paths if p in existing_files)
+    else:
+        existing_files = {
+            str(r[0]): (int(r[1]), str(r[2]), str(r[3]))
+            for r in conn.execute(
+                "SELECT path, file_id, sha256, parse_status FROM files"
+            ).fetchall()
+        }
+        del_file_paths = sorted(p for p in existing_files if p not in eligible_entries)
+    prev_sha_for_gs: dict[str, str] = {
+        p: existing_files[p][1] for p in (active_affected | removed_paths) if p in existing_files
     }
-    del_file_paths = sorted(p for p in existing_files if p not in eligible_entries)
+    changed_gs_rows: list[tuple[int, str, str]] = []
     for p in del_file_paths:
         fid = existing_files[p][0]
+        if partial_inventory and last_ready_gen > 0 and p in prev_sha_for_gs:
+            changed_gs_rows.append((last_ready_gen, p, prev_sha_for_gs[p]))
         delete_fts_document(conn, fid)
         conn.execute("DELETE FROM files WHERE file_id = ?", (fid,))
         wc["sql_files_touched"] += 1
@@ -1144,6 +1201,10 @@ def _reconcile_table_rows(
                 )
                 wc["sql_files_touched"] += 1
             if old_sha != entry.sha256:
+                if partial_inventory:
+                    if last_ready_gen > 0:
+                        changed_gs_rows.append((last_ready_gen, p, old_sha))
+                    changed_gs_rows.append((next_gen, p, entry.sha256))
                 if p in inv.contents:
                     raw_bytes, obs = inv.contents[p]
                     body_txt = (
@@ -1176,6 +1237,8 @@ def _reconcile_table_rows(
             fid = int(conn.execute("SELECT last_insert_rowid()").fetchone()[0])
             file_id_map[p] = fid
             wc["sql_files_touched"] += 1
+            if partial_inventory:
+                changed_gs_rows.append((next_gen, p, entry.sha256))
             if p in inv.contents:
                 raw_bytes, obs = inv.contents[p]
                 body_txt = (
@@ -1188,12 +1251,18 @@ def _reconcile_table_rows(
             )
             wc["sql_fts_touched"] += 1
 
-    # Record generation_sources via single fast C-level SELECT from `files`
-    conn.execute(
-        "INSERT OR REPLACE INTO generation_sources(gen, path, sha256) "
-        "SELECT ?, path, sha256 FROM files",
-        (next_gen,),
-    )
+    if partial_inventory and last_ready_gen > 0:
+        if changed_gs_rows:
+            conn.executemany(
+                "INSERT OR REPLACE INTO generation_sources(gen, path, sha256) VALUES (?, ?, ?)",
+                changed_gs_rows,
+            )
+    else:
+        conn.execute(
+            "INSERT OR REPLACE INTO generation_sources(gen, path, sha256) "
+            "SELECT ?, path, sha256 FROM files",
+            (next_gen,),
+        )
 
     # 3. Surgical nodes diff for touched paths + PACKAGE/ROUTE/DATA_ENTITY reconciliation
     touched_scope = active_affected | removed_paths
@@ -1359,6 +1428,8 @@ def _reconcile_table_rows(
             nid, old_sig = existing_entry
             if old_sig != new_sig:
                 node_updates.append((*new_sig, nid))
+                if int(old_sig[2]) != int(new_sig[2]):
+                    wc["ogcsr_topology_changed"] = 1
         else:
             node_inserts.append((nd.symbol_key, *new_sig))
 
@@ -1536,6 +1607,14 @@ def _reconcile_table_rows(
             eid, old_sig = old_e
             if old_sig != esig:
                 edge_updates.append((*esig, next_gen, eid))
+                if (
+                    old_sig[0] != esig[0]
+                    or old_sig[1] != esig[1]
+                    or old_sig[2] != esig[2]
+                    or old_sig[4] != esig[4]
+                    or old_sig[7] != esig[7]
+                ):
+                    wc["ogcsr_topology_changed"] = 1
         else:
             edge_inserts.append((ek, *esig, next_gen))
 
@@ -1598,5 +1677,15 @@ def _reconcile_table_rows(
         conn.executemany(
             "INSERT OR IGNORE INTO lookup_deps(file_path, dep_key) VALUES (?, ?)", dep_rows
         )
+
+    if (
+        del_file_paths
+        or removed_paths
+        or wc["sql_nodes_inserted"]
+        or wc["sql_nodes_deleted"]
+        or wc["sql_edges_inserted"]
+        or wc["sql_edges_deleted"]
+    ):
+        wc["ogcsr_topology_changed"] = 1
 
     return wc

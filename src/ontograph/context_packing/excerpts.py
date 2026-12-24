@@ -37,6 +37,7 @@ class EvidenceSpan:
     redacted: bool = False
     whole_file: bool = False
     incomplete_line: bool = False
+    folded: bool = False
 
 
 def count_exact_lines(text: str) -> int:
@@ -206,11 +207,113 @@ def merge_and_dedupe_spans(spans: list[ExcerptSpan]) -> list[ExcerptSpan]:
     return merged
 
 
+def fold_oversized_function(
+    lines: list[str],
+    start: int,
+    end: int,
+    cap_bytes: int,
+    *,
+    focus: int = 0,
+    query_terms: set[str] | None = None,
+    hash_comments: bool = False,
+    min_fold_lines: int = 8,
+) -> tuple[int, int, str, bool, bool]:
+    total = len(lines)
+    if total == 0 or cap_bytes <= 0:
+        return start, start, "", False, False
+    ls = max(1, min(total, int(start)))
+    le = max(ls, min(total, int(end)))
+    span_len = le - ls + 1
+    if span_len < max(24, min_fold_lines + 8):
+        return ls, le, "", False, False
+
+    terms = {t.lower() for t in (query_terms or set()) if len(t) >= 2}
+    raw_slice = [ln.rstrip("\r\n") for ln in lines[ls - 1 : le]]
+    red_lines: list[str] = []
+    red_any = False
+    for ln in raw_slice:
+        safe_ln, rc, _ = redact_production_text(ln)
+        red_lines.append(safe_ln)
+        if rc > 0:
+            red_any = True
+
+    def _is_keep_line(rel_idx: int) -> bool:
+        ln_no = ls + rel_idx
+        txt = red_lines[rel_idx]
+        low = txt.lower().strip()
+        if rel_idx < 3 or rel_idx >= span_len - 3:
+            return True
+        if focus and abs(ln_no - focus) <= 2:
+            return True
+        if any(t in low for t in terms):
+            return True
+        return low.startswith(("return ", "return;", "raise ", "throw ", "panic("))
+
+    def _indent_level(txt: str) -> int:
+        expanded = txt.expandtabs(4)
+        return len(expanded) - len(expanded.lstrip(" "))
+
+    header_ind = _indent_level(red_lines[0])
+    keep_mask = [_is_keep_line(i) for i in range(span_len)]
+
+    # Expand kept hits slightly to preserve enclosing branch header context.
+    expanded_keep = list(keep_mask)
+    for i, kept in enumerate(keep_mask):
+        if kept and 3 <= i < span_len - 3:
+            if i > 0:
+                expanded_keep[i - 1] = True
+            if i + 1 < span_len:
+                expanded_keep[i + 1] = True
+            cur_ind = _indent_level(red_lines[i])
+            if cur_ind > header_ind:
+                for back in range(i - 1, max(-1, i - 16), -1):
+                    bt = red_lines[back].strip()
+                    if bt and _indent_level(red_lines[back]) < cur_ind:
+                        expanded_keep[back] = True
+                        break
+
+    # Collapse contiguous non-kept runs >= min_fold_lines into exact line-numbered placeholders.
+    out_parts: list[str] = []
+    folded_any = False
+    i = 0
+    while i < span_len:
+        if expanded_keep[i]:
+            out_parts.append(red_lines[i])
+            i += 1
+            continue
+        j = i
+        while j < span_len and not expanded_keep[j]:
+            j += 1
+        run_len = j - i
+        if run_len >= min_fold_lines:
+            b_ls = ls + i
+            b_le = ls + j - 1
+            indent = " " * max(header_ind + 2, _indent_level(red_lines[i]))
+            marker = (
+                f"{indent}# ... folded L{b_ls}-L{b_le} ({run_len} lines) ..."
+                if hash_comments
+                else f"{indent}/* ... folded L{b_ls}-L{b_le} ({run_len} lines) ... */"
+            )
+            out_parts.append(marker)
+            folded_any = True
+        else:
+            out_parts.extend(red_lines[i:j])
+        i = j
+
+    if not folded_any:
+        return ls, le, "", red_any, False
+    folded_text = "\n".join(out_parts)
+    if len(folded_text.encode("utf-8")) > cap_bytes:
+        return ls, le, "", red_any, False
+    return ls, le, folded_text, red_any, True
+
+
 __all__ = [
     "EvidenceSpan",
     "ExcerptSpan",
     "clip_lines_preserving_boundaries",
     "clip_text_unicode_safe",
     "count_exact_lines",
+    "fold_oversized_function",
     "merge_and_dedupe_spans",
 ]

@@ -257,6 +257,15 @@ DDL_STATEMENTS: tuple[str, ...] = (
         raw_size INTEGER NOT NULL
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS dir_merkle (
+        rel_dir TEXT PRIMARY KEY,
+        mtime_ns INTEGER NOT NULL,
+        child_count INTEGER NOT NULL,
+        subtree_hash TEXT NOT NULL,
+        generation INTEGER NOT NULL
+    )
+    """,
     # Non-redundant lookup indexes
     "CREATE INDEX IF NOT EXISTS idx_files_sha256 ON files(sha256)",
     "CREATE INDEX IF NOT EXISTS idx_inventory_status ON inventory(status)",

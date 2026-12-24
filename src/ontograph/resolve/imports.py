@@ -343,13 +343,30 @@ def _resolve_generic_import(
     if rel_cand in known_files:
         return rel_cand, False, "generic_same_dir"
     normalized = spec.replace("\\", "/").replace("::", "/").lstrip("/")
+    ext_guess = posixpath.splitext(rel_path)[1].lower()
+    if ext_guess == ".rs":
+        cleaned = normalized
+        for pref in ("crate/", "self/"):
+            if cleaned.startswith(pref):
+                cleaned = cleaned[len(pref) :]
+        if cleaned.startswith("super/"):
+            parent_dir = posixpath.dirname(src_dir)
+            rs_cand = posixpath.normpath(posixpath.join(parent_dir, cleaned[len("super/") :]))
+        else:
+            rs_cand = posixpath.normpath(posixpath.join(src_dir, cleaned))
+        for p_opt in (
+            f"{rs_cand}.rs",
+            f"{rs_cand}/mod.rs",
+            f"src/{cleaned}.rs",
+            f"src/{cleaned}/mod.rs",
+        ):
+            if p_opt in known_files:
+                return p_opt, False, "rust_mod"
     if "." in normalized and "/" not in normalized:
-        ext_guess = posixpath.splitext(rel_path)[1].lower()
         cand_path = normalized.replace(".", "/") + ext_guess
     elif "." in posixpath.basename(normalized):
         cand_path = normalized
     else:
-        ext_guess = posixpath.splitext(rel_path)[1].lower()
         dotted = normalized.replace(".", "/")
         cand_path = dotted + ext_guess
     suffix = "/" + cand_path.lstrip("/")
@@ -357,7 +374,29 @@ def _resolve_generic_import(
     if len(matches) == 1:
         return matches[0], False, "generic_unique_suffix"
     if len(matches) > 1:
+        same_ext = [p for p in matches if posixpath.splitext(p)[1].lower() == ext_guess]
+        if len(same_ext) == 1:
+            return same_ext[0], False, "generic_unique_ext_suffix"
         return None, False, "generic_ambiguous"
+    if ext_guess == ".go":
+        dir_norm = normalized.rstrip("/")
+        dir_suffix = "/" + dir_norm + "/"
+        dir_prefix = dir_norm + "/"
+        go_hits = sorted(
+            p
+            for p in known_files
+            if p.endswith(".go")
+            and not p.endswith("_test.go")
+            and (p.startswith(dir_prefix) or dir_suffix in p)
+            and posixpath.dirname(p).endswith(dir_norm)
+        )
+        if go_hits:
+            return go_hits[0], False, "go_package_dir"
+    if ext_guess in (".c", ".cc", ".cpp", ".cxx", ".h", ".hpp"):
+        hdr_name = posixpath.basename(normalized)
+        hdr_hits = [p for p in known_files if p == normalized or p.endswith("/" + hdr_name)]
+        if len(hdr_hits) == 1:
+            return hdr_hits[0], False, "c_cpp_header"
     return None, True, "generic_external"
 
 

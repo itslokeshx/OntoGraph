@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 import contextlib
+import ctypes
+import errno
 import os
+import select
+import struct
+import sys
 import threading
 import time
 from collections.abc import Callable, Sequence
@@ -121,6 +126,146 @@ def _snapshot_disk_stat(
     return out
 
 
+class _LinuxInotifyBackend:
+    IN_MODIFY = 0x00000002
+    IN_CLOSE_WRITE = 0x00000008
+    IN_MOVED_FROM = 0x00000040
+    IN_MOVED_TO = 0x00000080
+    IN_CREATE = 0x00000100
+    IN_DELETE = 0x00000200
+    IN_DELETE_SELF = 0x00000400
+    IN_ISDIR = 0x40000000
+    IN_Q_OVERFLOW = 0x00004000
+    IN_NONBLOCK = 0x00000800
+    IN_CLOEXEC = 0x00080000
+    MASK = (
+        IN_MODIFY
+        | IN_CLOSE_WRITE
+        | IN_MOVED_FROM
+        | IN_MOVED_TO
+        | IN_CREATE
+        | IN_DELETE
+        | IN_DELETE_SELF
+    )
+    _HDR = struct.Struct("iIII")
+
+    def __init__(
+        self,
+        root: Path,
+        cache_dir: Path,
+        policy: IndexPolicy,
+        *,
+        max_watches: int = 8192,
+    ) -> None:
+        if not sys.platform.startswith("linux"):
+            raise OSError(errno.ENOTSUP, "inotify supported on Linux only")
+        libc = ctypes.CDLL("libc.so.6", use_errno=True)
+        self._libc = libc
+        fd = int(libc.inotify_init1(self.IN_NONBLOCK | self.IN_CLOEXEC))
+        if fd < 0:
+            err = ctypes.get_errno()
+            raise OSError(err, os.strerror(err))
+        self._fd = fd
+        self._root = root.resolve()
+        self._cache_resolved = cache_dir.resolve()
+        self._policy = policy
+        self._max_watches = max_watches
+        self._wd_to_dir: dict[int, Path] = {}
+        try:
+            self._add_recursive(self._root)
+        except Exception:
+            self.close()
+            raise
+
+    def _add_dir(self, abs_dir: Path) -> None:
+        if len(self._wd_to_dir) >= self._max_watches:
+            raise OSError(errno.ENOSPC, "inotify watch cap reached")
+        raw = os.fsencode(str(abs_dir))
+        wd = int(self._libc.inotify_add_watch(self._fd, raw, self.MASK))
+        if wd < 0:
+            err = ctypes.get_errno()
+            raise OSError(err, os.strerror(err))
+        self._wd_to_dir[wd] = abs_dir
+
+    def _add_recursive(self, base: Path) -> None:
+        for dirpath, dirnames, _filenames in os.walk(base, followlinks=False):
+            dp = Path(dirpath)
+            self._add_dir(dp)
+            kept: list[str] = []
+            for d in sorted(dirnames):
+                cand = dp / d
+                if cand.resolve() == self._cache_resolved:
+                    continue
+                if d == ".git":
+                    with contextlib.suppress(OSError):
+                        self._add_dir(cand)
+                    continue
+                if d in self._policy.excluded_dirs:
+                    continue
+                kept.append(d)
+            dirnames[:] = kept
+
+    def read_events(self, timeout_s: float = 0.0) -> list[WatchEvent]:
+        if self._fd < 0:
+            return []
+        try:
+            ready, _, _ = select.select([self._fd], [], [], max(0.0, timeout_s))
+        except (OSError, ValueError):
+            return []
+        if not ready:
+            return []
+        events: list[WatchEvent] = []
+        now_ms = time.monotonic() * 1000.0
+        while True:
+            try:
+                buf = os.read(self._fd, 65536)
+            except BlockingIOError:
+                break
+            except OSError:
+                break
+            if not buf:
+                break
+            pos = 0
+            blen = len(buf)
+            while pos + self._HDR.size <= blen:
+                wd, mask, _cookie, name_len = self._HDR.unpack_from(buf, pos)
+                pos += self._HDR.size
+                raw_name = buf[pos : pos + name_len].rstrip(b"\x00")
+                pos += name_len
+                if mask & self.IN_Q_OVERFLOW:
+                    events.append(WatchEvent("overflow", "", event_ts_ms=now_ms))
+                    continue
+                base_dir = self._wd_to_dir.get(wd)
+                if base_dir is None:
+                    continue
+                name = os.fsdecode(raw_name) if raw_name else ""
+                target = (base_dir / name) if name else base_dir
+                try:
+                    rel = target.relative_to(self._root).as_posix()
+                except ValueError:
+                    continue
+                if mask & self.IN_ISDIR and (mask & (self.IN_CREATE | self.IN_MOVED_TO)):
+                    if target.is_dir() and name not in self._policy.excluded_dirs:
+                        with contextlib.suppress(OSError):
+                            self._add_recursive(target)
+                    continue
+                if mask & (self.IN_DELETE | self.IN_DELETE_SELF | self.IN_MOVED_FROM):
+                    kind = "delete"
+                elif mask & (self.IN_CREATE | self.IN_MOVED_TO):
+                    kind = "create"
+                else:
+                    kind = "modify"
+                events.append(WatchEvent(kind, rel, event_ts_ms=now_ms))
+        return events
+
+    def close(self) -> None:
+        if self._fd >= 0:
+            with contextlib.suppress(OSError):
+                os.close(self._fd)
+            self._fd = -1
+        self._wd_to_dir.clear()
+
+
 class WorkspaceWatcher:
     """Debounced, bounded-queue watcher with scan fallback and explicit reconciliation."""
 
@@ -149,6 +294,7 @@ class WorkspaceWatcher:
         self.max_queue_size = max(1, max_queue_size)
         self.verify_interval_flushes = max(0, verify_interval_flushes)
         self.backend = "polling"
+        self._inotify: _LinuxInotifyBackend | None = None
         self._lock = WatcherLock(self.cache_dir)
         self._mu = threading.Lock()
         self._pending_paths: set[str] = set()
@@ -337,6 +483,7 @@ class WorkspaceWatcher:
                 cache_dir=self.cache_dir,
                 base_commit=self.base_commit,
                 verify_hashes=do_verify,
+                dirty_paths=paths if (not full_rec and not do_verify and paths) else None,
             ),
             progress_callback=progress_callback,
             cancel_event=cancel_event,
@@ -412,21 +559,40 @@ class WorkspaceWatcher:
         finally:
             self.release_lock()
 
-    def start(self) -> None:
-        """Start background polling watcher thread holding the single-workspace lock."""
+    def start(self, *, prefer_inotify: bool = True) -> None:
+        """Start background watcher thread (Linux inotify with polling fallback)."""
         self.acquire_lock()
-        self._last_stat = _snapshot_disk_stat(self.jail.root, self.cache_dir, self.policy)
+        if prefer_inotify and sys.platform.startswith("linux"):
+            try:
+                self._inotify = _LinuxInotifyBackend(self.jail.root, self.cache_dir, self.policy)
+                self.backend = "inotify"
+            except OSError:
+                self._inotify = None
+                self.backend = "polling"
+        if self._inotify is None:
+            self._last_stat = _snapshot_disk_stat(self.jail.root, self.cache_dir, self.policy)
         self._stop_evt.clear()
 
         def _loop() -> None:
             try:
                 while not self._stop_evt.is_set():
-                    self.poll_once()
+                    if self._inotify is not None:
+                        evs = self._inotify.read_events(
+                            timeout_s=min(0.2, self.poll_interval_ms / 1000.0)
+                        )
+                        if evs:
+                            self.inject_events(evs)
+                    else:
+                        self.poll_once()
                     if self.should_flush():
                         with contextlib.suppress(Exception):
                             self.flush_pending()
-                    self._stop_evt.wait(self.poll_interval_ms / 1000.0)
+                    if self._inotify is None:
+                        self._stop_evt.wait(self.poll_interval_ms / 1000.0)
             finally:
+                if self._inotify is not None:
+                    self._inotify.close()
+                    self._inotify = None
                 self.release_lock()
 
         self._thread = threading.Thread(target=_loop, daemon=True, name="ontograph-watcher")
@@ -438,6 +604,9 @@ class WorkspaceWatcher:
         if self._thread is not None:
             self._thread.join(timeout=timeout_s)
             self._thread = None
+        if self._inotify is not None:
+            self._inotify.close()
+            self._inotify = None
         self.release_lock()
 
     @property

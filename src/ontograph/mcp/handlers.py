@@ -505,28 +505,46 @@ def _build_bug_evidence_bundle(
             if scopes is not None and choice.path not in scopes:
                 scopes[choice.path] = (choice.start, choice.end)
             item_cap = excerpt_cap if is_prim else min(excerpt_cap, 2200)
-            ex_item = choice.render(
-                item_cap,
-                expand_short_lines=25,
-                expand_short_bytes=900,
-            )
+            folded_o = False
+            if is_prim and want_bundle:
+                ls_o, le_o, text_o, red_o, comp_o, whole_o, folded_o = (
+                    choice.render_with_folding(
+                        item_cap,
+                        query_terms=q_terms,
+                        expand_short_lines=25,
+                        expand_short_bytes=900,
+                    )
+                )
+                ex_item = (ls_o, le_o, text_o, red_o, comp_o, whole_o)
+            else:
+                ex_item = choice.render(
+                    item_cap,
+                    expand_short_lines=25,
+                    expand_short_bytes=900,
+                )
             if (
                 is_prim
                 and want_bundle
+                and not folded_o
                 and len(choices) >= 2
                 and ex_item[2]
                 and not ex_item[4]
                 and len(ex_item[2].encode("utf-8", "replace")) > 2100
             ):
-                ex_item = choice.render(
-                    min(item_cap, 2100),
-                    expand_short_lines=25,
-                    expand_short_bytes=900,
+                ls_o, le_o, text_o, red_o, comp_o, whole_o, folded_o = (
+                    choice.render_with_folding(
+                        min(item_cap, 2100),
+                        query_terms=q_terms,
+                        expand_short_lines=25,
+                        expand_short_bytes=900,
+                    )
                 )
+                ex_item = (ls_o, le_o, text_o, red_o, comp_o, whole_o)
             if ex_item[2]:
                 ls_o, le_o, text_o, red_o, comp_o, whole_o = ex_item
                 inc_o = (
                     (not comp_o)
+                    and (not folded_o)
                     and (ls_o == le_o)
                     and (
                         choice.end > choice.start
@@ -549,11 +567,12 @@ def _build_bug_evidence_bundle(
                     focus_line=choice.focus,
                     provenance="anchor" if choice.anchored else "lexical",
                     text=text_o,
-                    complete=comp_o and not inc_o,
-                    partial=(not comp_o) or inc_o,
+                    complete=comp_o and not inc_o and not folded_o,
+                    partial=(not comp_o) or inc_o or folded_o,
                     redacted=red_o,
                     whole_file=whole_o,
                     incomplete_line=inc_o,
+                    folded=folded_o,
                 )
                 plan_candidates.append(
                     PlanCandidate(
@@ -917,6 +936,7 @@ def handle_locate_bug(
         cand_sha = {c.path: c.sha256 for c in loc.candidates}
         delivered: dict[str, tuple[int, int]] = {}
         delivered_complete: dict[str, bool] = {}
+        delivered_folded: set[str] = set()
         packed_paths = list(doc.get("paths", []))
         for it in doc.get("items", []):
             if (
@@ -930,6 +950,8 @@ def handle_locate_bug(
                 p_str = str(packed_paths[it["p"]])
                 delivered[p_str] = (int(it["ls"]), int(it["le"]))
                 delivered_complete[p_str] = bool(it.get("complete"))
+                if it.get("folded"):
+                    delivered_folded.add(p_str)
 
         fam_id = state.expansions.new_family_id()
         entries: list[tuple[str, str, str, dict[str, Any] | None]] = []
@@ -939,6 +961,10 @@ def handle_locate_bug(
             start, end = scopes.get(path, (1, 20))
             if path in delivered:
                 first, last = delivered[path]
+                if path in delivered_folded:
+                    meta_f = {"line_start": first, "line_end": min(first + 79, last)}
+                    entries.append(("source_excerpt", path, f"folded:{path}", meta_f))
+                    continue
                 prim_span = extra_spans.get(path, [None])[0]
                 if (
                     path in eof_paths
@@ -981,6 +1007,10 @@ def handle_locate_bug(
             else []
         )
 
+        if session_scope and loc.snapshot_id and loc.generation > 0:
+            state.pin_session_generation(
+                session_scope, generation=loc.generation, snapshot_id=loc.snapshot_id
+            )
         doc, raw = _attach_continuation(doc, raw, cont, pol)
         record_packed_delivery(
             state.expansions,

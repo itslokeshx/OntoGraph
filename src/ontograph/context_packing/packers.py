@@ -540,86 +540,106 @@ def pack_bug_localization(
             file_spans = span_map.get(c.path)
             if file_spans and c.path in chosen and cap > 0:
                 sp0 = file_spans[0]
-                sp0_lines = sp0.text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-                rel_focus = (
-                    (sp0.focus_line - sp0.line_start + 1)
-                    if sp0.line_start <= sp0.focus_line <= sp0.line_end
-                    else 0
-                )
-                c_ls, c_le, clipped_ex, rc_ex, was_clipped, inc_ln = (
-                    clip_lines_preserving_boundaries(
-                        sp0_lines, 1, len(sp0_lines), cap, focus=rel_focus
-                    )
-                )
-                if clipped_ex:
-                    out_ls = sp0.line_start + c_ls - 1
-                    out_le = sp0.line_start + c_le - 1
-                    item_d["ls"] = out_ls
-                    item_d["le"] = out_le
+                if sp0.folded and len(sp0.text.encode("utf-8", "replace")) <= cap:
+                    item_d["ls"] = sp0.line_start
+                    item_d["le"] = sp0.line_end
                     if c.path == primary:
                         item_d["primary"] = True
-                    item_d["ex"] = clipped_ex
-                    if sp0.complete and not was_clipped and not inc_ln and not sp0.incomplete_line:
-                        item_d["complete"] = True
-                    else:
-                        item_d["partial"] = True
-                    top_ex_red = top_ex_red or sp0.redacted or rc_ex
+                    item_d["ex"] = sp0.text
+                    item_d["folded"] = True
+                    item_d["partial"] = True
+                    top_ex_red = top_ex_red or sp0.redacted
                     ex_added += 1
-                    if len(file_spans) > 1:
-                        if keep_spans:
-                            rem_cap = max(
-                                0, cap - len(clipped_ex.encode("utf-8", "replace")) - 96
-                            )
-                            sibs_out: list[dict[str, Any]] = []
-                            for sp in file_spans[1:]:
-                                if rem_cap < 120:
-                                    spans_dropped = True
-                                    break
-                                sp_lines = (
-                                    sp.text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-                                )
-                                s_focus = (
-                                    (sp.focus_line - sp.line_start + 1)
-                                    if sp.line_start <= sp.focus_line <= sp.line_end
-                                    else 0
-                                )
-                                s_ls, s_le, s_txt, s_red, s_clip, s_inc = (
-                                    clip_lines_preserving_boundaries(
-                                        sp_lines,
-                                        1,
-                                        len(sp_lines),
-                                        min(rem_cap, 1800),
-                                        focus=s_focus,
-                                    )
-                                )
-                                if not s_txt:
-                                    spans_dropped = True
-                                    continue
-                                sp_rec: dict[str, Any] = {
-                                    "ls": sp.line_start + s_ls - 1,
-                                    "le": sp.line_start + s_le - 1,
-                                    "ex": s_txt,
-                                }
-                                if sp.qualname:
-                                    sp_rec["sym"] = sp.qualname
-                                if (
-                                    sp.complete
-                                    and not s_clip
-                                    and not s_inc
-                                    and not sp.incomplete_line
-                                ):
-                                    sp_rec["complete"] = True
-                                else:
-                                    sp_rec["partial"] = True
-                                if sp.redacted or s_red:
-                                    sp_rec["red"] = True
-                                    top_ex_red = True
-                                sibs_out.append(sp_rec)
-                                rem_cap -= len(s_txt.encode("utf-8", "replace")) + 64
-                            if sibs_out:
-                                item_d["spans"] = sibs_out
+                    clipped_ex = sp0.text
+                else:
+                    sp0_lines = sp0.text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+                    rel_focus = (
+                        (sp0.focus_line - sp0.line_start + 1)
+                        if sp0.line_start <= sp0.focus_line <= sp0.line_end
+                        else 0
+                    )
+                    c_ls, c_le, clipped_ex, rc_ex, was_clipped, inc_ln = (
+                        clip_lines_preserving_boundaries(
+                            sp0_lines, 1, len(sp0_lines), cap, focus=rel_focus
+                        )
+                    )
+                    if clipped_ex:
+                        out_ls = sp0.line_start + c_ls - 1
+                        out_le = sp0.line_start + c_le - 1
+                        item_d["ls"] = out_ls
+                        item_d["le"] = out_le
+                        if c.path == primary:
+                            item_d["primary"] = True
+                        item_d["ex"] = clipped_ex
+                        if (
+                            sp0.complete
+                            and not sp0.folded
+                            and not was_clipped
+                            and not inc_ln
+                            and not sp0.incomplete_line
+                        ):
+                            item_d["complete"] = True
                         else:
-                            spans_dropped = True
+                            item_d["partial"] = True
+                        if sp0.folded:
+                            item_d["folded"] = True
+                        top_ex_red = top_ex_red or sp0.redacted or rc_ex
+                        ex_added += 1
+                if clipped_ex and len(file_spans) > 1:
+                    if keep_spans:
+                        rem_cap = max(
+                            0, cap - len(clipped_ex.encode("utf-8", "replace")) - 96
+                        )
+                        sibs_out: list[dict[str, Any]] = []
+                        for sp in file_spans[1:]:
+                            if rem_cap < 120:
+                                spans_dropped = True
+                                break
+                            sp_lines = (
+                                sp.text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+                            )
+                            s_focus = (
+                                (sp.focus_line - sp.line_start + 1)
+                                if sp.line_start <= sp.focus_line <= sp.line_end
+                                else 0
+                            )
+                            s_ls, s_le, s_txt, s_red, s_clip, s_inc = (
+                                clip_lines_preserving_boundaries(
+                                    sp_lines,
+                                    1,
+                                    len(sp_lines),
+                                    min(rem_cap, 1800),
+                                    focus=s_focus,
+                                )
+                            )
+                            if not s_txt:
+                                spans_dropped = True
+                                continue
+                            sp_rec: dict[str, Any] = {
+                                "ls": sp.line_start + s_ls - 1,
+                                "le": sp.line_start + s_le - 1,
+                                "ex": s_txt,
+                            }
+                            if sp.qualname:
+                                sp_rec["sym"] = sp.qualname
+                            if (
+                                sp.complete
+                                and not s_clip
+                                and not s_inc
+                                and not sp.incomplete_line
+                            ):
+                                sp_rec["complete"] = True
+                            else:
+                                sp_rec["partial"] = True
+                            if sp.redacted or s_red:
+                                sp_rec["red"] = True
+                                top_ex_red = True
+                            sibs_out.append(sp_rec)
+                            rem_cap -= len(s_txt.encode("utf-8", "replace")) + 64
+                        if sibs_out:
+                            item_d["spans"] = sibs_out
+                    else:
+                        spans_dropped = True
             cand_out.append(item_d)
         edges_out = (
             [

@@ -1,0 +1,123 @@
+{
+  "repo_files": 50000,
+  "cold_ms": 17368.5,
+  "cold_stage_timings_ms": {
+    "discovery_and_hash": 2642.91,
+    "source_cas": 3678.47,
+    "parse_and_extract": 2232.69,
+    "resolve": 1399.58,
+    "cochange": 0.0,
+    "sqlite_stage": 4127.55,
+    "graph_compile": 376.02,
+    "total": 17133.31
+  },
+  "body_1file_dirty_paths_ms": 87.46,
+  "body_1file_payload_reused": true,
+  "body_1file_stage_timings_ms": {
+    "discovery_and_hash": 0.23,
+    "source_cas": 3.8,
+    "parse_and_extract": 0.39,
+    "resolve": 0.08,
+    "cochange": 0.0,
+    "sqlite_stage": 23.26,
+    "graph_compile": 1.43,
+    "total": 61.64
+  },
+  "struct_1file_dirty_paths_ms": 583.28,
+  "struct_1file_stage_timings_ms": {
+    "discovery_and_hash": 0.32,
+    "source_cas": 4.05,
+    "parse_and_extract": 0.41,
+    "resolve": 0.1,
+    "cochange": 0.0,
+    "sqlite_stage": 15.93,
+    "graph_compile": 499.17,
+    "total": 551.99
+  },
+  "fresh_rebuild_ms": 18136.46,
+  "incremental_equals_full": false,
+  "incremental_signature": {
+    "files": 50000,
+    "inventory": 50000,
+    "nodes": 100002,
+    "edges": 100001,
+    "topology_sha256": "6277e22c2f3f36290d3c6db23feb8a5e5472aa0a95728de8682c02ce204cff8e",
+    "payload_reused": false
+  },
+  "full_signature": {
+    "files": 50000,
+    "inventory": 50000,
+    "nodes": 100002,
+    "edges": 100001,
+    "topology_sha256": "a87fcd728f7333fbb9e4e6e0cbb3d4f74d65c85dc068d22deb733e9ed839fe40",
+    "payload_reused": false
+  },
+  "targets": {
+    "cold_ms_lt": 15000,
+    "dirty_1file_ms_lt": 150
+  },
+  "pack_cas_blobs": true,
+  "cold_ms_loose_cas": 17368.5,
+  "cold_ms_packed_cas": 16661.91,
+  "cold_packed_stage_timings_ms": {
+    "discovery_and_hash": 3692.23,
+    "source_cas": 481.02,
+    "parse_and_extract": 2112.49,
+    "resolve": 2070.3,
+    "cochange": 0.0,
+    "sqlite_stage": 4650.79,
+    "graph_compile": 720.14,
+    "total": 16395.87
+  },
+  "body_1file_dirty_paths_run2_ms": 131.6,
+  "fresh_rebuild_packed_ms": 17855.6,
+  "incremental_equals_full_logical": true,
+  "logical_counts": {
+    "files": 50000,
+    "inventory": 50000,
+    "nodes": 100002,
+    "edges": 100001
+  },
+  "logical_hashes_inc": {
+    "nodes": "061f5ec37dbfc31e",
+    "edges": "298f1670051f51d8"
+  },
+  "logical_hashes_full": {
+    "nodes": "061f5ec37dbfc31e",
+    "edges": "298f1670051f51d8"
+  },
+  "body_1file_run2_stage_timings_ms": {
+    "discovery_and_hash": 0.27,
+    "source_cas": 3.22,
+    "parse_and_extract": 0.33,
+    "resolve": 0.08,
+    "cochange": 0.0,
+    "sqlite_stage": 14.07,
+    "graph_compile": 1.32,
+    "total": 107.3
+  },
+  "cold_ms_packed_cas_quiet": 15296.81,
+  "cold_packed_quiet_stage_timings_ms": {
+    "discovery_and_hash": 3020.09,
+    "source_cas": 501.21,
+    "parse_and_extract": 2280.25,
+    "resolve": 1599.67,
+    "cochange": 0.0,
+    "sqlite_stage": 4395.98,
+    "graph_compile": 809.09,
+    "total": 15048.14
+  },
+  "cold_target_met": true,
+  "dirty_1file_target_met": true,
+  "cold_ms_packed_cas_quiet_bulk_fts": 13952.3,
+  "cold_packed_bulk_fts_stage_timings_ms": {
+    "discovery_and_hash": 2657.94,
+    "source_cas": 476.56,
+    "parse_and_extract": 2147.2,
+    "resolve": 1432.27,
+    "cochange": 0.0,
+    "sqlite_stage": 3958.78,
+    "graph_compile": 358.2,
+    "total": 13703.65
+  }
+}

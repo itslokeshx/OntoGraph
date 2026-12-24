@@ -442,3 +442,33 @@ def persist_scip_evidence(conn: sqlite3.Connection, result: ScipImportResult) ->
             "detail_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             list(result.rows_to_store),
         )
+
+
+_AUTO_SCIP_CANDIDATES: tuple[str, ...] = (
+    "index.scip.json",
+    ".ontograph/scip.json",
+    ".scip/index.scip.json",
+)
+
+
+def discover_local_scip_artifact(workspace_root: Path) -> Path | None:
+    import stat
+
+    root_resolved = workspace_root.resolve()
+    for rel in _AUTO_SCIP_CANDIDATES:
+        cand = root_resolved / rel
+        try:
+            lst = cand.lstat()
+        except OSError:
+            continue
+        if stat.S_ISLNK(lst.st_mode) or not stat.S_ISREG(lst.st_mode):
+            continue
+        if lst.st_size <= 0 or lst.st_size > MAX_SCIP_ARTIFACT_BYTES:
+            continue
+        try:
+            if not cand.resolve().is_relative_to(root_resolved):
+                continue
+        except OSError:
+            continue
+        return cand
+    return None

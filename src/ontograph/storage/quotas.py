@@ -6,6 +6,7 @@ import contextlib
 import os
 import shutil
 import sqlite3
+import stat
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -64,32 +65,45 @@ def measure_cache_breakdown(
     total_files = 0
 
     if cache_dir.is_dir():
-        for dirpath, _dirnames, filenames in os.walk(cache_dir, followlinks=False):
-            dp = Path(dirpath)
-            for fn in filenames:
-                fp = dp / fn
-                try:
-                    st = os.lstat(fp)
-                except OSError:
-                    continue
-                if not os.path.isfile(fp) or os.path.islink(fp):
-                    continue
-                rel = fp.relative_to(cache_dir).as_posix()
-                bname = _bucket_for_rel(rel)
-                b = buckets.setdefault(
-                    bname, {"apparent_bytes": 0, "allocated_bytes": 0, "files": 0}
-                )
-                ino_key = (st.st_dev, st.st_ino)
-                if ino_key not in seen_inodes:
-                    seen_inodes.add(ino_key)
-                    app = int(st.st_size)
-                    alloc = int(getattr(st, "st_blocks", 0)) * 512
-                    b["apparent_bytes"] += app
-                    b["allocated_bytes"] += alloc
-                    total_app += app
-                    total_alloc += alloc
-                b["files"] += 1
-                total_files += 1
+        root_str = str(cache_dir)
+        stack: list[tuple[str, str]] = [(root_str, "")]
+        while stack:
+            cur_abs, cur_rel = stack.pop()
+            try:
+                with os.scandir(cur_abs) as it:
+                    for entry in it:
+                        try:
+                            if entry.is_symlink():
+                                continue
+                            if entry.is_dir(follow_symlinks=False):
+                                rel_sub = f"{cur_rel}{entry.name}/"
+                                stack.append((entry.path, rel_sub))
+                                continue
+                            if not entry.is_file(follow_symlinks=False):
+                                continue
+                            st = entry.stat(follow_symlinks=False)
+                        except OSError:
+                            continue
+                        if not stat.S_ISREG(st.st_mode):
+                            continue
+                        rel = f"{cur_rel}{entry.name}"
+                        bname = _bucket_for_rel(rel)
+                        b = buckets.setdefault(
+                            bname, {"apparent_bytes": 0, "allocated_bytes": 0, "files": 0}
+                        )
+                        ino_key = (st.st_dev, st.st_ino)
+                        if ino_key not in seen_inodes:
+                            seen_inodes.add(ino_key)
+                            app = int(st.st_size)
+                            alloc = int(getattr(st, "st_blocks", 0)) * 512
+                            b["apparent_bytes"] += app
+                            b["allocated_bytes"] += alloc
+                            total_app += app
+                            total_alloc += alloc
+                        b["files"] += 1
+                        total_files += 1
+            except OSError:
+                continue
 
     dbstat_bytes: dict[str, int] = {}
     freelist_bytes = 0
@@ -142,6 +156,7 @@ def enforce_cache_quotas(
     policy: IndexPolicy,
     *,
     dry_run: bool = False,
+    measure_breakdown: bool = True,
 ) -> dict[str, Any]:
     """Evict unreferenced temp/old generations safely without touching active or leased data."""
     row = conn.execute("SELECT ready_gen FROM workspaces LIMIT 1").fetchone()
@@ -209,7 +224,17 @@ def enforce_cache_quotas(
                     shutil.rmtree(pdir, ignore_errors=True)
                     evicted_actions.append(f"evict_payload:{pdir.name}")
 
-    breakdown = measure_cache_breakdown(cache_dir, conn)
+    if not measure_breakdown and policy.max_cache_bytes is None and not dry_run:
+        breakdown: dict[str, Any] = {
+            "cache_dir": str(cache_dir),
+            "skipped": True,
+            "total_apparent_bytes": 0,
+            "total_allocated_bytes": 0,
+            "total_files": 0,
+            "buckets": {},
+        }
+    else:
+        breakdown = measure_cache_breakdown(cache_dir, conn)
     over_quota = bool(
         policy.max_cache_bytes is not None
         and breakdown["total_allocated_bytes"] > policy.max_cache_bytes

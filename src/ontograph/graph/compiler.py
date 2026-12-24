@@ -21,7 +21,7 @@ from ontograph.graph.ontology import (
     REVERSE_OFFSET,
     NodeKind,
 )
-from ontograph.graph.validation import validate_graph_directory
+from ontograph.graph.validation import load_and_validate_manifest, validate_graph_directory
 from ontograph.workspace import ensure_private_dir
 
 
@@ -272,3 +272,65 @@ def compile_ogcsr_generation(
         with contextlib.suppress(OSError):
             tmp_dir.rmdir()
         raise
+
+
+def reuse_ogcsr_generation(
+    prev_graph_dir: Path,
+    dest_dir: Path,
+    *,
+    generation: int,
+    build_config_id: str = "default",
+) -> dict[str, Any] | None:
+    """Publish a new OGCSR generation reusing an unchanged validated payload directory."""
+    prev_manifest_path = prev_graph_dir / "manifest.json"
+    if not prev_manifest_path.is_file():
+        return None
+    try:
+        prev = json.loads(prev_manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(prev, dict):
+        return None
+    if (
+        prev.get("magic") != "OGCSR"
+        or prev.get("format_version") != OGCSR_FORMAT_VERSION
+        or prev.get("schema_version") != SCHEMA_VERSION
+        or prev.get("schema_hash") != ONTOLOGY_SCHEMA_HASH
+    ):
+        return None
+    payload_rel = prev.get("payload_dir")
+    if not isinstance(payload_rel, str) or not payload_rel:
+        return None
+    payload_target = (prev_graph_dir / payload_rel).resolve()
+    if not payload_target.is_dir():
+        return None
+
+    manifest = {k: v for k, v in prev.items() if k != "manifest_sha256"}
+    manifest["generation"] = generation
+    manifest["build_config_id"] = build_config_id
+    manifest["payload_reused"] = True
+    manifest["arrays_bytes_written"] = 0
+    canonical_bytes = json.dumps(
+        manifest, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    manifest["manifest_sha256"] = _sha256_bytes(canonical_bytes)
+
+    parent = ensure_private_dir(dest_dir.parent)
+    tmp_dir = Path(tempfile.mkdtemp(prefix=f".tmp_graph_gen_{generation}_", dir=parent))
+    try:
+        manifest_path = tmp_dir / "manifest.json"
+        manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True), encoding="utf-8")
+        with contextlib.suppress(OSError):
+            os.chmod(manifest_path, 0o600)
+        load_and_validate_manifest(tmp_dir, verify_checksums=False)
+        if dest_dir.exists():
+            raise FileExistsError(f"Graph generation directory already exists: {dest_dir}")
+        os.replace(tmp_dir, dest_dir)
+        return manifest
+    except Exception:
+        for child in tmp_dir.iterdir():
+            with contextlib.suppress(OSError):
+                child.unlink()
+        with contextlib.suppress(OSError):
+            tmp_dir.rmdir()
+        return None

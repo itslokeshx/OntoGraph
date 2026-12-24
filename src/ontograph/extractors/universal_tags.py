@@ -52,6 +52,7 @@ _IMPORT_NODE_TYPES: frozenset[str] = frozenset(
         "preproc_include",
         "import_list",
         "import_or_export",
+        "mod_item",
     }
 )
 _IDENT_NODE_TYPES: frozenset[str] = frozenset(
@@ -75,7 +76,9 @@ _LITERAL_NODE_TYPES: frozenset[str] = frozenset(
     }
 )
 _RECV_RE = re.compile(r"(\$?[A-Za-z_][\w.]*)\s*(?:\.|::|->)\s*([A-Za-z_]\w*)\s*\(")
-_SPEC_RE = re.compile(r'["<]([^">\n]+)[">]|(?:import|use|using)\s+([A-Za-z_][\w.:\\/*]+)')
+_SPEC_RE = re.compile(
+    r'["<]([^">\n]+)[">]|(?:import|use|using|mod)\s+([A-Za-z_][\w.:\\/*]+)'
+)
 _MAX_IDENT_TOKENS = 2048
 _MAX_LITERAL_TOKENS = 256
 _MAX_IMPORTS = 256
@@ -190,6 +193,8 @@ def _extract_imports(
     while stack and len(imports_out) < _MAX_IMPORTS:
         node, depth = stack.pop()
         if node.type in _IMPORT_NODE_TYPES:
+            if node.type == "mod_item" and node.child_by_field_name("body") is not None:
+                continue
             txt = node_text(src, node).strip()
             for m in _SPEC_RE.finditer(txt):
                 spec = (m.group(1) or m.group(2) or "").strip().rstrip(";")

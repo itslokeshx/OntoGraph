@@ -191,6 +191,7 @@ class IndexPolicy:
     pack_cas_blobs: bool = False
     scip_index_path: str | None = None
     enable_scip_provider: bool = False
+    auto_discover_scip: bool = True
     extra: dict[str, str] = field(default_factory=dict)
 
     def policy_fingerprint(self) -> str:

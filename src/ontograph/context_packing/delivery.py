@@ -91,15 +91,16 @@ def record_packed_delivery(
             ):
                 ls_i, le_i = int(it["ls"]), int(it["le"])
                 delivered_primary[p_str] = (ls_i, le_i)
-                inc = bool(it.get("partial") and ls_i == le_i and not it.get("complete"))
-                _mark(
-                    p_str,
-                    ls_i,
-                    le_i,
-                    ex,
-                    eof=bool(it.get("complete") and p_str in eof_set),
-                    inc_line=inc,
-                )
+                if not it.get("folded"):
+                    inc = bool(it.get("partial") and ls_i == le_i and not it.get("complete"))
+                    _mark(
+                        p_str,
+                        ls_i,
+                        le_i,
+                        ex,
+                        eof=bool(it.get("complete") and p_str in eof_set),
+                        inc_line=inc,
+                    )
             for sp in it.get("spans", ()):
                 if not isinstance(sp, dict):
                     continue

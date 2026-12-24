@@ -10,7 +10,10 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Any
 
-from ontograph.context_packing.excerpts import clip_lines_preserving_boundaries
+from ontograph.context_packing.excerpts import (
+    clip_lines_preserving_boundaries,
+    fold_oversized_function,
+)
 from ontograph.graph.ontology import NodeKind
 from ontograph.retrieval.lexical import (
     expand_query_morph_variants,
@@ -587,6 +590,38 @@ class Selection:
             self.name and not cut and not inc and out_ls == self.start and out_le == self.end
         )
         return out_ls, out_le, text, bool(red), complete, whole
+
+    def render_with_folding(
+        self,
+        cap: int,
+        *,
+        query_terms: set[str] | None = None,
+        expand_short_lines: int = 12,
+        expand_short_bytes: int = 480,
+        fold_min_lines: int = 36,
+    ) -> tuple[int, int, str, bool, bool, bool, bool]:
+        lines = self.lines
+        span_len = self.end - self.start + 1
+        raw_est = sum(len(s.encode()) + 1 for s in lines[self.start - 1 : self.end]) - 1
+        hash_comments = self.path.lower().endswith(_HASH_COMMENT_SUFFIXES)
+        if span_len >= fold_min_lines and raw_est > cap:
+            f_ls, f_le, f_txt, f_red, did_fold = fold_oversized_function(
+                lines,
+                self.start,
+                self.end,
+                cap,
+                focus=self.focus,
+                query_terms=query_terms,
+                hash_comments=hash_comments,
+            )
+            if did_fold and f_txt:
+                return f_ls, f_le, f_txt, bool(f_red), False, False, True
+        out_ls, out_le, text, red, complete, whole = self.render(
+            cap,
+            expand_short_lines=expand_short_lines,
+            expand_short_bytes=expand_short_bytes,
+        )
+        return out_ls, out_le, text, red, complete, whole, False
 
 
 def _build_concept_map(terms: set[str]) -> tuple[dict[str, str], set[str]]:

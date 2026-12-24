@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import posixpath
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -254,6 +255,31 @@ def _resolve_single_call(
                                 f"imported_class_member:{recv_base}",
                                 False,
                             )
+            if call.reliability == "tags_ast":
+                for cand in table.by_file_short.get((tfile, call.raw_name), ()):
+                    if cand.subtype not in ("class", "interface", "struct"):
+                        return (
+                            cand,
+                            ResolutionTier.IMPORT_BINDING,
+                            f"namespace_fn:{recv_base}",
+                            False,
+                        )
+                tdir = posixpath.dirname(tfile)
+                src_ext = posixpath.splitext(tfile)[1].lower()
+                if tdir and src_ext == ".go":
+                    for cand in table.by_short_name.get(call.raw_name, ()):
+                        if (
+                            cand.file_path
+                            and posixpath.dirname(cand.file_path) == tdir
+                            and cand.file_path.endswith(".go")
+                            and cand.subtype in ("function", "method")
+                        ):
+                            return (
+                                cand,
+                                ResolutionTier.IMPORT_BINDING,
+                                f"go_pkg_fn:{recv_base}",
+                                False,
+                            )
             return None, ResolutionTier.UNRESOLVED, f"missing_namespace_member:{recv_base}", False
 
         # 1e. Same-file class static call: Box.create(...)
@@ -262,6 +288,35 @@ def _resolve_single_call(
                 target, tier = lookup_class_method(table, supers_map, cand, call.raw_name)
                 if target is not None and _arity_compatible(call.arity, target.signature):
                     return target, tier, f"same_file_class:{recv}", False
+
+        if call.reliability == "tags_ast" and recv == recv_base:
+            src_dir = posixpath.dirname(file_path)
+            src_ext = posixpath.splitext(file_path)[1].lower()
+            same_pkg_hits: list[GraphNode] = []
+            unique_lang_hits: list[GraphNode] = []
+            for cls_cand in table.by_short_name.get(recv, ()):
+                if (
+                    cls_cand.subtype not in ("class", "interface", "struct")
+                    or not cls_cand.file_path
+                ):
+                    continue
+                if posixpath.splitext(cls_cand.file_path)[1].lower() != src_ext:
+                    continue
+                target, _t = lookup_class_method(table, supers_map, cls_cand, call.raw_name)
+                if target is None:
+                    continue
+                unique_lang_hits.append(target)
+                if posixpath.dirname(cls_cand.file_path) == src_dir:
+                    same_pkg_hits.append(target)
+            if len(same_pkg_hits) == 1:
+                return same_pkg_hits[0], ResolutionTier.LEXICAL_SCOPE, f"same_pkg:{recv}", False
+            if len(unique_lang_hits) == 1 and call.raw_name not in _COMMON_SHORT_NAMES:
+                return (
+                    unique_lang_hits[0],
+                    ResolutionTier.LEXICAL_SCOPE,
+                    f"unique_lang_class:{recv}",
+                    False,
+                )
 
         # Builtins / globals never matched against local repo methods
         builtins = (
@@ -375,6 +430,19 @@ def _resolve_single_call(
     if len(same_file_free) > 1:
         return None, ResolutionTier.AMBIGUOUS, "multiple_same_file_decls", False
 
+    if call.reliability == "tags_ast":
+        spec_targets = {
+            tf for tf in imp_res.specifier_map.get(file_path, {}).values() if tf is not None
+        }
+        imp_hits = [
+            cand
+            for tf in sorted(spec_targets)
+            for cand in table.by_file_short.get((tf, name), ())
+            if cand.subtype not in ("class", "interface", "struct") and "." not in cand.qualname
+        ]
+        if len(imp_hits) == 1:
+            return imp_hits[0], ResolutionTier.IMPORT_BINDING, "imported_file_fn", False
+
     # 2e. Conservative unique-global plain call (NEVER trusted by default; preserved as SPECULATIVE)
     if name not in _COMMON_SHORT_NAMES and not re.match(r"^[a-z]$", name):
         pool = (
@@ -389,7 +457,18 @@ def _resolve_single_call(
             and "." not in n.qualname
             and _arity_compatible(call.arity, n.signature)
         ]
+        if call.reliability == "tags_ast" and len(global_free) > 1:
+            src_ext = posixpath.splitext(file_path)[1].lower()
+            same_lang_free = [
+                n
+                for n in global_free
+                if n.file_path and posixpath.splitext(n.file_path)[1].lower() == src_ext
+            ]
+            if len(same_lang_free) == 1:
+                return same_lang_free[0], ResolutionTier.LEXICAL_SCOPE, "same_lang_unique", False
         if len(global_free) == 1:
+            if call.reliability == "tags_ast":
+                return global_free[0], ResolutionTier.LEXICAL_SCOPE, "unique_tags_free", False
             return global_free[0], ResolutionTier.SPECULATIVE, "unique_global_plain", True
         if len(global_free) > 1:
             return None, ResolutionTier.AMBIGUOUS, "ambiguous_global_plain", True

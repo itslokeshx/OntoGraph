@@ -8,10 +8,12 @@ import os
 import posixpath
 import sqlite3
 import subprocess
+import sys
 import threading
 import time
 from collections import Counter
 from collections.abc import Callable
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -25,7 +27,7 @@ from ontograph.config import (
 )
 from ontograph.errors import IndexCancelledError, StorageSpaceError
 from ontograph.extractors import ExtractionResult, parse
-from ontograph.graph.compiler import compile_ogcsr_generation
+from ontograph.graph.compiler import compile_ogcsr_generation, reuse_ogcsr_generation
 from ontograph.graph.models import GraphEdge, GraphNode, ReferenceSite
 from ontograph.graph.ontology import NodeKind, RelationFamily
 from ontograph.index.delta import (
@@ -61,13 +63,18 @@ from ontograph.resolve.receivers import build_inheritance_edges
 from ontograph.resolve.routes import resolve_web_relationships
 from ontograph.resolve.scip import (
     ScipImportResult,
+    discover_local_scip_artifact,
     import_scip_artifact,
     persist_scip_evidence,
 )
 from ontograph.resolve.symbols import SymbolTable, build_symbol_table
 from ontograph.snapshots import WriterLock, recover_and_cleanup_orphans
 from ontograph.storage.database import open_database, write_transaction
-from ontograph.storage.fts import delete_fts_document, upsert_fts_document
+from ontograph.storage.fts import (
+    bulk_insert_fts_documents,
+    delete_fts_document,
+    upsert_fts_document,
+)
 from ontograph.storage.migrations import backup_and_reinitialize
 from ontograph.storage.quotas import check_free_disk_space, enforce_cache_quotas
 from ontograph.storage.source_store import SourceStore
@@ -87,6 +94,7 @@ class SyncOptions:
     synchronous: str = "NORMAL"
     staged_publication: bool = False
     abort_on_stale_enrichment: bool = False
+    dirty_paths: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -152,6 +160,48 @@ def _parse_single_file(
             parse_status=ParseStatus.FAILED,
             has_syntax_errors=True,
         )
+
+
+def _parse_and_serialize_chunk(
+    items: list[tuple[str, str, str, str, bytes]],
+) -> list[tuple[str, str, str, str, ExtractionResult, bytes]]:
+    out: list[tuple[str, str, str, str, ExtractionResult, bytes]] = []
+    for path, sha_v, lang, pver, raw_bytes in items:
+        ext = _parse_single_file(path, raw_bytes, lang, DEFAULT_REGISTRY)
+        out.append((path, sha_v, lang, pver, ext, serialize_extraction(ext)))
+    return out
+
+
+def _load_file_entries_by_paths(
+    conn: sqlite3.Connection,
+    paths: set[str],
+) -> dict[str, InventoryEntry]:
+    from ontograph.index.inventory import EntryKind
+
+    out: dict[str, InventoryEntry] = {}
+    plist = sorted(paths)
+    for i in range(0, len(plist), 400):
+        chunk = plist[i : i + 400]
+        ph = ",".join("?" for _ in chunk)
+        for r in conn.execute(
+            f"SELECT path, language, sha256, size, mtime_ns, parse_status, "
+            f"encoding, encoding_reliable, line_ending FROM files WHERE path IN ({ph})",
+            chunk,
+        ).fetchall():
+            out[str(r[0])] = InventoryEntry(
+                path=str(r[0]),
+                entry_kind=EntryKind.FILE,
+                status=InventoryStatus.INDEXED,
+                language=str(r[1]),
+                sha256=str(r[2]),
+                size=int(r[3]),
+                mtime_ns=int(r[4]),
+                parse_status=ParseStatus(str(r[5])),
+                encoding=str(r[6]),
+                encoding_reliable=bool(r[7]),
+                line_ending=str(r[8]),
+            )
+    return out
 
 
 def _sync_fault(hook: Callable[[str], None] | None, point: str) -> None:
@@ -588,6 +638,12 @@ def sync_workspace(
             backup_and_reinitialize(db_path)
 
         conn = open_database(db_path, synchronous=opts.synchronous)
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS dir_merkle ("
+            "rel_dir TEXT PRIMARY KEY, mtime_ns INTEGER NOT NULL, "
+            "child_count INTEGER NOT NULL, subtree_hash TEXT NOT NULL, "
+            "generation INTEGER NOT NULL)"
+        )
         try:
             # Step 2: Recover/cleanup orphans and determine last committed generation
             recovery_actions = recover_and_cleanup_orphans(cdir, conn)
@@ -658,31 +714,184 @@ def sync_workspace(
                             ss = caps_old.get("scip_sha256")
                             prev_scip_sha = str(ss) if ss is not None else None
 
-            # Step 3: Discovery & SHA-256 inventory (mtime+size hints unless verify_hashes/force)
-            known_hints: dict[str, tuple[int, int, str, str, bool, str]] | None = None
-            if not opts.verify_hashes and not force_rebuild and last_ready_gen > 0:
-                known_hints = {
-                    str(r[0]): (
-                        int(r[1]),
-                        int(r[2]),
-                        str(r[3]),
-                        str(r[4]),
-                        bool(r[5]),
-                        str(r[6]),
-                    )
-                    for r in conn.execute(
-                        "SELECT path, size, mtime_ns, sha256, encoding, encoding_reliable, "
-                        "line_ending FROM files"
-                    ).fetchall()
-                }
+            # Step 3: Discovery & SHA-256 inventory (fast dirty_paths or git-status path when safe)
             t0 = time.perf_counter()
-            inv = discover_inventory(
-                jail,
-                policy=pol,
-                registry=registry,
-                cache_dir=cdir,
-                known_hints=known_hints,
+            from ontograph.index.hashing import SourceObservation, observe_source_bytes
+            from ontograph.index.inventory import EntryKind, InventoryResult
+
+            eff_dirty_paths: list[str] | None = None
+            can_fast_delta = (
+                not opts.verify_hashes
+                and not force_rebuild
+                and last_ready_gen > 0
+                and prev_struct_ready
+                and prev_policy_fp == pol.policy_fingerprint()
+                and prev_base_commit == opts.base_commit
+                and previous_versions == member_versions
             )
+            if can_fast_delta and opts.dirty_paths is not None:
+                eff_dirty_paths = sorted(
+                    {
+                        p.replace("\\", "/").lstrip("/")
+                        for p in opts.dirty_paths
+                        if p and not p.startswith((".", "/"))
+                    }
+                )
+            elif can_fast_delta and (jail.root / ".git").exists():
+                try:
+                    cur_hk_fast = subprocess.check_output(
+                        ["git", "rev-parse", "HEAD"],
+                        cwd=jail.root,
+                        stderr=subprocess.DEVNULL,
+                        text=True,
+                    ).strip()
+                    if prev_history_key is not None and cur_hk_fast == prev_history_key:
+                        raw_st = subprocess.check_output(
+                            ["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"],
+                            cwd=jail.root,
+                            stderr=subprocess.DEVNULL,
+                        )
+                        parts_st = raw_st.split(b"\x00")
+                        cand_dirty: list[str] = []
+                        ok_dirty = True
+                        idx_st = 0
+                        while idx_st < len(parts_st):
+                            rec = parts_st[idx_st]
+                            idx_st += 1
+                            if not rec:
+                                continue
+                            if len(rec) < 4:
+                                ok_dirty = False
+                                break
+                            xy = rec[:2].decode("ascii", "ignore")
+                            p_rel = rec[3:].decode("utf-8", "surrogateescape").replace("\\", "/")
+                            if p_rel.endswith(".gitignore") or p_rel.startswith("."):
+                                ok_dirty = False
+                                break
+                            cand_dirty.append(p_rel)
+                            if xy[0] in ("R", "C") and idx_st < len(parts_st):
+                                p_old = (
+                                    parts_st[idx_st]
+                                    .decode("utf-8", "surrogateescape")
+                                    .replace("\\", "/")
+                                )
+                                idx_st += 1
+                                cand_dirty.append(p_old)
+                            if len(cand_dirty) > 512:
+                                ok_dirty = False
+                                break
+                        if ok_dirty:
+                            eff_dirty_paths = sorted(set(cand_dirty))
+                except (OSError, subprocess.CalledProcessError):
+                    eff_dirty_paths = None
+
+            used_fast_dirty = False
+            if eff_dirty_paths is not None and len(eff_dirty_paths) <= 512:
+                used_fast_dirty = True
+                inv_contents_fast: dict[str, tuple[bytes, SourceObservation]] = {}
+                changes_fast: dict[str, ChangeKind] = {}
+                entries_fast: list[InventoryEntry] = []
+                dirty_eligible: dict[str, InventoryEntry] = {}
+                prev_dirty_rows: dict[str, tuple[str, int, int, str, str, bool, str]] = {}
+                if eff_dirty_paths:
+                    ph_d = ",".join("?" for _ in eff_dirty_paths)
+                    for row_d in conn.execute(
+                        f"SELECT path, sha256, size, mtime_ns, language, encoding, "
+                        f"encoding_reliable, line_ending FROM files WHERE path IN ({ph_d})",
+                        eff_dirty_paths,
+                    ).fetchall():
+                        prev_dirty_rows[str(row_d[0])] = (
+                            str(row_d[1]),
+                            int(row_d[2]),
+                            int(row_d[3]),
+                            str(row_d[4]),
+                            str(row_d[5]),
+                            bool(row_d[6]),
+                            str(row_d[7]),
+                        )
+                for dp in eff_dirty_paths:
+                    spec_lang = registry.detect(dp)
+                    lang_id = spec_lang.language_id if spec_lang else "text"
+                    sup_lvl = spec_lang.support_level if spec_lang else "C"
+                    abs_dp = jail.root / dp
+                    if not abs_dp.exists() or abs_dp.is_symlink():
+                        if dp in prev_dirty_rows:
+                            changes_fast[dp] = ChangeKind.DELETED
+                        continue
+                    try:
+                        safe_dp = jail.safe_open_read(
+                            dp, max_bytes=pol.max_file_bytes, retries=pol.read_retries
+                        )
+                    except (OSError, ValueError):
+                        continue
+                    obs_dp = observe_source_bytes(safe_dp.data)
+                    if obs_dp.is_binary:
+                        if dp in prev_dirty_rows:
+                            changes_fast[dp] = ChangeKind.DELETED
+                        continue
+                    ent_dp = InventoryEntry(
+                        path=dp,
+                        entry_kind=EntryKind.FILE,
+                        status=InventoryStatus.INDEXED,
+                        reason=None,
+                        language=lang_id,
+                        support_level=sup_lvl,
+                        size=safe_dp.size,
+                        mtime_ns=safe_dp.mtime_ns,
+                        sha256=obs_dp.sha256,
+                        parse_status=ParseStatus.NOT_APPLICABLE,
+                        git_tracked=False,
+                        is_binary=False,
+                        encoding=obs_dp.encoding,
+                        encoding_reliable=obs_dp.encoding_reliable,
+                        line_ending=obs_dp.line_ending,
+                    )
+                    prev_r = prev_dirty_rows.get(dp)
+                    if prev_r is None:
+                        changes_fast[dp] = ChangeKind.ADDED
+                    elif prev_r[0] != obs_dp.sha256:
+                        changes_fast[dp] = ChangeKind.MODIFIED
+                    else:
+                        continue
+                    inv_contents_fast[dp] = (safe_dp.data, obs_dp)
+                    entries_fast.append(ent_dp)
+                    dirty_eligible[dp] = ent_dp
+                inv = InventoryResult(
+                    workspace_root=jail.root,
+                    policy_version=pol.policy_version,
+                    policy_fingerprint=pol.policy_fingerprint(),
+                    entries=entries_fast,
+                    contents=inv_contents_fast,
+                    git_repo=(jail.root / ".git").exists(),
+                    directories_scanned=len({posixpath.dirname(p) for p in eff_dirty_paths}),
+                    files_opened=len(inv_contents_fast),
+                    bytes_read=sum(len(v[0]) for v in inv_contents_fast.values()),
+                    bytes_hashed=sum(len(v[0]) for v in inv_contents_fast.values()),
+                )
+            else:
+                known_hints: dict[str, tuple[int, int, str, str, bool, str]] | None = None
+                if not opts.verify_hashes and not force_rebuild and last_ready_gen > 0:
+                    known_hints = {
+                        str(r[0]): (
+                            int(r[1]),
+                            int(r[2]),
+                            str(r[3]),
+                            str(r[4]),
+                            bool(r[5]),
+                            str(r[6]),
+                        )
+                        for r in conn.execute(
+                            "SELECT path, size, mtime_ns, sha256, encoding, encoding_reliable, "
+                            "line_ending FROM files"
+                        ).fetchall()
+                    }
+                inv = discover_inventory(
+                    jail,
+                    policy=pol,
+                    registry=registry,
+                    cache_dir=cdir,
+                    known_hints=known_hints,
+                )
             timings["discovery_and_hash"] = (time.perf_counter() - t0) * 1000.0
             _active_label = "UPDATING" if last_ready_gen > 0 else "INDEXING"
             _disc_total = len(inv.entries)
@@ -724,14 +933,45 @@ def sync_workspace(
                 and prev_history_key != cur_history_key
             )
 
-            changes, has_changes = classify_changes(
-                inv,
-                conn,
-                prev_policy_fp=prev_policy_fp,
-                prev_base_commit=prev_base_commit,
-                new_base_commit=opts.base_commit,
-                force=force_rebuild,
-            )
+            if used_fast_dirty:
+                changes = changes_fast
+                has_changes = bool(changes)
+                history_changed = False
+                if any(
+                    posixpath.basename(p)
+                    in (
+                        "tsconfig.json",
+                        "jsconfig.json",
+                        "package.json",
+                        "pyproject.toml",
+                        "__init__.py",
+                    )
+                    for p in changes
+                ):
+                    used_fast_dirty = False
+                    inv = discover_inventory(
+                        jail,
+                        policy=pol,
+                        registry=registry,
+                        cache_dir=cdir,
+                    )
+                    changes, has_changes = classify_changes(
+                        inv,
+                        conn,
+                        prev_policy_fp=prev_policy_fp,
+                        prev_base_commit=prev_base_commit,
+                        new_base_commit=opts.base_commit,
+                        force=force_rebuild,
+                    )
+            else:
+                changes, has_changes = classify_changes(
+                    inv,
+                    conn,
+                    prev_policy_fp=prev_policy_fp,
+                    prev_base_commit=prev_base_commit,
+                    new_base_commit=opts.base_commit,
+                    force=force_rebuild,
+                )
             if last_ready_gen and not force_rebuild and previous_versions != member_versions:
                 for member_spec in registry.all_specs():
                     if (
@@ -763,19 +1003,27 @@ def sync_workspace(
 
             # Verify CAS blobs exist if --verify-hashes or recovery asked
             cas = SourceStore(cdir / "cas", pack_conn=conn)
+            eff_scip_path: Path | None = None
+            eff_scip_enabled = bool(pol.enable_scip_provider and pol.scip_index_path)
+            if eff_scip_enabled and pol.scip_index_path:
+                eff_scip_path = Path(pol.scip_index_path)
+            elif pol.auto_discover_scip and not pol.scip_index_path:
+                auto_scip = discover_local_scip_artifact(jail.root)
+                if auto_scip is not None:
+                    eff_scip_path = auto_scip
+                    eff_scip_enabled = True
             cur_scip_sha: str | None = None
-            if pol.enable_scip_provider and pol.scip_index_path:
-                sp = Path(pol.scip_index_path)
-                if sp.is_file():
+            if eff_scip_enabled and eff_scip_path is not None:
+                if eff_scip_path.is_file():
                     from ontograph.index.hashing import sha256_bytes as _sha_scip
 
                     with contextlib.suppress(OSError):
-                        cur_scip_sha = _sha_scip(sp.read_bytes())
+                        cur_scip_sha = _sha_scip(eff_scip_path.read_bytes())
                 else:
-                    cur_scip_sha = "MISSING:" + str(sp)
+                    cur_scip_sha = "MISSING:" + str(eff_scip_path)
             scip_changed = (
                 (prev_scip_sha or None) != (cur_scip_sha or None)
-                if (pol.enable_scip_provider or prev_scip_sha is not None)
+                if (eff_scip_enabled or prev_scip_sha is not None)
                 else False
             )
 
@@ -807,14 +1055,14 @@ def sync_workspace(
                 }
                 scip_res_only = (
                     import_scip_artifact(
-                        scip_path=Path(pol.scip_index_path),
+                        scip_path=eff_scip_path,
                         workspace_root=jail.root,
                         file_hashes=fhashes_scip,
                         read_source_bytes=lambda rp: cas.recover_bytes(fhashes_scip[rp]),
                         static_refs_by_span=srefs_scip,
                         static_symbol_keys=ssyms_scip,
                     )
-                    if pol.enable_scip_provider and pol.scip_index_path
+                    if eff_scip_enabled and eff_scip_path is not None
                     else ScipImportResult(
                         provider_state="disabled",
                         provider_version="none",
@@ -920,18 +1168,89 @@ def sync_workspace(
 
             # Step 4-5: Prepare & durably publish changed source blobs in CAS
             t0 = time.perf_counter()
-            eligible_entries: dict[str, InventoryEntry] = {
-                e.path: e
-                for e in inv.entries
-                if e.status in (InventoryStatus.INDEXED, InventoryStatus.PARTIAL)
-                and e.sha256 is not None
-            }
+            all_known_fast: set[str] | None = None
+            total_eligible_fast: int | None = None
+            pkg_cfg_dirs_fast: set[str] | None = None
+            if used_fast_dirty:
+                cfg_names_fast = (
+                    "package.json",
+                    "tsconfig.json",
+                    "jsconfig.json",
+                    "pyproject.toml",
+                )
+                pkg_keys = [
+                    str(r[0])
+                    for r in conn.execute(
+                        "SELECT symbol_key FROM nodes WHERE kind = ?", (int(NodeKind.PACKAGE),)
+                    ).fetchall()
+                ]
+                pkg_dirs_list = [
+                    (pk.removeprefix("pkg:").strip("/") if pk.startswith("pkg:") else "")
+                    for pk in pkg_keys
+                ]
+                if "" not in pkg_dirs_list:
+                    pkg_dirs_list.append("")
+                pkg_cfg_dirs_fast = set(pkg_dirs_list)
+                cand_cfg_paths = sorted(
+                    {
+                        f"{d}/{cn}" if d else cn
+                        for d in pkg_dirs_list
+                        for cn in cfg_names_fast
+                    }
+                )
+                cfg_rows: list[Any] = []
+                for i_cfg in range(0, len(cand_cfg_paths), 400):
+                    ch_cfg = cand_cfg_paths[i_cfg : i_cfg + 400]
+                    ph_cfg = ",".join("?" for _ in ch_cfg)
+                    cfg_rows.extend(
+                        conn.execute(
+                            f"SELECT path, language, sha256, size, mtime_ns, parse_status, "
+                            f"encoding, encoding_reliable, line_ending FROM files "
+                            f"WHERE path IN ({ph_cfg})",
+                            ch_cfg,
+                        ).fetchall()
+                    )
+                eligible_entries: dict[str, InventoryEntry] = {
+                    str(r[0]): InventoryEntry(
+                        path=str(r[0]),
+                        entry_kind=EntryKind.FILE,
+                        status=InventoryStatus.INDEXED,
+                        language=str(r[1]),
+                        sha256=str(r[2]),
+                        size=int(r[3]),
+                        mtime_ns=int(r[4]),
+                        parse_status=ParseStatus(str(r[5])),
+                        encoding=str(r[6]),
+                        encoding_reliable=bool(r[7]),
+                        line_ending=str(r[8]),
+                    )
+                    for r in cfg_rows
+                    if str(r[0]) not in changes
+                }
+                eligible_entries.update(dirty_eligible)
+                total_files_db = int(conn.execute("SELECT COUNT(*) FROM files").fetchone()[0])
+                delta_added = sum(1 for ck_d in changes.values() if ck_d == ChangeKind.ADDED)
+                delta_deleted = sum(1 for ck_d in changes.values() if ck_d == ChangeKind.DELETED)
+                total_eligible_fast = max(0, total_files_db + delta_added - delta_deleted)
+            else:
+                eligible_entries = {
+                    e.path: e
+                    for e in inv.entries
+                    if e.status in (InventoryStatus.INDEXED, InventoryStatus.PARTIAL)
+                    and e.sha256 is not None
+                }
             wrote_cas = False
             pack_conn_tx = write_transaction(conn) if pol.pack_cas_blobs else None
             if pack_conn_tx is not None:
                 pack_conn_tx.__enter__()
             try:
-                for path, entry in eligible_entries.items():
+                cas_iter = (
+                    dirty_eligible.items()
+                    if used_fast_dirty
+                    else eligible_entries.items()
+                )
+                packed_batch: list[tuple[bytes, str | None]] = []
+                for path, entry in cas_iter:
                     ck = changes.get(path)
                     if (
                         not force_rebuild
@@ -953,13 +1272,17 @@ def sync_workspace(
                     else:
                         raw_to_put, _obs = inv.contents[path]
                     if pol.pack_cas_blobs:
-                        cas.put_packed_bytes(
-                            raw_to_put, conn, expected_sha256=entry.sha256
-                        )
+                        packed_batch.append((raw_to_put, entry.sha256))
                     else:
                         cas.put_bytes(
                             raw_to_put, expected_sha256=entry.sha256, fsync_each=False
                         )
+                        wrote_cas = True
+                if (
+                    pol.pack_cas_blobs
+                    and packed_batch
+                    and cas.put_packed_batch(packed_batch, conn) > 0
+                ):
                     wrote_cas = True
             except BaseException as exc_pack:
                 if pack_conn_tx is not None:
@@ -974,41 +1297,34 @@ def sync_workspace(
 
             _sync_fault(_fault_hook, "before_parse")
 
-            # Step 6b: Parse ONLY changed/uncached files (avoid decompressing untouched files)
+            # Step 6b: Parse ONLY changed/uncached files (parallel bounded ThreadPoolExecutor)
             t0 = time.perf_counter()
             newly_parsed: dict[str, ExtractionResult] = {}
             new_cache_rows: list[tuple[str, str, str, str, bytes]] = []
-            cached_keys: set[tuple[str, str, str, str]] = {
-                (str(r[0]), str(r[1]), str(r[2]), str(r[3]))
-                for r in conn.execute(
-                    "SELECT path, sha256, language, parser_version FROM extraction_cache"
-                ).fetchall()
-            }
+            if used_fast_dirty:
+                check_pool = sorted(dirty_eligible)
+                cached_keys: set[tuple[str, str, str, str]] = set()
+                if check_pool:
+                    ph_ck = ",".join("?" for _ in check_pool)
+                    cached_keys = {
+                        (str(r[0]), str(r[1]), str(r[2]), str(r[3]))
+                        for r in conn.execute(
+                            f"SELECT path, sha256, language, parser_version "
+                            f"FROM extraction_cache WHERE path IN ({ph_ck})",
+                            check_pool,
+                        ).fetchall()
+                    }
+            else:
+                check_pool = sorted(eligible_entries)
+                cached_keys = {
+                    (str(r[0]), str(r[1]), str(r[2]), str(r[3]))
+                    for r in conn.execute(
+                        "SELECT path, sha256, language, parser_version FROM extraction_cache"
+                    ).fetchall()
+                }
 
-            _prog_last_ts = time.perf_counter()
-            _prog_processed = 0
-            _prog_partial = 0
-            _prog_failed = 0
-            for path in sorted(eligible_entries):
-                _prog_processed += 1
-                def _emit_paused_parse(
-                    p: int = _prog_processed,
-                    pa: int = _prog_partial,
-                    fa: int = _prog_failed,
-                ) -> None:
-                    _emit_prog(
-                        "PAUSED",
-                        "parsing",
-                        discovered=_disc_total,
-                        processed=p,
-                        indexed=max(0, p - fa),
-                        partial=pa,
-                        excluded=_excl_total,
-                        failed=fa,
-                        generation=last_ready_gen,
-                    )
-
-                _check_pause_cancel(cancel_event, pause_event, emit_paused=_emit_paused_parse)
+            to_parse: list[tuple[str, str, str, str, bytes]] = []
+            for path in check_pool:
                 entry = eligible_entries[path]
                 lang = entry.language or "text"
                 spec = registry.get(lang)
@@ -1016,7 +1332,106 @@ def sync_workspace(
                 assert entry.sha256 is not None
                 ckey = (path, entry.sha256, lang, pver)
                 if not force_rebuild and ckey in cached_keys:
-                    if _prog_processed % 256 == 0 and (time.perf_counter() - _prog_last_ts) >= 0.15:
+                    continue
+                if path in inv.contents:
+                    raw_bytes, _obs = inv.contents[path]
+                else:
+                    raw_bytes = cas.recover_bytes(entry.sha256)
+                to_parse.append((path, entry.sha256, lang, pver, raw_bytes))
+
+            _prog_last_ts = time.perf_counter()
+            _prog_processed = len(eligible_entries) - len(to_parse)
+            _prog_partial = 0
+            _prog_failed = 0
+            max_workers = min(4, max(1, os.cpu_count() or 1))
+            if (
+                len(to_parse) >= 512
+                and max_workers > 1
+                and sys.platform != "win32"
+                and registry is DEFAULT_REGISTRY
+            ):
+                chunk_size = 512
+                chunks = [
+                    to_parse[off : off + chunk_size]
+                    for off in range(0, len(to_parse), chunk_size)
+                ]
+                with ProcessPoolExecutor(max_workers=max_workers) as p_exec:
+                    for res_chunk in p_exec.map(_parse_and_serialize_chunk, chunks):
+                        _check_pause_cancel(cancel_event, pause_event)
+                        for path, sha_v, lang, pver, ext, payload in res_chunk:
+                            _prog_processed += 1
+                            if ext.parse_status == ParseStatus.PARTIAL:
+                                _prog_partial += 1
+                            elif ext.parse_status == ParseStatus.FAILED:
+                                _prog_failed += 1
+                            newly_parsed[path] = ext
+                            new_cache_rows.append((path, sha_v, lang, pver, payload))
+                        if (time.perf_counter() - _prog_last_ts) >= 0.15:
+                            _prog_last_ts = time.perf_counter()
+                            _emit_prog(
+                                _active_label,
+                                "parsing",
+                                discovered=_disc_total,
+                                processed=_prog_processed,
+                                indexed=max(0, _prog_processed - _prog_failed),
+                                partial=_prog_partial,
+                                excluded=_excl_total,
+                                failed=_prog_failed,
+                                generation=last_ready_gen,
+                            )
+            elif len(to_parse) >= 16 and max_workers > 1:
+                chunk_size = 256
+                with ThreadPoolExecutor(max_workers=max_workers) as executor:
+                    for offset in range(0, len(to_parse), chunk_size):
+                        _check_pause_cancel(cancel_event, pause_event)
+                        chunk = to_parse[offset : offset + chunk_size]
+                        futs = [
+                            (
+                                item,
+                                executor.submit(
+                                    _parse_single_file, item[0], item[4], item[2], registry
+                                ),
+                            )
+                            for item in chunk
+                        ]
+                        for (path, sha_v, lang, pver, _rb), fut in futs:
+                            ext = fut.result()
+                            _prog_processed += 1
+                            if ext.parse_status == ParseStatus.PARTIAL:
+                                _prog_partial += 1
+                            elif ext.parse_status == ParseStatus.FAILED:
+                                _prog_failed += 1
+                            newly_parsed[path] = ext
+                            new_cache_rows.append(
+                                (path, sha_v, lang, pver, serialize_extraction(ext))
+                            )
+                        if (time.perf_counter() - _prog_last_ts) >= 0.15:
+                            _prog_last_ts = time.perf_counter()
+                            _emit_prog(
+                                _active_label,
+                                "parsing",
+                                discovered=_disc_total,
+                                processed=_prog_processed,
+                                indexed=max(0, _prog_processed - _prog_failed),
+                                partial=_prog_partial,
+                                excluded=_excl_total,
+                                failed=_prog_failed,
+                                generation=last_ready_gen,
+                            )
+            else:
+                for path, sha_v, lang, pver, raw_bytes in to_parse:
+                    _prog_processed += 1
+                    _check_pause_cancel(cancel_event, pause_event)
+                    ext = _parse_single_file(path, raw_bytes, lang, registry)
+                    if ext.parse_status == ParseStatus.PARTIAL:
+                        _prog_partial += 1
+                    elif ext.parse_status == ParseStatus.FAILED:
+                        _prog_failed += 1
+                    newly_parsed[path] = ext
+                    new_cache_rows.append(
+                        (path, sha_v, lang, pver, serialize_extraction(ext))
+                    )
+                    if _prog_processed % 64 == 0 or (time.perf_counter() - _prog_last_ts) >= 0.15:
                         _prog_last_ts = time.perf_counter()
                         _emit_prog(
                             _active_label,
@@ -1029,33 +1444,6 @@ def sync_workspace(
                             failed=_prog_failed,
                             generation=last_ready_gen,
                         )
-                    continue
-                if path in inv.contents:
-                    raw_bytes, _obs = inv.contents[path]
-                else:
-                    raw_bytes = cas.recover_bytes(entry.sha256)
-                ext = _parse_single_file(path, raw_bytes, lang, registry)
-                if ext.parse_status == ParseStatus.PARTIAL:
-                    _prog_partial += 1
-                elif ext.parse_status == ParseStatus.FAILED:
-                    _prog_failed += 1
-                newly_parsed[path] = ext
-                new_cache_rows.append(
-                    (path, entry.sha256, lang, pver, serialize_extraction(ext))
-                )
-                if _prog_processed % 64 == 0 or (time.perf_counter() - _prog_last_ts) >= 0.15:
-                    _prog_last_ts = time.perf_counter()
-                    _emit_prog(
-                        _active_label,
-                        "parsing",
-                        discovered=_disc_total,
-                        processed=_prog_processed,
-                        indexed=max(0, _prog_processed - _prog_failed),
-                        partial=_prog_partial,
-                        excluded=_excl_total,
-                        failed=_prog_failed,
-                        generation=last_ready_gen,
-                    )
             parsed_count = len(newly_parsed)
             reused_count = len(eligible_entries) - parsed_count
             timings["parse_and_extract"] = (time.perf_counter() - t0) * 1000.0
@@ -1105,15 +1493,20 @@ def sync_workspace(
                 conn=conn,
                 newly_parsed=newly_parsed,
                 eligible_entries=eligible_entries,
+                total_eligible_override=total_eligible_fast,
             )
 
             file_hashes = {p: str(e.sha256) for p, e in eligible_entries.items()}
             cfg_names = ("package.json", "tsconfig.json", "jsconfig.json", "pyproject.toml")
-            pkg_cfg_dirs = {
-                posixpath.dirname(p)
-                for p in eligible_entries
-                if posixpath.basename(p) in cfg_names
-            }
+            pkg_cfg_dirs = (
+                set(pkg_cfg_dirs_fast)
+                if pkg_cfg_dirs_fast is not None
+                else {
+                    posixpath.dirname(p)
+                    for p in eligible_entries
+                    if posixpath.basename(p) in cfg_names
+                }
+            )
             pkg_cfg_dirs.add("")
 
             only_cochange = (
@@ -1144,6 +1537,28 @@ def sync_workspace(
                     )
                 timings["cochange"] = (time.perf_counter() - t0_co) * 1000.0
             elif change_plan.full_rebuild_reason is not None:
+                if change_plan.full_rebuild_reason is not None and used_fast_dirty:
+                    used_fast_dirty = False
+                    all_known_fast = None
+                    inv = discover_inventory(
+                        jail,
+                        policy=pol,
+                        registry=registry,
+                        cache_dir=cdir,
+                    )
+                    eligible_entries = {
+                        e.path: e
+                        for e in inv.entries
+                        if e.status in (InventoryStatus.INDEXED, InventoryStatus.PARTIAL)
+                        and e.sha256 is not None
+                    }
+                    file_hashes = {p: str(e.sha256) for p, e in eligible_entries.items()}
+                    pkg_cfg_dirs = {
+                        posixpath.dirname(p)
+                        for p in eligible_entries
+                        if posixpath.basename(p) in cfg_names
+                    }
+                    pkg_cfg_dirs.add("")
                 # Full resolution build (cold index, >30% rewrite, policy or root config change)
                 t0_load = time.perf_counter()
                 extractions = load_cached_extractions_for_paths(
@@ -1252,13 +1667,43 @@ def sync_workspace(
                         elif entry.sha256 is not None:
                             cfg_contents[path] = (cas.recover_bytes(entry.sha256), None)
 
+                if used_fast_dirty and (
+                    any(k != ChangeKind.MODIFIED for k in changes.values())
+                    or any(
+                        bool(newly_parsed[p].imports)
+                        for p in active_affected
+                        if p in newly_parsed
+                    )
+                ):
+                    all_known_fast = {
+                        str(r[0]) for r in conn.execute("SELECT path FROM files").fetchall()
+                    }
+                    for p_chg, ck_chg in changes.items():
+                        if ck_chg == ChangeKind.DELETED:
+                            all_known_fast.discard(p_chg)
+                        elif p_chg in dirty_eligible:
+                            all_known_fast.add(p_chg)
+
                 ctx_paths = gather_context_paths_for_delta(
                     conn,
                     active_affected,
                     eligible_entries,
                     newly_parsed=newly_parsed,
                     cfg_contents=cfg_contents,
+                    all_known_override=all_known_fast,
                 )
+                if used_fast_dirty:
+                    missing_ctx = {
+                        p for p in (ctx_paths | active_affected) if p not in eligible_entries
+                    }
+                    if all_known_fast is not None:
+                        missing_ctx &= all_known_fast
+                    if missing_ctx:
+                        loaded_ctx = _load_file_entries_by_paths(conn, missing_ctx)
+                        eligible_entries.update(loaded_ctx)
+                        for lp, lent in loaded_ctx.items():
+                            if lent.sha256 is not None:
+                                file_hashes[lp] = lent.sha256
                 t0_load = time.perf_counter()
                 extractions = load_cached_extractions_for_paths(
                     conn,
@@ -1274,7 +1719,7 @@ def sync_workspace(
                 ctx_hashes = {p: file_hashes[p] for p in ctx_paths if p in file_hashes}
                 ctx_contents: dict[str, tuple[bytes, object]] = dict(cfg_contents)
 
-                all_known = set(eligible_entries)
+                all_known = all_known_fast if all_known_fast is not None else set(eligible_entries)
                 removed_set = set(change_plan.removed_paths)
                 excluded_sql = active_affected | removed_set
 
@@ -1457,7 +1902,7 @@ def sync_workspace(
             )
             scip_res_full = (
                 import_scip_artifact(
-                    scip_path=Path(pol.scip_index_path),
+                    scip_path=eff_scip_path,
                     workspace_root=jail.root,
                     file_hashes=file_hashes,
                     read_source_bytes=lambda rp: (
@@ -1471,7 +1916,7 @@ def sync_workspace(
                     },
                     static_symbol_keys={k: k for k in all_nodes},
                 )
-                if pol.enable_scip_provider and pol.scip_index_path
+                if eff_scip_enabled and eff_scip_path is not None
                 else ScipImportResult(
                     provider_state="disabled",
                     provider_version="none",
@@ -1769,21 +2214,44 @@ def sync_workspace(
                                     (fid_new, path, extractions[path], eligible_entries[path])
                                 )
 
-                    for fid, path, ext, entry in fts_updates:
-                        if path in inv.contents:
-                            raw_bytes, obs = inv.contents[path]
-                            body_txt = (
-                                obs.text
-                                if obs.text is not None
-                                else raw_bytes.decode("utf-8", "replace")
+                    if last_ready_gen == 0 and not existing_file_rows and fts_updates:
+                        bulk_rows: list[tuple[int, str, str, str, str]] = []
+                        for fid, path, ext, entry in fts_updates:
+                            if path in inv.contents:
+                                raw_bytes, obs = inv.contents[path]
+                                body_txt = (
+                                    obs.text
+                                    if obs.text is not None
+                                    else raw_bytes.decode("utf-8", "replace")
+                                )
+                            else:
+                                assert entry.sha256 is not None
+                                body_txt = cas.recover_bytes(entry.sha256).decode(
+                                    "utf-8", "replace"
+                                )
+                            bulk_rows.append(
+                                (fid, path, ext.identifiers_text, ext.literals_text, body_txt)
                             )
-                        else:
-                            assert entry.sha256 is not None
-                            body_txt = cas.recover_bytes(entry.sha256).decode("utf-8", "replace")
-                        upsert_fts_document(
-                            conn, fid, path, ext.identifiers_text, ext.literals_text, body_txt
-                        )
-                        wc["sql_fts_touched"] += 1
+                        bulk_insert_fts_documents(conn, bulk_rows)
+                        wc["sql_fts_touched"] += len(bulk_rows)
+                    else:
+                        for fid, path, ext, entry in fts_updates:
+                            if path in inv.contents:
+                                raw_bytes, obs = inv.contents[path]
+                                body_txt = (
+                                    obs.text
+                                    if obs.text is not None
+                                    else raw_bytes.decode("utf-8", "replace")
+                                )
+                            else:
+                                assert entry.sha256 is not None
+                                body_txt = cas.recover_bytes(entry.sha256).decode(
+                                    "utf-8", "replace"
+                                )
+                            upsert_fts_document(
+                                conn, fid, path, ext.identifiers_text, ext.literals_text, body_txt
+                            )
+                            wc["sql_fts_touched"] += 1
 
                     conn.execute(
                         "INSERT OR REPLACE INTO generation_sources(gen, path, sha256) "
@@ -1935,6 +2403,36 @@ def sync_workspace(
                             "INSERT OR IGNORE INTO lookup_deps(file_path, dep_key) VALUES (?, ?)",
                             dep_rows,
                         )
+                    import hashlib as _hl_m
+
+                    dir_agg: dict[str, list[tuple[str, int, str]]] = {}
+                    for fp_m, ent_m in eligible_entries.items():
+                        dm = posixpath.dirname(fp_m)
+                        dir_agg.setdefault(dm, []).append(
+                            (posixpath.basename(fp_m), ent_m.mtime_ns, ent_m.sha256 or "")
+                        )
+                    merkle_rows: list[tuple[str, int, int, str, int]] = []
+                    for dm, kids in sorted(dir_agg.items()):
+                        kids_s = sorted(kids)
+                        h_obj = _hl_m.sha256()
+                        for kn, km, ks in kids_s:
+                            h_obj.update(f"{kn}:{km}:{ks}\n".encode())
+                        try:
+                            d_st = os.stat(jail.root / dm if dm else jail.root)
+                            d_mt = d_st.st_mtime_ns
+                        except OSError:
+                            d_mt = 0
+                        merkle_rows.append(
+                            (dm, d_mt, len(kids_s), h_obj.hexdigest()[:16], next_gen)
+                        )
+                    conn.execute("DELETE FROM dir_merkle")
+                    if merkle_rows:
+                        conn.executemany(
+                            "INSERT INTO dir_merkle"
+                            "(rel_dir, mtime_ns, child_count, subtree_hash, generation) "
+                            "VALUES (?, ?, ?, ?, ?)",
+                            merkle_rows,
+                        )
                 else:
                     # Surgical delta reconciliation
                     assert ctx_table is not None
@@ -1954,8 +2452,42 @@ def sync_workspace(
                         new_deps=new_deps,
                         cas=cas,
                         next_gen=next_gen,
+                        partial_inventory=used_fast_dirty,
+                        last_ready_gen=last_ready_gen,
                     )
                     wc.update(delta_wc)
+                    if used_fast_dirty and changes:
+                        import hashlib as _hl_md
+
+                        touched_dirs = sorted({posixpath.dirname(p) for p in changes})
+                        for dm in touched_dirs:
+                            d_rows = conn.execute(
+                                "SELECT path, mtime_ns, sha256 FROM files "
+                                "WHERE path LIKE ? ORDER BY path ASC",
+                                (f"{dm}/%" if dm else "%",),
+                            ).fetchall()
+                            kids_d = [
+                                (posixpath.basename(str(r[0])), int(r[1]), str(r[2]))
+                                for r in d_rows
+                                if posixpath.dirname(str(r[0])) == dm
+                            ]
+                            if not kids_d:
+                                conn.execute("DELETE FROM dir_merkle WHERE rel_dir = ?", (dm,))
+                                continue
+                            kids_d.sort()
+                            h_d = _hl_md.sha256()
+                            for kn, km, ks in kids_d:
+                                h_d.update(f"{kn}:{km}:{ks}\n".encode())
+                            try:
+                                d_mt = os.stat(jail.root / dm if dm else jail.root).st_mtime_ns
+                            except OSError:
+                                d_mt = 0
+                            conn.execute(
+                                "INSERT OR REPLACE INTO dir_merkle"
+                                "(rel_dir, mtime_ns, child_count, subtree_hash, generation) "
+                                "VALUES (?, ?, ?, ?, ?)",
+                                (dm, d_mt, len(kids_d), h_d.hexdigest()[:16], next_gen),
+                            )
                     if history_changed and pol.cochange_enabled:
                         conn.execute(
                             "DELETE FROM edges WHERE family = ?",
@@ -2006,13 +2538,27 @@ def sync_workspace(
 
                 # Steps 10–14: Compile & validate OGCSR v1 (reusing unchanged payload)
                 t0_g = time.perf_counter()
-                manifest = compile_ogcsr_generation(
-                    conn,
-                    graph_dir,
-                    generation=next_gen,
-                    build_config_id=inv.policy_fingerprint,
-                    payload_root=cdir / "graph_payloads",
-                )
+                manifest: dict[str, Any] | None = None
+                if (
+                    change_plan.full_rebuild_reason is None
+                    and not only_cochange
+                    and last_ready_gen > 0
+                    and wc.get("ogcsr_topology_changed", 1) == 0
+                ):
+                    manifest = reuse_ogcsr_generation(
+                        cdir / f"graph_gen_{last_ready_gen}",
+                        graph_dir,
+                        generation=next_gen,
+                        build_config_id=inv.policy_fingerprint,
+                    )
+                if manifest is None:
+                    manifest = compile_ogcsr_generation(
+                        conn,
+                        graph_dir,
+                        generation=next_gen,
+                        build_config_id=inv.policy_fingerprint,
+                        payload_root=cdir / "graph_payloads",
+                    )
                 manifest_sha = str(manifest["manifest_sha256"])
                 wc["graph_bytes_written"] = int(manifest.get("arrays_bytes_written", 0))
                 wc["payload_reused"] = 1 if manifest.get("payload_reused") else 0
@@ -2045,26 +2591,40 @@ def sync_workspace(
             )
 
             # Step 18: Clean up prior unleased graph generations & old unreferenced CAS blobs
-            gc_actions = recover_and_cleanup_orphans(cdir, conn)
-            recovery_actions.extend(gc_actions)
+            if last_ready_gen > 0 and not (used_fast_dirty and len(changes) <= 16):
+                gc_actions = recover_and_cleanup_orphans(cdir, conn)
+                recovery_actions.extend(gc_actions)
 
-            # Retain only source hashes still referenced by active generation or leased generations
-            retained_hashes: set[str] = {
-                str(r[0])
+            skip_cas_gc = last_ready_gen == 0 or (
+                used_fast_dirty
+                and len(changes) <= 16
+                and next_gen % 16 != 0
+                and pol.max_cache_bytes is None
+            )
+            if not skip_cas_gc:
+                kept_gens_gc: list[int] = [next_gen]
+                for item in cdir.iterdir():
+                    if item.name.startswith("graph_gen_") and item.is_dir():
+                        with contextlib.suppress(ValueError):
+                            kept_gens_gc.append(int(item.name.removeprefix("graph_gen_")))
+                min_kept_gen = min(kept_gens_gc)
+                retained_hashes: set[str] = {
+                    str(r[0])
+                    for r in conn.execute("SELECT DISTINCT sha256 FROM files").fetchall()
+                }
                 for r in conn.execute(
-                    "SELECT DISTINCT sha256 FROM generation_sources WHERE gen = ?", (next_gen,)
-                ).fetchall()
-            }
-            for item in cdir.iterdir():
-                if item.name.startswith("graph_gen_") and item.is_dir():
-                    with contextlib.suppress(ValueError):
-                        g = int(item.name.removeprefix("graph_gen_"))
-                        for r in conn.execute(
-                            "SELECT DISTINCT sha256 FROM generation_sources WHERE gen = ?", (g,)
-                        ).fetchall():
-                            retained_hashes.add(str(r[0]))
-            cas.gc_unreferenced(retained_hashes)
-            quota_res = enforce_cache_quotas(cdir, conn, pol, dry_run=False)
+                    "SELECT DISTINCT sha256 FROM generation_sources WHERE gen >= ?",
+                    (min_kept_gen,),
+                ).fetchall():
+                    retained_hashes.add(str(r[0]))
+                cas.gc_unreferenced(retained_hashes)
+            quota_res = enforce_cache_quotas(
+                cdir,
+                conn,
+                pol,
+                dry_run=False,
+                measure_breakdown=(pol.max_cache_bytes is not None),
+            )
             recovery_actions.extend(quota_res["evicted_actions"])
             quota_warning = quota_res.get("warning")
             if quota_warning and quota_warning not in degraded_final:
@@ -2148,24 +2708,30 @@ def _build_report_from_db(
     stale_rejected: bool = False,
 ) -> SyncReport:
     from dataclasses import asdict as _asdict
-    inv_counts = Counter(
-        str(r[0]) for r in conn.execute("SELECT status FROM inventory").fetchall()
-    )
-    lang_counts = Counter(
-        str(r[0]) for r in conn.execute("SELECT language FROM files").fetchall()
-    )
+    inv_counts = {
+        str(r[0]): int(r[1])
+        for r in conn.execute("SELECT status, COUNT(*) FROM inventory GROUP BY status").fetchall()
+    }
+    lang_counts = {
+        str(r[0]): int(r[1])
+        for r in conn.execute("SELECT language, COUNT(*) FROM files GROUP BY language").fetchall()
+    }
     parse_fail_count = int(
         conn.execute(
             "SELECT COUNT(*) FROM inventory WHERE parse_status = ?",
             (str(ParseStatus.FAILED),),
         ).fetchone()[0]
     )
-    node_counts = Counter(
-        int(r[0]) for r in conn.execute("SELECT kind FROM nodes").fetchall()
-    )
-    ref_counts = Counter(
-        str(r[0]) for r in conn.execute("SELECT resolution_status FROM refs").fetchall()
-    )
+    node_counts = {
+        int(r[0]): int(r[1])
+        for r in conn.execute("SELECT kind, COUNT(*) FROM nodes GROUP BY kind").fetchall()
+    }
+    ref_counts = {
+        str(r[0]): int(r[1])
+        for r in conn.execute(
+            "SELECT resolution_status, COUNT(*) FROM refs GROUP BY resolution_status"
+        ).fetchall()
+    }
     trusted_edges = int(
         conn.execute("SELECT COUNT(*) FROM edges WHERE trusted = 1").fetchone()[0]
     )

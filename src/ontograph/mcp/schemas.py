@@ -60,16 +60,8 @@ class _StrictInput(BaseModel):
 
 
 class CodebaseContextArgs(_StrictInput):
-    budget: BudgetArg | None = Field(
-        default=None,
-        description=(
-            "Budget profile: omit for balanced (1600, default); minimal (800) for quick checks; "
-            "deep (3200) only when balanced + expand_context are insufficient; or int."
-        ),
-    )
-    check_live: bool = Field(
-        default=False, description="Check disk mtimes/sizes to detect stale index entries."
-    )
+    budget: BudgetArg | None = Field(default=None)
+    check_live: bool = Field(default=False)
 
     @field_validator("budget")
     @classmethod
@@ -78,49 +70,17 @@ class CodebaseContextArgs(_StrictInput):
 
 
 class TaskContextArgs(_StrictInput):
-    query: str = Field(
-        ...,
-        min_length=1,
-        max_length=16384,
-        description="Natural-language development task or refactoring goal.",
-    )
-    intent: IntentArg | None = Field(
-        default=None, description="Optional explicit task-intent override."
-    )
-    paths: list[str] = Field(
-        default_factory=list,
-        max_length=32,
-        description="Optional workspace-relative paths to seed relevance.",
-    )
-    symbols: list[str] = Field(
-        default_factory=list,
-        max_length=32,
-        description="Optional symbol names to seed relevance.",
-    )
-    routes: list[str] = Field(
-        default_factory=list,
-        max_length=16,
-        description="Optional HTTP/UI routes to seed relevance.",
-    )
-    use_graph: bool = Field(
-        default=True, description="Include bounded ontology-graph neighborhood expansion."
-    )
-    include_excerpts: bool = Field(
-        default=False, description="Include bounded redacted source excerpts when budget allows."
-    )
-    force: bool = Field(
-        default=False,
-        description="Resend excerpts even if already delivered in this snapshot session.",
-    )
-    limit: int = Field(default=10, ge=1, le=25, description="Max candidate files to retrieve.")
-    budget: BudgetArg | None = Field(
-        default=None,
-        description=(
-            "Budget profile: omit for balanced (1600, default); minimal (800) for quick checks; "
-            "deep (3200) only when balanced + expand_context are insufficient; or int."
-        ),
-    )
-    check_live: bool = Field(default=False, description="Check live files for index staleness.")
+    query: str = Field(..., min_length=1, max_length=16384)
+    intent: IntentArg | None = Field(default=None)
+    paths: list[str] = Field(default_factory=list, max_length=32)
+    symbols: list[str] = Field(default_factory=list, max_length=32)
+    routes: list[str] = Field(default_factory=list, max_length=16)
+    use_graph: bool = Field(default=True)
+    include_excerpts: bool = Field(default=False)
+    force: bool = Field(default=False)
+    limit: int = Field(default=10, ge=1, le=25)
+    budget: BudgetArg | None = Field(default=None)
+    check_live: bool = Field(default=False)
 
     @field_validator("query")
     @classmethod
@@ -134,58 +94,18 @@ class TaskContextArgs(_StrictInput):
 
 
 class LocateBugArgs(_StrictInput):
-    query: str = Field(
-        default="",
-        max_length=16384,
-        description="Bug summary, failing behavior, or error description.",
-    )
-    log: str = Field(
-        default="",
-        max_length=INLINE_LOG_HARD_MAX_UTF8_BYTES,
-        description=(
-            "Optional inline terminal/log output (distilled locally, never echoed raw). "
-            "Use workspace-relative log_path for logs exceeding transport inline limits."
-        ),
-    )
-    stack: str = Field(
-        default="",
-        max_length=STACK_MAX_UTF8_BYTES,
-        description="Optional inline stack trace or exception traceback.",
-    )
-    log_path: str | None = Field(
-        default=None,
-        max_length=512,
-        description="Optional workspace-relative local log file path.",
-    )
-    paths: list[str] = Field(
-        default_factory=list,
-        max_length=32,
-        description="Optional workspace-relative suspect paths.",
-    )
-    symbols: list[str] = Field(
-        default_factory=list,
-        max_length=32,
-        description="Optional suspect symbol names.",
-    )
-    routes: list[str] = Field(
-        default_factory=list,
-        max_length=16,
-        description="Optional failing HTTP/UI routes.",
-    )
-    mode: BugModeArg | None = Field(
-        default=None,
-        description="auto (compact_gnn->lgb_tuned->light_c1), graph, fast, or light.",
-    )
-    limit: int = Field(default=10, ge=1, le=25, description="Max ranked suspect files.")
-    include_tests: bool = Field(default=False, description="Include test files in ranking.")
-    include_docs: bool = Field(default=False, description="Include doc files in ranking.")
-    budget: BudgetArg | None = Field(
-        default=None,
-        description=(
-            "Budget profile: omit for balanced (1600, default); minimal (800) for quick checks; "
-            "deep (3200) only when balanced + expand_context are insufficient; or int."
-        ),
-    )
+    query: str = Field(default="", max_length=16384)
+    log: str = Field(default="", max_length=INLINE_LOG_HARD_MAX_UTF8_BYTES)
+    stack: str = Field(default="", max_length=STACK_MAX_UTF8_BYTES)
+    log_path: str | None = Field(default=None, max_length=512)
+    paths: list[str] = Field(default_factory=list, max_length=32)
+    symbols: list[str] = Field(default_factory=list, max_length=32)
+    routes: list[str] = Field(default_factory=list, max_length=16)
+    mode: BugModeArg | None = Field(default=None)
+    limit: int = Field(default=10, ge=1, le=25)
+    include_tests: bool = Field(default=False)
+    include_docs: bool = Field(default=False)
+    budget: BudgetArg | None = Field(default=None)
 
     @field_validator("query")
     @classmethod
@@ -214,28 +134,12 @@ class LocateBugArgs(_StrictInput):
 
 
 class FindSymbolArgs(_StrictInput):
-    symbol: str | None = Field(
-        default=None,
-        max_length=256,
-        description="Canonical symbol name to locate.",
-    )
-    query: str | None = Field(
-        default=None,
-        max_length=256,
-        description="Alias for symbol.",
-    )
-    kind: str | None = Field(
-        default=None, max_length=64, description="Optional symbol kind filter."
-    )
-    path_hint: str | None = Field(
-        default=None,
-        max_length=512,
-        description="Optional workspace-relative path substring/prefix hint.",
-    )
-    allow_partial: bool = Field(
-        default=True, description="Allow bounded substring matching when no exact match exists."
-    )
-    limit: int = Field(default=25, ge=1, le=50, description="Max definitions to return.")
+    symbol: str | None = Field(default=None, max_length=256)
+    query: str | None = Field(default=None, max_length=256)
+    kind: str | None = Field(default=None, max_length=64)
+    path_hint: str | None = Field(default=None, max_length=512)
+    allow_partial: bool = Field(default=True)
+    limit: int = Field(default=25, ge=1, le=50)
     budget: BudgetArg | None = Field(default=None)
     check_live: bool = Field(default=False)
 
@@ -267,34 +171,14 @@ class FindSymbolArgs(_StrictInput):
 
 
 class TraceDependenciesArgs(_StrictInput):
-    target: str = Field(
-        ...,
-        min_length=1,
-        max_length=512,
-        description="Symbol name or workspace-relative file path to trace.",
-    )
-    mode: Literal["trace", "impact"] = Field(
-        default="trace",
-        description="trace: dependency neighborhood; impact: incoming blast radius & tests.",
-    )
-    direction: DirectionArg = Field(
-        default="both", description="Traversal direction (used in trace mode)."
-    )
-    relations: list[RelationArg] = Field(
-        default_factory=list,
-        max_length=8,
-        description=(
-            "Optional relation filter. Defaults to semantic dependencies "
-            "(CALLS/IMPORTS/INHERITS/HTTP_LINK/UI_LINK/ACCESSES_DATA/TESTS); "
-            "specify ['CONTAINS'] only for explicit structural containment."
-        ),
-    )
-    max_depth: int = Field(default=2, ge=1, le=5, description="Maximum traversal hops.")
-    max_nodes: int = Field(default=128, ge=8, le=256, description="Maximum visited nodes.")
-    max_edges: int = Field(default=256, ge=8, le=512, description="Maximum returned edges.")
-    include_inferred: bool = Field(
-        default=True, description="Include lower-confidence inferred references (labeled)."
-    )
+    target: str = Field(..., min_length=1, max_length=512)
+    mode: Literal["trace", "impact"] = Field(default="trace")
+    direction: DirectionArg = Field(default="both")
+    relations: list[RelationArg] = Field(default_factory=list, max_length=8)
+    max_depth: int = Field(default=2, ge=1, le=5)
+    max_nodes: int = Field(default=128, ge=8, le=256)
+    max_edges: int = Field(default=256, ge=8, le=512)
+    include_inferred: bool = Field(default=True)
     budget: BudgetArg | None = Field(default=None)
     check_live: bool = Field(default=False)
 
@@ -305,29 +189,16 @@ class TraceDependenciesArgs(_StrictInput):
 
 
 class ExpandContextArgs(_StrictInput):
-    handle: str = Field(
-        ...,
-        min_length=4,
-        max_length=128,
-        description="Opaque snapshot-bound context handle from a prior OntoGraph tool call.",
-    )
-    line_start: int | None = Field(
-        default=None, ge=1, description="Optional 1-based start line for source_excerpt handles."
-    )
-    line_end: int | None = Field(
-        default=None, ge=1, description="Optional 1-based end line for source_excerpt handles."
-    )
-    max_items: int = Field(default=20, ge=1, le=50, description="Max expanded items to return.")
-    force: bool = Field(
-        default=False, description="Resend full content even if sent earlier in this session."
-    )
+    handle: str = Field(..., min_length=4, max_length=128)
+    line_start: int | None = Field(default=None, ge=1)
+    line_end: int | None = Field(default=None, ge=1)
+    max_items: int = Field(default=20, ge=1, le=50)
+    force: bool = Field(default=False)
     budget: BudgetArg | None = Field(default=None)
 
 
 class IndexStatusArgs(_StrictInput):
-    check_live: bool = Field(
-        default=False, description="Inspect workspace files on disk for index freshness."
-    )
+    check_live: bool = Field(default=False)
     budget: BudgetArg | None = Field(default=None)
 
     @field_validator("budget")

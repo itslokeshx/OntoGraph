@@ -119,6 +119,27 @@ def upsert_fts_document(
     )
 
 
+def bulk_insert_fts_documents(
+    conn: sqlite3.Connection,
+    rows: list[tuple[int, str, str, str, str]],
+) -> None:
+    """Batch-insert new FTS5 documents for empty cold rebuilds."""
+    if not rows:
+        return
+    doc_rows: list[tuple[int, str, str, str, str]] = []
+    for fid, path, identifiers, literals, body in rows:
+        p_tok, i_tok, l_tok, b_tok = prepare_fts_fields(path, identifiers, literals, body)
+        doc_rows.append((fid, p_tok, i_tok, l_tok, b_tok))
+    conn.executemany(
+        "INSERT INTO fts_docs(file_id, path, identifiers, literals, body) VALUES (?, ?, ?, ?, ?)",
+        doc_rows,
+    )
+    conn.executemany(
+        "INSERT INTO fts_files(rowid, path, identifiers, literals, body) VALUES (?, ?, ?, ?, ?)",
+        doc_rows,
+    )
+
+
 def delete_fts_document(conn: sqlite3.Connection, file_id: int) -> None:
     """Remove an existing FTS5 document using its stored old values first."""
     old = conn.execute(

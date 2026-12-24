@@ -237,10 +237,10 @@ def recover_and_cleanup_orphans(cache_dir: Path, conn: sqlite3.Connection) -> li
 
     # 4. Prune generation_sources rows belonging to dropped generations (bounded table growth)
     if kept_gens:
-        placeholders = ",".join("?" for _ in kept_gens)
+        min_kept = min(kept_gens)
         cur = conn.execute(
-            f"DELETE FROM generation_sources WHERE gen NOT IN ({placeholders})",
-            sorted(kept_gens),
+            "DELETE FROM generation_sources WHERE gen < ?",
+            (min_kept,),
         )
         if cur.rowcount and cur.rowcount > 0:
             actions.append(f"pruned_generation_sources:{cur.rowcount}")
@@ -394,6 +394,7 @@ def pin_snapshot(
     workspace: str | Path,
     *,
     cache_dir: Path | None = None,
+    generation: int | None = None,
     validate_checksums: bool = True,
     cached_graph_provider: Callable[[Path, int, str, Path, bool], GraphReader] | None = None,
 ) -> SnapshotHandle:
@@ -416,7 +417,11 @@ def pin_snapshot(
             ).fetchone()
             if ws_row is None or int(ws_row["ready_gen"]) <= 0:
                 raise SnapshotNotFoundError(f"No published generation for {jail.root}")
-            gen = int(ws_row["ready_gen"])
+            gen = (
+                int(generation)
+                if (generation is not None and generation > 0)
+                else int(ws_row["ready_gen"])
+            )
             gen_row = conn.execute(
                 "SELECT parent_gen, state, graph_dir, manifest_sha256, capabilities_json "
                 "FROM generations WHERE gen = ?",
@@ -438,7 +443,11 @@ def pin_snapshot(
                 (str(jail.root),),
             ).fetchone()
             gdir = Path(str(gen_row["graph_dir"]))
-            rotated = ws_check is not None and int(ws_check["ready_gen"]) != gen
+            rotated = (
+                generation is None
+                and ws_check is not None
+                and int(ws_check["ready_gen"]) != gen
+            )
             if not gdir.is_dir() or (rotated and not gdir.exists()):
                 _release_generation_lease(lpath, lfh)
                 conn.close()

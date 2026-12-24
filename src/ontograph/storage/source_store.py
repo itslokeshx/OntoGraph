@@ -61,6 +61,7 @@ class SourceStore:
         self.cas_dir = ensure_private_dir(cas_dir)
         self._pack_conn = pack_conn
         self._pack_cache: dict[str, tuple[str, int, int, int]] = {}
+        self._ensured_subdirs: set[str] = set()
 
     def _pack_path(self, pack_id: str) -> Path:
         return self.cas_dir / "packs" / f"{pack_id}.bin"
@@ -132,6 +133,67 @@ class SourceStore:
             deduplicated=False,
         )
 
+    def put_packed_batch(
+        self,
+        items: list[tuple[bytes, str | None]],
+        conn: sqlite3.Connection,
+        *,
+        pack_id: str = "pack_0001",
+    ) -> int:
+        """Append a batch of zlib-compressed entries to one pack file."""
+        if not items:
+            return 0
+        if len(items) > 512:
+            existing: set[str] = {
+                str(r[0])
+                for r in conn.execute("SELECT sha256 FROM cas_pack_entries").fetchall()
+            }
+        else:
+            existing = set()
+            digs = [e for _rb, e in items if e is not None]
+            for i in range(0, len(digs), 400):
+                ch = digs[i : i + 400]
+                ph = ",".join("?" for _ in ch)
+                for r in conn.execute(
+                    f"SELECT sha256 FROM cas_pack_entries WHERE sha256 IN ({ph})", ch
+                ).fetchall():
+                    existing.add(str(r[0]))
+        pdir = ensure_private_dir(self.cas_dir / "packs")
+        ppath = pdir / f"{pack_id}.bin"
+        rows: list[tuple[str, str, int, int, int]] = []
+        seen_new: set[str] = set()
+        with ppath.open("ab") as fh:
+            offset = fh.tell()
+            for raw_bytes, expected_sha256 in items:
+                digest = sha256_bytes(raw_bytes)
+                if expected_sha256 is not None and digest != expected_sha256:
+                    raise SnapshotCorruptError(
+                        f"Source hash mismatch before pack store: "
+                        f"expected {expected_sha256}, got {digest}"
+                    )
+                if digest in existing or digest in seen_new:
+                    continue
+                compressed = zlib.compress(raw_bytes, level=1)
+                hdr = self._PACK_HDR.pack(
+                    self._PACK_MAGIC, bytes.fromhex(digest), len(raw_bytes), len(compressed)
+                )
+                record = hdr + compressed
+                fh.write(record)
+                rows.append((digest, pack_id, offset, len(record), len(raw_bytes)))
+                self._pack_cache[digest] = (pack_id, offset, len(record), len(raw_bytes))
+                offset += len(record)
+                seen_new.add(digest)
+        if rows:
+            with contextlib.suppress(OSError):
+                os.chmod(ppath, 0o600)
+            conn.executemany(
+                "INSERT OR IGNORE INTO cas_pack_entries("
+                "sha256, pack_name, offset, compressed_len, raw_size) "
+                "VALUES (?, ?, ?, ?, ?)",
+                rows,
+            )
+        return len(rows)
+
     def blob_path(self, sha256: str) -> Path:
         if len(sha256) != 64 or any(c not in "0123456789abcdef" for c in sha256):
             raise ValueError(f"Invalid SHA-256 hex digest: {sha256!r}")
@@ -168,18 +230,33 @@ class SourceStore:
             except SnapshotCorruptError:
                 pass
 
-        ensure_private_dir(dest.parent)
-        compressed = zlib.compress(raw_bytes, level=6)
-        fd, tmp_name = tempfile.mkstemp(prefix=f".{digest[:12]}.", suffix=".tmp", dir=dest.parent)
-        tmp_path = Path(tmp_name)
+        parent = dest.parent
+        parent_key = str(parent)
+        if parent_key not in self._ensured_subdirs:
+            ensure_private_dir(parent)
+            self._ensured_subdirs.add(parent_key)
+        compressed = zlib.compress(raw_bytes, level=1 if not fsync_each else 6)
+        if fsync_each:
+            fd, tmp_name = tempfile.mkstemp(prefix=f".{digest[:12]}.", suffix=".tmp", dir=parent)
+            tmp_path = Path(tmp_name)
+        else:
+            tmp_path = parent / f".{digest[:12]}.{os.getpid()}.tmp"
+            try:
+                fd = os.open(tmp_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            except FileExistsError:
+                fd, tmp_name = tempfile.mkstemp(
+                    prefix=f".{digest[:12]}.", suffix=".tmp", dir=parent
+                )
+                tmp_path = Path(tmp_name)
         try:
             with os.fdopen(fd, "wb") as fh:
                 fh.write(compressed)
                 if fsync_each:
                     fh.flush()
                     os.fsync(fh.fileno())
-            with contextlib.suppress(OSError):
-                os.chmod(tmp_path, 0o600)
+            if fsync_each:
+                with contextlib.suppress(OSError):
+                    os.chmod(tmp_path, 0o600)
             os.replace(tmp_path, dest)
         except Exception:
             with contextlib.suppress(OSError):

@@ -1,0 +1,11 @@
+{
+  "schemas_bytes": 4225,
+  "descriptions_bytes": 411,
+  "instructions_bytes": 386,
+  "total_bytes": 5022,
+  "gate_lt_6500": true,
+  "baseline_before_p1_total_bytes": 10098,
+  "tool_count": 7,
+  "determinism_2run_identical": true,
+  "determinism_sha256": "1f0cf0059bec041ae48b6b57655b7d8f51a108619b58d39988133328c16afc51"
+}
