@@ -84,12 +84,6 @@
     if (!ctx) return;
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     let reduced = mq.matches;
-    const nodes = Array.from({ length: 20 }, (_, i) => ({
-      bx: 0.1 + ((i * 0.6180339887) % 1) * 0.8,
-      by: 0.1 + ((i * 0.3819660113 + 0.15) % 1) * 0.8,
-      p: i * 0.85,
-      sig: i % 7 === 0,
-    }));
     let w = 1280;
     let h = 800;
     let mx = 0.5;
@@ -107,51 +101,26 @@
       const t = reduced ? 0 : now * 0.00032;
       curMx += (mx - curMx) * 0.08;
       curMy += (my - curMy) * 0.08;
-      const sx = (curMx - 0.5) * w * 0.08;
-      const sy = (curMy - 0.5) * h * 0.06;
+      const sx = (curMx - 0.5) * w * 0.09;
+      const sy = (curMy - 0.5) * h * 0.07;
 
       ctx.fillStyle = dark ? "#04060d" : "#f5f6fa";
       ctx.fillRect(0, 0, w, h);
 
-      const g0 = ctx.createRadialGradient(w * 0.55 + sx, h * 0.44 + sy, 0, w * 0.55 + sx, h * 0.44 + sy, Math.max(w, h) * 0.72);
-      g0.addColorStop(0, dark ? "rgba(30, 92, 230, 0.34)" : "rgba(51, 98, 230, 0.14)");
-      g0.addColorStop(0.45, dark ? "rgba(12, 34, 92, 0.28)" : "rgba(51, 98, 230, 0.06)");
+      const g0 = ctx.createRadialGradient(w * 0.56 + sx, h * 0.42 + sy, 0, w * 0.56 + sx, h * 0.42 + sy, Math.max(w, h) * 0.74);
+      g0.addColorStop(0, dark ? "rgba(32, 98, 235, 0.36)" : "rgba(51, 98, 230, 0.14)");
+      g0.addColorStop(0.46, dark ? "rgba(12, 30, 84, 0.30)" : "rgba(51, 98, 230, 0.06)");
       g0.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = g0;
       ctx.fillRect(0, 0, w, h);
 
-      const g1 = ctx.createRadialGradient(w * 0.62 + sx * 1.4, h * 0.48 + sy * 1.2 + Math.sin(t) * 24, 0, w * 0.62 + sx * 1.4, h * 0.48 + sy * 1.2, Math.max(w, h) * 0.36);
-      g1.addColorStop(0, dark ? "rgba(255, 109, 63, 0.32)" : "rgba(224, 83, 39, 0.14)");
-      g1.addColorStop(0.32, dark ? "rgba(110, 178, 255, 0.22)" : "rgba(51, 98, 230, 0.08)");
-      g1.addColorStop(0.68, dark ? "rgba(76, 224, 179, 0.08)" : "rgba(36, 94, 59, 0.03)");
+      const g1 = ctx.createRadialGradient(w * 0.64 + sx * 1.4, h * 0.48 + sy * 1.2 + Math.sin(t) * 26, 0, w * 0.64 + sx * 1.4, h * 0.48 + sy * 1.2, Math.max(w, h) * 0.36);
+      g1.addColorStop(0, dark ? "rgba(255, 107, 61, 0.34)" : "rgba(224, 83, 39, 0.14)");
+      g1.addColorStop(0.32, dark ? "rgba(107, 184, 255, 0.24)" : "rgba(51, 98, 230, 0.08)");
+      g1.addColorStop(0.68, dark ? "rgba(62, 204, 174, 0.09)" : "rgba(36, 94, 59, 0.03)");
       g1.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = g1;
       ctx.fillRect(0, 0, w, h);
-
-      const pts = nodes.map((n) => ({
-        x: (n.bx + Math.sin(t + n.p) * 0.025) * w + sx * 0.35,
-        y: (n.by + Math.cos(t * 0.8 + n.p) * 0.02) * h + sy * 0.35,
-        sig: n.sig,
-      }));
-      ctx.lineWidth = 1;
-      const md = Math.min(w, h) * 0.24;
-      for (let i = 0; i < pts.length; i++) {
-        for (let j = i + 1; j < pts.length; j++) {
-          const dx = pts[i].x - pts[j].x;
-          const dy = pts[i].y - pts[j].y;
-          const dist = Math.hypot(dx, dy);
-          if (dist < md) {
-            const a = (1 - dist / md) * (dark ? 0.1 : 0.06);
-            ctx.strokeStyle = pts[i].sig || pts[j].sig
-              ? `rgba(255, 140, 102, ${a.toFixed(3)})`
-              : `rgba(134, 197, 255, ${a.toFixed(3)})`;
-            ctx.beginPath();
-            ctx.moveTo(pts[i].x, pts[i].y);
-            ctx.lineTo(pts[j].x, pts[j].y);
-            ctx.stroke();
-          }
-        }
-      }
     };
 
     const resize = () => {

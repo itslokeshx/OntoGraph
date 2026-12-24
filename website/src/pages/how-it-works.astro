@@ -94,32 +94,42 @@ const PHASE3_MODELS = [
 
       <div
         class="og-glass"
-        style="padding: clamp(1.35rem, 3vw, 2.1rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem;"
+        style="padding: clamp(1.35rem, 3vw, 2.1rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.75rem;"
       >
-        <div style="display: grid; gap: 0.85rem;">
-          {PHASE3_MODELS.map((m) => {
-            const pct = Math.round((m.ndcg / 0.65) * 100);
-            return (
-              <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem;">
-                <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; flex-wrap: wrap;">
-                  <div style="display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap;">
-                    <span class="font-mono" style={`font-size: 0.88rem; font-weight: ${m.highlight ? 600 : 400}; color: ${m.highlight ? "var(--text)" : "var(--text-secondary)"};`}>
+        <div style="position: relative; padding-top: 0.5rem;">
+          <div
+            aria-hidden="true"
+            style="position: absolute; left: 0; right: 0; top: 2rem; height: 200px; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none;"
+          >
+            <div style="border-top: 1px dashed rgba(186, 214, 255, 0.09);" />
+            <div style="border-top: 1px dashed rgba(186, 214, 255, 0.09);" />
+            <div style="border-top: 1px dashed rgba(186, 214, 255, 0.09);" />
+            <div style="border-top: 1px solid var(--border-strong);" />
+          </div>
+
+          <div style="position: relative; z-index: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 1rem; align-items: end;">
+            {PHASE3_MODELS.map((m) => {
+              const barPx = Math.max(24, Math.round(((m.ndcg - 0.5) / 0.13) * 180));
+              return (
+                <div style="display: grid; gap: 0.55rem; justify-items: center; min-width: 0;">
+                  <div style="height: 200px; width: 100%; max-width: 78px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0.35rem;">
+                    <span class="font-mono" style={`font-size: 0.78rem; font-weight: ${m.highlight ? 600 : 400}; color: ${m.highlight ? "var(--signal-text)" : "var(--text-muted)"};`}>
+                      {m.ndcg.toFixed(4)}
+                    </span>
+                    <div
+                      style={`width: 100%; height: ${barPx}px; border-radius: 8px 8px 3px 3px; background: ${m.highlight ? "linear-gradient(180deg, var(--amber) 0%, var(--signal) 78%, rgba(255, 107, 61, 0.55) 100%)" : "linear-gradient(180deg, rgba(186, 214, 255, 0.30) 0%, rgba(186, 214, 255, 0.14) 100%)"}; ${m.highlight ? "box-shadow: 0 -4px 20px rgba(255, 107, 61, 0.25);" : "border: 1px solid rgba(186, 214, 255, 0.16); border-bottom: none;"}`}
+                    />
+                  </div>
+                  <div style="text-align: center; display: grid; gap: 0.12rem;">
+                    <span class="font-mono" style={`font-size: 0.78rem; font-weight: ${m.highlight ? 600 : 400}; color: ${m.highlight ? "var(--text)" : "var(--text-secondary)"};`}>
                       {m.name}
                     </span>
-                    <span style="font-size: 0.76rem; color: var(--text-dim);">{m.tag}</span>
+                    <span style="font-size: 0.7rem; color: var(--text-dim);">{m.tag}</span>
                   </div>
-                  <span class="font-mono" style={`font-size: 0.86rem; font-weight: ${m.highlight ? 600 : 400}; color: ${m.highlight ? "var(--signal-text)" : "var(--text-muted)"};`}>
-                    nDCG@10 {m.ndcg.toFixed(4)}
-                  </span>
                 </div>
-                <div style="height: 9px; border-radius: 999px; background: var(--bar-track); overflow: hidden;">
-                  <div
-                    style={`width: ${pct}%; height: 100%; border-radius: 999px; background: ${m.highlight ? "linear-gradient(90deg, var(--signal), var(--amber))" : "rgba(247, 248, 250, 0.28)"};`}
-                  />
-                </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
 
         <div class="og-table-wrap">

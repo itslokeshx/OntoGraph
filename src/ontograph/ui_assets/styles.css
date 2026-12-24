@@ -29,23 +29,23 @@
   color-scheme: dark;
   --bg: #04060D;
   --header-glass: rgba(4, 6, 13, 0.78);
-  --surface: rgba(8, 12, 24, 0.78);
-  --surface-sunk: #050812;
+  --surface: rgba(7, 11, 22, 0.82);
+  --surface-sunk: #04070F;
   --text: #F7F8FA;
-  --muted: #888E9C;
-  --border: rgba(247, 248, 250, 0.09);
-  --border-strong: rgba(247, 248, 250, 0.17);
-  --structure: #86C5FF;
-  --signal: #FF5D2E;
+  --muted: #8694B0;
+  --border: rgba(186, 214, 255, 0.11);
+  --border-strong: rgba(186, 214, 255, 0.20);
+  --structure: #5B9EFF;
+  --signal: #FF6B3D;
   --btn-bg: #F7F8FA;
-  --btn-fg: #050608;
-  --btn-hover: #E4E8F0;
+  --btn-fg: #05070E;
+  --btn-hover: #E4EBF5;
   --ok: #72E0A2;
   --ok-soft: rgba(114, 224, 162, 0.12);
-  --warn: #FF9C54;
-  --warn-soft: rgba(255, 156, 84, 0.12);
+  --warn: #FFA06B;
+  --warn-soft: rgba(255, 160, 107, 0.12);
   --err: #FF7852;
-  --err-soft: rgba(255, 93, 46, 0.14);
+  --err-soft: rgba(255, 107, 61, 0.14);
   --bg-dim-opacity: 0.44;
 }
 

@@ -1,48 +1,48 @@
 :root {
   color-scheme: dark;
   --bg: #04060d;
-  --bg-elev: #070b16;
-  --surface: rgba(7, 10, 20, 0.80);
-  --surface-strong: rgba(6, 9, 18, 0.90);
-  --surface-solid: #0a0e1b;
-  --surface-sunk: rgba(5, 7, 15, 0.86);
-  --surface-hover: rgba(247, 248, 250, 0.055);
+  --bg-elev: #070c18;
+  --surface: rgba(7, 11, 22, 0.82);
+  --surface-strong: rgba(5, 8, 18, 0.92);
+  --surface-solid: #0a1020;
+  --surface-sunk: rgba(4, 7, 15, 0.88);
+  --surface-hover: rgba(186, 214, 255, 0.06);
 
   --text: #f7f8fa;
-  --text-secondary: #c5cad4;
-  --text-muted: #888e9c;
-  --text-dim: #5b606e;
+  --text-secondary: #c6d0e2;
+  --text-muted: #8694b0;
+  --text-dim: #5a6782;
 
-  --border: rgba(247, 248, 250, 0.09);
-  --border-strong: rgba(247, 248, 250, 0.16);
-  --border-control: rgba(247, 248, 250, 0.28);
+  --border: rgba(186, 214, 255, 0.11);
+  --border-strong: rgba(186, 214, 255, 0.20);
+  --border-control: rgba(186, 214, 255, 0.34);
 
-  --structure: #86c5ff;
-  --structure-text: #a8d6ff;
-  --structure-soft: rgba(134, 197, 255, 0.11);
-  --structure-line: rgba(134, 197, 255, 0.34);
+  --structure: #5b9eff;
+  --structure-text: #94c8ff;
+  --structure-soft: rgba(91, 158, 255, 0.13);
+  --structure-line: rgba(91, 158, 255, 0.38);
 
-  --signal: #ff5d2e;
-  --amber: #ff9c54;
-  --signal-text: #ff916b;
-  --signal-soft: rgba(255, 93, 46, 0.13);
-  --signal-line: rgba(255, 93, 46, 0.42);
+  --signal: #ff6b3d;
+  --amber: #ffa06b;
+  --signal-text: #ff946e;
+  --signal-soft: rgba(255, 107, 61, 0.14);
+  --signal-line: rgba(255, 107, 61, 0.44);
 
   --btn-primary-bg: #f7f8fa;
-  --btn-primary-hover: #e4e8f0;
-  --btn-primary-fg: #050608;
-  --btn-primary-glow: rgba(247, 248, 250, 0.22);
-  --btn-secondary-bg: rgba(12, 13, 18, 0.68);
-  --btn-secondary-hover: rgba(22, 24, 32, 0.84);
+  --btn-primary-hover: #e4ebf5;
+  --btn-primary-fg: #05070e;
+  --btn-primary-glow: rgba(148, 200, 255, 0.24);
+  --btn-secondary-bg: rgba(8, 13, 26, 0.72);
+  --btn-secondary-hover: rgba(16, 24, 46, 0.86);
 
-  --header-glass: rgba(3, 3, 5, 0.74);
-  --glass-sheen: rgba(247, 248, 250, 0.05);
-  --watermark-fill: rgba(247, 248, 250, 0.022);
-  --watermark-stroke: rgba(247, 248, 250, 0.095);
-  --reticle: rgba(247, 248, 250, 0.36);
+  --header-glass: rgba(4, 6, 13, 0.78);
+  --glass-sheen: rgba(148, 200, 255, 0.045);
+  --watermark-fill: rgba(186, 214, 255, 0.024);
+  --watermark-stroke: rgba(186, 214, 255, 0.105);
+  --reticle: rgba(186, 214, 255, 0.40);
   --focus-ring: #ff8c66;
-  --bar-track: rgba(247, 248, 250, 0.07);
-  --bar-muted: rgba(247, 248, 250, 0.24);
+  --bar-track: rgba(186, 214, 255, 0.09);
+  --bar-muted: rgba(186, 214, 255, 0.28);
 
   --font-display: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
