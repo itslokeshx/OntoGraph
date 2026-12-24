@@ -1,4 +1,4 @@
-# OntoGraph Model Provenance & Checksum Manifest (v0.1.0-rc1)
+# OntoGraph Model Provenance & Checksum Manifest (v1.0.0)
 
 The core Python wheel stays lean and pickle-free — learned ranking artifacts are **not** embedded inside the wheel. General codebase intelligence (`get_codebase_context`, `get_task_context`, `find_symbol`, `trace_dependencies`, `expand_context`, `get_index_status`) and deterministic bug localization (`mode="light"`) require zero model files and zero ML dependencies.
 
@@ -11,7 +11,7 @@ To enable learned ranking (`fast` or `graph`), point `--model-dir` (or `artifact
 - **Frozen feature schema digest (`features-v1`, 40 slots):** `1347d8e6ea62edae0af02394c5b8e55cfff2b26488c85db3ce6ce3fb95552bb2`
 - **Frozen ontology schema hash:** `9e4fbd6ff8a04394a55fc75d82e427ba8aed631e9998970db72043affbed1ebc`
 
-## Production Bundle 1 — `fast` (Provisional Default): `lightgbm_lambdamart_s42_tuned`
+## Production Bundle 1 — `fast` (Optional): `lightgbm_lambdamart_s42_tuned`
 
 - **Format:** Native LightGBM text (`366` trees, `999,910` bytes, zero PyTorch dependency)
 - **Runtime dep:** `lightgbm` (tested with `4.7.0`; trained with `4.6.0`, `0.0` drift parity verified)
@@ -21,10 +21,10 @@ To enable learned ranking (`fast` or `graph`), point `--model-dir` (or `artifact
   - `lightgbm_model.txt`: `a92589db8f77ccc8e1b1ce81dffeb556451f4ff78a0a1858cd5ff24bc80cd362`
   - `lightgbm_validation_metrics.json`: `b1053b4e680052669bae167711fd9101d9580b5a30d837686c4bf8c636d1463e`
 
-## Production Bundle 2 — `graph` (Optional): `compact_typed_s42_full_v1`
+## Production Bundle 2 — `graph` (Default in `auto` when provisioned): `compact_typed_s42_full_v1`
 
 - **Format:** Pickle-free `.npz` (`allow_pickle=False`, `523,908` B) & `.safetensors` (`510,524` B); `126,151` params (`RelGATv2Reranker`, `2L, H=64, 4h`)
-- **Runtime dep:** CPU `torch` (+ optional `safetensors`); single-seed `seed=42` (Gate G3 multi-seed pending)
+- **Runtime dep:** **`numpy` + `scipy` (Pure-NumPy default, zero PyTorch on read path)**; optional `ONTOGRAPH_GNN_BACKEND=torch` for training/parity; single-seed `seed=42` (Gate G3 multi-seed pending)
 - Verify locally: `ontograph doctor --mcp --model-dir artifacts/models`
 
 ## Frozen Phase 3 Release SHA-256 Receipts

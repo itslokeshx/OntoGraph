@@ -15,6 +15,7 @@
 - [`../reports/phase03/test_final_evaluation.md`](../reports/phase03/test_final_evaluation.md) — Frozen held-out bug-localization benchmark (`n = 1,892`, seed `42`).
 
 ## Release & Licensing
+- [`release/release_notes_v1.0.0.md`](release/release_notes_v1.0.0.md) — `1.0.0` release highlights and scope notes.
 - [`release/release_notes_v0.1.0.md`](release/release_notes_v0.1.0.md) — Historical `0.1.0rc1` Phase 4G release notes and dependency license inventory.
 - [`release/licensing_review.md`](release/licensing_review.md) — MIT license adoption, dataset compliance findings, and model redistribution notes.
 - [`release/model_provenance.md`](release/model_provenance.md) — Production model bundle digests and verification rules.

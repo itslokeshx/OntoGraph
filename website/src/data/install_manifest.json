@@ -1,7 +1,7 @@
 {
   "schema_version": "ontograph-install-v1",
-  "version": "0.1.0rc1",
-  "channel": "private_preview",
+  "version": "1.0.0",
+  "channel": "local_release",
   "pypi_published": false,
   "pypi_name_collision": {
     "name": "ontograph",
@@ -11,7 +11,7 @@
   },
   "repo_url": "https://github.com/itslokeshx/OntoGraph",
   "git_install_ref": "git+https://github.com/itslokeshx/OntoGraph.git",
-  "wheel_filename": "ontograph-0.1.0rc1-py3-none-any.whl",
+  "wheel_filename": "ontograph-1.0.0-py3-none-any.whl",
   "python_min": "3.11",
   "platforms": {
     "linux": {
@@ -39,7 +39,7 @@
         "uv (recommended) or pipx / pip"
       ],
       "install": {
-        "recommended": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\nuv build\nuv tool install \"dist/ontograph-0.1.0rc1-py3-none-any.whl[mcp]\"\nontograph setup --tool-profile compact --wire-format markdown --install-rules",
+        "recommended": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\nuv build\nuv tool install \"dist/ontograph-1.0.0-py3-none-any.whl[mcp]\"\nontograph setup --tool-profile compact --wire-format markdown --install-rules",
         "advanced": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\nuv sync --locked --extra mcp\nuv run --extra mcp ontograph setup --tool-profile compact --wire-format markdown --install-rules --dynamic"
       },
       "uninstall": "uv tool uninstall ontograph\nrm -rf ~/.cache/ontograph"

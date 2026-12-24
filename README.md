@@ -4,7 +4,7 @@ Local-first, read-only codebase intelligence MCP server and context compiler for
 
 Maps repositories offline into SQLite/FTS5, a SHA-256 content-addressed source cache, and an immutable binary dependency graph (`OGCSR v1`), returning budgeted, evidence-backed context over **STDIO** or loopback **Streamable HTTP** — zero external LLM calls, zero API keys, zero PyTorch required on the read path, and zero repository writes.
 
-`0.1.0rc1` · `Python 3.11+` · `MIT License` · `MCP 2026-07-28`
+`1.0.0` · `Python 3.11+` · `MIT License` · `MCP 2026-07-28`
 
 ## Capabilities
 
@@ -27,7 +27,7 @@ cd OntoGraph
 ontograph setup --tool-profile compact --wire-format markdown --install-rules
 ```
 
-Pass `--dynamic` (plus repeatable `--allowed-root /path/to/projects` for global `auto` configs) to switch repositories without editing paths. For offline wheel installs, use `./scripts/install.sh --from dist/ontograph-0.1.0rc1-py3-none-any.whl`. Verify anytime with `ontograph doctor --mcp --workspace /path/to/repo`.
+Pass `--dynamic` (plus repeatable `--allowed-root /path/to/projects` for global `auto` configs) to switch repositories without editing paths. For offline wheel installs, use `./scripts/install.sh --from dist/ontograph-1.0.0-py3-none-any.whl`. Verify anytime with `ontograph doctor --mcp --workspace /path/to/repo`.
 
 ### Minimal MCP Client Config
 

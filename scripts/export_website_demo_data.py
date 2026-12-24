@@ -248,10 +248,14 @@ def main() -> None:
             return out
 
         tasks = asyncio.run(_capture())
+        from ontograph import __version__ as engine_version
+
         playground = {
             "precomputed": True,
-            "engine_version": "0.1.0rc1",
-            "mode_note": "Precomputed with real OntoGraph 0.1.0rc1 (deterministic light mode).",
+            "engine_version": engine_version,
+            "mode_note": (
+                f"Precomputed with real OntoGraph {engine_version} (deterministic light mode)."
+            ),
             "files": list(DEMO_FILES.keys()),
             "tasks": tasks,
         }

@@ -1,6 +1,6 @@
 {
   "name": "ontograph-website",
-  "version": "0.1.0-rc1",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "engines": {

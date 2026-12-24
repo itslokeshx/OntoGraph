@@ -211,7 +211,7 @@ export default function Installer() {
         >
           <AlertCircle size={16} aria-hidden="true" style={{ flexShrink: 0, marginTop: "2px" }} />
           <span>
-            <strong>Private preview ({manifest.version}):</strong> Not published to PyPI yet
+            <strong>Local install ({manifest.version}):</strong> Not published to PyPI yet
             (package name <code>ontograph</code> is taken by an unrelated project). Commands below
             install cleanly from your local clone and wheel.
           </span>

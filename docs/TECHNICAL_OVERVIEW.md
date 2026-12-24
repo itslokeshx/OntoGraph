@@ -4,7 +4,7 @@ Complete engineering reference for OntoGraph `main`: stack, architecture, Phase 
 
 For quick installation and minimal client setup, see the root [`README.md`](../README.md).
 
-- **Release candidate:** `0.1.0rc1` on `main` (pre-PyPI publication)
+- **Version:** `1.0.0` on `main` (pre-PyPI publication)
 - **License:** MIT ([`LICENSE`](../LICENSE)) for source code *(raw datasets `Corpus/`, `data/phase03*` stay private; trained weights stay outside the wheel pending upstream dataset-term review — [`release/licensing_review.md`](release/licensing_review.md))*
 - **Binding v1 spec:** [`blueprints/v1-final-architecture.pdf`](blueprints/v1-final-architecture.pdf)
 - **Frozen held-out evaluation:** [`../reports/phase03/test_evaluation_protocol.md`](../reports/phase03/test_evaluation_protocol.md) · [`../reports/phase03/test_final_evaluation.md`](../reports/phase03/test_final_evaluation.md)
@@ -305,7 +305,7 @@ cd website && npm run typecheck && npm run build
 OntoGraph/
 ├── LICENSE                          # MIT License (source code only)
 ├── README.md                        # Concise overview, quickstart & verified highlights
-├── pyproject.toml                   # 0.1.0rc1, PEP 639 MIT, [grammars]/[mcp]/[dev]
+├── pyproject.toml                   # 1.0.0, PEP 639 MIT, [grammars]/[mcp]/[dev]
 ├── uv.lock                          # Locked dependencies
 ├── requirements-ml-cpu.txt          # Optional isolated CPU ML tier
 ├── .github/workflows/               # CI (ruff, mypy, pytest, website) & mcp-compat matrix
