@@ -39,7 +39,17 @@ _HASH_COMMENT_SUFFIXES: tuple[str, ...] = (
 _DOC_SECTION_SUFFIXES: tuple[str, ...] = (".md", ".markdown", ".rst", ".txt")
 
 _CONTAINER_SUBTYPES: frozenset[str] = frozenset(
-    {"class", "interface", "struct", "enum", "trait", "type", "module", "namespace"}
+    {"class", "interface", "struct", "enum", "trait", "type", "type_alias", "module", "namespace"}
+)
+_PASSIVE_TYPE_SUBTYPES: frozenset[str] = frozenset(
+    {"interface", "type", "type_alias", "enum", "struct", "typedef", "protocol", "record"}
+)
+_DEFINITION_QUERY_CONCEPTS: frozenset[str] = frozenset(
+    {"interface", "typedef", "struct", "enum", "schema", "protocol"}
+)
+_GENERATED_HEADER_RE = re.compile(
+    r"(?:@generated\b|auto-?generated\b|do\s+not\s+edit\b|generated\s+by\b|this\s+file\s+is\s+generated\b)",
+    re.IGNORECASE,
 )
 _TRIVIAL_BODY_TOKENS: frozenset[str] = frozenset({"pass", "...", "return", "super()"})
 _CONTROL_FLOW_RE = re.compile(
@@ -520,6 +530,7 @@ class Selection:
     anchored: bool
     trivial_stub: bool = False
     wide_container: bool = False
+    passive_type: bool = False
     kind: str = ""
     breakdown: SelectionBreakdown | None = None
 
@@ -745,6 +756,17 @@ def select_spans(
             file_score += 2.0 if prefer_tests else -3.0
         elif is_doc_path(path) or is_vendor_or_example_path(path):
             file_score -= 3.0
+        is_generated = any(_GENERATED_HEADER_RE.search(ln) for ln in lines[:6])
+        n_exec_syms = sum(
+            1
+            for _s, _q, _st, _en, sub in rows
+            if str(sub or "").lower() not in _PASSIVE_TYPE_SUBTYPES
+            and str(sub or "").lower() not in ("module", "namespace")
+        )
+        is_type_only_file = len(rows) >= 3 and n_exec_syms == 0
+        want_defs = prefer_definitions or bool(set(vocabulary) & _DEFINITION_QUERY_CONCEPTS)
+        if (is_generated or is_type_only_file) and not want_defs and not frame:
+            file_score -= 10.0
 
         file_cands: list[dict[str, Any]] = []
         for short, qual, start, end, subtype in rows:
@@ -864,6 +886,12 @@ def select_spans(
             wide_container = (not contains) and (
                 (is_container and span_len > 60) or encloses_named_child
             )
+            passive_type = (
+                (not contains)
+                and (not (prefer_definitions and direct))
+                and (sub_low in _PASSIVE_TYPE_SUBTYPES)
+                and not bool(q_concept_set & _DEFINITION_QUERY_CONCEPTS)
+            )
             has_logic = (not is_container) and (not raw_trivial) and _has_behavioral_logic(
                 lines, start, end, hash_comments=hash_comments
             )
@@ -913,6 +941,8 @@ def select_spans(
                 pen -= 10.0
             if wide_container:
                 pen -= 15.0
+            if passive_type:
+                pen -= 18.0
 
             enc_bonus = 0.0
             if not is_container and not trivial_stub and body_concepts:
@@ -973,17 +1003,24 @@ def select_spans(
                     direct or contains,
                     trivial_stub=trivial_stub,
                     wide_container=wide_container,
+                    passive_type=passive_type,
                     kind=sub_low,
                     breakdown=bd,
                 )
             )
 
         has_behavioral = any(
-            not c.trivial_stub and not c.wide_container for c in candidates_in_file
+            not c.trivial_stub and not c.wide_container and not c.passive_type
+            for c in candidates_in_file
         )
         candidates_in_file.sort(
             key=lambda c: (
-                0 if (not has_behavioral or (not c.trivial_stub and not c.wide_container)) else 1,
+                0
+                if (
+                    not has_behavioral
+                    or (not c.trivial_stub and not c.wide_container and not c.passive_type)
+                )
+                else 1,
                 -c.score,
                 c.end - c.start,
             )
@@ -1011,11 +1048,24 @@ def select_spans(
                 ),
             }
         if by_file_out is not None and candidates_in_file:
-            by_file_out[path] = [
+            beh_list = [
                 c
                 for c in candidates_in_file
-                if not c.trivial_stub and not c.wide_container
-            ][:8] or candidates_in_file[:4]
+                if not c.trivial_stub and not c.wide_container and not c.passive_type
+            ]
+            dedup_list: list[Selection] = []
+            for cand_s in beh_list or candidates_in_file:
+                if any(
+                    k.start <= cand_s.start
+                    and cand_s.end <= k.end
+                    and (k.end - k.start) <= 60
+                    for k in dedup_list
+                ):
+                    continue
+                dedup_list.append(cand_s)
+                if len(dedup_list) >= 8:
+                    break
+            by_file_out[path] = dedup_list or candidates_in_file[:4]
 
         if best is None and fdata["is_doc_file"]:
             sec = _select_doc_section(lines, q_concept_set, matches)
@@ -1067,6 +1117,45 @@ def select_spans(
         if best:
             results.append(best)
     return sorted(results, key=lambda r: -r.score)
+
+
+def build_file_skeleton(
+    snap: Any,
+    path: str,
+    *,
+    max_items: int = 16,
+    exclude_ranges: tuple[tuple[int, int], ...] = (),
+) -> list[tuple[str, str, int, int]]:
+    rows = snap.conn.execute(
+        "SELECT n.qualname, n.short_name, n.subtype, n.line_start, n.line_end "
+        "FROM files f JOIN nodes n ON n.file_id = f.file_id "
+        "WHERE f.path = ? AND +n.kind = ? "
+        "ORDER BY n.line_start ASC LIMIT 256",
+        (path, int(NodeKind.SYMBOL)),
+    ).fetchall()
+    if not rows:
+        return []
+    exec_rows = [
+        r
+        for r in rows
+        if "<anon" not in str(r[1] or r[0] or "")
+        and str(r[2] or "").lower() not in _PASSIVE_TYPE_SUBTYPES
+    ]
+    pool = exec_rows if exec_rows else [r for r in rows if "<anon" not in str(r[1] or r[0] or "")]
+    out: list[tuple[str, str, int, int]] = []
+    for qn, sn, sub, ls, le in pool:
+        ls_i, le_i = int(ls or 0), int(le or 0)
+        if ls_i < 1 or le_i < ls_i:
+            continue
+        if any(rs <= ls_i and re_ >= le_i for rs, re_ in exclude_ranges):
+            continue
+        name = str(qn or sn or "")
+        if not name:
+            continue
+        out.append((name, str(sub or ""), ls_i, le_i))
+        if len(out) >= max_items:
+            break
+    return out
 
 
 def query_identifiers(text: str) -> set[str]:

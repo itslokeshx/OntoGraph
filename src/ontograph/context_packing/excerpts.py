@@ -1,8 +1,80 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from ontograph.inputs.security import redact_production_text
+
+_FOLD_STOPWORDS: frozenset[str] = frozenset(
+    {
+        "this",
+        "that",
+        "with",
+        "from",
+        "have",
+        "been",
+        "when",
+        "then",
+        "else",
+        "true",
+        "false",
+        "null",
+        "none",
+        "self",
+        "return",
+        "const",
+        "async",
+        "await",
+        "function",
+        "class",
+        "import",
+        "export",
+        "default",
+        "error",
+        "value",
+        "data",
+        "item",
+        "items",
+        "name",
+        "type",
+        "string",
+        "number",
+        "boolean",
+        "object",
+        "array",
+        "list",
+        "dict",
+        "does",
+        "doesn",
+        "should",
+        "would",
+        "could",
+        "after",
+        "before",
+        "still",
+        "shows",
+        "show",
+        "using",
+        "where",
+        "which",
+        "their",
+        "there",
+        "these",
+        "those",
+        "about",
+        "into",
+        "only",
+        "also",
+        "more",
+        "some",
+        "than",
+        "very",
+        "just",
+        "like",
+        "make",
+        "made",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -227,7 +299,23 @@ def fold_oversized_function(
     if span_len < max(24, min_fold_lines + 8):
         return ls, le, "", False, False
 
-    terms = {t.lower() for t in (query_terms or set()) if len(t) >= 2}
+    raw_terms = {
+        t.lower()
+        for t in (query_terms or set())
+        if len(t) >= 4 and t.lower() not in _FOLD_STOPWORDS
+    }
+    if not raw_terms and query_terms:
+        raw_terms = {
+            t.lower() for t in query_terms if len(t) >= 3 and t.lower() not in _FOLD_STOPWORDS
+        }
+    sorted_terms = sorted(raw_terms, key=lambda s: (-len(s), s))[:24]
+    term_pat = (
+        r"(?<![A-Za-z0-9_])(?:" + "|".join(re.escape(t) for t in sorted_terms) + r")"
+        if sorted_terms
+        else ""
+    )
+    term_re = re.compile(term_pat, re.IGNORECASE) if term_pat else None
+
     raw_slice = [ln.rstrip("\r\n") for ln in lines[ls - 1 : le]]
     red_lines: list[str] = []
     red_any = False
@@ -237,75 +325,103 @@ def fold_oversized_function(
         if rc > 0:
             red_any = True
 
-    def _is_keep_line(rel_idx: int) -> bool:
-        ln_no = ls + rel_idx
-        txt = red_lines[rel_idx]
-        low = txt.lower().strip()
-        if rel_idx < 3 or rel_idx >= span_len - 3:
-            return True
-        if focus and abs(ln_no - focus) <= 2:
-            return True
-        if any(t in low for t in terms):
-            return True
-        return low.startswith(("return ", "return;", "raise ", "throw ", "panic("))
-
     def _indent_level(txt: str) -> int:
         expanded = txt.expandtabs(4)
         return len(expanded) - len(expanded.lstrip(" "))
 
     header_ind = _indent_level(red_lines[0])
-    keep_mask = [_is_keep_line(i) for i in range(span_len)]
+    term_hits = [bool(term_re and term_re.search(ln)) for ln in red_lines]
+    ret_hits = [
+        ln.lower().strip().startswith(("return ", "return;", "raise ", "throw ", "panic("))
+        for ln in red_lines
+    ]
 
-    # Expand kept hits slightly to preserve enclosing branch header context.
-    expanded_keep = list(keep_mask)
-    for i, kept in enumerate(keep_mask):
-        if kept and 3 <= i < span_len - 3:
-            if i > 0:
-                expanded_keep[i - 1] = True
-            if i + 1 < span_len:
-                expanded_keep[i + 1] = True
-            cur_ind = _indent_level(red_lines[i])
-            if cur_ind > header_ind:
-                for back in range(i - 1, max(-1, i - 16), -1):
-                    bt = red_lines[back].strip()
-                    if bt and _indent_level(red_lines[back]) < cur_ind:
-                        expanded_keep[back] = True
-                        break
+    def _build_fold(
+        hdr_n: int,
+        tail_n: int,
+        focus_pad: int,
+        keep_returns: bool,
+        pad_neighbors: bool,
+        min_run: int,
+    ) -> tuple[str, bool]:
+        keep_mask = [False] * span_len
+        for i in range(span_len):
+            ln_no = ls + i
+            if (
+                i < hdr_n
+                or i >= span_len - tail_n
+                or (focus and abs(ln_no - focus) <= focus_pad)
+                or term_hits[i]
+                or (keep_returns and ret_hits[i])
+            ):
+                keep_mask[i] = True
 
-    # Collapse contiguous non-kept runs >= min_fold_lines into exact line-numbered placeholders.
-    out_parts: list[str] = []
-    folded_any = False
-    i = 0
-    while i < span_len:
-        if expanded_keep[i]:
-            out_parts.append(red_lines[i])
-            i += 1
+        expanded_keep = list(keep_mask)
+        for i, kept in enumerate(keep_mask):
+            if kept and hdr_n <= i < span_len - tail_n:
+                if pad_neighbors:
+                    if i > 0:
+                        expanded_keep[i - 1] = True
+                    if i + 1 < span_len:
+                        expanded_keep[i + 1] = True
+                cur_ind = _indent_level(red_lines[i])
+                if cur_ind > header_ind:
+                    for back in range(i - 1, max(-1, i - 16), -1):
+                        bt = red_lines[back].strip()
+                        if bt and _indent_level(red_lines[back]) < cur_ind:
+                            expanded_keep[back] = True
+                            break
+
+        out_parts: list[str] = []
+        folded_any = False
+        i = 0
+        while i < span_len:
+            if expanded_keep[i]:
+                out_parts.append(red_lines[i])
+                i += 1
+                continue
+            j = i
+            while j < span_len and not expanded_keep[j]:
+                j += 1
+            run_len = j - i
+            if run_len >= min_run:
+                b_ls = ls + i
+                b_le = ls + j - 1
+                indent = " " * max(header_ind + 2, _indent_level(red_lines[i]))
+                marker = (
+                    f"{indent}# ... folded L{b_ls}-L{b_le} ({run_len} lines) ..."
+                    if hash_comments
+                    else f"{indent}/* ... folded L{b_ls}-L{b_le} ({run_len} lines) ... */"
+                )
+                out_parts.append(marker)
+                folded_any = True
+            else:
+                out_parts.extend(red_lines[i:j])
+            i = j
+        return "\n".join(out_parts), folded_any
+
+    passes = (
+        (3, 3, 2, True, True, min_fold_lines),
+        (2, 2, 1, True, False, max(4, min_fold_lines // 2)),
+        (2, 1, 1, False, False, 2),
+    )
+    last_folded = ""
+    for hdr_n, tail_n, f_pad, k_ret, p_nbr, m_run in passes:
+        folded_text, did_fold = _build_fold(hdr_n, tail_n, f_pad, k_ret, p_nbr, m_run)
+        if not did_fold:
             continue
-        j = i
-        while j < span_len and not expanded_keep[j]:
-            j += 1
-        run_len = j - i
-        if run_len >= min_fold_lines:
-            b_ls = ls + i
-            b_le = ls + j - 1
-            indent = " " * max(header_ind + 2, _indent_level(red_lines[i]))
-            marker = (
-                f"{indent}# ... folded L{b_ls}-L{b_le} ({run_len} lines) ..."
-                if hash_comments
-                else f"{indent}/* ... folded L{b_ls}-L{b_le} ({run_len} lines) ... */"
-            )
-            out_parts.append(marker)
-            folded_any = True
-        else:
-            out_parts.extend(red_lines[i:j])
-        i = j
+        last_folded = folded_text
+        if len(folded_text.encode("utf-8")) <= cap_bytes:
+            return ls, le, folded_text, red_any, True
 
-    if not folded_any:
-        return ls, le, "", red_any, False
-    folded_text = "\n".join(out_parts)
-    if len(folded_text.encode("utf-8")) > cap_bytes:
-        return ls, le, "", red_any, False
-    return ls, le, folded_text, red_any, True
+    if last_folded:
+        f_lines = last_folded.splitlines()
+        _, _, clipped, _, _, inc = clip_lines_preserving_boundaries(
+            f_lines, 1, len(f_lines), cap_bytes, focus=1
+        )
+        if clipped and not inc and ("... folded L" in clipped):
+            return ls, le, clipped, red_any, True
+    return ls, le, "", red_any, False
 
 
 __all__ = [

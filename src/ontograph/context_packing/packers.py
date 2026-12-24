@@ -579,6 +579,8 @@ def pack_bug_localization(
                             and not sp0.incomplete_line
                         ):
                             item_d["complete"] = True
+                            if sp0.whole_file:
+                                item_d["whole"] = True
                         else:
                             item_d["partial"] = True
                         if sp0.folded:
@@ -604,11 +606,13 @@ def pack_bug_localization(
                                 else 0
                             )
                             s_ls, s_le, s_txt, s_red, s_clip, s_inc = (
-                                clip_lines_preserving_boundaries(
+                                (1, len(sp_lines), sp.text, sp.redacted, False, False)
+                                if sp.folded and len(sp.text.encode("utf-8", "replace")) <= rem_cap
+                                else clip_lines_preserving_boundaries(
                                     sp_lines,
                                     1,
                                     len(sp_lines),
-                                    min(rem_cap, 1800),
+                                    min(rem_cap, 2400 if pol.max_bytes >= 8000 else 1800),
                                     focus=s_focus,
                                 )
                             )
@@ -624,6 +628,7 @@ def pack_bug_localization(
                                 sp_rec["sym"] = sp.qualname
                             if (
                                 sp.complete
+                                and not sp.folded
                                 and not s_clip
                                 and not s_inc
                                 and not sp.incomplete_line
@@ -631,6 +636,8 @@ def pack_bug_localization(
                                 sp_rec["complete"] = True
                             else:
                                 sp_rec["partial"] = True
+                            if sp.folded:
+                                sp_rec["folded"] = True
                             if sp.redacted or s_red:
                                 sp_rec["red"] = True
                                 top_ex_red = True
@@ -663,9 +670,9 @@ def pack_bug_localization(
                 for sp_c in it_c.get("spans", ()):
                     if sp_c.get("complete") and isinstance(sp_c.get("ls"), int):
                         delivered_complete_ranges.add((it_c.get("p"), sp_c["ls"], sp_c["le"]))
-            max_ol_b = min(480, pol.max_bytes // 10)
+            max_ol_b = min(720 if pol.max_bytes >= 8000 else 480, pol.max_bytes // 8)
             used_ol_b = 14
-            for o_path, o_qual, o_ls, o_le in outline_raw[:6]:
+            for o_path, o_qual, o_ls, o_le in outline_raw[: (10 if pol.max_bytes >= 8000 else 6)]:
                 p_ref = pt.ref(o_path)
                 if any(
                     dp == p_ref and dls <= o_ls and dle >= o_le

@@ -373,7 +373,11 @@ def _build_bug_evidence_bundle(
 
     snap_ex, _st_ex = state.open_snapshot(check_live=False)
     try:
-        from ontograph.context_packing.selection import query_identifiers, select_spans
+        from ontograph.context_packing.selection import (
+            build_file_skeleton,
+            query_identifiers,
+            select_spans,
+        )
         from ontograph.retrieval.lexical import derive_recovery_prefixes
 
         if snap_ex.snapshot_id != loc.snapshot_id:
@@ -482,6 +486,12 @@ def _build_bug_evidence_bundle(
         unseen_outline_pool: list[OutlineEntry] = []
         primary_choice = choices[0] if choices else None
 
+        deep_budget = pol.max_bytes >= 8000
+        short_lines_prim = 185 if deep_budget else 25
+        short_bytes_prim = 4800 if deep_budget else 900
+        short_lines_sec = 160 if deep_budget else 25
+        short_bytes_sec = 3800 if deep_budget else 900
+
         for idx_c, choice in enumerate(choices[:4]):
             is_prim = idx_c == 0
             if not is_prim and not want_bundle:
@@ -504,15 +514,21 @@ def _build_bug_evidence_bundle(
                 continue
             if scopes is not None and choice.path not in scopes:
                 scopes[choice.path] = (choice.start, choice.end)
-            item_cap = excerpt_cap if is_prim else min(excerpt_cap, 2200)
+            item_cap = (
+                excerpt_cap
+                if is_prim
+                else min(excerpt_cap, 4200 if deep_budget else 2200)
+            )
+            exp_lines = short_lines_prim if is_prim else short_lines_sec
+            exp_bytes = short_bytes_prim if is_prim else short_bytes_sec
             folded_o = False
-            if is_prim and want_bundle:
+            if want_bundle:
                 ls_o, le_o, text_o, red_o, comp_o, whole_o, folded_o = (
                     choice.render_with_folding(
                         item_cap,
                         query_terms=q_terms,
-                        expand_short_lines=25,
-                        expand_short_bytes=900,
+                        expand_short_lines=exp_lines,
+                        expand_short_bytes=exp_bytes,
                     )
                 )
                 ex_item = (ls_o, le_o, text_o, red_o, comp_o, whole_o)
@@ -526,17 +542,18 @@ def _build_bug_evidence_bundle(
                 is_prim
                 and want_bundle
                 and not folded_o
+                and not ex_item[5]
                 and len(choices) >= 2
                 and ex_item[2]
                 and not ex_item[4]
-                and len(ex_item[2].encode("utf-8", "replace")) > 2100
+                and len(ex_item[2].encode("utf-8", "replace")) > (3200 if deep_budget else 2100)
             ):
                 ls_o, le_o, text_o, red_o, comp_o, whole_o, folded_o = (
                     choice.render_with_folding(
-                        min(item_cap, 2100),
+                        min(item_cap, 3200 if deep_budget else 2100),
                         query_terms=q_terms,
-                        expand_short_lines=25,
-                        expand_short_bytes=900,
+                        expand_short_lines=exp_lines,
+                        expand_short_bytes=exp_bytes,
                     )
                 )
                 ex_item = (ls_o, le_o, text_o, red_o, comp_o, whole_o)
@@ -589,10 +606,10 @@ def _build_bug_evidence_bundle(
                 if whole_o:
                     eof_paths.add(choice.path)
 
-            for alt in by_file.get(choice.path, ())[1:5]:
+            for alt in by_file.get(choice.path, ())[1:6]:
                 if alt.start == choice.start and alt.end == choice.end:
                     continue
-                if alt.name:
+                if alt.name and not alt.passive_type:
                     unseen_outline_pool.append(
                         OutlineEntry(
                             path=choice.path,
@@ -604,16 +621,24 @@ def _build_bug_evidence_bundle(
                     )
                 if (
                     want_bundle
-                    and (idx_c < 2 or cand_rank_map.get(choice.path, 99) <= 2)
-                    and alt.score >= choice.score * 0.5
+                    and not alt.passive_type
+                    and not alt.trivial_stub
+                    and (idx_c < 3 or cand_rank_map.get(choice.path, 99) <= 3)
+                    and alt.score >= choice.score * (0.35 if deep_budget else 0.45)
                 ):
-                    alt_ls, alt_le, alt_txt, alt_red, alt_c, alt_w = alt.render(
-                        min(item_cap, 1800),
+                    alt_ls, alt_le, alt_txt, alt_red, alt_c, alt_w, alt_f = alt.render_with_folding(
+                        min(item_cap, 2400 if deep_budget else 1800),
+                        query_terms=q_terms,
                         expand_short_lines=12,
                         expand_short_bytes=480,
                     )
                     if alt_txt:
-                        alt_inc = (not alt_c) and (alt_ls == alt_le) and (alt.end > alt.start)
+                        alt_inc = (
+                            (not alt_c)
+                            and (not alt_f)
+                            and (alt_ls == alt_le)
+                            and (alt.end > alt.start)
+                        )
                         a_terms = {
                             t.lower()
                             for t in tokenize_query_terms(f"{alt.name} {alt_txt}")
@@ -634,11 +659,12 @@ def _build_bug_evidence_bundle(
                                     focus_line=alt.focus,
                                     provenance="sibling",
                                     text=alt_txt,
-                                    complete=alt_c and not alt_inc,
-                                    partial=(not alt_c) or alt_inc,
+                                    complete=alt_c and not alt_inc and not alt_f,
+                                    partial=(not alt_c) or alt_inc or alt_f,
                                     redacted=alt_red,
                                     whole_file=alt_w,
                                     incomplete_line=alt_inc,
+                                    folded=alt_f,
                                 ),
                                 concepts=frozenset(a_terms),
                                 file_rank=cand_rank_map.get(choice.path, idx_c + 1),
@@ -736,12 +762,12 @@ def _build_bug_evidence_bundle(
                 bundled_count += 1
 
         if plan_candidates:
-            ev_budget = max(512, pol.max_bytes - 1100)
+            ev_budget = max(512, pol.max_bytes - (950 if deep_budget else 1100))
             planned = plan_evidence_bundle(
                 plan_candidates,
                 max_evidence_bytes=ev_budget,
                 max_files=3 if want_bundle else 1,
-                max_spans_per_file=2 if want_bundle else 1,
+                max_spans_per_file=4 if deep_budget else (3 if want_bundle else 1),
             )
             sel_spans_list: list[EvidenceSpan] = []
             for pc in planned.selected_spans:
@@ -759,13 +785,44 @@ def _build_bug_evidence_bundle(
                         )
                     )
             if outline_out is not None and want_bundle:
+                for ch_sk in choices[:3]:
+                    if (
+                        ch_sk.path in extra_spans
+                        and ch_sk.path not in eof_paths
+                        and len(ch_sk.lines) > 60
+                    ):
+                        del_ranges = tuple(
+                            (sp.line_start, sp.line_end)
+                            for sp in extra_spans[ch_sk.path]
+                            if sp.complete
+                        )
+                        for sk_name, _sk_sub, sk_ls, sk_le in build_file_skeleton(
+                            snap_ex, ch_sk.path, max_items=10, exclude_ranges=del_ranges
+                        ):
+                            unseen_outline_pool.append(
+                                OutlineEntry(
+                                    path=ch_sk.path,
+                                    qualname=sk_name,
+                                    line_start=sk_ls,
+                                    line_end=sk_le,
+                                    score=max(0.5, ch_sk.score * 0.25),
+                                )
+                            )
                 has_part = any(sp.partial for sp in sel_spans_list)
-                has_ambig = len(choices) >= 3 and len(extra_spans) < len(choices[:3])
+                has_ambig = (
+                    (len(choices) >= 3 and len(extra_spans) < len(choices[:3]))
+                    or any(
+                        ch_sk.path in extra_spans
+                        and ch_sk.path not in eof_paths
+                        and len(ch_sk.lines) > 120
+                        for ch_sk in choices[:3]
+                    )
+                )
                 ol = build_conditional_outline(
                     unseen_outline_pool,
                     sel_spans_list,
-                    max_outline_bytes=min(480, pol.max_bytes // 10),
-                    max_items=6,
+                    max_outline_bytes=min(720 if deep_budget else 480, pol.max_bytes // 8),
+                    max_items=10 if deep_budget else 6,
                     has_partial=has_part,
                     has_ambiguity=has_ambig,
                 )

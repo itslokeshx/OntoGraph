@@ -5,6 +5,10 @@ from dataclasses import dataclass
 
 from ontograph.context_packing.excerpts import EvidenceSpan
 
+_PASSIVE_KIND_NAMES: frozenset[str] = frozenset(
+    {"interface", "type", "type_alias", "enum", "struct", "typedef", "protocol", "record"}
+)
+
 
 @dataclass(frozen=True)
 class PlanCandidate:
@@ -77,9 +81,15 @@ def _marginal_utility(
     u += 3.0 / max(1, cand.file_rank)
     u += min(8.0, max(0.0, cand.base_score) * 0.15)
     if same_file and not cand.is_callee_of_primary:
-        u -= 1.8 * overlap
+        u -= 0.8 * overlap
         if novel == 0:
-            u -= 3.0
+            u -= 1.0 if cand.base_score >= 25.0 else 2.5
+    if (
+        not cand.is_primary
+        and cand.span.provenance != "anchor"
+        and (cand.span.kind or "").lower() in _PASSIVE_KIND_NAMES
+    ):
+        u -= 5.0
     if not _is_substantive_span(cand):
         u -= 6.0
     if cand.is_hub:
@@ -144,7 +154,7 @@ def plan_evidence_bundle(
             u = _marginal_utility(cand, covered_concepts, covered_paths)
             if u <= 0.5:
                 continue
-            eff = u / max(cost, min_denom)
+            eff = u / (max(cost, min_denom) ** 0.35)
             if eff > best_eff or (eff == best_eff and u > best_u):
                 best_eff = eff
                 best_u = u
@@ -161,6 +171,43 @@ def plan_evidence_bundle(
         used_ranges.setdefault(chosen.path, []).append(
             (chosen.span.line_start, chosen.span.line_end)
         )
+
+    if remaining_pool and used_bytes < int(max_evidence_bytes * 0.72) and max_spans_per_file >= 2:
+        fill_cap = max(max_spans_per_file, 4)
+        while remaining_pool and used_bytes < int(max_evidence_bytes * 0.92):
+            best_idx = -1
+            best_score = -1.0
+            best_cost = 0
+            for idx, cand in enumerate(remaining_pool):
+                if cand.path not in covered_paths:
+                    continue
+                if spans_per_file.get(cand.path, 0) >= fill_cap:
+                    continue
+                if (cand.span.kind or "").lower() in _PASSIVE_KIND_NAMES:
+                    continue
+                if not _is_substantive_span(cand):
+                    continue
+                c_ls, c_le = cand.span.line_start, cand.span.line_end
+                if any(not (c_le < rs or c_ls > re_) for rs, re_ in used_ranges.get(cand.path, ())):
+                    continue
+                cost = _candidate_serialized_bytes(cand)
+                if used_bytes + cost > max_evidence_bytes:
+                    continue
+                sc_fill = cand.base_score + 4.0 * len(cand.concepts - covered_concepts)
+                if sc_fill > best_score:
+                    best_score = sc_fill
+                    best_idx = idx
+                    best_cost = cost
+            if best_idx < 0:
+                break
+            chosen = remaining_pool.pop(best_idx)
+            selected.append(chosen)
+            used_bytes += best_cost
+            covered_concepts |= chosen.concepts
+            spans_per_file[chosen.path] = spans_per_file.get(chosen.path, 0) + 1
+            used_ranges.setdefault(chosen.path, []).append(
+                (chosen.span.line_start, chosen.span.line_end)
+            )
 
     return PlannedBundle(
         selected_spans=tuple(selected),
