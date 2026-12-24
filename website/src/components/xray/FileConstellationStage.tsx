@@ -173,11 +173,11 @@ const SCENARIOS: ScenarioItem[] = [
 ];
 
 const KIND_HEX: Record<KindKey, number> = {
-  ui: 0xf7f8fa,
-  route: 0x86c5ff,
-  code: 0xff5d2e,
-  data: 0xff9c54,
-  test: 0x888e9c,
+  ui: 0xf7faff,
+  route: 0x9eb8de,
+  code: 0x64b8ff,
+  data: 0x6ed4c8,
+  test: 0x8c9db8,
 };
 
 function makeSoftGlow(hex: string): THREE.CanvasTexture {
@@ -299,10 +299,10 @@ export default function FileConstellationStage() {
     const key = new THREE.DirectionalLight(0xffffff, 1.45);
     key.position.set(4, 6, 5);
     scene.add(key);
-    const flameLight = new THREE.PointLight(0xff5d2e, 2.2, 14);
+    const flameLight = new THREE.PointLight(0x64b8ff, 2.3, 14);
     flameLight.position.set(1.2, 0.6, 3.2);
     scene.add(flameLight);
-    const frostLight = new THREE.PointLight(0x86c5ff, 1.6, 14);
+    const frostLight = new THREE.PointLight(0xd4ecff, 1.5, 14);
     frostLight.position.set(-2.5, 1.2, 2.5);
     scene.add(frostLight);
 
@@ -324,10 +324,10 @@ export default function FileConstellationStage() {
     rig.add(ring);
     disposables.push(ringGeo, ringMat);
 
-    const flameGlow = makeSoftGlow("#ff5d2e");
-    const frostGlow = makeSoftGlow("#86c5ff");
-    const amberGlow = makeSoftGlow("#ff9c54");
-    const whiteGlow = makeSoftGlow("#f7f8fa");
+    const flameGlow = makeSoftGlow("#64b8ff");
+    const frostGlow = makeSoftGlow("#9eb8de");
+    const amberGlow = makeSoftGlow("#6ed4c8");
+    const whiteGlow = makeSoftGlow("#f7faff");
     disposables.push(flameGlow, frostGlow, amberGlow, whiteGlow);
 
     const fileById = new Map(files.map((f) => [f.id, f]));
@@ -411,7 +411,7 @@ export default function FileConstellationStage() {
       const curve = new THREE.CatmullRomCurve3([va, mid, vb]);
       const tGeo = new THREE.TubeGeometry(curve, 24, 0.01, 6, false);
       const tMat = new THREE.MeshBasicMaterial({
-        color: 0xff5d2e,
+        color: 0x64b8ff,
         transparent: true,
         opacity: 0.2,
         depthWrite: false,
@@ -576,7 +576,7 @@ export default function FileConstellationStage() {
             : litSet.has(ev.link.from) && litSet.has(ev.link.to);
           if (on) {
             ev.tubeMat.opacity = 0.86;
-            ev.tubeMat.color.setHex(ev.link.hotKind === "frost" ? 0x86c5ff : 0xff5d2e);
+            ev.tubeMat.color.setHex(ev.link.hotKind === "frost" ? 0xaec8ea : 0x64b8ff);
             if (!reduced) {
               const rawU = (dt * 0.4 + ev.phase) % 1;
               const u = Math.max(0.01, Math.min(0.99, rawU < 0 ? rawU + 1 : rawU));
@@ -653,7 +653,7 @@ export default function FileConstellationStage() {
           const el = labelEls.get(c.id)!;
           el.style.transform = `translate3d(${lx.toFixed(1)}px, ${ly.toFixed(1)}px, 0)`;
           el.style.opacity = "1";
-          el.style.borderColor = c.hot ? "rgba(255,93,46,0.72)" : "rgba(247,248,250,0.14)";
+          el.style.borderColor = c.hot ? "rgba(100,184,255,0.78)" : "rgba(210,230,255,0.16)";
           el.style.color = c.hot ? "#f7f8fa" : "#c5cad4";
         }
         for (const [id, el] of labelEls.entries()) {

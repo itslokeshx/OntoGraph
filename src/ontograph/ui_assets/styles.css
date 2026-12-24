@@ -8,8 +8,8 @@
   --muted: #586075;
   --border: rgba(14, 17, 27, 0.11);
   --border-strong: rgba(14, 17, 27, 0.22);
-  --structure: #3362E6;
-  --signal: #E05327;
+  --structure: #3B73E8;
+  --signal: #2563EB;
   --btn-bg: #0E111B;
   --btn-fg: #F5F6FA;
   --btn-hover: #242A3E;
@@ -35,17 +35,17 @@
   --muted: #B6C5DE;
   --border: rgba(196, 220, 255, 0.14);
   --border-strong: rgba(196, 220, 255, 0.24);
-  --structure: #5B9EFF;
-  --signal: #FF6B3D;
+  --structure: #9EB6D8;
+  --signal: #64B8FF;
   --btn-bg: #F7F8FA;
   --btn-fg: #05070E;
   --btn-hover: #E4EBF5;
   --ok: #72E0A2;
   --ok-soft: rgba(114, 224, 162, 0.12);
-  --warn: #FFA06B;
-  --warn-soft: rgba(255, 160, 107, 0.12);
-  --err: #FF7852;
-  --err-soft: rgba(255, 107, 61, 0.14);
+  --warn: #B8DCFF;
+  --warn-soft: rgba(100, 184, 255, 0.14);
+  --err: #F28B82;
+  --err-soft: rgba(242, 139, 130, 0.14);
   --bg-dim-opacity: 0.44;
 }
 
@@ -152,7 +152,7 @@ html, body {
   height: 10px;
   border-radius: 999px;
   background: var(--signal);
-  box-shadow: 0 0 14px rgba(255, 93, 46, 0.62);
+  box-shadow: 0 0 14px rgba(100, 184, 255, 0.55);
   display: inline-block;
 }
 .brand-name {

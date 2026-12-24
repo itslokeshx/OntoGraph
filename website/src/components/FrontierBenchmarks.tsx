@@ -489,12 +489,12 @@ export default function FrontierBenchmarks() {
                                 width: "100%",
                                 borderRadius: "6px 6px 0 0",
                                 background: m.improved
-                                  ? "linear-gradient(180deg, var(--amber) 0%, var(--signal) 70%, rgba(255, 107, 61, 0.38) 100%)"
-                                  : "linear-gradient(180deg, var(--structure-text) 0%, var(--structure) 72%, rgba(91, 158, 255, 0.35) 100%)",
-                                borderTop: m.improved ? "2px solid #ffd2b8" : "2px solid #cbe4ff",
+                                  ? "linear-gradient(180deg, #d8eeff 0%, #64b8ff 54%, rgba(44, 122, 245, 0.44) 100%)"
+                                  : "linear-gradient(180deg, #cfd9ea 0%, #8698b6 70%, rgba(116, 134, 166, 0.36) 100%)",
+                                borderTop: m.improved ? "2px solid #f2f9ff" : "2px solid #e2eaf8",
                                 boxShadow: m.improved
-                                  ? "0 -6px 24px rgba(255, 107, 61, 0.24)"
-                                  : "0 -6px 20px rgba(91, 158, 255, 0.20)",
+                                  ? "0 -6px 24px rgba(100, 184, 255, 0.28)"
+                                  : "0 -4px 16px rgba(158, 182, 216, 0.16)",
                               }}
                             />
                           </div>
@@ -642,12 +642,12 @@ export default function FrontierBenchmarks() {
                                 width: "100%",
                                 borderRadius: "6px 6px 0 0",
                                 background: m.improved
-                                  ? "linear-gradient(180deg, var(--amber) 0%, var(--signal) 70%, rgba(255, 107, 61, 0.38) 100%)"
-                                  : "linear-gradient(180deg, var(--structure-text) 0%, var(--structure) 72%, rgba(91, 158, 255, 0.35) 100%)",
-                                borderTop: m.improved ? "2px solid #ffd2b8" : "2px solid #cbe4ff",
+                                  ? "linear-gradient(180deg, #d8eeff 0%, #64b8ff 54%, rgba(44, 122, 245, 0.44) 100%)"
+                                  : "linear-gradient(180deg, #cfd9ea 0%, #8698b6 70%, rgba(116, 134, 166, 0.36) 100%)",
+                                borderTop: m.improved ? "2px solid #f2f9ff" : "2px solid #e2eaf8",
                                 boxShadow: m.improved
-                                  ? "0 -6px 24px rgba(255, 107, 61, 0.24)"
-                                  : "0 -6px 20px rgba(91, 158, 255, 0.20)",
+                                  ? "0 -6px 24px rgba(100, 184, 255, 0.28)"
+                                  : "0 -4px 16px rgba(158, 182, 216, 0.16)",
                               }}
                             />
                           </div>

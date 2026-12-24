@@ -139,11 +139,11 @@ const verifyCmd = "ontograph ui --workspace /path/to/your/project";
             <span style="font-size: 0.78rem; color: var(--text-muted);">Verify local status &amp; dashboard on 127.0.0.1:8766</span>
             <code class="font-mono" style="font-size: 0.8rem; color: var(--structure-text);">ontograph tray  ·  {verifyCmd}</code>
           </div>
-          <CopyButton client:load text={verifyCmd} label="Copy verify" />
+          <CopyButton client:visible text={verifyCmd} label="Copy verify" />
         </div>
 
         <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.75rem;">
-          <CopyButton client:load text={installCmd} label="Copy install command" />
+          <CopyButton client:visible text={installCmd} label="Copy install command" />
           <a href="/setup" class="og-btn og-btn-primary">Client tabs &amp; rules</a>
         </div>
       </div>

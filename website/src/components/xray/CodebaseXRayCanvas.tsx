@@ -151,7 +151,7 @@ export default function CodebaseXRayCanvas({
     const blueLight = new THREE.PointLight(0x4c7dff, 1.8, 22);
     blueLight.position.set(-4.5, 2.5, 4.5);
     scene.add(blueLight);
-    const signalLight = new THREE.PointLight(0xff6b3d, 2.1, 20);
+    const signalLight = new THREE.PointLight(0x64b8ff, 2.1, 20);
     signalLight.position.set(2.5, -0.5, 3.8);
     scene.add(signalLight);
 
@@ -335,7 +335,7 @@ export default function CodebaseXRayCanvas({
 
     const symptomOrbGeo = new THREE.SphereGeometry(0.18, 24, 24);
     const symptomOrbMat = new THREE.MeshBasicMaterial({
-      color: 0xff6b3d,
+      color: 0x64b8ff,
       transparent: true,
       opacity: 0,
     });
@@ -345,7 +345,7 @@ export default function CodebaseXRayCanvas({
     const packetGeo = new THREE.BoxGeometry(0.72, 0.42, 0.22);
     const packetMat = new THREE.MeshStandardMaterial({
       color: 0x0b0e17,
-      emissive: 0xff6b3d,
+      emissive: 0x64b8ff,
       emissiveIntensity: 0.55,
       roughness: 0.25,
       metalness: 0.4,
@@ -355,7 +355,7 @@ export default function CodebaseXRayCanvas({
     const packetMesh = new THREE.Mesh(packetGeo, packetMat);
     const packetEdgeGeo = new THREE.EdgesGeometry(packetGeo);
     const packetEdgeMat = new THREE.LineBasicMaterial({
-      color: 0xff6b3d,
+      color: 0x64b8ff,
       transparent: true,
       opacity: 0,
     });
@@ -422,7 +422,7 @@ export default function CodebaseXRayCanvas({
       root.add(line);
 
       const pMat = new THREE.MeshBasicMaterial({
-        color: 0xff6b3d,
+        color: 0x64b8ff,
         transparent: true,
         opacity: 0,
         depthWrite: false,
@@ -442,7 +442,7 @@ export default function CodebaseXRayCanvas({
       disposables.push(geo, mat, pMat);
     });
 
-    const laneColors = [0xff6b3d, 0x4c7dff, 0x6f97ff, 0x8a91a5];
+    const laneColors = [0x64b8ff, 0x9eb8de, 0x6ed4c8, 0xd4ecff];
     const laneLines: Array<{ line: THREE.Line; mat: THREE.LineBasicMaterial }> = [];
     for (let i = 0; i < 4; i++) {
       const ly = PLANE_Y[PLANE_ORDER[i]];
@@ -623,7 +623,7 @@ export default function CodebaseXRayCanvas({
     const pTemp = new THREE.Vector3();
 
     const cStructure = new THREE.Color(0x86c5ff);
-    const cSignal = new THREE.Color(0xff5d2e);
+    const cSignal = new THREE.Color(0x64b8ff);
     const cDim = new THREE.Color(0x2d323e);
     const cBright = new THREE.Color(0xf7f8fa);
 
@@ -695,7 +695,7 @@ export default function CodebaseXRayCanvas({
           ft.mesh.visible = !cur.packageOnly;
           ft.mat.opacity = tileHasVisible ? (tileHasSignal ? 0.56 : 0.36) : 0.08;
           ft.mat.color.setHex(tileHasSignal ? 0x3b1b15 : 0x121722);
-          ft.borderMat.color.setHex(tileHasSignal ? 0xff5d2e : 0x86c5ff);
+          ft.borderMat.color.setHex(tileHasSignal ? 0x64b8ff : 0x9eb8de);
           ft.borderMat.opacity = tileHasVisible ? (tileHasSignal ? 0.65 : 0.34) : 0.08;
         }
 
@@ -705,7 +705,7 @@ export default function CodebaseXRayCanvas({
           const hasSig = pv.pkg.nodeIds.some((id) => cur.signalIds.has(id));
           pv.mat.color.setHex(hasSig ? 0x3a1b15 : 0x131924);
           pv.mat.opacity = isHot ? 0.85 : 0.62;
-          pv.borderMat.color.setHex(hasSig ? 0xff5d2e : 0x86c5ff);
+          pv.borderMat.color.setHex(hasSig ? 0x64b8ff : 0x9eb8de);
           pv.borderMat.opacity = isHot ? 1.0 : 0.7;
         }
 
@@ -840,7 +840,7 @@ export default function CodebaseXRayCanvas({
           dummy.scale.set(1, normH, 1);
           dummy.updateMatrix();
           barInst.setMatrixAt(idx, dummy.matrix);
-          tmpColor.setHex(finalPos <= 2 ? 0xff5d2e : 0x86c5ff);
+          tmpColor.setHex(finalPos <= 2 ? 0x64b8ff : 0x9eb8de);
           barInst.setColorAt(idx, tmpColor);
         });
         barInst.instanceMatrix.needsUpdate = true;
@@ -877,7 +877,7 @@ export default function CodebaseXRayCanvas({
             ev.mat.opacity = inActive ? 0.55 : 0.12;
             ev.pulseMat.opacity = 0;
           } else if (isSignalEdge) {
-            ev.mat.color.setHex(0xff6b3d);
+            ev.mat.color.setHex(0x64b8ff);
             ev.mat.opacity = 0.88 * connectReveal;
             if (!reduced && (cur.mode === "hero" || (cur.mode === "demo" && sceneIdx >= 3) || cur.mode === "explorer")) {
               const rawU = (dt * 0.42 + ev.phase) % 1;
@@ -941,7 +941,7 @@ export default function CodebaseXRayCanvas({
           shown.add(c.id);
           el.style.transform = `translate3d(${lx.toFixed(1)}px, ${ly.toFixed(1)}px, 0)`;
           el.style.opacity = "1";
-          el.style.borderColor = c.hot ? "rgba(255,107,61,0.72)" : "rgba(76,125,255,0.34)";
+          el.style.borderColor = c.hot ? "rgba(100,184,255,0.78)" : "rgba(158,184,222,0.34)";
         }
         for (const [id, el] of nodeLabelEls.entries()) {
           if (!shown.has(id)) el.style.opacity = "0";

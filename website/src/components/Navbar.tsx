@@ -75,13 +75,15 @@ export default function Navbar() {
             minHeight: "40px",
           }}
         >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M18.2 7.2A8 8 0 1 0 19.5 14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-            <line x1="8.2" y1="15.2" x2="12.2" y2="9.2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-            <line x1="12.2" y1="9.2" x2="16.4" y2="14.2" stroke="var(--signal)" strokeWidth="1.6" strokeLinecap="round" />
-            <circle cx="8.2" cy="15.2" r="2" fill="currentColor" />
-            <circle cx="12.2" cy="9.2" r="2" fill="currentColor" />
-            <circle cx="16.4" cy="14.2" r="2.2" fill="var(--signal)" />
+          <svg width="24" height="24" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+            <path d="M21.4 9.2A9.2 9.2 0 1 0 22.8 16.3" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+            <path d="M9.6 17.6L13.8 10.2L18.8 16.4" stroke="var(--signal-text)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M9.6 17.6L18.8 16.4" stroke="var(--structure)" strokeOpacity="0.55" strokeWidth="1.1" strokeLinecap="round" strokeDasharray="1.6 2.1" />
+            <circle cx="9.6" cy="17.6" r="2" fill="currentColor" />
+            <circle cx="13.8" cy="10.2" r="2" fill="currentColor" />
+            <circle cx="18.8" cy="16.4" r="3.6" fill="var(--signal)" fillOpacity="0.26" />
+            <circle cx="18.8" cy="16.4" r="2.2" fill="var(--signal)" />
+            <circle cx="18.8" cy="16.4" r="0.85" fill="#ffffff" />
           </svg>
           <span>OntoGraph</span>
         </a>

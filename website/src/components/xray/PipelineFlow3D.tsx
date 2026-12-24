@@ -59,7 +59,7 @@ const STAGES: PipelineStage[] = [
     title: "Multi-Method Pack",
     subtitle: "Behavioral AST selector and concave knapsack compile connected symbols.",
     metric: "1-hop callers/callees + branch folding",
-    colorHex: 0xff6b3d,
+    colorHex: 0x64b8ff,
     accentCss: "var(--signal-text)",
     position: [0.0, 0.18, -0.15],
     cameraFocus: [0.0, 1.28, 4.2],
@@ -75,7 +75,7 @@ const STAGES: PipelineStage[] = [
     title: "≤ 9.8 KiB Zero-Spill Markdown",
     subtitle: "Token-native wire format stays strictly below the 10 KiB client disk-spill cap.",
     metric: "0 extra disk-spill turns · -28%+ BPE vs JSON",
-    colorHex: 0xffa06b,
+    colorHex: 0xd4ecff,
     accentCss: "var(--amber)",
     position: [2.7, -0.04, 0.2],
     cameraFocus: [2.5, 1.2, 4.3],
@@ -194,11 +194,11 @@ export default function PipelineFlow3D() {
     keyLight.position.set(5, 8, 6);
     scene.add(keyLight);
 
-    const coralLight = new THREE.PointLight(0xff6b3d, 3.0, 14);
+    const coralLight = new THREE.PointLight(0x64b8ff, 3.0, 14);
     coralLight.position.set(0, 1.1, 2.2);
     scene.add(coralLight);
 
-    const cobaltLight = new THREE.PointLight(0x5b9eff, 2.4, 20);
+    const cobaltLight = new THREE.PointLight(0xd4ecff, 2.0, 20);
     cobaltLight.position.set(-5.2, 1.8, 3.0);
     scene.add(cobaltLight);
 
@@ -230,9 +230,9 @@ export default function PipelineFlow3D() {
 
     const auraGeo = new THREE.TubeGeometry(spline, 128, 0.068, 8, false);
     const auraMat = new THREE.MeshBasicMaterial({
-      color: 0xff6b3d,
+      color: 0x64b8ff,
       transparent: true,
-      opacity: 0.16,
+      opacity: 0.18,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
@@ -315,9 +315,9 @@ export default function PipelineFlow3D() {
           const v = new THREE.Vector3(Math.cos(ang) * r, y, Math.sin(ang) * r);
           pts.push(v);
           const mat = new THREE.MeshStandardMaterial({
-            color: k === 0 ? 0xff6b3d : 0x94c8ff,
-            emissive: k === 0 ? 0xff6b3d : 0x5b9eff,
-            emissiveIntensity: 0.55,
+            color: k === 0 ? 0xd8eeff : 0x64b8ff,
+            emissive: k === 0 ? 0x64b8ff : 0x3b82f6,
+            emissiveIntensity: 0.58,
             roughness: 0.2,
             metalness: 0.3,
           });
@@ -341,9 +341,9 @@ export default function PipelineFlow3D() {
         disposables.push(lg, lm);
       } else if (st.index === 2) {
         const coreMat = new THREE.MeshStandardMaterial({
-          color: 0xff6b3d,
-          emissive: 0xff6b3d,
-          emissiveIntensity: 0.65,
+          color: 0x64b8ff,
+          emissive: 0x64b8ff,
+          emissiveIntensity: 0.68,
           roughness: 0.2,
           metalness: 0.35,
         });
@@ -353,7 +353,7 @@ export default function PipelineFlow3D() {
 
         for (let k = 0; k < 2; k++) {
           const wm = new THREE.MeshBasicMaterial({
-            color: k === 0 ? 0xffa06b : 0x5b9eff,
+            color: k === 0 ? 0xd4ecff : 0x5b9eff,
             transparent: true,
             opacity: 0.55,
             blending: THREE.AdditiveBlending,
@@ -381,9 +381,9 @@ export default function PipelineFlow3D() {
 
         for (let k = 0; k < 5; k++) {
           const lm = new THREE.MeshStandardMaterial({
-            color: k === 1 ? 0xff6b3d : 0xf7f8fa,
-            emissive: k === 1 ? 0xff6b3d : 0x94c8ff,
-            emissiveIntensity: 0.6,
+            color: k === 1 ? 0x64b8ff : 0xf7faff,
+            emissive: k === 1 ? 0x64b8ff : 0x9eb8de,
+            emissiveIntensity: 0.62,
             roughness: 0.2,
           });
           const bar = new THREE.Mesh(lineGeo, lm);
@@ -403,9 +403,9 @@ export default function PipelineFlow3D() {
         });
         spinner.add(new THREE.Mesh(portalGeo, pm));
         const cm = new THREE.MeshStandardMaterial({
-          color: 0xffa06b,
-          emissive: 0xff6b3d,
-          emissiveIntensity: 0.7,
+          color: 0xd8eeff,
+          emissive: 0x64b8ff,
+          emissiveIntensity: 0.72,
           roughness: 0.18,
           metalness: 0.3,
         });
@@ -435,9 +435,9 @@ export default function PipelineFlow3D() {
       depthWrite: false,
     });
     const pulses = new THREE.InstancedMesh(pulseGeo, pulseMat, pulseCount);
-    const cCoral = new THREE.Color(0xff6b3d);
-    const cAmber = new THREE.Color(0xffa06b);
-    const cCobalt = new THREE.Color(0x94c8ff);
+    const cCoral = new THREE.Color(0x64b8ff);
+    const cAmber = new THREE.Color(0xd8eeff);
+    const cCobalt = new THREE.Color(0x9eb8de);
     const tmpC = new THREE.Color();
     for (let i = 0; i < pulseCount; i++) {
       const f = i / pulseCount;

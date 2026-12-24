@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import * as THREE from "three";
 
 const PRISM_VERT = `
+attribute vec2 aPos;
 varying vec2 vUv;
 void main() {
-  vUv = uv;
-  gl_Position = vec4(position.xy, 0.0, 1.0);
+  vUv = aPos * 0.5 + 0.5;
+  gl_Position = vec4(aPos, 0.0, 1.0);
 }
 `;
 
@@ -139,6 +139,18 @@ void main() {
 }
 `;
 
+function compileShader(gl: WebGLRenderingContext, type: number, src: string): WebGLShader | null {
+  const sh = gl.createShader(type);
+  if (!sh) return null;
+  gl.shaderSource(sh, src);
+  gl.compileShader(sh);
+  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+    gl.deleteShader(sh);
+    return null;
+  }
+  return sh;
+}
+
 export default function PersistentBackdrop() {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const barRef = useRef<HTMLDivElement | null>(null);
@@ -173,52 +185,68 @@ export default function PersistentBackdrop() {
     };
     mq.addEventListener("change", onMq);
 
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: false,
-        alpha: false,
-        powerPreference: "high-performance",
-        preserveDrawingBuffer: false,
-      });
-    } catch {
+    const canvas = document.createElement("canvas");
+    canvas.style.display = "block";
+    canvas.style.width = "100%";
+    canvas.style.height = "100%";
+
+    const gl = canvas.getContext("webgl", {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      preserveDrawingBuffer: false,
+      powerPreference: "high-performance",
+    });
+
+    if (!gl) {
+      setFallbackCss(true);
+      mq.removeEventListener("change", onMq);
+      return;
+    }
+
+    const vs = compileShader(gl, gl.VERTEX_SHADER, PRISM_VERT);
+    const fs = compileShader(gl, gl.FRAGMENT_SHADER, PRISM_FRAG);
+    const prog = vs && fs ? gl.createProgram() : null;
+    if (!vs || !fs || !prog) {
+      if (vs) gl.deleteShader(vs);
+      if (fs) gl.deleteShader(fs);
+      setFallbackCss(true);
+      mq.removeEventListener("change", onMq);
+      return;
+    }
+
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      gl.deleteProgram(prog);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
       setFallbackCss(true);
       mq.removeEventListener("change", onMq);
       return;
     }
 
     setFallbackCss(false);
-    renderer.setClearColor(0x04060d, 1);
-
-    const scene = new THREE.Scene();
-    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-
-    const sharedMouse = new THREE.Vector2(0, 0);
-    const uniforms = {
-      uRes: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
-      uTime: { value: 0 },
-      uScroll: { value: 0 },
-      uVelocity: { value: 0 },
-      uMouse: { value: sharedMouse },
-      uDim: { value: dimTargetRef.current },
-    };
-
-    const quadGeo = new THREE.PlaneGeometry(2, 2);
-    const quadMat = new THREE.ShaderMaterial({
-      vertexShader: PRISM_VERT,
-      fragmentShader: PRISM_FRAG,
-      uniforms,
-      depthWrite: false,
-      depthTest: false,
-    });
-    scene.add(new THREE.Mesh(quadGeo, quadMat));
-
-    const canvas = renderer.domElement;
-    canvas.style.display = "block";
-    canvas.style.width = "100%";
-    canvas.style.height = "100%";
     host.innerHTML = "";
     host.appendChild(canvas);
+
+    gl.useProgram(prog);
+
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const aPos = gl.getAttribLocation(prog, "aPos");
+    gl.enableVertexAttribArray(aPos);
+    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+    const locRes = gl.getUniformLocation(prog, "uRes");
+    const locTime = gl.getUniformLocation(prog, "uTime");
+    const locScroll = gl.getUniformLocation(prog, "uScroll");
+    const locVel = gl.getUniformLocation(prog, "uVelocity");
+    const locMouse = gl.getUniformLocation(prog, "uMouse");
+    const locDim = gl.getUniformLocation(prog, "uDim");
 
     let contextLost = false;
     const onContextLost = (e: Event) => {
@@ -234,24 +262,46 @@ export default function PersistentBackdrop() {
     canvas.addEventListener("webglcontextlost", onContextLost, false);
     canvas.addEventListener("webglcontextrestored", onContextRestored, false);
 
+    let pxW = 1280;
+    let pxH = 720;
+
     const resize = () => {
       const w = Math.max(320, window.innerWidth);
       const h = Math.max(320, window.innerHeight);
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      renderer.setPixelRatio(dpr);
-      renderer.setSize(w, h, false);
-      uniforms.uRes.value.set(w * dpr, h * dpr);
+      pxW = Math.floor(w * dpr);
+      pxH = Math.floor(h * dpr);
+      if (canvas.width !== pxW || canvas.height !== pxH) {
+        canvas.width = pxW;
+        canvas.height = pxH;
+      }
+      gl.viewport(0, 0, pxW, pxH);
     };
 
-    const mouseTarget = new THREE.Vector2(0, 0);
+    let mouseTargetX = 0;
+    let mouseTargetY = 0;
+    let mouseCurX = 0;
+    let mouseCurY = 0;
     let scrollTarget = 0;
     let scrollCur = 0;
     let lastScrollY = window.scrollY;
     let velocity = 0;
+    let dimCur = dimTargetRef.current;
+    let elapsed = 0;
+
+    const draw = () => {
+      gl.uniform2f(locRes, pxW, pxH);
+      gl.uniform1f(locTime, reduced ? 1.2 : elapsed);
+      gl.uniform1f(locScroll, reduced ? scrollTarget * 0.35 : scrollCur);
+      gl.uniform1f(locVel, reduced ? 0 : velocity);
+      gl.uniform2f(locMouse, mouseCurX, mouseCurY);
+      gl.uniform1f(locDim, dimCur);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    };
 
     const onMove = (e: PointerEvent) => {
-      mouseTarget.x = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
-      mouseTarget.y = -((e.clientY / Math.max(1, window.innerHeight)) * 2 - 1);
+      mouseTargetX = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+      mouseTargetY = -((e.clientY / Math.max(1, window.innerHeight)) * 2 - 1);
     };
 
     const onScroll = () => {
@@ -269,18 +319,16 @@ export default function PersistentBackdrop() {
       velocity = 0;
       resize();
       onScroll();
-      if (!contextLost && !renderer.getContext().isContextLost()) {
-        renderer.render(scene, camera);
-      }
+      if (!contextLost && !gl.isContextLost()) draw();
     };
 
     const onVisibility = () => {
       if (!document.hidden && !contextLost) {
-        if (renderer.getContext().isContextLost()) {
+        if (gl.isContextLost()) {
           setMountKey((k) => k + 1);
         } else {
           resize();
-          renderer.render(scene, camera);
+          draw();
         }
       }
     };
@@ -294,42 +342,40 @@ export default function PersistentBackdrop() {
 
     resize();
     onScroll();
+    draw();
 
     let raf = 0;
     let prevNow = performance.now();
-    let elapsed = 0;
 
     const tick = (now: number) => {
       const step = Math.min(0.05, Math.max(0.001, (now - prevNow) * 0.001));
       prevNow = now;
 
       if (!document.hidden && !contextLost) {
-        if (renderer.getContext().isContextLost()) {
+        if (gl.isContextLost()) {
           contextLost = true;
           setFallbackCss(true);
           return;
         }
         if (!reduced) elapsed += step;
 
-        scrollCur += (scrollTarget - scrollCur) * (reduced ? 1 : Math.min(1, step * 7.0));
+        const scrollK = reduced ? 1 : Math.min(1, step * 7.0);
+        const mouseK = Math.min(1, step * 4.5);
+        scrollCur += (scrollTarget - scrollCur) * scrollK;
         velocity *= reduced ? 0 : Math.pow(0.08, step);
-
-        uniforms.uTime.value = reduced ? 1.2 : elapsed;
-        uniforms.uScroll.value = reduced ? scrollTarget * 0.35 : scrollCur;
-        uniforms.uVelocity.value = reduced ? 0 : velocity;
-        uniforms.uDim.value += (dimTargetRef.current - uniforms.uDim.value) * Math.min(1, step * 6.0);
-        sharedMouse.lerp(reduced ? new THREE.Vector2(0, 0) : mouseTarget, Math.min(1, step * 4.5));
+        dimCur += (dimTargetRef.current - dimCur) * Math.min(1, step * 6.0);
+        mouseCurX += ((reduced ? 0 : mouseTargetX) - mouseCurX) * mouseK;
+        mouseCurY += ((reduced ? 0 : mouseTargetY) - mouseCurY) * mouseK;
 
         if (barRef.current) {
           barRef.current.style.transform = `scaleX(${Math.max(0, Math.min(1, scrollCur)).toFixed(4)})`;
         }
 
-        renderer.render(scene, camera);
+        draw();
       }
       raf = window.requestAnimationFrame(tick);
     };
 
-    renderer.render(scene, camera);
     raf = window.requestAnimationFrame(tick);
 
     return () => {
@@ -343,9 +389,10 @@ export default function PersistentBackdrop() {
       document.removeEventListener("astro:page-load", onRouteSync);
       document.removeEventListener("astro:after-swap", onRouteSync);
       document.removeEventListener("visibilitychange", onVisibility);
-      quadGeo.dispose();
-      quadMat.dispose();
-      renderer.dispose();
+      if (buf) gl.deleteBuffer(buf);
+      gl.deleteProgram(prog);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
       if (canvas.parentNode === host) host.removeChild(canvas);
     };
   }, [mountKey]);
@@ -404,7 +451,7 @@ export default function PersistentBackdrop() {
             height: "100%",
             transformOrigin: "left center",
             transform: "scaleX(0)",
-            background: "linear-gradient(90deg, var(--structure) 0%, var(--signal) 56%, var(--amber) 100%)",
+            background: "linear-gradient(90deg, var(--structure) 0%, var(--signal) 60%, #eaf5ff 100%)",
             opacity: 0.85,
           }}
         />

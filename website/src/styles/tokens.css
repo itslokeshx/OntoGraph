@@ -17,16 +17,16 @@
   --border-strong: rgba(196, 220, 255, 0.24);
   --border-control: rgba(210, 230, 255, 0.38);
 
-  --structure: #5b9eff;
-  --structure-text: #a4d2ff;
-  --structure-soft: rgba(91, 158, 255, 0.15);
-  --structure-line: rgba(91, 158, 255, 0.42);
+  --structure: #9eb6d8;
+  --structure-text: #d6e4f8;
+  --structure-soft: rgba(168, 194, 232, 0.12);
+  --structure-line: rgba(168, 194, 232, 0.34);
 
-  --signal: #ff6b3d;
-  --amber: #ffa06b;
-  --signal-text: #ff9d78;
-  --signal-soft: rgba(255, 107, 61, 0.16);
-  --signal-line: rgba(255, 107, 61, 0.48);
+  --signal: #64b8ff;
+  --amber: #d4ecff;
+  --signal-text: #bfe4ff;
+  --signal-soft: rgba(100, 184, 255, 0.16);
+  --signal-line: rgba(132, 202, 255, 0.48);
 
   --btn-primary-bg: #ffffff;
   --btn-primary-hover: #e8effa;
