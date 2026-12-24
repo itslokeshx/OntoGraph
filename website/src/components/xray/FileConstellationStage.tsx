@@ -1,26 +1,32 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import rawTrace from "../../data/demo-trace.json";
+import type { DemoTrace } from "./xrayTypes";
 
-type FileKind = "ui" | "route" | "service" | "data" | "test";
+type KindKey = "ui" | "route" | "code" | "data" | "test";
 
-interface RepoFile {
+interface ConstellationFile {
   id: string;
   name: string;
   path: string;
-  kind: FileKind;
+  kind: KindKey;
   pos: [number, number, number];
-  score: number;
   role: string;
+  score: string;
+  excerpt: string | null;
+  lines: string | null;
+  focusNodeId: string | null;
 }
 
-interface FileLink {
+interface ConstellationLink {
   from: string;
   to: string;
   verb: string;
-  kind: "call" | "http" | "data" | "test" | "import";
+  passive: string;
+  hotKind: "signal" | "frost";
 }
 
-interface Scenario {
+interface ScenarioItem {
   id: string;
   label: string;
   focus: string;
@@ -28,74 +34,150 @@ interface Scenario {
   summary: string;
 }
 
-// 12 crystal-clear files in an intimate, playable 3D constellation
-const FILES: RepoFile[] = [
-  { id: "checkout_btn", name: "CheckoutButton.tsx", path: "web/CheckoutButton.tsx", kind: "ui", pos: [-2.45, 0.92, 0.35], score: 0.68, role: "Triggers checkout submit from user click" },
-  { id: "use_pay", name: "usePayment.ts", path: "web/hooks/usePayment.ts", kind: "ui", pos: [-1.45, 1.38, -0.35], score: 0.74, role: "Sends POST request with idempotency key" },
-  { id: "cart_view", name: "CartDrawer.tsx", path: "web/CartDrawer.tsx", kind: "ui", pos: [-2.25, -0.82, -0.55], score: 0.14, role: "Unrelated sidebar displaying bag totals" },
-
-  { id: "route_pay", name: "POST /api/payments", path: "api/routes/payments.ts", kind: "route", pos: [-0.35, 0.95, 0.55], score: 0.89, role: "HTTP route connecting frontend to controller" },
-  { id: "auth_mw", name: "authMiddleware.ts", path: "api/middleware/auth.ts", kind: "route", pos: [-0.62, -0.25, -0.95], score: 0.52, role: "Validates bearer token before protected handlers" },
-
-  { id: "pay_ctrl", name: "paymentController.ts", path: "api/paymentController.ts", kind: "service", pos: [0.22, 0.12, 0.32], score: 0.83, role: "Validates body and delegates chargeOrder()" },
-  { id: "pay_svc", name: "paymentService.ts", path: "core/paymentService.ts", kind: "service", pos: [0.95, 0.55, -0.25], score: 0.97, role: "Executes gateway charge and order state commit" },
-  { id: "idem_svc", name: "idempotencyGuard.ts", path: "core/idempotencyGuard.ts", kind: "service", pos: [0.82, -0.95, 0.52], score: 0.79, role: "Locks duplicate retry keys during settlement" },
-  { id: "mail_svc", name: "emailQueue.ts", path: "workers/emailQueue.ts", kind: "service", pos: [2.15, 1.25, -0.68], score: 0.12, role: "Unrelated async receipt email worker" },
-
-  { id: "order_model", name: "Order.ts", path: "db/models/Order.ts", kind: "data", pos: [2.25, 0.08, 0.28], score: 0.81, role: "Persistent Order model mutated on charge" },
-  { id: "ledger_model", name: "LedgerEntry.ts", path: "db/models/LedgerEntry.ts", kind: "data", pos: [2.05, -1.08, -0.45], score: 0.41, role: "Append-only settlement journal table" },
-
-  { id: "pay_test", name: "payment.test.ts", path: "tests/payment.test.ts", kind: "test", pos: [0.15, -1.45, -0.18], score: 0.45, role: "Integration suite covering retries and auth" },
-];
-
-const LINKS: FileLink[] = [
-  { from: "checkout_btn", to: "use_pay", verb: "calls", kind: "call" },
-  { from: "cart_view", to: "use_pay", verb: "imports", kind: "import" },
-  { from: "use_pay", to: "route_pay", verb: "http post", kind: "http" },
-  { from: "auth_mw", to: "route_pay", verb: "guards", kind: "import" },
-  { from: "auth_mw", to: "pay_ctrl", verb: "guards", kind: "import" },
-  { from: "route_pay", to: "pay_ctrl", verb: "routes to", kind: "http" },
-  { from: "pay_ctrl", to: "pay_svc", verb: "calls", kind: "call" },
-  { from: "pay_ctrl", to: "idem_svc", verb: "calls", kind: "call" },
-  { from: "pay_svc", to: "idem_svc", verb: "checks", kind: "call" },
-  { from: "pay_svc", to: "order_model", verb: "writes", kind: "data" },
-  { from: "pay_svc", to: "ledger_model", verb: "appends", kind: "data" },
-  { from: "pay_svc", to: "mail_svc", verb: "enqueues", kind: "import" },
-  { from: "pay_test", to: "pay_svc", verb: "tests", kind: "test" },
-  { from: "pay_test", to: "idem_svc", verb: "tests", kind: "test" },
-  { from: "pay_test", to: "auth_mw", verb: "tests", kind: "test" },
-];
-
-const SCENARIOS: Scenario[] = [
+const FILE_SPECS: Array<{
+  id: string;
+  name: string;
+  path: string;
+  kind: KindKey;
+  pos: [number, number, number];
+  role: string;
+  symbolHint: string;
+}> = [
   {
-    id: "double_charge",
-    label: "Duplicate charge bug",
-    focus: "pay_svc",
-    activeIds: ["pay_svc", "pay_ctrl", "idem_svc", "order_model"],
-    summary: "OntoGraph traces the retry path and returns 4 linked files in one call, skipping 8 unrelated files.",
+    id: "checkout",
+    name: "CheckoutButton.tsx",
+    path: "packages/web/src/CheckoutButton.tsx",
+    kind: "ui",
+    pos: [-2.35, 0.92, 0.35],
+    role: "Submits payment click from checkout UI",
+    symbolHint: "CheckoutButton",
   },
   {
-    id: "route_db",
+    id: "client",
+    name: "paymentClient.ts",
+    path: "packages/web/src/paymentClient.ts",
+    kind: "ui",
+    pos: [-1.35, 1.32, -0.35],
+    role: "Posts payment payload to backend route",
+    symbolHint: "submitPayment",
+  },
+  {
+    id: "route",
+    name: "POST /api/payments",
+    path: "packages/api/src/routes/payments.ts",
+    kind: "route",
+    pos: [-0.25, 0.9, 0.55],
+    role: "HTTP route bridging frontend to controller",
+    symbolHint: "POST /api/payments",
+  },
+  {
+    id: "controller",
+    name: "paymentController.ts",
+    path: "packages/api/src/controllers/paymentController.ts",
+    kind: "code",
+    pos: [0.32, 0.05, 0.3],
+    role: "Authenticates request and invokes chargeOrder",
+    symbolHint: "handleCreatePayment",
+  },
+  {
+    id: "service",
+    name: "paymentService.ts",
+    path: "packages/core/src/services/paymentService.ts",
+    kind: "code",
+    pos: [1.05, 0.52, -0.22],
+    role: "Settles gateway charge and writes order status",
+    symbolHint: "chargeOrder",
+  },
+  {
+    id: "guard",
+    name: "idempotencyGuard.ts",
+    path: "packages/core/src/services/idempotencyGuard.ts",
+    kind: "code",
+    pos: [0.88, -0.95, 0.5],
+    role: "Upserts and releases idempotency lock rows",
+    symbolHint: "acquirePaymentLock",
+  },
+  {
+    id: "gateway",
+    name: "stripeGateway.ts",
+    path: "packages/core/src/services/stripeGateway.ts",
+    kind: "code",
+    pos: [2.1, 1.15, -0.62],
+    role: "Extends BaseGateway and captures payment intent",
+    symbolHint: "StripeGateway",
+  },
+  {
+    id: "orders",
+    name: "orders (Prisma)",
+    path: "packages/core/src/services/paymentService.ts",
+    kind: "data",
+    pos: [2.25, -0.05, 0.3],
+    role: "Persistent orders table updated on settlement",
+    symbolHint: "orders",
+  },
+  {
+    id: "test",
+    name: "payment.test.ts",
+    path: "packages/tests/src/payment.test.ts",
+    kind: "test",
+    pos: [-0.15, -1.35, -0.25],
+    role: "Verifies duplicate charge lock behavior",
+    symbolHint: "testDuplicateChargeGuard",
+  },
+  {
+    id: "mailer",
+    name: "receiptMailer.ts",
+    path: "packages/core/src/workers/receiptMailer.ts",
+    kind: "code",
+    pos: [-2.1, -0.9, -0.58],
+    role: "Background email worker outside checkout path",
+    symbolHint: "sendPaymentReceipt",
+  },
+];
+
+const FILE_LINKS: ConstellationLink[] = [
+  { from: "checkout", to: "client", verb: "calls", passive: "called by", hotKind: "signal" },
+  { from: "client", to: "route", verb: "http post", passive: "called over http", hotKind: "frost" },
+  { from: "route", to: "controller", verb: "routes to", passive: "routed from", hotKind: "frost" },
+  { from: "controller", to: "service", verb: "calls", passive: "called by", hotKind: "signal" },
+  { from: "service", to: "guard", verb: "locks with", passive: "acquired by", hotKind: "signal" },
+  { from: "service", to: "gateway", verb: "settles via", passive: "invoked by", hotKind: "frost" },
+  { from: "service", to: "orders", verb: "writes", passive: "written by", hotKind: "signal" },
+  { from: "mailer", to: "orders", verb: "reads", passive: "read by", hotKind: "frost" },
+  { from: "test", to: "service", verb: "tests", passive: "tested by", hotKind: "frost" },
+  { from: "test", to: "guard", verb: "tests", passive: "tested by", hotKind: "frost" },
+];
+
+const SCENARIOS: ScenarioItem[] = [
+  {
+    id: "bug",
+    label: "Duplicate charge path",
+    focus: "service",
+    activeIds: ["checkout", "client", "route", "controller", "service", "guard", "orders"],
+    summary: "Traces the retry failure from checkout click to paymentService and orders while skipping unrelated workers.",
+  },
+  {
+    id: "fullstack",
     label: "Frontend to database",
-    focus: "route_pay",
-    activeIds: ["checkout_btn", "use_pay", "route_pay", "pay_ctrl", "pay_svc", "order_model"],
-    summary: "Stitches UI hook calls across the HTTP route straight into the controller and database model.",
+    focus: "route",
+    activeIds: ["checkout", "client", "route", "controller", "service", "orders"],
+    summary: "Follows static HTTP links across client fetch, Express route, controller, and Prisma writes.",
   },
   {
-    id: "auth_impact",
-    label: "Auth change impact",
-    focus: "auth_mw",
-    activeIds: ["auth_mw", "route_pay", "pay_ctrl", "pay_test"],
-    summary: "Finds every guarded endpoint, handler, and test affected before you edit a shared middleware.",
+    id: "impact",
+    label: "Guard change impact",
+    focus: "guard",
+    activeIds: ["guard", "service", "test"],
+    summary: "Shows every caller and test affected before editing shared lock logic.",
   },
 ];
 
-const KIND_HEX: Record<FileKind, number> = {
-  ui: 0xe6eaf2,
-  route: 0x94cbff,
-  service: 0xff6a3d,
-  data: 0x72e0a2,
-  test: 0x8a909c,
+const KIND_HEX: Record<KindKey, number> = {
+  ui: 0xf7f8fa,
+  route: 0x86c5ff,
+  code: 0xff5d2e,
+  data: 0xff9c54,
+  test: 0x888e9c,
 };
 
 function makeSoftGlow(hex: string): THREE.CanvasTexture {
@@ -116,23 +198,50 @@ function makeSoftGlow(hex: string): THREE.CanvasTexture {
   return t;
 }
 
-export default function FileRelationGraph() {
+export default function FileConstellationStage() {
+  const trace = rawTrace as unknown as DemoTrace;
+
+  const files = useMemo<ConstellationFile[]>(() => {
+    const scoreByPath = new Map<string, number>();
+    for (const c of trace.retrieval.candidates_final) {
+      scoreByPath.set(c.path, c.score);
+    }
+    return FILE_SPECS.map((sp) => {
+      const matchedNode = trace.graph.nodes.find(
+        (n) => n.label === sp.symbolHint || n.qualname.endsWith(sp.symbolHint)
+      );
+      const sc = scoreByPath.get(sp.path);
+      return {
+        id: sp.id,
+        name: sp.name,
+        path: sp.path,
+        kind: sp.kind,
+        pos: sp.pos,
+        role: sp.role,
+        score: sc !== undefined ? sc.toFixed(2) : "0.00",
+        excerpt: matchedNode?.excerpt?.code ?? null,
+        lines: matchedNode?.excerpt
+          ? `L${matchedNode.excerpt.line_start}-L${matchedNode.excerpt.line_end}`
+          : null,
+        focusNodeId: matchedNode?.id ?? null,
+      };
+    });
+  }, [trace]);
+
   const stageRef = useRef<HTMLDivElement | null>(null);
   const reticleRef = useRef<HTMLDivElement | null>(null);
   const labelLayerRef = useRef<HTMLDivElement | null>(null);
 
-  const [selectedId, setSelectedId] = useState<string>("pay_svc");
-  const [scenarioId, setScenarioId] = useState<string | null>("double_charge");
+  const [selectedId, setSelectedId] = useState<string>("service");
+  const [scenarioId, setScenarioId] = useState<string | null>("bug");
   const [webglOk, setWebglOk] = useState(true);
 
   const selectedRef = useRef(selectedId);
   selectedRef.current = selectedId;
-  const scenarioRef = useRef(scenarioId);
-  scenarioRef.current = scenarioId;
   const hoverRef = useRef<string | null>(null);
-  const rotRef = useRef({ x: 0.14, y: -0.2 });
+  const rotRef = useRef({ x: 0.14, y: -0.22 });
   const dragRef = useRef({ active: false, x: 0, y: 0, moved: false });
-  const scrollUnfoldRef = useRef(1);
+  const unfoldRef = useRef(1);
 
   const activeSet = useMemo(() => {
     if (scenarioId) {
@@ -140,7 +249,7 @@ export default function FileRelationGraph() {
       if (sc) return new Set(sc.activeIds);
     }
     const s = new Set<string>([selectedId]);
-    for (const l of LINKS) {
+    for (const l of FILE_LINKS) {
       if (l.from === selectedId || l.to === selectedId) {
         s.add(l.from);
         s.add(l.to);
@@ -167,7 +276,11 @@ export default function FileRelationGraph() {
 
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        powerPreference: "high-performance",
+      });
     } catch {
       setWebglOk(false);
       mq.removeEventListener("change", onMq);
@@ -186,10 +299,10 @@ export default function FileRelationGraph() {
     const key = new THREE.DirectionalLight(0xffffff, 1.45);
     key.position.set(4, 6, 5);
     scene.add(key);
-    const flameLight = new THREE.PointLight(0xff6a3d, 2.2, 14);
+    const flameLight = new THREE.PointLight(0xff5d2e, 2.2, 14);
     flameLight.position.set(1.2, 0.6, 3.2);
     scene.add(flameLight);
-    const frostLight = new THREE.PointLight(0x94cbff, 1.5, 14);
+    const frostLight = new THREE.PointLight(0x86c5ff, 1.6, 14);
     frostLight.position.set(-2.5, 1.2, 2.5);
     scene.add(frostLight);
 
@@ -198,10 +311,9 @@ export default function FileRelationGraph() {
 
     const disposables: Array<{ dispose: () => void }> = [];
 
-    // Subtle background coordinate ring giving depth
     const ringGeo = new THREE.RingGeometry(2.85, 2.865, 96);
     const ringMat = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
+      color: 0xf7f8fa,
       transparent: true,
       opacity: 0.08,
       side: THREE.DoubleSide,
@@ -212,16 +324,15 @@ export default function FileRelationGraph() {
     rig.add(ring);
     disposables.push(ringGeo, ringMat);
 
-    // Glow textures
-    const flameGlow = makeSoftGlow("#ff6a3d");
-    const frostGlow = makeSoftGlow("#94cbff");
-    const okGlow = makeSoftGlow("#72e0a2");
-    const whiteGlow = makeSoftGlow("#ffffff");
-    disposables.push(flameGlow, frostGlow, okGlow, whiteGlow);
+    const flameGlow = makeSoftGlow("#ff5d2e");
+    const frostGlow = makeSoftGlow("#86c5ff");
+    const amberGlow = makeSoftGlow("#ff9c54");
+    const whiteGlow = makeSoftGlow("#f7f8fa");
+    disposables.push(flameGlow, frostGlow, amberGlow, whiteGlow);
 
-    const fileById = new Map(FILES.map((f) => [f.id, f]));
+    const fileById = new Map(files.map((f) => [f.id, f]));
     const nodeGeo = new THREE.SphereGeometry(0.115, 28, 28);
-    const routeGeo = new THREE.OctahedronGeometry(0.135, 0);
+    const routeGeo = new THREE.OctahedronGeometry(0.14, 0);
     const hitGeo = new THREE.SphereGeometry(0.32, 12, 12);
     const hitMat = new THREE.MeshBasicMaterial({ visible: false });
     disposables.push(nodeGeo, routeGeo, hitGeo, hitMat);
@@ -229,17 +340,16 @@ export default function FileRelationGraph() {
     const meshes = new Map<string, THREE.Mesh>();
     const mats = new Map<string, THREE.MeshStandardMaterial>();
     const glows = new Map<string, THREE.Sprite>();
-    const baseVecs = new Map<string, THREE.Vector3>();
     const hitTargets: THREE.Mesh[] = [];
 
-    for (const f of FILES) {
+    for (const f of files) {
       const col = KIND_HEX[f.kind];
       const mat = new THREE.MeshStandardMaterial({
         color: col,
         roughness: 0.22,
         metalness: 0.35,
         emissive: col,
-        emissiveIntensity: 0.3,
+        emissiveIntensity: 0.32,
         transparent: true,
         opacity: 1,
       });
@@ -248,7 +358,6 @@ export default function FileRelationGraph() {
       rig.add(mesh);
       meshes.set(f.id, mesh);
       mats.set(f.id, mat);
-      baseVecs.set(f.id, new THREE.Vector3(...f.pos));
       disposables.push(mat);
 
       const hit = new THREE.Mesh(hitGeo, hitMat);
@@ -258,12 +367,12 @@ export default function FileRelationGraph() {
       hitTargets.push(hit);
 
       const gTex =
-        f.kind === "service"
+        f.kind === "code"
           ? flameGlow
           : f.kind === "route"
             ? frostGlow
             : f.kind === "data"
-              ? okGlow
+              ? amberGlow
               : whiteGlow;
       const sMat = new THREE.SpriteMaterial({
         map: gTex,
@@ -280,30 +389,29 @@ export default function FileRelationGraph() {
       disposables.push(sMat);
     }
 
-    // Curved splines + light sparks
     interface EdgeVis {
-      link: FileLink;
+      link: ConstellationLink;
       curve: THREE.CatmullRomCurve3;
       tubeMat: THREE.MeshBasicMaterial;
       spark: THREE.Mesh;
       sparkMat: THREE.MeshBasicMaterial;
       phase: number;
     }
+
     const edges: EdgeVis[] = [];
     const sparkGeo = new THREE.SphereGeometry(0.036, 10, 10);
     disposables.push(sparkGeo);
 
-    for (let i = 0; i < LINKS.length; i++) {
-      const link = LINKS[i];
+    FILE_LINKS.forEach((link, i) => {
       const va = new THREE.Vector3(...fileById.get(link.from)!.pos);
       const vb = new THREE.Vector3(...fileById.get(link.to)!.pos);
       const mid = va.clone().lerp(vb, 0.5);
-      mid.z += (i % 2 === 0 ? 1 : -1) * 0.32;
-      mid.y += (i % 3 === 0 ? 0.16 : -0.12);
+      mid.z += (i % 2 === 0 ? 1 : -1) * 0.3;
+      mid.y += i % 3 === 0 ? 0.16 : -0.12;
       const curve = new THREE.CatmullRomCurve3([va, mid, vb]);
       const tGeo = new THREE.TubeGeometry(curve, 24, 0.01, 6, false);
       const tMat = new THREE.MeshBasicMaterial({
-        color: 0xff6a3d,
+        color: 0xff5d2e,
         transparent: true,
         opacity: 0.2,
         depthWrite: false,
@@ -311,7 +419,7 @@ export default function FileRelationGraph() {
       rig.add(new THREE.Mesh(tGeo, tMat));
 
       const spMat = new THREE.MeshBasicMaterial({
-        color: 0xffffff,
+        color: 0xf7f8fa,
         transparent: true,
         opacity: 0,
         blending: THREE.AdditiveBlending,
@@ -321,16 +429,16 @@ export default function FileRelationGraph() {
       rig.add(spark);
       edges.push({ link, curve, tubeMat: tMat, spark, sparkMat: spMat, phase: (i * 0.19) % 1 });
       disposables.push(tGeo, tMat, spMat);
-    }
+    });
 
-    // Floating crisp labels
     const labelEls = new Map<string, HTMLDivElement>();
     labelLayer.innerHTML = "";
-    for (const f of FILES) {
+    for (const f of files) {
       const el = document.createElement("div");
       el.className = "font-mono";
       el.style.cssText =
-        "position:absolute;left:0;top:0;font-size:11px;line-height:1.25;padding:3px 8px;border-radius:999px;white-space:nowrap;pointer-events:none;background:rgba(0,0,0,0.82);border:1px solid rgba(255,255,255,0.12);color:#ffffff;opacity:0;transition:opacity 140ms cubic-bezier(0.22,1,0.36,1);";
+        "position:absolute;left:0;top:0;font-size:11px;line-height:1.25;padding:3px 8px;border-radius:999px;white-space:nowrap;pointer-events:none;background:rgba(3,3,5,0.84);border:1px solid rgba(247,248,250,0.12);color:#f7f8fa;opacity:0;transition:opacity 140ms cubic-bezier(0.22,1,0.36,1);";
+      el.textContent = f.name;
       labelLayer.appendChild(el);
       labelEls.set(f.id, el);
     }
@@ -340,16 +448,16 @@ export default function FileRelationGraph() {
     renderer.domElement.style.height = "100%";
     stage.appendChild(renderer.domElement);
 
-    let width = 680;
+    let width = 640;
     let height = 440;
     const resize = () => {
       const r = stage.getBoundingClientRect();
       width = Math.max(280, Math.floor(r.width));
-      height = Math.max(320, Math.floor(r.height));
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      height = Math.max(300, Math.floor(r.height));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
-      camera.position.z = width < 520 ? 9.6 : 7.45;
+      camera.position.z = width < 520 ? 9.4 : 7.5;
       camera.updateProjectionMatrix();
     };
 
@@ -409,18 +517,20 @@ export default function FileRelationGraph() {
       dragRef.current.active = false;
     };
 
-    // Scroll-linked unfold smoothly opening the constellation as user scrolls into #graph
     const onScroll = () => {
       const rect = stage.getBoundingClientRect();
       const vh = window.innerHeight || 800;
       const progress = Math.max(0, Math.min(1, (vh - rect.top) / (vh * 0.65)));
-      scrollUnfoldRef.current = reduced ? 1 : 0.65 + progress * 0.35;
+      unfoldRef.current = reduced ? 1 : 0.72 + progress * 0.28;
     };
 
     let visible = true;
-    const io = new IntersectionObserver((entries) => {
-      visible = entries.some((e) => e.isIntersecting);
-    }, { threshold: 0.05 });
+    const io = new IntersectionObserver(
+      (entries) => {
+        visible = entries.some((e) => e.isIntersecting);
+      },
+      { threshold: 0.04 }
+    );
     io.observe(stage);
 
     const ro = new ResizeObserver(resize);
@@ -439,12 +549,9 @@ export default function FileRelationGraph() {
     const t0 = performance.now();
 
     const render = (now: number) => {
-      if (visible) {
+      if (visible && !document.hidden) {
         const dt = Math.max(0, (now - t0) * 0.001);
-        if (!reduced && !dragRef.current.active && !hoverRef.current) {
-          rotRef.current.y += 0.0014;
-        }
-        const unfold = scrollUnfoldRef.current;
+        const unfold = unfoldRef.current;
         rig.scale.lerp(tempV.set(unfold, unfold, unfold), 0.1);
         rig.rotation.x += (rotRef.current.x - rig.rotation.x) * 0.08;
         rig.rotation.y += (rotRef.current.y - rig.rotation.y) * 0.08;
@@ -453,7 +560,7 @@ export default function FileRelationGraph() {
         const litSet = hoverRef.current
           ? (() => {
               const s = new Set<string>([hoverRef.current!]);
-              for (const l of LINKS) {
+              for (const l of FILE_LINKS) {
                 if (l.from === hoverRef.current || l.to === hoverRef.current) {
                   s.add(l.from);
                   s.add(l.to);
@@ -467,36 +574,36 @@ export default function FileRelationGraph() {
           const on = hoverRef.current
             ? ev.link.from === focusId || ev.link.to === focusId
             : litSet.has(ev.link.from) && litSet.has(ev.link.to);
-
           if (on) {
-            const isOut = ev.link.from === focusId;
-            ev.tubeMat.opacity = 0.88;
-            ev.tubeMat.color.setHex(
-              ev.link.kind === "http" ? 0x94cbff : ev.link.kind === "data" ? 0x72e0a2 : isOut ? 0xff6a3d : 0xff9c54
-            );
-            const rawU = (dt * 0.42 + ev.phase) % 1;
-            const u = Math.max(0.001, Math.min(0.999, rawU < 0 ? rawU + 1 : rawU));
-            ev.curve.getPointAt(u, pTemp);
-            ev.spark.position.copy(pTemp);
-            ev.sparkMat.opacity = 0.96;
+            ev.tubeMat.opacity = 0.86;
+            ev.tubeMat.color.setHex(ev.link.hotKind === "frost" ? 0x86c5ff : 0xff5d2e);
+            if (!reduced) {
+              const rawU = (dt * 0.4 + ev.phase) % 1;
+              const u = Math.max(0.01, Math.min(0.99, rawU < 0 ? rawU + 1 : rawU));
+              ev.curve.getPointAt(u, pTemp);
+              ev.spark.position.copy(pTemp);
+              ev.sparkMat.opacity = 0.96;
+            } else {
+              ev.sparkMat.opacity = 0;
+            }
           } else {
-            ev.tubeMat.opacity = 0.075;
-            ev.tubeMat.color.setHex(0x4b505c);
+            ev.tubeMat.opacity = 0.07;
+            ev.tubeMat.color.setHex(0x4a505d);
             ev.sparkMat.opacity = 0;
           }
         }
 
         const cands: Array<{ id: string; text: string; x: number; y: number; hot: boolean; prio: number }> = [];
-        for (const f of FILES) {
+        for (const f of files) {
           const mesh = meshes.get(f.id)!;
           const mat = mats.get(f.id)!;
           const glow = glows.get(f.id)!;
           const isFocus = f.id === focusId;
           const isLit = litSet.has(f.id);
 
-          if (f.kind === "route" && !reduced) mesh.rotation.y = dt * 0.6;
+          if (f.kind === "route" && !reduced) mesh.rotation.y = dt * 0.5;
           mat.opacity = isLit ? 1.0 : 0.16;
-          mat.emissiveIntensity = isFocus ? 0.95 : isLit ? 0.4 : 0.04;
+          mat.emissiveIntensity = isFocus ? 0.95 : isLit ? 0.42 : 0.04;
           const sc = isFocus ? 1.38 : isLit ? 1.06 : 0.78;
           mesh.scale.lerp(tempV.set(sc, sc, sc), 0.14);
 
@@ -510,12 +617,11 @@ export default function FileRelationGraph() {
           const sx = (tempV.x * 0.5 + 0.5) * width;
           const sy = (-tempV.y * 0.5 + 0.5) * height;
 
-          // Fynli-inspired precision reticle snapping smoothly around focused file
           if (isFocus && tempV.z < 1) {
             reticle.style.opacity = "1";
-            reticle.style.transform = `translate3d(${(sx - 34).toFixed(1)}px, ${(sy - 34).toFixed(1)}px, 0)`;
+            reticle.style.transform = `translate3d(${(sx - 32).toFixed(1)}px, ${(sy - 32).toFixed(1)}px, 0)`;
             const tag = reticle.querySelector("[data-score]") as HTMLElement | null;
-            if (tag) tag.textContent = f.score.toFixed(2);
+            if (tag) tag.textContent = f.score;
           }
 
           if (isLit && tempV.z < 1) {
@@ -523,14 +629,16 @@ export default function FileRelationGraph() {
           }
         }
 
-        // Collision-free labels
         cands.sort((a, b) => b.prio - a.prio);
         const placed: Array<{ x: number; y: number; w: number; h: number }> = [];
         const shown = new Set<string>();
         for (const c of cands) {
           const lw = c.text.length * 6.8 + 20;
-          const lh = 23;
-          let lx = c.x > width * 0.62 ? Math.max(12, c.x - lw - 16) : Math.max(12, Math.min(width - lw - 12, c.x + 16));
+          const lh = 22;
+          const lx =
+            c.x > width * 0.62
+              ? Math.max(12, c.x - lw - 16)
+              : Math.max(12, Math.min(width - lw - 12, c.x + 16));
           let ly = Math.max(14, Math.min(height - lh - 14, c.y - lh / 2));
           let blocked = false;
           for (const p of placed) {
@@ -543,11 +651,10 @@ export default function FileRelationGraph() {
           placed.push({ x: lx, y: ly, w: lw, h: lh });
           shown.add(c.id);
           const el = labelEls.get(c.id)!;
-          el.textContent = c.text;
           el.style.transform = `translate3d(${lx.toFixed(1)}px, ${ly.toFixed(1)}px, 0)`;
           el.style.opacity = "1";
-          el.style.borderColor = c.hot ? "rgba(255,106,61,0.72)" : "rgba(255,255,255,0.14)";
-          el.style.color = c.hot ? "#ffffff" : "#c8ccd4";
+          el.style.borderColor = c.hot ? "rgba(255,93,46,0.72)" : "rgba(247,248,250,0.14)";
+          el.style.color = c.hot ? "#f7f8fa" : "#c5cad4";
         }
         for (const [id, el] of labelEls.entries()) {
           if (!shown.has(id)) el.style.opacity = "0";
@@ -580,82 +687,79 @@ export default function FileRelationGraph() {
       renderer.dispose();
       if (renderer.domElement.parentNode === stage) stage.removeChild(renderer.domElement);
     };
-  }, []);
+  }, [files]);
 
-const PASSIVE_VERB: Record<string, string> = {
-  calls: "called by",
-  imports: "imported by",
-  "http post": "called via http",
-  guards: "guarded by",
-  "routes to": "routed from",
-  checks: "checked by",
-  writes: "written by",
-  appends: "appended by",
-  enqueues: "enqueued by",
-  tests: "tested by",
-};
+  const selectedFile = useMemo(
+    () => files.find((f) => f.id === selectedId) ?? files[4],
+    [files, selectedId]
+  );
 
-  const selectedFile = useMemo(() => FILES.find((f) => f.id === selectedId) ?? FILES[6], [selectedId]);
   const directLinks = useMemo(() => {
-    return LINKS.filter((l) => l.from === selectedId || l.to === selectedId).map((l) => {
+    return FILE_LINKS.filter((l) => l.from === selectedId || l.to === selectedId).map((l) => {
       const outgoing = l.from === selectedId;
-      const other = FILES.find((f) => f.id === (outgoing ? l.to : l.from))!;
+      const other = files.find((f) => f.id === (outgoing ? l.to : l.from))!;
       return {
         other,
-        relation: outgoing ? l.verb : (PASSIVE_VERB[l.verb] ?? `${l.verb} by`),
+        relation: outgoing ? l.verb : l.passive,
         outgoing,
       };
     });
-  }, [selectedId]);
+  }, [files, selectedId]);
 
   const activeScenario = SCENARIOS.find((s) => s.id === scenarioId) ?? null;
-  const savedPct = Math.round((1 - activeSet.size / FILES.length) * 100);
+  const skippedPct = Math.round((1 - activeSet.size / files.length) * 100);
 
   return (
-    <div style={{ display: "grid", gap: "1.75rem" }}>
-      {/* Clean tactile scenario switcher */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem", flexWrap: "wrap" }}>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "1.5rem" }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: "1rem",
+          flexWrap: "wrap",
+        }}
+      >
         <div className="og-seg" role="tablist" aria-label="Sample file queries">
-          {SCENARIOS.map((sc) => {
-            const active = scenarioId === sc.id;
-            return (
-              <button
-                key={sc.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                className="og-seg-btn"
-                onClick={() => {
-                  setScenarioId(sc.id);
-                  setSelectedId(sc.focus);
-                }}
-              >
-                {sc.label}
-              </button>
-            );
-          })}
+          {SCENARIOS.map((sc) => (
+            <button
+              key={sc.id}
+              type="button"
+              role="tab"
+              aria-selected={scenarioId === sc.id}
+              className="og-seg-btn"
+              onClick={() => {
+                setScenarioId(sc.id);
+                setSelectedId(sc.focus);
+              }}
+            >
+              {sc.label}
+            </button>
+          ))}
         </div>
-        <span style={{ fontSize: "0.84rem", color: "var(--text-muted)" }}>
-          Drag to orbit, click any file to trace its edges
-        </span>
+
+        <a
+          href="/how-it-works"
+          className="og-btn og-btn-secondary og-btn-sm"
+        >
+          Deep dive: How it works
+        </a>
       </div>
 
-      {/* Compact, playable 2-column studio split */}
       <div
         className="og-glass og-graph-split"
         style={{
           display: "grid",
-          gridTemplateColumns: "minmax(0, 1.32fr) minmax(0, 0.88fr)",
-          overflow: "hidden",
+          gridTemplateColumns: "minmax(0, 1.28fr) minmax(0, 0.92fr)",
         }}
       >
-        {/* Left: Compact interactive 3D constellation */}
         <div
           style={{
             position: "relative",
-            height: "clamp(360px, 40vw, 450px)",
-            background: "var(--bg)",
+            height: "clamp(360px, 42vw, 470px)",
+            background: "rgba(3, 3, 5, 0.72)",
             borderRight: "1px solid var(--border)",
+            minWidth: 0,
           }}
         >
           {webglOk ? (
@@ -663,10 +767,9 @@ const PASSIVE_VERB: Record<string, string> = {
               <div
                 ref={stageRef}
                 role="img"
-                aria-label="Interactive 3D file relationship graph. Drag to rotate and click any file to inspect its connected files."
+                aria-label="Interactive 3D file relationship graph. Drag to orbit and click any file to inspect its connected files."
                 style={{ width: "100%", height: "100%", touchAction: "none", cursor: "grab" }}
               />
-              {/* Fynli-style precision hairline corner reticle */}
               <div
                 ref={reticleRef}
                 aria-hidden="true"
@@ -674,12 +777,12 @@ const PASSIVE_VERB: Record<string, string> = {
                   position: "absolute",
                   left: 0,
                   top: 0,
-                  width: "68px",
-                  height: "68px",
+                  width: "64px",
+                  height: "64px",
                   pointerEvents: "none",
                   opacity: 0,
                   border: "1px solid var(--reticle)",
-                  transition: "opacity 160ms var(--ease-out)",
+                  transition: "opacity var(--dur-feedback) var(--ease-standard)",
                 }}
               >
                 <span
@@ -701,35 +804,66 @@ const PASSIVE_VERB: Record<string, string> = {
               />
             </>
           ) : (
-            <div style={{ padding: "2rem", color: "var(--text-muted)", fontSize: "0.9rem" }}>
-              Select any file on the right to inspect its graph links.
+            <div style={{ padding: "1.5rem", display: "grid", gap: "0.5rem" }}>
+              {files.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => {
+                    setScenarioId(null);
+                    setSelectedId(f.id);
+                  }}
+                  className="font-mono"
+                  style={{
+                    textAlign: "left",
+                    padding: "0.45rem 0.65rem",
+                    borderRadius: "var(--radius-sm)",
+                    border: `1px solid ${f.id === selectedId ? "var(--signal-line)" : "var(--border)"}`,
+                    background: f.id === selectedId ? "var(--signal-soft)" : "transparent",
+                    color: "var(--text)",
+                    fontSize: "0.78rem",
+                    cursor: "pointer",
+                  }}
+                >
+                  {f.name}
+                </button>
+              ))}
             </div>
           )}
         </div>
 
-        {/* Right: Clean borderless relationship inspector */}
-        <div style={{ padding: "1.75rem 2rem", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "1.35rem" }}>
-          <div style={{ display: "grid", gap: "1rem" }}>
-            <div style={{ display: "grid", gap: "0.3rem" }}>
+        <div
+          style={{
+            padding: "1.6rem 1.75rem",
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "space-between",
+            gap: "1.2rem",
+            minWidth: 0,
+            background: "rgba(6, 7, 11, 0.84)",
+          }}
+        >
+          <div style={{ display: "grid", gap: "1rem", minWidth: 0 }}>
+            <div style={{ display: "grid", gap: "0.28rem", minWidth: 0 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "0.5rem" }}>
-                <h3 className="font-mono" style={{ margin: 0, fontSize: "1.05rem", fontWeight: 500 }}>
+                <h3 className="font-mono" style={{ margin: 0, fontSize: "1rem", fontWeight: 500 }}>
                   {selectedFile.name}
                 </h3>
-                <span className="og-pill-tag">{selectedFile.kind}</span>
+                <span className="og-chip">{selectedFile.kind}</span>
               </div>
-              <span className="font-mono" style={{ fontSize: "0.75rem", color: "var(--text-dim)" }}>
+              <span className="font-mono" style={{ fontSize: "0.74rem", color: "var(--text-dim)", wordBreak: "break-all" }}>
                 {selectedFile.path}
               </span>
-              <p style={{ margin: "0.25rem 0 0", fontSize: "0.9rem", color: "var(--text-secondary)" }}>
+              <p style={{ margin: "0.2rem 0 0", fontSize: "0.88rem", color: "var(--text-secondary)" }}>
                 {selectedFile.role}
               </p>
             </div>
 
-            <div style={{ borderTop: "1px solid var(--border)", paddingTop: "1rem", display: "grid", gap: "0.55rem" }}>
-              <span style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
-                Direct file connections ({directLinks.length})
+            <div style={{ borderTop: "1px solid var(--border)", paddingTop: "0.9rem", display: "grid", gap: "0.45rem" }}>
+              <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
+                Connected files ({directLinks.length})
               </span>
-              <div style={{ display: "grid", gap: "0.25rem" }}>
+              <div style={{ display: "grid", gap: "0.2rem" }}>
                 {directLinks.map(({ other, relation, outgoing }) => (
                   <button
                     key={`${other.id}-${relation}`}
@@ -744,30 +878,31 @@ const PASSIVE_VERB: Record<string, string> = {
                       alignItems: "center",
                       gap: "0.75rem",
                       width: "100%",
-                      padding: "0.48rem 0.65rem",
+                      padding: "0.44rem 0.6rem",
                       borderRadius: "var(--radius-sm)",
                       background: "transparent",
                       border: "1px solid transparent",
                       color: "var(--text)",
                       cursor: "pointer",
                       textAlign: "left",
-                      transition: "background-color 140ms var(--ease-out), border-color 140ms var(--ease-out)",
+                      transition: "background-color var(--dur-feedback) var(--ease-standard)",
                     }}
                     onMouseEnter={(e) => {
                       e.currentTarget.style.backgroundColor = "var(--surface-hover)";
-                      e.currentTarget.style.borderColor = "var(--border)";
                     }}
                     onMouseLeave={(e) => {
                       e.currentTarget.style.backgroundColor = "transparent";
-                      e.currentTarget.style.borderColor = "transparent";
                     }}
                   >
-                    <span className="font-mono" style={{ fontSize: "0.8rem" }}>{other.name}</span>
+                    <span className="font-mono" style={{ fontSize: "0.78rem", overflow: "hidden", textOverflow: "ellipsis" }}>
+                      {other.name}
+                    </span>
                     <span
                       className="font-mono"
                       style={{
                         fontSize: "0.72rem",
-                        color: outgoing ? "var(--accent-text)" : "var(--frost)",
+                        color: outgoing ? "var(--signal-text)" : "var(--structure-text)",
+                        flexShrink: 0,
                       }}
                     >
                       {relation}
@@ -776,19 +911,34 @@ const PASSIVE_VERB: Record<string, string> = {
                 ))}
               </div>
             </div>
+
+            {selectedFile.excerpt && (
+              <div style={{ borderTop: "1px solid var(--border)", paddingTop: "0.85rem", display: "grid", gap: "0.35rem", minWidth: 0 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.76rem", color: "var(--text-muted)" }}>
+                  <span>Redacted excerpt</span>
+                  {selectedFile.lines && <span className="font-mono">{selectedFile.lines}</span>}
+                </div>
+                <pre
+                  className="og-code-well"
+                  style={{ margin: 0, padding: "0.65rem 0.75rem", fontSize: "0.72rem", maxHeight: "115px", overflow: "auto" }}
+                >
+                  <code>{selectedFile.excerpt}</code>
+                </pre>
+              </div>
+            )}
           </div>
 
-          <div style={{ borderTop: "1px solid var(--border)", paddingTop: "1rem", display: "grid", gap: "0.35rem" }}>
+          <div style={{ borderTop: "1px solid var(--border)", paddingTop: "0.85rem", display: "grid", gap: "0.3rem" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "0.75rem" }}>
-              <span className="font-mono" style={{ fontSize: "0.84rem", color: "var(--text)" }}>
-                {activeSet.size} of {FILES.length} files needed
+              <span className="font-mono" style={{ fontSize: "0.82rem", color: "var(--text)" }}>
+                {activeSet.size} of {files.length} files loaded
               </span>
-              <span className="og-pill-tag og-pill-ok">{savedPct}% skipped</span>
+              <span className="og-chip og-chip-signal">{skippedPct}% skipped</span>
             </div>
-            <p style={{ margin: 0, fontSize: "0.82rem", color: "var(--text-muted)" }}>
+            <p style={{ margin: 0, fontSize: "0.8rem", color: "var(--text-muted)" }}>
               {activeScenario
                 ? activeScenario.summary
-                : "Click any neighbor above or pick a scenario to see how OntoGraph follows static edges."}
+                : "Drag the graph to orbit or click any connected file to trace its static neighbors."}
             </p>
           </div>
         </div>

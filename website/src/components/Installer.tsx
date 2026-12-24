@@ -6,7 +6,7 @@ import CopyButton from "./CopyButton";
 type OsKey = "linux" | "macos" | "windows_wsl";
 type PrefKey = "recommended" | "advanced";
 
-const PRIMARY_CLIENTS = ["antigravity", "vscode", "cursor", "opencode", "claude-code", "codex", "gemini-cli"];
+const PRIMARY_CLIENTS = ["antigravity", "claude-code", "cursor", "vscode", "windsurf", "opencode"];
 
 function detectOs(): OsKey {
   if (typeof navigator === "undefined") return "linux";
@@ -42,15 +42,14 @@ export default function Installer() {
   );
 
   return (
-    <div className="og-glass" style={{ overflow: "hidden" }}>
-      {/* Top platform & mode bar */}
+    <div className="og-glass" style={{ overflow: "hidden", minWidth: 0 }}>
       <div
         style={{
-          padding: "1.1rem 1.5rem",
+          padding: "1rem 1.25rem",
           borderBottom: "1px solid var(--border)",
           display: "flex",
           flexWrap: "wrap",
-          gap: "1rem",
+          gap: "0.75rem",
           justifyContent: "space-between",
           alignItems: "center",
         }}
@@ -86,11 +85,10 @@ export default function Installer() {
         </div>
       </div>
 
-      <div style={{ padding: "1.75rem 1.5rem", display: "grid", gap: "1.5rem" }}>
-        {/* Client selector */}
-        <div style={{ display: "grid", gap: "0.65rem" }}>
+      <div style={{ padding: "1.4rem 1.25rem", display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "1.35rem" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "0.6rem" }}>
           <span style={{ fontSize: "0.84rem", color: "var(--text-muted)" }}>Choose your editor</span>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.45rem" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem" }}>
             {primaryList.map((c) => {
               const active = clientId === c.id;
               return (
@@ -100,16 +98,15 @@ export default function Installer() {
                   aria-pressed={active}
                   onClick={() => setClientId(c.id)}
                   style={{
-                    minHeight: "36px",
-                    paddingInline: "0.95rem",
+                    minHeight: "34px",
+                    paddingInline: "0.85rem",
                     borderRadius: "var(--radius-pill)",
-                    fontSize: "0.84rem",
-                    border: `1px solid ${active ? "var(--accent-line)" : "var(--border)"}`,
-                    background: active ? "var(--accent-soft)" : "transparent",
-                    color: active ? "var(--accent-text)" : "var(--text-secondary)",
+                    fontSize: "0.82rem",
+                    border: `1px solid ${active ? "var(--structure-line)" : "var(--border)"}`,
+                    background: active ? "var(--structure-soft)" : "transparent",
+                    color: active ? "var(--structure-text)" : "var(--text-secondary)",
                     fontWeight: active ? 500 : 400,
                     cursor: "pointer",
-                    transition: "background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out)",
                   }}
                 >
                   {c.name}
@@ -121,10 +118,10 @@ export default function Installer() {
               onClick={() => setShowOther((v) => !v)}
               aria-expanded={showOther}
               style={{
-                minHeight: "36px",
-                paddingInline: "0.9rem",
+                minHeight: "34px",
+                paddingInline: "0.85rem",
                 borderRadius: "var(--radius-pill)",
-                fontSize: "0.84rem",
+                fontSize: "0.82rem",
                 border: "1px solid var(--border)",
                 background: "transparent",
                 color: "var(--text-muted)",
@@ -140,13 +137,13 @@ export default function Installer() {
                 aria-hidden="true"
                 style={{
                   transform: showOther ? "rotate(180deg)" : "rotate(0deg)",
-                  transition: "transform 160ms var(--ease-out)",
+                  transition: "transform var(--dur-feedback) var(--ease-standard)",
                 }}
               />
             </button>
           </div>
           {showOther && (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem", paddingTop: "0.25rem" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem", paddingTop: "0.2rem" }}>
               {otherList.map((c) => {
                 const active = clientId === c.id;
                 return (
@@ -156,13 +153,13 @@ export default function Installer() {
                     aria-pressed={active}
                     onClick={() => setClientId(c.id)}
                     style={{
-                      minHeight: "34px",
-                      paddingInline: "0.85rem",
+                      minHeight: "32px",
+                      paddingInline: "0.8rem",
                       borderRadius: "var(--radius-pill)",
-                      fontSize: "0.8rem",
-                      border: `1px solid ${active ? "var(--accent-line)" : "var(--border)"}`,
-                      background: active ? "var(--accent-soft)" : "transparent",
-                      color: active ? "var(--accent-text)" : "var(--text-muted)",
+                      fontSize: "0.78rem",
+                      border: `1px solid ${active ? "var(--structure-line)" : "var(--border)"}`,
+                      background: active ? "var(--structure-soft)" : "transparent",
+                      color: active ? "var(--structure-text)" : "var(--text-muted)",
                       cursor: "pointer",
                     }}
                   >
@@ -174,40 +171,38 @@ export default function Installer() {
           )}
         </div>
 
-        {/* Command block */}
-        <div style={{ display: "grid", gap: "0.6rem" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "0.55rem" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
             <span style={{ fontSize: "0.84rem", color: "var(--text-muted)" }}>
-              Run from your terminal (installs locally from source, v{manifest.version})
+              Run from your terminal (local source checkout, v{manifest.version})
             </span>
             <CopyButton text={fullCommand} label="Copy command" />
           </div>
-          <pre className="og-code-well" style={{ margin: 0, padding: "1.1rem 1.25rem" }}>
+          <pre className="og-code-well" style={{ margin: 0, padding: "1rem 1.1rem" }}>
             <code>{fullCommand}</code>
           </pre>
         </div>
 
-        {/* Flat 2-column metadata strip */}
         <div
           style={{
             display: "grid",
-            gap: "1.5rem",
-            gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
-            paddingTop: "1.1rem",
+            gap: "1.25rem",
+            gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+            paddingTop: "1rem",
             borderTop: "1px solid var(--border)",
-            fontSize: "0.86rem",
+            fontSize: "0.84rem",
           }}
         >
-          <div>
-            <p style={{ margin: "0 0 0.4rem", fontWeight: 500, color: "var(--text)" }}>Prerequisites ({plat.label})</p>
+          <div style={{ minWidth: 0 }}>
+            <p style={{ margin: "0 0 0.35rem", fontWeight: 500, color: "var(--text)" }}>Prerequisites ({plat.label})</p>
             <p style={{ margin: 0, color: "var(--text-muted)" }}>
               {plat.prerequisites.join(", ")}. {plat.note}
             </p>
           </div>
-          <div>
-            <p style={{ margin: "0 0 0.4rem", fontWeight: 500, color: "var(--text)" }}>{client.name} configuration</p>
-            <p style={{ margin: "0 0 0.35rem", color: "var(--text-muted)" }}>{client.reload_hint}</p>
-            <p className="font-mono" style={{ margin: 0, fontSize: "0.76rem", color: "var(--text-dim)" }}>
+          <div style={{ minWidth: 0 }}>
+            <p style={{ margin: "0 0 0.35rem", fontWeight: 500, color: "var(--text)" }}>{client.name} configuration</p>
+            <p style={{ margin: "0 0 0.3rem", color: "var(--text-muted)" }}>{client.reload_hint}</p>
+            <p className="font-mono" style={{ margin: 0, fontSize: "0.74rem", color: "var(--text-dim)", wordBreak: "break-all" }}>
               Target: {client.default_scope === "global" ? client.global_path : (client.project_path ?? client.global_path)}
             </p>
           </div>

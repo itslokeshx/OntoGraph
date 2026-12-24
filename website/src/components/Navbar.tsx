@@ -1,37 +1,54 @@
 import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 
-const NAV_LINKS: Array<{ href: string; label: string }> = [
-  { href: "/#graph", label: "File graph" },
-  { href: "/#how-it-works", label: "How it works" },
-  { href: "/#benchmarks", label: "Benchmarks" },
-  { href: "/#setup", label: "Setup" },
+const NAV_LINKS: Array<{ href: string; label: string; secondary?: boolean }> = [
+  { href: "/", label: "Home" },
+  { href: "/setup", label: "Setup" },
   { href: "/docs", label: "Docs" },
+  { href: "/how-it-works", label: "How It Works", secondary: true },
 ];
 
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [pathname, setPathname] = useState("/");
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 16);
-    onScroll();
+    const syncPath = () => {
+      setPathname(window.location.pathname || "/");
+      setMenuOpen(false);
+      onScroll();
+    };
+    syncPath();
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    document.addEventListener("astro:page-load", syncPath);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      document.removeEventListener("astro:page-load", syncPath);
+    };
   }, []);
+
+  const isActive = (href: string) => {
+    if (href === "/") return pathname === "/";
+    return pathname === href || pathname.startsWith(`${href}/`);
+  };
 
   return (
     <header
       style={{
-        position: "sticky",
+        position: "fixed",
         top: 0,
-        zIndex: 40,
+        left: 0,
+        right: 0,
+        zIndex: 50,
         height: "var(--header-h)",
-        backgroundColor: scrolled ? "var(--header-bg)" : "transparent",
-        backdropFilter: scrolled ? "blur(20px)" : "none",
-        WebkitBackdropFilter: scrolled ? "blur(20px)" : "none",
-        borderBottom: scrolled ? "1px solid var(--border)" : "1px solid transparent",
-        transition: "background-color 180ms var(--ease-out), border-color 180ms var(--ease-out)",
+        backgroundColor: scrolled || menuOpen ? "var(--header-glass)" : "transparent",
+        backdropFilter: scrolled || menuOpen ? "blur(24px)" : "none",
+        WebkitBackdropFilter: scrolled || menuOpen ? "blur(24px)" : "none",
+        borderBottom: scrolled || menuOpen ? "1px solid var(--border)" : "1px solid transparent",
+        transition:
+          "background-color var(--dur-panel) var(--ease-standard), border-color var(--dur-panel) var(--ease-standard)",
       }}
     >
       <div
@@ -53,7 +70,7 @@ export default function Navbar() {
             gap: "0.55rem",
             textDecoration: "none",
             fontWeight: 600,
-            fontSize: "1.02rem",
+            fontSize: "1rem",
             letterSpacing: "-0.025em",
             minHeight: "40px",
           }}
@@ -61,59 +78,64 @@ export default function Navbar() {
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M18.2 7.2A8 8 0 1 0 19.5 14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
             <line x1="8.2" y1="15.2" x2="12.2" y2="9.2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-            <line x1="12.2" y1="9.2" x2="16.4" y2="14.2" stroke="var(--flame)" strokeWidth="1.6" strokeLinecap="round" />
+            <line x1="12.2" y1="9.2" x2="16.4" y2="14.2" stroke="var(--signal)" strokeWidth="1.6" strokeLinecap="round" />
             <circle cx="8.2" cy="15.2" r="2" fill="currentColor" />
             <circle cx="12.2" cy="9.2" r="2" fill="currentColor" />
-            <circle cx="16.4" cy="14.2" r="2.2" fill="var(--flame)" />
+            <circle cx="16.4" cy="14.2" r="2.2" fill="var(--signal)" />
           </svg>
           <span>OntoGraph</span>
         </a>
 
-        <nav aria-label="Primary" className="hidden md:flex" style={{ alignItems: "center", gap: "1.75rem" }}>
-          {NAV_LINKS.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              style={{
-                fontSize: "0.875rem",
-                color: "var(--text-muted)",
-                textDecoration: "none",
-                transition: "color 140ms var(--ease-out)",
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.color = "var(--text)";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.color = "var(--text-muted)";
-              }}
-            >
-              {item.label}
-            </a>
-          ))}
+        <nav
+          aria-label="Primary"
+          className="hidden md:flex"
+          style={{ alignItems: "center", gap: "1.85rem" }}
+        >
+          {NAV_LINKS.map((item) => {
+            const active = isActive(item.href);
+            const restColor = active
+              ? "var(--text)"
+              : item.secondary
+                ? "var(--text-dim)"
+                : "var(--text-muted)";
+            return (
+              <a
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                style={{
+                  fontSize: item.secondary ? "0.84rem" : "0.885rem",
+                  color: restColor,
+                  fontWeight: active ? 500 : 400,
+                  textDecoration: "none",
+                  paddingLeft: item.secondary ? "0.9rem" : "0",
+                  borderLeft: item.secondary ? "1px solid var(--border)" : "none",
+                  transition: "color var(--dur-feedback) var(--ease-standard)",
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.color = "var(--text)";
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.color = restColor;
+                }}
+              >
+                {item.label}
+              </a>
+            );
+          })}
         </nav>
 
-        <div className="hidden md:flex" style={{ alignItems: "center", gap: "0.65rem" }}>
+        <div className="hidden md:flex" style={{ alignItems: "center", gap: "0.6rem" }}>
           <a
             href="https://github.com/itslokeshx/OntoGraph"
             target="_blank"
             rel="noreferrer"
-            className="og-btn og-btn-secondary"
-            style={{ minHeight: "36px", paddingInline: "1rem", fontSize: "0.82rem" }}
+            className="og-btn og-btn-secondary og-btn-sm"
           >
             GitHub
           </a>
-          <a
-            href="/#setup"
-            className="og-btn og-btn-secondary"
-            style={{
-              minHeight: "36px",
-              paddingInline: "1.05rem",
-              fontSize: "0.82rem",
-              borderColor: "var(--border-control)",
-              color: "var(--text)",
-            }}
-          >
-            Install v1.0
+          <a href="/setup" className="og-btn og-btn-primary og-btn-sm">
+            Get started
           </a>
         </div>
 
@@ -143,12 +165,17 @@ export default function Navbar() {
         <div
           className="md:hidden"
           style={{
-            backgroundColor: "var(--bg-elev)",
+            backgroundColor: "var(--header-glass)",
+            backdropFilter: "blur(24px)",
+            WebkitBackdropFilter: "blur(24px)",
             borderBottom: "1px solid var(--border)",
-            padding: "0.75rem 1.25rem 1.25rem",
+            padding: "0.75rem 1.1rem 1.25rem",
           }}
         >
-          <nav aria-label="Mobile" style={{ display: "flex", flexDirection: "column", gap: "0.2rem" }}>
+          <nav
+            aria-label="Mobile"
+            style={{ display: "flex", flexDirection: "column", gap: "0.2rem" }}
+          >
             {NAV_LINKS.map((item) => (
               <a
                 key={item.href}
@@ -158,7 +185,7 @@ export default function Navbar() {
                   minHeight: "44px",
                   display: "flex",
                   alignItems: "center",
-                  color: "var(--text)",
+                  color: item.secondary ? "var(--text-muted)" : "var(--text)",
                   textDecoration: "none",
                   borderBottom: "1px solid var(--border)",
                 }}
@@ -167,12 +194,28 @@ export default function Navbar() {
               </a>
             ))}
             <a
-              href="/#setup"
+              href="https://github.com/itslokeshx/OntoGraph"
+              target="_blank"
+              rel="noreferrer"
               onClick={() => setMenuOpen(false)}
-              className="og-btn og-btn-secondary"
+              style={{
+                minHeight: "44px",
+                display: "flex",
+                alignItems: "center",
+                color: "var(--text-secondary)",
+                textDecoration: "none",
+                borderBottom: "1px solid var(--border)",
+              }}
+            >
+              GitHub
+            </a>
+            <a
+              href="/setup"
+              onClick={() => setMenuOpen(false)}
+              className="og-btn og-btn-primary"
               style={{ marginTop: "0.75rem" }}
             >
-              Install v1.0
+              Get started
             </a>
           </nav>
         </div>

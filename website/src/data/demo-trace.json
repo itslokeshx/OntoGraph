@@ -1,0 +1,2502 @@
+{
+  "label": "Recorded run",
+  "engine_version": "1.0.0",
+  "snapshot_id": "gen:1:5a3bc7867922",
+  "generation": 1,
+  "sync_ms": 128.04,
+  "indexed_files": 15,
+  "disabled_relations": [
+    "CO_CHANGE"
+  ],
+  "plane_notes": [],
+  "symptom": {
+    "query": "Duplicate charge submitted when checkout retries after timeout",
+    "stack": "Error: Duplicate charge or HTTP 500\n    at submitPayment (packages/web/src/paymentClient.ts:8:11)\n    at handleSubmit (packages/web/src/CheckoutButton.tsx:6:5)"
+  },
+  "graph": {
+    "nodes": [
+      {
+        "id": "pkg:.",
+        "kind": "PACKAGE",
+        "subtype": "workspace",
+        "qualname": "root",
+        "label": "root",
+        "file": null,
+        "package": "root",
+        "plane": "Code",
+        "line_start": 0,
+        "line_end": 0,
+        "excerpt": null
+      },
+      {
+        "id": "pkg:packages/api",
+        "kind": "PACKAGE",
+        "subtype": "npm",
+        "qualname": "@demo/api",
+        "label": "@demo/api",
+        "file": "packages/api/package.json",
+        "package": "packages/api",
+        "plane": "Routes",
+        "line_start": 0,
+        "line_end": 0,
+        "excerpt": {
+          "path": "packages/api/package.json",
+          "line_start": 1,
+          "line_end": 1,
+          "code": "{"
+        }
+      },
+      {
+        "id": "pkg:packages/core",
+        "kind": "PACKAGE",
+        "subtype": "npm",
+        "qualname": "@demo/core",
+        "label": "@demo/core",
+        "file": "packages/core/package.json",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 0,
+        "line_end": 0,
+        "excerpt": {
+          "path": "packages/core/package.json",
+          "line_start": 1,
+          "line_end": 1,
+          "code": "{"
+        }
+      },
+      {
+        "id": "pkg:packages/tests",
+        "kind": "PACKAGE",
+        "subtype": "npm",
+        "qualname": "@demo/tests",
+        "label": "@demo/tests",
+        "file": "packages/tests/package.json",
+        "package": "packages/tests",
+        "plane": "Code",
+        "line_start": 0,
+        "line_end": 0,
+        "excerpt": {
+          "path": "packages/tests/package.json",
+          "line_start": 1,
+          "line_end": 1,
+          "code": "{"
+        }
+      },
+      {
+        "id": "pkg:packages/web",
+        "kind": "PACKAGE",
+        "subtype": "npm",
+        "qualname": "@demo/web",
+        "label": "@demo/web",
+        "file": "packages/web/package.json",
+        "package": "packages/web",
+        "plane": "Interface",
+        "line_start": 0,
+        "line_end": 0,
+        "excerpt": {
+          "path": "packages/web/package.json",
+          "line_start": 1,
+          "line_end": 1,
+          "code": "{"
+        }
+      },
+      {
+        "id": "file:packages/api/package.json",
+        "kind": "FILE",
+        "subtype": "json",
+        "qualname": "packages/api/package.json",
+        "label": "package.json",
+        "file": "packages/api/package.json",
+        "package": "packages/api",
+        "plane": "Data",
+        "line_start": 0,
+        "line_end": 0,
+        "excerpt": {
+          "path": "packages/api/package.json",
+          "line_start": 1,
+          "line_end": 80,
+          "code": "{\n  \"name\": \"@demo/api\",\n  \"private\": true\n}"
+        }
+      },
+      {
+        "id": "file:packages/api/src/controllers/paymentController.ts",
+        "kind": "FILE",
+        "subtype": "typescript",
+        "qualname": "packages/api/src/controllers/paymentController.ts",
+        "label": "paymentController.ts",
+        "file": "packages/api/src/controllers/paymentController.ts",
+        "package": "packages/api",
+        "plane": "Code",
+        "line_start": 0,
+        "line_end": 0,
+        "excerpt": {
+          "path": "packages/api/src/controllers/paymentController.ts",
+          "line_start": 1,
+          "line_end": 80,
+          "code": "import { authenticateUser, chargeOrder, getOrderById } from \"../../../core/src/services/paymentService\";\n\nexport async function handleCreatePayment(req: {\n  headers: { authorization?: string; \"idempotency-key\"?: string };\n  body: { orderId: string };\n}) {\n  const user = authenticateUser(req.headers.authorization);\n  const idemKey = req.headers[\"idempotency-key\"] ?? req.body.orderId;\n  return chargeOrder(user.id, req.body.orderId, idemKey);\n}\n\nexport async function handleGetOrder(req: { params: { id: string } }) {\n  return getOrderById(req.params.id);\n}"
+        }
+      },
+      {
+        "id": "file:packages/api/src/routes/payments.ts",
+        "kind": "FILE",
+        "subtype": "typescript",
+        "qualname": "packages/api/src/routes/payments.ts",
+        "label": "payments.ts",
+        "file": "packages/api/src/routes/payments.ts",
+        "package": "packages/api",
+        "plane": "Routes",
+        "line_start": 0,
+        "line_end": 0,
+        "excerpt": {
+          "path": "packages/api/src/routes/payments.ts",
+          "line_start": 1,
+          "line_end": 80,
+          "code": "import express from \"express\";\nimport { handleCreatePayment, handleGetOrder } from \"../controllers/paymentController\";\n\nexport const paymentRouter = express.Router();\n\npaymentRouter.post(\"/api/payments\", handleCreatePayment);\npaymentRouter.get(\"/api/orders/:id\", handleGetOrder);"
+        }
+      },
+      {
+        "id": "file:packages/core/package.json",
+        "kind": "FILE",
+        "subtype": "json",
+        "qualname": "packages/core/package.json",
+        "label": "package.json",
+        "file": "packages/core/package.json",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 0,
+        "line_end": 0,
+        "excerpt": {
+          "path": "packages/core/package.json",
+          "line_start": 1,
+          "line_end": 80,
+          "code": "{\n  \"name\": \"@demo/core\",\n  \"private\": true\n}"
+        }
+      },
+      {
+        "id": "file:packages/core/src/services/baseGateway.ts",
+        "kind": "FILE",
+        "subtype": "typescript",
+        "qualname": "packages/core/src/services/baseGateway.ts",
+        "label": "baseGateway.ts",
+        "file": "packages/core/src/services/baseGateway.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 0,
+        "line_end": 0,
+        "excerpt": {
+          "path": "packages/core/src/services/baseGateway.ts",
+          "line_start": 1,
+          "line_end": 80,
+          "code": "export class BaseGateway {\n  async authorize(amountCents: number): Promise<string> {\n    return `auth_${amountCents}`;\n  }\n\n  async settle(orderId: string, amountCents: number): Promise<{ txId: string }> {\n    const authId = await this.authorize(amountCents);\n    return { txId: `${authId}_${orderId}` };\n  }\n}"
+        }
+      },
+      {
+        "id": "file:packages/core/src/services/idempotencyGuard.ts",
+        "kind": "FILE",
+        "subtype": "typescript",
+        "qualname": "packages/core/src/services/idempotencyGuard.ts",
+        "label": "idempotencyGuard.ts",
+        "file": "packages/core/src/services/idempotencyGuard.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 0,
+        "line_end": 0,
+        "excerpt": {
+          "path": "packages/core/src/services/idempotencyGuard.ts",
+          "line_start": 1,
+          "line_end": 80,
+          "code": "declare const prisma: {\n  idempotency_keys: {\n    upsert: (args: unknown) => Promise<{ key: string; locked: boolean }>;\n    delete: (args: unknown) => Promise<void>;\n  };\n};\n\nexport async function acquirePaymentLock(idemKey: string): Promise<boolean> {\n  const row = await prisma.idempotency_keys.upsert({\n    where: { key: idemKey },\n    create: { key: idemKey, locked: true },\n    update: { locked: true },\n  });\n  return row.locked;\n}\n\nexport async function releasePaymentLock(idemKey: string): Promise<void> {\n  await prisma.idempotency_keys.delete({ where: { key: idemKey } });\n}"
+        }
+      },
+      {
+        "id": "file:packages/core/src/services/paymentService.ts",
+        "kind": "FILE",
+        "subtype": "typescript",
+        "qualname": "packages/core/src/services/paymentService.ts",
+        "label": "paymentService.ts",
+        "file": "packages/core/src/services/paymentService.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 0,
+        "line_end": 0,
+        "excerpt": {
+          "path": "packages/core/src/services/paymentService.ts",
+          "line_start": 1,
+          "line_end": 80,
+          "code": "import { acquirePaymentLock, releasePaymentLock } from \"./idempotencyGuard\";\nimport { StripeGateway } from \"./stripeGateway\";\n\ndeclare const prisma: {\n  orders: {\n    findUnique: (args: unknown) => Promise<{ id: string; userId: string; amountCents: number; status: string } | null>;\n    update: (args: unknown) => Promise<void>;\n  };\n  payment_ledger: {\n    create: (args: unknown) => Promise<void>;\n  };\n};\n\nconst gateway = new StripeGateway();\n\nexport function authenticateUser(authHeader?: string): { id: string } {\n  if (!authHeader || !authHeader.startsWith(\"Bearer \")) {\n    throw new Error(\"Unauthorized\");\n  }\n  return { id: authHeader.slice(7).trim() };\n}\n\nexport async function chargeOrder(userId: string, orderId: string, idemKey: string) {\n  const order = await prisma.orders.findUnique({ where: { id: orderId } });\n  if (!order || order.userId !== userId) {\n    throw new Error(\"Order not found\");\n  }\n  const receipt = await gateway.settle(order.id, order.amountCents);\n  await acquirePaymentLock(idemKey);\n  await prisma.orders.update({ where: { id: order.id }, data: { status: \"paid\" } });\n  await prisma.payment_ledger.create({ data: { orderId: order.id, txId: receipt.txId } });\n  await releasePaymentLock(idemKey);\n  return { ok: true, txId: receipt.txId };\n}\n\nexport async function getOrderById(orderId: string) {\n  return prisma.orders.findUnique({ where: { id: orderId } });\n}"
+        }
+      },
+      {
+        "id": "file:packages/core/src/services/stripeGateway.ts",
+        "kind": "FILE",
+        "subtype": "typescript",
+        "qualname": "packages/core/src/services/stripeGateway.ts",
+        "label": "stripeGateway.ts",
+        "file": "packages/core/src/services/stripeGateway.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 0,
+        "line_end": 0,
+        "excerpt": {
+          "path": "packages/core/src/services/stripeGateway.ts",
+          "line_start": 1,
+          "line_end": 80,
+          "code": "import { BaseGateway } from \"./baseGateway\";\n\ndeclare const externalStripeSdk: {\n  captureIntent: (orderId: string, amountCents: number) => Promise<{ txId: string }>;\n};\n\nexport class StripeGateway extends BaseGateway {\n  async settle(orderId: string, amountCents: number): Promise<{ txId: string }> {\n    return externalStripeSdk.captureIntent(orderId, amountCents);\n  }\n}"
+        }
+      },
+      {
+        "id": "file:packages/core/src/workers/receiptMailer.ts",
+        "kind": "FILE",
+        "subtype": "typescript",
+        "qualname": "packages/core/src/workers/receiptMailer.ts",
+        "label": "receiptMailer.ts",
+        "file": "packages/core/src/workers/receiptMailer.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 0,
+        "line_end": 0,
+        "excerpt": {
+          "path": "packages/core/src/workers/receiptMailer.ts",
+          "line_start": 1,
+          "line_end": 80,
+          "code": "declare const prisma: {\n  orders: {\n    findUnique: (args: unknown) => Promise<{ id: string; status: string } | null>;\n  };\n};\ndeclare const smtpTransport: {\n  sendMail: (payload: { subject: string }) => Promise<void>;\n};\n\nexport async function sendPaymentReceipt(orderId: string): Promise<void> {\n  const order = await prisma.orders.findUnique({ where: { id: orderId } });\n  if (!order || order.status !== \"paid\") return;\n  await smtpTransport.sendMail({ subject: `Receipt for ${order.id}` });\n}"
+        }
+      },
+      {
+        "id": "file:packages/tests/package.json",
+        "kind": "FILE",
+        "subtype": "json",
+        "qualname": "packages/tests/package.json",
+        "label": "package.json",
+        "file": "packages/tests/package.json",
+        "package": "packages/tests",
+        "plane": "Code",
+        "line_start": 0,
+        "line_end": 0,
+        "excerpt": {
+          "path": "packages/tests/package.json",
+          "line_start": 1,
+          "line_end": 80,
+          "code": "{\n  \"name\": \"@demo/tests\",\n  \"private\": true\n}"
+        }
+      },
+      {
+        "id": "file:packages/tests/src/payment.test.ts",
+        "kind": "FILE",
+        "subtype": "typescript",
+        "qualname": "packages/tests/src/payment.test.ts",
+        "label": "payment.test.ts",
+        "file": "packages/tests/src/payment.test.ts",
+        "package": "packages/tests",
+        "plane": "Code",
+        "line_start": 0,
+        "line_end": 0,
+        "excerpt": {
+          "path": "packages/tests/src/payment.test.ts",
+          "line_start": 1,
+          "line_end": 80,
+          "code": "import { authenticateUser, chargeOrder } from \"../../core/src/services/paymentService\";\nimport { acquirePaymentLock } from \"../../core/src/services/idempotencyGuard\";\n\nexport async function testDuplicateChargeGuard() {\n  const user = authenticateUser(\"Bearer [REDACTED]\");\n  const locked = await acquirePaymentLock(\"idem_1\");\n  if (!locked) throw new Error(\"Lock expected\");\n  const result = await chargeOrder(user.id, \"ord_4091\", \"idem_1\");\n  if (!result.ok) throw new Error(\"Expected settled order\");\n}"
+        }
+      },
+      {
+        "id": "file:packages/web/package.json",
+        "kind": "FILE",
+        "subtype": "json",
+        "qualname": "packages/web/package.json",
+        "label": "package.json",
+        "file": "packages/web/package.json",
+        "package": "packages/web",
+        "plane": "Code",
+        "line_start": 0,
+        "line_end": 0,
+        "excerpt": {
+          "path": "packages/web/package.json",
+          "line_start": 1,
+          "line_end": 80,
+          "code": "{\n  \"name\": \"@demo/web\",\n  \"private\": true\n}"
+        }
+      },
+      {
+        "id": "file:packages/web/src/CartSummary.tsx",
+        "kind": "FILE",
+        "subtype": "tsx",
+        "qualname": "packages/web/src/CartSummary.tsx",
+        "label": "CartSummary.tsx",
+        "file": "packages/web/src/CartSummary.tsx",
+        "package": "packages/web",
+        "plane": "Interface",
+        "line_start": 0,
+        "line_end": 0,
+        "excerpt": {
+          "path": "packages/web/src/CartSummary.tsx",
+          "line_start": 1,
+          "line_end": 80,
+          "code": "import React from \"react\";\nimport { fetchOrderStatus } from \"./paymentClient\";\n\nexport function CartSummary({ orderId }: { orderId: string }) {\n  async function refreshStatus() {\n    await fetchOrderStatus(orderId);\n  }\n  return <button onClick={refreshStatus}>Refresh order</button>;\n}"
+        }
+      },
+      {
+        "id": "file:packages/web/src/CheckoutButton.tsx",
+        "kind": "FILE",
+        "subtype": "tsx",
+        "qualname": "packages/web/src/CheckoutButton.tsx",
+        "label": "CheckoutButton.tsx",
+        "file": "packages/web/src/CheckoutButton.tsx",
+        "package": "packages/web",
+        "plane": "Interface",
+        "line_start": 0,
+        "line_end": 0,
+        "excerpt": {
+          "path": "packages/web/src/CheckoutButton.tsx",
+          "line_start": 1,
+          "line_end": 80,
+          "code": "import React from \"react\";\nimport { submitPayment } from \"./paymentClient\";\n\nexport function CheckoutButton({ orderId, token }: { orderId: string; token: [REDACTED] }) {\n  async function handleSubmit() {\n    await submitPayment(orderId, token);\n  }\n  return <button onClick={handleSubmit}>Confirm payment</button>;\n}"
+        }
+      },
+      {
+        "id": "file:packages/web/src/paymentClient.ts",
+        "kind": "FILE",
+        "subtype": "typescript",
+        "qualname": "packages/web/src/paymentClient.ts",
+        "label": "paymentClient.ts",
+        "file": "packages/web/src/paymentClient.ts",
+        "package": "packages/web",
+        "plane": "Interface",
+        "line_start": 0,
+        "line_end": 0,
+        "excerpt": {
+          "path": "packages/web/src/paymentClient.ts",
+          "line_start": 1,
+          "line_end": 80,
+          "code": "export async function submitPayment(orderId: string, token: [REDACTED] Promise<{ ok: boolean }> {\n  const res = await fetch(\"/api/payments\", {\n    method: \"POST\",\n    headers: { \"Content-Type\": \"application/json\", Authorization: `Bearer ${token}` },\n    body: JSON.stringify({ orderId }),\n  });\n  if (!res.ok) {\n    throw new Error(`Duplicate charge or HTTP ${res.status}`);\n  }\n  return res.json();\n}\n\nexport async function fetchOrderStatus(orderId: string): Promise<{ status: string }> {\n  const res = await fetch(`/api/orders/${orderId}`);\n  if (!res.ok) {\n    throw new Error(`Status lookup failed: ${res.status}`);\n  }\n  return res.json();\n}"
+        }
+      },
+      {
+        "id": "sym:packages/api/src/controllers/paymentController.ts:handleCreatePayment:function",
+        "kind": "SYMBOL",
+        "subtype": "function",
+        "qualname": "handleCreatePayment",
+        "label": "handleCreatePayment",
+        "file": "packages/api/src/controllers/paymentController.ts",
+        "package": "packages/api",
+        "plane": "Code",
+        "line_start": 3,
+        "line_end": 10,
+        "excerpt": {
+          "path": "packages/api/src/controllers/paymentController.ts",
+          "line_start": 3,
+          "line_end": 10,
+          "code": "export async function handleCreatePayment(req: {\n  headers: { authorization?: string; \"idempotency-key\"?: string };\n  body: { orderId: string };\n}) {\n  const user = authenticateUser(req.headers.authorization);\n  const idemKey = req.headers[\"idempotency-key\"] ?? req.body.orderId;\n  return chargeOrder(user.id, req.body.orderId, idemKey);\n}"
+        }
+      },
+      {
+        "id": "sym:packages/api/src/controllers/paymentController.ts:handleGetOrder:function",
+        "kind": "SYMBOL",
+        "subtype": "function",
+        "qualname": "handleGetOrder",
+        "label": "handleGetOrder",
+        "file": "packages/api/src/controllers/paymentController.ts",
+        "package": "packages/api",
+        "plane": "Code",
+        "line_start": 12,
+        "line_end": 14,
+        "excerpt": {
+          "path": "packages/api/src/controllers/paymentController.ts",
+          "line_start": 12,
+          "line_end": 14,
+          "code": "export async function handleGetOrder(req: { params: { id: string } }) {\n  return getOrderById(req.params.id);\n}"
+        }
+      },
+      {
+        "id": "sym:packages/core/src/services/baseGateway.ts:BaseGateway.authorize:method",
+        "kind": "SYMBOL",
+        "subtype": "method",
+        "qualname": "BaseGateway.authorize",
+        "label": "authorize",
+        "file": "packages/core/src/services/baseGateway.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 2,
+        "line_end": 4,
+        "excerpt": {
+          "path": "packages/core/src/services/baseGateway.ts",
+          "line_start": 2,
+          "line_end": 4,
+          "code": "  async authorize(amountCents: number): Promise<string> {\n    return `auth_${amountCents}`;\n  }"
+        }
+      },
+      {
+        "id": "sym:packages/core/src/services/baseGateway.ts:BaseGateway.settle:method",
+        "kind": "SYMBOL",
+        "subtype": "method",
+        "qualname": "BaseGateway.settle",
+        "label": "settle",
+        "file": "packages/core/src/services/baseGateway.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 6,
+        "line_end": 9,
+        "excerpt": {
+          "path": "packages/core/src/services/baseGateway.ts",
+          "line_start": 6,
+          "line_end": 9,
+          "code": "  async settle(orderId: string, amountCents: number): Promise<{ txId: string }> {\n    const authId = await this.authorize(amountCents);\n    return { txId: `${authId}_${orderId}` };\n  }"
+        }
+      },
+      {
+        "id": "sym:packages/core/src/services/baseGateway.ts:BaseGateway:class",
+        "kind": "SYMBOL",
+        "subtype": "class",
+        "qualname": "BaseGateway",
+        "label": "BaseGateway",
+        "file": "packages/core/src/services/baseGateway.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 1,
+        "line_end": 10,
+        "excerpt": {
+          "path": "packages/core/src/services/baseGateway.ts",
+          "line_start": 1,
+          "line_end": 10,
+          "code": "export class BaseGateway {\n  async authorize(amountCents: number): Promise<string> {\n    return `auth_${amountCents}`;\n  }\n\n  async settle(orderId: string, amountCents: number): Promise<{ txId: string }> {\n    const authId = await this.authorize(amountCents);\n    return { txId: `${authId}_${orderId}` };\n  }\n}"
+        }
+      },
+      {
+        "id": "sym:packages/core/src/services/idempotencyGuard.ts:acquirePaymentLock:function",
+        "kind": "SYMBOL",
+        "subtype": "function",
+        "qualname": "acquirePaymentLock",
+        "label": "acquirePaymentLock",
+        "file": "packages/core/src/services/idempotencyGuard.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 8,
+        "line_end": 15,
+        "excerpt": {
+          "path": "packages/core/src/services/idempotencyGuard.ts",
+          "line_start": 8,
+          "line_end": 15,
+          "code": "export async function acquirePaymentLock(idemKey: string): Promise<boolean> {\n  const row = await prisma.idempotency_keys.upsert({\n    where: { key: idemKey },\n    create: { key: idemKey, locked: true },\n    update: { locked: true },\n  });\n  return row.locked;\n}"
+        }
+      },
+      {
+        "id": "sym:packages/core/src/services/idempotencyGuard.ts:releasePaymentLock:function",
+        "kind": "SYMBOL",
+        "subtype": "function",
+        "qualname": "releasePaymentLock",
+        "label": "releasePaymentLock",
+        "file": "packages/core/src/services/idempotencyGuard.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 17,
+        "line_end": 19,
+        "excerpt": {
+          "path": "packages/core/src/services/idempotencyGuard.ts",
+          "line_start": 17,
+          "line_end": 19,
+          "code": "export async function releasePaymentLock(idemKey: string): Promise<void> {\n  await prisma.idempotency_keys.delete({ where: { key: idemKey } });\n}"
+        }
+      },
+      {
+        "id": "sym:packages/core/src/services/paymentService.ts:authenticateUser:function",
+        "kind": "SYMBOL",
+        "subtype": "function",
+        "qualname": "authenticateUser",
+        "label": "authenticateUser",
+        "file": "packages/core/src/services/paymentService.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 16,
+        "line_end": 21,
+        "excerpt": {
+          "path": "packages/core/src/services/paymentService.ts",
+          "line_start": 16,
+          "line_end": 21,
+          "code": "export function authenticateUser(authHeader?: string): { id: string } {\n  if (!authHeader || !authHeader.startsWith(\"Bearer \")) {\n    throw new Error(\"Unauthorized\");\n  }\n  return { id: authHeader.slice(7).trim() };\n}"
+        }
+      },
+      {
+        "id": "sym:packages/core/src/services/paymentService.ts:chargeOrder:function",
+        "kind": "SYMBOL",
+        "subtype": "function",
+        "qualname": "chargeOrder",
+        "label": "chargeOrder",
+        "file": "packages/core/src/services/paymentService.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 23,
+        "line_end": 34,
+        "excerpt": {
+          "path": "packages/core/src/services/paymentService.ts",
+          "line_start": 23,
+          "line_end": 34,
+          "code": "export async function chargeOrder(userId: string, orderId: string, idemKey: string) {\n  const order = await prisma.orders.findUnique({ where: { id: orderId } });\n  if (!order || order.userId !== userId) {\n    throw new Error(\"Order not found\");\n  }\n  const receipt = await gateway.settle(order.id, order.amountCents);\n  await acquirePaymentLock(idemKey);\n  await prisma.orders.update({ where: { id: order.id }, data: { status: \"paid\" } });\n  await prisma.payment_ledger.create({ data: { orderId: order.id, txId: receipt.txId } });\n  await releasePaymentLock(idemKey);\n  return { ok: true, txId: receipt.txId };\n}"
+        }
+      },
+      {
+        "id": "sym:packages/core/src/services/paymentService.ts:getOrderById:function",
+        "kind": "SYMBOL",
+        "subtype": "function",
+        "qualname": "getOrderById",
+        "label": "getOrderById",
+        "file": "packages/core/src/services/paymentService.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 36,
+        "line_end": 38,
+        "excerpt": {
+          "path": "packages/core/src/services/paymentService.ts",
+          "line_start": 36,
+          "line_end": 38,
+          "code": "export async function getOrderById(orderId: string) {\n  return prisma.orders.findUnique({ where: { id: orderId } });\n}"
+        }
+      },
+      {
+        "id": "sym:packages/core/src/services/stripeGateway.ts:StripeGateway.settle:method",
+        "kind": "SYMBOL",
+        "subtype": "method",
+        "qualname": "StripeGateway.settle",
+        "label": "settle",
+        "file": "packages/core/src/services/stripeGateway.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 8,
+        "line_end": 10,
+        "excerpt": {
+          "path": "packages/core/src/services/stripeGateway.ts",
+          "line_start": 8,
+          "line_end": 10,
+          "code": "  async settle(orderId: string, amountCents: number): Promise<{ txId: string }> {\n    return externalStripeSdk.captureIntent(orderId, amountCents);\n  }"
+        }
+      },
+      {
+        "id": "sym:packages/core/src/services/stripeGateway.ts:StripeGateway:class",
+        "kind": "SYMBOL",
+        "subtype": "class",
+        "qualname": "StripeGateway",
+        "label": "StripeGateway",
+        "file": "packages/core/src/services/stripeGateway.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 7,
+        "line_end": 11,
+        "excerpt": {
+          "path": "packages/core/src/services/stripeGateway.ts",
+          "line_start": 7,
+          "line_end": 11,
+          "code": "export class StripeGateway extends BaseGateway {\n  async settle(orderId: string, amountCents: number): Promise<{ txId: string }> {\n    return externalStripeSdk.captureIntent(orderId, amountCents);\n  }\n}"
+        }
+      },
+      {
+        "id": "sym:packages/core/src/workers/receiptMailer.ts:sendPaymentReceipt:function",
+        "kind": "SYMBOL",
+        "subtype": "function",
+        "qualname": "sendPaymentReceipt",
+        "label": "sendPaymentReceipt",
+        "file": "packages/core/src/workers/receiptMailer.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 10,
+        "line_end": 14,
+        "excerpt": {
+          "path": "packages/core/src/workers/receiptMailer.ts",
+          "line_start": 10,
+          "line_end": 14,
+          "code": "export async function sendPaymentReceipt(orderId: string): Promise<void> {\n  const order = await prisma.orders.findUnique({ where: { id: orderId } });\n  if (!order || order.status !== \"paid\") return;\n  await smtpTransport.sendMail({ subject: `Receipt for ${order.id}` });\n}"
+        }
+      },
+      {
+        "id": "sym:packages/tests/src/payment.test.ts:testDuplicateChargeGuard:test",
+        "kind": "SYMBOL",
+        "subtype": "test",
+        "qualname": "testDuplicateChargeGuard",
+        "label": "testDuplicateChargeGuard",
+        "file": "packages/tests/src/payment.test.ts",
+        "package": "packages/tests",
+        "plane": "Code",
+        "line_start": 4,
+        "line_end": 10,
+        "excerpt": {
+          "path": "packages/tests/src/payment.test.ts",
+          "line_start": 4,
+          "line_end": 10,
+          "code": "export async function testDuplicateChargeGuard() {\n  const user = authenticateUser(\"Bearer [REDACTED]\");\n  const locked = await acquirePaymentLock(\"idem_1\");\n  if (!locked) throw new Error(\"Lock expected\");\n  const result = await chargeOrder(user.id, \"ord_4091\", \"idem_1\");\n  if (!result.ok) throw new Error(\"Expected settled order\");\n}"
+        }
+      },
+      {
+        "id": "sym:packages/web/src/CartSummary.tsx:CartSummary.refreshStatus:function",
+        "kind": "SYMBOL",
+        "subtype": "function",
+        "qualname": "CartSummary.refreshStatus",
+        "label": "refreshStatus",
+        "file": "packages/web/src/CartSummary.tsx",
+        "package": "packages/web",
+        "plane": "Interface",
+        "line_start": 5,
+        "line_end": 7,
+        "excerpt": {
+          "path": "packages/web/src/CartSummary.tsx",
+          "line_start": 5,
+          "line_end": 7,
+          "code": "  async function refreshStatus() {\n    await fetchOrderStatus(orderId);\n  }"
+        }
+      },
+      {
+        "id": "sym:packages/web/src/CartSummary.tsx:CartSummary:component",
+        "kind": "SYMBOL",
+        "subtype": "component",
+        "qualname": "CartSummary",
+        "label": "CartSummary",
+        "file": "packages/web/src/CartSummary.tsx",
+        "package": "packages/web",
+        "plane": "Interface",
+        "line_start": 4,
+        "line_end": 9,
+        "excerpt": {
+          "path": "packages/web/src/CartSummary.tsx",
+          "line_start": 4,
+          "line_end": 9,
+          "code": "export function CartSummary({ orderId }: { orderId: string }) {\n  async function refreshStatus() {\n    await fetchOrderStatus(orderId);\n  }\n  return <button onClick={refreshStatus}>Refresh order</button>;\n}"
+        }
+      },
+      {
+        "id": "sym:packages/web/src/CheckoutButton.tsx:CheckoutButton.handleSubmit:function",
+        "kind": "SYMBOL",
+        "subtype": "function",
+        "qualname": "CheckoutButton.handleSubmit",
+        "label": "handleSubmit",
+        "file": "packages/web/src/CheckoutButton.tsx",
+        "package": "packages/web",
+        "plane": "Interface",
+        "line_start": 5,
+        "line_end": 7,
+        "excerpt": {
+          "path": "packages/web/src/CheckoutButton.tsx",
+          "line_start": 5,
+          "line_end": 7,
+          "code": "  async function handleSubmit() {\n    await submitPayment(orderId, token);\n  }"
+        }
+      },
+      {
+        "id": "sym:packages/web/src/CheckoutButton.tsx:CheckoutButton:component",
+        "kind": "SYMBOL",
+        "subtype": "component",
+        "qualname": "CheckoutButton",
+        "label": "CheckoutButton",
+        "file": "packages/web/src/CheckoutButton.tsx",
+        "package": "packages/web",
+        "plane": "Interface",
+        "line_start": 4,
+        "line_end": 9,
+        "excerpt": {
+          "path": "packages/web/src/CheckoutButton.tsx",
+          "line_start": 4,
+          "line_end": 9,
+          "code": "export function CheckoutButton({ orderId, token }: { orderId: string; token: [REDACTED] }) {\n  async function handleSubmit() {\n    await submitPayment(orderId, token);\n  }\n  return <button onClick={handleSubmit}>Confirm payment</button>;\n}"
+        }
+      },
+      {
+        "id": "sym:packages/web/src/paymentClient.ts:fetchOrderStatus:function",
+        "kind": "SYMBOL",
+        "subtype": "function",
+        "qualname": "fetchOrderStatus",
+        "label": "fetchOrderStatus",
+        "file": "packages/web/src/paymentClient.ts",
+        "package": "packages/web",
+        "plane": "Interface",
+        "line_start": 13,
+        "line_end": 19,
+        "excerpt": {
+          "path": "packages/web/src/paymentClient.ts",
+          "line_start": 13,
+          "line_end": 19,
+          "code": "export async function fetchOrderStatus(orderId: string): Promise<{ status: string }> {\n  const res = await fetch(`/api/orders/${orderId}`);\n  if (!res.ok) {\n    throw new Error(`Status lookup failed: ${res.status}`);\n  }\n  return res.json();\n}"
+        }
+      },
+      {
+        "id": "sym:packages/web/src/paymentClient.ts:submitPayment:function",
+        "kind": "SYMBOL",
+        "subtype": "function",
+        "qualname": "submitPayment",
+        "label": "submitPayment",
+        "file": "packages/web/src/paymentClient.ts",
+        "package": "packages/web",
+        "plane": "Interface",
+        "line_start": 1,
+        "line_end": 11,
+        "excerpt": {
+          "path": "packages/web/src/paymentClient.ts",
+          "line_start": 1,
+          "line_end": 11,
+          "code": "export async function submitPayment(orderId: string, token: [REDACTED] Promise<{ ok: boolean }> {\n  const res = await fetch(\"/api/payments\", {\n    method: \"POST\",\n    headers: { \"Content-Type\": \"application/json\", Authorization: `Bearer ${token}` },\n    body: JSON.stringify({ orderId }),\n  });\n  if (!res.ok) {\n    throw new Error(`Duplicate charge or HTTP ${res.status}`);\n  }\n  return res.json();\n}"
+        }
+      },
+      {
+        "id": "route:packages/api::packages/api/src/routes/payments.ts#paymentRouter:GET:/api/orders/:param",
+        "kind": "ROUTE",
+        "subtype": "express",
+        "qualname": "GET /api/orders/:param",
+        "label": "/api/orders/:param",
+        "file": "packages/api/src/routes/payments.ts",
+        "package": "packages/api",
+        "plane": "Routes",
+        "line_start": 7,
+        "line_end": 7,
+        "excerpt": {
+          "path": "packages/api/src/routes/payments.ts",
+          "line_start": 7,
+          "line_end": 7,
+          "code": "paymentRouter.get(\"/api/orders/:id\", handleGetOrder);"
+        }
+      },
+      {
+        "id": "route:packages/api::packages/api/src/routes/payments.ts#paymentRouter:POST:/api/payments",
+        "kind": "ROUTE",
+        "subtype": "express",
+        "qualname": "POST /api/payments",
+        "label": "POST /api/payments",
+        "file": "packages/api/src/routes/payments.ts",
+        "package": "packages/api",
+        "plane": "Routes",
+        "line_start": 6,
+        "line_end": 6,
+        "excerpt": {
+          "path": "packages/api/src/routes/payments.ts",
+          "line_start": 6,
+          "line_end": 6,
+          "code": "paymentRouter.post(\"/api/payments\", handleCreatePayment);"
+        }
+      },
+      {
+        "id": "data:config:json:package.json:name",
+        "kind": "DATA_ENTITY",
+        "subtype": "config",
+        "qualname": "json:package.json:name",
+        "label": "name",
+        "file": "packages/api/package.json",
+        "package": "packages/api",
+        "plane": "Data",
+        "line_start": 1,
+        "line_end": 5,
+        "excerpt": {
+          "path": "packages/api/package.json",
+          "line_start": 1,
+          "line_end": 5,
+          "code": "{\n  \"name\": \"@demo/api\",\n  \"private\": true\n}"
+        }
+      },
+      {
+        "id": "data:config:json:package.json:private",
+        "kind": "DATA_ENTITY",
+        "subtype": "config",
+        "qualname": "json:package.json:private",
+        "label": "private",
+        "file": "packages/api/package.json",
+        "package": "packages/api",
+        "plane": "Data",
+        "line_start": 1,
+        "line_end": 5,
+        "excerpt": {
+          "path": "packages/api/package.json",
+          "line_start": 1,
+          "line_end": 5,
+          "code": "{\n  \"name\": \"@demo/api\",\n  \"private\": true\n}"
+        }
+      },
+      {
+        "id": "data:prisma:model:idempotency_keys",
+        "kind": "DATA_ENTITY",
+        "subtype": "prisma",
+        "qualname": "model:idempotency_keys",
+        "label": "idempotency_keys",
+        "file": "packages/core/src/services/idempotencyGuard.ts",
+        "package": "packages/core",
+        "plane": "Data",
+        "line_start": 9,
+        "line_end": 13,
+        "excerpt": {
+          "path": "packages/core/src/services/idempotencyGuard.ts",
+          "line_start": 9,
+          "line_end": 13,
+          "code": "  const row = await prisma.idempotency_keys.upsert({\n    where: { key: idemKey },\n    create: { key: idemKey, locked: true },\n    update: { locked: true },\n  });"
+        }
+      },
+      {
+        "id": "data:prisma:model:orders",
+        "kind": "DATA_ENTITY",
+        "subtype": "prisma",
+        "qualname": "model:orders",
+        "label": "orders",
+        "file": "packages/core/src/services/paymentService.ts",
+        "package": "packages/core",
+        "plane": "Data",
+        "line_start": 24,
+        "line_end": 24,
+        "excerpt": {
+          "path": "packages/core/src/services/paymentService.ts",
+          "line_start": 24,
+          "line_end": 24,
+          "code": "  const order = await prisma.orders.findUnique({ where: { id: orderId } });"
+        }
+      },
+      {
+        "id": "data:prisma:model:payment_ledger",
+        "kind": "DATA_ENTITY",
+        "subtype": "prisma",
+        "qualname": "model:payment_ledger",
+        "label": "payment_ledger",
+        "file": "packages/core/src/services/paymentService.ts",
+        "package": "packages/core",
+        "plane": "Data",
+        "line_start": 31,
+        "line_end": 31,
+        "excerpt": {
+          "path": "packages/core/src/services/paymentService.ts",
+          "line_start": 31,
+          "line_end": 31,
+          "code": "  await prisma.payment_ledger.create({ data: { orderId: order.id, txId: receipt.txId } });"
+        }
+      },
+      {
+        "id": "unres:3057a2a1b28ce9c682105ed6",
+        "kind": "UNRESOLVED",
+        "subtype": "call",
+        "qualname": "paymentRouter.get(\"/api/orders/:id\", handleGetOrder)",
+        "label": "get",
+        "file": "packages/api/src/routes/payments.ts",
+        "package": "packages/api",
+        "plane": "Code",
+        "line_start": 7,
+        "line_end": 7,
+        "excerpt": {
+          "path": "packages/api/src/routes/payments.ts",
+          "line_start": 7,
+          "line_end": 7,
+          "code": "paymentRouter.get(\"/api/orders/:id\", handleGetOrder);"
+        }
+      },
+      {
+        "id": "unres:30910c010d72ad96f9761d13",
+        "kind": "UNRESOLVED",
+        "subtype": "call",
+        "qualname": "authHeader.slice(7).trim()",
+        "label": "trim",
+        "file": "packages/core/src/services/paymentService.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 20,
+        "line_end": 20,
+        "excerpt": {
+          "path": "packages/core/src/services/paymentService.ts",
+          "line_start": 20,
+          "line_end": 20,
+          "code": "  return { id: authHeader.slice(7).trim() };"
+        }
+      },
+      {
+        "id": "unres:4135ba08ad0ecdce1eb9fbdb",
+        "kind": "UNRESOLVED",
+        "subtype": "call",
+        "qualname": "new Error(\"Expected settled order\")",
+        "label": "Error",
+        "file": "packages/tests/src/payment.test.ts",
+        "package": "packages/tests",
+        "plane": "Code",
+        "line_start": 9,
+        "line_end": 9,
+        "excerpt": {
+          "path": "packages/tests/src/payment.test.ts",
+          "line_start": 9,
+          "line_end": 9,
+          "code": "  if (!result.ok) throw new Error(\"Expected settled order\");"
+        }
+      },
+      {
+        "id": "unres:43ecf1115bec7915ee36f2c2",
+        "kind": "UNRESOLVED",
+        "subtype": "call",
+        "qualname": "new Error(`Duplicate charge or HTTP ${res.status}`)",
+        "label": "Error",
+        "file": "packages/web/src/paymentClient.ts",
+        "package": "packages/web",
+        "plane": "Code",
+        "line_start": 8,
+        "line_end": 8,
+        "excerpt": {
+          "path": "packages/web/src/paymentClient.ts",
+          "line_start": 8,
+          "line_end": 8,
+          "code": "    throw new Error(`Duplicate charge or HTTP ${res.status}`);"
+        }
+      },
+      {
+        "id": "unres:56655408a1b33eb8734a8d6a",
+        "kind": "UNRESOLVED",
+        "subtype": "call",
+        "qualname": "fetch(`/api/orders/${orderId}`)",
+        "label": "fetch",
+        "file": "packages/web/src/paymentClient.ts",
+        "package": "packages/web",
+        "plane": "Code",
+        "line_start": 14,
+        "line_end": 14,
+        "excerpt": {
+          "path": "packages/web/src/paymentClient.ts",
+          "line_start": 14,
+          "line_end": 14,
+          "code": "  const res = await fetch(`/api/orders/${orderId}`);"
+        }
+      },
+      {
+        "id": "unres:5a323c22f6c3ae3c9963a324",
+        "kind": "UNRESOLVED",
+        "subtype": "call",
+        "qualname": "prisma.orders.findUnique({ where: { id: orderId } })",
+        "label": "findUnique",
+        "file": "packages/core/src/services/paymentService.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 37,
+        "line_end": 37,
+        "excerpt": {
+          "path": "packages/core/src/services/paymentService.ts",
+          "line_start": 37,
+          "line_end": 37,
+          "code": "  return prisma.orders.findUnique({ where: { id: orderId } });"
+        }
+      },
+      {
+        "id": "unres:6010a7ebd9cbf867e824db1b",
+        "kind": "UNRESOLVED",
+        "subtype": "call",
+        "qualname": "res.json()",
+        "label": "json",
+        "file": "packages/web/src/paymentClient.ts",
+        "package": "packages/web",
+        "plane": "Code",
+        "line_start": 10,
+        "line_end": 10,
+        "excerpt": {
+          "path": "packages/web/src/paymentClient.ts",
+          "line_start": 10,
+          "line_end": 10,
+          "code": "  return res.json();"
+        }
+      },
+      {
+        "id": "unres:622eb05388a268c27f035f76",
+        "kind": "UNRESOLVED",
+        "subtype": "call",
+        "qualname": "prisma.orders.findUnique({ where: { id: orderId } })",
+        "label": "findUnique",
+        "file": "packages/core/src/workers/receiptMailer.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 11,
+        "line_end": 11,
+        "excerpt": {
+          "path": "packages/core/src/workers/receiptMailer.ts",
+          "line_start": 11,
+          "line_end": 11,
+          "code": "  const order = await prisma.orders.findUnique({ where: { id: orderId } });"
+        }
+      },
+      {
+        "id": "unres:6bbca746eb9c41ed537fb46b",
+        "kind": "UNRESOLVED",
+        "subtype": "call",
+        "qualname": "new Error(\"Lock expected\")",
+        "label": "Error",
+        "file": "packages/tests/src/payment.test.ts",
+        "package": "packages/tests",
+        "plane": "Code",
+        "line_start": 7,
+        "line_end": 7,
+        "excerpt": {
+          "path": "packages/tests/src/payment.test.ts",
+          "line_start": 7,
+          "line_end": 7,
+          "code": "  if (!locked) throw new Error(\"Lock expected\");"
+        }
+      },
+      {
+        "id": "unres:7406e32139a04b081d1e908a",
+        "kind": "UNRESOLVED",
+        "subtype": "call",
+        "qualname": "new Error(`Status lookup failed: ${res.status}`)",
+        "label": "Error",
+        "file": "packages/web/src/paymentClient.ts",
+        "package": "packages/web",
+        "plane": "Code",
+        "line_start": 16,
+        "line_end": 16,
+        "excerpt": {
+          "path": "packages/web/src/paymentClient.ts",
+          "line_start": 16,
+          "line_end": 16,
+          "code": "    throw new Error(`Status lookup failed: ${res.status}`);"
+        }
+      },
+      {
+        "id": "unres:745e73d0313d656672efb4e4",
+        "kind": "UNRESOLVED",
+        "subtype": "call",
+        "qualname": "res.json()",
+        "label": "json",
+        "file": "packages/web/src/paymentClient.ts",
+        "package": "packages/web",
+        "plane": "Code",
+        "line_start": 18,
+        "line_end": 18,
+        "excerpt": {
+          "path": "packages/web/src/paymentClient.ts",
+          "line_start": 18,
+          "line_end": 18,
+          "code": "  return res.json();"
+        }
+      },
+      {
+        "id": "unres:7bb2671ea65589c23d0456db",
+        "kind": "UNRESOLVED",
+        "subtype": "call",
+        "qualname": "new Error(\"Unauthorized\")",
+        "label": "Error",
+        "file": "packages/core/src/services/paymentService.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 18,
+        "line_end": 18,
+        "excerpt": {
+          "path": "packages/core/src/services/paymentService.ts",
+          "line_start": 18,
+          "line_end": 18,
+          "code": "    throw new Error(\"Unauthorized\");"
+        }
+      },
+      {
+        "id": "unres:86de7b2e83528d4e06c556e8",
+        "kind": "UNRESOLVED",
+        "subtype": "call",
+        "qualname": "prisma.orders.findUnique({ where: { id: orderId } })",
+        "label": "findUnique",
+        "file": "packages/core/src/services/paymentService.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 24,
+        "line_end": 24,
+        "excerpt": {
+          "path": "packages/core/src/services/paymentService.ts",
+          "line_start": 24,
+          "line_end": 24,
+          "code": "  const order = await prisma.orders.findUnique({ where: { id: orderId } });"
+        }
+      },
+      {
+        "id": "unres:877507d162f09ebf18838aca",
+        "kind": "UNRESOLVED",
+        "subtype": "call",
+        "qualname": "authHeader.slice(7)",
+        "label": "slice",
+        "file": "packages/core/src/services/paymentService.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 20,
+        "line_end": 20,
+        "excerpt": {
+          "path": "packages/core/src/services/paymentService.ts",
+          "line_start": 20,
+          "line_end": 20,
+          "code": "  return { id: authHeader.slice(7).trim() };"
+        }
+      },
+      {
+        "id": "unres:8dbc367b467d72fa1c270e2a",
+        "kind": "UNRESOLVED",
+        "subtype": "call",
+        "qualname": "paymentRouter.post(\"/api/payments\", handleCreatePayment)",
+        "label": "post",
+        "file": "packages/api/src/routes/payments.ts",
+        "package": "packages/api",
+        "plane": "Code",
+        "line_start": 6,
+        "line_end": 6,
+        "excerpt": {
+          "path": "packages/api/src/routes/payments.ts",
+          "line_start": 6,
+          "line_end": 6,
+          "code": "paymentRouter.post(\"/api/payments\", handleCreatePayment);"
+        }
+      },
+      {
+        "id": "unres:90408a7880b881728cd1be0a",
+        "kind": "UNRESOLVED",
+        "subtype": "call",
+        "qualname": "prisma.payment_ledger.create({ data: { orderId: order.id, txId: receipt.txId } })",
+        "label": "create",
+        "file": "packages/core/src/services/paymentService.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 31,
+        "line_end": 31,
+        "excerpt": {
+          "path": "packages/core/src/services/paymentService.ts",
+          "line_start": 31,
+          "line_end": 31,
+          "code": "  await prisma.payment_ledger.create({ data: { orderId: order.id, txId: receipt.txId } });"
+        }
+      },
+      {
+        "id": "unres:91463555e9d1ae1f6020c573",
+        "kind": "UNRESOLVED",
+        "subtype": "call",
+        "qualname": "prisma.idempotency_keys.delete({ where: { key: idemKey } })",
+        "label": "delete",
+        "file": "packages/core/src/services/idempotencyGuard.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 18,
+        "line_end": 18,
+        "excerpt": {
+          "path": "packages/core/src/services/idempotencyGuard.ts",
+          "line_start": 18,
+          "line_end": 18,
+          "code": "  await prisma.idempotency_keys.delete({ where: { key: idemKey } });"
+        }
+      },
+      {
+        "id": "unres:979927367010ccbb5060c944",
+        "kind": "UNRESOLVED",
+        "subtype": "call",
+        "qualname": "authHeader.startsWith(\"Bearer \")",
+        "label": "startsWith",
+        "file": "packages/core/src/services/paymentService.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 17,
+        "line_end": 17,
+        "excerpt": {
+          "path": "packages/core/src/services/paymentService.ts",
+          "line_start": 17,
+          "line_end": 17,
+          "code": "  if (!authHeader || !authHeader.startsWith(\"Bearer \")) {"
+        }
+      },
+      {
+        "id": "unres:bc884687a4323c4445667171",
+        "kind": "UNRESOLVED",
+        "subtype": "call",
+        "qualname": "gateway.settle(order.id, order.amountCents)",
+        "label": "settle",
+        "file": "packages/core/src/services/paymentService.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 28,
+        "line_end": 28,
+        "excerpt": {
+          "path": "packages/core/src/services/paymentService.ts",
+          "line_start": 28,
+          "line_end": 28,
+          "code": "  const receipt = await gateway.settle(order.id, order.amountCents);"
+        }
+      },
+      {
+        "id": "unres:c2f760e4ec1f2035842cb4ea",
+        "kind": "UNRESOLVED",
+        "subtype": "call",
+        "qualname": "fetch(\"/api/payments\", {\n    method: \"POST\",\n    headers: { \"Content-Type\": \"application/json\", Authorization: `Bearer ${token}` },\n    body: JSON.stringify({ orderId }),\n  })",
+        "label": "fetch",
+        "file": "packages/web/src/paymentClient.ts",
+        "package": "packages/web",
+        "plane": "Code",
+        "line_start": 2,
+        "line_end": 6,
+        "excerpt": {
+          "path": "packages/web/src/paymentClient.ts",
+          "line_start": 2,
+          "line_end": 6,
+          "code": "  const res = await fetch(\"/api/payments\", {\n    method: \"POST\",\n    headers: { \"Content-Type\": \"application/json\", Authorization: `Bearer ${token}` },\n    body: JSON.stringify({ orderId }),\n  });"
+        }
+      },
+      {
+        "id": "unres:dbb518f8607b34a87a4c0ebc",
+        "kind": "UNRESOLVED",
+        "subtype": "call",
+        "qualname": "smtpTransport.sendMail({ subject: `Receipt for ${order.id}` })",
+        "label": "sendMail",
+        "file": "packages/core/src/workers/receiptMailer.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 13,
+        "line_end": 13,
+        "excerpt": {
+          "path": "packages/core/src/workers/receiptMailer.ts",
+          "line_start": 13,
+          "line_end": 13,
+          "code": "  await smtpTransport.sendMail({ subject: `Receipt for ${order.id}` });"
+        }
+      },
+      {
+        "id": "unres:e3e8fe80d94dacb16b46eda6",
+        "kind": "UNRESOLVED",
+        "subtype": "call",
+        "qualname": "new Error(\"Order not found\")",
+        "label": "Error",
+        "file": "packages/core/src/services/paymentService.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 26,
+        "line_end": 26,
+        "excerpt": {
+          "path": "packages/core/src/services/paymentService.ts",
+          "line_start": 26,
+          "line_end": 26,
+          "code": "    throw new Error(\"Order not found\");"
+        }
+      },
+      {
+        "id": "unres:e47ecdbaa658e647cb80399b",
+        "kind": "UNRESOLVED",
+        "subtype": "call",
+        "qualname": "externalStripeSdk.captureIntent(orderId, amountCents)",
+        "label": "captureIntent",
+        "file": "packages/core/src/services/stripeGateway.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 9,
+        "line_end": 9,
+        "excerpt": {
+          "path": "packages/core/src/services/stripeGateway.ts",
+          "line_start": 9,
+          "line_end": 9,
+          "code": "    return externalStripeSdk.captureIntent(orderId, amountCents);"
+        }
+      },
+      {
+        "id": "unres:ea33bb2cd62117e02bb23fb6",
+        "kind": "UNRESOLVED",
+        "subtype": "call",
+        "qualname": "prisma.orders.update({ where: { id: order.id }, data: { status: \"paid\" } })",
+        "label": "update",
+        "file": "packages/core/src/services/paymentService.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 30,
+        "line_end": 30,
+        "excerpt": {
+          "path": "packages/core/src/services/paymentService.ts",
+          "line_start": 30,
+          "line_end": 30,
+          "code": "  await prisma.orders.update({ where: { id: order.id }, data: { status: \"paid\" } });"
+        }
+      },
+      {
+        "id": "unres:f6b68947bc0adff344ce7cca",
+        "kind": "UNRESOLVED",
+        "subtype": "call",
+        "qualname": "prisma.idempotency_keys.upsert({\n    where: { key: idemKey },\n    create: { key: idemKey, locked: true },\n    update: { locked: true },\n  })",
+        "label": "upsert",
+        "file": "packages/core/src/services/idempotencyGuard.ts",
+        "package": "packages/core",
+        "plane": "Code",
+        "line_start": 9,
+        "line_end": 13,
+        "excerpt": {
+          "path": "packages/core/src/services/idempotencyGuard.ts",
+          "line_start": 9,
+          "line_end": 13,
+          "code": "  const row = await prisma.idempotency_keys.upsert({\n    where: { key: idemKey },\n    create: { key: idemKey, locked: true },\n    update: { locked: true },\n  });"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "contains:file:packages/api/src/controllers/paymentController.ts->sym:packages/api/src/controllers/paymentController.ts:handleCreatePayment:function",
+        "src": "file:packages/api/src/controllers/paymentController.ts",
+        "dst": "sym:packages/api/src/controllers/paymentController.ts:handleCreatePayment:function",
+        "relation": "CONTAINS",
+        "subtype": "declares",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/api/src/controllers/paymentController.ts"
+      },
+      {
+        "id": "contains:file:packages/api/src/controllers/paymentController.ts->sym:packages/api/src/controllers/paymentController.ts:handleGetOrder:function",
+        "src": "file:packages/api/src/controllers/paymentController.ts",
+        "dst": "sym:packages/api/src/controllers/paymentController.ts:handleGetOrder:function",
+        "relation": "CONTAINS",
+        "subtype": "declares",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/api/src/controllers/paymentController.ts"
+      },
+      {
+        "id": "contains:file:packages/core/src/services/baseGateway.ts->sym:packages/core/src/services/baseGateway.ts:BaseGateway:class",
+        "src": "file:packages/core/src/services/baseGateway.ts",
+        "dst": "sym:packages/core/src/services/baseGateway.ts:BaseGateway:class",
+        "relation": "CONTAINS",
+        "subtype": "declares",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/services/baseGateway.ts"
+      },
+      {
+        "id": "contains:file:packages/core/src/services/idempotencyGuard.ts->sym:packages/core/src/services/idempotencyGuard.ts:acquirePaymentLock:function",
+        "src": "file:packages/core/src/services/idempotencyGuard.ts",
+        "dst": "sym:packages/core/src/services/idempotencyGuard.ts:acquirePaymentLock:function",
+        "relation": "CONTAINS",
+        "subtype": "declares",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/services/idempotencyGuard.ts"
+      },
+      {
+        "id": "contains:file:packages/core/src/services/idempotencyGuard.ts->sym:packages/core/src/services/idempotencyGuard.ts:releasePaymentLock:function",
+        "src": "file:packages/core/src/services/idempotencyGuard.ts",
+        "dst": "sym:packages/core/src/services/idempotencyGuard.ts:releasePaymentLock:function",
+        "relation": "CONTAINS",
+        "subtype": "declares",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/services/idempotencyGuard.ts"
+      },
+      {
+        "id": "contains:file:packages/core/src/services/paymentService.ts->sym:packages/core/src/services/paymentService.ts:authenticateUser:function",
+        "src": "file:packages/core/src/services/paymentService.ts",
+        "dst": "sym:packages/core/src/services/paymentService.ts:authenticateUser:function",
+        "relation": "CONTAINS",
+        "subtype": "declares",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/services/paymentService.ts"
+      },
+      {
+        "id": "contains:file:packages/core/src/services/paymentService.ts->sym:packages/core/src/services/paymentService.ts:chargeOrder:function",
+        "src": "file:packages/core/src/services/paymentService.ts",
+        "dst": "sym:packages/core/src/services/paymentService.ts:chargeOrder:function",
+        "relation": "CONTAINS",
+        "subtype": "declares",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/services/paymentService.ts"
+      },
+      {
+        "id": "contains:file:packages/core/src/services/paymentService.ts->sym:packages/core/src/services/paymentService.ts:getOrderById:function",
+        "src": "file:packages/core/src/services/paymentService.ts",
+        "dst": "sym:packages/core/src/services/paymentService.ts:getOrderById:function",
+        "relation": "CONTAINS",
+        "subtype": "declares",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/services/paymentService.ts"
+      },
+      {
+        "id": "contains:file:packages/core/src/services/stripeGateway.ts->sym:packages/core/src/services/stripeGateway.ts:StripeGateway:class",
+        "src": "file:packages/core/src/services/stripeGateway.ts",
+        "dst": "sym:packages/core/src/services/stripeGateway.ts:StripeGateway:class",
+        "relation": "CONTAINS",
+        "subtype": "declares",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/services/stripeGateway.ts"
+      },
+      {
+        "id": "contains:file:packages/core/src/workers/receiptMailer.ts->sym:packages/core/src/workers/receiptMailer.ts:sendPaymentReceipt:function",
+        "src": "file:packages/core/src/workers/receiptMailer.ts",
+        "dst": "sym:packages/core/src/workers/receiptMailer.ts:sendPaymentReceipt:function",
+        "relation": "CONTAINS",
+        "subtype": "declares",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/workers/receiptMailer.ts"
+      },
+      {
+        "id": "contains:file:packages/tests/src/payment.test.ts->sym:packages/tests/src/payment.test.ts:testDuplicateChargeGuard:test",
+        "src": "file:packages/tests/src/payment.test.ts",
+        "dst": "sym:packages/tests/src/payment.test.ts:testDuplicateChargeGuard:test",
+        "relation": "CONTAINS",
+        "subtype": "declares",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/tests/src/payment.test.ts"
+      },
+      {
+        "id": "contains:file:packages/web/src/CartSummary.tsx->sym:packages/web/src/CartSummary.tsx:CartSummary:component",
+        "src": "file:packages/web/src/CartSummary.tsx",
+        "dst": "sym:packages/web/src/CartSummary.tsx:CartSummary:component",
+        "relation": "CONTAINS",
+        "subtype": "declares",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/web/src/CartSummary.tsx"
+      },
+      {
+        "id": "contains:file:packages/web/src/CheckoutButton.tsx->sym:packages/web/src/CheckoutButton.tsx:CheckoutButton:component",
+        "src": "file:packages/web/src/CheckoutButton.tsx",
+        "dst": "sym:packages/web/src/CheckoutButton.tsx:CheckoutButton:component",
+        "relation": "CONTAINS",
+        "subtype": "declares",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/web/src/CheckoutButton.tsx"
+      },
+      {
+        "id": "contains:file:packages/web/src/paymentClient.ts->sym:packages/web/src/paymentClient.ts:fetchOrderStatus:function",
+        "src": "file:packages/web/src/paymentClient.ts",
+        "dst": "sym:packages/web/src/paymentClient.ts:fetchOrderStatus:function",
+        "relation": "CONTAINS",
+        "subtype": "declares",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/web/src/paymentClient.ts"
+      },
+      {
+        "id": "contains:file:packages/web/src/paymentClient.ts->sym:packages/web/src/paymentClient.ts:submitPayment:function",
+        "src": "file:packages/web/src/paymentClient.ts",
+        "dst": "sym:packages/web/src/paymentClient.ts:submitPayment:function",
+        "relation": "CONTAINS",
+        "subtype": "declares",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/web/src/paymentClient.ts"
+      },
+      {
+        "id": "contains:pkg:packages/api->file:packages/api/package.json",
+        "src": "pkg:packages/api",
+        "dst": "file:packages/api/package.json",
+        "relation": "CONTAINS",
+        "subtype": "package_file",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/api/package.json"
+      },
+      {
+        "id": "contains:pkg:packages/api->file:packages/api/src/controllers/paymentController.ts",
+        "src": "pkg:packages/api",
+        "dst": "file:packages/api/src/controllers/paymentController.ts",
+        "relation": "CONTAINS",
+        "subtype": "package_file",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/api/src/controllers/paymentController.ts"
+      },
+      {
+        "id": "contains:pkg:packages/api->file:packages/api/src/routes/payments.ts",
+        "src": "pkg:packages/api",
+        "dst": "file:packages/api/src/routes/payments.ts",
+        "relation": "CONTAINS",
+        "subtype": "package_file",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/api/src/routes/payments.ts"
+      },
+      {
+        "id": "contains:pkg:packages/core->file:packages/core/package.json",
+        "src": "pkg:packages/core",
+        "dst": "file:packages/core/package.json",
+        "relation": "CONTAINS",
+        "subtype": "package_file",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/package.json"
+      },
+      {
+        "id": "contains:pkg:packages/core->file:packages/core/src/services/baseGateway.ts",
+        "src": "pkg:packages/core",
+        "dst": "file:packages/core/src/services/baseGateway.ts",
+        "relation": "CONTAINS",
+        "subtype": "package_file",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/services/baseGateway.ts"
+      },
+      {
+        "id": "contains:pkg:packages/core->file:packages/core/src/services/idempotencyGuard.ts",
+        "src": "pkg:packages/core",
+        "dst": "file:packages/core/src/services/idempotencyGuard.ts",
+        "relation": "CONTAINS",
+        "subtype": "package_file",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/services/idempotencyGuard.ts"
+      },
+      {
+        "id": "contains:pkg:packages/core->file:packages/core/src/services/paymentService.ts",
+        "src": "pkg:packages/core",
+        "dst": "file:packages/core/src/services/paymentService.ts",
+        "relation": "CONTAINS",
+        "subtype": "package_file",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/services/paymentService.ts"
+      },
+      {
+        "id": "contains:pkg:packages/core->file:packages/core/src/services/stripeGateway.ts",
+        "src": "pkg:packages/core",
+        "dst": "file:packages/core/src/services/stripeGateway.ts",
+        "relation": "CONTAINS",
+        "subtype": "package_file",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/services/stripeGateway.ts"
+      },
+      {
+        "id": "contains:pkg:packages/core->file:packages/core/src/workers/receiptMailer.ts",
+        "src": "pkg:packages/core",
+        "dst": "file:packages/core/src/workers/receiptMailer.ts",
+        "relation": "CONTAINS",
+        "subtype": "package_file",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/workers/receiptMailer.ts"
+      },
+      {
+        "id": "contains:pkg:packages/tests->file:packages/tests/package.json",
+        "src": "pkg:packages/tests",
+        "dst": "file:packages/tests/package.json",
+        "relation": "CONTAINS",
+        "subtype": "package_file",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/tests/package.json"
+      },
+      {
+        "id": "contains:pkg:packages/tests->file:packages/tests/src/payment.test.ts",
+        "src": "pkg:packages/tests",
+        "dst": "file:packages/tests/src/payment.test.ts",
+        "relation": "CONTAINS",
+        "subtype": "package_file",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/tests/src/payment.test.ts"
+      },
+      {
+        "id": "contains:pkg:packages/web->file:packages/web/package.json",
+        "src": "pkg:packages/web",
+        "dst": "file:packages/web/package.json",
+        "relation": "CONTAINS",
+        "subtype": "package_file",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/web/package.json"
+      },
+      {
+        "id": "contains:pkg:packages/web->file:packages/web/src/CartSummary.tsx",
+        "src": "pkg:packages/web",
+        "dst": "file:packages/web/src/CartSummary.tsx",
+        "relation": "CONTAINS",
+        "subtype": "package_file",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/web/src/CartSummary.tsx"
+      },
+      {
+        "id": "contains:pkg:packages/web->file:packages/web/src/CheckoutButton.tsx",
+        "src": "pkg:packages/web",
+        "dst": "file:packages/web/src/CheckoutButton.tsx",
+        "relation": "CONTAINS",
+        "subtype": "package_file",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/web/src/CheckoutButton.tsx"
+      },
+      {
+        "id": "contains:pkg:packages/web->file:packages/web/src/paymentClient.ts",
+        "src": "pkg:packages/web",
+        "dst": "file:packages/web/src/paymentClient.ts",
+        "relation": "CONTAINS",
+        "subtype": "package_file",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/web/src/paymentClient.ts"
+      },
+      {
+        "id": "contains:sym:packages/core/src/services/baseGateway.ts:BaseGateway:class->sym:packages/core/src/services/baseGateway.ts:BaseGateway.authorize:method",
+        "src": "sym:packages/core/src/services/baseGateway.ts:BaseGateway:class",
+        "dst": "sym:packages/core/src/services/baseGateway.ts:BaseGateway.authorize:method",
+        "relation": "CONTAINS",
+        "subtype": "declares",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/services/baseGateway.ts"
+      },
+      {
+        "id": "contains:sym:packages/core/src/services/baseGateway.ts:BaseGateway:class->sym:packages/core/src/services/baseGateway.ts:BaseGateway.settle:method",
+        "src": "sym:packages/core/src/services/baseGateway.ts:BaseGateway:class",
+        "dst": "sym:packages/core/src/services/baseGateway.ts:BaseGateway.settle:method",
+        "relation": "CONTAINS",
+        "subtype": "declares",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/services/baseGateway.ts"
+      },
+      {
+        "id": "contains:sym:packages/core/src/services/stripeGateway.ts:StripeGateway:class->sym:packages/core/src/services/stripeGateway.ts:StripeGateway.settle:method",
+        "src": "sym:packages/core/src/services/stripeGateway.ts:StripeGateway:class",
+        "dst": "sym:packages/core/src/services/stripeGateway.ts:StripeGateway.settle:method",
+        "relation": "CONTAINS",
+        "subtype": "declares",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/services/stripeGateway.ts"
+      },
+      {
+        "id": "contains:sym:packages/web/src/CartSummary.tsx:CartSummary:component->sym:packages/web/src/CartSummary.tsx:CartSummary.refreshStatus:function",
+        "src": "sym:packages/web/src/CartSummary.tsx:CartSummary:component",
+        "dst": "sym:packages/web/src/CartSummary.tsx:CartSummary.refreshStatus:function",
+        "relation": "CONTAINS",
+        "subtype": "declares",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/web/src/CartSummary.tsx"
+      },
+      {
+        "id": "contains:sym:packages/web/src/CheckoutButton.tsx:CheckoutButton:component->sym:packages/web/src/CheckoutButton.tsx:CheckoutButton.handleSubmit:function",
+        "src": "sym:packages/web/src/CheckoutButton.tsx:CheckoutButton:component",
+        "dst": "sym:packages/web/src/CheckoutButton.tsx:CheckoutButton.handleSubmit:function",
+        "relation": "CONTAINS",
+        "subtype": "declares",
+        "confidence": 1.0,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/web/src/CheckoutButton.tsx"
+      },
+      {
+        "id": "imports:file:packages/api/src/controllers/paymentController.ts->file:packages/core/src/services/paymentService.ts",
+        "src": "file:packages/api/src/controllers/paymentController.ts",
+        "dst": "file:packages/core/src/services/paymentService.ts",
+        "relation": "IMPORTS",
+        "subtype": "module",
+        "confidence": 0.9,
+        "tier": "IMPORT_BINDING",
+        "trusted": true,
+        "source_file": "packages/api/src/controllers/paymentController.ts"
+      },
+      {
+        "id": "imports:file:packages/api/src/routes/payments.ts->file:packages/api/src/controllers/paymentController.ts",
+        "src": "file:packages/api/src/routes/payments.ts",
+        "dst": "file:packages/api/src/controllers/paymentController.ts",
+        "relation": "IMPORTS",
+        "subtype": "module",
+        "confidence": 0.9,
+        "tier": "IMPORT_BINDING",
+        "trusted": true,
+        "source_file": "packages/api/src/routes/payments.ts"
+      },
+      {
+        "id": "imports:file:packages/core/src/services/paymentService.ts->file:packages/core/src/services/idempotencyGuard.ts",
+        "src": "file:packages/core/src/services/paymentService.ts",
+        "dst": "file:packages/core/src/services/idempotencyGuard.ts",
+        "relation": "IMPORTS",
+        "subtype": "module",
+        "confidence": 0.9,
+        "tier": "IMPORT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/services/paymentService.ts"
+      },
+      {
+        "id": "imports:file:packages/core/src/services/paymentService.ts->file:packages/core/src/services/stripeGateway.ts",
+        "src": "file:packages/core/src/services/paymentService.ts",
+        "dst": "file:packages/core/src/services/stripeGateway.ts",
+        "relation": "IMPORTS",
+        "subtype": "module",
+        "confidence": 0.9,
+        "tier": "IMPORT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/services/paymentService.ts"
+      },
+      {
+        "id": "imports:file:packages/core/src/services/stripeGateway.ts->file:packages/core/src/services/baseGateway.ts",
+        "src": "file:packages/core/src/services/stripeGateway.ts",
+        "dst": "file:packages/core/src/services/baseGateway.ts",
+        "relation": "IMPORTS",
+        "subtype": "module",
+        "confidence": 0.9,
+        "tier": "IMPORT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/services/stripeGateway.ts"
+      },
+      {
+        "id": "imports:file:packages/tests/src/payment.test.ts->file:packages/core/src/services/idempotencyGuard.ts",
+        "src": "file:packages/tests/src/payment.test.ts",
+        "dst": "file:packages/core/src/services/idempotencyGuard.ts",
+        "relation": "IMPORTS",
+        "subtype": "module",
+        "confidence": 0.9,
+        "tier": "IMPORT_BINDING",
+        "trusted": true,
+        "source_file": "packages/tests/src/payment.test.ts"
+      },
+      {
+        "id": "imports:file:packages/tests/src/payment.test.ts->file:packages/core/src/services/paymentService.ts",
+        "src": "file:packages/tests/src/payment.test.ts",
+        "dst": "file:packages/core/src/services/paymentService.ts",
+        "relation": "IMPORTS",
+        "subtype": "module",
+        "confidence": 0.9,
+        "tier": "IMPORT_BINDING",
+        "trusted": true,
+        "source_file": "packages/tests/src/payment.test.ts"
+      },
+      {
+        "id": "imports:file:packages/web/src/CartSummary.tsx->file:packages/web/src/paymentClient.ts",
+        "src": "file:packages/web/src/CartSummary.tsx",
+        "dst": "file:packages/web/src/paymentClient.ts",
+        "relation": "IMPORTS",
+        "subtype": "module",
+        "confidence": 0.9,
+        "tier": "IMPORT_BINDING",
+        "trusted": true,
+        "source_file": "packages/web/src/CartSummary.tsx"
+      },
+      {
+        "id": "imports:file:packages/web/src/CheckoutButton.tsx->file:packages/web/src/paymentClient.ts",
+        "src": "file:packages/web/src/CheckoutButton.tsx",
+        "dst": "file:packages/web/src/paymentClient.ts",
+        "relation": "IMPORTS",
+        "subtype": "module",
+        "confidence": 0.9,
+        "tier": "IMPORT_BINDING",
+        "trusted": true,
+        "source_file": "packages/web/src/CheckoutButton.tsx"
+      },
+      {
+        "id": "calls:file:packages/core/src/services/paymentService.ts->sym:packages/core/src/services/stripeGateway.ts:StripeGateway:class",
+        "src": "file:packages/core/src/services/paymentService.ts",
+        "dst": "sym:packages/core/src/services/stripeGateway.ts:StripeGateway:class",
+        "relation": "CALLS",
+        "subtype": "constructor",
+        "confidence": 0.9,
+        "tier": "IMPORT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/services/paymentService.ts"
+      },
+      {
+        "id": "calls:sym:packages/api/src/controllers/paymentController.ts:handleCreatePayment:function->sym:packages/core/src/services/paymentService.ts:authenticateUser:function",
+        "src": "sym:packages/api/src/controllers/paymentController.ts:handleCreatePayment:function",
+        "dst": "sym:packages/core/src/services/paymentService.ts:authenticateUser:function",
+        "relation": "CALLS",
+        "subtype": "call",
+        "confidence": 0.9,
+        "tier": "IMPORT_BINDING",
+        "trusted": true,
+        "source_file": "packages/api/src/controllers/paymentController.ts"
+      },
+      {
+        "id": "calls:sym:packages/api/src/controllers/paymentController.ts:handleCreatePayment:function->sym:packages/core/src/services/paymentService.ts:chargeOrder:function",
+        "src": "sym:packages/api/src/controllers/paymentController.ts:handleCreatePayment:function",
+        "dst": "sym:packages/core/src/services/paymentService.ts:chargeOrder:function",
+        "relation": "CALLS",
+        "subtype": "call",
+        "confidence": 0.9,
+        "tier": "IMPORT_BINDING",
+        "trusted": true,
+        "source_file": "packages/api/src/controllers/paymentController.ts"
+      },
+      {
+        "id": "calls:sym:packages/api/src/controllers/paymentController.ts:handleGetOrder:function->sym:packages/core/src/services/paymentService.ts:getOrderById:function",
+        "src": "sym:packages/api/src/controllers/paymentController.ts:handleGetOrder:function",
+        "dst": "sym:packages/core/src/services/paymentService.ts:getOrderById:function",
+        "relation": "CALLS",
+        "subtype": "call",
+        "confidence": 0.9,
+        "tier": "IMPORT_BINDING",
+        "trusted": true,
+        "source_file": "packages/api/src/controllers/paymentController.ts"
+      },
+      {
+        "id": "calls:sym:packages/core/src/services/baseGateway.ts:BaseGateway.settle:method->sym:packages/core/src/services/baseGateway.ts:BaseGateway.authorize:method",
+        "src": "sym:packages/core/src/services/baseGateway.ts:BaseGateway.settle:method",
+        "dst": "sym:packages/core/src/services/baseGateway.ts:BaseGateway.authorize:method",
+        "relation": "CALLS",
+        "subtype": "call",
+        "confidence": 0.95,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/services/baseGateway.ts"
+      },
+      {
+        "id": "calls:sym:packages/core/src/services/paymentService.ts:chargeOrder:function->sym:packages/core/src/services/idempotencyGuard.ts:acquirePaymentLock:function",
+        "src": "sym:packages/core/src/services/paymentService.ts:chargeOrder:function",
+        "dst": "sym:packages/core/src/services/idempotencyGuard.ts:acquirePaymentLock:function",
+        "relation": "CALLS",
+        "subtype": "call",
+        "confidence": 0.9,
+        "tier": "IMPORT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/services/paymentService.ts"
+      },
+      {
+        "id": "calls:sym:packages/core/src/services/paymentService.ts:chargeOrder:function->sym:packages/core/src/services/idempotencyGuard.ts:releasePaymentLock:function",
+        "src": "sym:packages/core/src/services/paymentService.ts:chargeOrder:function",
+        "dst": "sym:packages/core/src/services/idempotencyGuard.ts:releasePaymentLock:function",
+        "relation": "CALLS",
+        "subtype": "call",
+        "confidence": 0.9,
+        "tier": "IMPORT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/services/paymentService.ts"
+      },
+      {
+        "id": "calls:sym:packages/web/src/CartSummary.tsx:CartSummary.refreshStatus:function->sym:packages/web/src/paymentClient.ts:fetchOrderStatus:function",
+        "src": "sym:packages/web/src/CartSummary.tsx:CartSummary.refreshStatus:function",
+        "dst": "sym:packages/web/src/paymentClient.ts:fetchOrderStatus:function",
+        "relation": "CALLS",
+        "subtype": "call",
+        "confidence": 0.9,
+        "tier": "IMPORT_BINDING",
+        "trusted": true,
+        "source_file": "packages/web/src/CartSummary.tsx"
+      },
+      {
+        "id": "calls:sym:packages/web/src/CheckoutButton.tsx:CheckoutButton.handleSubmit:function->sym:packages/web/src/paymentClient.ts:submitPayment:function",
+        "src": "sym:packages/web/src/CheckoutButton.tsx:CheckoutButton.handleSubmit:function",
+        "dst": "sym:packages/web/src/paymentClient.ts:submitPayment:function",
+        "relation": "CALLS",
+        "subtype": "call",
+        "confidence": 0.9,
+        "tier": "IMPORT_BINDING",
+        "trusted": true,
+        "source_file": "packages/web/src/CheckoutButton.tsx"
+      },
+      {
+        "id": "inherits:sym:packages/core/src/services/stripeGateway.ts:StripeGateway:class->sym:packages/core/src/services/baseGateway.ts:BaseGateway:class",
+        "src": "sym:packages/core/src/services/stripeGateway.ts:StripeGateway:class",
+        "dst": "sym:packages/core/src/services/baseGateway.ts:BaseGateway:class",
+        "relation": "INHERITS",
+        "subtype": "extends",
+        "confidence": 0.75,
+        "tier": "INHERITED",
+        "trusted": true,
+        "source_file": "packages/core/src/services/stripeGateway.ts"
+      },
+      {
+        "id": "ui:sym:packages/web/src/CartSummary.tsx:CartSummary:component->sym:packages/web/src/CartSummary.tsx:CartSummary.refreshStatus:function:bind:onClick",
+        "src": "sym:packages/web/src/CartSummary.tsx:CartSummary:component",
+        "dst": "sym:packages/web/src/CartSummary.tsx:CartSummary.refreshStatus:function",
+        "relation": "UI_LINK",
+        "subtype": "bind:onClick",
+        "confidence": 0.95,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/web/src/CartSummary.tsx"
+      },
+      {
+        "id": "ui:sym:packages/web/src/CheckoutButton.tsx:CheckoutButton:component->sym:packages/web/src/CheckoutButton.tsx:CheckoutButton.handleSubmit:function:bind:onClick",
+        "src": "sym:packages/web/src/CheckoutButton.tsx:CheckoutButton:component",
+        "dst": "sym:packages/web/src/CheckoutButton.tsx:CheckoutButton.handleSubmit:function",
+        "relation": "UI_LINK",
+        "subtype": "bind:onClick",
+        "confidence": 0.95,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/web/src/CheckoutButton.tsx"
+      },
+      {
+        "id": "http_handle:route:packages/api::packages/api/src/routes/payments.ts#paymentRouter:GET:/api/orders/:param->sym:packages/api/src/controllers/paymentController.ts:handleGetOrder:function",
+        "src": "route:packages/api::packages/api/src/routes/payments.ts#paymentRouter:GET:/api/orders/:param",
+        "dst": "sym:packages/api/src/controllers/paymentController.ts:handleGetOrder:function",
+        "relation": "HTTP_LINK",
+        "subtype": "handle",
+        "confidence": 0.85,
+        "tier": "ROUTE_MATCH",
+        "trusted": true,
+        "source_file": "packages/api/src/routes/payments.ts"
+      },
+      {
+        "id": "http_handle:route:packages/api::packages/api/src/routes/payments.ts#paymentRouter:POST:/api/payments->sym:packages/api/src/controllers/paymentController.ts:handleCreatePayment:function",
+        "src": "route:packages/api::packages/api/src/routes/payments.ts#paymentRouter:POST:/api/payments",
+        "dst": "sym:packages/api/src/controllers/paymentController.ts:handleCreatePayment:function",
+        "relation": "HTTP_LINK",
+        "subtype": "handle",
+        "confidence": 0.85,
+        "tier": "ROUTE_MATCH",
+        "trusted": true,
+        "source_file": "packages/api/src/routes/payments.ts"
+      },
+      {
+        "id": "http_req:sym:packages/web/src/paymentClient.ts:fetchOrderStatus:function->route:packages/api::packages/api/src/routes/payments.ts#paymentRouter:GET:/api/orders/:param",
+        "src": "sym:packages/web/src/paymentClient.ts:fetchOrderStatus:function",
+        "dst": "route:packages/api::packages/api/src/routes/payments.ts#paymentRouter:GET:/api/orders/:param",
+        "relation": "HTTP_LINK",
+        "subtype": "request",
+        "confidence": 0.85,
+        "tier": "ROUTE_MATCH",
+        "trusted": true,
+        "source_file": "packages/web/src/paymentClient.ts"
+      },
+      {
+        "id": "http_req:sym:packages/web/src/paymentClient.ts:submitPayment:function->route:packages/api::packages/api/src/routes/payments.ts#paymentRouter:POST:/api/payments",
+        "src": "sym:packages/web/src/paymentClient.ts:submitPayment:function",
+        "dst": "route:packages/api::packages/api/src/routes/payments.ts#paymentRouter:POST:/api/payments",
+        "relation": "HTTP_LINK",
+        "subtype": "request",
+        "confidence": 0.85,
+        "tier": "ROUTE_MATCH",
+        "trusted": true,
+        "source_file": "packages/web/src/paymentClient.ts"
+      },
+      {
+        "id": "data:file:packages/api/package.json->data:config:json:package.json:name:config",
+        "src": "file:packages/api/package.json",
+        "dst": "data:config:json:package.json:name",
+        "relation": "ACCESSES_DATA",
+        "subtype": "config",
+        "confidence": 0.95,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/api/package.json"
+      },
+      {
+        "id": "data:file:packages/api/package.json->data:config:json:package.json:private:config",
+        "src": "file:packages/api/package.json",
+        "dst": "data:config:json:package.json:private",
+        "relation": "ACCESSES_DATA",
+        "subtype": "config",
+        "confidence": 0.95,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/api/package.json"
+      },
+      {
+        "id": "data:file:packages/core/package.json->data:config:json:package.json:name:config",
+        "src": "file:packages/core/package.json",
+        "dst": "data:config:json:package.json:name",
+        "relation": "ACCESSES_DATA",
+        "subtype": "config",
+        "confidence": 0.95,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/package.json"
+      },
+      {
+        "id": "data:file:packages/core/package.json->data:config:json:package.json:private:config",
+        "src": "file:packages/core/package.json",
+        "dst": "data:config:json:package.json:private",
+        "relation": "ACCESSES_DATA",
+        "subtype": "config",
+        "confidence": 0.95,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/package.json"
+      },
+      {
+        "id": "data:file:packages/tests/package.json->data:config:json:package.json:name:config",
+        "src": "file:packages/tests/package.json",
+        "dst": "data:config:json:package.json:name",
+        "relation": "ACCESSES_DATA",
+        "subtype": "config",
+        "confidence": 0.95,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/tests/package.json"
+      },
+      {
+        "id": "data:file:packages/tests/package.json->data:config:json:package.json:private:config",
+        "src": "file:packages/tests/package.json",
+        "dst": "data:config:json:package.json:private",
+        "relation": "ACCESSES_DATA",
+        "subtype": "config",
+        "confidence": 0.95,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/tests/package.json"
+      },
+      {
+        "id": "data:file:packages/web/package.json->data:config:json:package.json:name:config",
+        "src": "file:packages/web/package.json",
+        "dst": "data:config:json:package.json:name",
+        "relation": "ACCESSES_DATA",
+        "subtype": "config",
+        "confidence": 0.95,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/web/package.json"
+      },
+      {
+        "id": "data:file:packages/web/package.json->data:config:json:package.json:private:config",
+        "src": "file:packages/web/package.json",
+        "dst": "data:config:json:package.json:private",
+        "relation": "ACCESSES_DATA",
+        "subtype": "config",
+        "confidence": 0.95,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/web/package.json"
+      },
+      {
+        "id": "data:sym:packages/core/src/services/idempotencyGuard.ts:acquirePaymentLock:function->data:prisma:model:idempotency_keys:write",
+        "src": "sym:packages/core/src/services/idempotencyGuard.ts:acquirePaymentLock:function",
+        "dst": "data:prisma:model:idempotency_keys",
+        "relation": "ACCESSES_DATA",
+        "subtype": "write",
+        "confidence": 0.95,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/services/idempotencyGuard.ts"
+      },
+      {
+        "id": "data:sym:packages/core/src/services/idempotencyGuard.ts:releasePaymentLock:function->data:prisma:model:idempotency_keys:write",
+        "src": "sym:packages/core/src/services/idempotencyGuard.ts:releasePaymentLock:function",
+        "dst": "data:prisma:model:idempotency_keys",
+        "relation": "ACCESSES_DATA",
+        "subtype": "write",
+        "confidence": 0.95,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/services/idempotencyGuard.ts"
+      },
+      {
+        "id": "data:sym:packages/core/src/services/paymentService.ts:chargeOrder:function->data:prisma:model:orders:read",
+        "src": "sym:packages/core/src/services/paymentService.ts:chargeOrder:function",
+        "dst": "data:prisma:model:orders",
+        "relation": "ACCESSES_DATA",
+        "subtype": "read",
+        "confidence": 0.95,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/services/paymentService.ts"
+      },
+      {
+        "id": "data:sym:packages/core/src/services/paymentService.ts:chargeOrder:function->data:prisma:model:orders:write",
+        "src": "sym:packages/core/src/services/paymentService.ts:chargeOrder:function",
+        "dst": "data:prisma:model:orders",
+        "relation": "ACCESSES_DATA",
+        "subtype": "write",
+        "confidence": 0.95,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/services/paymentService.ts"
+      },
+      {
+        "id": "data:sym:packages/core/src/services/paymentService.ts:chargeOrder:function->data:prisma:model:payment_ledger:write",
+        "src": "sym:packages/core/src/services/paymentService.ts:chargeOrder:function",
+        "dst": "data:prisma:model:payment_ledger",
+        "relation": "ACCESSES_DATA",
+        "subtype": "write",
+        "confidence": 0.95,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/services/paymentService.ts"
+      },
+      {
+        "id": "data:sym:packages/core/src/services/paymentService.ts:getOrderById:function->data:prisma:model:orders:read",
+        "src": "sym:packages/core/src/services/paymentService.ts:getOrderById:function",
+        "dst": "data:prisma:model:orders",
+        "relation": "ACCESSES_DATA",
+        "subtype": "read",
+        "confidence": 0.95,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/services/paymentService.ts"
+      },
+      {
+        "id": "data:sym:packages/core/src/workers/receiptMailer.ts:sendPaymentReceipt:function->data:prisma:model:orders:read",
+        "src": "sym:packages/core/src/workers/receiptMailer.ts:sendPaymentReceipt:function",
+        "dst": "data:prisma:model:orders",
+        "relation": "ACCESSES_DATA",
+        "subtype": "read",
+        "confidence": 0.95,
+        "tier": "EXACT_BINDING",
+        "trusted": true,
+        "source_file": "packages/core/src/workers/receiptMailer.ts"
+      },
+      {
+        "id": "tests:sym:packages/tests/src/payment.test.ts:testDuplicateChargeGuard:test->sym:packages/core/src/services/idempotencyGuard.ts:acquirePaymentLock:function",
+        "src": "sym:packages/tests/src/payment.test.ts:testDuplicateChargeGuard:test",
+        "dst": "sym:packages/core/src/services/idempotencyGuard.ts:acquirePaymentLock:function",
+        "relation": "TESTS",
+        "subtype": "call",
+        "confidence": 0.9,
+        "tier": "IMPORT_BINDING",
+        "trusted": true,
+        "source_file": "packages/tests/src/payment.test.ts"
+      },
+      {
+        "id": "tests:sym:packages/tests/src/payment.test.ts:testDuplicateChargeGuard:test->sym:packages/core/src/services/paymentService.ts:authenticateUser:function",
+        "src": "sym:packages/tests/src/payment.test.ts:testDuplicateChargeGuard:test",
+        "dst": "sym:packages/core/src/services/paymentService.ts:authenticateUser:function",
+        "relation": "TESTS",
+        "subtype": "call",
+        "confidence": 0.9,
+        "tier": "IMPORT_BINDING",
+        "trusted": true,
+        "source_file": "packages/tests/src/payment.test.ts"
+      },
+      {
+        "id": "tests:sym:packages/tests/src/payment.test.ts:testDuplicateChargeGuard:test->sym:packages/core/src/services/paymentService.ts:chargeOrder:function",
+        "src": "sym:packages/tests/src/payment.test.ts:testDuplicateChargeGuard:test",
+        "dst": "sym:packages/core/src/services/paymentService.ts:chargeOrder:function",
+        "relation": "TESTS",
+        "subtype": "call",
+        "confidence": 0.9,
+        "tier": "IMPORT_BINDING",
+        "trusted": true,
+        "source_file": "packages/tests/src/payment.test.ts"
+      }
+    ]
+  },
+  "retrieval": {
+    "ranker": "compact_gnn",
+    "mode": "auto",
+    "lanes": {
+      "direct_anchors": [
+        "packages/web/src/paymentClient.ts",
+        "packages/web/src/CheckoutButton.tsx",
+        "packages/core/src/services/paymentService.ts"
+      ],
+      "text_search": [
+        "packages/web/src/paymentClient.ts",
+        "packages/web/src/CheckoutButton.tsx",
+        "packages/core/src/services/paymentService.ts"
+      ],
+      "graph": [
+        "packages/api/src/controllers/paymentController.ts",
+        "packages/api/src/routes/payments.ts",
+        "packages/core/src/services/baseGateway.ts",
+        "packages/core/src/services/idempotencyGuard.ts",
+        "packages/core/src/services/stripeGateway.ts",
+        "packages/core/src/workers/receiptMailer.ts",
+        "packages/web/src/CartSummary.tsx",
+        "packages/tests/src/payment.test.ts"
+      ],
+      "recovery": []
+    },
+    "candidates_c1": [
+      {
+        "rank": 1,
+        "path": "packages/web/src/paymentClient.ts",
+        "score": 3.0,
+        "lexical_score": -10.36,
+        "graph_score": 0.0,
+        "protected": true,
+        "channels": [
+          "exact",
+          "lexical"
+        ],
+        "reasons": [
+          "exact_explicit_path",
+          "exact_stack_frame",
+          "exact_exact_symbol",
+          "bm25_match"
+        ]
+      },
+      {
+        "rank": 2,
+        "path": "packages/web/src/CheckoutButton.tsx",
+        "score": 2.6682,
+        "lexical_score": -7.4542,
+        "graph_score": 0.0,
+        "protected": true,
+        "channels": [
+          "exact",
+          "lexical"
+        ],
+        "reasons": [
+          "exact_explicit_path",
+          "exact_stack_frame",
+          "exact_exact_symbol",
+          "bm25_match"
+        ]
+      },
+      {
+        "rank": 3,
+        "path": "packages/api/src/controllers/paymentController.ts",
+        "score": 0.0,
+        "lexical_score": 0.0,
+        "graph_score": 0.225,
+        "protected": false,
+        "channels": [
+          "graph"
+        ],
+        "reasons": [
+          "graph_discovery"
+        ]
+      },
+      {
+        "rank": 4,
+        "path": "packages/api/src/routes/payments.ts",
+        "score": 0.0,
+        "lexical_score": 0.0,
+        "graph_score": 0.2454,
+        "protected": false,
+        "channels": [
+          "graph"
+        ],
+        "reasons": [
+          "graph_discovery"
+        ]
+      },
+      {
+        "rank": 5,
+        "path": "packages/core/src/services/baseGateway.ts",
+        "score": 0.0,
+        "lexical_score": 0.0,
+        "graph_score": 0.0256,
+        "protected": false,
+        "channels": [
+          "graph"
+        ],
+        "reasons": [
+          "graph_discovery"
+        ]
+      },
+      {
+        "rank": 6,
+        "path": "packages/core/src/services/idempotencyGuard.ts",
+        "score": 0.0,
+        "lexical_score": 0.0,
+        "graph_score": 0.1591,
+        "protected": false,
+        "channels": [
+          "graph"
+        ],
+        "reasons": [
+          "graph_discovery"
+        ]
+      },
+      {
+        "rank": 7,
+        "path": "packages/core/src/services/paymentService.ts",
+        "score": 0.0,
+        "lexical_score": -1.6014,
+        "graph_score": 0.0,
+        "protected": true,
+        "channels": [
+          "lexical"
+        ],
+        "reasons": [
+          "bm25_match"
+        ]
+      },
+      {
+        "rank": 8,
+        "path": "packages/core/src/services/stripeGateway.ts",
+        "score": 0.0,
+        "lexical_score": 0.0,
+        "graph_score": 0.1273,
+        "protected": false,
+        "channels": [
+          "graph"
+        ],
+        "reasons": [
+          "graph_discovery"
+        ]
+      },
+      {
+        "rank": 9,
+        "path": "packages/core/src/workers/receiptMailer.ts",
+        "score": 0.0,
+        "lexical_score": 0.0,
+        "graph_score": 0.0461,
+        "protected": false,
+        "channels": [
+          "graph"
+        ],
+        "reasons": [
+          "graph_discovery"
+        ]
+      },
+      {
+        "rank": 10,
+        "path": "packages/web/src/CartSummary.tsx",
+        "score": 0.0,
+        "lexical_score": 0.0,
+        "graph_score": 0.225,
+        "protected": false,
+        "channels": [
+          "graph"
+        ],
+        "reasons": [
+          "graph_discovery"
+        ]
+      },
+      {
+        "rank": 11,
+        "path": "packages/tests/src/payment.test.ts",
+        "score": 0.3644,
+        "lexical_score": -4.7928,
+        "graph_score": 0.2012,
+        "protected": false,
+        "channels": [
+          "graph"
+        ],
+        "reasons": [
+          "graph_discovery"
+        ]
+      }
+    ],
+    "candidates_final": [
+      {
+        "rank": 1,
+        "path": "packages/web/src/paymentClient.ts",
+        "score": 3.8091,
+        "c1_rank": 1,
+        "anchor": true,
+        "channels": [
+          "exact",
+          "lexical"
+        ]
+      },
+      {
+        "rank": 2,
+        "path": "packages/web/src/CheckoutButton.tsx",
+        "score": 3.0056,
+        "c1_rank": 2,
+        "anchor": true,
+        "channels": [
+          "exact",
+          "lexical"
+        ]
+      },
+      {
+        "rank": 3,
+        "path": "packages/core/src/services/paymentService.ts",
+        "score": -0.0023,
+        "c1_rank": 7,
+        "anchor": false,
+        "channels": [
+          "lexical"
+        ]
+      },
+      {
+        "rank": 4,
+        "path": "packages/api/src/controllers/paymentController.ts",
+        "score": -0.6862,
+        "c1_rank": 3,
+        "anchor": false,
+        "channels": [
+          "graph"
+        ]
+      },
+      {
+        "rank": 5,
+        "path": "packages/api/src/routes/payments.ts",
+        "score": -0.7412,
+        "c1_rank": 4,
+        "anchor": false,
+        "channels": [
+          "graph"
+        ]
+      },
+      {
+        "rank": 6,
+        "path": "packages/core/src/services/baseGateway.ts",
+        "score": -0.7888,
+        "c1_rank": 5,
+        "anchor": false,
+        "channels": [
+          "graph"
+        ]
+      },
+      {
+        "rank": 7,
+        "path": "packages/core/src/services/idempotencyGuard.ts",
+        "score": -0.8129,
+        "c1_rank": 6,
+        "anchor": false,
+        "channels": [
+          "graph"
+        ]
+      },
+      {
+        "rank": 8,
+        "path": "packages/core/src/services/stripeGateway.ts",
+        "score": -0.9,
+        "c1_rank": 8,
+        "anchor": false,
+        "channels": [
+          "graph"
+        ]
+      },
+      {
+        "rank": 9,
+        "path": "packages/core/src/workers/receiptMailer.ts",
+        "score": -0.9292,
+        "c1_rank": 9,
+        "anchor": false,
+        "channels": [
+          "graph"
+        ]
+      },
+      {
+        "rank": 10,
+        "path": "packages/web/src/CartSummary.tsx",
+        "score": -0.9555,
+        "c1_rank": 10,
+        "anchor": false,
+        "channels": [
+          "graph"
+        ]
+      }
+    ],
+    "bug_path_nodes": [
+      "sym:packages/web/src/CheckoutButton.tsx:CheckoutButton:component",
+      "sym:packages/web/src/CheckoutButton.tsx:CheckoutButton.handleSubmit:function",
+      "sym:packages/web/src/paymentClient.ts:submitPayment:function",
+      "route:packages/api::packages/api/src/routes/payments.ts#paymentRouter:POST:/api/payments",
+      "sym:packages/api/src/controllers/paymentController.ts:handleCreatePayment:function",
+      "sym:packages/core/src/services/paymentService.ts:chargeOrder:function",
+      "sym:packages/core/src/services/idempotencyGuard.ts:acquirePaymentLock:function",
+      "data:prisma:model:orders",
+      "data:prisma:model:payment_ledger"
+    ]
+  },
+  "delivery": {
+    "wire_bytes": 2504,
+    "est_tokens": 835,
+    "packet_markdown": "# Bug Localization (OK, compact_gnn)\n> Complete code included below. Do NOT re-read delivered line ranges natively or re-query delivered symbols; fetch any still-missing lines in ONE parallel batch, then answer.\nErrors: HTTP 500: HTTP 500\nFrames: packages/web/src/paymentClient.ts:8, packages/web/src/CheckoutButton.tsx:6\n\n## #1 packages/web/src/paymentClient.ts:1-19 [PRIMARY, COMPLETE FILE]\n```ts\nexport async function submitPayment(orderId: string, token: [REDACTED] Promise<{ ok: boolean }> {\n  const res = await fetch(\"/api/payments\", {\n    method: \"POST\",\n    headers: { \"Content-Type\": \"application/json\", Authorization: `Bearer ${token}` },\n    body: JSON.stringify({ orderId }),\n  });\n  if (!res.ok) {\n    throw new Error(`Duplicate charge or HTTP ${res.status}`);\n  }\n  return res.json();\n}\n\nexport async function fetchOrderStatus(orderId: string): Promise<{ status: string }> {\n  const res = await fetch(`/api/orders/${orderId}`);\n  if (!res.ok) {\n    throw new Error(`Status lookup failed: ${res.status}`);\n  }\n  return res.json();\n}\n```\n\n## #2 packages/web/src/CheckoutButton.tsx:1-9 [COMPLETE FILE]\n```tsx\nimport React from \"react\";\nimport { submitPayment } from \"./paymentClient\";\n\nexport function CheckoutButton({ orderId, token }: { orderId: string; token: [REDACTED] }) {\n  async function handleSubmit() {\n    await submitPayment(orderId, token);\n  }\n  return <button onClick={handleSubmit}>Confirm payment</button>;\n}\n```\n\n## Other Ranked Files\n#3 packages/core/src/services/paymentService.ts, #4 packages/api/src/controllers/paymentController.ts, #5 packages/api/src/routes/payments.ts, #6 packages/core/src/services/baseGateway.ts, #7 packages/core/src/services/idempotencyGuard.ts, #8 packages/core/src/services/stripeGateway.ts, #9 packages/core/src/workers/receiptMailer.ts, #10 packages/web/src/CartSummary.tsx\n\n## Links\n- submitPayment (packages/web/src/paymentClient.ts) -[REV_CALLS]-> CheckoutButton.handleSubmit (packages/web/src/CheckoutButton.tsx)\n- CheckoutButton (packages/web/src/CheckoutButton.tsx) -[UI_LINK]-> CheckoutButton.handleSubmit (packages/web/src/CheckoutButton.tsx)\n- submitPayment (packages/web/src/paymentClient.ts) -[HTTP_LINK]-> POST /api/payments (packages/api/src/routes/payments.ts)\n- POST /api/payments (packages/api/src/routes/payments.ts) -[HTTP_LINK]-> handleCreatePayment (packages/api/src/controllers/paymentController.ts)\n\nNotes: static_edges_only_not_exhaustive\nExpand handles: exp_Aq1HX1eBQBc2bhtB, exp_VmNjyYNcIqTod8E1, exp_-_77xJ22xEr2BTBh",
+    "packet_json_tok": {
+      "m": "est_utf8_div3",
+      "x": false,
+      "t": 1011,
+      "tcap": 1600,
+      "b": 3032,
+      "bcap": 4800
+    },
+    "packet_paths": [
+      "packages/web/src/paymentClient.ts",
+      "packages/web/src/CheckoutButton.tsx",
+      "packages/core/src/services/paymentService.ts",
+      "packages/api/src/controllers/paymentController.ts",
+      "packages/api/src/routes/payments.ts",
+      "packages/core/src/services/baseGateway.ts",
+      "packages/core/src/services/idempotencyGuard.ts",
+      "packages/core/src/services/stripeGateway.ts",
+      "packages/core/src/workers/receiptMailer.ts",
+      "packages/web/src/CartSummary.tsx"
+    ]
+  }
+}

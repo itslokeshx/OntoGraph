@@ -34,7 +34,7 @@ export default function CopyButton({ text, label = "Copy", compact = false }: Pr
       aria-label={copied ? "Copied to clipboard" : `${label} command`}
       className="og-btn og-btn-secondary"
       style={{
-        minHeight: compact ? "34px" : "40px",
+        minHeight: compact ? "34px" : "38px",
         paddingInline: compact ? "0.65rem" : "0.9rem",
         fontSize: "0.8125rem",
         whiteSpace: "nowrap",
@@ -56,9 +56,9 @@ export default function CopyButton({ text, label = "Copy", compact = false }: Pr
           aria-hidden="true"
           style={{
             position: "absolute",
-            transition: "opacity 220ms cubic-bezier(0.2,0,0,1), transform 220ms cubic-bezier(0.2,0,0,1)",
+            transition: "opacity var(--dur-feedback) var(--ease-standard), transform var(--dur-feedback) var(--ease-standard)",
             opacity: copied ? 0 : 1,
-            transform: copied ? "scale(0.25)" : "scale(1)",
+            transform: copied ? "scale(0.35)" : "scale(1)",
           }}
         />
         <Check
@@ -66,10 +66,10 @@ export default function CopyButton({ text, label = "Copy", compact = false }: Pr
           aria-hidden="true"
           style={{
             position: "absolute",
-            color: "var(--ok-text)",
-            transition: "opacity 220ms cubic-bezier(0.2,0,0,1), transform 220ms cubic-bezier(0.2,0,0,1)",
+            color: "var(--structure-text)",
+            transition: "opacity var(--dur-feedback) var(--ease-standard), transform var(--dur-feedback) var(--ease-standard)",
             opacity: copied ? 1 : 0,
-            transform: copied ? "scale(1)" : "scale(0.25)",
+            transform: copied ? "scale(1)" : "scale(0.35)",
           }}
         />
       </span>

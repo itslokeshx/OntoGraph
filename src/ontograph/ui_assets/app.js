@@ -64,8 +64,107 @@
   function initTheme() {
     const saved = localStorage.getItem("ontograph-ui-theme");
     if (saved === "light" || saved === "dark") applyTheme(saved);
-    else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) applyTheme("dark");
-    else applyTheme("light");
+    else applyTheme("dark");
+  }
+
+  function initHeaderScroll() {
+    const bar = $("topbar");
+    if (!bar) return;
+    const sync = () => {
+      bar.classList.toggle("is-scrolled", window.scrollY > 12);
+    };
+    sync();
+    window.addEventListener("scroll", sync, { passive: true });
+  }
+
+  function initBackdrop() {
+    const canvas = $("og-bg-canvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d", { alpha: false });
+    if (!ctx) return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let reduced = mq.matches;
+    const nodes = Array.from({ length: 20 }, (_, i) => ({
+      bx: 0.1 + ((i * 0.6180339887) % 1) * 0.8,
+      by: 0.1 + ((i * 0.3819660113 + 0.15) % 1) * 0.8,
+      p: i * 0.85,
+      sig: i % 7 === 0,
+    }));
+    let w = 1280;
+    let h = 800;
+
+    const draw = (now) => {
+      const dark = document.documentElement.getAttribute("data-theme") !== "light";
+      const t = reduced ? 0 : now * 0.00022;
+      ctx.fillStyle = dark ? "#030305" : "#f5f6fa";
+      ctx.fillRect(0, 0, w, h);
+
+      const g1 = ctx.createRadialGradient(w * 0.8, h * 0.18, 0, w * 0.8, h * 0.18, Math.max(w, h) * 0.58);
+      g1.addColorStop(0, dark ? "rgba(255, 93, 46, 0.24)" : "rgba(224, 83, 39, 0.12)");
+      g1.addColorStop(0.36, dark ? "rgba(255, 156, 84, 0.11)" : "rgba(255, 156, 84, 0.05)");
+      g1.addColorStop(0.7, dark ? "rgba(134, 197, 255, 0.05)" : "rgba(51, 98, 230, 0.02)");
+      g1.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = g1;
+      ctx.fillRect(0, 0, w, h);
+
+      const g2 = ctx.createRadialGradient(w * 0.68, h * 0.66, 0, w * 0.68, h * 0.66, Math.max(w, h) * 0.44);
+      g2.addColorStop(0, dark ? "rgba(134, 197, 255, 0.14)" : "rgba(51, 98, 230, 0.07)");
+      g2.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = g2;
+      ctx.fillRect(0, 0, w, h);
+
+      const pts = nodes.map((n) => ({
+        x: (n.bx + Math.sin(t + n.p) * 0.025) * w,
+        y: (n.by + Math.cos(t * 0.8 + n.p) * 0.02) * h,
+        sig: n.sig,
+      }));
+      ctx.lineWidth = 1;
+      const md = Math.min(w, h) * 0.24;
+      for (let i = 0; i < pts.length; i++) {
+        for (let j = i + 1; j < pts.length; j++) {
+          const dx = pts[i].x - pts[j].x;
+          const dy = pts[i].y - pts[j].y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < md) {
+            const a = (1 - dist / md) * (dark ? 0.1 : 0.06);
+            ctx.strokeStyle = pts[i].sig || pts[j].sig
+              ? `rgba(255, 140, 102, ${a.toFixed(3)})`
+              : `rgba(134, 197, 255, ${a.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.moveTo(pts[i].x, pts[i].y);
+            ctx.lineTo(pts[j].x, pts[j].y);
+            ctx.stroke();
+          }
+        }
+      }
+    };
+
+    const resize = () => {
+      w = Math.max(320, window.innerWidth);
+      h = Math.max(400, window.innerHeight);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw(performance.now());
+    };
+
+    resize();
+    window.addEventListener("resize", resize, { passive: true });
+    mq.addEventListener("change", () => {
+      reduced = mq.matches;
+      draw(performance.now());
+    });
+
+    let last = 0;
+    const step = (now) => {
+      if (!document.hidden && !reduced && now - last >= 40) {
+        last = now;
+        draw(now);
+      }
+      window.requestAnimationFrame(step);
+    };
+    if (!reduced) window.requestAnimationFrame(step);
   }
 
   async function api(path, options = {}) {
@@ -381,6 +480,8 @@
 
   async function boot() {
     initTheme();
+    initHeaderScroll();
+    initBackdrop();
     document.querySelectorAll(".nav-tab").forEach((b) =>
       b.addEventListener("click", () => switchView(b.getAttribute("data-view"))));
     document.querySelectorAll("[data-goto-step]").forEach((b) =>

@@ -2,17 +2,19 @@ import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 
 const DOC_INDEX = [
-  { href: "/docs", title: "Documentation Overview", summary: "Entry point for OntoGraph guides, contracts, and architecture." },
+  { href: "/docs", title: "Documentation Overview", summary: "Entry point for OntoGraph tools, CLI flags, languages, and troubleshooting." },
+  { href: "/setup", title: "Setup & IDE Rules", summary: "One-command install, Antigravity, Claude Code, Cursor, VS Code, Windsurf, OpenCode." },
+  { href: "/how-it-works", title: "How It Works", summary: "3D pipeline flow from SQLite Index and Pure-NumPy GNN to zero-spill Markdown, plus Phase 3 results." },
   { href: "/docs/quickstart", title: "Quickstart", summary: "Install once, run ontograph setup, verify handshake, run first prompt." },
-  { href: "/docs/editors", title: "Editor Compatibility", summary: "Honest status matrix for all 13 MCP editors and cloud agents." },
+  { href: "/docs/editors", title: "Editor Compatibility", summary: "Verification status for all 13 MCP editors and agents." },
   { href: "/docs/editors/vscode", title: "VS Code Setup", summary: ".vscode/mcp.json, servers key, vscode:mcp/install deep link." },
   { href: "/docs/editors/cursor", title: "Cursor Setup", summary: ".cursor/mcp.json and cursor:// deeplink configuration." },
-  { href: "/docs/editors/antigravity", title: "Google Antigravity Setup", summary: "agy mcp add and ~/.gemini/config/mcp_config.json (0600)." },
+  { href: "/docs/editors/antigravity", title: "Google Antigravity Setup", summary: "agy mcp add and ~/.gemini/config/mcp_config.json." },
   { href: "/docs/editors/opencode", title: "OpenCode Setup", summary: "opencode.json v2 mcp.servers schema and async startup note." },
-  { href: "/docs/tools", title: "MCP Tools Reference", summary: "Compact 3-tool and full 7-tool profiles, Token-Native Markdown, and budgets." },
+  { href: "/docs/tools", title: "MCP Tools Reference", summary: "Compact 3-tool and full 7-tool profiles, wire formats, and budgets." },
   { href: "/docs/models", title: "Ranking Modes & Models", summary: "light (zero ML), fast (LightGBM), graph (compact Rel-GATv2)." },
-  { href: "/docs/security", title: "Security & Privacy", summary: "WorkspaceJail, redaction limits, loopback HTTP, OAuth restrictions." },
-  { href: "/docs/troubleshooting", title: "Troubleshooting", summary: "PATH issues, NOT_INDEXED, deg: true, OpenCode async init, WSL." },
+  { href: "/docs/security", title: "Security & Privacy", summary: "Workspace confinement, redaction limits, loopback defaults." },
+  { href: "/docs/troubleshooting", title: "Troubleshooting", summary: "PATH issues, NOT_INDEXED, degraded states, WSL setup." },
 ];
 
 export default function DocsSearch() {
@@ -26,7 +28,7 @@ export default function DocsSearch() {
   }, [q]);
 
   return (
-    <div style={{ position: "relative" }}>
+    <div style={{ position: "relative", minWidth: 0 }}>
       <label htmlFor="og-docs-search" className="sr-only">Search documentation</label>
       <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
         <Search size={14} aria-hidden="true" style={{ position: "absolute", left: "0.65rem", color: "var(--text-muted)" }} />
@@ -36,21 +38,13 @@ export default function DocsSearch() {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search docs…"
-          style={{
-            width: "100%",
-            minHeight: "36px",
-            padding: "0.35rem 0.65rem 0.35rem 2rem",
-            borderRadius: "var(--radius-md)",
-            border: "1px solid var(--border-control)",
-            background: "var(--surface)",
-            color: "var(--text)",
-            fontSize: "0.84rem",
-          }}
+          className="og-input"
+          style={{ width: "100%", paddingLeft: "2rem", minHeight: "36px" }}
         />
       </div>
       {q.trim() && (
         <div
-          className="og-panel"
+          className="og-glass"
           style={{
             marginTop: "0.4rem",
             padding: "0.4rem",
@@ -58,6 +52,7 @@ export default function DocsSearch() {
             gap: "0.2rem",
             maxHeight: "260px",
             overflowY: "auto",
+            borderRadius: "var(--radius-md)",
           }}
         >
           {hits.length === 0 ? (

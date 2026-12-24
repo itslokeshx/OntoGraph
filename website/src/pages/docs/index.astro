@@ -1,29 +1,105 @@
 ---
 import DocsLayout from "../../layouts/DocsLayout.astro";
+import manifest from "../../data/install_manifest.json";
 ---
 
 <DocsLayout
-  title="Overview"
+  title="Reference & Configuration"
   current="/docs"
   next={{ href: "/docs/quickstart", label: "Quickstart" }}
 >
   <h1>OntoGraph Documentation</h1>
   <p>
-    OntoGraph is a local-first, read-only codebase intelligence engine and MCP server for AI coding agents. It indexes your repository offline into SQLite/FTS5 and an immutable binary dependency graph (<code>OGCSR v1</code>), delivering compact, evidence-backed context without external LLM calls.
+    OntoGraph is a local-first, read-only codebase intelligence MCP server. It indexes your repository offline into SQLite/FTS5 and an immutable binary dependency graph (<code>OGCSR v1</code>), delivering compact Markdown context on local CPU with zero PyTorch and zero external LLM calls.
   </p>
 
-  <h2>Where to start</h2>
+  <h2>MCP tool profiles</h2>
+  <p>
+    The default <code>compact</code> profile cuts tool schema overhead by <strong>58.1%</strong> (<code>2,101 B</code> vs <code>5,017 B</code> for <code>full</code>) while preserving all core localization, symbol lookup, and progressive expansion workflows.
+  </p>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Profile</th>
+        <th>Size</th>
+        <th>Exposed read-only tools</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>--tool-profile compact</code> (default)</td>
+        <td><code>2,101 B</code></td>
+        <td><code>locate_bug</code> (bugs, tasks, architecture), batched <code>inspect_symbol</code> (up to 8 symbols), <code>expand_context</code> (handles &amp; <code>handle="status"</code>)</td>
+      </tr>
+      <tr>
+        <td><code>--tool-profile full</code></td>
+        <td><code>5,017 B</code></td>
+        <td><code>get_codebase_context</code>, <code>get_task_context</code>, <code>locate_bug</code>, <code>find_symbol</code>, <code>trace_dependencies</code>, <code>expand_context</code>, <code>get_index_status</code></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>Key CLI flags</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Flag</th>
+        <th>Values</th>
+        <th>Behavior</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>--budget</code></td>
+        <td><code>minimal</code> | <code>balanced</code> | <code>deep</code></td>
+        <td>Target context budget (800 / 1,600 / 3,200 estimated tokens) under strict UTF-8 byte caps.</td>
+      </tr>
+      <tr>
+        <td><code>--wire-format</code></td>
+        <td><code>auto</code> | <code>markdown</code> | <code>json</code></td>
+        <td><code>markdown</code> compiles token-native output capped at <code>&le; 9,800 B</code> inline to avoid client disk-spill turns; <code>json</code> emits <code>ontograph-pack-v1</code>.</td>
+      </tr>
+      <tr>
+        <td><code>--workspace</code></td>
+        <td><code>auto</code> | <code>&lt;path&gt;</code></td>
+        <td>Pins one repository or resolves the active authorized project dynamically via MCP roots (<code>--allowed-root</code>).</td>
+      </tr>
+      <tr>
+        <td><code>--bug-mode</code></td>
+        <td><code>auto</code> | <code>graph</code> | <code>fast</code> | <code>light</code></td>
+        <td>Selects Pure-NumPy <code>compact_gnn</code> automatically when provisioned, falling back cleanly to <code>lgb_tuned</code> or zero-ML <code>light_c1</code>.</td>
+      </tr>
+      <tr>
+        <td><code>--install-rules</code></td>
+        <td>boolean flag</td>
+        <td>Writes concise opt-in agent rules during <code>ontograph setup</code> so agents invoke OntoGraph on Call 1 and skip redundant re-reads.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>Supported languages</h2>
   <ul>
-    <li><a href="/docs/quickstart" class="og-link">Quickstart</a> — install once, run <code>ontograph setup</code>, verify your local handshake.</li>
-    <li><a href="/docs/editors" class="og-link">Editor compatibility</a> — honest verification status across 13 MCP clients.</li>
-    <li><a href="/docs/tools" class="og-link">MCP tools reference</a> — compact 3-tool &amp; full 7-tool profiles, Token-Native Markdown, and budgets.</li>
-    <li><a href="/docs/models" class="og-link">Ranking modes &amp; models</a> — Pure-NumPy <code>compact_gnn</code> (default), <code>lgb_tuned</code>, and <code>light_c1</code>.</li>
-    <li><a href="/docs/security" class="og-link">Security &amp; privacy</a> — workspace confinement, redaction limits, and network defaults.</li>
-    <li><a href="/docs/troubleshooting" class="og-link">Troubleshooting</a> — fixes for common setup and editor issues.</li>
+    <li><strong>Deep Tree-sitter AST &amp; semantic resolution:</strong> Python, JavaScript / JSX, TypeScript / TSX (imports, calls, routes, data models, cross-boundary HTTP/literal links).</li>
+    <li><strong>Universal Tags (<code>[grammars]</code>) with call resolution:</strong> Java, Go, Rust, C, C++, C#, PHP, Ruby, Kotlin, Swift, Dart (<code>poly10k</code>: 5,000 trusted call edges).</li>
+    <li><strong>Passive SCIP auto-discovery:</strong> Reads valid local <code>index.scip.json</code> / <code>.ontograph/scip.json</code> artifacts with SHA-256 freshness validation without executing build toolchains.</li>
   </ul>
 
-  <h2>Deep engineering documentation</h2>
-  <p>
-    Full A–Z architecture, context compiler internals, frozen 40-slot feature schema, dataset statistics, Phase 1–7.6 benchmarks, and validation gates (<code>G1</code>–<code>G5</code>) live in <a href="https://github.com/itslokeshx/OntoGraph/blob/main/docs/TECHNICAL_OVERVIEW.md" target="_blank" rel="noreferrer" class="og-link">docs/TECHNICAL_OVERVIEW.md</a>.
-  </p>
+  <h2>Troubleshooting &amp; FAQ</h2>
+  <ul>
+    {manifest.troubleshooting.map((item) => (
+      <li>
+        <strong><code>{item.symptom}</code>:</strong> {item.fix}
+      </li>
+    ))}
+  </ul>
+
+  <h2>Detailed guides</h2>
+  <ul>
+    <li><a href="/setup" class="og-link">Setup &amp; client tabs</a> — interactive command generator for 13 MCP editors.</li>
+    <li><a href="/docs/tools" class="og-link">MCP tools reference</a> — full tool semantics and session anti-churn memory.</li>
+    <li><a href="/docs/models" class="og-link">Ranking models</a> — Pure-NumPy <code>compact_gnn</code>, <code>lgb_tuned</code>, and <code>light_c1</code>.</li>
+    <li><a href="/docs/security" class="og-link">Security &amp; privacy</a> — read-only confinement, redaction, and loopback-only defaults.</li>
+    <li><a href="/how-it-works" class="og-link">How It Works</a> — 3D pipeline flow and frozen Phase 3 academic results.</li>
+  </ul>
 </DocsLayout>

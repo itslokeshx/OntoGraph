@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,8 +7,10 @@
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
+  <canvas id="og-bg-canvas" class="bg-canvas" aria-hidden="true"></canvas>
+  <div class="bg-dim" aria-hidden="true"></div>
   <a class="skip-link" href="#main">Skip to main content</a>
-  <header class="topbar">
+  <header class="topbar" id="topbar">
     <div class="topbar-inner">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true"></span>
@@ -21,13 +23,13 @@
         <button type="button" class="nav-tab" role="tab" aria-selected="false" aria-controls="view-troubleshooting" data-view="troubleshooting" id="tab-troubleshooting">Troubleshooting</button>
       </nav>
       <div class="topbar-actions">
-        <button type="button" class="btn btn-quiet" id="theme-toggle" aria-label="Toggle light and dark theme">Dark</button>
+        <button type="button" class="btn btn-quiet" id="theme-toggle" aria-label="Toggle light and dark theme">Light</button>
         <button type="button" class="btn btn-quiet" id="refresh-btn" aria-label="Refresh status">Refresh</button>
       </div>
     </div>
   </header>
 
-  <main id="main" class="container">
+  <main id="main" class="container app-layer">
     <div id="auth-gate" class="panel auth-gate hidden" role="alert">
       <h1 class="heading-serif">Session token required</h1>
       <p class="muted">Open the full loopback URL printed by <code>ontograph ui</code> (including <code>#token=...</code>) to access local setup and runtime controls.</p>
@@ -44,7 +46,7 @@
     <section id="view-overview" class="view" role="tabpanel" aria-labelledby="tab-overview">
       <div class="hero-row">
         <div>
-          <p class="eyebrow">Local Runtime</p>
+          <p class="eyebrow">Local runtime</p>
           <h1 class="heading-serif">Quiet, verified codebase intelligence.</h1>
           <p class="lead muted">Read-only local indexing, dynamic MCP routing, and honest runtime status with zero cloud calls.</p>
         </div>
@@ -120,7 +122,7 @@
     <section id="view-setup" class="view hidden" role="tabpanel" aria-labelledby="tab-setup">
       <div class="hero-row">
         <div>
-          <p class="eyebrow">Guided Setup</p>
+          <p class="eyebrow">Guided setup</p>
           <h1 class="heading-serif">Five calm steps to ready.</h1>
           <p class="lead muted">Configure once without editing JSON by hand unless your editor requires manual paste.</p>
         </div>
@@ -246,7 +248,7 @@
     </div>
   </dialog>
 
-  <footer class="footer">
+  <footer class="footer app-layer">
     <div class="container footer-inner">
       <span>Local-only loopback interface · Read-only repository access · Zero telemetry</span>
       <span class="mono">ontograph ui</span>

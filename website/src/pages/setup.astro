@@ -1,0 +1,80 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Installer from "../components/Installer";
+import CopyButton from "../components/CopyButton";
+
+const trayCmd = "ontograph tray";
+const uiCmd = "ontograph ui --workspace /path/to/your/project";
+const doctorCmd = "ontograph doctor --mcp --workspace /path/to/your/project";
+---
+
+<BaseLayout
+  title="Setup — OntoGraph"
+  description="One-command local install, IDE setup rules for Antigravity, Claude Code, Cursor, VS Code, Windsurf, and OpenCode, and local loopback verification."
+  dimBackdrop={true}
+>
+  <section
+    class="og-container og-page-top"
+    style="padding-bottom: clamp(3.5rem, 7vw, 5.5rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem;"
+  >
+    <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.65rem; max-width: 64ch; min-width: 0;">
+      <h1 style="font-size: var(--text-h2); line-height: 1.08; margin: 0;">
+        Setup &amp; IDE rules.<br />
+        <span class="og-muted-line">Zero PyTorch. Runs locally on CPU.</span>
+      </h1>
+      <p style="margin: 0; font-size: var(--text-lead); color: var(--text-secondary);">
+        Install once from source, select your editor, and run <code class="font-mono">ontograph setup --tool-profile compact --wire-format markdown --install-rules</code>. Pure-NumPy <code class="font-mono">compact_gnn</code> runs in 63.4 MiB RSS with zero external LLM calls.
+      </p>
+    </div>
+
+    <Installer client:load />
+
+    <div
+      class="og-glass"
+      style="padding: clamp(1.35rem, 3vw, 2rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem;"
+    >
+      <div style="display: grid; gap: 0.35rem;">
+        <h2 style="margin: 0; font-size: var(--text-h3); font-weight: 500;">Quick local verification</h2>
+        <p style="margin: 0; font-size: 0.9rem; color: var(--text-muted);">
+          Inspect index freshness, connected editors, and ranker status on the loopback-only dashboard (<code class="font-mono">http://127.0.0.1:8766</code>) or run a live MCP handshake check.
+        </p>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem;">
+        <div
+          style="padding: 1rem; border-radius: var(--radius-md); background: var(--surface-sunk); border: 1px solid var(--border); display: grid; gap: 0.6rem; min-width: 0;"
+        >
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+            <span style="font-size: 0.82rem; font-weight: 500;">Local dashboard (127.0.0.1:8766)</span>
+            <CopyButton client:load text={uiCmd} label="Copy" />
+          </div>
+          <pre class="og-code-well" style="margin: 0; padding: 0.65rem 0.75rem; font-size: 0.76rem;"><code>{uiCmd}</code></pre>
+        </div>
+
+        <div
+          style="padding: 1rem; border-radius: var(--radius-md); background: var(--surface-sunk); border: 1px solid var(--border); display: grid; gap: 0.6rem; min-width: 0;"
+        >
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+            <span style="font-size: 0.82rem; font-weight: 500;">Desktop tray launcher</span>
+            <CopyButton client:load text={trayCmd} label="Copy" />
+          </div>
+          <pre class="og-code-well" style="margin: 0; padding: 0.65rem 0.75rem; font-size: 0.76rem;"><code>{trayCmd}</code></pre>
+        </div>
+
+        <div
+          style="padding: 1rem; border-radius: var(--radius-md); background: var(--surface-sunk); border: 1px solid var(--border); display: grid; gap: 0.6rem; min-width: 0;"
+        >
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+            <span style="font-size: 0.82rem; font-weight: 500;">MCP handshake &amp; runtime check</span>
+            <CopyButton client:load text={doctorCmd} label="Copy" />
+          </div>
+          <pre class="og-code-well" style="margin: 0; padding: 0.65rem 0.75rem; font-size: 0.76rem;"><code>{doctorCmd}</code></pre>
+        </div>
+      </div>
+
+      <p style="margin: 0; font-size: 0.82rem; color: var(--text-muted);">
+        Note: The bare PyPI package name <code class="font-mono">ontograph</code> is occupied by an unrelated 0.4.0 project. Always install from this repository or an offline wheel (<code class="font-mono">./scripts/install.sh --from dist/ontograph-1.0.0-py3-none-any.whl</code>).
+      </p>
+    </div>
+  </section>
+</BaseLayout>

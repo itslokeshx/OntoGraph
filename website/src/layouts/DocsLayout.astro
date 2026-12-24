@@ -31,14 +31,14 @@ interface Props {
 const { title, current, prev, next } = Astro.props;
 ---
 
-<BaseLayout title={`${title} — OntoGraph Docs`}>
+<BaseLayout title={`${title} — OntoGraph Docs`} dimBackdrop={true}>
   <div
-    class="og-container og-docs-grid"
-    style="display: grid; gap: clamp(1.5rem, 3vw, 3rem); grid-template-columns: minmax(0, 230px) minmax(0, 1fr); padding-block: clamp(2rem, 4vw, 3.25rem); align-items: start;"
+    class="og-container og-page-top og-docs-grid"
+    style="display: grid; gap: clamp(1.5rem, 3vw, 3rem); grid-template-columns: minmax(0, 230px) minmax(0, 1fr); padding-bottom: clamp(3rem, 6vw, 5rem); align-items: start;"
   >
     <aside
       aria-label="Documentation navigation"
-      style="position: sticky; top: calc(var(--header-h) + 20px); display: grid; gap: 1rem;"
+      style="position: sticky; top: calc(var(--header-h) + 20px); display: grid; gap: 1rem; min-width: 0;"
     >
       <DocsSearch client:load />
       <nav style="display: grid; gap: 0.15rem;">
@@ -48,7 +48,7 @@ const { title, current, prev, next } = Astro.props;
             <a
               href={item.href}
               aria-current={active ? "page" : undefined}
-              style={`padding: 0.42rem 0.65rem; border-radius: var(--radius-sm); text-decoration: none; font-size: 0.88rem; border-left: 2px solid ${active ? "var(--accent)" : "transparent"}; background: ${active ? "var(--accent-soft)" : "transparent"}; color: ${active ? "var(--accent-text)" : "var(--text-muted)"}; font-weight: ${active ? "500" : "400"};`}
+              style={`padding: 0.42rem 0.65rem; border-radius: var(--radius-sm); text-decoration: none; font-size: 0.88rem; border-left: 2px solid ${active ? "var(--structure)" : "transparent"}; background: ${active ? "var(--structure-soft)" : "transparent"}; color: ${active ? "var(--structure-text)" : "var(--text-muted)"}; font-weight: ${active ? "500" : "400"};`}
             >
               {item.label}
             </a>

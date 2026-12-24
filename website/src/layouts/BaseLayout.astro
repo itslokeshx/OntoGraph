@@ -1,4 +1,5 @@
 ---
+import { ClientRouter } from "astro:transitions";
 import "@fontsource/ibm-plex-sans/300.css";
 import "@fontsource/ibm-plex-sans/400.css";
 import "@fontsource/ibm-plex-sans/500.css";
@@ -6,19 +7,20 @@ import "@fontsource/ibm-plex-sans/600.css";
 import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import "../styles/global.css";
+import PersistentBackdrop from "../components/PersistentBackdrop";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer.astro";
-import ScrollProgress from "../components/ScrollProgress";
-import SmoothScroll from "../components/SmoothScroll";
 
 interface Props {
   title: string;
   description?: string;
+  dimBackdrop?: boolean;
 }
 
 const {
   title,
-  description = "Local-first, read-only codebase intelligence MCP server and context compiler for AI coding agents.",
+  description = "Local-first, read-only codebase intelligence MCP server for AI coding agents.",
+  dimBackdrop = false,
 } = Astro.props;
 ---
 
@@ -30,20 +32,17 @@ const {
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#030305" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="OntoGraph" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content={title} />
-    <meta name="twitter:description" content={description} />
+    <ClientRouter />
   </head>
-  <body>
+  <body data-backdrop-dim={dimBackdrop ? "true" : "false"}>
     <a href="#main-content" class="og-skip-link">Skip to main content</a>
-    <ScrollProgress client:idle />
-    <SmoothScroll client:idle />
-    <Navbar client:load />
+    <PersistentBackdrop client:load transition:persist="og-backdrop" />
+    <Navbar client:load transition:persist="og-header" />
     <main id="main-content" style="position: relative; z-index: 1;">
       <slot />
     </main>

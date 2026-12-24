@@ -1,50 +1,61 @@
 ---
-import BrandMark from "./BrandMark.astro";
 ---
 
-<footer class="og-section" style="padding-block: 4rem 0; overflow: hidden;">
+<footer
+  class="og-section"
+  style="
+    padding-block: 4rem 0;
+    overflow: hidden;
+    z-index: 1;
+    background: linear-gradient(180deg, rgba(3, 3, 5, 0.45) 0%, rgba(3, 3, 5, 0.88) 40%, rgba(3, 3, 5, 0.96) 100%);
+  "
+>
   <div class="og-container">
-    <div style="display: grid; gap: 2.5rem; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); padding-bottom: 3rem;">
-      <div style="display: grid; gap: 0.7rem; align-content: start;">
-        <div style="display: inline-flex; align-items: center; gap: 0.55rem; font-weight: 600; font-size: 1rem;">
-          <BrandMark size={19} />
-          <span>OntoGraph</span>
-        </div>
-        <p style="font-size: 0.86rem; color: var(--text-muted); max-width: 28ch; margin: 0;">
-          Local-first, read-only codebase intelligence MCP server and context compiler.
+    <div
+      style="
+        display: grid;
+        gap: 2.25rem;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        padding-bottom: 2.75rem;
+      "
+    >
+      <div style="display: grid; gap: 0.65rem; align-content: start;">
+        <span style="font-weight: 600; font-size: 1rem;">OntoGraph</span>
+        <p style="font-size: 0.85rem; color: var(--text-muted); max-width: 28ch; margin: 0;">
+          Local-first, read-only codebase intelligence MCP server.
         </p>
-        <p style="font-size: 0.8rem; color: var(--text-dim); margin: 0.25rem 0 0;">
+        <p style="font-size: 0.78rem; color: var(--text-dim); margin: 0;">
           Version 1.0.0, MIT license
         </p>
       </div>
 
       <div>
-        <p style="font-size: 0.82rem; color: var(--text-muted); margin: 0 0 0.8rem;">Explore</p>
-        <ul style="list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; font-size: 0.88rem;">
-          <li><a href="/#graph" style="text-decoration: none; color: var(--text-secondary);">File graph</a></li>
-          <li><a href="/#how-it-works" style="text-decoration: none; color: var(--text-secondary);">How it works</a></li>
-          <li><a href="/#benchmarks" style="text-decoration: none; color: var(--text-secondary);">Benchmarks</a></li>
-          <li><a href="/#setup" style="text-decoration: none; color: var(--text-secondary);">Setup</a></li>
+        <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0 0 0.75rem;">Pages</p>
+        <ul style="list-style: none; padding: 0; margin: 0; display: grid; gap: 0.48rem; font-size: 0.86rem;">
+          <li><a href="/" style="text-decoration: none; color: var(--text-secondary);">Home</a></li>
+          <li><a href="/setup" style="text-decoration: none; color: var(--text-secondary);">Setup</a></li>
+          <li><a href="/docs" style="text-decoration: none; color: var(--text-secondary);">Docs</a></li>
+          <li><a href="/how-it-works" style="text-decoration: none; color: var(--text-secondary);">How It Works</a></li>
         </ul>
       </div>
 
       <div>
-        <p style="font-size: 0.82rem; color: var(--text-muted); margin: 0 0 0.8rem;">Documentation</p>
-        <ul style="list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; font-size: 0.88rem;">
-          <li><a href="/docs/quickstart" style="text-decoration: none; color: var(--text-secondary);">Quickstart</a></li>
+        <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0 0 0.75rem;">Reference</p>
+        <ul style="list-style: none; padding: 0; margin: 0; display: grid; gap: 0.48rem; font-size: 0.86rem;">
           <li><a href="/docs/tools" style="text-decoration: none; color: var(--text-secondary);">MCP tools</a></li>
           <li><a href="/docs/models" style="text-decoration: none; color: var(--text-secondary);">Ranking models</a></li>
-          <li><a href="/docs/security" style="text-decoration: none; color: var(--text-secondary);">Security</a></li>
+          <li><a href="/docs/editors" style="text-decoration: none; color: var(--text-secondary);">Supported editors</a></li>
+          <li><a href="/docs/troubleshooting" style="text-decoration: none; color: var(--text-secondary);">Troubleshooting</a></li>
         </ul>
       </div>
 
       <div>
-        <p style="font-size: 0.82rem; color: var(--text-muted); margin: 0 0 0.8rem;">Repository</p>
-        <ul style="list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; font-size: 0.88rem;">
+        <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0 0 0.75rem;">Source</p>
+        <ul style="list-style: none; padding: 0; margin: 0; display: grid; gap: 0.48rem; font-size: 0.86rem;">
           <li><a href="https://github.com/itslokeshx/OntoGraph" target="_blank" rel="noreferrer" style="text-decoration: none; color: var(--text-secondary);">GitHub</a></li>
-          <li><a href="https://github.com/itslokeshx/OntoGraph/blob/main/docs/TECHNICAL_OVERVIEW.md" target="_blank" rel="noreferrer" style="text-decoration: none; color: var(--text-secondary);">Technical overview</a></li>
-          <li><a href="https://github.com/itslokeshx/OntoGraph/blob/main/docs/release/release_notes_v1.0.0.md" target="_blank" rel="noreferrer" style="text-decoration: none; color: var(--text-secondary);">Release notes</a></li>
-          <li><a href="https://github.com/itslokeshx/OntoGraph/blob/main/reports/phase07_universal/phase07_final_report.md" target="_blank" rel="noreferrer" style="text-decoration: none; color: var(--text-secondary);">Benchmark receipts</a></li>
+          <li><a href="/explorer" style="text-decoration: none; color: var(--text-secondary);">4-plane graph explorer</a></li>
+          <li><a href="/docs/security" style="text-decoration: none; color: var(--text-secondary);">Security</a></li>
+          <li><a href="/benchmarks" style="text-decoration: none; color: var(--text-secondary);">Full benchmark tables</a></li>
         </ul>
       </div>
     </div>

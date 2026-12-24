@@ -2,11 +2,18 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 ---
 
-<BaseLayout title="Research — OntoGraph">
-  <article class="og-container og-prose" style="padding-block: clamp(2.5rem, 5vw, 4rem);">
-    <h1>Research foundations &amp; ontology</h1>
+<BaseLayout
+  title="Research — OntoGraph"
+  description="Ontology schema, 40-slot feature tensor, and held-out ranking methodology."
+  dimBackdrop={true}
+>
+  <article
+    class="og-container og-page-top og-prose"
+    style="padding-bottom: clamp(3.5rem, 7vw, 5.5rem);"
+  >
+    <h1>Research foundations and ontology</h1>
     <p>
-      OntoGraph began with a core empirical question: does a deterministic, full-stack typed dependency graph improve repository localization and context efficiency without heavyweight cloud embeddings?
+      OntoGraph evaluates whether a deterministic, full-stack typed dependency graph improves repository localization without cloud embeddings or repository code execution.
     </p>
 
     <h2>Canonical 6 / 9 / 18 ontology</h2>
@@ -18,23 +25,15 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
     <h2>Frozen 40-slot feature schema (<code>features-v1</code>)</h2>
     <p>
-      All ranking modes share a single schema (SHA-256 <code>1347d8e6...552bb2</code>): lexical/BM25 (slots 0–7), exact &amp; diagnostic anchors (8–15), disabled semantic placeholders (16–21), graph structure (22–31), file properties (32–37), and meta/history (38–39, with slot 39 disabled).
+      All ranking modes share one schema: lexical/BM25 (slots 0–7), exact and diagnostic anchors (8–15), disabled semantic placeholders (16–21), graph structure (22–31), file properties (32–37), and meta/history (38–39, with slot 39 disabled).
     </p>
 
-    <h2>Dataset &amp; split isolation (<code>OntoGraph-20K v1.1</code>)</h2>
+    <h2>Dataset and split isolation</h2>
     <p>
-      Across <code>17,124</code> eligible cases, <strong><code>17,068</code></strong> pre-fix graphs were generated (<code>13,227</code> train, <code>1,951</code> validation, <code>1,890</code> held-out test) with zero cross-split overlap across repository, owner, family, commit, statement hash, and patch hash.
+      Across <code>17,124</code> eligible cases, <code>17,068</code> pre-fix graphs were generated (<code>13,227</code> train, <code>1,951</code> validation, <code>1,890</code> held-out test) with zero cross-split overlap across repository, owner, family, commit, statement hash, and patch hash.
     </p>
     <p>
-      <strong>Privacy &amp; licensing note:</strong> Because <code>license_commit_verified=False</code> on upstream rows in <code>OntoGraph-20K v1.1</code>, all raw corpora and generated graph releases remain strictly private and excluded from this repository. Trained ranking weights stay outside the MIT-licensed wheel pending upstream dataset-term review.
-    </p>
-
-    <h2>Phase 6 &amp; Phase 7 validation</h2>
-    <p>
-      <strong>Pure-NumPy runtime &amp; ablations (Phase 6):</strong> Executing <code>compact_gnn</code> in float32 NumPy/SciPy matches PyTorch within <code>2.44e-6</code> max abs diff across <code>1,951</code> validation graphs with zero PyTorch imports (<code>10.54 ms</code> cold init). Inference-time ablations beat untyped, edge-shuffled, and edge-dropped controls; <code>R1</code> GNN+LightGBM fusion tied standalone <code>compact_gnn</code> and was not promoted. Retrained multi-seed Gate G3 (≥ 3 seeds) remains pending GPU execution.
-    </p>
-    <p>
-      <strong>Universal Context Compiler (Phase 7):</strong> Live headless <code>agy</code> A/B tests across <code>697</code>-file Python (<code>sqlalchemy</code>), <code>2,761</code>-file TypeScript (<code>nestjs</code>), and <code>73,771</code>-file monorepo (<code>PostHog</code>) validated <code>100%</code> unguided Call-1 adoption, <code>1.000</code> correctness, and up to <code>−37.0%</code> (NestJS) / <code>−45.7%</code> (PostHog T1 inline) cumulative input token reductions via compact 3-tool schemas and <code>≤ 9,800 B</code> Token-Native Markdown.
+      On <code>1,892</code> held-out cases, file ranking nDCG@10 was <code>0.61</code> versus <code>0.55</code> for BM25 (single training seed).
     </p>
 
     <p>

@@ -1,19 +1,100 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
-import ResearchBenchmarks from "../components/ResearchBenchmarks";
+import metrics from "../data/metrics.json";
 ---
 
-<BaseLayout title="Benchmarks — OntoGraph">
-  <section class="og-container" style="padding-block: clamp(3.5rem, 6vw, 5rem); display: grid; gap: 2.5rem;">
-    <div class="og-section-head" style="margin-bottom: 0;">
-      <h1 style="font-size: var(--text-h2); line-height: 1.06; margin: 0;">
-        Benchmarks.<br />
-        <span class="og-muted-line">Frozen, measured, and reproducible.</span>
+<BaseLayout
+  title="Benchmarks — OntoGraph"
+  description="Held-out file ranking evaluation and controlled repository measurements with explicit limits."
+  dimBackdrop={true}
+>
+  <section
+    class="og-container og-page-top"
+    style="padding-bottom: clamp(3.5rem, 7vw, 5.5rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem;"
+  >
+    <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.65rem; max-width: 60ch; min-width: 0;">
+      <h1 style="font-size: var(--text-h2); line-height: 1.08; margin: 0;">
+        Measured results
       </h1>
-      <p>
-        Every figure traces to verified receipts in <code>reports/phase03/</code>, <code>reports/phase06_research/</code>, and <code>reports/phase07_universal/</code>.
+      <p style="margin: 0; font-size: var(--text-lead); color: var(--text-muted);">
+        Summary figures with sample size, training seed, and measurement limits stated directly.
       </p>
     </div>
-    <ResearchBenchmarks client:load />
+
+    <div
+      class="og-glass"
+      style="padding: clamp(1.25rem, 3vw, 2rem); display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.5rem;"
+    >
+      <div style="display: grid; gap: 0.45rem; align-content: start; min-width: 0;">
+        <div class="font-mono" style="font-size: 1.55rem; font-weight: 500; color: var(--text);">
+          0.61 vs 0.55
+        </div>
+        <p style="margin: 0; font-size: 0.9rem; color: var(--text-secondary);">
+          On 1,892 held-out cases, file ranking nDCG@10 was 0.61 versus 0.55 for BM25 (single training seed).
+        </p>
+      </div>
+
+      <div style="display: grid; gap: 0.45rem; align-content: start; min-width: 0;">
+        <div class="font-mono" style="font-size: 1.55rem; font-weight: 500; color: var(--text);">
+          16% smaller
+        </div>
+        <p style="margin: 0; font-size: 0.9rem; color: var(--text-secondary);">
+          On 3 planted bugs in one repository (4 runs per side), mean final context was 16% smaller. Total tokens and latency were not measured.
+        </p>
+      </div>
+    </div>
+
+    <div
+      class="og-glass"
+      style="padding: clamp(1.1rem, 3vw, 1.85rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem;"
+    >
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem; min-width: 0;">
+        <h2 style="margin: 0; font-size: var(--text-h3);">
+          Held-out file ranking (n = 1,892, single seed 42)
+        </h2>
+        <p style="margin: 0; font-size: 0.86rem; color: var(--text-muted); overflow-wrap: anywhere;">
+          Source: <code class="font-mono" style="overflow-wrap: anywhere;">reports/phase03/test_final_evaluation.md</code>. 1,890 cases succeeded and 2 failed cases are scored as 0.0.
+        </p>
+      </div>
+
+      <div class="og-table-wrap">
+        <table class="og-table">
+          <thead>
+            <tr>
+              <th>Ranker</th>
+              <th>Runtime</th>
+              <th class="num">nDCG@10</th>
+              <th class="num">MRR</th>
+              <th class="num">Hit@1</th>
+              <th class="num">Hit@10</th>
+            </tr>
+          </thead>
+          <tbody>
+            {metrics.ranking_matrix.map((row) => (
+              <tr>
+                <td class="font-mono">{row.label}</td>
+                <td style="color: var(--text-muted);">{row.dep}</td>
+                <td class="num font-mono">{row.ndcg10.toFixed(4)}</td>
+                <td class="num font-mono">{row.mrr.toFixed(4)}</td>
+                <td class="num font-mono">{row.hit1.toFixed(4)}</td>
+                <td class="num font-mono">{row.hit10.toFixed(4)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div
+      class="og-glass"
+      style="padding: clamp(1.25rem, 3vw, 1.85rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem;"
+    >
+      <h2 style="margin: 0; font-size: var(--text-h3);">Explicit scope limits</h2>
+      <ul style="margin: 0; padding-left: 1.25rem; color: var(--text-secondary); font-size: 0.88rem; display: grid; gap: 0.45rem;">
+        <li>All five Phase 3 neural and GBDT models use a single random seed (seed = 42); multi-seed variance across 3 or more seeds remains open.</li>
+        <li>The 3-bug controlled run measured final context snapshot size across 4 runs per arm on one repository; cumulative billed tokens and wall-clock latency were not measured.</li>
+        <li>Static extraction covers Python, JavaScript, JSX, TypeScript, and TSX in depth; remaining languages use structural tag extraction and lexical search.</li>
+      </ul>
+    </div>
   </section>
 </BaseLayout>
