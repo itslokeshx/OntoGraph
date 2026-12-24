@@ -116,7 +116,7 @@ const verifyCmd = "ontograph ui --workspace /path/to/your/project";
             Setup in under a minute.
           </h2>
           <p style="margin: 0; color: var(--text-secondary); font-size: var(--text-lead); max-width: 50ch;">
-            Zero PyTorch on CPU. Connects Antigravity, Claude Code, Cursor, VS Code, Windsurf, and OpenCode locally.
+            Install once, then run <code class="font-mono">ontograph setup</code> inside the codebase you want to index. Zero PyTorch on CPU.
           </p>
         </div>
 
@@ -143,7 +143,7 @@ const verifyCmd = "ontograph ui --workspace /path/to/your/project";
         </div>
 
         <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.75rem;">
-          <CopyButton client:visible text={installCmd} label="Copy install command" />
+          <CopyButton client:visible text={installCmd} label="Copy install & setup" />
           <a href="/setup" class="og-btn og-btn-primary">Client tabs &amp; rules</a>
         </div>
       </div>

@@ -21,6 +21,7 @@ Requires **Linux** (or **WSL2** on Windows), Git, Python `3.11+`, and [`uv`](htt
 git clone https://github.com/itslokeshx/OntoGraph.git
 cd OntoGraph
 ./scripts/install.sh
+cd /path/to/your/project
 ontograph setup --tool-profile compact --wire-format markdown --install-rules
 ```
 

@@ -24,8 +24,8 @@
         "uv (recommended) or pipx / pip"
       ],
       "install": {
-        "recommended": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\n./scripts/install.sh\nontograph setup --tool-profile compact --wire-format markdown --install-rules",
-        "advanced": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\n./scripts/install.sh --with-lightgbm\nontograph setup --tool-profile compact --wire-format markdown --install-rules --dynamic"
+        "recommended": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\n./scripts/install.sh\ncd /path/to/your/project\nontograph setup --tool-profile compact --wire-format markdown --install-rules",
+        "advanced": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\n./scripts/install.sh --with-lightgbm\ncd /path/to/your/project\nontograph setup --tool-profile compact --wire-format markdown --install-rules --dynamic"
       },
       "uninstall": "uv tool uninstall ontograph\nrm -rf ~/.cache/ontograph"
     },
@@ -39,8 +39,8 @@
         "uv (recommended) or pipx / pip"
       ],
       "install": {
-        "recommended": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\nuv build\nuv tool install \"dist/ontograph-1.0.0-py3-none-any.whl[mcp]\"\nontograph setup --tool-profile compact --wire-format markdown --install-rules",
-        "advanced": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\nuv sync --locked --extra mcp\nuv run --extra mcp ontograph setup --tool-profile compact --wire-format markdown --install-rules --dynamic"
+        "recommended": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\nuv build\nuv tool install \"dist/ontograph-1.0.0-py3-none-any.whl[mcp]\"\ncd /path/to/your/project\nontograph setup --tool-profile compact --wire-format markdown --install-rules",
+        "advanced": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\nuv sync --locked --extra mcp\nuv run --extra mcp ontograph setup --workspace /path/to/your/project --tool-profile compact --wire-format markdown --install-rules --dynamic"
       },
       "uninstall": "uv tool uninstall ontograph\nrm -rf ~/.cache/ontograph"
     },
@@ -54,8 +54,8 @@
         "uv (recommended) inside WSL"
       ],
       "install": {
-        "recommended": "# Inside WSL2 terminal (keep your repo on the Linux filesystem)\ngit clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\n./scripts/install.sh\nontograph setup --tool-profile compact --wire-format markdown --install-rules",
-        "advanced": "# Inside WSL2 terminal (with optional LightGBM / fast ranker)\ngit clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\n./scripts/install.sh --with-lightgbm\nontograph setup --tool-profile compact --wire-format markdown --install-rules --dynamic"
+        "recommended": "# Inside WSL2 terminal (keep your repo on the Linux filesystem)\ngit clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\n./scripts/install.sh\ncd /path/to/your/project\nontograph setup --tool-profile compact --wire-format markdown --install-rules",
+        "advanced": "# Inside WSL2 terminal (with optional LightGBM / fast ranker)\ngit clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\n./scripts/install.sh --with-lightgbm\ncd /path/to/your/project\nontograph setup --tool-profile compact --wire-format markdown --install-rules --dynamic"
       },
       "uninstall": "uv tool uninstall ontograph\nrm -rf ~/.cache/ontograph"
     }
