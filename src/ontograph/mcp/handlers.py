@@ -397,8 +397,8 @@ def _build_bug_evidence_bundle(
 
     pool_paths = {c.path for c in loc.candidates if c.path and not is_secret_relative_path(c.path)}
     want_bundle = pol.max_tokens >= 1200
-    md_deep = pol.max_bytes >= 12000
-    excerpt_cap = min(8400 if md_deep else 6000, max(256, pol.max_bytes - 1250))
+    md_deep = pol.max_bytes >= 10500
+    excerpt_cap = min(6800 if md_deep else 6000, max(256, pol.max_bytes - 1250))
 
     snap_ex, _st_ex = state.open_snapshot(check_live=False)
     try:
@@ -523,10 +523,10 @@ def _build_bug_evidence_bundle(
         primary_choice = choices[0] if choices else None
 
         deep_budget = pol.max_bytes >= 8000
-        short_lines_prim = 280 if md_deep else (220 if deep_budget else 25)
-        short_bytes_prim = 9000 if md_deep else (6000 if deep_budget else 900)
-        short_lines_sec = 240 if md_deep else (190 if deep_budget else 25)
-        short_bytes_sec = 8000 if md_deep else (5000 if deep_budget else 900)
+        short_lines_prim = 240 if md_deep else (220 if deep_budget else 25)
+        short_bytes_prim = 6800 if md_deep else (6000 if deep_budget else 900)
+        short_lines_sec = 210 if md_deep else (190 if deep_budget else 25)
+        short_bytes_sec = 6000 if md_deep else (5000 if deep_budget else 900)
 
         from ontograph.context_packing.excerpts import compact_verbose_docstrings
 
@@ -555,7 +555,7 @@ def _build_bug_evidence_bundle(
             item_cap = (
                 excerpt_cap
                 if is_prim
-                else min(excerpt_cap, 8000 if md_deep else (4200 if deep_budget else 2200))
+                else min(excerpt_cap, 6000 if md_deep else (4200 if deep_budget else 2200))
             )
             exp_lines = short_lines_prim if is_prim else short_lines_sec
             exp_bytes = short_bytes_prim if is_prim else short_bytes_sec
@@ -1141,8 +1141,8 @@ def handle_locate_bug(
         pack_pol = (
             BudgetPolicy(
                 profile=pol.profile,
-                max_tokens=5_600,
-                max_bytes=16_800,
+                max_tokens=5_000,
+                max_bytes=15_000,
                 estimator=pol.estimator,
             )
             if (state.config.wire_format == "markdown" and pol.max_bytes >= 8000)

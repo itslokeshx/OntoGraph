@@ -443,7 +443,7 @@ def pack_bug_localization(
     count = len(cands_all)
     two_file_cap = max(400, (pol.max_bytes - 1400) // 2)
     three_file_cap = max(350, (pol.max_bytes - 1500) // 3)
-    top_ex = 4 if pol.max_bytes >= 12000 else 3
+    top_ex = 4 if pol.max_bytes >= 10500 else 3
     ladder = [
         (min(count, 10), 3, 5, 2, 2, 2, True, top_ex, True, True, 6, 2, True, pol.max_bytes),
         (min(count, 10), 3, 5, 2, 2, 2, True, 3, True, True, 4, 2, True, pol.max_bytes),
@@ -616,8 +616,8 @@ def pack_bug_localization(
                                     len(sp_lines),
                                     min(
                                         rem_cap,
-                                        3200
-                                        if pol.max_bytes >= 12000
+                                        2800
+                                        if pol.max_bytes >= 10500
                                         else (2400 if pol.max_bytes >= 8000 else 1800),
                                     ),
                                     focus=s_focus,

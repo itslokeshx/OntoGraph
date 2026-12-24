@@ -56,7 +56,63 @@ def _code_fence(text: str, lang: str) -> list[str]:
     return [f"{fence}{lang}", text, fence]
 
 
+MAX_INLINE_MARKDOWN_BYTES = 9_800
+
+
+def _cap_bug_markdown_inline(doc: dict[str, Any], text: str, *, omit_tests: bool) -> str:
+    """Keep rendered bug Markdown strictly <= 9.8 KiB so MCP clients never spill to disk."""
+    if len(text.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
+        return text
+    # Progressively trim non-primary metadata/siblings cleanly at structural boundaries.
+    trimmed = dict(doc)
+    items = [dict(it) for it in doc.get("items", ()) if isinstance(it, dict)]
+    trimmed["items"] = items
+
+    # Pass 1: drop verbose file skeleton if needed
+    if trimmed.get("outline"):
+        trimmed["outline"] = trimmed["outline"][:4]
+        cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
+        if len(cand.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
+            return cand
+        trimmed["outline"] = []
+        cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
+        if len(cand.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
+            return cand
+
+    # Pass 2: pop trailing secondary sibling spans (never primary body)
+    while True:
+        popped = False
+        for it in reversed(items):
+            spans = it.get("spans")
+            if isinstance(spans, list) and spans:
+                it["spans"] = spans[:-1]
+                popped = True
+                break
+        if not popped:
+            break
+        cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
+        if len(cand.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
+            return cand
+
+    # Pass 3: drop non-primary file bodies from lowest rank upward
+    for it in reversed(items):
+        if it.get("primary") or not it.get("ex"):
+            continue
+        it.pop("ex", None)
+        it.pop("spans", None)
+        cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
+        if len(cand.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
+            return cand
+
+    return _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
+
+
 def _render_bug_localization(doc: dict[str, Any], *, omit_tests: bool = False) -> str:
+    rendered = _render_bug_localization_raw(doc, omit_tests=omit_tests)
+    return _cap_bug_markdown_inline(doc, rendered, omit_tests=omit_tests)
+
+
+def _render_bug_localization_raw(doc: dict[str, Any], *, omit_tests: bool = False) -> str:
     paths = [str(p) for p in doc.get("paths", ())]
     st = str(doc.get("st", "OK"))
     ranker = str(doc.get("ranker", ""))

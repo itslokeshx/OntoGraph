@@ -145,8 +145,52 @@ def test_markdown_omits_tests_when_disabled_and_batches_inspect_symbol(tmp_path:
             btxt = r_batch.content[0].text
             assert "normalize_coupon" in btxt
             assert "finalize_order_total" in btxt
+            assert len(txt.encode("utf-8")) <= 9_800
 
     try:
         asyncio.run(_run())
     finally:
         state.close()
+
+
+def test_markdown_inline_cap_prevents_client_spill() -> None:
+    from ontograph.context_packing.markdown_renderer import (
+        MAX_INLINE_MARKDOWN_BYTES,
+        render_pack_markdown,
+    )
+
+    big_span = "\n".join(f"    x_{i} = compute_step_{i}(payload, state)" for i in range(120))
+    doc = {
+        "v": "ontograph-pack-v1",
+        "type": "bug_localization",
+        "st": "OK",
+        "ranker": "compact_gnn",
+        "paths": ["a.py", "b.py"],
+        "items": [
+            {
+                "rk": 1,
+                "p": 0,
+                "ls": 1,
+                "le": 120,
+                "primary": True,
+                "complete": True,
+                "ex": big_span,
+                "spans": [
+                    {"ls": 130, "le": 250, "sym": "helper_1", "complete": True, "ex": big_span},
+                    {"ls": 260, "le": 380, "sym": "helper_2", "complete": True, "ex": big_span},
+                ],
+            },
+            {
+                "rk": 2,
+                "p": 1,
+                "ls": 1,
+                "le": 120,
+                "complete": True,
+                "ex": big_span,
+            },
+        ],
+        "outline": [[0, f"fn_{i}", i * 10, i * 10 + 5] for i in range(20)],
+    }
+    rendered = render_pack_markdown(doc, omit_tests=True)
+    assert len(rendered.encode("utf-8")) <= MAX_INLINE_MARKDOWN_BYTES
+    assert "a.py:1-120 [PRIMARY, COMPLETE]" in rendered
