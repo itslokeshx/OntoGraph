@@ -1,161 +1,159 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
-import ThreeHeroGraph from "../components/ThreeHeroGraph";
-import Installer from "../components/Installer";
+import ThreeHeroRibbon from "../components/ThreeHeroRibbon";
+import FileRelationGraph from "../components/FileRelationGraph";
 import TechnicalBreakdown from "../components/TechnicalBreakdown";
 import ResearchBenchmarks from "../components/ResearchBenchmarks";
-import CopyButton from "../components/CopyButton";
+import Installer from "../components/Installer";
 import ScrollChoreography from "../components/ScrollChoreography";
-import { ArrowRight } from "lucide-react";
-
-const QUICK_CMD = `git clone https://github.com/itslokeshx/OntoGraph.git && cd OntoGraph && ./scripts/install.sh && ontograph setup --tool-profile compact --wire-format markdown --install-rules`;
 ---
 
-<BaseLayout title="OntoGraph — Structural codebase intelligence for AI agents">
+<BaseLayout title="OntoGraph — Codebase intelligence over MCP">
   <ScrollChoreography client:idle />
 
-  <!-- 0. HERO & 44-NODE INTERACTIVE 3D ONTOLOGY DEMO -->
-  <section id="overview" style="padding-block: clamp(3rem, 6.5vw, 5.25rem) clamp(4rem, 7.5vw, 6.25rem);">
-    <div class="og-container" style="display: grid; gap: clamp(2.75rem, 5vw, 4rem);">
-      <div style="display: grid; gap: 1.55rem; max-width: 76ch;">
-        <div data-hero-stagger style="display: flex; align-items: center; gap: 0.7rem; flex-wrap: wrap;">
-          <span class="og-badge og-badge-accent">OntoGraph v1.0</span>
-          <span class="font-mono" style="font-size: 0.72rem; color: var(--text-muted);">
-            Pure-NumPy GNN · Read-only MCP · MIT
-          </span>
-        </div>
+  <!-- HERO: Full-bleed scroll-driven Three.js optical ribbon on pure #000000 -->
+  <section
+    style="
+      position: relative;
+      min-height: calc(100svh - var(--header-h));
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    "
+  >
+    <ThreeHeroRibbon client:load />
 
+    <div
+      class="og-container"
+      style="
+        position: relative;
+        z-index: 2;
+        flex: 1;
+        display: flex;
+        align-items: center;
+        padding-block: clamp(3rem, 7vw, 5.5rem) clamp(2.5rem, 5vw, 4rem);
+      "
+    >
+      <div style="display: grid; gap: 1.5rem; max-width: 54ch;">
         <h1
           data-hero-stagger
-          style="font-size: var(--text-hero); line-height: 1.0; margin: 0; letter-spacing: -0.034em;"
+          style="font-size: var(--text-hero); line-height: 1.03; margin: 0; letter-spacing: -0.04em;"
         >
-          Give your agent the <em style="font-style: italic;">graph</em>, not the grep.
+          Codebase intelligence.<br />
+          <span class="og-muted-line">Without the blind grep.</span>
         </h1>
 
         <p
           data-hero-stagger
-          style="margin: 0; font-size: var(--text-lead); color: var(--text-secondary); max-width: 58ch; line-height: 1.58;"
+          style="margin: 0; font-size: var(--text-lead); color: var(--text-secondary); max-width: 42ch; line-height: 1.56;"
         >
-          OntoGraph indexes your codebase locally into a typed 3D dependency ontology and returns
-          exact, folded code over MCP in one call—zero API keys, zero PyTorch on the read path.
+          Map repositories locally and deliver exact, folded code over MCP.
         </p>
 
-        <div data-hero-stagger style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center;">
-          <a href="#setup" class="og-btn og-btn-primary">
-            <span>Install locally</span>
-            <ArrowRight size={15} aria-hidden="true" />
-          </a>
-          <a href="#demo" class="og-btn og-btn-secondary">Watch how it works</a>
-          <a href="#benchmarks" class="og-btn og-btn-secondary">Benchmarks</a>
+        <div data-hero-stagger style="display: flex; flex-wrap: wrap; gap: 0.75rem; padding-top: 0.35rem;">
+          <a href="#setup" class="og-btn og-btn-primary">Get started</a>
+          <a href="#graph" class="og-btn og-btn-secondary">Explore file graph</a>
         </div>
       </div>
+    </div>
 
-      <!-- Grand 44-Node Auto-Playing 3D Ontology Chamber -->
-      <div data-hero-stagger>
-        <ThreeHeroGraph client:load />
-      </div>
-
-      <!-- Spacious 4-stat summary strip -->
+    <!-- Bottom quiet verified numbers bar -->
+    <div style="position: relative; z-index: 2; border-top: 1px solid var(--border); background: var(--header-bg); backdrop-filter: blur(14px);">
       <div
-        data-reveal
+        class="og-container"
         style="
           display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-          gap: 2rem;
-          padding-top: 2rem;
-          border-top: 1px solid var(--border);
+          grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+          gap: 1.5rem;
+          padding-block: 1.5rem;
         "
       >
         <div>
           <div class="og-stat-value">−45.7%</div>
-          <div class="font-mono" style="font-size: 0.72rem; color: var(--text-muted); margin-top: 0.4rem;">
-            Cumul input · PostHog 75K
-          </div>
+          <div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.25rem;">Cumulative tokens on PostHog 75K</div>
         </div>
         <div>
           <div class="og-stat-value">−37.0%</div>
-          <div class="font-mono" style="font-size: 0.72rem; color: var(--text-muted); margin-top: 0.4rem;">
-            Cumul input · unseen NestJS
-          </div>
+          <div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.25rem;">Cumulative tokens on unseen NestJS</div>
         </div>
         <div>
           <div class="og-stat-value">10.5 ms</div>
-          <div class="font-mono" style="font-size: 0.72rem; color: var(--text-muted); margin-top: 0.4rem;">
-            Pure-NumPy GNN cold init
-          </div>
+          <div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.25rem;">Pure-NumPy GNN cold initialization</div>
         </div>
         <div>
           <div class="og-stat-value">0.6116</div>
-          <div class="font-mono" style="font-size: 0.72rem; color: var(--text-muted); margin-top: 0.4rem;">
-            nDCG@10 · n=1,892 held-out
-          </div>
+          <div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.25rem;">Held-out nDCG@10 across 1,892 bugs</div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- 1. SETUP -->
-  <section id="setup" class="og-section" data-reveal>
+  <!-- 1. COMPACT PLAYABLE FILE-RELATION GRAPH -->
+  <section id="graph" class="og-section" data-reveal>
     <div class="og-container">
       <div class="og-section-head">
-        <div class="og-eyebrow">01 · Setup</div>
-        <h2>Connected to your editor in seconds.</h2>
+        <h2>
+          See how files connect.<br />
+          <span class="og-muted-line">Load only what matters.</span>
+        </h2>
         <p>
-          Safe non-destructive config merge for 13 MCP clients, compact 3-tool schema (<code>2,101 B</code>),
-          and Token-Native Markdown enabled out of the box.
+          Click any file or scenario below. OntoGraph follows static imports, calls, routes, and
+          data accesses so your agent reads the exact neighborhood instead of scanning the repo.
         </p>
       </div>
-
-      <div
-        class="og-panel-subtle"
-        style="
-          padding: 1rem 1.2rem;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          gap: 1rem;
-          margin-bottom: 1.5rem;
-          flex-wrap: wrap;
-        "
-      >
-        <code
-          class="font-mono"
-          style="font-size: 0.8rem; color: var(--text); white-space: pre-wrap; word-break: break-word; line-height: 1.7; min-width: 0; flex: 1 1 420px;"
-        >{`git clone https://github.com/itslokeshx/OntoGraph.git && cd OntoGraph && ./scripts/install.sh\nontograph setup --tool-profile compact --wire-format markdown --install-rules`}</code>
-        <CopyButton client:load text={QUICK_CMD} label="Copy" compact />
-      </div>
-
-      <Installer client:load />
+      <FileRelationGraph client:visible />
     </div>
   </section>
 
   <!-- 2. PLAYABLE HOW IT WORKS & TECHNICAL BREAKDOWN -->
-  <section id="demo" class="og-section" data-reveal>
+  <section id="how-it-works" class="og-section" data-reveal>
     <div class="og-container">
       <div class="og-section-head">
-        <div class="og-eyebrow">02 · How It Works</div>
-        <h2>Watch every stage execute—end to end.</h2>
+        <h2>
+          Five deterministic stages.<br />
+          <span class="og-muted-line">Zero PyTorch on the read path.</span>
+        </h2>
         <p>
-          From dirty-path Merkle sync and the 6/9/18 typed ontology to Pure-NumPy Rel-GATv2 and
-          zero-spill AST-folded Markdown.
+          One local index, one frozen 40-slot feature schema, and one read-only snapshot contract
+          compiled into compact Markdown under 9,800 B.
         </p>
       </div>
       <TechnicalBreakdown client:visible />
     </div>
   </section>
 
-  <!-- 3. CLEAN WINNING BENCHMARKS -->
+  <!-- 3. WINNING BENCHMARKS -->
   <section id="benchmarks" class="og-section" data-reveal>
     <div class="og-container">
       <div class="og-section-head">
-        <div class="og-eyebrow">03 · Benchmarks</div>
-        <h2>Verified gains across every scale.</h2>
+        <h2>
+          Measured gains.<br />
+          <span class="og-muted-line">Across small, mid, and 75K repos.</span>
+        </h2>
         <p>
-          Measured against blind <code>.git</code>-stripped repositories, frozen held-out ranking
-          (<code>n=1,892</code>), and 50K–75K indexing workloads.
+          Every number comes from blind .git-stripped agent runs, frozen held-out ranking
+          (n = 1,892), and local 50K to 75K indexing benchmarks.
         </p>
       </div>
       <ResearchBenchmarks client:visible />
+    </div>
+  </section>
+
+  <!-- 4. SETUP -->
+  <section id="setup" class="og-section" data-reveal>
+    <div class="og-container">
+      <div class="og-section-head">
+        <h2>
+          Run locally in minutes.<br />
+          <span class="og-muted-line">Works with 13 MCP editors.</span>
+        </h2>
+        <p>
+          Zero API keys, zero cloud indexing, and safe config merging that preserves your existing
+          editor setup.
+        </p>
+      </div>
+      <Installer client:load />
     </div>
   </section>
 </BaseLayout>

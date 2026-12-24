@@ -1,67 +1,75 @@
-/* OntoGraph v1.0 — Pure Obsidian Black Editorial System (Render / Linear / OpenAI caliber) */
+/* Hallmark · OntoGraph v1.0 · optical obsidian custom theme */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · cut all eyebrows, middle-dot meta strings, boxed hero frames, and nested cards to let the scroll-driven optical ribbon and tactile file graph carry the page */
 
 :root {
   color-scheme: dark;
-  --bg: #040405;
-  --bg-elev: #09090b;
-  --surface: #0e0e11;
-  --surface-sunk: #060608;
-  --surface-hover: #15151a;
-  --text: #f6f6f3;
-  --text-secondary: #c9c9c4;
-  --text-muted: #8a8a84;
-  --nav-pill: rgba(255, 255, 255, 0.045);
-  --border: rgba(255, 255, 255, 0.075);
-  --border-strong: rgba(255, 255, 255, 0.14);
-  --border-control: rgba(255, 255, 255, 0.22);
-  --btn-primary-bg: #f6f6f3;
-  --btn-primary-hover: #e5e4dc;
-  --btn-primary-fg: #050506;
+  --bg: #030305;
+  --bg-elev: #07080a;
+  --surface: rgba(13, 15, 19, 0.72);
+  --surface-solid: #0b0c10;
+  --surface-sunk: #050608;
+  --surface-hover: rgba(255, 255, 255, 0.055);
 
-  --graph-bg: #030304;
-  --graph-ink: #f6f6f3;
-  --graph-muted: #989892;
-  --graph-border: rgba(255, 255, 255, 0.09);
+  --text: #f7f8fa;
+  --text-secondary: #c8ccd4;
+  --text-muted: #8a909c;
+  --text-dim: #5c616c;
 
-  --accent: #e07b58;
-  --accent-clay: #d97757;
-  --accent-glow: #f5a88b;
-  --accent-text: #ea9677;
-  --accent-hover: #f4b196;
-  --accent-ink: #050506;
-  --accent-soft: rgba(224, 123, 88, 0.12);
-  --accent-line: rgba(224, 123, 88, 0.36);
+  --border: rgba(255, 255, 255, 0.085);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --border-control: rgba(255, 255, 255, 0.28);
 
-  --cool: #7ab3df;
-  --cool-soft: rgba(122, 179, 223, 0.12);
-  --ok-text: #74d49b;
-  --ok-soft: rgba(116, 212, 155, 0.11);
-  --warn-text: #e8bd7a;
-  --warn-soft: rgba(232, 189, 122, 0.11);
+  --btn-primary-bg: #f7f8fa;
+  --btn-primary-hover: #e6ebf2;
+  --btn-primary-fg: #050608;
+  --btn-primary-glow: rgba(247, 248, 250, 0.2);
+  --btn-glass-bg: #0c0d11;
+  --btn-glass-hover: #15171e;
 
-  --spotlight-clay: rgba(224, 123, 88, 0.07);
-  --spotlight-cool: rgba(122, 179, 223, 0.055);
-  --focus-ring: #e07b58;
-  --header-bg: rgba(4, 4, 5, 0.78);
-  --grid-line: rgba(255, 255, 255, 0.022);
+  --flame: #ff5d2e;
+  --amber: #ff9c54;
+  --accent: #ff6a3d;
+  --accent-text: #ff8c66;
+  --accent-hover: #ffad8f;
+  --accent-ink: #050608;
+  --accent-soft: rgba(255, 106, 61, 0.14);
+  --accent-line: rgba(255, 106, 61, 0.42);
 
-  --font-display: "Newsreader", Georgia, "Times New Roman", serif;
+  --frost: #94cbff;
+  --frost-soft: rgba(148, 203, 255, 0.13);
+  --ok-text: #72e0a2;
+  --ok-soft: rgba(114, 224, 162, 0.12);
+  --warn-text: #f0be73;
+  --warn-soft: rgba(240, 190, 115, 0.12);
+
+  --focus-ring: #ff7a4d;
+  --header-bg: rgba(0, 0, 0, 0.72);
+  --glass-sheen: rgba(255, 255, 255, 0.045);
+  --watermark-stroke: rgba(255, 255, 255, 0.09);
+  --watermark-fill: rgba(255, 255, 255, 0.025);
+  --bar-track: rgba(255, 255, 255, 0.065);
+  --bar-muted: rgba(255, 255, 255, 0.24);
+  --reticle: rgba(255, 255, 255, 0.34);
+
+  --font-display: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --text-hero: clamp(3rem, 6vw, 5.2rem);
-  --text-h2: clamp(2rem, 3.4vw, 3rem);
-  --text-h3: clamp(1.25rem, 1.85vw, 1.55rem);
-  --text-lead: clamp(1.06rem, 1.25vw, 1.22rem);
-  --text-body: 0.98rem;
+  --text-hero: clamp(2.8rem, 5.4vw, 4.75rem);
+  --text-h2: clamp(1.95rem, 3.2vw, 2.85rem);
+  --text-h3: clamp(1.2rem, 1.75vw, 1.48rem);
+  --text-lead: clamp(1.02rem, 1.2vw, 1.16rem);
+  --text-body: 1rem;
   --text-sm: 0.875rem;
   --text-xs: 0.78rem;
 
   --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 20px;
-  --container-max: 1240px;
-  --header-h: 64px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+
+  --container-max: 1200px;
+  --header-h: 68px;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }

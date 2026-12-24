@@ -4,13 +4,14 @@ import ResearchBenchmarks from "../components/ResearchBenchmarks";
 ---
 
 <BaseLayout title="Benchmarks — OntoGraph">
-  <section class="og-container" style="padding-block: clamp(2.8rem, 5.5vw, 4.5rem); display: grid; gap: 2rem;">
+  <section class="og-container" style="padding-block: clamp(3.5rem, 6vw, 5rem); display: grid; gap: 2.5rem;">
     <div class="og-section-head" style="margin-bottom: 0;">
-      <div class="og-eyebrow">Research Evaluation Deck</div>
-      <h1 style="font-size: var(--text-h2); line-height: 1.08; margin: 0;">Benchmarks &amp; methodology</h1>
+      <h1 style="font-size: var(--text-h2); line-height: 1.06; margin: 0;">
+        Benchmarks.<br />
+        <span class="og-muted-line">Frozen, measured, and reproducible.</span>
+      </h1>
       <p>
-        Every number, confidence interval, and ablation below is exported verbatim from verified receipts in{" "}
-        <code>reports/phase03/</code>, <code>reports/phase06_research/</code>, and <code>reports/phase07_universal/</code>.
+        Every figure traces to verified receipts in <code>reports/phase03/</code>, <code>reports/phase06_research/</code>, and <code>reports/phase07_universal/</code>.
       </p>
     </div>
     <ResearchBenchmarks client:load />

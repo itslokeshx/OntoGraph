@@ -2,49 +2,53 @@
 import BrandMark from "./BrandMark.astro";
 ---
 
-<footer class="og-section" style="padding-block: 3.5rem 3.25rem;">
-  <div class="og-container" style="display: grid; gap: 2.25rem; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));">
-    <div style="display: grid; gap: 0.65rem; align-content: start;">
-      <div style="display: inline-flex; align-items: center; gap: 0.55rem; font-family: var(--font-display); font-size: 1.18rem;">
-        <BrandMark size={20} />
-        <span>OntoGraph</span>
+<footer class="og-section" style="padding-block: 4rem 0; overflow: hidden;">
+  <div class="og-container">
+    <div style="display: grid; gap: 2.5rem; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); padding-bottom: 3rem;">
+      <div style="display: grid; gap: 0.7rem; align-content: start;">
+        <div style="display: inline-flex; align-items: center; gap: 0.55rem; font-weight: 600; font-size: 1rem;">
+          <BrandMark size={19} />
+          <span>OntoGraph</span>
+        </div>
+        <p style="font-size: 0.86rem; color: var(--text-muted); max-width: 28ch; margin: 0;">
+          Local-first, read-only codebase intelligence MCP server and context compiler.
+        </p>
+        <p style="font-size: 0.8rem; color: var(--text-dim); margin: 0.25rem 0 0;">
+          Version 1.0.0, MIT license
+        </p>
       </div>
-      <p style="font-size: 0.84rem; color: var(--text-muted); max-width: 30ch; margin: 0;">
-        Local-first, read-only codebase intelligence MCP server and context compiler.
-      </p>
-      <p class="font-mono" style="font-size: 0.72rem; color: var(--text-muted); margin: 0.35rem 0 0;">
-        v1.0.0 · MIT License · Zero PyTorch read path
-      </p>
+
+      <div>
+        <p style="font-size: 0.82rem; color: var(--text-muted); margin: 0 0 0.8rem;">Explore</p>
+        <ul style="list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; font-size: 0.88rem;">
+          <li><a href="/#graph" style="text-decoration: none; color: var(--text-secondary);">File graph</a></li>
+          <li><a href="/#how-it-works" style="text-decoration: none; color: var(--text-secondary);">How it works</a></li>
+          <li><a href="/#benchmarks" style="text-decoration: none; color: var(--text-secondary);">Benchmarks</a></li>
+          <li><a href="/#setup" style="text-decoration: none; color: var(--text-secondary);">Setup</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <p style="font-size: 0.82rem; color: var(--text-muted); margin: 0 0 0.8rem;">Documentation</p>
+        <ul style="list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; font-size: 0.88rem;">
+          <li><a href="/docs/quickstart" style="text-decoration: none; color: var(--text-secondary);">Quickstart</a></li>
+          <li><a href="/docs/tools" style="text-decoration: none; color: var(--text-secondary);">MCP tools</a></li>
+          <li><a href="/docs/models" style="text-decoration: none; color: var(--text-secondary);">Ranking models</a></li>
+          <li><a href="/docs/security" style="text-decoration: none; color: var(--text-secondary);">Security</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <p style="font-size: 0.82rem; color: var(--text-muted); margin: 0 0 0.8rem;">Repository</p>
+        <ul style="list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; font-size: 0.88rem;">
+          <li><a href="https://github.com/itslokeshx/OntoGraph" target="_blank" rel="noreferrer" style="text-decoration: none; color: var(--text-secondary);">GitHub</a></li>
+          <li><a href="https://github.com/itslokeshx/OntoGraph/blob/main/docs/TECHNICAL_OVERVIEW.md" target="_blank" rel="noreferrer" style="text-decoration: none; color: var(--text-secondary);">Technical overview</a></li>
+          <li><a href="https://github.com/itslokeshx/OntoGraph/blob/main/docs/release/release_notes_v1.0.0.md" target="_blank" rel="noreferrer" style="text-decoration: none; color: var(--text-secondary);">Release notes</a></li>
+          <li><a href="https://github.com/itslokeshx/OntoGraph/blob/main/reports/phase07_universal/phase07_final_report.md" target="_blank" rel="noreferrer" style="text-decoration: none; color: var(--text-secondary);">Benchmark receipts</a></li>
+        </ul>
+      </div>
     </div>
 
-    <div>
-      <p class="font-mono" style="font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); margin: 0 0 0.75rem;">Sections</p>
-      <ul style="list-style: none; padding: 0; margin: 0; display: grid; gap: 0.45rem; font-size: 0.86rem;">
-        <li><a href="/#overview" style="text-decoration: none; color: var(--text-secondary);">Overview</a></li>
-        <li><a href="/#setup" style="text-decoration: none; color: var(--text-secondary);">Setup</a></li>
-        <li><a href="/#demo" style="text-decoration: none; color: var(--text-secondary);">How it works</a></li>
-        <li><a href="/#benchmarks" style="text-decoration: none; color: var(--text-secondary);">Benchmarks</a></li>
-      </ul>
-    </div>
-
-    <div>
-      <p class="font-mono" style="font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); margin: 0 0 0.75rem;">Docs</p>
-      <ul style="list-style: none; padding: 0; margin: 0; display: grid; gap: 0.45rem; font-size: 0.86rem;">
-        <li><a href="/docs/quickstart" style="text-decoration: none; color: var(--text-secondary);">Quickstart</a></li>
-        <li><a href="/docs/tools" style="text-decoration: none; color: var(--text-secondary);">MCP Tools</a></li>
-        <li><a href="/docs/models" style="text-decoration: none; color: var(--text-secondary);">Models</a></li>
-        <li><a href="/docs/security" style="text-decoration: none; color: var(--text-secondary);">Security</a></li>
-      </ul>
-    </div>
-
-    <div>
-      <p class="font-mono" style="font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); margin: 0 0 0.75rem;">Source</p>
-      <ul style="list-style: none; padding: 0; margin: 0; display: grid; gap: 0.45rem; font-size: 0.86rem;">
-        <li><a href="https://github.com/itslokeshx/OntoGraph" target="_blank" rel="noreferrer" style="text-decoration: none; color: var(--text-secondary);">GitHub</a></li>
-        <li><a href="https://github.com/itslokeshx/OntoGraph/blob/main/docs/TECHNICAL_OVERVIEW.md" target="_blank" rel="noreferrer" style="text-decoration: none; color: var(--text-secondary);">Technical Overview (A–Z)</a></li>
-        <li><a href="https://github.com/itslokeshx/OntoGraph/blob/main/docs/release/release_notes_v1.0.0.md" target="_blank" rel="noreferrer" style="text-decoration: none; color: var(--text-secondary);">Release Notes v1.0.0</a></li>
-        <li><a href="https://github.com/itslokeshx/OntoGraph/blob/main/reports/phase07_universal/phase07_final_report.md" target="_blank" rel="noreferrer" style="text-decoration: none; color: var(--text-secondary);">Phase 7 A/B Report</a></li>
-      </ul>
-    </div>
+    <div aria-hidden="true" class="og-watermark">OntoGraph</div>
   </div>
 </footer>

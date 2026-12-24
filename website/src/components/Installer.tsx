@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { AlertCircle, CheckCircle2, ChevronDown, Terminal } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import manifest from "../data/install_manifest.json";
 import CopyButton from "./CopyButton";
 
@@ -36,15 +36,18 @@ export default function Installer() {
       ? "ontograph setup --tool-profile compact --wire-format markdown --install-rules"
       : `ontograph setup --client ${client.id} --tool-profile compact --wire-format markdown --install-rules`;
 
-  const fullCommand = `${plat.install[pref].replace("ontograph setup --tool-profile compact --wire-format markdown --install-rules", setupCmd)}`;
+  const fullCommand = plat.install[pref].replace(
+    "ontograph setup --tool-profile compact --wire-format markdown --install-rules",
+    setupCmd
+  );
 
   return (
-    <div className="og-panel" style={{ overflow: "hidden" }}>
+    <div className="og-glass" style={{ overflow: "hidden" }}>
+      {/* Top platform & mode bar */}
       <div
         style={{
-          padding: "1rem 1.25rem",
+          padding: "1.1rem 1.5rem",
           borderBottom: "1px solid var(--border)",
-          background: "var(--surface-sunk)",
           display: "flex",
           flexWrap: "wrap",
           gap: "1rem",
@@ -52,68 +55,41 @@ export default function Installer() {
           alignItems: "center",
         }}
       >
-        <div role="tablist" aria-label="Operating system" style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }}>
-          {(["linux", "macos", "windows_wsl"] as OsKey[]).map((k) => {
-            const active = osKey === k;
-            return (
-              <button
-                key={k}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setOsKey(k)}
-                style={{
-                  minHeight: "36px",
-                  paddingInline: "0.8rem",
-                  borderRadius: "999px",
-                  fontSize: "0.82rem",
-                  fontWeight: active ? 500 : 400,
-                  border: `1px solid ${active ? "var(--btn-primary-bg)" : "transparent"}`,
-                  background: active ? "var(--btn-primary-bg)" : "transparent",
-                  color: active ? "var(--btn-primary-fg)" : "var(--text-muted)",
-                  cursor: "pointer",
-                  transition: "background-color 150ms cubic-bezier(0.2,0,0,1), color 150ms cubic-bezier(0.2,0,0,1)",
-                }}
-              >
-                {manifest.platforms[k].label}
-              </button>
-            );
-          })}
+        <div className="og-seg" role="tablist" aria-label="Operating system">
+          {(["linux", "macos", "windows_wsl"] as OsKey[]).map((k) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={osKey === k}
+              className="og-seg-btn"
+              onClick={() => setOsKey(k)}
+            >
+              {manifest.platforms[k].label}
+            </button>
+          ))}
         </div>
 
-        <div role="tablist" aria-label="Installation preference" style={{ display: "flex", gap: "0.35rem" }}>
-          {(["recommended", "advanced"] as PrefKey[]).map((k) => {
-            const active = pref === k;
-            return (
-              <button
-                key={k}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setPref(k)}
-                style={{
-                  minHeight: "34px",
-                  paddingInline: "0.75rem",
-                  borderRadius: "var(--radius-md)",
-                  fontSize: "0.8125rem",
-                  border: `1px solid ${active ? "var(--text)" : "var(--border)"}`,
-                  background: active ? "var(--surface)" : "transparent",
-                  color: active ? "var(--text)" : "var(--text-muted)",
-                  cursor: "pointer",
-                }}
-              >
-                {k === "recommended" ? "Recommended" : "Advanced"}
-              </button>
-            );
-          })}
+        <div className="og-seg" role="tablist" aria-label="Installation mode">
+          {(["recommended", "advanced"] as PrefKey[]).map((k) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={pref === k}
+              className="og-seg-btn"
+              onClick={() => setPref(k)}
+            >
+              {k === "recommended" ? "Standard" : "Dynamic"}
+            </button>
+          ))}
         </div>
       </div>
 
-      <div style={{ padding: "1.25rem", display: "grid", gap: "1.25rem" }}>
-        <div>
-          <p style={{ margin: "0 0 0.6rem", fontSize: "0.84rem", fontWeight: 500, color: "var(--text-muted)" }}>
-            Choose your AI coding editor (no automatic editor detection performed)
-          </p>
+      <div style={{ padding: "1.75rem 1.5rem", display: "grid", gap: "1.5rem" }}>
+        {/* Client selector */}
+        <div style={{ display: "grid", gap: "0.65rem" }}>
+          <span style={{ fontSize: "0.84rem", color: "var(--text-muted)" }}>Choose your editor</span>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "0.45rem" }}>
             {primaryList.map((c) => {
               const active = clientId === c.id;
@@ -124,15 +100,16 @@ export default function Installer() {
                   aria-pressed={active}
                   onClick={() => setClientId(c.id)}
                   style={{
-                    minHeight: "38px",
-                    paddingInline: "0.85rem",
-                    borderRadius: "var(--radius-md)",
-                    fontSize: "0.85rem",
-                    border: `1px solid ${active ? "var(--accent)" : "var(--border-control)"}`,
-                    background: active ? "var(--accent-soft)" : "var(--surface)",
-                    color: active ? "var(--accent-text)" : "var(--text)",
+                    minHeight: "36px",
+                    paddingInline: "0.95rem",
+                    borderRadius: "var(--radius-pill)",
+                    fontSize: "0.84rem",
+                    border: `1px solid ${active ? "var(--accent-line)" : "var(--border)"}`,
+                    background: active ? "var(--accent-soft)" : "transparent",
+                    color: active ? "var(--accent-text)" : "var(--text-secondary)",
                     fontWeight: active ? 500 : 400,
                     cursor: "pointer",
+                    transition: "background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out)",
                   }}
                 >
                   {c.name}
@@ -144,10 +121,10 @@ export default function Installer() {
               onClick={() => setShowOther((v) => !v)}
               aria-expanded={showOther}
               style={{
-                minHeight: "38px",
-                paddingInline: "0.85rem",
-                borderRadius: "var(--radius-md)",
-                fontSize: "0.85rem",
+                minHeight: "36px",
+                paddingInline: "0.9rem",
+                borderRadius: "var(--radius-pill)",
+                fontSize: "0.84rem",
                 border: "1px solid var(--border)",
                 background: "transparent",
                 color: "var(--text-muted)",
@@ -157,19 +134,19 @@ export default function Installer() {
                 cursor: "pointer",
               }}
             >
-              <span>Other clients</span>
+              <span>More clients</span>
               <ChevronDown
                 size={14}
                 aria-hidden="true"
                 style={{
                   transform: showOther ? "rotate(180deg)" : "rotate(0deg)",
-                  transition: "transform 180ms cubic-bezier(0.2,0,0,1)",
+                  transition: "transform 160ms var(--ease-out)",
                 }}
               />
             </button>
           </div>
           {showOther && (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem", marginTop: "0.55rem" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem", paddingTop: "0.25rem" }}>
               {otherList.map((c) => {
                 const active = clientId === c.id;
                 return (
@@ -180,12 +157,12 @@ export default function Installer() {
                     onClick={() => setClientId(c.id)}
                     style={{
                       minHeight: "34px",
-                      paddingInline: "0.75rem",
-                      borderRadius: "var(--radius-md)",
-                      fontSize: "0.8125rem",
-                      border: `1px solid ${active ? "var(--accent)" : "var(--border)"}`,
-                      background: active ? "var(--accent-soft)" : "var(--surface)",
-                      color: active ? "var(--accent-text)" : "var(--text)",
+                      paddingInline: "0.85rem",
+                      borderRadius: "var(--radius-pill)",
+                      fontSize: "0.8rem",
+                      border: `1px solid ${active ? "var(--accent-line)" : "var(--border)"}`,
+                      background: active ? "var(--accent-soft)" : "transparent",
+                      color: active ? "var(--accent-text)" : "var(--text-muted)",
                       cursor: "pointer",
                     }}
                   >
@@ -197,98 +174,44 @@ export default function Installer() {
           )}
         </div>
 
-        <div
-          style={{
-            display: "flex",
-            alignItems: "flex-start",
-            gap: "0.65rem",
-            padding: "0.7rem 0.9rem",
-            borderRadius: "var(--radius-md)",
-            border: "1px solid var(--border)",
-            background: "var(--bg-elev)",
-            color: "var(--text-secondary)",
-            fontSize: "0.82rem",
-          }}
-        >
-          <AlertCircle size={16} aria-hidden="true" style={{ flexShrink: 0, marginTop: "2px" }} />
-          <span>
-            <strong>Local install ({manifest.version}):</strong> Not published to PyPI yet
-            (package name <code>ontograph</code> is taken by an unrelated project). Commands below
-            install cleanly from your local clone and wheel.
-          </span>
-        </div>
-
-        <div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", marginBottom: "0.45rem", flexWrap: "wrap" }}>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", fontSize: "0.84rem", fontWeight: 500 }}>
-              <Terminal size={15} aria-hidden="true" />
-              Copy and run in your terminal
+        {/* Command block */}
+        <div style={{ display: "grid", gap: "0.6rem" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+            <span style={{ fontSize: "0.84rem", color: "var(--text-muted)" }}>
+              Run from your terminal (installs locally from source, v{manifest.version})
             </span>
             <CopyButton text={fullCommand} label="Copy command" />
           </div>
-          <pre className="og-code-well" style={{ margin: 0, padding: "1rem 1.1rem" }}>
+          <pre className="og-code-well" style={{ margin: 0, padding: "1.1rem 1.25rem" }}>
             <code>{fullCommand}</code>
           </pre>
         </div>
 
+        {/* Flat 2-column metadata strip */}
         <div
           style={{
             display: "grid",
-            gap: "1rem",
-            gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-            paddingTop: "0.5rem",
+            gap: "1.5rem",
+            gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+            paddingTop: "1.1rem",
             borderTop: "1px solid var(--border)",
-            fontSize: "0.85rem",
+            fontSize: "0.86rem",
           }}
         >
           <div>
-            <p style={{ margin: "0 0 0.35rem", fontWeight: 600 }}>Prerequisites ({plat.label})</p>
-            <ul style={{ margin: 0, paddingLeft: "1.15rem", color: "var(--text-muted)" }}>
-              {plat.prerequisites.map((p) => (
-                <li key={p}>{p}</li>
-              ))}
-            </ul>
-            <p style={{ margin: "0.45rem 0 0", fontSize: "0.78rem", color: "var(--text-muted)" }}>
-              Platform status: <strong>{plat.support}</strong> — {plat.note}
+            <p style={{ margin: "0 0 0.4rem", fontWeight: 500, color: "var(--text)" }}>Prerequisites ({plat.label})</p>
+            <p style={{ margin: 0, color: "var(--text-muted)" }}>
+              {plat.prerequisites.join(", ")}. {plat.note}
             </p>
           </div>
-
           <div>
-            <p style={{ margin: "0 0 0.35rem", fontWeight: 600 }}>Next steps ({client.name})</p>
-            <p style={{ margin: "0 0 0.4rem", color: "var(--text-muted)" }}>{client.reload_hint}</p>
-            <p style={{ margin: 0, fontSize: "0.8rem", color: "var(--text-muted)" }}>
-              Config: <code>{client.default_scope === "global" ? client.global_path : (client.project_path ?? client.global_path)}</code>
-            </p>
-            <p style={{ margin: "0.35rem 0 0", fontSize: "0.78rem", display: "inline-flex", alignItems: "center", gap: "0.35rem", color: client.verification_status === "VERIFIED" ? "var(--ok-text)" : "var(--text-muted)" }}>
-              {client.verification_status === "VERIFIED" && <CheckCircle2 size={14} aria-hidden="true" />}
-              <span>{client.status_label} — {client.status_note}</span>
+            <p style={{ margin: "0 0 0.4rem", fontWeight: 500, color: "var(--text)" }}>{client.name} configuration</p>
+            <p style={{ margin: "0 0 0.35rem", color: "var(--text-muted)" }}>{client.reload_hint}</p>
+            <p className="font-mono" style={{ margin: 0, fontSize: "0.76rem", color: "var(--text-dim)" }}>
+              Target: {client.default_scope === "global" ? client.global_path : (client.project_path ?? client.global_path)}
             </p>
           </div>
         </div>
-
-        <details style={{ borderTop: "1px solid var(--border)", paddingTop: "0.75rem", fontSize: "0.84rem" }}>
-          <summary style={{ cursor: "pointer", fontWeight: 500, minHeight: "34px", display: "list-item" }}>
-            Verify connection, troubleshooting &amp; uninstall
-          </summary>
-          <div style={{ display: "grid", gap: "0.75rem", paddingTop: "0.65rem" }}>
-            <div>
-              <p style={{ margin: "0 0 0.3rem", fontWeight: 500 }}>Verify</p>
-              <pre className="og-code-well" style={{ margin: 0, padding: "0.65rem 0.85rem" }}><code>{manifest.verify_command}</code></pre>
-            </div>
-            <div>
-              <p style={{ margin: "0 0 0.3rem", fontWeight: 500 }}>Common issues</p>
-              <ul style={{ margin: 0, paddingLeft: "1.15rem", color: "var(--text-muted)" }}>
-                {manifest.troubleshooting.map((t) => (
-                  <li key={t.symptom}><strong>{t.symptom}:</strong> {t.fix}</li>
-                ))}
-              </ul>
-            </div>
-            <div>
-              <p style={{ margin: "0 0 0.3rem", fontWeight: 500 }}>Disconnect or uninstall</p>
-              <pre className="og-code-well" style={{ margin: 0, padding: "0.65rem 0.85rem" }}><code>{`ontograph setup --client ${client.id} --workspace /path/to/repo --disconnect\n${plat.uninstall}`}</code></pre>
-            </div>
-          </div>
-        </details>
       </div>
     </div>
   );
