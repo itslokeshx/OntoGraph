@@ -125,6 +125,8 @@ def _configure_ontograph_for_bench(
         budget,
         "--output-mode",
         "text",
+        "--no-auto-index",
+        "--no-live-sync",
         "--allowed-root",
         str(allowed_root.resolve()),
     ]
@@ -181,11 +183,21 @@ def _is_ontograph_call(tool_name: str, args_obj: Any) -> tuple[bool, str]:
     return False, tool_name
 
 
-def _extract_tool_info(step: dict[str, Any]) -> tuple[str | None, Any, str]:
-    tool_obj = step.get("tool_call") or step.get("tool")
+def _is_mcp_schema_read(tool_name: str, args_obj: Any) -> bool:
+    if tool_name.lower() not in ("read_file", "view_file"):
+        return False
+    if not isinstance(args_obj, dict):
+        return False
+    path_v = str(args_obj.get("Path") or args_obj.get("path") or args_obj.get("AbsolutePath") or "")
+    return "/mcp/ontograph/" in path_v.replace("\\", "/")
+
+
+def _extract_tool_info(step: dict[str, Any]) -> tuple[str | None, Any, str, str | None]:
+    tool_obj = step.get("tool_info") or step.get("tool_call") or step.get("tool")
     tname: str | None = None
     targs: Any = {}
     tout_raw: Any = ""
+    err_msg: str | None = None
 
     if isinstance(tool_obj, dict):
         tname = (
@@ -195,10 +207,10 @@ def _extract_tool_info(step: dict[str, Any]) -> tuple[str | None, Any, str]:
             or step.get("tool_name")
         )
         targs = (
-            tool_obj.get("arguments")
+            tool_obj.get("parameters")
+            or tool_obj.get("arguments")
             or tool_obj.get("args")
             or tool_obj.get("input")
-            or tool_obj.get("parameters")
             or {}
         )
         tout_raw = (
@@ -210,12 +222,18 @@ def _extract_tool_info(step: dict[str, Any]) -> tuple[str | None, Any, str]:
             or step.get("output")
             or ""
         )
+        err_obj = tool_obj.get("error") or step.get("error")
+        if isinstance(err_obj, dict):
+            err_msg = str(err_obj.get("message") or err_obj)
+        elif err_obj:
+            err_msg = str(err_obj)
     else:
         raw_name = step.get("tool_name") or step.get("name")
         if isinstance(raw_name, str) and raw_name:
             tname = raw_name
         targs = (
             step.get("tool_args")
+            or step.get("parameters")
             or step.get("arguments")
             or step.get("args")
             or step.get("input")
@@ -238,7 +256,7 @@ def _extract_tool_info(step: dict[str, Any]) -> tuple[str | None, Any, str]:
     else:
         tout_str = str(tout_raw or "")
 
-    return (str(tname) if tname else None), targs, tout_str
+    return (str(tname) if tname else None), targs, tout_str, err_msg
 
 
 def parse_stream_json(ndjson_text: str) -> dict[str, Any]:
@@ -293,41 +311,60 @@ def parse_stream_json(ndjson_text: str) -> dict[str, Any]:
     tool_calls_seq: list[dict[str, Any]] = []
     mcp_by_tool: dict[str, int] = {}
     native_by_tool: dict[str, int] = {}
+    mcp_schema_reads = 0
     mcp_payload_bytes = 0
     first_mcp_error: str | None = None
     mcp_error_count = 0
+    active_rankers: list[str] = []
+    llm_steps = 0
 
     for idx in sorted(steps_by_idx):
         st = steps_by_idx[idx]
         stype = str(st.get("step_type") or "")
-        tname, targs, tout = _extract_tool_info(st)
+        if stype == "agent_response":
+            llm_steps += 1
+        tname, targs, tout, terr = _extract_tool_info(st)
         is_tool_step = bool(tname) or ("tool" in stype.lower() and stype != "user_input")
         if not is_tool_step:
             continue
         eff_name = tname or stype
+        is_schema_read = _is_mcp_schema_read(eff_name, targs)
         is_mcp, sub_name = _is_ontograph_call(eff_name, targs)
         if is_mcp:
             mcp_by_tool[sub_name] = mcp_by_tool.get(sub_name, 0) + 1
             mcp_payload_bytes += len(tout.encode("utf-8", "replace"))
-            low_out = tout.lower()
+            with contextlib.suppress(json.JSONDecodeError, TypeError):
+                out_doc = json.loads(tout)
+                if isinstance(out_doc, dict) and isinstance(out_doc.get("ranker"), str):
+                    rk = out_doc["ranker"]
+                    if rk and rk not in active_rankers:
+                        active_rankers.append(rk)
+            low_out = (tout + "\n" + (terr or "")).lower()
             if (
-                '"iserror":true' in low_out
+                terr
+                or str(st.get("state") or "").upper() == "ERROR"
+                or '"iserror":true' in low_out
                 or '"is_error":true' in low_out
+                or "index_not_ready" in low_out
                 or "workspace_unresolved" in low_out
                 or "not authorized" in low_out
                 or "traceback (most recent call last)" in low_out
             ):
                 mcp_error_count += 1
                 if first_mcp_error is None:
-                    first_mcp_error = tout[:240]
+                    first_mcp_error = (terr or tout)[:240]
+        elif is_schema_read:
+            mcp_schema_reads += 1
         else:
             native_by_tool[eff_name] = native_by_tool.get(eff_name, 0) + 1
         tool_calls_seq.append(
             {
                 "step_index": idx,
                 "step_type": stype,
+                "state": st.get("state"),
                 "tool_name": sub_name if is_mcp else eff_name,
                 "is_ontograph": is_mcp,
+                "is_mcp_schema_read": is_schema_read,
                 "output_bytes": len(tout.encode("utf-8", "replace")),
                 "duration_seconds": st.get("duration_seconds"),
             }
@@ -347,16 +384,22 @@ def parse_stream_json(ndjson_text: str) -> dict[str, Any]:
     )
 
     resp_text = str(result_obj.get("response") or "".join(response_chunks))
-    call_1 = tool_calls_seq[0] if tool_calls_seq else None
+    denied_actions = result_obj.get("denied_actions")
+    denied_count = len(denied_actions) if isinstance(denied_actions, list) else 0
+    raw_call_1 = tool_calls_seq[0] if tool_calls_seq else None
+    inv_calls = [c for c in tool_calls_seq if not c.get("is_mcp_schema_read")]
+    call_1 = inv_calls[0] if inv_calls else raw_call_1
     mcp_calls_total = sum(mcp_by_tool.values())
     native_calls_total = sum(native_by_tool.values())
 
     return {
         "conversation_id": conversation_id,
         "terminal_status": str(result_obj.get("status") or ""),
+        "denied_actions_count": denied_count,
         "response_text": resp_text,
         "duration_seconds": float(result_obj.get("duration_seconds") or 0.0),
         "num_turns": int(result_obj.get("num_turns") or 0),
+        "llm_steps": llm_steps,
         "input_tokens": input_tokens,
         "cache_read_tokens": cache_read_tokens,
         "cumulative_input": cumulative_input,
@@ -365,13 +408,16 @@ def parse_stream_json(ndjson_text: str) -> dict[str, Any]:
         "thinking_tokens": thinking_tokens,
         "total_tokens": total_tokens,
         "init_has_mcp_tool": "call_mcp_tool" in init_tools,
+        "raw_call_1_tool": raw_call_1["tool_name"] if raw_call_1 else None,
         "call_1_tool": call_1["tool_name"] if call_1 else None,
         "call_1_is_ontograph": bool(call_1["is_ontograph"]) if call_1 else False,
+        "mcp_schema_reads": mcp_schema_reads,
         "mcp_calls_total": mcp_calls_total,
         "mcp_calls_by_tool": mcp_by_tool,
         "mcp_payload_bytes": mcp_payload_bytes,
         "mcp_error_count": mcp_error_count,
         "first_mcp_error": first_mcp_error,
+        "active_rankers": active_rankers,
         "native_calls_total": native_calls_total,
         "native_calls_by_tool": native_by_tool,
         "tool_calls_seq": tool_calls_seq,
@@ -413,8 +459,10 @@ _SUMMARY_METRICS: tuple[str, ...] = (
     "thinking_tokens",
     "total_tokens",
     "num_turns",
+    "llm_steps",
     "duration_seconds",
     "native_calls_total",
+    "mcp_schema_reads",
     "mcp_calls_total",
     "mcp_payload_bytes",
     "correctness_score",
@@ -842,8 +890,15 @@ def main() -> int:
                         status = "TIMEOUT"
                     elif is_quota:
                         status = "QUOTA_EXHAUSTED"
-                    elif proc_rc == 0 and parsed["terminal_status"] == "SUCCESS":
+                    elif (
+                        proc_rc == 0
+                        and parsed["terminal_status"] == "SUCCESS"
+                        and parsed["denied_actions_count"] == 0
+                        and bool(parsed["response_text"].strip())
+                    ):
                         status = "OK"
+                    elif parsed["denied_actions_count"] > 0:
+                        status = f"PERMISSION_DENIED_{parsed['denied_actions_count']}"
                     else:
                         status = f"ERROR_RC{proc_rc}_{parsed['terminal_status'] or 'NONE'}"
 
@@ -868,9 +923,11 @@ def main() -> int:
                         f"  -> {status} in={rec['input_tokens']:,} "
                         f"cache={rec['cache_read_tokens']:,} "
                         f"out={rec['output_tokens']:,} think={rec['thinking_tokens']:,} "
-                        f"turns={rec['num_turns']} dur={rec['duration_seconds']:.1f}s "
+                        f"steps={rec['llm_steps']} dur={rec['duration_seconds']:.1f}s "
                         f"c1={rec['call_1_tool']} nat={rec['native_calls_total']} "
-                        f"mcp={rec['mcp_calls_total']} score={rec['correctness_score']:.3f}",
+                        f"sch={rec['mcp_schema_reads']} mcp={rec['mcp_calls_total']} "
+                        f"err={rec['mcp_error_count']} rk={rec['active_rankers']} "
+                        f"score={rec['correctness_score']:.3f}",
                         flush=True,
                     )
                     _save_outputs(out_dir, runs, arms, meta)

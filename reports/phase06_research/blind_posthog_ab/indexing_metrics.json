@@ -12,7 +12,7 @@
   "failed_files": 0,
   "excluded_entries": 2579,
   "nodes": 2908989,
-  "non_unresolved_nodes": 2908989,
+  "non_unresolved_nodes": 949883,
   "edges": 1948860,
   "trusted_edges": 1948856,
   "call_edges": 586508,
@@ -49,5 +49,12 @@
   "min_avail_mib_wd": 6436.35,
   "torch_imported": false,
   "snapshot_id": "gen:1:52cf4fbf8894",
-  "generation": 1
+  "generation": 1,
+  "unresolved_nodes": 1959106,
+  "ogcsr_nodes": 949883,
+  "ogcsr_forward_edges": 1948263,
+  "sql_refs": 3589314,
+  "mcp_steady_rss_mib": 140.33,
+  "mcp_open_and_status_ms": 1878.48,
+  "mcp_torch_imported": false
 }

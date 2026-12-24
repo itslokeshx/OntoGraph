@@ -1,0 +1,1433 @@
+{
+  "meta": {
+    "generated_at": "2026-12-24T04:51:31.878856+00:00",
+    "model": "gemini-helium-medium",
+    "workspace": "/home/loki/benchmarks/posthog_nogit",
+    "git_stripped": true,
+    "ontograph_commit": "93fee28",
+    "ontograph_bin": "/home/loki/Code/OntoGraph/.venv/bin/ontograph",
+    "allowed_root": "/home/loki/benchmarks",
+    "bug_mode": "auto",
+    "budget": "balanced",
+    "timeout_s": 300,
+    "skip_permissions": true,
+    "repeats": 1,
+    "arms": [
+      "baseline",
+      "guided"
+    ],
+    "planned_runs": 2,
+    "ok_runs": 2,
+    "stopped_on_quota": false,
+    "mcp_schema_overhead_bytes": 5022,
+    "indexing_metrics": {
+      "ok": true,
+      "workspace": "/home/loki/benchmarks/posthog_nogit",
+      "cache_dir": "/home/loki/.cache/ontograph/87f19c316cf8a706",
+      "posthog_commit": "91bf421c3992a75773e7b2a5194978f76b57fa22",
+      "git_stripped": true,
+      "pack_cas_blobs": true,
+      "cold_index_ms": 912627.22,
+      "discovered_entries": 77619,
+      "indexed_files": 73771,
+      "partial_files": 1269,
+      "failed_files": 0,
+      "excluded_entries": 2579,
+      "nodes": 2908989,
+      "non_unresolved_nodes": 949883,
+      "edges": 1948860,
+      "trusted_edges": 1948856,
+      "call_edges": 586508,
+      "route_nodes": 26938,
+      "route_edges": 56597,
+      "top_languages": {
+        "python": 32200,
+        "typescript": 16160,
+        "tsx": 14592,
+        "json": 3917,
+        "text": 2356,
+        "rust": 1996,
+        "markdown": 1502,
+        "css": 474,
+        "yaml": 448,
+        "javascript": 275,
+        "sql": 249,
+        "go": 210
+      },
+      "stage_timings_ms": {
+        "discovery_and_hash": 24383.41,
+        "source_cas": 6113.96,
+        "parse_and_extract": 147571.06,
+        "resolve": 520018.85,
+        "cochange": 0.0,
+        "resolve_calls": 248932.62,
+        "sqlite_stage": 354545.56,
+        "graph_compile": 12549.45,
+        "total": 906110.83
+      },
+      "vm_rss_mib": 3126.45,
+      "vm_hwm_mib": 5598.27,
+      "peak_rss_mib_wd": 5598.87,
+      "min_avail_mib_wd": 6436.35,
+      "torch_imported": false,
+      "snapshot_id": "gen:1:52cf4fbf8894",
+      "generation": 1,
+      "unresolved_nodes": 1959106,
+      "ogcsr_nodes": 949883,
+      "ogcsr_forward_edges": 1948263,
+      "sql_refs": 3589314,
+      "mcp_steady_rss_mib": 140.33,
+      "mcp_open_and_status_ms": 1878.48,
+      "mcp_torch_imported": false
+    }
+  },
+  "summary": {
+    "overall_equal_weighted": {
+      "by_arm": {
+        "baseline": {
+          "input_tokens": {
+            "n": 1,
+            "mean": 59890.0,
+            "median": 59890.0,
+            "min": 59890.0,
+            "max": 59890.0
+          },
+          "cache_read_tokens": {
+            "n": 1,
+            "mean": 144426.0,
+            "median": 144426.0,
+            "min": 144426.0,
+            "max": 144426.0
+          },
+          "cumulative_input": {
+            "n": 1,
+            "mean": 204316.0,
+            "median": 204316.0,
+            "min": 204316.0,
+            "max": 204316.0
+          },
+          "cache_hit_ratio": {
+            "n": 1,
+            "mean": 0.707,
+            "median": 0.707,
+            "min": 0.707,
+            "max": 0.707
+          },
+          "output_tokens": {
+            "n": 1,
+            "mean": 7398.0,
+            "median": 7398.0,
+            "min": 7398.0,
+            "max": 7398.0
+          },
+          "thinking_tokens": {
+            "n": 1,
+            "mean": 4359.0,
+            "median": 4359.0,
+            "min": 4359.0,
+            "max": 4359.0
+          },
+          "total_tokens": {
+            "n": 1,
+            "mean": 67288.0,
+            "median": 67288.0,
+            "min": 67288.0,
+            "max": 67288.0
+          },
+          "num_turns": {
+            "n": 1,
+            "mean": 1.0,
+            "median": 1.0,
+            "min": 1.0,
+            "max": 1.0
+          },
+          "llm_steps": {
+            "n": 1,
+            "mean": 5.0,
+            "median": 5.0,
+            "min": 5.0,
+            "max": 5.0
+          },
+          "duration_seconds": {
+            "n": 1,
+            "mean": 45.219,
+            "median": 45.219,
+            "min": 45.219,
+            "max": 45.219
+          },
+          "native_calls_total": {
+            "n": 1,
+            "mean": 7.0,
+            "median": 7.0,
+            "min": 7.0,
+            "max": 7.0
+          },
+          "mcp_schema_reads": {
+            "n": 1,
+            "mean": 0.0,
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "mcp_calls_total": {
+            "n": 1,
+            "mean": 0.0,
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "mcp_payload_bytes": {
+            "n": 1,
+            "mean": 0.0,
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "correctness_score": {
+            "n": 1,
+            "mean": 1.0,
+            "median": 1.0,
+            "min": 1.0,
+            "max": 1.0
+          },
+          "call_1_adoption_rate": 0.0,
+          "runs_ok": 1,
+          "runs_total": 1
+        },
+        "guided": {
+          "input_tokens": {
+            "n": 1,
+            "mean": 60992.0,
+            "median": 60992.0,
+            "min": 60992.0,
+            "max": 60992.0
+          },
+          "cache_read_tokens": {
+            "n": 1,
+            "mean": 197806.0,
+            "median": 197806.0,
+            "min": 197806.0,
+            "max": 197806.0
+          },
+          "cumulative_input": {
+            "n": 1,
+            "mean": 258798.0,
+            "median": 258798.0,
+            "min": 258798.0,
+            "max": 258798.0
+          },
+          "cache_hit_ratio": {
+            "n": 1,
+            "mean": 0.764,
+            "median": 0.764,
+            "min": 0.764,
+            "max": 0.764
+          },
+          "output_tokens": {
+            "n": 1,
+            "mean": 7184.0,
+            "median": 7184.0,
+            "min": 7184.0,
+            "max": 7184.0
+          },
+          "thinking_tokens": {
+            "n": 1,
+            "mean": 3608.0,
+            "median": 3608.0,
+            "min": 3608.0,
+            "max": 3608.0
+          },
+          "total_tokens": {
+            "n": 1,
+            "mean": 68176.0,
+            "median": 68176.0,
+            "min": 68176.0,
+            "max": 68176.0
+          },
+          "num_turns": {
+            "n": 1,
+            "mean": 1.0,
+            "median": 1.0,
+            "min": 1.0,
+            "max": 1.0
+          },
+          "llm_steps": {
+            "n": 1,
+            "mean": 6.0,
+            "median": 6.0,
+            "min": 6.0,
+            "max": 6.0
+          },
+          "duration_seconds": {
+            "n": 1,
+            "mean": 52.247,
+            "median": 52.247,
+            "min": 52.247,
+            "max": 52.247
+          },
+          "native_calls_total": {
+            "n": 1,
+            "mean": 4.0,
+            "median": 4.0,
+            "min": 4.0,
+            "max": 4.0
+          },
+          "mcp_schema_reads": {
+            "n": 1,
+            "mean": 7.0,
+            "median": 7.0,
+            "min": 7.0,
+            "max": 7.0
+          },
+          "mcp_calls_total": {
+            "n": 1,
+            "mean": 4.0,
+            "median": 4.0,
+            "min": 4.0,
+            "max": 4.0
+          },
+          "mcp_payload_bytes": {
+            "n": 1,
+            "mean": 11913.0,
+            "median": 11913.0,
+            "min": 11913.0,
+            "max": 11913.0
+          },
+          "correctness_score": {
+            "n": 1,
+            "mean": 1.0,
+            "median": 1.0,
+            "min": 1.0,
+            "max": 1.0
+          },
+          "call_1_adoption_rate": 1.0,
+          "runs_ok": 1,
+          "runs_total": 1
+        }
+      },
+      "delta_pct_vs_baseline": {
+        "guided": {
+          "input_tokens": 1.84,
+          "cache_read_tokens": 36.96,
+          "cumulative_input": 26.67,
+          "cache_hit_ratio": 8.06,
+          "output_tokens": -2.89,
+          "thinking_tokens": -17.23,
+          "total_tokens": 1.32,
+          "num_turns": 0.0,
+          "llm_steps": 20.0,
+          "duration_seconds": 15.54,
+          "native_calls_total": -42.86,
+          "mcp_schema_reads": null,
+          "mcp_calls_total": null,
+          "mcp_payload_bytes": null,
+          "correctness_score": 0.0
+        }
+      }
+    },
+    "per_task": {
+      "task1_python_backend": {
+        "by_arm": {
+          "baseline": {
+            "input_tokens": {
+              "n": 1,
+              "mean": 59890.0,
+              "median": 59890.0,
+              "min": 59890.0,
+              "max": 59890.0
+            },
+            "cache_read_tokens": {
+              "n": 1,
+              "mean": 144426.0,
+              "median": 144426.0,
+              "min": 144426.0,
+              "max": 144426.0
+            },
+            "cumulative_input": {
+              "n": 1,
+              "mean": 204316.0,
+              "median": 204316.0,
+              "min": 204316.0,
+              "max": 204316.0
+            },
+            "cache_hit_ratio": {
+              "n": 1,
+              "mean": 0.707,
+              "median": 0.707,
+              "min": 0.707,
+              "max": 0.707
+            },
+            "output_tokens": {
+              "n": 1,
+              "mean": 7398.0,
+              "median": 7398.0,
+              "min": 7398.0,
+              "max": 7398.0
+            },
+            "thinking_tokens": {
+              "n": 1,
+              "mean": 4359.0,
+              "median": 4359.0,
+              "min": 4359.0,
+              "max": 4359.0
+            },
+            "total_tokens": {
+              "n": 1,
+              "mean": 67288.0,
+              "median": 67288.0,
+              "min": 67288.0,
+              "max": 67288.0
+            },
+            "num_turns": {
+              "n": 1,
+              "mean": 1.0,
+              "median": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            },
+            "llm_steps": {
+              "n": 1,
+              "mean": 5.0,
+              "median": 5.0,
+              "min": 5.0,
+              "max": 5.0
+            },
+            "duration_seconds": {
+              "n": 1,
+              "mean": 45.219,
+              "median": 45.219,
+              "min": 45.219,
+              "max": 45.219
+            },
+            "native_calls_total": {
+              "n": 1,
+              "mean": 7.0,
+              "median": 7.0,
+              "min": 7.0,
+              "max": 7.0
+            },
+            "mcp_schema_reads": {
+              "n": 1,
+              "mean": 0.0,
+              "median": 0.0,
+              "min": 0.0,
+              "max": 0.0
+            },
+            "mcp_calls_total": {
+              "n": 1,
+              "mean": 0.0,
+              "median": 0.0,
+              "min": 0.0,
+              "max": 0.0
+            },
+            "mcp_payload_bytes": {
+              "n": 1,
+              "mean": 0.0,
+              "median": 0.0,
+              "min": 0.0,
+              "max": 0.0
+            },
+            "correctness_score": {
+              "n": 1,
+              "mean": 1.0,
+              "median": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            },
+            "call_1_adoption_rate": 0.0,
+            "runs_ok": 1,
+            "runs_total": 1
+          },
+          "guided": {
+            "input_tokens": {
+              "n": 1,
+              "mean": 60992.0,
+              "median": 60992.0,
+              "min": 60992.0,
+              "max": 60992.0
+            },
+            "cache_read_tokens": {
+              "n": 1,
+              "mean": 197806.0,
+              "median": 197806.0,
+              "min": 197806.0,
+              "max": 197806.0
+            },
+            "cumulative_input": {
+              "n": 1,
+              "mean": 258798.0,
+              "median": 258798.0,
+              "min": 258798.0,
+              "max": 258798.0
+            },
+            "cache_hit_ratio": {
+              "n": 1,
+              "mean": 0.764,
+              "median": 0.764,
+              "min": 0.764,
+              "max": 0.764
+            },
+            "output_tokens": {
+              "n": 1,
+              "mean": 7184.0,
+              "median": 7184.0,
+              "min": 7184.0,
+              "max": 7184.0
+            },
+            "thinking_tokens": {
+              "n": 1,
+              "mean": 3608.0,
+              "median": 3608.0,
+              "min": 3608.0,
+              "max": 3608.0
+            },
+            "total_tokens": {
+              "n": 1,
+              "mean": 68176.0,
+              "median": 68176.0,
+              "min": 68176.0,
+              "max": 68176.0
+            },
+            "num_turns": {
+              "n": 1,
+              "mean": 1.0,
+              "median": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            },
+            "llm_steps": {
+              "n": 1,
+              "mean": 6.0,
+              "median": 6.0,
+              "min": 6.0,
+              "max": 6.0
+            },
+            "duration_seconds": {
+              "n": 1,
+              "mean": 52.247,
+              "median": 52.247,
+              "min": 52.247,
+              "max": 52.247
+            },
+            "native_calls_total": {
+              "n": 1,
+              "mean": 4.0,
+              "median": 4.0,
+              "min": 4.0,
+              "max": 4.0
+            },
+            "mcp_schema_reads": {
+              "n": 1,
+              "mean": 7.0,
+              "median": 7.0,
+              "min": 7.0,
+              "max": 7.0
+            },
+            "mcp_calls_total": {
+              "n": 1,
+              "mean": 4.0,
+              "median": 4.0,
+              "min": 4.0,
+              "max": 4.0
+            },
+            "mcp_payload_bytes": {
+              "n": 1,
+              "mean": 11913.0,
+              "median": 11913.0,
+              "min": 11913.0,
+              "max": 11913.0
+            },
+            "correctness_score": {
+              "n": 1,
+              "mean": 1.0,
+              "median": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            },
+            "call_1_adoption_rate": 1.0,
+            "runs_ok": 1,
+            "runs_total": 1
+          }
+        },
+        "delta_pct_vs_baseline": {
+          "guided": {
+            "input_tokens": 1.84,
+            "cache_read_tokens": 36.96,
+            "cumulative_input": 26.67,
+            "cache_hit_ratio": 8.06,
+            "output_tokens": -2.89,
+            "thinking_tokens": -17.23,
+            "total_tokens": 1.32,
+            "num_turns": 0.0,
+            "llm_steps": 20.0,
+            "duration_seconds": 15.54,
+            "native_calls_total": -42.86,
+            "mcp_schema_reads": null,
+            "mcp_calls_total": null,
+            "mcp_payload_bytes": null,
+            "correctness_score": 0.0
+          }
+        }
+      }
+    },
+    "harness_5e_pairwise": {
+      "guided_vs_baseline": {
+        "total_runs": 2,
+        "ok_runs": 2,
+        "timeout_runs": 0,
+        "error_runs": 0,
+        "protocol_violations": 0,
+        "leak_violations": 0,
+        "baseline_contamination_count": 0,
+        "snapshot_mismatches": 0,
+        "statistical_note": "Descriptive summary only; n=3 repeats per arm is insufficient for formal statistical significance claims.",
+        "scoring_note": "Automated rubric scores are path/symbol/keyword proxies; review final assistant answers manually before product claims.",
+        "overall": {
+          "by_arm": {
+            "without_ontograph": {
+              "correctness_score": {
+                "n": 1,
+                "mean": 1.0,
+                "median": 1.0,
+                "min": 1.0,
+                "max": 1.0
+              },
+              "fresh_input_tokens": {
+                "n": 1,
+                "mean": 59890.0,
+                "median": 59890.0,
+                "min": 59890.0,
+                "max": 59890.0
+              },
+              "cached_input_tokens": {
+                "n": 1,
+                "mean": 144426.0,
+                "median": 144426.0,
+                "min": 144426.0,
+                "max": 144426.0
+              },
+              "total_input_tokens": {
+                "n": 1,
+                "mean": 204316.0,
+                "median": 204316.0,
+                "min": 204316.0,
+                "max": 204316.0
+              },
+              "output_tokens": {
+                "n": 1,
+                "mean": 7398.0,
+                "median": 7398.0,
+                "min": 7398.0,
+                "max": 7398.0
+              },
+              "execution_wall_s": {
+                "n": 1,
+                "mean": 45.219,
+                "median": 45.219,
+                "min": 45.219,
+                "max": 45.219
+              },
+              "mcp_calls_total": {
+                "n": 1,
+                "mean": 0.0,
+                "median": 0.0,
+                "min": 0.0,
+                "max": 0.0
+              },
+              "native_tool_calls_total": {
+                "n": 1,
+                "mean": 7.0,
+                "median": 7.0,
+                "min": 7.0,
+                "max": 7.0
+              },
+              "duplicate_evidence_count": {
+                "n": 1,
+                "mean": 0.0,
+                "median": 0.0,
+                "min": 0.0,
+                "max": 0.0
+              },
+              "all_runs": {
+                "n": 1,
+                "mean": null,
+                "median": null,
+                "min": null,
+                "max": null
+              }
+            },
+            "with_ontograph": {
+              "correctness_score": {
+                "n": 1,
+                "mean": 1.0,
+                "median": 1.0,
+                "min": 1.0,
+                "max": 1.0
+              },
+              "fresh_input_tokens": {
+                "n": 1,
+                "mean": 60992.0,
+                "median": 60992.0,
+                "min": 60992.0,
+                "max": 60992.0
+              },
+              "cached_input_tokens": {
+                "n": 1,
+                "mean": 197806.0,
+                "median": 197806.0,
+                "min": 197806.0,
+                "max": 197806.0
+              },
+              "total_input_tokens": {
+                "n": 1,
+                "mean": 258798.0,
+                "median": 258798.0,
+                "min": 258798.0,
+                "max": 258798.0
+              },
+              "output_tokens": {
+                "n": 1,
+                "mean": 7184.0,
+                "median": 7184.0,
+                "min": 7184.0,
+                "max": 7184.0
+              },
+              "execution_wall_s": {
+                "n": 1,
+                "mean": 52.247,
+                "median": 52.247,
+                "min": 52.247,
+                "max": 52.247
+              },
+              "mcp_calls_total": {
+                "n": 1,
+                "mean": 4.0,
+                "median": 4.0,
+                "min": 4.0,
+                "max": 4.0
+              },
+              "native_tool_calls_total": {
+                "n": 1,
+                "mean": 4.0,
+                "median": 4.0,
+                "min": 4.0,
+                "max": 4.0
+              },
+              "duplicate_evidence_count": {
+                "n": 1,
+                "mean": 0.0,
+                "median": 0.0,
+                "min": 0.0,
+                "max": 0.0
+              },
+              "all_runs": {
+                "n": 1,
+                "mean": null,
+                "median": null,
+                "min": null,
+                "max": null
+              }
+            }
+          },
+          "delta_pct_mean_with_vs_without": {
+            "correctness_score": 0.0,
+            "fresh_input_tokens": 1.84,
+            "cached_input_tokens": 36.96,
+            "total_input_tokens": 26.67,
+            "output_tokens": -2.89,
+            "execution_wall_s": 15.54,
+            "mcp_calls_total": null,
+            "native_tool_calls_total": -42.86,
+            "duplicate_evidence_count": null
+          }
+        },
+        "per_category": {
+          "bug_localization": {
+            "by_arm": {
+              "without_ontograph": {
+                "correctness_score": {
+                  "n": 1,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "max": 1.0
+                },
+                "fresh_input_tokens": {
+                  "n": 1,
+                  "mean": 59890.0,
+                  "median": 59890.0,
+                  "min": 59890.0,
+                  "max": 59890.0
+                },
+                "cached_input_tokens": {
+                  "n": 1,
+                  "mean": 144426.0,
+                  "median": 144426.0,
+                  "min": 144426.0,
+                  "max": 144426.0
+                },
+                "total_input_tokens": {
+                  "n": 1,
+                  "mean": 204316.0,
+                  "median": 204316.0,
+                  "min": 204316.0,
+                  "max": 204316.0
+                },
+                "output_tokens": {
+                  "n": 1,
+                  "mean": 7398.0,
+                  "median": 7398.0,
+                  "min": 7398.0,
+                  "max": 7398.0
+                },
+                "execution_wall_s": {
+                  "n": 1,
+                  "mean": 45.219,
+                  "median": 45.219,
+                  "min": 45.219,
+                  "max": 45.219
+                },
+                "mcp_calls_total": {
+                  "n": 1,
+                  "mean": 0.0,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "max": 0.0
+                },
+                "native_tool_calls_total": {
+                  "n": 1,
+                  "mean": 7.0,
+                  "median": 7.0,
+                  "min": 7.0,
+                  "max": 7.0
+                },
+                "duplicate_evidence_count": {
+                  "n": 1,
+                  "mean": 0.0,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "max": 0.0
+                },
+                "all_runs": {
+                  "n": 1,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "max": null
+                }
+              },
+              "with_ontograph": {
+                "correctness_score": {
+                  "n": 1,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "max": 1.0
+                },
+                "fresh_input_tokens": {
+                  "n": 1,
+                  "mean": 60992.0,
+                  "median": 60992.0,
+                  "min": 60992.0,
+                  "max": 60992.0
+                },
+                "cached_input_tokens": {
+                  "n": 1,
+                  "mean": 197806.0,
+                  "median": 197806.0,
+                  "min": 197806.0,
+                  "max": 197806.0
+                },
+                "total_input_tokens": {
+                  "n": 1,
+                  "mean": 258798.0,
+                  "median": 258798.0,
+                  "min": 258798.0,
+                  "max": 258798.0
+                },
+                "output_tokens": {
+                  "n": 1,
+                  "mean": 7184.0,
+                  "median": 7184.0,
+                  "min": 7184.0,
+                  "max": 7184.0
+                },
+                "execution_wall_s": {
+                  "n": 1,
+                  "mean": 52.247,
+                  "median": 52.247,
+                  "min": 52.247,
+                  "max": 52.247
+                },
+                "mcp_calls_total": {
+                  "n": 1,
+                  "mean": 4.0,
+                  "median": 4.0,
+                  "min": 4.0,
+                  "max": 4.0
+                },
+                "native_tool_calls_total": {
+                  "n": 1,
+                  "mean": 4.0,
+                  "median": 4.0,
+                  "min": 4.0,
+                  "max": 4.0
+                },
+                "duplicate_evidence_count": {
+                  "n": 1,
+                  "mean": 0.0,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "max": 0.0
+                },
+                "all_runs": {
+                  "n": 1,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "max": null
+                }
+              }
+            },
+            "delta_pct_mean_with_vs_without": {
+              "correctness_score": 0.0,
+              "fresh_input_tokens": 1.84,
+              "cached_input_tokens": 36.96,
+              "total_input_tokens": 26.67,
+              "output_tokens": -2.89,
+              "execution_wall_s": 15.54,
+              "mcp_calls_total": null,
+              "native_tool_calls_total": -42.86,
+              "duplicate_evidence_count": null
+            }
+          }
+        },
+        "per_task": {
+          "task1_python_backend": {
+            "by_arm": {
+              "without_ontograph": {
+                "correctness_score": {
+                  "n": 1,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "max": 1.0
+                },
+                "fresh_input_tokens": {
+                  "n": 1,
+                  "mean": 59890.0,
+                  "median": 59890.0,
+                  "min": 59890.0,
+                  "max": 59890.0
+                },
+                "cached_input_tokens": {
+                  "n": 1,
+                  "mean": 144426.0,
+                  "median": 144426.0,
+                  "min": 144426.0,
+                  "max": 144426.0
+                },
+                "total_input_tokens": {
+                  "n": 1,
+                  "mean": 204316.0,
+                  "median": 204316.0,
+                  "min": 204316.0,
+                  "max": 204316.0
+                },
+                "output_tokens": {
+                  "n": 1,
+                  "mean": 7398.0,
+                  "median": 7398.0,
+                  "min": 7398.0,
+                  "max": 7398.0
+                },
+                "execution_wall_s": {
+                  "n": 1,
+                  "mean": 45.219,
+                  "median": 45.219,
+                  "min": 45.219,
+                  "max": 45.219
+                },
+                "mcp_calls_total": {
+                  "n": 1,
+                  "mean": 0.0,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "max": 0.0
+                },
+                "native_tool_calls_total": {
+                  "n": 1,
+                  "mean": 7.0,
+                  "median": 7.0,
+                  "min": 7.0,
+                  "max": 7.0
+                },
+                "duplicate_evidence_count": {
+                  "n": 1,
+                  "mean": 0.0,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "max": 0.0
+                },
+                "all_runs": {
+                  "n": 1,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "max": null
+                }
+              },
+              "with_ontograph": {
+                "correctness_score": {
+                  "n": 1,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "max": 1.0
+                },
+                "fresh_input_tokens": {
+                  "n": 1,
+                  "mean": 60992.0,
+                  "median": 60992.0,
+                  "min": 60992.0,
+                  "max": 60992.0
+                },
+                "cached_input_tokens": {
+                  "n": 1,
+                  "mean": 197806.0,
+                  "median": 197806.0,
+                  "min": 197806.0,
+                  "max": 197806.0
+                },
+                "total_input_tokens": {
+                  "n": 1,
+                  "mean": 258798.0,
+                  "median": 258798.0,
+                  "min": 258798.0,
+                  "max": 258798.0
+                },
+                "output_tokens": {
+                  "n": 1,
+                  "mean": 7184.0,
+                  "median": 7184.0,
+                  "min": 7184.0,
+                  "max": 7184.0
+                },
+                "execution_wall_s": {
+                  "n": 1,
+                  "mean": 52.247,
+                  "median": 52.247,
+                  "min": 52.247,
+                  "max": 52.247
+                },
+                "mcp_calls_total": {
+                  "n": 1,
+                  "mean": 4.0,
+                  "median": 4.0,
+                  "min": 4.0,
+                  "max": 4.0
+                },
+                "native_tool_calls_total": {
+                  "n": 1,
+                  "mean": 4.0,
+                  "median": 4.0,
+                  "min": 4.0,
+                  "max": 4.0
+                },
+                "duplicate_evidence_count": {
+                  "n": 1,
+                  "mean": 0.0,
+                  "median": 0.0,
+                  "min": 0.0,
+                  "max": 0.0
+                },
+                "all_runs": {
+                  "n": 1,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "max": null
+                }
+              }
+            },
+            "delta_pct_mean_with_vs_without": {
+              "correctness_score": 0.0,
+              "fresh_input_tokens": 1.84,
+              "cached_input_tokens": 36.96,
+              "total_input_tokens": 26.67,
+              "output_tokens": -2.89,
+              "execution_wall_s": 15.54,
+              "mcp_calls_total": null,
+              "native_tool_calls_total": -42.86,
+              "duplicate_evidence_count": null
+            }
+          }
+        }
+      }
+    }
+  },
+  "runs": [
+    {
+      "task_id": "task1_python_backend",
+      "category": "bug_localization",
+      "arm": "baseline",
+      "repeat": 1,
+      "status": "OK",
+      "exit_code": 0,
+      "wall_seconds": 52.326,
+      "raw_ndjson": "/home/loki/Code/OntoGraph/reports/phase06_research/blind_posthog_ab/smoke/raw/task1_python_backend__baseline__r1.ndjson",
+      "stderr_tail": "warning: --mode plan has no effect while slash command expansion is disabled.",
+      "conversation_id": "9b969f01-64b2-47a6-8ddd-8bd98f3451c0",
+      "terminal_status": "SUCCESS",
+      "denied_actions_count": 0,
+      "duration_seconds": 45.218917164,
+      "num_turns": 1,
+      "llm_steps": 5,
+      "input_tokens": 59890,
+      "cache_read_tokens": 144426,
+      "cumulative_input": 204316,
+      "cache_hit_ratio": 0.7069,
+      "output_tokens": 7398,
+      "thinking_tokens": 4359,
+      "total_tokens": 67288,
+      "init_has_mcp_tool": true,
+      "raw_call_1_tool": "run_command",
+      "call_1_tool": "run_command",
+      "call_1_is_ontograph": false,
+      "mcp_schema_reads": 0,
+      "mcp_calls_total": 0,
+      "mcp_calls_by_tool": {},
+      "mcp_payload_bytes": 0,
+      "mcp_error_count": 0,
+      "first_mcp_error": null,
+      "active_rankers": [],
+      "native_calls_total": 7,
+      "native_calls_by_tool": {
+        "run_command": 3,
+        "read_file": 4
+      },
+      "tool_calls_seq": [
+        {
+          "step_index": 2,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "run_command",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 84,
+          "duration_seconds": 0.279424656
+        },
+        {
+          "step_index": 4,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "run_command",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 1665,
+          "duration_seconds": 0.31655624
+        },
+        {
+          "step_index": 6,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.92886057
+        },
+        {
+          "step_index": 7,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 21,
+          "duration_seconds": 0.899962622
+        },
+        {
+          "step_index": 8,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.725443019
+        },
+        {
+          "step_index": 9,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.671696559
+        },
+        {
+          "step_index": 11,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "run_command",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 7948,
+          "duration_seconds": 1.210217122
+        }
+      ],
+      "event_count": 347,
+      "response_preview": "Both issues live in [posthog/api/event_filter_config.py](file:///home/loki/benchmarks/posthog_nogit/posthog/api/event_filter_config.py) and [posthog/models/event_filter_config.py](file:///home/loki/benchmarks/posthog_nogit/posthog/models/event_filter_config.py).\n\n---\n\n### Issue 1: Empty JSON object `{}` is accepted for `filter_tree`\n\n#### Root cause\nTruthiness checks (`if value:` / `if self.filter_tree:`) treat `{}` (and other falsy non-`None` values such as `[]`, `\"\"`, `0`, `False`) as absent, ",
+      "correctness_score": 1.0,
+      "all_required_hit": true,
+      "file_recall": 1.0,
+      "symbol_recall": 1.0,
+      "concept_recall": 1.0,
+      "matched_files": [
+        "posthog/api/event_filter_config.py",
+        "posthog/models/event_filter_config.py"
+      ],
+      "missing_files": [],
+      "matched_symbols": [
+        "EventFilterConfigSerializer",
+        "validate_filter_tree",
+        "prune_filter_tree",
+        "run_test_cases",
+        "evaluate_filter_tree"
+      ],
+      "missing_symbols": [],
+      "matched_concepts": [
+        "if value:",
+        "not false",
+        "prune_filter_tree",
+        "clean()"
+      ],
+      "missing_concepts": []
+    },
+    {
+      "task_id": "task1_python_backend",
+      "category": "bug_localization",
+      "arm": "guided",
+      "repeat": 1,
+      "status": "OK",
+      "exit_code": 0,
+      "wall_seconds": 58.77,
+      "raw_ndjson": "/home/loki/Code/OntoGraph/reports/phase06_research/blind_posthog_ab/smoke/raw/task1_python_backend__guided__r1.ndjson",
+      "stderr_tail": "warning: --mode plan has no effect while slash command expansion is disabled.",
+      "conversation_id": "adfddc6a-e2e7-4067-9151-3507f6e5f255",
+      "terminal_status": "SUCCESS",
+      "denied_actions_count": 0,
+      "duration_seconds": 52.247271427,
+      "num_turns": 1,
+      "llm_steps": 6,
+      "input_tokens": 60992,
+      "cache_read_tokens": 197806,
+      "cumulative_input": 258798,
+      "cache_hit_ratio": 0.7643,
+      "output_tokens": 7184,
+      "thinking_tokens": 3608,
+      "total_tokens": 68176,
+      "init_has_mcp_tool": true,
+      "raw_call_1_tool": "read_file",
+      "call_1_tool": "locate_bug",
+      "call_1_is_ontograph": true,
+      "mcp_schema_reads": 7,
+      "mcp_calls_total": 4,
+      "mcp_calls_by_tool": {
+        "locate_bug": 1,
+        "trace_dependencies": 3
+      },
+      "mcp_payload_bytes": 11913,
+      "mcp_error_count": 0,
+      "first_mcp_error": null,
+      "active_rankers": [
+        "compact_gnn"
+      ],
+      "native_calls_total": 4,
+      "native_calls_by_tool": {
+        "read_file": 4
+      },
+      "tool_calls_seq": [
+        {
+          "step_index": 2,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": true,
+          "output_bytes": 18,
+          "duration_seconds": 0.753841698
+        },
+        {
+          "step_index": 3,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": true,
+          "output_bytes": 18,
+          "duration_seconds": 0.717345334
+        },
+        {
+          "step_index": 4,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": true,
+          "output_bytes": 19,
+          "duration_seconds": 0.640086566
+        },
+        {
+          "step_index": 5,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": true,
+          "output_bytes": 18,
+          "duration_seconds": 0.444948856
+        },
+        {
+          "step_index": 6,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": true,
+          "output_bytes": 19,
+          "duration_seconds": 0.390458312
+        },
+        {
+          "step_index": 7,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": true,
+          "output_bytes": 18,
+          "duration_seconds": 0.302024958
+        },
+        {
+          "step_index": 9,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "locate_bug",
+          "is_ontograph": true,
+          "is_mcp_schema_read": false,
+          "output_bytes": 6558,
+          "duration_seconds": 3.691016769
+        },
+        {
+          "step_index": 10,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": true,
+          "output_bytes": 18,
+          "duration_seconds": 3.654522022
+        },
+        {
+          "step_index": 12,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.662866535
+        },
+        {
+          "step_index": 13,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 21,
+          "duration_seconds": 0.468792063
+        },
+        {
+          "step_index": 14,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "trace_dependencies",
+          "is_ontograph": true,
+          "is_mcp_schema_read": false,
+          "output_bytes": 1942,
+          "duration_seconds": 1.512875337
+        },
+        {
+          "step_index": 15,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "trace_dependencies",
+          "is_ontograph": true,
+          "is_mcp_schema_read": false,
+          "output_bytes": 2291,
+          "duration_seconds": 2.464947637
+        },
+        {
+          "step_index": 17,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.505391581
+        },
+        {
+          "step_index": 18,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "trace_dependencies",
+          "is_ontograph": true,
+          "is_mcp_schema_read": false,
+          "output_bytes": 1122,
+          "duration_seconds": 1.368875931
+        },
+        {
+          "step_index": 20,
+          "step_type": "tool",
+          "state": "DONE",
+          "tool_name": "read_file",
+          "is_ontograph": false,
+          "is_mcp_schema_read": false,
+          "output_bytes": 22,
+          "duration_seconds": 0.197576497
+        }
+      ],
+      "event_count": 434,
+      "response_preview": "Both issues live in [posthog/api/event_filter_config.py](file:///home/loki/benchmarks/posthog_nogit/posthog/api/event_filter_config.py) and [posthog/models/event_filter_config.py](file:///home/loki/benchmarks/posthog_nogit/posthog/models/event_filter_config.py).\n\n---\n\n### 1. Empty JSON object `{}` accepted for `filter_tree`\n\n**Root cause**\nTruthiness checks (`if value:` / `if self.filter_tree:`) treat `{}` as falsy and skip validation and pruning entirely, even though `validate_filter_tree({})` ",
+      "correctness_score": 1.0,
+      "all_required_hit": true,
+      "file_recall": 1.0,
+      "symbol_recall": 1.0,
+      "concept_recall": 1.0,
+      "matched_files": [
+        "posthog/api/event_filter_config.py",
+        "posthog/models/event_filter_config.py"
+      ],
+      "missing_files": [],
+      "matched_symbols": [
+        "EventFilterConfigSerializer",
+        "validate_filter_tree",
+        "prune_filter_tree",
+        "run_test_cases",
+        "evaluate_filter_tree"
+      ],
+      "missing_symbols": [],
+      "matched_concepts": [
+        "if value:",
+        "not false",
+        "prune_filter_tree",
+        "clean()"
+      ],
+      "missing_concepts": []
+    }
+  ]
+}
