@@ -92,30 +92,45 @@
     }));
     let w = 1280;
     let h = 800;
+    let mx = 0.5;
+    let my = 0.5;
+    let curMx = 0.5;
+    let curMy = 0.5;
+
+    window.addEventListener("pointermove", (e) => {
+      mx = e.clientX / Math.max(1, w);
+      my = e.clientY / Math.max(1, h);
+    }, { passive: true });
 
     const draw = (now) => {
       const dark = document.documentElement.getAttribute("data-theme") !== "light";
-      const t = reduced ? 0 : now * 0.00022;
-      ctx.fillStyle = dark ? "#030305" : "#f5f6fa";
+      const t = reduced ? 0 : now * 0.00032;
+      curMx += (mx - curMx) * 0.08;
+      curMy += (my - curMy) * 0.08;
+      const sx = (curMx - 0.5) * w * 0.08;
+      const sy = (curMy - 0.5) * h * 0.06;
+
+      ctx.fillStyle = dark ? "#04060d" : "#f5f6fa";
       ctx.fillRect(0, 0, w, h);
 
-      const g1 = ctx.createRadialGradient(w * 0.8, h * 0.18, 0, w * 0.8, h * 0.18, Math.max(w, h) * 0.58);
-      g1.addColorStop(0, dark ? "rgba(255, 93, 46, 0.24)" : "rgba(224, 83, 39, 0.12)");
-      g1.addColorStop(0.36, dark ? "rgba(255, 156, 84, 0.11)" : "rgba(255, 156, 84, 0.05)");
-      g1.addColorStop(0.7, dark ? "rgba(134, 197, 255, 0.05)" : "rgba(51, 98, 230, 0.02)");
+      const g0 = ctx.createRadialGradient(w * 0.55 + sx, h * 0.44 + sy, 0, w * 0.55 + sx, h * 0.44 + sy, Math.max(w, h) * 0.72);
+      g0.addColorStop(0, dark ? "rgba(30, 92, 230, 0.34)" : "rgba(51, 98, 230, 0.14)");
+      g0.addColorStop(0.45, dark ? "rgba(12, 34, 92, 0.28)" : "rgba(51, 98, 230, 0.06)");
+      g0.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = g0;
+      ctx.fillRect(0, 0, w, h);
+
+      const g1 = ctx.createRadialGradient(w * 0.62 + sx * 1.4, h * 0.48 + sy * 1.2 + Math.sin(t) * 24, 0, w * 0.62 + sx * 1.4, h * 0.48 + sy * 1.2, Math.max(w, h) * 0.36);
+      g1.addColorStop(0, dark ? "rgba(255, 109, 63, 0.32)" : "rgba(224, 83, 39, 0.14)");
+      g1.addColorStop(0.32, dark ? "rgba(110, 178, 255, 0.22)" : "rgba(51, 98, 230, 0.08)");
+      g1.addColorStop(0.68, dark ? "rgba(76, 224, 179, 0.08)" : "rgba(36, 94, 59, 0.03)");
       g1.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = g1;
       ctx.fillRect(0, 0, w, h);
 
-      const g2 = ctx.createRadialGradient(w * 0.68, h * 0.66, 0, w * 0.68, h * 0.66, Math.max(w, h) * 0.44);
-      g2.addColorStop(0, dark ? "rgba(134, 197, 255, 0.14)" : "rgba(51, 98, 230, 0.07)");
-      g2.addColorStop(1, "rgba(0, 0, 0, 0)");
-      ctx.fillStyle = g2;
-      ctx.fillRect(0, 0, w, h);
-
       const pts = nodes.map((n) => ({
-        x: (n.bx + Math.sin(t + n.p) * 0.025) * w,
-        y: (n.by + Math.cos(t * 0.8 + n.p) * 0.02) * h,
+        x: (n.bx + Math.sin(t + n.p) * 0.025) * w + sx * 0.35,
+        y: (n.by + Math.cos(t * 0.8 + n.p) * 0.02) * h + sy * 0.35,
         sig: n.sig,
       }));
       ctx.lineWidth = 1;

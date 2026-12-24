@@ -1,11 +1,11 @@
 :root {
   color-scheme: dark;
-  --bg: #030305;
-  --bg-elev: #07080b;
-  --surface: rgba(8, 9, 14, 0.82);
-  --surface-strong: rgba(6, 7, 11, 0.92);
-  --surface-solid: #0a0b10;
-  --surface-sunk: #050609;
+  --bg: #04060d;
+  --bg-elev: #070b16;
+  --surface: rgba(7, 10, 20, 0.80);
+  --surface-strong: rgba(6, 9, 18, 0.90);
+  --surface-solid: #0a0e1b;
+  --surface-sunk: rgba(5, 7, 15, 0.86);
   --surface-hover: rgba(247, 248, 250, 0.055);
 
   --text: #f7f8fa;
