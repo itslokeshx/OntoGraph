@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+import zlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -10,7 +11,7 @@ from typing import Any, Literal
 import numpy as np
 
 from ontograph.training.features import FeaturePreprocessor, compute_c1_baseline_score
-from ontograph.training.schema import SLOT_IS_DIRECT_ANCHOR
+from ontograph.training.schema import RELATION_PAIR_MAP, SLOT_IS_DIRECT_ANCHOR
 
 RelationMode = Literal["typed", "homogenized", "drop_edges"]
 
@@ -124,6 +125,8 @@ def collate_graph_batch(
     *,
     relation_mode: RelationMode = "typed",
     use_edge_conf: bool = True,
+    shuffle_edges: bool = False,
+    edge_shuffle_seed: int = 42,
     sample_weights: Mapping[int, float] | Sequence[float] | None = None,
 ) -> tuple[GraphBatchInputs, GraphBatchLabels]:
     """Pack independent case graphs into one disconnected batch with exact index offsetting."""
@@ -185,11 +188,48 @@ def collate_graph_batch(
         n_batch_chunks.append(np.full(nm, b_pos, dtype=np.int64))
 
         if relation_mode == "drop_edges" or case.edge_src.size == 0:
+            local_src = np.zeros(0, dtype=np.int32)
+            local_dst = np.zeros(0, dtype=np.int32)
             esrc = np.zeros(0, dtype=np.int64)
             edst = np.zeros(0, dtype=np.int64)
             erel = np.zeros(0, dtype=np.int64)
             econf = np.zeros(0, dtype=np.float32)
+        elif shuffle_edges and case.edge_src.size >= 4:
+            rng_sh = np.random.default_rng(
+                (int(edge_shuffle_seed) * 1000003 + zlib.crc32(case.instance_id.encode("utf-8")))
+                & 0xFFFFFFFF
+            )
+            fwd_mask = case.edge_rel < 9
+            fwd_src = case.edge_src[fwd_mask]
+            fwd_dst = case.edge_dst[fwd_mask]
+            fwd_rel = case.edge_rel[fwd_mask]
+            fwd_conf = case.edge_conf[fwd_mask]
+            new_dst = fwd_dst.copy()
+            for r_val in np.unique(fwd_rel):
+                r_idx = np.flatnonzero(fwd_rel == r_val)
+                if r_idx.size >= 2:
+                    new_dst[r_idx] = fwd_dst[rng_sh.permutation(r_idx)]
+            rev_src = new_dst
+            rev_dst = fwd_src
+            rev_rel = np.asarray(
+                [RELATION_PAIR_MAP[int(r_v)] for r_v in fwd_rel.tolist()], dtype=np.int8
+            )
+            rev_conf = fwd_conf
+            local_src = np.concatenate([fwd_src, rev_src]).astype(np.int32)
+            local_dst = np.concatenate([new_dst, rev_dst]).astype(np.int32)
+            raw_rel = np.concatenate([fwd_rel, rev_rel]).astype(np.int64)
+            raw_conf = np.concatenate([fwd_conf, rev_conf]).astype(np.float32)
+            esrc = local_src.astype(np.int64) + n_base
+            edst = local_dst.astype(np.int64) + n_base
+            erel = (
+                np.zeros(esrc.shape[0], dtype=np.int64)
+                if relation_mode == "homogenized"
+                else raw_rel
+            )
+            econf = raw_conf if use_edge_conf else np.ones(esrc.shape[0], dtype=np.float32)
         else:
+            local_src = case.edge_src
+            local_dst = case.edge_dst
             esrc = case.edge_src.astype(np.int64, copy=True) + n_base
             edst = case.edge_dst.astype(np.int64, copy=True) + n_base
             if relation_mode == "homogenized":
@@ -202,9 +242,6 @@ def collate_graph_batch(
                 else np.ones(esrc.shape[0], dtype=np.float32)
             )
 
-        # Structural features use original local edge endpoints (same degrees with/without offset).
-        local_src = case.edge_src if relation_mode != "drop_edges" else np.zeros(0, dtype=np.int32)
-        local_dst = case.edge_dst if relation_mode != "drop_edges" else np.zeros(0, dtype=np.int32)
         nstruct_chunks.append(
             compute_node_struct_features(nm, case.node_file_mask, local_src, local_dst)
         )

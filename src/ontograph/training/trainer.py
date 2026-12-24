@@ -57,6 +57,7 @@ class TrainConfig:
     preprocess_mode: PreprocessMode = "standardize"
     relation_mode: RelationMode = "typed"
     use_edge_conf: bool = True
+    shuffle_edges: bool = False
     w_listwise: float = 1.0
     w_pairwise: float = 0.2
     w_residual_reg: float = 0.005
@@ -155,6 +156,8 @@ def evaluate_model(
                 preprocessor,
                 relation_mode=train_cfg.relation_mode,
                 use_edge_conf=train_cfg.use_edge_conf,
+                shuffle_edges=train_cfg.shuffle_edges,
+                edge_shuffle_seed=train_cfg.seed,
             )
             t_in = batch_inputs_to_torch(b_in, device)
             t_lb = batch_labels_to_torch(b_lb, device)
@@ -320,6 +323,8 @@ def train_gnn_experiment(
                     prep,
                     relation_mode=train_cfg.relation_mode,
                     use_edge_conf=train_cfg.use_edge_conf,
+                    shuffle_edges=train_cfg.shuffle_edges,
+                    edge_shuffle_seed=train_cfg.seed,
                     sample_weights=sample_weights,
                 )
                 t_in = batch_inputs_to_torch(b_in, device)
