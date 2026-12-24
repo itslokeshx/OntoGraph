@@ -101,10 +101,10 @@ const PHASE3_MODELS = [
             aria-hidden="true"
             style="position: absolute; left: 0; right: 0; top: 2rem; height: 200px; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none;"
           >
-            <div style="border-top: 1px dashed rgba(186, 214, 255, 0.09);" />
-            <div style="border-top: 1px dashed rgba(186, 214, 255, 0.09);" />
-            <div style="border-top: 1px dashed rgba(186, 214, 255, 0.09);" />
-            <div style="border-top: 1px solid var(--border-strong);" />
+            <div style="border-top: 1px solid rgba(196, 220, 255, 0.08);" />
+            <div style="border-top: 1px solid rgba(196, 220, 255, 0.08);" />
+            <div style="border-top: 1px solid rgba(196, 220, 255, 0.08);" />
+            <div style="border-top: 1px solid rgba(196, 220, 255, 0.24);" />
           </div>
 
           <div style="position: relative; z-index: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 1rem; align-items: end;">
@@ -117,7 +117,7 @@ const PHASE3_MODELS = [
                       {m.ndcg.toFixed(4)}
                     </span>
                     <div
-                      style={`width: 100%; height: ${barPx}px; border-radius: 8px 8px 3px 3px; background: ${m.highlight ? "linear-gradient(180deg, #d8eeff 0%, #64b8ff 56%, rgba(44, 122, 245, 0.44) 100%)" : "linear-gradient(180deg, rgba(186, 214, 255, 0.30) 0%, rgba(186, 214, 255, 0.14) 100%)"}; ${m.highlight ? "border-top: 2px solid #f2f9ff; box-shadow: 0 -6px 24px rgba(100, 184, 255, 0.28);" : "border: 1px solid rgba(186, 214, 255, 0.16); border-bottom: none;"}`}
+                      style={`width: 100%; height: ${barPx}px; border-radius: 4px 4px 0 0; background-color: ${m.highlight ? "#64b8ff" : "#364156"}; ${m.highlight ? "" : "border: 1px solid rgba(196, 220, 255, 0.16); border-bottom: none;"}`}
                     />
                   </div>
                   <div style="text-align: center; display: grid; gap: 0.12rem;">

@@ -68,21 +68,6 @@ const verifyCmd = "ontograph ui --workspace /path/to/your/project";
     </div>
   </section>
 
-  <section id="connect" class="og-section">
-    <div class="og-container">
-      <div class="og-section-head">
-        <h2>
-          How files are connected.<br />
-          <span class="og-muted-line">Imports, calls, routes, and data writes.</span>
-        </h2>
-        <p>
-          Drag to orbit or click any file. Static graph edges let your agent walk straight from a UI button or HTTP route to the faulty backend handler.
-        </p>
-      </div>
-      <FileConstellationStage client:visible />
-    </div>
-  </section>
-
   <section id="benchmarks" class="og-section">
     <div class="og-container">
       <div class="og-section-head">
@@ -95,6 +80,21 @@ const verifyCmd = "ontograph ui --workspace /path/to/your/project";
         </p>
       </div>
       <FrontierBenchmarks client:visible />
+    </div>
+  </section>
+
+  <section id="connect" class="og-section">
+    <div class="og-container">
+      <div class="og-section-head">
+        <h2>
+          How files are connected.<br />
+          <span class="og-muted-line">Imports, calls, routes, and data writes.</span>
+        </h2>
+        <p>
+          Drag to orbit or click any file. Static graph edges let your agent walk straight from a UI button or HTTP route to the faulty backend handler.
+        </p>
+      </div>
+      <FileConstellationStage client:visible />
     </div>
   </section>
 

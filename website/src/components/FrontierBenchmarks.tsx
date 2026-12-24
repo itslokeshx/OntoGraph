@@ -340,7 +340,15 @@ export default function FrontierBenchmarks() {
 
           <div style={{ display: "flex", alignItems: "center", gap: "1.25rem", flexWrap: "wrap" }}>
             <div style={{ display: "inline-flex", alignItems: "center", gap: "0.45rem", fontSize: "0.8rem", color: "var(--text-muted)" }}>
-              <span style={{ width: "10px", height: "10px", borderRadius: "2px", background: "rgba(186, 214, 255, 0.30)" }} />
+              <span
+                style={{
+                  width: "10px",
+                  height: "10px",
+                  borderRadius: "2px",
+                  backgroundColor: "#364156",
+                  border: "1px solid rgba(196, 220, 255, 0.22)",
+                }}
+              />
               Without OntoGraph
             </div>
             <div style={{ display: "inline-flex", alignItems: "center", gap: "0.45rem", fontSize: "0.8rem", color: "var(--text)" }}>
@@ -349,7 +357,7 @@ export default function FrontierBenchmarks() {
                   width: "10px",
                   height: "10px",
                   borderRadius: "2px",
-                  background: "linear-gradient(180deg, var(--amber), var(--signal))",
+                  backgroundColor: "#64b8ff",
                 }}
               />
               With OntoGraph
@@ -401,7 +409,7 @@ export default function FrontierBenchmarks() {
                       <div
                         style={{
                           flex: 1,
-                          borderTop: tIdx === 4 ? "1px solid var(--border-strong)" : "1px dashed rgba(186, 214, 255, 0.08)",
+                          borderTop: tIdx === 4 ? "1px solid rgba(196, 220, 255, 0.24)" : "1px solid rgba(196, 220, 255, 0.08)",
                         }}
                       />
                     </div>
@@ -470,9 +478,10 @@ export default function FrontierBenchmarks() {
                               transition={{ duration: 0.62, delay: idx * 0.05, ease: [0.22, 1, 0.36, 1] }}
                               style={{
                                 width: "100%",
-                                borderRadius: "6px 6px 0 0",
-                                background: "linear-gradient(180deg, rgba(186, 214, 255, 0.34) 0%, rgba(186, 214, 255, 0.12) 100%)",
-                                borderTop: "2px solid rgba(186, 214, 255, 0.45)",
+                                borderRadius: "4px 4px 0 0",
+                                backgroundColor: "#364156",
+                                border: "1px solid rgba(196, 220, 255, 0.16)",
+                                borderBottom: "none",
                               }}
                             />
                           </div>
@@ -487,14 +496,8 @@ export default function FrontierBenchmarks() {
                               transition={{ duration: 0.72, delay: idx * 0.05 + 0.08, ease: [0.22, 1, 0.36, 1] }}
                               style={{
                                 width: "100%",
-                                borderRadius: "6px 6px 0 0",
-                                background: m.improved
-                                  ? "linear-gradient(180deg, #d8eeff 0%, #64b8ff 54%, rgba(44, 122, 245, 0.44) 100%)"
-                                  : "linear-gradient(180deg, #cfd9ea 0%, #8698b6 70%, rgba(116, 134, 166, 0.36) 100%)",
-                                borderTop: m.improved ? "2px solid #f2f9ff" : "2px solid #e2eaf8",
-                                boxShadow: m.improved
-                                  ? "0 -6px 24px rgba(100, 184, 255, 0.28)"
-                                  : "0 -4px 16px rgba(158, 182, 216, 0.16)",
+                                borderRadius: "4px 4px 0 0",
+                                backgroundColor: m.improved ? "#64b8ff" : "#8ba3c4",
                               }}
                             />
                           </div>
@@ -551,7 +554,7 @@ export default function FrontierBenchmarks() {
                     <span className="font-mono hidden sm:inline" style={{ fontSize: "0.66rem", color: "var(--text-dim)", width: "34px", textAlign: "right", flexShrink: 0 }}>
                       {tick}
                     </span>
-                    <div style={{ flex: 1, borderTop: tIdx === 4 ? "1px solid var(--border-strong)" : "1px dashed rgba(186, 214, 255, 0.08)" }} />
+                    <div style={{ flex: 1, borderTop: tIdx === 4 ? "1px solid rgba(196, 220, 255, 0.24)" : "1px solid rgba(196, 220, 255, 0.08)" }} />
                   </div>
                 ))}
               </div>
@@ -623,9 +626,10 @@ export default function FrontierBenchmarks() {
                               transition={{ duration: 0.62, delay: idx * 0.06, ease: [0.22, 1, 0.36, 1] }}
                               style={{
                                 width: "100%",
-                                borderRadius: "6px 6px 0 0",
-                                background: "linear-gradient(180deg, rgba(186, 214, 255, 0.34) 0%, rgba(186, 214, 255, 0.12) 100%)",
-                                borderTop: "2px solid rgba(186, 214, 255, 0.45)",
+                                borderRadius: "4px 4px 0 0",
+                                backgroundColor: "#364156",
+                                border: "1px solid rgba(196, 220, 255, 0.16)",
+                                borderBottom: "none",
                               }}
                             />
                           </div>
@@ -640,14 +644,8 @@ export default function FrontierBenchmarks() {
                               transition={{ duration: 0.72, delay: idx * 0.06 + 0.08, ease: [0.22, 1, 0.36, 1] }}
                               style={{
                                 width: "100%",
-                                borderRadius: "6px 6px 0 0",
-                                background: m.improved
-                                  ? "linear-gradient(180deg, #d8eeff 0%, #64b8ff 54%, rgba(44, 122, 245, 0.44) 100%)"
-                                  : "linear-gradient(180deg, #cfd9ea 0%, #8698b6 70%, rgba(116, 134, 166, 0.36) 100%)",
-                                borderTop: m.improved ? "2px solid #f2f9ff" : "2px solid #e2eaf8",
-                                boxShadow: m.improved
-                                  ? "0 -6px 24px rgba(100, 184, 255, 0.28)"
-                                  : "0 -4px 16px rgba(158, 182, 216, 0.16)",
+                                borderRadius: "4px 4px 0 0",
+                                backgroundColor: m.improved ? "#64b8ff" : "#8ba3c4",
                               }}
                             />
                           </div>
