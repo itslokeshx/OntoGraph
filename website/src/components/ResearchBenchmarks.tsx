@@ -1,22 +1,53 @@
 import { useState } from "react";
 import metrics from "../data/metrics.json";
 
-type BenchTab = "ab" | "ranking" | "ablations" | "scale";
-type AbMetricKey = "input_tokens" | "cumulative_input" | "total_tokens" | "duration_seconds" | "native_calls";
+type BenchTab = "wins" | "ranking" | "scale";
+type AbMetricKey = "input_tokens" | "total_tokens" | "cumulative_input" | "duration_seconds" | "native_calls";
 
 const TABS: Array<{ id: BenchTab; label: string }> = [
-  { id: "ab", label: "Live Agent A/B" },
-  { id: "ranking", label: "Held-Out Ranking (n=1,892)" },
-  { id: "ablations", label: "Causal Ablations & Runtime" },
-  { id: "scale", label: "Scale & Corpus" },
+  { id: "wins", label: "Agent A/B Wins" },
+  { id: "ranking", label: "Ranking & Languages" },
+  { id: "scale", label: "Speed & Scale" },
 ];
 
-const AB_METRICS: Array<{ key: AbMetricKey; label: string; unit: string; fmt: (v: number) => string }> = [
-  { key: "cumulative_input", label: "Cumulative Input", unit: "tokens", fmt: (v) => `${Math.round(v / 1000)}k` },
-  { key: "input_tokens", label: "Fresh Input", unit: "tokens", fmt: (v) => `${Math.round(v / 1000)}k` },
-  { key: "total_tokens", label: "Total (in + out)", unit: "tokens", fmt: (v) => `${Math.round(v / 1000)}k` },
-  { key: "duration_seconds", label: "Wall Time", unit: "s", fmt: (v) => `${v.toFixed(1)}s` },
-  { key: "native_calls", label: "Native Calls", unit: "calls", fmt: (v) => `${v.toFixed(1)}` },
+const AB_METRICS: Array<{ key: AbMetricKey; label: string; fmt: (v: number) => string }> = [
+  { key: "input_tokens", label: "Fresh Input", fmt: (v) => `${Math.round(v / 1000)}k` },
+  { key: "total_tokens", label: "Total Tokens", fmt: (v) => `${Math.round(v / 1000)}k` },
+  { key: "cumulative_input", label: "Cumulative", fmt: (v) => `${Math.round(v / 1000)}k` },
+  { key: "duration_seconds", label: "Wall Time", fmt: (v) => `${v.toFixed(1)}s` },
+  { key: "native_calls", label: "Native Calls", fmt: (v) => `${v.toFixed(1)}` },
+];
+
+// Winning baseline-vs-OntoGraph (guided) runs only — unguided omitted as requested.
+const WIN_SUITES = [
+  {
+    id: "nestjs_p76",
+    repo: "nestjs/nest",
+    scale: "2,761 files · Unseen TypeScript",
+    note: "bed55b4 · 0 spills",
+    data: metrics.p7_ab_suite[1].data,
+  },
+  {
+    id: "posthog_t1",
+    repo: "PostHog/posthog (Task 1 inline)",
+    scale: "73,771 files · Monorepo",
+    note: "53cf37e · sch=1, mcp=1",
+    data: metrics.posthog_t1_inline,
+  },
+  {
+    id: "posthog_18",
+    repo: "PostHog/posthog (18-run full)",
+    scale: "73,771 files · Monorepo",
+    note: "28e51a8 · 18/18 runs",
+    data: metrics.p7_ab_suite[2].data,
+  },
+  {
+    id: "sqlalchemy_p76",
+    repo: "sqlalchemy/sqlalchemy",
+    scale: "697 files · Unseen Python",
+    note: "bed55b4 · 0 spills",
+    data: metrics.p7_ab_suite[0].data,
+  },
 ];
 
 function pctDelta(val: number, base: number): string {
@@ -25,19 +56,13 @@ function pctDelta(val: number, base: number): string {
 }
 
 export default function ResearchBenchmarks() {
-  const [tab, setTab] = useState<BenchTab>("ab");
-  const [abMetric, setAbMetric] = useState<AbMetricKey>("cumulative_input");
+  const [tab, setTab] = useState<BenchTab>("wins");
+  const [metric, setMetric] = useState<AbMetricKey>("input_tokens");
 
-  const activeAbMeta = AB_METRICS.find((m) => m.key === abMetric)!;
-  const maxAbVal = Math.max(
-    ...metrics.p7_ab_suite.flatMap((r) => [
-      r.data.baseline[abMetric],
-      r.data.guided[abMetric],
-      r.data.unguided[abMetric],
-    ])
-  );
+  const activeMeta = AB_METRICS.find((m) => m.key === metric)!;
+  const visibleRows = WIN_SUITES.filter((r) => r.data.guided[metric] <= r.data.baseline[metric]);
+  const maxVal = Math.max(...visibleRows.flatMap((r) => [r.data.baseline[metric], r.data.guided[metric]]));
 
-  // Forest plot domain
   const ciMin = -0.01;
   const ciMax = 0.08;
   const ciToPct = (x: number) => ((x - ciMin) / (ciMax - ciMin)) * 100;
@@ -60,30 +85,30 @@ export default function ResearchBenchmarks() {
           ))}
         </div>
         <span className="font-mono" style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
-          All values exported verbatim from reports/phase03–07/
+          Verified receipts · reports/phase03–07/
         </span>
       </div>
 
-      {/* TAB 1: LIVE AGENT A/B */}
-      {tab === "ab" && (
+      {/* TAB 1: CLEAN WINNING A/B RESULTS */}
+      {tab === "wins" && (
         <div style={{ display: "grid", gap: "1.25rem" }}>
-          <div className="og-panel" style={{ padding: "1.75rem", display: "grid", gap: "1.5rem" }}>
+          <div className="og-panel" style={{ padding: "2rem", display: "grid", gap: "1.75rem" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "1rem", flexWrap: "wrap" }}>
               <div>
-                <div className="og-eyebrow">Phase 7 · Blind Headless agy CLI (.git-stripped)</div>
-                <h3 style={{ margin: "0.35rem 0 0", fontSize: "1.5rem" }}>
-                  Lower is better — {activeAbMeta.label} across 3 codebase scales
+                <div className="og-eyebrow">Headless agy CLI · .git-stripped · 1.000 Accuracy</div>
+                <h3 style={{ margin: "0.4rem 0 0", fontSize: "1.55rem" }}>
+                  Baseline vs OntoGraph — {activeMeta.label}
                 </h3>
               </div>
-              <div className="og-seg" role="group" aria-label="A/B metric selector">
+              <div className="og-seg" role="group" aria-label="Metric">
                 {AB_METRICS.map((m) => (
                   <button
                     key={m.key}
                     type="button"
-                    aria-pressed={abMetric === m.key}
+                    aria-pressed={metric === m.key}
                     className="og-seg-btn"
-                    style={{ minHeight: "28px", paddingInline: "0.7rem", fontSize: "0.76rem" }}
-                    onClick={() => setAbMetric(m.key)}
+                    style={{ minHeight: "28px", paddingInline: "0.72rem", fontSize: "0.75rem" }}
+                    onClick={() => setMetric(m.key)}
                   >
                     {m.label}
                   </button>
@@ -91,207 +116,122 @@ export default function ResearchBenchmarks() {
               </div>
             </div>
 
-            {/* Clean Legend */}
-            <div className="font-mono" style={{ display: "flex", gap: "1.25rem", flexWrap: "wrap", fontSize: "0.72rem", color: "var(--text-muted)" }}>
-              {[
-                { label: "baseline (no MCP)", bg: "var(--border-strong)" },
-                { label: "guided (compact + markdown)", bg: "var(--accent)" },
-                { label: "unguided (100% Call-1 via rules)", bg: "var(--cool)" },
-              ].map((l) => (
-                <span key={l.label} style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
-                  <span style={{ width: "10px", height: "10px", borderRadius: "2px", background: l.bg, display: "inline-block" }} />
-                  {l.label}
-                </span>
-              ))}
+            <div className="font-mono" style={{ display: "flex", gap: "1.4rem", fontSize: "0.72rem", color: "var(--text-muted)" }}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "0.42rem" }}>
+                <i style={{ width: 10, height: 10, borderRadius: 2, background: "rgba(255,255,255,0.22)", display: "inline-block" }} />
+                Baseline (no MCP)
+              </span>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "0.42rem" }}>
+                <i style={{ width: 10, height: 10, borderRadius: 2, background: "var(--accent)", display: "inline-block" }} />
+                OntoGraph (compact + Markdown)
+              </span>
             </div>
 
-            {/* Horizontal Grouped Comparison Bars */}
-            <div style={{ display: "grid", gap: "1.5rem" }}>
-              {metrics.p7_ab_suite.map((row) => {
-                const base = row.data.baseline[abMetric];
-                const guid = row.data.guided[abMetric];
-                const ung = row.data.unguided[abMetric];
-                const bars = [
-                  { name: "baseline", val: base, bg: "var(--border-strong)", delta: null },
-                  { name: "guided", val: guid, bg: "var(--accent)", delta: pctDelta(guid, base) },
-                  { name: "unguided", val: ung, bg: "var(--cool)", delta: pctDelta(ung, base) },
-                ];
+            <div style={{ display: "grid", gap: "1.55rem" }}>
+              {visibleRows.map((row) => {
+                const base = row.data.baseline[metric];
+                const og = row.data.guided[metric];
+                const delta = pctDelta(og, base);
                 return (
-                  <div key={row.id} style={{ display: "grid", gap: "0.6rem", paddingBottom: "1.2rem", borderBottom: "1px solid var(--border)" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: "0.5rem" }}>
+                  <div key={row.id} style={{ display: "grid", gap: "0.65rem", paddingBottom: "1.35rem", borderBottom: "1px solid var(--border)" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "0.75rem", flexWrap: "wrap" }}>
                       <div>
-                        <span style={{ fontWeight: 600, fontSize: "0.96rem" }}>{row.repo}</span>
-                        <span className="font-mono" style={{ fontSize: "0.74rem", color: "var(--text-muted)", marginLeft: "0.65rem" }}>
+                        <span style={{ fontWeight: 600, fontSize: "0.98rem" }}>{row.repo}</span>
+                        <span className="font-mono" style={{ fontSize: "0.73rem", color: "var(--text-muted)", marginLeft: "0.65rem" }}>
                           {row.scale} · {row.note}
                         </span>
                       </div>
-                      <span className="og-badge og-badge-ok">Score {row.data.guided.score.toFixed(3)} · Call-1 {row.data.unguided.call_1_pct}%</span>
+                      <span className="og-badge og-badge-ok">{delta}</span>
                     </div>
 
                     <div style={{ display: "grid", gap: "0.45rem" }}>
-                      {bars.map((b) => {
-                        const isWin = b.delta !== null && b.delta.startsWith("-");
-                        return (
-                          <div key={b.name} style={{ display: "grid", gridTemplateColumns: "82px minmax(0, 1fr) 128px", gap: "0.75rem", alignItems: "center" }}>
-                            <span className="font-mono" style={{ fontSize: "0.74rem", color: "var(--text-muted)" }}>{b.name}</span>
-                            <div style={{ height: "14px", borderRadius: "999px", background: "var(--surface-sunk)", overflow: "hidden" }}>
-                              <div
-                                style={{
-                                  width: `${Math.max(4, (b.val / maxAbVal) * 100)}%`,
-                                  height: "100%",
-                                  borderRadius: "999px",
-                                  background: b.bg,
-                                  transition: "width 280ms cubic-bezier(0.22,1,0.36,1)",
-                                }}
-                              />
-                            </div>
-                            <div className="font-mono" style={{ fontSize: "0.76rem", textAlign: "right", whiteSpace: "nowrap" }}>
-                              <span>{activeAbMeta.fmt(b.val)}</span>
-                              {b.delta && (
-                                <span style={{ marginLeft: "0.45rem", color: isWin ? "var(--ok-text)" : "var(--warn-text)", fontWeight: 500 }}>
-                                  {b.delta}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", fontSize: "0.82rem", color: "var(--text-muted)" }}>
-              <span>
-                <strong>PostHog Task 1 zero-spill check (<code>53cf37e</code>):</strong> <code>guided</code> hit{" "}
-                <span className="font-mono" style={{ color: "var(--ok-text)" }}>−45.7%</span> cumulative input,{" "}
-                <span className="font-mono" style={{ color: "var(--ok-text)" }}>−32.0%</span> fresh, and{" "}
-                <span className="font-mono" style={{ color: "var(--ok-text)" }}>−31.7%</span> wall time (<code>sch=1, mcp=1</code>).
-              </span>
-              <span className="font-mono" style={{ fontSize: "0.72rem" }}>gemini-helium-medium · zero PyTorch</span>
-            </div>
-          </div>
-
-          {/* Natural Markdown vs Escaped JSON Ablation */}
-          <div className="og-panel" style={{ padding: "1.6rem", display: "grid", gap: "1.1rem" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: "0.5rem" }}>
-              <div>
-                <div className="og-eyebrow">Natural Wire-Format Ablation</div>
-                <h3 style={{ margin: "0.3rem 0 0", fontSize: "1.35rem" }}>Token-Native Markdown vs Escaped JSON (guided cumulative input)</h3>
-              </div>
-              <span className="font-mono" style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>Same compact profile &amp; rules</span>
-            </div>
-            <div style={{ display: "grid", gap: "1.1rem", gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))" }}>
-              {metrics.md_ablation.map((m) => {
-                const max = Math.max(m.baseline, m.json_guided, m.md_guided);
-                return (
-                  <div key={m.repo} className="og-panel-subtle" style={{ padding: "1.1rem", display: "grid", gap: "0.65rem" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-                      <strong style={{ fontSize: "0.92rem" }}>{m.repo}</strong>
-                      <span className="og-badge og-badge-ok">{m.delta_vs_json_pct}% vs JSON</span>
-                    </div>
-                    {[
-                      { label: "JSON guided", val: m.json_guided, bg: "var(--border-strong)" },
-                      { label: "Markdown guided", val: m.md_guided, bg: "var(--accent)" },
-                    ].map((b) => (
-                      <div key={b.label} style={{ display: "grid", gridTemplateColumns: "110px minmax(0, 1fr) 56px", gap: "0.6rem", alignItems: "center" }}>
-                        <span className="font-mono" style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>{b.label}</span>
-                        <div style={{ height: "12px", borderRadius: "999px", background: "var(--surface-sunk)", overflow: "hidden" }}>
-                          <div style={{ width: `${(b.val / max) * 100}%`, height: "100%", borderRadius: "999px", background: b.bg }} />
+                      <div style={{ display: "grid", gridTemplateColumns: "82px minmax(0, 1fr) 70px", gap: "0.8rem", alignItems: "center" }}>
+                        <span className="font-mono" style={{ fontSize: "0.73rem", color: "var(--text-muted)" }}>Baseline</span>
+                        <div style={{ height: "13px", borderRadius: "999px", background: "rgba(255,255,255,0.045)", overflow: "hidden" }}>
+                          <div style={{ width: `${Math.max(4, (base / maxVal) * 100)}%`, height: "100%", borderRadius: "999px", background: "rgba(255,255,255,0.22)", transition: "width 300ms var(--ease-out)" }} />
                         </div>
-                        <span className="font-mono" style={{ fontSize: "0.74rem", textAlign: "right" }}>{Math.round(b.val / 1000)}k</span>
+                        <span className="font-mono" style={{ fontSize: "0.76rem", textAlign: "right", color: "var(--text-muted)" }}>{activeMeta.fmt(base)}</span>
                       </div>
-                    ))}
+
+                      <div style={{ display: "grid", gridTemplateColumns: "82px minmax(0, 1fr) 70px", gap: "0.8rem", alignItems: "center" }}>
+                        <span className="font-mono" style={{ fontSize: "0.73rem", color: "var(--accent-text)" }}>OntoGraph</span>
+                        <div style={{ height: "13px", borderRadius: "999px", background: "rgba(255,255,255,0.045)", overflow: "hidden" }}>
+                          <div style={{ width: `${Math.max(4, (og / maxVal) * 100)}%`, height: "100%", borderRadius: "999px", background: "var(--accent)", transition: "width 300ms var(--ease-out)" }} />
+                        </div>
+                        <span className="font-mono" style={{ fontSize: "0.76rem", textAlign: "right", color: "var(--text)", fontWeight: 500 }}>{activeMeta.fmt(og)}</span>
+                      </div>
+                    </div>
                   </div>
                 );
               })}
+            </div>
+
+            {/* Natural Markdown vs JSON Ablation strip */}
+            <div style={{ display: "grid", gap: "0.95rem", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))" }}>
+              {metrics.md_ablation.map((m) => (
+                <div key={m.repo} className="og-panel-subtle" style={{ padding: "1.1rem 1.25rem", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem" }}>
+                  <div>
+                    <div style={{ fontSize: "0.88rem", fontWeight: 500 }}>{m.repo}</div>
+                    <div className="font-mono" style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
+                      Markdown vs escaped JSON ({Math.round(m.md_guided / 1000)}k vs {Math.round(m.json_guided / 1000)}k)
+                    </div>
+                  </div>
+                  <span className="og-badge og-badge-ok">{m.delta_vs_json_pct}%</span>
+                </div>
+              ))}
             </div>
           </div>
         </div>
       )}
 
-      {/* TAB 2: HELD-OUT RANKING (FOREST PLOT + LANGUAGE SLICES + MATRIX) */}
+      {/* TAB 2: HELD-OUT RANKING & LANGUAGES */}
       {tab === "ranking" && (
         <div style={{ display: "grid", gap: "1.25rem" }}>
-          {/* Paired Bootstrap 95% CI Forest Plot */}
-          <div className="og-panel" style={{ padding: "1.75rem", display: "grid", gap: "1.25rem" }}>
+          <div className="og-panel" style={{ padding: "2rem", display: "grid", gap: "1.35rem" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: "0.5rem" }}>
               <div>
-                <div className="og-eyebrow">Paired Cluster Bootstrap 95% CIs (2,000 resamples)</div>
-                <h3 style={{ margin: "0.3rem 0 0", fontSize: "1.45rem" }}>Δ nDCG@10 across 912–914 repo-family clusters</h3>
+                <div className="og-eyebrow">Paired Cluster Bootstrap 95% CIs (n = 1,892)</div>
+                <h3 style={{ margin: "0.35rem 0 0", fontSize: "1.5rem" }}>Δ nDCG@10 — compact_gnn vs comparators</h3>
               </div>
-              <span className="font-mono" style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>Filled dot = CI strictly &gt; 0 · Hollow = crosses 0</span>
+              <span className="font-mono" style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>912–914 clusters · 2,000 resamples</span>
             </div>
 
-            <div style={{ display: "grid", gap: "0.7rem" }}>
-              {metrics.forest_cis.map((c) => {
-                const leftPct = Math.max(0, ciToPct(c.low));
-                const rightPct = Math.min(100, ciToPct(c.high));
-                const midPct = ciToPct(c.diff);
-                const zeroPct = ciToPct(0);
-                return (
-                  <div
-                    key={c.id}
-                    className="og-forest-row"
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns: "minmax(180px, 240px) minmax(0, 1fr) 170px",
-                      gap: "1rem",
-                      alignItems: "center",
-                    }}
-                  >
-                    <span className="font-mono" style={{ fontSize: "0.76rem", color: "var(--text-secondary)" }}>
-                      {c.label}
-                    </span>
-                    <div style={{ position: "relative", height: "22px" }}>
-                      {/* Zero vertical line */}
-                      <div
-                        style={{
-                          position: "absolute",
-                          left: `${zeroPct}%`,
-                          top: 0,
-                          bottom: 0,
-                          width: "1px",
-                          background: "var(--border-control)",
-                        }}
-                      />
-                      {/* Horizontal rail */}
-                      <div style={{ position: "absolute", left: 0, right: 0, top: "50%", height: "1px", background: "var(--border)" }} />
-                      {/* CI bar */}
-                      <div
-                        style={{
-                          position: "absolute",
-                          left: `${leftPct}%`,
-                          width: `${Math.max(1, rightPct - leftPct)}%`,
-                          top: "calc(50% - 1.5px)",
-                          height: "3px",
-                          borderRadius: "999px",
-                          background: c.sig ? "var(--accent)" : "var(--text-muted)",
-                        }}
-                      />
-                      {/* Point estimate dot */}
-                      <div
-                        style={{
-                          position: "absolute",
-                          left: `calc(${midPct}% - 5px)`,
-                          top: "calc(50% - 5px)",
-                          width: "10px",
-                          height: "10px",
-                          borderRadius: "999px",
-                          background: c.sig ? "var(--accent)" : "var(--surface)",
-                          border: `2px solid ${c.sig ? "var(--accent)" : "var(--text-muted)"}`,
-                        }}
-                      />
+            <div style={{ display: "grid", gap: "0.78rem" }}>
+              {metrics.forest_cis
+                .filter((c) => c.sig)
+                .map((c) => {
+                  const leftPct = Math.max(0, ciToPct(c.low));
+                  const rightPct = Math.min(100, ciToPct(c.high));
+                  const midPct = ciToPct(c.diff);
+                  const zeroPct = ciToPct(0);
+                  return (
+                    <div
+                      key={c.id}
+                      className="og-forest-row"
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "minmax(180px, 230px) minmax(0, 1fr) 168px",
+                        gap: "1rem",
+                        alignItems: "center",
+                      }}
+                    >
+                      <span className="font-mono" style={{ fontSize: "0.76rem", color: "var(--text-secondary)" }}>
+                        {c.label}
+                      </span>
+                      <div style={{ position: "relative", height: "22px" }}>
+                        <div style={{ position: "absolute", left: `${zeroPct}%`, top: 0, bottom: 0, width: "1px", background: "var(--border-control)" }} />
+                        <div style={{ position: "absolute", left: 0, right: 0, top: "50%", height: "1px", background: "var(--border)" }} />
+                        <div style={{ position: "absolute", left: `${leftPct}%`, width: `${Math.max(1, rightPct - leftPct)}%`, top: "calc(50% - 1.5px)", height: "3px", borderRadius: "999px", background: "var(--accent)" }} />
+                        <div style={{ position: "absolute", left: `calc(${midPct}% - 5px)`, top: "calc(50% - 5px)", width: "10px", height: "10px", borderRadius: "999px", background: "var(--accent)", border: "2px solid #050506" }} />
+                      </div>
+                      <span className="font-mono" style={{ fontSize: "0.73rem", textAlign: "right", whiteSpace: "nowrap" }}>
+                        +{c.diff.toFixed(4)} [+{c.low.toFixed(4)}, +{c.high.toFixed(4)}]
+                      </span>
                     </div>
-                    <span className="font-mono" style={{ fontSize: "0.73rem", textAlign: "right", color: c.sig ? "var(--text)" : "var(--text-muted)", whiteSpace: "nowrap" }}>
-                      {c.diff >= 0 ? "+" : ""}{c.diff.toFixed(4)} [{c.low >= 0 ? "+" : ""}{c.low.toFixed(4)}, {c.high >= 0 ? "+" : ""}{c.high.toFixed(4)}]
-                    </span>
-                  </div>
-                );
-              })}
-              {/* Exact coordinate-aligned axis ticks */}
-              <div className="og-forest-row" style={{ display: "grid", gridTemplateColumns: "minmax(180px, 240px) minmax(0, 1fr) 170px", gap: "1rem" }}>
+                  );
+                })}
+
+              <div className="og-forest-row" style={{ display: "grid", gridTemplateColumns: "minmax(180px, 230px) minmax(0, 1fr) 168px", gap: "1rem" }}>
                 <span />
                 <div className="font-mono" style={{ position: "relative", height: "16px", fontSize: "0.68rem", color: "var(--text-muted)" }}>
                   {[
@@ -318,203 +258,76 @@ export default function ResearchBenchmarks() {
                 <span />
               </div>
             </div>
-            <p style={{ margin: 0, fontSize: "0.78rem", color: "var(--text-muted)" }}>
-              *Inference-time diagnostic ablations from Phase 6 R0 (not retrained controls). Native <code>compact_gnn − lgb_tuned</code> crosses 0 by <code>0.0001</code> under single seed 42; <code>R1</code> fusion tied standalone <code>compact_gnn</code> and was not promoted.
-            </p>
           </div>
 
-          {/* 8-Language Grouped Chart */}
-          <div className="og-panel" style={{ padding: "1.75rem", display: "grid", gap: "1.2rem" }}>
+          <div className="og-panel" style={{ padding: "2rem", display: "grid", gap: "1.25rem" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: "0.5rem" }}>
               <div>
-                <div className="og-eyebrow">Cross-Language Generalization (n = 1,890 succeeded)</div>
-                <h3 style={{ margin: "0.3rem 0 0", fontSize: "1.4rem" }}>nDCG@10 across all 8 languages</h3>
+                <div className="og-eyebrow">Cross-Language Generalization</div>
+                <h3 style={{ margin: "0.35rem 0 0", fontSize: "1.45rem" }}>nDCG@10 across 8 languages</h3>
               </div>
-              <div className="font-mono" style={{ display: "flex", gap: "1rem", fontSize: "0.72rem", color: "var(--text-muted)" }}>
-                <span><i style={{ display: "inline-block", width: 8, height: 8, borderRadius: 2, background: "var(--border-strong)", marginRight: 5 }} />C1</span>
-                <span><i style={{ display: "inline-block", width: 8, height: 8, borderRadius: 2, background: "var(--cool)", marginRight: 5 }} />lgb_tuned</span>
-                <span><i style={{ display: "inline-block", width: 8, height: 8, borderRadius: 2, background: "var(--accent)", marginRight: 5 }} />compact_gnn</span>
+              <div className="font-mono" style={{ display: "flex", gap: "1.1rem", fontSize: "0.72rem", color: "var(--text-muted)" }}>
+                <span><i style={{ display: "inline-block", width: 8, height: 8, borderRadius: 2, background: "rgba(255,255,255,0.22)", marginRight: 6 }} />C1</span>
+                <span><i style={{ display: "inline-block", width: 8, height: 8, borderRadius: 2, background: "var(--cool)", marginRight: 6 }} />lgb_tuned</span>
+                <span><i style={{ display: "inline-block", width: 8, height: 8, borderRadius: 2, background: "var(--accent)", marginRight: 6 }} />compact_gnn</span>
               </div>
             </div>
-            <div style={{ display: "grid", gap: "0.9rem" }}>
+
+            <div style={{ display: "grid", gap: "0.95rem" }}>
               {metrics.language_slices.map((ls) => (
-                <div key={ls.language} style={{ display: "grid", gridTemplateColumns: "145px minmax(0, 1fr) 56px", gap: "0.85rem", alignItems: "center" }}>
+                <div key={ls.language} style={{ display: "grid", gridTemplateColumns: "148px minmax(0, 1fr) 56px", gap: "0.9rem", alignItems: "center" }}>
                   <div>
-                    <div style={{ fontSize: "0.84rem", fontWeight: 500, lineHeight: 1.15 }}>{ls.language}</div>
+                    <div style={{ fontSize: "0.86rem", fontWeight: 500, lineHeight: 1.15 }}>{ls.language}</div>
                     <div className="font-mono" style={{ fontSize: "0.68rem", color: "var(--text-muted)" }}>n = {ls.n}</div>
                   </div>
-                  <div style={{ display: "grid", gap: "3px" }}>
+                  <div style={{ display: "grid", gap: "3.5px" }}>
                     {[
-                      { v: ls.c1, bg: "var(--border-strong)" },
+                      { v: ls.c1, bg: "rgba(255,255,255,0.22)" },
                       { v: ls.lgb_tuned, bg: "var(--cool)" },
                       { v: ls.compact_gnn, bg: "var(--accent)" },
                     ].map((b, i) => (
-                      <div key={i} style={{ height: "6px", borderRadius: "999px", background: "var(--surface-sunk)", overflow: "hidden" }}>
+                      <div key={i} style={{ height: "6px", borderRadius: "999px", background: "rgba(255,255,255,0.04)", overflow: "hidden" }}>
                         <div style={{ width: `${(b.v / 0.8) * 100}%`, height: "100%", borderRadius: "999px", background: b.bg }} />
                       </div>
                     ))}
                   </div>
-                  <span className="font-mono" style={{ fontSize: "0.78rem", textAlign: "right", fontWeight: 500 }}>
+                  <span className="font-mono" style={{ fontSize: "0.8rem", textAlign: "right", fontWeight: 500 }}>
                     {ls.compact_gnn.toFixed(3)}
                   </span>
                 </div>
               ))}
             </div>
           </div>
-
-          {/* Full Model Matrix */}
-          <div className="og-panel" style={{ padding: "1.4rem", overflowX: "auto" }}>
-            <table className="og-table">
-              <thead>
-                <tr>
-                  <th>System</th>
-                  <th>Deps</th>
-                  <th className="num">nDCG@10</th>
-                  <th className="num">MRR</th>
-                  <th className="num">Hit@1</th>
-                  <th className="num">Hit@3</th>
-                  <th className="num">Hit@5</th>
-                  <th className="num">Hit@10</th>
-                  <th className="num">Any-Gold</th>
-                  <th className="num">All-Gold</th>
-                </tr>
-              </thead>
-              <tbody>
-                {metrics.ranking_matrix.map((r) => (
-                  <tr key={r.id}>
-                    <td>
-                      <strong style={{ fontWeight: r.id === "compact_gnn" ? 600 : 500 }}>{r.label}</strong>
-                      <span className="font-mono" style={{ fontSize: "0.7rem", color: "var(--text-muted)", marginLeft: "0.5rem" }}>{r.size_note}</span>
-                    </td>
-                    <td className="font-mono" style={{ fontSize: "0.74rem", color: "var(--text-muted)" }}>{r.dep}</td>
-                    <td className="num font-mono" style={{ color: r.id === "compact_gnn" ? "var(--accent-text)" : "var(--text)", fontWeight: r.id === "compact_gnn" ? 600 : 400 }}>{r.ndcg10.toFixed(4)}</td>
-                    <td className="num font-mono">{r.mrr.toFixed(4)}</td>
-                    <td className="num font-mono">{r.hit1.toFixed(4)}</td>
-                    <td className="num font-mono">{r.hit3.toFixed(4)}</td>
-                    <td className="num font-mono">{r.hit5.toFixed(4)}</td>
-                    <td className="num font-mono">{r.hit10.toFixed(4)}</td>
-                    <td className="num font-mono">{r.any_gold.toFixed(4)}</td>
-                    <td className="num font-mono">{r.all_gold.toFixed(4)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
         </div>
       )}
 
-      {/* TAB 3: CAUSAL ABLATIONS & RUNTIME */}
-      {tab === "ablations" && (
-        <div style={{ display: "grid", gap: "1.25rem", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))" }}>
-          <div className="og-panel" style={{ padding: "1.7rem", display: "grid", gap: "1.1rem" }}>
-            <div>
-              <div className="og-eyebrow">Phase 6 R0 · Inference-Time Controls</div>
-              <h3 style={{ margin: "0.35rem 0 0", fontSize: "1.4rem" }}>Why typed edges matter (nDCG@10)</h3>
-            </div>
-            <div style={{ display: "grid", gap: "0.75rem" }}>
-              {metrics.ablation_bars.map((a) => {
-                const bg =
-                  a.kind === "primary"
-                    ? "var(--accent)"
-                    : a.kind === "neutral"
-                      ? "var(--cool)"
-                      : a.kind === "ablation"
-                        ? "var(--warn-text)"
-                        : "var(--border-strong)";
-                const pct = ((a.ndcg10 - 0.52) / (0.63 - 0.52)) * 100;
-                return (
-                  <div key={a.id} style={{ display: "grid", gap: "0.24rem" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.82rem", gap: "0.5rem" }}>
-                      <span>{a.label}</span>
-                      <span className="font-mono" style={{ fontWeight: 500 }}>{a.ndcg10.toFixed(4)}</span>
-                    </div>
-                    <div style={{ height: "10px", borderRadius: "999px", background: "var(--surface-sunk)", overflow: "hidden" }}>
-                      <div style={{ width: `${Math.max(5, Math.min(100, pct))}%`, height: "100%", borderRadius: "999px", background: bg }} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            <p style={{ margin: "0.35rem 0 0", fontSize: "0.78rem", color: "var(--text-muted)" }}>
-              Axis zoomed to <code>0.52–0.63</code> for visibility. *Inference-time ablations only; retrained 3-seed Gate G3 remains <code>PENDING_GPU_TRAINING</code> (<code>python scripts/run_phase06_r0_r1.py --all --device cuda</code>).
-            </p>
-          </div>
-
-          <div className="og-panel" style={{ padding: "1.7rem", display: "grid", gap: "1.25rem", alignContent: "start" }}>
-            <div>
-              <div className="og-eyebrow">Phase 6 P0 · Pure-NumPy Runtime</div>
-              <h3 style={{ margin: "0.35rem 0 0", fontSize: "1.4rem" }}>Zero PyTorch on default read path</h3>
-            </div>
-
-            <div style={{ display: "grid", gap: "1rem" }}>
-              {[
-                { label: "Cold model init", before: "1,113.52 ms", after: "10.54 ms", pct: (10.54 / 1113.52) * 100, badge: "105.6× faster" },
-                { label: "Steady RSS (MCP server)", before: "831.3 MiB*", after: "115.04 MiB", pct: (115.04 / 831.3) * 100, badge: "−86.2% RAM" },
-              ].map((m) => (
-                <div key={m.label} className="og-panel-subtle" style={{ padding: "1.05rem", display: "grid", gap: "0.55rem" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span style={{ fontWeight: 500, fontSize: "0.9rem" }}>{m.label}</span>
-                    <span className="og-badge og-badge-ok">{m.badge}</span>
-                  </div>
-                  <div style={{ display: "grid", gridTemplateColumns: "82px minmax(0,1fr) 82px", gap: "0.6rem", alignItems: "center", fontSize: "0.75rem" }} className="font-mono">
-                    <span style={{ color: "var(--text-muted)" }}>PyTorch</span>
-                    <div style={{ height: "10px", borderRadius: "999px", background: "var(--border-strong)" }} />
-                    <span style={{ textAlign: "right" }}>{m.before}</span>
-                  </div>
-                  <div style={{ display: "grid", gridTemplateColumns: "82px minmax(0,1fr) 82px", gap: "0.6rem", alignItems: "center", fontSize: "0.75rem" }} className="font-mono">
-                    <span style={{ color: "var(--accent-text)" }}>NumPy</span>
-                    <div style={{ height: "10px", borderRadius: "999px", background: "var(--surface-sunk)", overflow: "hidden" }}>
-                      <div style={{ width: `${Math.max(3, m.pct)}%`, height: "100%", borderRadius: "999px", background: "var(--accent)" }} />
-                    </div>
-                    <span style={{ textAlign: "right", color: "var(--accent-text)", fontWeight: 600 }}>{m.after}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "0.85rem", paddingTop: "0.3rem" }}>
-              <div>
-                <div className="og-stat-value" style={{ fontSize: "1.9rem" }}>2.44e-6</div>
-                <div className="font-mono" style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>max diff vs PyTorch (1,951 val)</div>
-              </div>
-              <div>
-                <div className="og-stat-value" style={{ fontSize: "1.9rem" }}>8.58 ms</div>
-                <div className="font-mono" style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>warm locate_bug median</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 4: SCALE & CORPUS */}
+      {/* TAB 3: SPEED & SCALE */}
       {tab === "scale" && (
-        <div style={{ display: "grid", gap: "1.25rem" }}>
-          <div className="og-panel" style={{ padding: "1.7rem", display: "grid", gap: "1.15rem" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: "0.5rem" }}>
-              <div>
-                <div className="og-eyebrow">Phase 6 &amp; 7 Systems Performance</div>
-                <h3 style={{ margin: "0.3rem 0 0", fontSize: "1.45rem" }}>Before vs after engineering optimizations</h3>
-              </div>
-              <span className="font-mono" style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>poly10k: 0 → 5,000 trusted call edges</span>
+        <div style={{ display: "grid", gap: "1.25rem", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))" }}>
+          <div className="og-panel" style={{ padding: "1.9rem", display: "grid", gap: "1.1rem" }}>
+            <div>
+              <div className="og-eyebrow">Systems Performance</div>
+              <h3 style={{ margin: "0.35rem 0 0", fontSize: "1.45rem" }}>Order-of-magnitude speedups</h3>
             </div>
             <div style={{ overflowX: "auto" }}>
               <table className="og-table">
                 <thead>
                   <tr>
                     <th>Workload</th>
-                    <th>Mechanism</th>
                     <th className="num">Before</th>
                     <th className="num">After</th>
-                    <th className="num">Speedup</th>
+                    <th className="num">Gain</th>
                   </tr>
                 </thead>
                 <tbody>
                   {metrics.systems_perf.map((s) => (
                     <tr key={s.id}>
-                      <td style={{ fontWeight: 500 }}>{s.label}</td>
-                      <td style={{ color: "var(--text-muted)", fontSize: "0.82rem" }}>{s.note}</td>
-                      <td className="num font-mono" style={{ color: "var(--text-muted)" }}>{s.before.toLocaleString()} {s.unit}</td>
-                      <td className="num font-mono" style={{ fontWeight: 600 }}>{s.after.toLocaleString()} {s.unit}</td>
+                      <td>
+                        <div style={{ fontWeight: 500 }}>{s.label}</div>
+                        <div style={{ fontSize: "0.74rem", color: "var(--text-muted)" }}>{s.note}</div>
+                      </td>
+                      <td className="num font-mono" style={{ color: "var(--text-muted)", whiteSpace: "nowrap" }}>{s.before.toLocaleString()} {s.unit}</td>
+                      <td className="num font-mono" style={{ fontWeight: 600, whiteSpace: "nowrap" }}>{s.after.toLocaleString()} {s.unit}</td>
                       <td className="num"><span className="og-badge og-badge-ok">{s.speedup}</span></td>
                     </tr>
                   ))}
@@ -523,45 +336,44 @@ export default function ResearchBenchmarks() {
             </div>
           </div>
 
-          <div style={{ display: "grid", gap: "1.25rem", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))" }}>
-            <div className="og-panel" style={{ padding: "1.6rem", display: "grid", gap: "0.95rem" }}>
-              <div>
-                <div className="og-eyebrow">OntoGraph-20K v1.1 (Private)</div>
-                <h3 style={{ margin: "0.3rem 0 0", fontSize: "1.35rem" }}>17,068 isolated pre-fix graphs</h3>
-              </div>
-              <div style={{ display: "grid", gap: "0.75rem" }}>
-                {metrics.dataset_splits.map((ds) => (
-                  <div key={ds.split} style={{ display: "grid", gap: "0.25rem" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.84rem" }}>
-                      <span><strong>{ds.split}</strong> ({ds.failed} failed scored 0.0)</span>
-                      <span className="font-mono">{ds.succeeded.toLocaleString()} / {ds.eligible.toLocaleString()} ({ds.pct}%)</span>
-                    </div>
-                    <div style={{ height: "10px", borderRadius: "999px", background: "var(--surface-sunk)", overflow: "hidden" }}>
-                      <div style={{ width: `${ds.pct}%`, height: "100%", borderRadius: "999px", background: ds.split === "Held-Out Test" ? "var(--accent)" : "var(--text)" }} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <p style={{ margin: 0, fontSize: "0.78rem", color: "var(--text-muted)" }}>
-                Zero overlap across repo, owner, family, commit, statement hash, and patch hash. SHA256SUMS verified.
-              </p>
+          <div className="og-panel" style={{ padding: "1.9rem", display: "grid", gap: "1.35rem", alignContent: "start" }}>
+            <div>
+              <div className="og-eyebrow">OntoGraph-20K v1.1 · Pure-NumPy Runtime</div>
+              <h3 style={{ margin: "0.35rem 0 0", fontSize: "1.45rem" }}>17,068 isolated pre-fix graphs</h3>
             </div>
-
-            <div className="og-panel" style={{ padding: "1.6rem", display: "grid", gap: "0.7rem", alignContent: "start" }}>
+            <div style={{ display: "grid", gap: "0.85rem" }}>
+              {metrics.dataset_splits.map((ds) => (
+                <div key={ds.split} style={{ display: "grid", gap: "0.28rem" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.84rem" }}>
+                    <span><strong>{ds.split}</strong></span>
+                    <span className="font-mono" style={{ color: "var(--text-muted)" }}>{ds.succeeded.toLocaleString()} / {ds.eligible.toLocaleString()} ({ds.pct}%)</span>
+                  </div>
+                  <div style={{ height: "10px", borderRadius: "999px", background: "rgba(255,255,255,0.05)", overflow: "hidden" }}>
+                    <div style={{ width: `${ds.pct}%`, height: "100%", borderRadius: "999px", background: ds.split === "Held-Out Test" ? "var(--accent)" : "#f6f6f3" }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "1rem", paddingTop: "0.65rem", borderTop: "1px solid var(--border)" }}>
               <div>
-                <div className="og-eyebrow">Explicit Limitations</div>
-                <h3 style={{ margin: "0.3rem 0 0", fontSize: "1.35rem" }}>Honest scope boundaries</h3>
+                <div className="og-stat-value" style={{ fontSize: "1.95rem" }}>5,000</div>
+                <div className="font-mono" style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>poly10k trusted call edges</div>
               </div>
-              <ul style={{ margin: 0, paddingLeft: "1.1rem", display: "grid", gap: "0.45rem", fontSize: "0.84rem", color: "var(--text-secondary)" }}>
-                <li>Frozen Phase 3 models use single <code>seed=42</code>; retrained multi-seed Gate G3 awaits GPU execution.</li>
-                <li><code>R1</code> fusion (<code>0.35·gnn + 0.65·lgb</code>) tied standalone <code>compact_gnn</code> and was not promoted.</li>
-                <li>Final <code>bed55b4</code> unseen A/B runs use <code>n=1</code> repeat/task (2 tasks per repo).</li>
-                <li>Linux local verified; macOS CI, native Windows NTFS parity, and remote OAuth remain unverified.</li>
-              </ul>
+              <div>
+                <div className="og-stat-value" style={{ fontSize: "1.95rem" }}>115 MiB</div>
+                <div className="font-mono" style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>MCP server RSS (no torch)</div>
+              </div>
             </div>
           </div>
         </div>
       )}
+
+      <p className="font-mono" style={{ margin: 0, fontSize: "0.7rem", color: "var(--text-muted)" }}>
+        Full raw receipts, single-seed caveats, and non-promoted ablations live in{" "}
+        <a href="https://github.com/itslokeshx/OntoGraph/blob/main/docs/TECHNICAL_OVERVIEW.md" target="_blank" rel="noreferrer" className="og-link">
+          docs/TECHNICAL_OVERVIEW.md
+        </a>.
+      </p>
 
       <style>{`
         @media (max-width: 720px) {

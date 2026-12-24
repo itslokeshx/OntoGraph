@@ -6,7 +6,7 @@ html {
   background-color: var(--bg);
   color: var(--text);
   overflow-x: clip;
-  scroll-padding-top: calc(var(--header-h) + 32px);
+  scroll-padding-top: calc(var(--header-h) + 36px);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -19,13 +19,13 @@ body {
   overflow-x: clip;
   font-size: var(--text-body);
   line-height: 1.62;
-  transition: background-color 220ms var(--ease-out), color 220ms var(--ease-out);
   background-image:
-    radial-gradient(ellipse 80% 50% at 50% -10%, var(--spotlight-tint), transparent 62%),
+    radial-gradient(ellipse 72% 44% at 50% -6%, var(--spotlight-clay), transparent 60%),
+    radial-gradient(ellipse 52% 36% at 84% 18%, var(--spotlight-cool), transparent 65%),
     linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-  background-size: 100% 100%, 72px 72px, 72px 72px;
-  background-attachment: scroll, fixed, fixed;
+  background-size: 100% 100%, 100% 100%, 88px 88px, 88px 88px;
+  background-attachment: scroll, scroll, fixed, fixed;
 }
 
 h1,
@@ -36,7 +36,7 @@ h4 {
   font-weight: 400;
   overflow-wrap: break-word;
   min-width: 0;
-  letter-spacing: -0.024em;
+  letter-spacing: -0.026em;
 }
 
 code,
@@ -65,11 +65,11 @@ a {
   width: 100%;
   max-width: var(--container-max);
   margin-inline: auto;
-  padding-inline: clamp(1.1rem, 4vw, 2.75rem);
+  padding-inline: clamp(1.2rem, 4.5vw, 3rem);
 }
 
 .og-section {
-  padding-block: clamp(4.25rem, 8.5vw, 7.25rem);
+  padding-block: clamp(5rem, 10vw, 8.75rem);
   border-top: 1px solid var(--border);
   position: relative;
 }
@@ -80,21 +80,21 @@ a {
   gap: 0.45rem;
   font-family: var(--font-mono);
   font-size: 0.72rem;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--accent-text);
 }
 
 .og-section-head {
   display: grid;
-  gap: 0.85rem;
-  max-width: 68ch;
-  margin-bottom: clamp(2rem, 4vw, 3rem);
+  gap: 1rem;
+  max-width: 64ch;
+  margin-bottom: clamp(2.5rem, 4.5vw, 3.5rem);
 }
 
 .og-section-head h2 {
   font-size: var(--text-h2);
-  line-height: 1.08;
+  line-height: 1.06;
   margin: 0;
 }
 
@@ -102,7 +102,7 @@ a {
   margin: 0;
   color: var(--text-muted);
   font-size: var(--text-lead);
-  line-height: 1.56;
+  line-height: 1.58;
 }
 
 .og-btn {
@@ -110,8 +110,8 @@ a {
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  min-height: 40px;
-  padding-inline: 1.2rem;
+  min-height: 42px;
+  padding-inline: 1.3rem;
   border-radius: 999px;
   font-size: var(--text-sm);
   font-weight: 500;
@@ -119,27 +119,28 @@ a {
   text-decoration: none;
   cursor: pointer;
   border: 1px solid transparent;
-  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out),
-    color 150ms var(--ease-out), transform 120ms var(--ease-out);
+  transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out),
+    color 160ms var(--ease-out), transform 130ms var(--ease-out), box-shadow 180ms var(--ease-out);
 }
 
 .og-btn:active:not(:disabled) {
-  transform: scale(0.98);
+  transform: scale(0.975);
 }
 
 .og-btn-primary {
   background-color: var(--btn-primary-bg);
   color: var(--btn-primary-fg);
   border-color: var(--btn-primary-bg);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 8px 28px rgba(255, 255, 255, 0.06);
 }
 
 .og-btn-primary:hover {
   background-color: var(--btn-primary-hover);
-  border-color: var(--btn-primary-hover);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 10px 34px rgba(255, 255, 255, 0.1);
 }
 
 .og-btn-secondary {
-  background-color: transparent;
+  background-color: rgba(255, 255, 255, 0.02);
   color: var(--text);
   border-color: var(--border-strong);
 }
@@ -150,14 +151,16 @@ a {
 }
 
 .og-panel {
-  background-color: var(--surface);
+  background: linear-gradient(180deg, rgba(20, 20, 24, 0.72) 0%, rgba(11, 11, 14, 0.92) 100%);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
-  transition: border-color 180ms var(--ease-out);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: border-color 200ms var(--ease-out);
 }
 
 .og-panel-subtle {
-  background-color: var(--bg-elev);
+  background-color: rgba(255, 255, 255, 0.02);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
 }
@@ -165,17 +168,17 @@ a {
 .og-seg {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0.25rem;
+  gap: 0.2rem;
+  padding: 0.22rem;
   border-radius: 999px;
-  background: var(--nav-pill);
+  background: rgba(255, 255, 255, 0.035);
   border: 1px solid var(--border);
   flex-wrap: wrap;
 }
 
 .og-seg-btn {
   min-height: 32px;
-  padding-inline: 0.9rem;
+  padding-inline: 0.95rem;
   border-radius: 999px;
   font-size: 0.82rem;
   font-weight: 450;
@@ -193,18 +196,18 @@ a {
 
 .og-seg-btn[aria-selected="true"],
 .og-seg-btn[aria-pressed="true"] {
-  background: var(--surface);
-  color: var(--text);
-  border-color: var(--border-strong);
+  background: #f6f6f3;
+  color: #050506;
+  border-color: #f6f6f3;
   font-weight: 500;
 }
 
 .og-stat-value {
   font-family: var(--font-display);
-  font-size: clamp(2rem, 3.3vw, 2.75rem);
+  font-size: clamp(2.15rem, 3.6vw, 3rem);
   font-weight: 400;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
+  line-height: 1.02;
+  letter-spacing: -0.032em;
   font-variant-numeric: tabular-nums;
 }
 
@@ -214,7 +217,7 @@ a {
   border-radius: var(--radius-md);
   font-family: var(--font-mono);
   font-size: 0.82rem;
-  line-height: 1.6;
+  line-height: 1.62;
   overflow-x: auto;
 }
 
@@ -232,24 +235,24 @@ a {
 .og-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.84rem;
+  font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
 }
 
 .og-table th {
   text-align: left;
   font-weight: 500;
-  font-size: 0.74rem;
-  letter-spacing: 0.04em;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-muted);
-  padding: 0.7rem 0.75rem;
+  padding: 0.75rem 0.8rem;
   border-bottom: 1px solid var(--border-strong);
   white-space: nowrap;
 }
 
 .og-table td {
-  padding: 0.72rem 0.75rem;
+  padding: 0.8rem;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
 }
@@ -259,12 +262,39 @@ a {
 }
 
 .og-table tbody tr:hover {
-  background: var(--surface-hover);
+  background: rgba(255, 255, 255, 0.025);
 }
 
 .og-table th.num,
 .og-table td.num {
   text-align: right;
+}
+
+.og-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.03em;
+  padding: 0.22rem 0.58rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  background: var(--nav-pill);
+  white-space: nowrap;
+}
+
+.og-badge-accent {
+  border-color: var(--accent-line);
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+
+.og-badge-ok {
+  border-color: rgba(116, 212, 155, 0.32);
+  color: var(--ok-text);
+  background: var(--ok-soft);
 }
 
 .og-skip-link {
@@ -300,12 +330,6 @@ a {
   margin-bottom: 0.75rem;
 }
 
-.og-prose h3 {
-  font-size: 1.2rem;
-  margin-top: 1.5rem;
-  margin-bottom: 0.5rem;
-}
-
 .og-prose p,
 .og-prose li {
   color: var(--text-secondary);
@@ -329,38 +353,24 @@ a {
 }
 
 .og-prose code:not(pre code) {
-  background: var(--surface-sunk);
+  background: rgba(255, 255, 255, 0.06);
   padding: 0.14rem 0.38rem;
   border-radius: var(--radius-sm);
   font-size: 0.86em;
   color: var(--text);
 }
 
-.og-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.03em;
-  padding: 0.22rem 0.55rem;
+@keyframes og-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.og-live-dot {
+  width: 6px;
+  height: 6px;
   border-radius: 999px;
-  border: 1px solid var(--border);
-  color: var(--text-muted);
-  background: var(--nav-pill);
-  white-space: nowrap;
-}
-
-.og-badge-accent {
-  border-color: var(--accent-line);
-  color: var(--accent-text);
-  background: var(--accent-soft);
-}
-
-.og-badge-ok {
-  border-color: rgba(127, 212, 160, 0.32);
-  color: var(--ok-text);
-  background: var(--ok-soft);
+  background: var(--ok-text);
+  box-shadow: 0 0 10px rgba(116, 212, 155, 0.7);
 }
 
 @media (prefers-reduced-motion: reduce) {

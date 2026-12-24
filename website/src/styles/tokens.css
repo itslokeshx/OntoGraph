@@ -1,59 +1,57 @@
-/* OntoGraph v1.0 — Anthropic / OpenAI Editorial Design System */
-/* Deep Obsidian (default) & Warm Paper (light) — WCAG AA/AAA contrast */
+/* OntoGraph v1.0 — Pure Obsidian Black Editorial System (Render / Linear / OpenAI caliber) */
 
 :root {
-  color-scheme: light;
-  --bg: #f6f4ef;
-  --bg-elev: #fbfaf7;
-  --surface: #ffffff;
-  --surface-sunk: #edeae2;
-  --surface-hover: #f2efe8;
-  --text: #141413;
-  --text-secondary: #3f3d38;
-  --text-muted: #66635b;
-  --nav-pill: rgba(20, 20, 19, 0.045);
-  --border: rgba(20, 20, 19, 0.1);
-  --border-strong: rgba(20, 20, 19, 0.2);
-  --border-control: rgba(20, 20, 19, 0.26);
-  --btn-primary-bg: #141413;
-  --btn-primary-hover: #2c2b28;
-  --btn-primary-fg: #faf9f5;
+  color-scheme: dark;
+  --bg: #040405;
+  --bg-elev: #09090b;
+  --surface: #0e0e11;
+  --surface-sunk: #060608;
+  --surface-hover: #15151a;
+  --text: #f6f6f3;
+  --text-secondary: #c9c9c4;
+  --text-muted: #8a8a84;
+  --nav-pill: rgba(255, 255, 255, 0.045);
+  --border: rgba(255, 255, 255, 0.075);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --border-control: rgba(255, 255, 255, 0.22);
+  --btn-primary-bg: #f6f6f3;
+  --btn-primary-hover: #e5e4dc;
+  --btn-primary-fg: #050506;
 
-  /* Showcase chamber stays rich obsidian in both themes */
-  --graph-bg: #070708;
-  --graph-bg-inner: #0d0d10;
-  --graph-ink: #f6f5f0;
-  --graph-muted: #a1a09a;
-  --graph-border: rgba(255, 255, 255, 0.1);
+  --graph-bg: #030304;
+  --graph-ink: #f6f6f3;
+  --graph-muted: #989892;
+  --graph-border: rgba(255, 255, 255, 0.09);
 
-  --accent: #c45d3c;
+  --accent: #e07b58;
   --accent-clay: #d97757;
-  --accent-glow: #e88e6e;
-  --accent-text: #a54829;
-  --accent-hover: #8a381d;
-  --accent-ink: #faf9f5;
-  --accent-soft: rgba(196, 93, 60, 0.1);
-  --accent-line: rgba(196, 93, 60, 0.35);
+  --accent-glow: #f5a88b;
+  --accent-text: #ea9677;
+  --accent-hover: #f4b196;
+  --accent-ink: #050506;
+  --accent-soft: rgba(224, 123, 88, 0.12);
+  --accent-line: rgba(224, 123, 88, 0.36);
 
-  --cool: #4d7899;
-  --cool-soft: rgba(77, 120, 153, 0.11);
-  --ok-text: #1f5c3a;
-  --ok-soft: rgba(31, 92, 58, 0.1);
-  --warn-text: #855210;
-  --warn-soft: rgba(133, 82, 16, 0.1);
+  --cool: #7ab3df;
+  --cool-soft: rgba(122, 179, 223, 0.12);
+  --ok-text: #74d49b;
+  --ok-soft: rgba(116, 212, 155, 0.11);
+  --warn-text: #e8bd7a;
+  --warn-soft: rgba(232, 189, 122, 0.11);
 
-  --spotlight-tint: rgba(196, 93, 60, 0.055);
-  --focus-ring: #c45d3c;
-  --header-bg: rgba(246, 244, 239, 0.84);
-  --grid-line: rgba(20, 20, 19, 0.038);
+  --spotlight-clay: rgba(224, 123, 88, 0.07);
+  --spotlight-cool: rgba(122, 179, 223, 0.055);
+  --focus-ring: #e07b58;
+  --header-bg: rgba(4, 4, 5, 0.78);
+  --grid-line: rgba(255, 255, 255, 0.022);
 
   --font-display: "Newsreader", Georgia, "Times New Roman", serif;
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --text-hero: clamp(2.85rem, 5.6vw, 4.9rem);
-  --text-h2: clamp(1.95rem, 3.2vw, 2.85rem);
-  --text-h3: clamp(1.22rem, 1.8vw, 1.48rem);
+  --text-hero: clamp(3rem, 6vw, 5.2rem);
+  --text-h2: clamp(2rem, 3.4vw, 3rem);
+  --text-h3: clamp(1.25rem, 1.85vw, 1.55rem);
   --text-lead: clamp(1.06rem, 1.25vw, 1.22rem);
   --text-body: 0.98rem;
   --text-sm: 0.875rem;
@@ -62,54 +60,8 @@
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
-  --radius-xl: 18px;
-  --container-max: 1220px;
+  --radius-xl: 20px;
+  --container-max: 1240px;
   --header-h: 64px;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #0b0b0c;
-  --bg-elev: #111113;
-  --surface: #151517;
-  --surface-sunk: #080809;
-  --surface-hover: #1d1d20;
-  --text: #f5f4ef;
-  --text-secondary: #cfcec7;
-  --text-muted: #93928b;
-  --nav-pill: rgba(255, 255, 255, 0.055);
-  --border: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(255, 255, 255, 0.17);
-  --border-control: rgba(255, 255, 255, 0.22);
-  --btn-primary-bg: #f5f4ef;
-  --btn-primary-hover: #e4e2da;
-  --btn-primary-fg: #0b0b0c;
-
-  --graph-bg: #060607;
-  --graph-bg-inner: #0c0c0e;
-  --graph-ink: #f5f4ef;
-  --graph-muted: #9c9b95;
-  --graph-border: rgba(255, 255, 255, 0.1);
-
-  --accent: #d97757;
-  --accent-clay: #d97757;
-  --accent-glow: #ef9c7f;
-  --accent-text: #e49173;
-  --accent-hover: #f0ab91;
-  --accent-ink: #0b0b0c;
-  --accent-soft: rgba(217, 119, 87, 0.13);
-  --accent-line: rgba(217, 119, 87, 0.38);
-
-  --cool: #7cb0d8;
-  --cool-soft: rgba(124, 176, 216, 0.13);
-  --ok-text: #7fd4a0;
-  --ok-soft: rgba(127, 212, 160, 0.12);
-  --warn-text: #e8bd7a;
-  --warn-soft: rgba(232, 189, 122, 0.12);
-
-  --spotlight-tint: rgba(217, 119, 87, 0.07);
-  --focus-ring: #d97757;
-  --header-bg: rgba(11, 11, 12, 0.8);
-  --grid-line: rgba(255, 255, 255, 0.028);
 }

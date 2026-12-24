@@ -25,15 +25,14 @@ const {
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#F6F4EF" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0B0B0C" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#040405" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="OntoGraph" />
     <meta property="og:title" content={title} />
@@ -41,14 +40,6 @@ const {
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
-    <script is:inline>
-      try {
-        const stored = localStorage.getItem("og-theme");
-        document.documentElement.setAttribute("data-theme", stored === "light" ? "light" : "dark");
-      } catch {
-        document.documentElement.setAttribute("data-theme", "dark");
-      }
-    </script>
   </head>
   <body>
     <a href="#main-content" class="og-skip-link">Skip to main content</a>

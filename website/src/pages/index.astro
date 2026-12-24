@@ -14,115 +14,113 @@ const QUICK_CMD = `git clone https://github.com/itslokeshx/OntoGraph.git && cd O
 <BaseLayout title="OntoGraph — Structural codebase intelligence for AI agents">
   <ScrollChoreography client:idle />
 
-  <!-- 1. ABOUT ONTOGRAPH & FLAGSHIP 3D GRAPH -->
-  <section id="about" style="padding-block: clamp(2.8rem, 6vw, 4.8rem) clamp(3.5rem, 7vw, 5.5rem);">
-    <div class="og-container" style="display: grid; gap: clamp(2.25rem, 4.5vw, 3.25rem);">
-      <!-- Editorial hero header -->
-      <div style="display: grid; gap: 1.45rem; max-width: 78ch;">
-        <div data-hero-stagger style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
-          <span class="og-badge og-badge-accent">v1.0.0 · Local MCP Engine</span>
+  <!-- 0. HERO & 44-NODE INTERACTIVE 3D ONTOLOGY DEMO -->
+  <section id="overview" style="padding-block: clamp(3rem, 6.5vw, 5.25rem) clamp(4rem, 7.5vw, 6.25rem);">
+    <div class="og-container" style="display: grid; gap: clamp(2.75rem, 5vw, 4rem);">
+      <div style="display: grid; gap: 1.55rem; max-width: 76ch;">
+        <div data-hero-stagger style="display: flex; align-items: center; gap: 0.7rem; flex-wrap: wrap;">
+          <span class="og-badge og-badge-accent">OntoGraph v1.0</span>
           <span class="font-mono" style="font-size: 0.72rem; color: var(--text-muted);">
-            Zero PyTorch read path · Read-only · MIT License
+            Pure-NumPy GNN · Read-only MCP · MIT
           </span>
         </div>
 
         <h1
           data-hero-stagger
-          style="font-size: var(--text-hero); line-height: 1.02; margin: 0; letter-spacing: -0.03em;"
+          style="font-size: var(--text-hero); line-height: 1.0; margin: 0; letter-spacing: -0.034em;"
         >
-          Structural intelligence for <em style="font-style: italic;">every</em> codebase.
+          Give your agent the <em style="font-style: italic;">graph</em>, not the grep.
         </h1>
 
         <p
           data-hero-stagger
-          style="margin: 0; font-size: var(--text-lead); color: var(--text-secondary); max-width: 60ch; line-height: 1.56;"
+          style="margin: 0; font-size: var(--text-lead); color: var(--text-secondary); max-width: 58ch; line-height: 1.58;"
         >
-          OntoGraph compiles your repository offline into a typed dependency graph and executes a
-          126K-param neural ranker in pure NumPy—delivering exact, folded context over MCP in one call
-          instead of letting agents burn tokens grepping blindly.
+          OntoGraph indexes your codebase locally into a typed 3D dependency ontology and returns
+          exact, folded code over MCP in one call—zero API keys, zero PyTorch on the read path.
         </p>
 
-        <div data-hero-stagger style="display: flex; flex-wrap: wrap; gap: 0.7rem; align-items: center;">
+        <div data-hero-stagger style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center;">
           <a href="#setup" class="og-btn og-btn-primary">
-            <span>Set up OntoGraph</span>
+            <span>Install locally</span>
             <ArrowRight size={15} aria-hidden="true" />
           </a>
-          <a href="#benchmarks" class="og-btn og-btn-secondary">View benchmarks</a>
-          <a href="#architecture" class="og-btn og-btn-secondary">Technical breakdown</a>
+          <a href="#demo" class="og-btn og-btn-secondary">Watch how it works</a>
+          <a href="#benchmarks" class="og-btn og-btn-secondary">Benchmarks</a>
         </div>
       </div>
 
-      <!-- Full-width Three.js 5-Layer Architectural Ontology Chamber -->
+      <!-- Grand 44-Node Auto-Playing 3D Ontology Chamber -->
       <div data-hero-stagger>
         <ThreeHeroGraph client:load />
       </div>
 
-      <!-- Quiet 4-metric research ribbon -->
+      <!-- Spacious 4-stat summary strip -->
       <div
         data-reveal
         style="
           display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
-          gap: 1.5rem;
-          padding-top: 1.6rem;
+          grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+          gap: 2rem;
+          padding-top: 2rem;
           border-top: 1px solid var(--border);
         "
       >
         <div>
-          <div class="og-stat-value">0.6116</div>
-          <div class="font-mono" style="font-size: 0.72rem; color: var(--text-muted); margin-top: 0.35rem;">
-            nDCG@10 · n=1,892 held-out
-          </div>
-        </div>
-        <div>
-          <div class="og-stat-value">10.5 ms</div>
-          <div class="font-mono" style="font-size: 0.72rem; color: var(--text-muted); margin-top: 0.35rem;">
-            Pure-NumPy GNN cold init
+          <div class="og-stat-value">−45.7%</div>
+          <div class="font-mono" style="font-size: 0.72rem; color: var(--text-muted); margin-top: 0.4rem;">
+            Cumul input · PostHog 75K
           </div>
         </div>
         <div>
           <div class="og-stat-value">−37.0%</div>
-          <div class="font-mono" style="font-size: 0.72rem; color: var(--text-muted); margin-top: 0.35rem;">
+          <div class="font-mono" style="font-size: 0.72rem; color: var(--text-muted); margin-top: 0.4rem;">
             Cumul input · unseen NestJS
           </div>
         </div>
         <div>
-          <div class="og-stat-value">2,101 B</div>
-          <div class="font-mono" style="font-size: 0.72rem; color: var(--text-muted); margin-top: 0.35rem;">
-            Compact 3-tool MCP schema
+          <div class="og-stat-value">10.5 ms</div>
+          <div class="font-mono" style="font-size: 0.72rem; color: var(--text-muted); margin-top: 0.4rem;">
+            Pure-NumPy GNN cold init
+          </div>
+        </div>
+        <div>
+          <div class="og-stat-value">0.6116</div>
+          <div class="font-mono" style="font-size: 0.72rem; color: var(--text-muted); margin-top: 0.4rem;">
+            nDCG@10 · n=1,892 held-out
           </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- 2. SETUP -->
+  <!-- 1. SETUP -->
   <section id="setup" class="og-section" data-reveal>
     <div class="og-container">
       <div class="og-section-head">
         <div class="og-eyebrow">01 · Setup</div>
-        <h2>One local server, connected in two commands.</h2>
+        <h2>Connected to your editor in seconds.</h2>
         <p>
-          Installs locally with zero API keys, zero GPU, and zero PyTorch. Safe config merging preserves
-          your existing editor files and works with 13 MCP clients.
+          Safe non-destructive config merge for 13 MCP clients, compact 3-tool schema (<code>2,101 B</code>),
+          and Token-Native Markdown enabled out of the box.
         </p>
       </div>
 
       <div
         class="og-panel-subtle"
         style="
-          padding: 0.95rem 1.15rem;
+          padding: 1rem 1.2rem;
           display: flex;
           justify-content: space-between;
           align-items: center;
           gap: 1rem;
-          margin-bottom: 1.25rem;
+          margin-bottom: 1.5rem;
           flex-wrap: wrap;
         "
       >
         <code
           class="font-mono"
-          style="font-size: 0.8rem; color: var(--text); white-space: pre-wrap; word-break: break-word; line-height: 1.65; min-width: 0; flex: 1 1 420px;"
+          style="font-size: 0.8rem; color: var(--text); white-space: pre-wrap; word-break: break-word; line-height: 1.7; min-width: 0; flex: 1 1 420px;"
         >{`git clone https://github.com/itslokeshx/OntoGraph.git && cd OntoGraph && ./scripts/install.sh\nontograph setup --tool-profile compact --wire-format markdown --install-rules`}</code>
         <CopyButton client:load text={QUICK_CMD} label="Copy" compact />
       </div>
@@ -131,32 +129,30 @@ const QUICK_CMD = `git clone https://github.com/itslokeshx/OntoGraph.git && cd O
     </div>
   </section>
 
-  <!-- 3. ENTIRE TECHNICAL BREAKDOWN -->
-  <section id="architecture" class="og-section" data-reveal>
+  <!-- 2. PLAYABLE HOW IT WORKS & TECHNICAL BREAKDOWN -->
+  <section id="demo" class="og-section" data-reveal>
     <div class="og-container">
       <div class="og-section-head">
-        <div class="og-eyebrow">02 · Technical Breakdown</div>
-        <h2>From raw repository bytes to folded, ranked context.</h2>
+        <div class="og-eyebrow">02 · How It Works</div>
+        <h2>Watch every stage execute—end to end.</h2>
         <p>
-          One index, one frozen 40-slot feature schema, one read-only snapshot contract. Inspect every
-          stage—from Merkle sync and the 6/9/18 ontology to Pure-NumPy Rel-GATv2 and the ≤ 9.8 KiB
-          Markdown context compiler.
+          From dirty-path Merkle sync and the 6/9/18 typed ontology to Pure-NumPy Rel-GATv2 and
+          zero-spill AST-folded Markdown.
         </p>
       </div>
       <TechnicalBreakdown client:visible />
     </div>
   </section>
 
-  <!-- 4. ALL RESEARCH-LEVEL VISUAL BENCHMARKS -->
+  <!-- 3. CLEAN WINNING BENCHMARKS -->
   <section id="benchmarks" class="og-section" data-reveal>
     <div class="og-container">
       <div class="og-section-head">
-        <div class="og-eyebrow">03 · Visual Benchmarks</div>
-        <h2>Measured end-to-end, frozen, and reproducible.</h2>
+        <div class="og-eyebrow">03 · Benchmarks</div>
+        <h2>Verified gains across every scale.</h2>
         <p>
-          Every chart and confidence interval below traces directly to verified receipts across
-          Phase 3 (<code>n=1,892</code> held-out), Phase 6 (Pure-NumPy runtime, 50K sync, ablations),
-          and Phase 7 (blind headless <code>agy</code> A/B across 697–73,771 files).
+          Measured against blind <code>.git</code>-stripped repositories, frozen held-out ranking
+          (<code>n=1,892</code>), and 50K–75K indexing workloads.
         </p>
       </div>
       <ResearchBenchmarks client:visible />
