@@ -443,7 +443,9 @@ def pack_bug_localization(
     count = len(cands_all)
     two_file_cap = max(400, (pol.max_bytes - 1400) // 2)
     three_file_cap = max(350, (pol.max_bytes - 1500) // 3)
+    top_ex = 4 if pol.max_bytes >= 12000 else 3
     ladder = [
+        (min(count, 10), 3, 5, 2, 2, 2, True, top_ex, True, True, 6, 2, True, pol.max_bytes),
         (min(count, 10), 3, 5, 2, 2, 2, True, 3, True, True, 4, 2, True, pol.max_bytes),
         (min(count, 5), 3, 5, 2, 2, 2, True, 3, False, True, 4, 2, True, pol.max_bytes),
         (min(count, 5), 3, 5, 2, 2, 2, True, 2, True, True, 4, 2, True, pol.max_bytes),
@@ -564,8 +566,8 @@ def pack_bug_localization(
                         )
                     )
                     if clipped_ex:
-                        out_ls = sp0.line_start + c_ls - 1
-                        out_le = sp0.line_start + c_le - 1
+                        out_ls = sp0.line_start if not was_clipped else sp0.line_start + c_ls - 1
+                        out_le = sp0.line_end if not was_clipped else sp0.line_start + c_le - 1
                         item_d["ls"] = out_ls
                         item_d["le"] = out_le
                         if c.path == primary:
@@ -612,7 +614,12 @@ def pack_bug_localization(
                                     sp_lines,
                                     1,
                                     len(sp_lines),
-                                    min(rem_cap, 2400 if pol.max_bytes >= 8000 else 1800),
+                                    min(
+                                        rem_cap,
+                                        3200
+                                        if pol.max_bytes >= 12000
+                                        else (2400 if pol.max_bytes >= 8000 else 1800),
+                                    ),
                                     focus=s_focus,
                                 )
                             )
@@ -620,8 +627,12 @@ def pack_bug_localization(
                                 spans_dropped = True
                                 continue
                             sp_rec: dict[str, Any] = {
-                                "ls": sp.line_start + s_ls - 1,
-                                "le": sp.line_start + s_le - 1,
+                                "ls": (
+                                    sp.line_start if not s_clip else sp.line_start + s_ls - 1
+                                ),
+                                "le": (
+                                    sp.line_end if not s_clip else sp.line_start + s_le - 1
+                                ),
                                 "ex": s_txt,
                             }
                             if sp.qualname:

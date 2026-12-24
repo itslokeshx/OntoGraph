@@ -263,17 +263,20 @@ def collect_graph_evidence(
         vm = node_meta.get(v)
         if um is None or vm is None:
             continue
+        up = um[1]
         dp = vm[1]
         if rname in ("TESTS", "REV_TESTS"):
-            if dp not in seen_tests and len(rel_tests) < 4:
-                seen_tests.add(dp)
-                rel_tests.append((dp, ev))
+            tp = dp if is_test_path(dp) else (up if is_test_path(up) else dp)
+            if tp not in seen_tests and len(rel_tests) < 4:
+                seen_tests.add(tp)
+                rel_tests.append((tp, ev))
             if not include_tests:
                 continue
-        elif is_test_path(dp) and not include_tests:
-            if dp not in seen_tests and len(rel_tests) < 4:
-                seen_tests.add(dp)
-                rel_tests.append((dp, ev))
+        elif (is_test_path(dp) or is_test_path(up)) and not include_tests:
+            tp = dp if is_test_path(dp) else up
+            if tp not in seen_tests and len(rel_tests) < 4:
+                seen_tests.add(tp)
+                rel_tests.append((tp, ev))
             continue
         filtered_edges.append((u, v, rname, conf, ev, hop, dw))
 

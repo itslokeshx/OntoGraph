@@ -163,6 +163,38 @@ def discover_graph_candidates(
 
     def _load_nodes_for_files(fids: set[int] | list[int], *, include_symbols: bool) -> None:
         uniq = sorted({int(f) for f in fids})
+        if not include_symbols:
+            _load_file_meta(uniq)
+            skeys_map: dict[str, int] = {}
+            missing_meta: list[int] = []
+            for fid_i in uniq:
+                fm = file_meta.get(fid_i)
+                if fm is not None:
+                    skeys_map[f"file:{fm[0]}"] = fid_i
+                else:
+                    missing_meta.append(fid_i)
+            skeys = list(skeys_map.keys())
+            found_fids: set[int] = set()
+            for start in range(0, len(skeys), 400):
+                chunk_k = skeys[start : start + 400]
+                ph = ",".join("?" for _ in chunk_k)
+                for nr in conn.execute(
+                    f"SELECT node_id, file_id, kind, symbol_key FROM nodes "
+                    f"WHERE symbol_key IN ({ph})",
+                    chunk_k,
+                ).fetchall():
+                    nid_i = int(nr[0])
+                    fid_opt = int(nr[1]) if nr[1] is not None else None
+                    kind_i = int(nr[2])
+                    node_info[nid_i] = (fid_opt, kind_i, str(nr[3]))
+                    if fid_opt is not None and kind_i == int(NodeKind.FILE):
+                        found_fids.add(fid_opt)
+                        if reader.dense_index(nid_i) is not None:
+                            file_to_file_node[fid_opt] = nid_i
+            fallback = [f for f in uniq if f not in found_fids]
+            if not fallback:
+                return
+            uniq = fallback
         for start in range(0, len(uniq), 400):
             chunk = uniq[start : start + 400]
             ph = ",".join("?" for _ in chunk)
@@ -180,19 +212,19 @@ def discover_graph_candidates(
                 params = [int(NodeKind.FILE), *chunk]
             for nr in conn.execute(sql, params).fetchall():
                 nid_i = int(nr[0])
-                fid_i = int(nr[1]) if nr[1] is not None else None
+                fid_opt = int(nr[1]) if nr[1] is not None else None
                 kind_i = int(nr[2])
-                node_info[nid_i] = (fid_i, kind_i, str(nr[3]))
-                if fid_i is None or reader.dense_index(nid_i) is None:
+                node_info[nid_i] = (fid_opt, kind_i, str(nr[3]))
+                if fid_opt is None or reader.dense_index(nid_i) is None:
                     continue
                 if kind_i == int(NodeKind.FILE):
-                    file_to_file_node[fid_i] = nid_i
+                    file_to_file_node[fid_opt] = nid_i
                 elif (
                     include_symbols
                     and kind_i in (int(NodeKind.SYMBOL), int(NodeKind.ROUTE))
-                    and nid_i not in file_to_sym_nodes[fid_i]
+                    and nid_i not in file_to_sym_nodes[fid_opt]
                 ):
-                    file_to_sym_nodes[fid_i].append(nid_i)
+                    file_to_sym_nodes[fid_opt].append(nid_i)
 
     def _record_file_degrees(fids: set[int] | list[int]) -> None:
         missing = [int(f) for f in fids if int(f) not in out.file_degrees]

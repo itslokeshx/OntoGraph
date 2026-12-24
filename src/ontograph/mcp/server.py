@@ -90,7 +90,9 @@ COMPACT_TOOL_DESCRIPTIONS: dict[str, str] = {
         "1-call repo context: bugs (default), tasks (task_type='task'), or architecture "
         "(task_type='architecture'). Returns complete files/spans + links."
     ),
-    "inspect_symbol": "1-call symbol body/methods + optional 1-hop callers/callees.",
+    "inspect_symbol": (
+        "1-call symbol lookup (batch up to 8 via symbols=[...]) returning bodies + 1-hop deps."
+    ),
     "expand_context": "Expand a handle for missing/folded lines, or pass handle='status'.",
 }
 
@@ -467,7 +469,8 @@ def build_mcp_server(
             structured_output=False,
         )
         async def inspect_symbol_compact(
-            symbol: str,
+            symbol: str | None = None,
+            symbols: list[str] | None = None,
             path_hint: str | None = None,
             include_deps: bool = True,
             direction: DirectionArg = "both",
@@ -482,8 +485,30 @@ def build_mcp_server(
                 return err
             sscope = _session_scope(ctx, target_state)
 
-            def _run_inspect() -> CallToolResult:
-                f_args = FindSymbolArgs(symbol=symbol, path_hint=path_hint, budget=budget)
+            raw_syms: list[str] = []
+            if symbol and symbol.strip():
+                raw_syms.append(symbol.strip())
+            for item in symbols or ():
+                s_item = str(item or "").strip()
+                if s_item and s_item not in raw_syms:
+                    raw_syms.append(s_item)
+            raw_syms = raw_syms[:8]
+            if not raw_syms:
+                pol_e = target_state.budget_policy(budget)
+                doc_e, raw_e, _ = pack_error_response(
+                    ValueError("Provide 'symbol' or non-empty 'symbols' list."), pol_e
+                )
+                return format_call_tool_result(
+                    doc_e,
+                    raw_e,
+                    output_mode=out_mode,
+                    protocol_version=proto,
+                    is_error=True,
+                    wire_format=target_state.config.wire_format,
+                )
+
+            def _run_one(sym_name: str, per_budget: BudgetArg | None) -> CallToolResult:
+                f_args = FindSymbolArgs(symbol=sym_name, path_hint=path_hint, budget=per_budget)
                 sym_res = handle_find_symbol(
                     target_state,
                     f_args,
@@ -497,7 +522,7 @@ def build_mcp_server(
                 if not isinstance(sym_txt, str) or "ALREADY DELIVERED" in sym_txt:
                     return sym_res
                 d_args = TraceDependenciesArgs(
-                    target=symbol,
+                    target=sym_name,
                     direction=direction,
                     max_depth=1,
                     max_nodes=24,
@@ -527,6 +552,27 @@ def build_mcp_server(
                             is_error=False,
                         )
                 return sym_res
+
+            def _run_inspect() -> CallToolResult:
+                if len(raw_syms) == 1:
+                    return _run_one(raw_syms[0], budget)
+                from mcp.types import TextContent
+
+                chunks: list[str] = []
+                per_b: BudgetArg | None = budget or (
+                    "minimal" if len(raw_syms) >= 4 else "balanced"
+                )
+                for sym_name in raw_syms:
+                    res = _run_one(sym_name, per_b)
+                    if res.content:
+                        txt = getattr(res.content[0], "text", "")
+                        if isinstance(txt, str) and txt.strip():
+                            chunks.append(txt.strip())
+                return CallToolResult(
+                    content=[TextContent(type="text", text="\n\n---\n\n".join(chunks))],
+                    structured_content=None,
+                    is_error=False,
+                )
 
             return await _run_bounded(target_state, ctx, _run_inspect, budget=budget)
 

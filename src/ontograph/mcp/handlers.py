@@ -99,6 +99,7 @@ def format_call_tool_result(
     protocol_version: str | None,
     is_error: bool = False,
     wire_format: WireFormat = "json",
+    omit_tests: bool = False,
 ) -> CallToolResult:
     """Wrap packed `ontograph-pack-v1` output cleanly without duplicating payload bytes."""
     use_structured: bool
@@ -117,7 +118,11 @@ def format_call_tool_result(
             structured_content=doc,
             is_error=is_error,
         )
-    text_out = render_pack_markdown(doc) if wire_format == "markdown" else raw.decode("utf-8")
+    text_out = (
+        render_pack_markdown(doc, omit_tests=omit_tests)
+        if wire_format == "markdown"
+        else raw.decode("utf-8")
+    )
     return CallToolResult(
         content=[TextContent(type="text", text=text_out)],
         structured_content=None,
@@ -363,6 +368,7 @@ def _build_bug_evidence_bundle(
     symbols: tuple[str, ...] = (),
     outline_out: list[tuple[str, str, int, int]] | None = None,
     graph_mode: GraphEvidenceMode = "typed_bfs",
+    include_tests: bool = False,
 ) -> tuple[
     dict[str, list[EvidenceSpan]],
     list[tuple[str, str, str, str, str, str]],
@@ -391,7 +397,8 @@ def _build_bug_evidence_bundle(
 
     pool_paths = {c.path for c in loc.candidates if c.path and not is_secret_relative_path(c.path)}
     want_bundle = pol.max_tokens >= 1200
-    excerpt_cap = min(6000, max(256, pol.max_bytes - 1250))
+    md_deep = pol.max_bytes >= 12000
+    excerpt_cap = min(8400 if md_deep else 6000, max(256, pol.max_bytes - 1250))
 
     snap_ex, _st_ex = state.open_snapshot(check_live=False)
     try:
@@ -400,7 +407,7 @@ def _build_bug_evidence_bundle(
             query_identifiers,
             select_spans,
         )
-        from ontograph.retrieval.lexical import derive_recovery_prefixes
+        from ontograph.retrieval.lexical import derive_recovery_prefixes, is_test_path
 
         if snap_ex.snapshot_id != loc.snapshot_id:
             raise SnapshotNotFoundError("Index changed during selection. Retry once.")
@@ -409,6 +416,12 @@ def _build_bug_evidence_bundle(
             for c in loc.candidates
             if c.path in pool_paths
             and (c.rank <= 5 or c.is_direct_anchor or c.path in frame_by_path)
+            and (
+                include_tests
+                or c.is_direct_anchor
+                or c.path in frame_by_path
+                or not is_test_path(c.path)
+            )
         ]
         for path in paths:
             require_visible_source(state.authorizer.root, path)
@@ -472,6 +485,7 @@ def _build_bug_evidence_bundle(
                 query_terms=q_terms,
                 pool_paths=set(paths[:5]),
                 mode=graph_mode,
+                include_tests=include_tests,
                 deadline=deadline,
             )
             ctx_edges.extend(gev.edges)
@@ -509,12 +523,14 @@ def _build_bug_evidence_bundle(
         primary_choice = choices[0] if choices else None
 
         deep_budget = pol.max_bytes >= 8000
-        short_lines_prim = 220 if deep_budget else 25
-        short_bytes_prim = 6000 if deep_budget else 900
-        short_lines_sec = 190 if deep_budget else 25
-        short_bytes_sec = 5000 if deep_budget else 900
+        short_lines_prim = 280 if md_deep else (220 if deep_budget else 25)
+        short_bytes_prim = 9000 if md_deep else (6000 if deep_budget else 900)
+        short_lines_sec = 240 if md_deep else (190 if deep_budget else 25)
+        short_bytes_sec = 8000 if md_deep else (5000 if deep_budget else 900)
 
-        for idx_c, choice in enumerate(choices[:4]):
+        from ontograph.context_packing.excerpts import compact_verbose_docstrings
+
+        for idx_c, choice in enumerate(choices[: (5 if md_deep else 4)]):
             is_prim = idx_c == 0
             if not is_prim and not want_bundle:
                 continue
@@ -539,7 +555,7 @@ def _build_bug_evidence_bundle(
             item_cap = (
                 excerpt_cap
                 if is_prim
-                else min(excerpt_cap, 4200 if deep_budget else 2200)
+                else min(excerpt_cap, 8000 if md_deep else (4200 if deep_budget else 2200))
             )
             exp_lines = short_lines_prim if is_prim else short_lines_sec
             exp_bytes = short_bytes_prim if is_prim else short_bytes_sec
@@ -581,6 +597,12 @@ def _build_bug_evidence_bundle(
                 ex_item = (ls_o, le_o, text_o, red_o, comp_o, whole_o)
             if ex_item[2]:
                 ls_o, le_o, text_o, red_o, comp_o, whole_o = ex_item
+                if md_deep:
+                    text_o = compact_verbose_docstrings(
+                        text_o,
+                        ls_o,
+                        hash_comments=choice.path.endswith((".py", ".rb", ".sh")),
+                    )
                 inc_o = (
                     (not comp_o)
                     and (not folded_o)
@@ -628,7 +650,10 @@ def _build_bug_evidence_bundle(
                 if whole_o:
                     eof_paths.add(choice.path)
 
-            for alt in ([] if ex_item[5] else by_file.get(choice.path, ())[1:6]):
+            sib_lim = 12 if md_deep else 6
+            sib_ratio = 0.18 if md_deep else (0.35 if deep_budget else 0.45)
+            sib_cap = 3200 if md_deep else (2400 if deep_budget else 1800)
+            for alt in ([] if ex_item[5] else by_file.get(choice.path, ())[1:sib_lim]):
                 if alt.start == choice.start and alt.end == choice.end:
                     continue
                 if alt.name and not alt.passive_type:
@@ -646,15 +671,21 @@ def _build_bug_evidence_bundle(
                     and not alt.passive_type
                     and not alt.trivial_stub
                     and (idx_c < 3 or cand_rank_map.get(choice.path, 99) <= 3)
-                    and alt.score >= choice.score * (0.35 if deep_budget else 0.45)
+                    and alt.score >= choice.score * sib_ratio
                 ):
                     alt_ls, alt_le, alt_txt, alt_red, alt_c, alt_w, alt_f = alt.render_with_folding(
-                        min(item_cap, 2400 if deep_budget else 1800),
+                        min(item_cap, sib_cap),
                         query_terms=q_terms,
                         expand_short_lines=12,
                         expand_short_bytes=480,
                     )
                     if alt_txt:
+                        if md_deep:
+                            alt_txt = compact_verbose_docstrings(
+                                alt_txt,
+                                alt_ls,
+                                hash_comments=choice.path.endswith((".py", ".rb", ".sh")),
+                            )
                         alt_inc = (
                             (not alt_c)
                             and (not alt_f)
@@ -696,101 +727,269 @@ def _build_bug_evidence_bundle(
                             )
                         )
 
-        if primary_choice is not None and want_bundle:
-            prim_path = primary_choice.path
-            prim_ls, prim_le = primary_choice.start, primary_choice.end
-            prim_text = "\n".join(primary_choice.lines[max(0, prim_ls - 1) : prim_le])
-            called_names = set(re.findall(r"\b([A-Za-z_$][\w$]{2,})\s*\(", prim_text))
-            bundled_keys: set[tuple[int, int]] = set()
-            callee_rows: list[tuple[str, str, int, int, str]] = []
-            try:
-                edge_rows = snap_ex.conn.execute(
-                    "SELECT n2.short_name, n2.qualname, n2.line_start, n2.line_end, n2.subtype "
-                    "FROM files f "
-                    "JOIN nodes n1 ON n1.file_id = f.file_id "
-                    "JOIN edges e ON e.src_id = n1.node_id "
-                    "JOIN nodes n2 ON n2.node_id = e.dst_id "
-                    "WHERE f.path = ? AND e.family = ? AND n2.file_id = f.file_id "
-                    "AND n1.line_start >= ? AND n1.line_end <= ? "
-                    "ORDER BY n2.line_start ASC LIMIT 8",
-                    (prim_path, int(RelationFamily.CALLS), prim_ls, prim_le),
-                ).fetchall()
-                for sn, qn, cls_ln, cle_ln, sub in edge_rows:
-                    callee_rows.append((str(sn), str(qn), int(cls_ln), int(cle_ln), str(sub or "")))
-            except Exception:
-                pass
-            if called_names:
-                sym_rows = snap_ex.conn.execute(
-                    "SELECT n.short_name, n.qualname, n.line_start, n.line_end, n.subtype "
-                    "FROM files f JOIN nodes n ON n.file_id = f.file_id "
-                    "WHERE f.path = ? AND +n.kind = ? "
-                    "ORDER BY n.line_start ASC LIMIT 256",
-                    (prim_path, int(NodeKind.SYMBOL)),
-                ).fetchall()
-                for sn, qn, cls_ln, cle_ln, sub in sym_rows:
-                    sns = str(sn)
-                    if sns in called_names and "<anon" not in sns:
-                        callee_rows.append((sns, str(qn), int(cls_ln), int(cle_ln), str(sub or "")))
-            bundled_count = 0
-            for _sn, qn, c_ls, c_le, sub in callee_rows:
-                if bundled_count >= 2:
-                    break
-                span_h = c_le - c_ls + 1
-                if not (1 <= span_h <= 18):
+        if choices and want_bundle:
+            callee_hosts = choices[:2] if deep_budget else choices[:1]
+            max_callees_per_host = 4 if deep_budget else 2
+            max_callee_lines = 65 if deep_budget else 18
+            max_callee_bytes = 2600 if deep_budget else 900
+            for host_ch in callee_hosts:
+                if host_ch.path in eof_paths:
                     continue
-                if sub.lower() in ("class", "interface", "struct", "enum", "module", "namespace"):
-                    continue
-                if not (c_le < prim_ls or c_ls > prim_le):
-                    continue
-                if (c_ls, c_le) in bundled_keys:
-                    continue
-                if not (1 <= c_ls <= c_le <= len(primary_choice.lines)):
-                    continue
-                c_txt = "\n".join(primary_choice.lines[c_ls - 1 : c_le])
-                if not c_txt.strip() or len(c_txt.encode("utf-8", "replace")) > 900:
-                    continue
-                bundled_keys.add((c_ls, c_le))
-                c_terms_b = {
-                    t.lower()
-                    for t in tokenize_query_terms(f"{qn} {c_txt}")
-                    if t.lower() in q_terms
-                }
-                plan_candidates.append(
-                    PlanCandidate(
-                        key=f"{prim_path}:{qn}:{c_ls}",
-                        path=prim_path,
-                        span=EvidenceSpan(
-                            path=prim_path,
-                            snapshot_id=loc.snapshot_id,
-                            content_sha256=cand_sha_map.get(prim_path, ""),
-                            qualname=qn,
-                            kind=sub,
-                            line_start=c_ls,
-                            line_end=c_le,
-                            focus_line=c_ls,
-                            provenance="callee",
-                            text=c_txt,
-                            complete=True,
-                            partial=False,
-                            redacted=False,
-                        ),
-                        concepts=frozenset(c_terms_b),
-                        file_rank=cand_rank_map.get(prim_path, 1),
-                        connected=True,
-                        is_primary=False,
-                        is_callee_of_primary=True,
-                        base_score=max(1.0, primary_choice.score * 0.65),
+                host_path = host_ch.path
+                host_ls, host_le = host_ch.start, host_ch.end
+                host_text = "\n".join(host_ch.lines[max(0, host_ls - 1) : host_le])
+                called_names = set(re.findall(r"\b([A-Za-z_$][\w$]{2,})\s*\(", host_text))
+                bundled_keys: set[tuple[int, int]] = set()
+                callee_rows: list[tuple[str, str, int, int, str]] = []
+                try:
+                    edge_rows = snap_ex.conn.execute(
+                        "SELECT n2.short_name, n2.qualname, n2.line_start, n2.line_end, "
+                        "n2.subtype "
+                        "FROM files f "
+                        "CROSS JOIN nodes n1 ON n1.file_id = f.file_id "
+                        "CROSS JOIN edges e ON e.src_id = n1.node_id AND +e.family = ? "
+                        "CROSS JOIN nodes n2 ON n2.node_id = e.dst_id "
+                        "WHERE f.path = ? AND n2.file_id = f.file_id "
+                        "AND n1.line_start >= ? AND n1.line_end <= ? "
+                        "ORDER BY n2.line_start ASC LIMIT 12",
+                        (int(RelationFamily.CALLS), host_path, host_ls, host_le),
+                    ).fetchall()
+                    for sn, qn, cls_ln, cle_ln, sub in edge_rows:
+                        callee_rows.append(
+                            (str(sn), str(qn), int(cls_ln), int(cle_ln), str(sub or ""))
+                        )
+                except Exception:
+                    pass
+                if called_names:
+                    sym_rows = snap_ex.conn.execute(
+                        "SELECT n.short_name, n.qualname, n.line_start, n.line_end, n.subtype "
+                        "FROM files f JOIN nodes n ON n.file_id = f.file_id "
+                        "WHERE f.path = ? AND +n.kind = ? "
+                        "ORDER BY n.line_start ASC LIMIT 256",
+                        (host_path, int(NodeKind.SYMBOL)),
+                    ).fetchall()
+                    for sn, qn, cls_ln, cle_ln, sub in sym_rows:
+                        sns = str(sn)
+                        if sns in called_names and "<anon" not in sns:
+                            callee_rows.append(
+                                (sns, str(qn), int(cls_ln), int(cle_ln), str(sub or ""))
+                            )
+                bundled_count = 0
+                for _sn, qn, c_ls, c_le, sub in callee_rows:
+                    if bundled_count >= max_callees_per_host:
+                        break
+                    span_h = c_le - c_ls + 1
+                    if not (1 <= span_h <= max_callee_lines):
+                        continue
+                    if sub.lower() in (
+                        "class",
+                        "interface",
+                        "struct",
+                        "enum",
+                        "module",
+                        "namespace",
+                        "type",
+                        "type_alias",
+                    ):
+                        continue
+                    if not (c_le < host_ls or c_ls > host_le):
+                        continue
+                    if (c_ls, c_le) in bundled_keys:
+                        continue
+                    if not (1 <= c_ls <= c_le <= len(host_ch.lines)):
+                        continue
+                    c_txt = "\n".join(host_ch.lines[c_ls - 1 : c_le])
+                    if md_deep:
+                        c_txt = compact_verbose_docstrings(
+                            c_txt,
+                            c_ls,
+                            hash_comments=host_path.endswith((".py", ".rb", ".sh")),
+                        )
+                    if (
+                        not c_txt.strip()
+                        or len(c_txt.encode("utf-8", "replace")) > max_callee_bytes
+                    ):
+                        continue
+                    bundled_keys.add((c_ls, c_le))
+                    c_terms_b = {
+                        t.lower()
+                        for t in tokenize_query_terms(f"{qn} {c_txt}")
+                        if t.lower() in q_terms
+                    }
+                    plan_candidates.append(
+                        PlanCandidate(
+                            key=f"{host_path}:{qn}:{c_ls}",
+                            path=host_path,
+                            span=EvidenceSpan(
+                                path=host_path,
+                                snapshot_id=loc.snapshot_id,
+                                content_sha256=cand_sha_map.get(host_path, ""),
+                                qualname=qn,
+                                kind=sub,
+                                line_start=c_ls,
+                                line_end=c_le,
+                                focus_line=c_ls,
+                                provenance="callee",
+                                text=c_txt,
+                                complete=True,
+                                partial=False,
+                                redacted=False,
+                            ),
+                            concepts=frozenset(c_terms_b),
+                            file_rank=cand_rank_map.get(host_path, 1),
+                            connected=True,
+                            is_primary=False,
+                            is_callee_of_primary=True,
+                            base_score=max(1.0, host_ch.score * 0.65),
+                        )
                     )
-                )
-                bundled_count += 1
+                    bundled_count += 1
+
+        if want_bundle and deep_budget and ctx_edges:
+            from ontograph.context_packing.excerpts import fold_oversized_function
+            from ontograph.retrieval.lexical import is_test_path, is_vendor_or_example_path
+
+            seed_set_p = set(top_paths[:2])
+            existing_keys = {pc.key for pc in plan_candidates}
+            xfile_added = 0
+            xfile_seen: set[tuple[str, str]] = set()
+            for sq, sp, rname, dq, dp, _ev in ctx_edges:
+                if xfile_added >= 2:
+                    break
+                if rname not in (
+                    "CALLS",
+                    "REV_CALLS",
+                    "HTTP_LINK",
+                    "REV_HTTP_LINK",
+                    "UI_LINK",
+                    "REV_UI_LINK",
+                    "INHERITS",
+                    "SHARED_LITERAL",
+                ):
+                    continue
+                if sp in seed_set_p and dp not in seed_set_p:
+                    nbr_path, nbr_q = dp, dq
+                elif dp in seed_set_p and sp not in seed_set_p:
+                    nbr_path, nbr_q = sp, sq
+                else:
+                    continue
+                if (
+                    not nbr_path
+                    or nbr_path not in pool_paths
+                    or is_secret_relative_path(nbr_path)
+                    or is_vendor_or_example_path(nbr_path)
+                    or (not include_tests and is_test_path(nbr_path))
+                    or (nbr_path, nbr_q) in xfile_seen
+                ):
+                    continue
+                xfile_seen.add((nbr_path, nbr_q))
+                try:
+                    v_rel = state.authorizer.validate_relative_path(nbr_path)
+                    require_visible_source(state.authorizer.root, v_rel)
+                    nr = snap_ex.conn.execute(
+                        "SELECT n.qualname, n.line_start, n.line_end, n.subtype "
+                        "FROM files f JOIN nodes n ON n.file_id = f.file_id "
+                        "WHERE f.path = ? AND n.qualname = ? AND +n.kind = ? LIMIT 1",
+                        (nbr_path, nbr_q, int(NodeKind.SYMBOL)),
+                    ).fetchone()
+                    if nr is None:
+                        continue
+                    n_qn, n_ls, n_le, n_sub = (
+                        str(nr[0]),
+                        int(nr[1] or 0),
+                        int(nr[2] or 0),
+                        str(nr[3] or ""),
+                    )
+                    if n_ls <= 0 or n_le < n_ls:
+                        continue
+                    if n_sub.lower() in (
+                        "interface",
+                        "type",
+                        "type_alias",
+                        "enum",
+                        "struct",
+                        "typedef",
+                        "protocol",
+                    ):
+                        continue
+                    src_f = state.authorizer.root / v_rel
+                    raw_lines = src_f.read_text(encoding="utf-8", errors="replace").splitlines()
+                    if n_le > len(raw_lines):
+                        continue
+                    k_x = f"{nbr_path}:{n_qn}:{n_ls}"
+                    if k_x in existing_keys:
+                        continue
+                    x_cap = 2800 if md_deep else 2000
+                    seg_txt = "\n".join(raw_lines[n_ls - 1 : n_le])
+                    x_folded = False
+                    x_complete = True
+                    if len(seg_txt.encode("utf-8", "replace")) > x_cap:
+                        f_ls, f_le, f_txt, _f_red, did_f = fold_oversized_function(
+                            raw_lines,
+                            n_ls,
+                            n_le,
+                            x_cap,
+                            focus=n_ls,
+                            query_terms=q_terms,
+                            hash_comments=nbr_path.endswith((".py", ".rb", ".sh")),
+                        )
+                        if did_f and f_txt:
+                            n_ls, n_le, seg_txt = f_ls, f_le, f_txt
+                            x_folded = True
+                            x_complete = False
+                        else:
+                            continue
+                    if not seg_txt.strip():
+                        continue
+                    existing_keys.add(k_x)
+                    x_terms = {
+                        t.lower()
+                        for t in tokenize_query_terms(f"{n_qn} {seg_txt}")
+                        if t.lower() in q_terms
+                    }
+                    plan_candidates.append(
+                        PlanCandidate(
+                            key=k_x,
+                            path=nbr_path,
+                            span=EvidenceSpan(
+                                path=nbr_path,
+                                snapshot_id=loc.snapshot_id,
+                                content_sha256=cand_sha_map.get(nbr_path, ""),
+                                qualname=n_qn,
+                                kind=n_sub,
+                                line_start=n_ls,
+                                line_end=n_le,
+                                focus_line=n_ls,
+                                provenance="graph_neighbor",
+                                text=seg_txt,
+                                complete=x_complete,
+                                partial=not x_complete,
+                                redacted=False,
+                                folded=x_folded,
+                            ),
+                            concepts=frozenset(x_terms),
+                            file_rank=cand_rank_map.get(nbr_path, 4),
+                            connected=True,
+                            is_primary=False,
+                            is_callee_of_primary=True,
+                            base_score=max(
+                                2.0, (primary_choice.score if primary_choice else 10.0) * 0.7
+                            ),
+                        )
+                    )
+                    xfile_added += 1
+                except Exception:
+                    continue
 
         if plan_candidates:
             ev_budget = max(512, pol.max_bytes - (950 if deep_budget else 1100))
             planned = plan_evidence_bundle(
                 plan_candidates,
                 max_evidence_bytes=ev_budget,
-                max_files=3 if want_bundle else 1,
-                max_spans_per_file=4 if deep_budget else (3 if want_bundle else 1),
+                max_files=4 if md_deep else (3 if want_bundle else 1),
+                max_spans_per_file=(
+                    6 if md_deep else (4 if deep_budget else (3 if want_bundle else 1))
+                ),
             )
             sel_spans_list: list[EvidenceSpan] = []
             for pc in planned.selected_spans:
@@ -939,6 +1138,16 @@ def handle_locate_bug(
             )
         eng = state.get_bug_engine()
         req_mode = args.mode or state.config.default_bug_mode
+        pack_pol = (
+            BudgetPolicy(
+                profile=pol.profile,
+                max_tokens=5_600,
+                max_bytes=16_800,
+                estimator=pol.estimator,
+            )
+            if (state.config.wire_format == "markdown" and pol.max_bytes >= 8000)
+            else pol
+        )
         for attempt in range(2):
             loc = eng.locate_input(
                 state.authorizer.root,
@@ -955,12 +1164,13 @@ def handle_locate_bug(
                 extra_spans, ctx_edges, rel_tests, ev_notes, eof_paths = _build_bug_evidence_bundle(
                     state,
                     loc,
-                    pol,
+                    pack_pol,
                     " ".join((args.query, *args.symbols)),
                     t0 + state.config.request_timeout_s,
                     scopes,
                     tuple(args.symbols),
                     outline_out=outline_entries,
+                    include_tests=args.include_tests,
                 )
                 break
             except SnapshotNotFoundError:
@@ -1036,7 +1246,7 @@ def handle_locate_bug(
             q_terms_dedup = set()
         doc, raw, _ = pack_bug_localization(
             loc,
-            pol,
+            pack_pol,
             extra_spans=extra_spans,
             context_edges=ctx_edges,
             related_tests=rel_tests,
@@ -1121,7 +1331,7 @@ def handle_locate_bug(
             state.pin_session_generation(
                 session_scope, generation=loc.generation, snapshot_id=loc.snapshot_id
             )
-        doc, raw = _attach_continuation(doc, raw, cont, pol)
+        doc, raw = _attach_continuation(doc, raw, cont, pack_pol)
         record_packed_delivery(
             state.expansions,
             doc,
@@ -1164,6 +1374,7 @@ def handle_locate_bug(
             output_mode=mode,
             protocol_version=protocol_version,
             wire_format=state.config.wire_format,
+            omit_tests=not args.include_tests,
         )
     except Exception as exc:
         state.metrics.record_error()

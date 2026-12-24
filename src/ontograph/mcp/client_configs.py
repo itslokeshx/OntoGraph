@@ -93,17 +93,18 @@ def generate_ide_rules(client: str, *, server_name: str = "ontograph") -> Client
         [
             _RULES_MARKER_START,
             f"## Local Code Intelligence ({server_name} MCP)",
-            "- For bug root-cause analysis, architecture discovery, or multi-file tracing, call "
-            f"`{server_name}` `locate_bug` FIRST (with `budget=\"deep\"` for multi-file bugs) "
-            "before running broad `grep`/`rg`/`find` commands.",
-            "- **Stopping rule:** When a file or symbol is marked `[COMPLETE FILE]` or "
-            "`[COMPLETE]`, trust the delivered code — do NOT re-read those files natively and do "
-            "NOT call `find_symbol`, `inspect_symbol`, or `trace_dependencies` on symbols/edges "
-            "already included in the response.",
-            "- Only use `expand_context` (or targeted native `read_file`) for explicitly folded "
-            "or missing lines or files not yet returned.",
-            "- Stop exploring and synthesize your final answer as soon as the root cause and fix "
-            "are verified from the delivered evidence.",
+            "- For bug localization, symptom tracing, or multi-file analysis, call "
+            f"`{server_name}` `locate_bug(query=..., budget=\"deep\")` ONCE first before "
+            "broad `grep`/`rg`/`find` commands. (If your client lazy-loads MCP schemas, read "
+            "ONLY `locate_bug.json` first — do NOT pre-read all tool schemas upfront.)",
+            "- **Stopping rule:** Trust every `[COMPLETE FILE]` and `[COMPLETE]` block returned "
+            "— do NOT re-read delivered line ranges natively or re-query delivered symbols.",
+            "- **Single-batch gap fill:** If additional symbols or missing lines are still needed "
+            "after `locate_bug`, fetch ALL of them in ONE parallel batch (via batched "
+            "`inspect_symbol(symbols=[...])` or targeted line-ranged `read_file`), never loop "
+            "symbol-by-symbol, and do NOT read test files unless the user explicitly asks about "
+            "tests.",
+            "- Answer immediately once the root cause, execution path, and fix are verified.",
             _RULES_MARKER_END,
         ]
     )

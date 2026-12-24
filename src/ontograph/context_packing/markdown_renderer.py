@@ -3,6 +3,9 @@ from __future__ import annotations
 from pathlib import PurePosixPath
 from typing import Any
 
+from ontograph.context_packing.excerpts import compact_verbose_docstrings
+from ontograph.retrieval.lexical import is_test_path
+
 _EXT_LANG: dict[str, str] = {
     ".py": "python",
     ".pyi": "python",
@@ -53,7 +56,7 @@ def _code_fence(text: str, lang: str) -> list[str]:
     return [f"{fence}{lang}", text, fence]
 
 
-def _render_bug_localization(doc: dict[str, Any]) -> str:
+def _render_bug_localization(doc: dict[str, Any], *, omit_tests: bool = False) -> str:
     paths = [str(p) for p in doc.get("paths", ())]
     st = str(doc.get("st", "OK"))
     ranker = str(doc.get("ranker", ""))
@@ -64,8 +67,9 @@ def _render_bug_localization(doc: dict[str, Any]) -> str:
     has_complete_span = any(it.get("complete") for it in items)
     if has_complete_file or has_complete_span:
         out.append(
-            "> Complete source included below. Do NOT re-read [COMPLETE FILE] or [COMPLETE] spans "
-            "natively or re-query delivered symbols; stop once root cause is clear."
+            "> Complete code included below. Do NOT re-read delivered line ranges natively or "
+            "re-query delivered symbols; fetch any still-missing lines in ONE parallel batch, "
+            "then answer."
         )
 
     if doc.get("errs"):
@@ -104,8 +108,15 @@ def _render_bug_localization(doc: dict[str, Any]) -> str:
             elif it.get("partial"):
                 flags.append("PARTIAL")
             ftag = f" [{', '.join(flags)}]" if flags else ""
+            lang = _lang_for_path(p)
+            is_hash = lang in ("python", "ruby", "bash")
             out.append(f"\n## #{rk} {p}:{ls}-{le}{ftag}")
-            out.extend(_code_fence(ex, _lang_for_path(p)))
+            out.extend(
+                _code_fence(
+                    compact_verbose_docstrings(ex, int(ls), hash_comments=is_hash),
+                    lang,
+                )
+            )
             for sp in it.get("spans", ()):
                 if not isinstance(sp, dict) or not sp.get("ex"):
                     continue
@@ -116,10 +127,17 @@ def _render_bug_localization(doc: dict[str, Any]) -> str:
                     sflag = " [FOLDED]"
                 else:
                     sflag = " [PARTIAL]"
-                out.append(f"### {p}:{sp.get('ls')}-{sp.get('le')}{sym}{sflag}")
-                out.extend(_code_fence(str(sp["ex"]), _lang_for_path(p)))
+                sp_ls = int(sp.get("ls") or 1)
+                out.append(f"### {p}:{sp_ls}-{sp.get('le')}{sym}{sflag}")
+                out.extend(
+                    _code_fence(
+                        compact_verbose_docstrings(str(sp["ex"]), sp_ls, hash_comments=is_hash),
+                        lang,
+                    )
+                )
         else:
-            unexpanded.append(f"#{rk} {p}")
+            if not (omit_tests and is_test_path(p)):
+                unexpanded.append(f"#{rk} {p}")
 
     if unexpanded:
         out.append("\n## Other Ranked Files")
@@ -140,7 +158,7 @@ def _render_bug_localization(doc: dict[str, Any]) -> str:
                 op = _resolve_path(paths, o[0])
                 out.append(f"- {op}:{o[2]}-{o[3]} {o[1]}")
 
-    if doc.get("tests"):
+    if doc.get("tests") and not omit_tests:
         out.append("\n## Tests")
         out.append(
             ", ".join(
@@ -358,11 +376,11 @@ def _render_status_or_error(doc: dict[str, Any]) -> str:
     return "\n".join(parts)
 
 
-def render_pack_markdown(doc: dict[str, Any]) -> str:
+def render_pack_markdown(doc: dict[str, Any], *, omit_tests: bool = False) -> str:
     """Render any packed `ontograph-pack-v1` response dict into lean, token-native Markdown."""
     rtype = str(doc.get("type") or "")
     if rtype == "bug_localization":
-        return _render_bug_localization(doc)
+        return _render_bug_localization(doc, omit_tests=omit_tests)
     if rtype == "task_context":
         return _render_task_context(doc)
     if rtype == "symbol_lookup":

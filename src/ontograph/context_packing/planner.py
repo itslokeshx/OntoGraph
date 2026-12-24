@@ -58,6 +58,13 @@ def _is_substantive_span(cand: PlanCandidate) -> bool:
         return True
     text = cand.span.text or ""
     non_empty = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    if len(non_empty) <= 3 and any(
+        "NotImplementedError" in ln or ln in ("pass", "...", "return;", "return None")
+        for ln in non_empty
+    ):
+        return False
+    if cand.span.provenance == "sibling":
+        return len(non_empty) >= 4 or len(text.encode("utf-8", "replace")) >= 140
     if len(non_empty) >= 2:
         return True
     return len(text.encode("utf-8", "replace")) >= 80
@@ -172,14 +179,16 @@ def plan_evidence_bundle(
             (chosen.span.line_start, chosen.span.line_end)
         )
 
-    if remaining_pool and used_bytes < int(max_evidence_bytes * 0.72) and max_spans_per_file >= 2:
-        fill_cap = max(max_spans_per_file, 4)
-        while remaining_pool and used_bytes < int(max_evidence_bytes * 0.92):
+    if remaining_pool and used_bytes < int(max_evidence_bytes * 0.78) and max_spans_per_file >= 2:
+        fill_cap = max(max_spans_per_file, 6 if max_evidence_bytes >= 10000 else 4)
+        while remaining_pool and used_bytes < int(max_evidence_bytes * 0.95):
             best_idx = -1
             best_score = -1.0
             best_cost = 0
             for idx, cand in enumerate(remaining_pool):
-                if cand.path not in covered_paths:
+                if cand.path not in covered_paths and not (
+                    cand.connected and len(covered_paths) < max_files
+                ):
                     continue
                 if spans_per_file.get(cand.path, 0) >= fill_cap:
                     continue
@@ -194,6 +203,8 @@ def plan_evidence_bundle(
                 if used_bytes + cost > max_evidence_bytes:
                     continue
                 sc_fill = cand.base_score + 4.0 * len(cand.concepts - covered_concepts)
+                if cand.is_callee_of_primary:
+                    sc_fill += 6.0
                 if sc_fill > best_score:
                     best_score = sc_fill
                     best_idx = idx
@@ -204,6 +215,7 @@ def plan_evidence_bundle(
             selected.append(chosen)
             used_bytes += best_cost
             covered_concepts |= chosen.concepts
+            covered_paths.add(chosen.path)
             spans_per_file[chosen.path] = spans_per_file.get(chosen.path, 0) + 1
             used_ranges.setdefault(chosen.path, []).append(
                 (chosen.span.line_start, chosen.span.line_end)

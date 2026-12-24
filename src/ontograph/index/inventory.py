@@ -146,15 +146,30 @@ def _is_explicitly_allowed(rel_path: str, policy: IndexPolicy) -> bool:
     return False
 
 
+_GITIGNORE_CACHE: dict[str, tuple[int, int, pathspec.GitIgnoreSpec]] = {}
+
+
 def _load_dir_gitignore(dir_path: Path) -> pathspec.GitIgnoreSpec | None:
     gi = dir_path / ".gitignore"
-    if not gi.is_file() or gi.is_symlink():
+    try:
+        st = gi.lstat()
+    except OSError:
         return None
+    if not stat.S_ISREG(st.st_mode):
+        return None
+    key = str(gi)
+    cached = _GITIGNORE_CACHE.get(key)
+    if cached is not None and cached[0] == st.st_mtime_ns and cached[1] == st.st_size:
+        return cached[2]
     try:
         lines = gi.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
         return None
-    return pathspec.GitIgnoreSpec.from_lines(lines)
+    spec = pathspec.GitIgnoreSpec.from_lines(lines)
+    if len(_GITIGNORE_CACHE) >= 512:
+        _GITIGNORE_CACHE.clear()
+    _GITIGNORE_CACHE[key] = (st.st_mtime_ns, st.st_size, spec)
+    return spec
 
 
 def _is_ignored(

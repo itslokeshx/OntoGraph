@@ -424,11 +424,85 @@ def fold_oversized_function(
     return ls, le, "", red_any, False
 
 
+def compact_verbose_docstrings(
+    text: str,
+    line_start: int = 1,
+    *,
+    hash_comments: bool = False,
+    min_block_lines: int = 6,
+) -> str:
+    """Collapse verbose multi-line docstrings/block comments, keeping code & line numbers."""
+    if not text or min_block_lines < 4:
+        return text
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    n = len(lines)
+    if n < min_block_lines + 4:
+        return text
+
+    out: list[str] = []
+    i = 0
+    changed = False
+    while i < n:
+        ln = lines[i]
+        stripped = ln.lstrip()
+        indent = ln[: len(ln) - len(stripped)]
+
+        if hash_comments and (stripped.startswith('"""') or stripped.startswith("'''")):
+            delim = stripped[:3]
+            rest = stripped[3:]
+            if delim not in rest:
+                j = i + 1
+                while j < n and delim not in lines[j]:
+                    j += 1
+                if j < n and (j - i + 1) >= min_block_lines:
+                    summary = rest.strip()
+                    if not summary and i + 1 < j:
+                        summary = lines[i + 1].strip()
+                    ls_b = line_start + i
+                    le_b = line_start + j
+                    omitted = j - i + 1
+                    sum_part = f" {summary[:72]}" if summary else ""
+                    out.append(
+                        f"{indent}# ... doc L{ls_b}-L{le_b} ({omitted} lines):{sum_part} ..."
+                    )
+                    i = j + 1
+                    changed = True
+                    continue
+
+        if not hash_comments and stripped.startswith("/*") and "*/" not in stripped[2:]:
+            j = i + 1
+            while j < n and "*/" not in lines[j]:
+                j += 1
+            if j < n and (j - i + 1) >= min_block_lines:
+                summary = ""
+                for k in range(i, min(j + 1, i + 4)):
+                    cand = lines[k].strip().lstrip("/*").rstrip("*/").strip()
+                    if cand:
+                        summary = cand
+                        break
+                ls_b = line_start + i
+                le_b = line_start + j
+                omitted = j - i + 1
+                sum_part = f" {summary[:72]}" if summary else ""
+                out.append(
+                    f"{indent}/* ... doc L{ls_b}-L{le_b} ({omitted} lines):{sum_part} */"
+                )
+                i = j + 1
+                changed = True
+                continue
+
+        out.append(ln)
+        i += 1
+
+    return "\n".join(out) if changed else text
+
+
 __all__ = [
     "EvidenceSpan",
     "ExcerptSpan",
     "clip_lines_preserving_boundaries",
     "clip_text_unicode_safe",
+    "compact_verbose_docstrings",
     "count_exact_lines",
     "fold_oversized_function",
     "merge_and_dedupe_spans",
