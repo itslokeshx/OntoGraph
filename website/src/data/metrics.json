@@ -3,6 +3,8 @@
     "reports/phase03/test_final_evaluation.json",
     "reports/phase04/phase04d_benchmarks.json",
     "reports/phase04/phase04f_scalability.json",
+    "reports/phase06_research/r0_multiseed_and_controls.json",
+    "reports/phase06_research/r1_gnn_lgb_fusion.json",
     "reports/phase06_research/frontier_upgrade_final_report.md",
     "reports/phase07_universal/phase07_final_report.md"
   ],
@@ -453,6 +455,637 @@
       "native_delta": "−71.4%",
       "unguided_call1": "—",
       "score": "1.000"
+    }
+  ],
+  "ranking_matrix": [
+    {
+      "id": "weighted_bm25",
+      "label": "BM25 baseline",
+      "size_note": "Lexical",
+      "dep": "Core",
+      "ndcg10": 0.5487,
+      "mrr": 0.572,
+      "hit1": 0.4228,
+      "hit3": 0.6702,
+      "hit5": 0.7574,
+      "hit10": 0.8462,
+      "any_gold": 0.9783,
+      "all_gold": 0.8938
+    },
+    {
+      "id": "graph_assisted_c1",
+      "label": "Light (C1)",
+      "size_note": "Deterministic",
+      "dep": "Core",
+      "ndcg10": 0.549,
+      "mrr": 0.5717,
+      "hit1": 0.4218,
+      "hit3": 0.6707,
+      "hit5": 0.7579,
+      "hit10": 0.8462,
+      "any_gold": 0.9836,
+      "all_gold": 0.9228
+    },
+    {
+      "id": "lgb_default",
+      "label": "LGB default",
+      "size_note": "2 trees",
+      "dep": "lightgbm",
+      "ndcg10": 0.5788,
+      "mrr": 0.6062,
+      "hit1": 0.4757,
+      "hit3": 0.6882,
+      "hit5": 0.7733,
+      "hit10": 0.8584,
+      "any_gold": 0.9836,
+      "all_gold": 0.9228
+    },
+    {
+      "id": "lgb_tuned",
+      "label": "Fast (lgb_tuned)",
+      "size_note": "366 trees",
+      "dep": "lightgbm",
+      "ndcg10": 0.6051,
+      "mrr": 0.6327,
+      "hit1": 0.4989,
+      "hit3": 0.7236,
+      "hit5": 0.8013,
+      "hit10": 0.8774,
+      "any_gold": 0.9836,
+      "all_gold": 0.9228
+    },
+    {
+      "id": "mlp_control",
+      "label": "MLP control",
+      "size_note": "529K params",
+      "dep": "torch",
+      "ndcg10": 0.6013,
+      "mrr": 0.6262,
+      "hit1": 0.4873,
+      "hit3": 0.7183,
+      "hit5": 0.7997,
+      "hit10": 0.8795,
+      "any_gold": 0.9836,
+      "all_gold": 0.9228
+    },
+    {
+      "id": "primary_gnn",
+      "label": "Primary GNN",
+      "size_note": "1.07M params",
+      "dep": "torch",
+      "ndcg10": 0.6054,
+      "mrr": 0.629,
+      "hit1": 0.4905,
+      "hit3": 0.7225,
+      "hit5": 0.8029,
+      "hit10": 0.8901,
+      "any_gold": 0.9836,
+      "all_gold": 0.9228
+    },
+    {
+      "id": "compact_gnn",
+      "label": "Graph (compact_gnn)",
+      "size_note": "126K params",
+      "dep": "numpy + scipy",
+      "ndcg10": 0.6116,
+      "mrr": 0.6345,
+      "hit1": 0.4963,
+      "hit3": 0.7315,
+      "hit5": 0.8087,
+      "hit10": 0.8916,
+      "any_gold": 0.9836,
+      "all_gold": 0.9228
+    }
+  ],
+  "forest_cis": [
+    {
+      "id": "gnn_vs_bm25",
+      "label": "compact_gnn − BM25",
+      "source": "phase03",
+      "diff": 0.063,
+      "low": 0.055,
+      "high": 0.0707,
+      "sig": true
+    },
+    {
+      "id": "gnn_vs_c1",
+      "label": "compact_gnn − C1 (light)",
+      "source": "phase03",
+      "diff": 0.0626,
+      "low": 0.0548,
+      "high": 0.0704,
+      "sig": true
+    },
+    {
+      "id": "gnn_vs_drop",
+      "label": "compact_gnn − drop_edges*",
+      "source": "phase06_r0",
+      "diff": 0.0284,
+      "low": 0.0217,
+      "high": 0.0354,
+      "sig": true
+    },
+    {
+      "id": "gnn_vs_homo",
+      "label": "compact_gnn − homogenized*",
+      "source": "phase06_r0",
+      "diff": 0.0229,
+      "low": 0.0163,
+      "high": 0.0297,
+      "sig": true
+    },
+    {
+      "id": "gnn_vs_shuf",
+      "label": "compact_gnn − edge_shuffled*",
+      "source": "phase06_r0",
+      "diff": 0.0139,
+      "low": 0.0085,
+      "high": 0.019,
+      "sig": true
+    },
+    {
+      "id": "gnn_vs_mlp",
+      "label": "compact_gnn − MLP control",
+      "source": "phase03",
+      "diff": 0.0103,
+      "low": 0.0046,
+      "high": 0.0159,
+      "sig": true
+    },
+    {
+      "id": "gnn_vs_lgb",
+      "label": "compact_gnn − lgb_tuned (native)",
+      "source": "phase03",
+      "diff": 0.0065,
+      "low": -0.0001,
+      "high": 0.0129,
+      "sig": false
+    },
+    {
+      "id": "gnn_vs_prim",
+      "label": "compact_gnn − primary_gnn",
+      "source": "phase03",
+      "diff": 0.0062,
+      "low": 0.0015,
+      "high": 0.011,
+      "sig": true
+    },
+    {
+      "id": "r1_vs_gnn",
+      "label": "R1 fusion − compact_gnn",
+      "source": "phase06_r1",
+      "diff": 0.0001,
+      "low": -0.0039,
+      "high": 0.0038,
+      "sig": false
+    }
+  ],
+  "language_slices": [
+    {
+      "language": "Python",
+      "n": 684,
+      "c1": 0.6692,
+      "lgb_tuned": 0.7178,
+      "compact_gnn": 0.7258
+    },
+    {
+      "language": "TypeScript/TSX",
+      "n": 409,
+      "c1": 0.4587,
+      "lgb_tuned": 0.5248,
+      "compact_gnn": 0.5475
+    },
+    {
+      "language": "JavaScript/JSX",
+      "n": 208,
+      "c1": 0.5952,
+      "lgb_tuned": 0.6847,
+      "compact_gnn": 0.6639
+    },
+    {
+      "language": "Rust",
+      "n": 61,
+      "c1": 0.5247,
+      "lgb_tuned": 0.5511,
+      "compact_gnn": 0.5647
+    },
+    {
+      "language": "Other",
+      "n": 254,
+      "c1": 0.5136,
+      "lgb_tuned": 0.5492,
+      "compact_gnn": 0.5522
+    },
+    {
+      "language": "PHP",
+      "n": 92,
+      "c1": 0.3894,
+      "lgb_tuned": 0.4777,
+      "compact_gnn": 0.4719
+    },
+    {
+      "language": "Java",
+      "n": 125,
+      "c1": 0.4035,
+      "lgb_tuned": 0.4628,
+      "compact_gnn": 0.4684
+    },
+    {
+      "language": "Go",
+      "n": 57,
+      "c1": 0.3666,
+      "lgb_tuned": 0.3847,
+      "compact_gnn": 0.3861
+    }
+  ],
+  "ablation_bars": [
+    {
+      "id": "compact_gnn",
+      "label": "compact_gnn (typed graph)",
+      "ndcg10": 0.6117,
+      "kind": "primary"
+    },
+    {
+      "id": "r1_fused",
+      "label": "R1 fusion (0.35·gnn + 0.65·lgb)",
+      "ndcg10": 0.6117,
+      "kind": "neutral"
+    },
+    {
+      "id": "lgb_tuned",
+      "label": "lgb_tuned (no message passing)",
+      "ndcg10": 0.6047,
+      "kind": "baseline"
+    },
+    {
+      "id": "mlp_control",
+      "label": "mlp_control (feature-only)",
+      "ndcg10": 0.6013,
+      "kind": "control"
+    },
+    {
+      "id": "edge_shuffled",
+      "label": "edge_shuffled (infer ablation)*",
+      "ndcg10": 0.5977,
+      "kind": "ablation"
+    },
+    {
+      "id": "homogenized",
+      "label": "homogenized (untyped infer)*",
+      "ndcg10": 0.5888,
+      "kind": "ablation"
+    },
+    {
+      "id": "drop_edges",
+      "label": "drop_edges (zero edges infer)*",
+      "ndcg10": 0.5833,
+      "kind": "ablation"
+    },
+    {
+      "id": "c1",
+      "label": "graph_assisted_c1 (floor)",
+      "ndcg10": 0.549,
+      "kind": "baseline"
+    }
+  ],
+  "p7_ab_suite": [
+    {
+      "id": "sqlalchemy_p76",
+      "repo": "sqlalchemy/sqlalchemy",
+      "short": "SQLAlchemy",
+      "scale": "697 files · Unseen Python",
+      "commit": "bed55b4",
+      "note": "n=1/task · zero disk spills",
+      "data": {
+        "baseline": {
+          "input_tokens": 31912,
+          "cache_read_tokens": 58022,
+          "cumulative_input": 89935,
+          "total_tokens": 37793,
+          "duration_seconds": 31.21,
+          "native_calls": 6.0,
+          "mcp_calls": 0.0,
+          "schema_reads": 0.0,
+          "call_1_pct": 0,
+          "score": 1.0,
+          "runs_ok": "2"
+        },
+        "guided": {
+          "input_tokens": 27355,
+          "cache_read_tokens": 66214,
+          "cumulative_input": 93569,
+          "total_tokens": 32203,
+          "duration_seconds": 27.93,
+          "native_calls": 5.0,
+          "mcp_calls": 1.0,
+          "schema_reads": 1.0,
+          "call_1_pct": 100.0,
+          "score": 1.0,
+          "runs_ok": "2"
+        },
+        "unguided": {
+          "input_tokens": 31498,
+          "cache_read_tokens": 90975,
+          "cumulative_input": 122472,
+          "total_tokens": 37293,
+          "duration_seconds": 36.54,
+          "native_calls": 7.5,
+          "mcp_calls": 1.0,
+          "schema_reads": 1.0,
+          "call_1_pct": 100.0,
+          "score": 1.0,
+          "runs_ok": "2"
+        }
+      }
+    },
+    {
+      "id": "nestjs_p76",
+      "repo": "nestjs/nest",
+      "short": "NestJS",
+      "scale": "2,761 files · Unseen TypeScript",
+      "commit": "bed55b4",
+      "note": "n=1/task · zero disk spills",
+      "data": {
+        "baseline": {
+          "input_tokens": 37702,
+          "cache_read_tokens": 144352,
+          "cumulative_input": 182054,
+          "total_tokens": 43036,
+          "duration_seconds": 51.74,
+          "native_calls": 18.0,
+          "mcp_calls": 0.0,
+          "schema_reads": 0.0,
+          "call_1_pct": 0,
+          "score": 1.0,
+          "runs_ok": "2"
+        },
+        "guided": {
+          "input_tokens": 30729,
+          "cache_read_tokens": 83926,
+          "cumulative_input": 114656,
+          "total_tokens": 36315,
+          "duration_seconds": 37.54,
+          "native_calls": 10.0,
+          "mcp_calls": 1.0,
+          "schema_reads": 1.0,
+          "call_1_pct": 100.0,
+          "score": 1.0,
+          "runs_ok": "2"
+        },
+        "unguided": {
+          "input_tokens": 34937,
+          "cache_read_tokens": 118486,
+          "cumulative_input": 153424,
+          "total_tokens": 39252,
+          "duration_seconds": 34.82,
+          "native_calls": 11.5,
+          "mcp_calls": 1.0,
+          "schema_reads": 1.0,
+          "call_1_pct": 100.0,
+          "score": 1.0,
+          "runs_ok": "2"
+        }
+      }
+    },
+    {
+      "id": "posthog_18",
+      "repo": "PostHog/posthog",
+      "short": "PostHog 75K",
+      "scale": "73,771 files · Full 18-run",
+      "commit": "28e51a8",
+      "note": "n=2/task · 18/18 runs",
+      "data": {
+        "baseline": {
+          "input_tokens": 46735,
+          "cache_read_tokens": 205934,
+          "cumulative_input": 252669,
+          "total_tokens": 53862,
+          "duration_seconds": 44.18,
+          "native_calls": 11.0,
+          "mcp_calls": 0.0,
+          "schema_reads": 0.0,
+          "call_1_pct": 0,
+          "score": 0.99,
+          "runs_ok": "6"
+        },
+        "guided": {
+          "input_tokens": 35532,
+          "cache_read_tokens": 205936,
+          "cumulative_input": 241468,
+          "total_tokens": 42035,
+          "duration_seconds": 46.16,
+          "native_calls": 4.83,
+          "mcp_calls": 2.17,
+          "schema_reads": 2.83,
+          "call_1_pct": 100.0,
+          "score": 1.0,
+          "runs_ok": "6"
+        },
+        "unguided": {
+          "input_tokens": 51064,
+          "cache_read_tokens": 203962,
+          "cumulative_input": 255026,
+          "total_tokens": 57727,
+          "duration_seconds": 42.38,
+          "native_calls": 6.67,
+          "mcp_calls": 1.0,
+          "schema_reads": 2.0,
+          "call_1_pct": 100.0,
+          "score": 1.0,
+          "runs_ok": "6"
+        }
+      }
+    }
+  ],
+  "md_ablation": [
+    {
+      "repo": "SQLAlchemy (697f)",
+      "baseline": 70410,
+      "json_guided": 186032,
+      "md_guided": 121366,
+      "delta_vs_json_pct": -34.8
+    },
+    {
+      "repo": "NestJS (2,761f)",
+      "baseline": 197628,
+      "json_guided": 262593,
+      "md_guided": 165318,
+      "delta_vs_json_pct": -37.0
+    }
+  ],
+  "systems_perf": [
+    {
+      "id": "gnn_init",
+      "label": "GNN cold init",
+      "unit": "ms",
+      "before": 1113.52,
+      "after": 10.54,
+      "speedup": "105.6×",
+      "note": "PyTorch → Pure-NumPy (.venv)"
+    },
+    {
+      "id": "dirty_50k",
+      "label": "50K 1-file dirty sync",
+      "unit": "ms",
+      "before": 5561.0,
+      "after": 61.64,
+      "speedup": "90.2×",
+      "note": "Full walk → Merkle dirty_paths"
+    },
+    {
+      "id": "cold_50k",
+      "label": "50K cold index",
+      "unit": "s",
+      "before": 25.31,
+      "after": 13.7,
+      "speedup": "1.85×",
+      "note": "Parallel AST + packed CAS"
+    },
+    {
+      "id": "posthog_t1",
+      "label": "75K warm locate_bug (T1)",
+      "unit": "ms",
+      "before": 4604.0,
+      "after": 882.0,
+      "speedup": "5.2×",
+      "note": "Single-scan FTS5 + cached OGCSR"
+    },
+    {
+      "id": "posthog_t2",
+      "label": "75K warm locate_bug (T2)",
+      "unit": "ms",
+      "before": 4952.0,
+      "after": 647.0,
+      "speedup": "7.7×",
+      "note": "Indexed SQL + cached gitignore"
+    },
+    {
+      "id": "callee_sql",
+      "label": "75K callee SQLite query",
+      "unit": "ms",
+      "before": 265.6,
+      "after": 0.12,
+      "speedup": "2,213×",
+      "note": "Scan → CROSS JOIN index"
+    }
+  ],
+  "posthog_t1_inline": {
+    "baseline": {
+      "input_tokens": 63333,
+      "cache_read_tokens": 193654,
+      "cumulative_input": 256987,
+      "total_tokens": 70689,
+      "duration_seconds": 42.63,
+      "native_calls": 7.0,
+      "mcp_calls": 0.0,
+      "schema_reads": 0.0,
+      "call_1_pct": 0,
+      "score": 1.0,
+      "runs_ok": "1"
+    },
+    "guided": {
+      "input_tokens": 43094,
+      "cache_read_tokens": 96372,
+      "cumulative_input": 139466,
+      "total_tokens": 47940,
+      "duration_seconds": 29.12,
+      "native_calls": 2.0,
+      "mcp_calls": 1.0,
+      "schema_reads": 1.0,
+      "call_1_pct": 100.0,
+      "score": 1.0,
+      "runs_ok": "1"
+    },
+    "unguided": {
+      "input_tokens": 18372,
+      "cache_read_tokens": 201470,
+      "cumulative_input": 219842,
+      "total_tokens": 23663,
+      "duration_seconds": 44.84,
+      "native_calls": 4.0,
+      "mcp_calls": 1.0,
+      "schema_reads": 1.0,
+      "call_1_pct": 100.0,
+      "score": 0.938,
+      "runs_ok": "1"
+    }
+  },
+  "dataset_splits": [
+    {
+      "split": "Train",
+      "eligible": 13277,
+      "succeeded": 13227,
+      "failed": 50,
+      "pct": 99.62
+    },
+    {
+      "split": "Validation",
+      "eligible": 1955,
+      "succeeded": 1951,
+      "failed": 4,
+      "pct": 99.8
+    },
+    {
+      "split": "Held-Out Test",
+      "eligible": 1892,
+      "succeeded": 1890,
+      "failed": 2,
+      "pct": 99.89
+    }
+  ],
+  "features_v1": [
+    {
+      "group": "Lexical / BM25",
+      "slots": "0–7",
+      "count": 8,
+      "status": "active"
+    },
+    {
+      "group": "Exact & Diagnostics",
+      "slots": "8–15",
+      "count": 8,
+      "status": "active"
+    },
+    {
+      "group": "Semantic",
+      "slots": "16–21",
+      "count": 6,
+      "status": "disabled"
+    },
+    {
+      "group": "Graph Structure",
+      "slots": "22–31",
+      "count": 10,
+      "status": "active"
+    },
+    {
+      "group": "File Properties",
+      "slots": "32–37",
+      "count": 6,
+      "status": "active"
+    },
+    {
+      "group": "Meta / History",
+      "slots": "38–39",
+      "count": 2,
+      "status": "partial"
+    }
+  ],
+  "schema_slimming": [
+    {
+      "label": "Pre-Phase 6 (7 tools)",
+      "bytes": 10098,
+      "pct": 100
+    },
+    {
+      "label": "Full profile (7 tools)",
+      "bytes": 5017,
+      "pct": 49.7
+    },
+    {
+      "label": "Compact profile (3 tools)",
+      "bytes": 2101,
+      "pct": 20.8
     }
   ]
 }

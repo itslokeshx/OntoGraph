@@ -1,31 +1,18 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
-import BenchmarksView from "../components/BenchmarksView";
-import TokenComparison from "../components/TokenComparison";
+import ResearchBenchmarks from "../components/ResearchBenchmarks";
 ---
 
 <BaseLayout title="Benchmarks — OntoGraph">
-  <section class="og-container" style="padding-block: clamp(2.5rem, 5vw, 4rem); display: grid; gap: 2rem;">
-    <div style="max-width: 65ch;">
-      <h1 style="font-size: var(--text-h2); margin: 0 0 0.6rem;">Benchmarks &amp; methodology</h1>
-      <p style="margin: 0; font-size: var(--text-lead); color: var(--text-muted);">
-        Every figure below traces directly to verified receipts in <code>reports/phase03/</code>, <code>reports/phase04/</code>, <code>reports/phase06_research/</code>, and <code>reports/phase07_universal/</code>.
+  <section class="og-container" style="padding-block: clamp(2.8rem, 5.5vw, 4.5rem); display: grid; gap: 2rem;">
+    <div class="og-section-head" style="margin-bottom: 0;">
+      <div class="og-eyebrow">Research Evaluation Deck</div>
+      <h1 style="font-size: var(--text-h2); line-height: 1.08; margin: 0;">Benchmarks &amp; methodology</h1>
+      <p>
+        Every number, confidence interval, and ablation below is exported verbatim from verified receipts in{" "}
+        <code>reports/phase03/</code>, <code>reports/phase06_research/</code>, and <code>reports/phase07_universal/</code>.
       </p>
     </div>
-    <BenchmarksView />
-    <div style="display: grid; gap: 1rem;">
-      <h2 style="font-size: 1.75rem; margin: 0;">Context packing reduction (Phase 4D)</h2>
-      <TokenComparison client:visible />
-    </div>
-    <div class="og-panel og-prose" style="padding: 1.5rem; max-width: none;">
-      <h2 style="margin-top: 0;">Explicit limitations</h2>
-      <ul>
-        <li><strong>Single seed (<code>seed=42</code>):</strong> Retrained multi-seed Gate G3 (≥ 3 seeds) and retrained controls await GPU run (<code>scripts/run_phase06_r0_r1.py --all --device cuda</code>). Inference-time ablations beat untyped/shuffled/dropped controls.</li>
-        <li><strong><code>R1</code> fusion not promoted:</strong> <code>0.35*gnn + 0.65*lgb</code> tied standalone <code>compact_gnn</code> (<code>+0.0001 [-0.0039, +0.0038]</code>); standalone Pure-NumPy <code>compact_gnn</code> remains default.</li>
-        <li><strong>Live A/B sample size:</strong> Final <code>bed55b4</code> unseen SQLAlchemy and NestJS runs use <code>n=1</code> repeat per task (2 tasks per repo); larger cross-client repeats remain open.</li>
-        <li><strong>Anchor-protection asymmetry:</strong> Native LightGBM uses <code>protect_direct_anchors=False</code>; neural bundles use <code>True</code>.</li>
-        <li><strong>Synthetic scale vs real quality:</strong> The 50,000-file fixture evaluates throughput and RSS, not bug-localization accuracy.</li>
-      </ul>
-    </div>
+    <ResearchBenchmarks client:load />
   </section>
 </BaseLayout>

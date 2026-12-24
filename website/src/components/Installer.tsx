@@ -33,10 +33,10 @@ export default function Installer() {
 
   const setupCmd =
     client.id === "generic"
-      ? "ontograph setup"
-      : `ontograph setup --client ${client.id}`;
+      ? "ontograph setup --tool-profile compact --wire-format markdown --install-rules"
+      : `ontograph setup --client ${client.id} --tool-profile compact --wire-format markdown --install-rules`;
 
-  const fullCommand = `${plat.install[pref].replace("ontograph setup", setupCmd)}`;
+  const fullCommand = `${plat.install[pref].replace("ontograph setup --tool-profile compact --wire-format markdown --install-rules", setupCmd)}`;
 
   return (
     <div className="og-panel" style={{ overflow: "hidden" }}>
@@ -65,12 +65,12 @@ export default function Installer() {
                 style={{
                   minHeight: "36px",
                   paddingInline: "0.8rem",
-                  borderRadius: "var(--radius-md)",
-                  fontSize: "0.84rem",
+                  borderRadius: "999px",
+                  fontSize: "0.82rem",
                   fontWeight: active ? 500 : 400,
-                  border: `1px solid ${active ? "var(--btn-primary-bg)" : "var(--border)"}`,
-                  background: active ? "var(--btn-primary-bg)" : "var(--surface)",
-                  color: active ? "var(--btn-primary-fg)" : "var(--text)",
+                  border: `1px solid ${active ? "var(--btn-primary-bg)" : "transparent"}`,
+                  background: active ? "var(--btn-primary-bg)" : "transparent",
+                  color: active ? "var(--btn-primary-fg)" : "var(--text-muted)",
                   cursor: "pointer",
                   transition: "background-color 150ms cubic-bezier(0.2,0,0,1), color 150ms cubic-bezier(0.2,0,0,1)",
                 }}
@@ -202,11 +202,12 @@ export default function Installer() {
             display: "flex",
             alignItems: "flex-start",
             gap: "0.65rem",
-            padding: "0.75rem 0.9rem",
+            padding: "0.7rem 0.9rem",
             borderRadius: "var(--radius-md)",
-            background: "var(--warn-soft)",
-            color: "var(--warn-text)",
-            fontSize: "0.84rem",
+            border: "1px solid var(--border)",
+            background: "var(--bg-elev)",
+            color: "var(--text-secondary)",
+            fontSize: "0.82rem",
           }}
         >
           <AlertCircle size={16} aria-hidden="true" style={{ flexShrink: 0, marginTop: "2px" }} />

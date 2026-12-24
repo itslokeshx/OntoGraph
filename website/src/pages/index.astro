@@ -1,208 +1,165 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import ThreeHeroGraph from "../components/ThreeHeroGraph";
-import CopyButton from "../components/CopyButton";
-import EditorStrip from "../components/EditorStrip.astro";
 import Installer from "../components/Installer";
-import ArchitectureDiagram from "../components/ArchitectureDiagram";
-import Playground from "../components/Playground";
-import TokenComparison from "../components/TokenComparison";
-import BenchmarksView from "../components/BenchmarksView";
-import FaqSection from "../components/FaqSection.astro";
-import SpotlightCard from "../components/SpotlightCard";
+import TechnicalBreakdown from "../components/TechnicalBreakdown";
+import ResearchBenchmarks from "../components/ResearchBenchmarks";
+import CopyButton from "../components/CopyButton";
 import ScrollChoreography from "../components/ScrollChoreography";
-import { ArrowDown, ShieldCheck, Lock, EyeOff, HardDrive } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
 const QUICK_CMD = `git clone https://github.com/itslokeshx/OntoGraph.git && cd OntoGraph && ./scripts/install.sh && ontograph setup --tool-profile compact --wire-format markdown --install-rules`;
 ---
 
-<BaseLayout title="OntoGraph — Your codebase, in context." showShader>
+<BaseLayout title="OntoGraph — Structural codebase intelligence for AI agents">
   <ScrollChoreography client:idle />
-  <!-- Hero -->
-  <section style="padding-block: clamp(2.5rem, 5.5vw, 4.5rem) clamp(3rem, 6vw, 4.75rem);">
-    <div
-      class="og-container og-hero-grid"
-      style="display: grid; gap: clamp(2rem, 4vw, 3.5rem); grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr); align-items: center;"
-    >
-      <div style="display: grid; gap: 1.35rem; min-width: 0;">
-        <h1 data-hero-stagger style="font-size: var(--text-hero); line-height: 1.04; margin: 0; letter-spacing: -0.025em;">
-          Your codebase,<br />
-          <em style="font-style: italic;">in context.</em>
+
+  <!-- 1. ABOUT ONTOGRAPH & FLAGSHIP 3D GRAPH -->
+  <section id="about" style="padding-block: clamp(2.8rem, 6vw, 4.8rem) clamp(3.5rem, 7vw, 5.5rem);">
+    <div class="og-container" style="display: grid; gap: clamp(2.25rem, 4.5vw, 3.25rem);">
+      <!-- Editorial hero header -->
+      <div style="display: grid; gap: 1.45rem; max-width: 78ch;">
+        <div data-hero-stagger style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+          <span class="og-badge og-badge-accent">v1.0.0 · Local MCP Engine</span>
+          <span class="font-mono" style="font-size: 0.72rem; color: var(--text-muted);">
+            Zero PyTorch read path · Read-only · MIT License
+          </span>
+        </div>
+
+        <h1
+          data-hero-stagger
+          style="font-size: var(--text-hero); line-height: 1.02; margin: 0; letter-spacing: -0.03em;"
+        >
+          Structural intelligence for <em style="font-style: italic;">every</em> codebase.
         </h1>
-        <p data-hero-stagger style="margin: 0; font-size: var(--text-lead); color: var(--text-muted); max-width: 48ch; line-height: 1.55;">
-          Give your coding agent the files, symbols and dependencies it needs. OntoGraph maps your
-          codebase locally and delivers relevant context through MCP.
+
+        <p
+          data-hero-stagger
+          style="margin: 0; font-size: var(--text-lead); color: var(--text-secondary); max-width: 60ch; line-height: 1.56;"
+        >
+          OntoGraph compiles your repository offline into a typed dependency graph and executes a
+          126K-param neural ranker in pure NumPy—delivering exact, folded context over MCP in one call
+          instead of letting agents burn tokens grepping blindly.
         </p>
 
-        <div data-hero-stagger style="display: flex; flex-wrap: wrap; gap: 0.75rem; padding-top: 0.15rem;">
-          <a href="#install" class="og-btn og-btn-primary og-magnetic">Get started</a>
-          <a href="#playground" class="og-btn og-btn-secondary og-magnetic">Explore the graph</a>
-        </div>
-
-        <div
-          data-hero-stagger
-          class="og-panel og-shimmer-frame"
-          style="padding: 0.7rem 0.75rem 0.7rem 0.95rem; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-width: 0;"
-        >
-          <code
-            class="font-mono"
-            style="font-size: 0.76rem; line-height: 1.5; color: var(--text); overflow-x: auto; min-width: 0; white-space: pre;"
-          >{`./scripts/install.sh\nontograph setup --tool-profile compact --wire-format markdown --install-rules`}</code>
-          <CopyButton client:load text={QUICK_CMD} label="Copy" compact />
-        </div>
-        <div data-hero-stagger style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-top: -0.6rem;">
-          <p style="margin: 0; font-size: 0.78rem; color: var(--text-muted);">
-            OntoGraph v1.0.0 · Linux verified · WSL recommended on Windows · MIT license
-          </p>
-          <a href="#editors" class="og-scroll-cue">
-            <span>Scroll</span>
-            <ArrowDown size={13} aria-hidden="true" className="og-scroll-bob" />
+        <div data-hero-stagger style="display: flex; flex-wrap: wrap; gap: 0.7rem; align-items: center;">
+          <a href="#setup" class="og-btn og-btn-primary">
+            <span>Set up OntoGraph</span>
+            <ArrowRight size={15} aria-hidden="true" />
           </a>
+          <a href="#benchmarks" class="og-btn og-btn-secondary">View benchmarks</a>
+          <a href="#architecture" class="og-btn og-btn-secondary">Technical breakdown</a>
         </div>
       </div>
 
-      <div style={{ position: "relative" }}>
+      <!-- Full-width Three.js 5-Layer Architectural Ontology Chamber -->
+      <div data-hero-stagger>
         <ThreeHeroGraph client:load />
       </div>
+
+      <!-- Quiet 4-metric research ribbon -->
+      <div
+        data-reveal
+        style="
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+          gap: 1.5rem;
+          padding-top: 1.6rem;
+          border-top: 1px solid var(--border);
+        "
+      >
+        <div>
+          <div class="og-stat-value">0.6116</div>
+          <div class="font-mono" style="font-size: 0.72rem; color: var(--text-muted); margin-top: 0.35rem;">
+            nDCG@10 · n=1,892 held-out
+          </div>
+        </div>
+        <div>
+          <div class="og-stat-value">10.5 ms</div>
+          <div class="font-mono" style="font-size: 0.72rem; color: var(--text-muted); margin-top: 0.35rem;">
+            Pure-NumPy GNN cold init
+          </div>
+        </div>
+        <div>
+          <div class="og-stat-value">−37.0%</div>
+          <div class="font-mono" style="font-size: 0.72rem; color: var(--text-muted); margin-top: 0.35rem;">
+            Cumul input · unseen NestJS
+          </div>
+        </div>
+        <div>
+          <div class="og-stat-value">2,101 B</div>
+          <div class="font-mono" style="font-size: 0.72rem; color: var(--text-muted); margin-top: 0.35rem;">
+            Compact 3-tool MCP schema
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 
-  <!-- Editor Compatibility -->
-  <section class="og-section" id="editors" data-reveal>
-    <div class="og-container" style="display: grid; gap: 1.5rem;">
-      <div style="max-width: 60ch;">
-        <h2 style="font-size: var(--text-h2); margin: 0 0 0.5rem;">One local server, every MCP editor</h2>
-        <p style="margin: 0; color: var(--text-muted);">
-          Honest verification status across supported clients — no invented universal compatibility claims.
+  <!-- 2. SETUP -->
+  <section id="setup" class="og-section" data-reveal>
+    <div class="og-container">
+      <div class="og-section-head">
+        <div class="og-eyebrow">01 · Setup</div>
+        <h2>One local server, connected in two commands.</h2>
+        <p>
+          Installs locally with zero API keys, zero GPU, and zero PyTorch. Safe config merging preserves
+          your existing editor files and works with 13 MCP clients.
         </p>
       </div>
-      <EditorStrip />
-    </div>
-  </section>
 
-  <!-- Interactive Installer -->
-  <section class="og-section" id="install" data-reveal>
-    <div class="og-container" style="display: grid; gap: 1.5rem;">
-      <div style="max-width: 60ch;">
-        <h2 style="font-size: var(--text-h2); margin: 0 0 0.5rem;">Install in minutes</h2>
-        <p style="margin: 0; color: var(--text-muted);">
-          Pick your platform and editor for the exact command, prerequisites, verification step, and safe uninstall instructions.
-        </p>
+      <div
+        class="og-panel-subtle"
+        style="
+          padding: 0.95rem 1.15rem;
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 1rem;
+          margin-bottom: 1.25rem;
+          flex-wrap: wrap;
+        "
+      >
+        <code
+          class="font-mono"
+          style="font-size: 0.8rem; color: var(--text); white-space: pre-wrap; word-break: break-word; line-height: 1.65; min-width: 0; flex: 1 1 420px;"
+        >{`git clone https://github.com/itslokeshx/OntoGraph.git && cd OntoGraph && ./scripts/install.sh\nontograph setup --tool-profile compact --wire-format markdown --install-rules`}</code>
+        <CopyButton client:load text={QUICK_CMD} label="Copy" compact />
       </div>
+
       <Installer client:load />
     </div>
   </section>
 
-  <!-- How It Works -->
-  <section class="og-section" id="how-it-works" data-reveal>
-    <div class="og-container" style="display: grid; gap: 1.5rem;">
-      <div style="max-width: 62ch;">
-        <h2 style="font-size: var(--text-h2); margin: 0 0 0.5rem;">How OntoGraph works</h2>
-        <p style="margin: 0; color: var(--text-muted);">
-          Select any stage to see what it does, its security boundary, and how general intelligence stays independent of optional ML bug ranking.
+  <!-- 3. ENTIRE TECHNICAL BREAKDOWN -->
+  <section id="architecture" class="og-section" data-reveal>
+    <div class="og-container">
+      <div class="og-section-head">
+        <div class="og-eyebrow">02 · Technical Breakdown</div>
+        <h2>From raw repository bytes to folded, ranked context.</h2>
+        <p>
+          One index, one frozen 40-slot feature schema, one read-only snapshot contract. Inspect every
+          stage—from Merkle sync and the 6/9/18 ontology to Pure-NumPy Rel-GATv2 and the ≤ 9.8 KiB
+          Markdown context compiler.
         </p>
       </div>
-      <ArchitectureDiagram client:visible />
+      <TechnicalBreakdown client:visible />
     </div>
   </section>
 
-  <!-- Interactive Playground -->
-  <section class="og-section" id="playground" data-reveal>
-    <div class="og-container" style="display: grid; gap: 1.5rem;">
-      <div style="max-width: 62ch;">
-        <h2 style="font-size: var(--text-h2); margin: 0 0 0.5rem;">See what your agent receives</h2>
-        <p style="margin: 0; color: var(--text-muted);">
-          Every response below was generated by the real OntoGraph MCP server (snapshot from 0.1.0rc1 deterministic light mode) against a small checkout demo repository and saved statically for offline preview.
+  <!-- 4. ALL RESEARCH-LEVEL VISUAL BENCHMARKS -->
+  <section id="benchmarks" class="og-section" data-reveal>
+    <div class="og-container">
+      <div class="og-section-head">
+        <div class="og-eyebrow">03 · Visual Benchmarks</div>
+        <h2>Measured end-to-end, frozen, and reproducible.</h2>
+        <p>
+          Every chart and confidence interval below traces directly to verified receipts across
+          Phase 3 (<code>n=1,892</code> held-out), Phase 6 (Pure-NumPy runtime, 50K sync, ablations),
+          and Phase 7 (blind headless <code>agy</code> A/B across 697–73,771 files).
         </p>
       </div>
-      <Playground client:visible />
+      <ResearchBenchmarks client:visible />
     </div>
   </section>
-
-  <!-- Token Efficiency Comparison -->
-  <section class="og-section" id="efficiency" data-reveal>
-    <div class="og-container" style="display: grid; gap: 1.5rem;">
-      <div style="max-width: 64ch;">
-        <h2 style="font-size: var(--text-h2); margin: 0 0 0.5rem;">Bounded context, zero silent drops</h2>
-        <p style="margin: 0; color: var(--text-muted);">
-          Compare measured raw outputs against compact <code>ontograph-pack-v1</code> responses across all three budget profiles (Phase 7 adds Token-Native Markdown capped at ≤ 9,800 B inline).
-        </p>
-      </div>
-      <TokenComparison client:visible />
-    </div>
-  </section>
-
-  <!-- Benchmarks -->
-  <section class="og-section" id="benchmarks" data-reveal>
-    <div class="og-container" style="display: grid; gap: 1.5rem;">
-      <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap;">
-        <div style="max-width: 60ch;">
-          <h2 style="font-size: var(--text-h2); margin: 0 0 0.5rem;">Measured, frozen benchmarks</h2>
-          <p style="margin: 0; color: var(--text-muted);">
-            Held-out bug localization on n = 1,892 cases, Pure-NumPy zero-PyTorch runtime, 32/32 MCP conformance checks, and live headless A/B validation across 697–73,771 files.
-          </p>
-        </div>
-        <a href="/benchmarks" class="og-btn og-btn-secondary">Full benchmark report</a>
-      </div>
-      <BenchmarksView compact />
-    </div>
-  </section>
-
-  <!-- Privacy -->
-  <section class="og-section" id="privacy" data-reveal>
-    <div class="og-container" style="display: grid; gap: 1.5rem;">
-      <div style="max-width: 60ch;">
-        <h2 style="font-size: var(--text-h2); margin: 0 0 0.5rem;">Local by design</h2>
-        <p style="margin: 0; color: var(--text-muted);">
-          OntoGraph runs strictly on your machine and never sends your repository anywhere. Context returned to an external AI coding client follows that client's own privacy policy.
-        </p>
-      </div>
-      <div style="display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));">
-        <SpotlightCard client:visible style={{ padding: "1.15rem", display: "grid", gap: "0.45rem" }}>
-          <Lock size={18} aria-hidden="true" style={{ color: "var(--accent-text)" }} />
-          <h3 style="margin: 0; font-size: 1.15rem;">Read-only analysis</h3>
-          <p style="margin: 0; font-size: 0.88rem; color: var(--text-muted);">
-            Indexes live under <code>~/.cache/ontograph/</code>. Source files are never modified and repository code is never executed.
-          </p>
-        </SpotlightCard>
-        <SpotlightCard client:visible style={{ padding: "1.15rem", display: "grid", gap: "0.45rem" }}>
-          <EyeOff size={18} aria-hidden="true" style={{ color: "var(--accent-text)" }} />
-          <h3 style="margin: 0; font-size: 1.15rem;">Zero external LLM calls</h3>
-          <p style="margin: 0; font-size: 0.88rem; color: var(--text-muted);">
-            No API keys, no telemetry, no analytics cookies, and no automatic model downloads.
-          </p>
-        </SpotlightCard>
-        <SpotlightCard client:visible style={{ padding: "1.15rem", display: "grid", gap: "0.45rem" }}>
-          <ShieldCheck size={18} aria-hidden="true" style={{ color: "var(--accent-text)" }} />
-          <h3 style="margin: 0; font-size: 1.15rem;">Workspace isolation</h3>
-          <p style="margin: 0; font-size: 0.88rem; color: var(--text-muted);">
-            Confined reads reject traversal, symlinks, secret files, and unknown MCP arguments. Pattern redaction scrubs common credentials, though it cannot guarantee universal secret detection.
-          </p>
-        </SpotlightCard>
-        <SpotlightCard client:visible style={{ padding: "1.15rem", display: "grid", gap: "0.45rem" }}>
-          <HardDrive size={18} aria-hidden="true" style={{ color: "var(--accent-text)" }} />
-          <h3 style="margin: 0; font-size: 1.15rem;">Consented setup edits</h3>
-          <p style="margin: 0; font-size: 0.88rem; color: var(--text-muted);">
-            <code>ontograph setup</code> previews changes, merges safely without deleting other servers, and stores backups outside your repo.
-          </p>
-        </SpotlightCard>
-      </div>
-    </div>
-  </section>
-
-  <!-- FAQ -->
-  <section class="og-section" id="faq" data-reveal>
-    <div class="og-container" style="display: grid; gap: 1.5rem; max-width: 820px;">
-      <h2 style="font-size: var(--text-h2); margin: 0;">Frequently asked questions</h2>
-      <FaqSection />
-    </div>
-  </section>
-
-  <style>
-    @media (max-width: 960px) {
-      .og-hero-grid {
-        grid-template-columns: minmax(0, 1fr) !important;
-      }
-    }
-  </style>
 </BaseLayout>

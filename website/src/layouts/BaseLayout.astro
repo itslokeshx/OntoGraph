@@ -10,21 +10,17 @@ import "@fontsource/ibm-plex-mono/500.css";
 import "../styles/global.css";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer.astro";
-import AmbientShader from "../components/AmbientShader";
-import PointerAura from "../components/PointerAura";
 import ScrollProgress from "../components/ScrollProgress";
 import SmoothScroll from "../components/SmoothScroll";
 
 interface Props {
   title: string;
   description?: string;
-  showShader?: boolean;
 }
 
 const {
   title,
-  description = "Local-first, read-only codebase intelligence and MCP server for AI coding agents.",
-  showShader = false,
+  description = "Local-first, read-only codebase intelligence MCP server and context compiler for AI coding agents.",
 } = Astro.props;
 ---
 
@@ -36,8 +32,8 @@ const {
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#ECE8DF" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#141413" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#F6F4EF" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0B0B0C" media="(prefers-color-scheme: dark)" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="OntoGraph" />
     <meta property="og:title" content={title} />
@@ -48,7 +44,6 @@ const {
     <script is:inline>
       try {
         const stored = localStorage.getItem("og-theme");
-        // Default to formal Anthropic Obsidian dark theme unless user explicitly chose light.
         document.documentElement.setAttribute("data-theme", stored === "light" ? "light" : "dark");
       } catch {
         document.documentElement.setAttribute("data-theme", "dark");
@@ -59,8 +54,6 @@ const {
     <a href="#main-content" class="og-skip-link">Skip to main content</a>
     <ScrollProgress client:idle />
     <SmoothScroll client:idle />
-    {showShader && <AmbientShader client:load />}
-    {showShader && <PointerAura client:idle />}
     <Navbar client:load />
     <main id="main-content" style="position: relative; z-index: 1;">
       <slot />
