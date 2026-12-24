@@ -27,7 +27,11 @@ from typing import Any, Literal
 
 from ontograph.config import default_workspace_cache_dir
 from ontograph.errors import WorkspaceSecurityError
-from ontograph.mcp.client_configs import ALL_CLIENTS, generate_client_config
+from ontograph.mcp.client_configs import (
+    ALL_CLIENTS,
+    generate_client_config,
+    generate_ide_rules,
+)
 from ontograph.mcp.jsonc import (
     parse_jsonc,
     remove_jsonc_nested_entry,
@@ -110,6 +114,23 @@ def register_setup(parser: argparse.ArgumentParser) -> None:
         help="Where to place editor config (auto picks each client's standard location)",
     )
     parser.add_argument("--server-name", default="ontograph", help="MCP server entry name")
+    parser.add_argument(
+        "--wire-format",
+        choices=("markdown", "json"),
+        default="markdown",
+        help="LLM text wire format (default: markdown saves ~30% tokens)",
+    )
+    parser.add_argument(
+        "--tool-profile",
+        choices=("full", "compact"),
+        default="full",
+        help="MCP tool surface: full (7 tools) or compact (3 tools, <1.6KB schema)",
+    )
+    parser.add_argument(
+        "--install-rules",
+        action="store_true",
+        help="Safely add/update the marked OntoGraph agent rules block for this IDE",
+    )
     parser.add_argument("--dry-run", action="store_true", help="Preview without modifying anything")
     parser.add_argument(
         "--yes", "-y", action="store_true", help="Approve actions non-interactively"
@@ -509,13 +530,61 @@ def apply_config_update(
     return ConfigUpdateResult(act_final, target, written_backup, reason, rendered)
 
 
+def apply_rules_update(
+    *,
+    client: str,
+    workspace_root: Path,
+    server_name: str = "ontograph",
+) -> ConfigUpdateResult:
+    rules = generate_ide_rules(client, server_name=server_name)
+    target = workspace_root / rules.target_path
+    _check_no_symlink_components(workspace_root, target)
+    exists = target.exists()
+    existing_text = target.read_text(encoding="utf-8") if exists else ""
+    start_m = rules.marker_start
+    end_m = rules.marker_end
+    block = rules.content.strip()
+    if exists and start_m in existing_text and end_m in existing_text:
+        i0 = existing_text.index(start_m)
+        i1 = existing_text.index(end_m) + len(end_m)
+        updated = existing_text[:i0] + block + existing_text[i1:]
+        if not updated.endswith("\n"):
+            updated += "\n"
+        if updated == existing_text:
+            return ConfigUpdateResult(
+                "unchanged", target, None, "Rules block already current", updated
+            )
+        backup = _backup_outside_repo(target, workspace_root)
+        _atomic_write_private(target, updated, anchor_dir=workspace_root)
+        return ConfigUpdateResult(
+            "merged", target, backup, "Updated marked OntoGraph rules", updated
+        )
+    if exists:
+        sep = "\n\n" if existing_text and not existing_text.endswith("\n\n") else ""
+        updated = (
+            existing_text.rstrip() + sep + block + "\n"
+            if existing_text.strip()
+            else rules.content
+        )
+        backup = _backup_outside_repo(target, workspace_root)
+        _atomic_write_private(target, updated, anchor_dir=workspace_root)
+        return ConfigUpdateResult(
+            "merged", target, backup, "Appended marked OntoGraph rules", updated
+        )
+    _atomic_write_private(target, rules.content, anchor_dir=workspace_root)
+    return ConfigUpdateResult(
+        "created", target, None, "Created OntoGraph rules file", rules.content
+    )
+
+
 def verify_stdio_handshake(
     workspace_root: Path,
     *,
     mode: str = "light",
     timeout_s: float = 20.0,
+    tool_profile: Literal["full", "compact"] = "full",
 ) -> tuple[bool, dict[str, Any]]:
-    """Run a temporary in-process STDIO MCP handshake (`tools/list` + `get_index_status`)."""
+    """Run a temporary in-process STDIO MCP handshake (`tools/list` + status probe)."""
     t0 = time.perf_counter()
     try:
         from mcp import Client
@@ -525,14 +594,21 @@ def verify_stdio_handshake(
     from ontograph.mcp.config import MCPServerConfig
     from ontograph.mcp.server import build_mcp_server
 
-    cfg = MCPServerConfig(workspace=workspace_root, default_bug_mode=mode)
+    cfg = MCPServerConfig(
+        workspace=workspace_root,
+        default_bug_mode=mode,
+        tool_profile=tool_profile,
+    )
     srv, _state = build_mcp_server(cfg)
 
     async def _probe() -> dict[str, Any]:
         async with Client(srv) as client:
             tools_res = await client.list_tools()
             tool_names = sorted(t.name for t in tools_res.tools)
-            status_res = await client.call_tool("get_index_status", {})
+            if tool_profile == "compact":
+                status_res = await client.call_tool("expand_context", {"handle": "status"})
+            else:
+                status_res = await client.call_tool("get_index_status", {})
             sc = getattr(status_res, "structured_content", None) or {}
             if not sc and status_res.content:
                 first_txt = getattr(status_res.content[0], "text", "")
@@ -557,8 +633,9 @@ def verify_stdio_handshake(
 
     elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
     detail["elapsed_ms"] = elapsed_ms
+    expected_tools = 3 if tool_profile == "compact" else 7
     ok = (
-        detail["tools_count"] == 7
+        detail["tools_count"] == expected_tools
         and not detail["is_error"]
         and detail["index_status"] == "OK"
     )
@@ -673,6 +750,9 @@ def run_setup(args: argparse.Namespace) -> int:
             )
 
         mode = str(getattr(args, "mode", "auto"))
+        wire_fmt = str(getattr(args, "wire_format", "markdown"))
+        tool_prof = str(getattr(args, "tool_profile", "full"))
+        install_rules = bool(getattr(args, "install_rules", False))
         dynamic_ws = bool(getattr(args, "dynamic", False))
         allowed_roots = tuple(str(x) for x in (getattr(args, "allowed_root", None) or ()))
         config = generate_client_config(
@@ -684,6 +764,8 @@ def run_setup(args: argparse.Namespace) -> int:
             dynamic_workspace=dynamic_ws,
             allowed_roots=allowed_roots,
             scope=scope,
+            wire_format=wire_fmt,  # type: ignore[arg-type]
+            tool_profile=tool_prof,  # type: ignore[arg-type]
         )
 
         if getattr(args, "dry_run", False):
@@ -812,11 +894,26 @@ def run_setup(args: argparse.Namespace) -> int:
         elif not as_json:
             print(f"  ! No editor config written. Merge manually into {target or display_target}.")
 
+        rules_res: ConfigUpdateResult | None = None
+        if install_rules and do_write:
+            rules_res = apply_rules_update(
+                client=client, workspace_root=root, server_name=server_name
+            )
+            if not as_json:
+                print(
+                    f"  ✓ IDE rules {rules_res.action}: {rules_res.target_path} "
+                    f"({rules_res.reason})"
+                )
+
         # 4. Real temporary STDIO MCP handshake check
         hs_ok = True
         hs_detail: dict[str, Any] = {"skipped": True}
         if not getattr(args, "skip_handshake", False):
-            hs_ok, hs_detail = verify_stdio_handshake(root, mode=mode)
+            hs_ok, hs_detail = verify_stdio_handshake(
+                root,
+                mode=mode,
+                tool_profile=tool_prof,  # type: ignore[arg-type]
+            )
             if not as_json:
                 if hs_ok:
                     print(
@@ -839,6 +936,10 @@ def run_setup(args: argparse.Namespace) -> int:
             "mode": mode,
             "config_action": cfg_res.action,
             "config_target": str(cfg_res.target_path) if cfg_res.target_path else display_target,
+            "rules_action": rules_res.action if rules_res else None,
+            "rules_target": (
+                str(rules_res.target_path) if (rules_res and rules_res.target_path) else None
+            ),
             "backup_path": str(cfg_res.backup_path) if cfg_res.backup_path else None,
             "handshake": hs_detail,
             "elapsed_ms": total_ms,

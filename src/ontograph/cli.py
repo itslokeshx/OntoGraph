@@ -1316,6 +1316,7 @@ def _cmd_serve(args: argparse.Namespace) -> int:
         allowed_origins=tuple(args.allowed_origin or ()),
         output_mode=args.output_mode,
         wire_format=getattr(args, "wire_format", "json"),
+        tool_profile=getattr(args, "tool_profile", "full"),
         default_budget=budget_val,
         default_bug_mode=args.bug_mode,
         model_root=Path(args.model_dir) if args.model_dir else None,
@@ -1352,7 +1353,7 @@ def _cmd_serve(args: argparse.Namespace) -> int:
 
 
 def _cmd_mcp_config(args: argparse.Namespace) -> int:
-    from ontograph.mcp.client_configs import generate_client_config
+    from ontograph.mcp.client_configs import generate_client_config, generate_ide_rules
 
     try:
         out = generate_client_config(
@@ -1367,20 +1368,32 @@ def _cmd_mcp_config(args: argparse.Namespace) -> int:
             auth_header_env=args.auth_header_env,
             dynamic_workspace=bool(getattr(args, "dynamic", False)),
             allowed_roots=tuple(str(x) for x in (getattr(args, "allowed_root", None) or ())),
+            wire_format=getattr(args, "wire_format", None),
+            tool_profile=getattr(args, "tool_profile", None),
+        )
+        rules_out = (
+            generate_ide_rules(args.client, server_name=args.server_name)
+            if bool(getattr(args, "show_rules", False))
+            else None
         )
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     payload = asdict(out)
-    human = "\n".join(
-        [
-            f"# Client: {out.client} ({out.verification_status})",
-            f"# Target: {out.target_path} ({out.fmt})",
-            out.content,
-            "",
-            *[f"# Note: {n}" for n in out.notes],
-        ]
-    )
+    if rules_out is not None:
+        payload["rules"] = asdict(rules_out)
+    human_parts = [
+        f"# Client: {out.client} ({out.verification_status})",
+        f"# Target: {out.target_path} ({out.fmt})",
+        out.content,
+        "",
+        *[f"# Note: {n}" for n in out.notes],
+    ]
+    if rules_out is not None:
+        human_parts.extend(
+            ["", f"# IDE Rules Target: {rules_out.target_path}", rules_out.content.rstrip()]
+        )
+    human = "\n".join(human_parts)
     _emit(payload, as_json=args.json, human_text=human)
     return 0
 
@@ -1928,6 +1941,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_srv.add_argument("--allowed-origin", action="append", default=None)
     p_srv.add_argument("--output-mode", choices=("auto", "structured", "text"), default="auto")
     p_srv.add_argument("--wire-format", choices=("json", "markdown"), default="json")
+    p_srv.add_argument("--tool-profile", choices=("full", "compact"), default="full")
     p_srv.add_argument("--budget", default="balanced")
     p_srv.add_argument("--bug-mode", choices=("auto", "fast", "graph", "light"), default="auto")
     p_srv.add_argument("--model-dir", default=None)
@@ -1971,6 +1985,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_cfg.add_argument("--server-name", default="ontograph")
     p_cfg.add_argument("--bug-mode", choices=("auto", "fast", "graph", "light"), default="auto")
     p_cfg.add_argument("--budget", default="balanced")
+    p_cfg.add_argument("--wire-format", choices=("json", "markdown"), default=None)
+    p_cfg.add_argument("--tool-profile", choices=("full", "compact"), default=None)
+    p_cfg.add_argument("--show-rules", action="store_true")
     p_cfg.add_argument("--auth-header-env", default=None)
     p_cfg.add_argument(
         "--dynamic",

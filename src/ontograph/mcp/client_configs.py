@@ -54,6 +54,79 @@ class ClientConfigOutput:
     verification_status: str
 
 
+@dataclass(frozen=True)
+class ClientRulesOutput:
+    client: ClientId
+    target_path: str
+    content: str
+    marker_start: str
+    marker_end: str
+
+
+_RULES_MARKER_START = "<!-- ontograph:rules:start -->"
+_RULES_MARKER_END = "<!-- ontograph:rules:end -->"
+
+_RULES_TARGET_MAP: dict[ClientId, str] = {
+    "cursor": ".cursor/rules/ontograph.mdc",
+    "claude-code": "CLAUDE.md",
+    "opencode": "AGENTS.md",
+    "codex": "AGENTS.md",
+    "vscode": ".github/copilot-instructions.md",
+    "antigravity": "GEMINI.md",
+    "gemini-cli": "GEMINI.md",
+    "windsurf": ".windsurfrules",
+    "cline": ".clinerules",
+    "roo-code": ".roorules",
+    "jetbrains": "AGENTS.md",
+    "devin": "AGENTS.md",
+    "generic": "AGENTS.md",
+}
+
+
+def generate_ide_rules(client: str, *, server_name: str = "ontograph") -> ClientRulesOutput:
+    """Generate a universal, zero-overfitting cross-IDE adoption & stopping rule block."""
+    cid = client.strip().lower()
+    if cid not in ALL_CLIENTS:
+        raise ValueError(f"Unsupported client {client!r}. Choose from: {', '.join(ALL_CLIENTS)}")
+    typed_cid: ClientId = cid
+    body = "\n".join(
+        [
+            _RULES_MARKER_START,
+            f"## Local Code Intelligence ({server_name} MCP)",
+            "- For bug root-cause analysis, architecture discovery, or multi-file tracing, call "
+            f"`{server_name}` `locate_bug` FIRST (with `budget=\"deep\"` for multi-file bugs) "
+            "before running broad `grep`/`rg`/`find` commands.",
+            "- **Stopping rule:** When a file or symbol is marked `[COMPLETE FILE]` or "
+            "`[COMPLETE]`, trust the delivered code — do NOT re-read those files natively and do "
+            "NOT call `find_symbol`, `inspect_symbol`, or `trace_dependencies` on symbols/edges "
+            "already included in the response.",
+            "- Only use `expand_context` (or targeted native `read_file`) for explicitly folded "
+            "or missing lines or files not yet returned.",
+            "- Stop exploring and synthesize your final answer as soon as the root cause and fix "
+            "are verified from the delivered evidence.",
+            _RULES_MARKER_END,
+        ]
+    )
+    if typed_cid == "cursor":
+        content = (
+            "---\n"
+            "description: Use OntoGraph MCP for 1-call localization and stop on complete code\n"
+            "alwaysApply: true\n"
+            "---\n\n"
+            + body
+            + "\n"
+        )
+    else:
+        content = body + "\n"
+    return ClientRulesOutput(
+        client=typed_cid,
+        target_path=_RULES_TARGET_MAP[typed_cid],
+        content=content,
+        marker_start=_RULES_MARKER_START,
+        marker_end=_RULES_MARKER_END,
+    )
+
+
 def _stdio_args(
     workspace: str | Path,
     *,
@@ -61,6 +134,8 @@ def _stdio_args(
     budget: str = "balanced",
     allowed_roots: tuple[str, ...] = (),
     output_mode: str | None = None,
+    wire_format: str | None = None,
+    tool_profile: str | None = None,
 ) -> list[str]:
     args = [
         "serve",
@@ -75,6 +150,10 @@ def _stdio_args(
     ]
     if output_mode:
         args.extend(["--output-mode", output_mode])
+    if wire_format and wire_format != "json":
+        args.extend(["--wire-format", wire_format])
+    if tool_profile and tool_profile != "full":
+        args.extend(["--tool-profile", tool_profile])
     for root in allowed_roots:
         args.extend(["--allowed-root", str(root)])
     return args
@@ -108,6 +187,8 @@ def generate_client_config(
     dynamic_workspace: bool = False,
     allowed_roots: tuple[str, ...] = (),
     scope: str = "auto",
+    wire_format: Literal["json", "markdown"] | None = None,
+    tool_profile: Literal["full", "compact"] | None = None,
 ) -> ClientConfigOutput:
     """Generate client-specific config text using one universal OntoGraph MCP server."""
     cid = client.strip().lower()
@@ -122,13 +203,17 @@ def generate_client_config(
     )
     norm_roots = tuple(str(Path(os.path.realpath(Path(r).expanduser()))) for r in allowed_roots)
     use_roots = norm_roots if ws_arg == "auto" else ()
-    stdio_output_mode = "text" if cid in ("antigravity", "gemini-cli") else None
+    stdio_output_mode = (
+        "text" if (cid in ("antigravity", "gemini-cli") or wire_format == "markdown") else None
+    )
     args = _stdio_args(
         ws_arg,
         mode=bug_mode,
         budget=budget,
         allowed_roots=use_roots,
         output_mode=stdio_output_mode,
+        wire_format=wire_format,
+        tool_profile=tool_profile,
     )
     notes: list[str] = [
         "Copy or merge this snippet safely — OntoGraph preserves unrelated IDE configs "
@@ -384,6 +469,8 @@ __all__ = [
     "ALL_CLIENTS",
     "ClientConfigOutput",
     "ClientId",
+    "ClientRulesOutput",
     "generate_client_config",
     "generate_deeplink",
+    "generate_ide_rules",
 ]

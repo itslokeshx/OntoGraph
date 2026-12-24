@@ -13,6 +13,7 @@ from ontograph.errors import OntoGraphError, WorkspaceSecurityError
 TransportKind = Literal["stdio", "streamable-http"]
 OutputMode = Literal["auto", "structured", "text"]
 WireFormat = Literal["json", "markdown"]
+ToolProfile = Literal["full", "compact"]
 
 LOOPBACK_HOSTS: frozenset[str] = frozenset({"127.0.0.1", "localhost", "::1"})
 DEFAULT_HTTP_HOST = "127.0.0.1"
@@ -106,6 +107,7 @@ class MCPServerConfig:
     allowed_origins: tuple[str, ...] = ()
     output_mode: OutputMode = "auto"
     wire_format: WireFormat = "json"
+    tool_profile: ToolProfile = "full"
     default_budget: str | int = "balanced"
     default_bug_mode: str = "auto"
     model_root: Path | None = None
@@ -186,6 +188,8 @@ class MCPServerConfig:
             raise OntoGraphError(f"Unsupported output_mode: {self.output_mode!r}")
         if self.wire_format not in ("json", "markdown"):
             raise OntoGraphError(f"Unsupported wire_format: {self.wire_format!r}")
+        if self.tool_profile not in ("full", "compact"):
+            raise OntoGraphError(f"Unsupported tool_profile: {self.tool_profile!r}")
         if self.default_bug_mode not in ("auto", "fast", "graph", "light"):
             raise OntoGraphError(f"Unsupported default_bug_mode: {self.default_bug_mode!r}")
         if not (1 <= int(self.port) <= 65535):
@@ -314,6 +318,7 @@ __all__ = [
     "REQUEST_FRAMING_RESERVE_BYTES",
     "MCPServerConfig",
     "OutputMode",
+    "ToolProfile",
     "TransportKind",
     "WireFormat",
     "is_loopback_host",
