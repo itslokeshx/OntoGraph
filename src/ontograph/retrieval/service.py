@@ -183,6 +183,7 @@ def _open_snapshot_or_lexical_fallback(
     workspace_root: Path,
     *,
     cache_dir: Path | None,
+    cached_graph_provider: Any = None,
 ) -> tuple[Any, str | None, str]:
     """Pin SnapshotHandle; on corrupt CSR files fall back to same-gen SQLite+CAS lexical handle."""
     cdir = cache_dir if cache_dir is not None else default_workspace_cache_dir(workspace_root)
@@ -191,7 +192,11 @@ def _open_snapshot_or_lexical_fallback(
         raise SnapshotNotFoundError(f"No index database at {db_path}")
 
     try:
-        snap = pin_snapshot(workspace_root, cache_dir=cdir)
+        snap = pin_snapshot(
+            workspace_root,
+            cache_dir=cdir,
+            cached_graph_provider=cached_graph_provider,
+        )
         ws_row = snap.conn.execute(
             "SELECT workspace_id FROM workspaces WHERE canonical_root = ?",
             (str(workspace_root),),
@@ -292,11 +297,13 @@ class RetrievalService:
         encoder: EncoderAdapter | None = None,
         cursor_ttl_s: float = DEFAULT_CURSOR_TTL_S,
         session_ttl_s: float = 900.0,
+        cached_graph_provider: Any = None,
     ) -> None:
         self._encoder: EncoderAdapter = encoder if encoder is not None else DisabledAdapter()
         self._sem_cache = SemanticVectorCache()
         self._cursors = CursorStore(ttl_s=cursor_ttl_s)
         self._sessions = SessionEvidenceStore(default_ttl_s=session_ttl_s)
+        self._cached_graph_provider = cached_graph_provider
 
     def retrieve(
         self,
@@ -354,7 +361,9 @@ class RetrievalService:
             jail = WorkspaceJail(request.workspace_root)
             cdir = Path(request.cache_dir) if request.cache_dir else None
             snap, fallback_reason, ws_id = _open_snapshot_or_lexical_fallback(
-                jail.root, cache_dir=cdir
+                jail.root,
+                cache_dir=cdir,
+                cached_graph_provider=self._cached_graph_provider,
             )
         except SnapshotNotFoundError as exc:
             resp = error_response(
@@ -555,7 +564,7 @@ class RetrievalService:
                     query_for_fts,
                     limit=max(48, broaden_cap or request.max_broaden_files)
                     if explicit_broaden
-                    else 256,
+                    else 160,
                     weights=weights,
                     include_tests=request.include_tests
                     or request.profile == RetrievalProfile.PLAIN_BM25,
@@ -704,16 +713,22 @@ class RetrievalService:
                 degraded.append("graph_skipped_corrupt")
 
             # Fetch whole-corpus BM25 scores for graph-discovered files outside top-K lexical
-            extra_bm25 = (
-                lookup_corpus_bm25_for_files(
-                    snap,
-                    query_for_fts,
-                    [g.file_id for g in disc.discovered],
-                    weights=weights,
-                )
-                if disc.discovered and request.profile != RetrievalProfile.EXACT_ONLY
-                else {}
-            )
+            if disc.discovered and request.profile != RetrievalProfile.EXACT_ONLY:
+                if lex_probe.all_bm25_by_id:
+                    extra_bm25 = {
+                        g.file_id: lex_probe.all_bm25_by_id[g.file_id]
+                        for g in disc.discovered
+                        if g.file_id in lex_probe.all_bm25_by_id
+                    }
+                else:
+                    extra_bm25 = lookup_corpus_bm25_for_files(
+                        snap,
+                        query_for_fts,
+                        [g.file_id for g in disc.discovered],
+                        weights=weights,
+                    )
+            else:
+                extra_bm25 = {}
             stage_ms["graph_discovery"] = (time.perf_counter() - t_s) * 1000.0
 
             # Stage 5: Optional single automatic recovery broaden pass (Channel D)

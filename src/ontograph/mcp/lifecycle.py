@@ -283,7 +283,9 @@ class MCPAppState:
                 compact_gnn_bundle_dir=self.config.gnn_dir,
                 cpu_threads=self.config.cpu_threads,
             )
-            self._bug_engine = InferenceEngine(cfg)
+            self._bug_engine = InferenceEngine(
+                cfg, cached_graph_provider=self._get_cached_graph
+            )
             return self._bug_engine
 
     def register_handles(

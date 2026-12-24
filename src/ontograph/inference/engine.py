@@ -6,6 +6,7 @@ import importlib.util
 import threading
 import time
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -68,6 +69,7 @@ class InferenceEngine:
         config: InferenceConfig | None = None,
         *,
         input_limits: InputLimits | None = None,
+        cached_graph_provider: Any = None,
     ) -> None:
         self.config = config if config is not None else InferenceConfig()
         self.config.validate()
@@ -75,7 +77,7 @@ class InferenceEngine:
         self._lgb = LightGBMRanker(self.config)
         self._gnn = CompactGNNRanker(self.config)
         self._active_ranker: str | None = None
-        self._retrieval = RetrievalService()
+        self._retrieval = RetrievalService(cached_graph_provider=cached_graph_provider)
         self._input_processor = InputProcessor(limits=input_limits)
 
     @property

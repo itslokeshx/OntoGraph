@@ -509,10 +509,10 @@ def _build_bug_evidence_bundle(
         primary_choice = choices[0] if choices else None
 
         deep_budget = pol.max_bytes >= 8000
-        short_lines_prim = 185 if deep_budget else 25
-        short_bytes_prim = 4800 if deep_budget else 900
-        short_lines_sec = 160 if deep_budget else 25
-        short_bytes_sec = 3800 if deep_budget else 900
+        short_lines_prim = 220 if deep_budget else 25
+        short_bytes_prim = 6000 if deep_budget else 900
+        short_lines_sec = 190 if deep_budget else 25
+        short_bytes_sec = 5000 if deep_budget else 900
 
         for idx_c, choice in enumerate(choices[:4]):
             is_prim = idx_c == 0
@@ -628,7 +628,7 @@ def _build_bug_evidence_bundle(
                 if whole_o:
                     eof_paths.add(choice.path)
 
-            for alt in by_file.get(choice.path, ())[1:6]:
+            for alt in ([] if ex_item[5] else by_file.get(choice.path, ())[1:6]):
                 if alt.start == choice.start and alt.end == choice.end:
                     continue
                 if alt.name and not alt.passive_type:
@@ -706,13 +706,14 @@ def _build_bug_evidence_bundle(
             try:
                 edge_rows = snap_ex.conn.execute(
                     "SELECT n2.short_name, n2.qualname, n2.line_start, n2.line_end, n2.subtype "
-                    "FROM edges e "
-                    "JOIN nodes n1 ON n1.node_id = e.src_id "
+                    "FROM files f "
+                    "JOIN nodes n1 ON n1.file_id = f.file_id "
+                    "JOIN edges e ON e.src_id = n1.node_id "
                     "JOIN nodes n2 ON n2.node_id = e.dst_id "
-                    "WHERE e.family = ? AND n1.file_path = ? AND n2.file_path = ? "
+                    "WHERE f.path = ? AND e.family = ? AND n2.file_id = f.file_id "
                     "AND n1.line_start >= ? AND n1.line_end <= ? "
                     "ORDER BY n2.line_start ASC LIMIT 8",
-                    (int(RelationFamily.CALLS), prim_path, prim_path, prim_ls, prim_le),
+                    (prim_path, int(RelationFamily.CALLS), prim_ls, prim_le),
                 ).fetchall()
                 for sn, qn, cls_ln, cle_ln, sub in edge_rows:
                     callee_rows.append((str(sn), str(qn), int(cls_ln), int(cle_ln), str(sub or "")))

@@ -12,6 +12,7 @@ import time
 from collections import OrderedDict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 from ontograph.extractors.web import normalize_route
 from ontograph.graph.ontology import NodeKind
@@ -371,6 +372,7 @@ class LexicalSearchOutput:
     matched_term_fraction: float = 0.0
     query_duration_ms: float = 0.0
     exhausted: bool = False
+    all_bm25_by_id: dict[int, float] = field(default_factory=dict)
 
 
 def tokenize_query_terms(raw_text: str, *, include_stopwords: bool = False) -> tuple[str, ...]:
@@ -527,23 +529,91 @@ _MATCH_LOCK = threading.Lock()
 _MATCH_MASKS: OrderedDict[bytes, tuple[float, int]] = OrderedDict()
 
 
-def _field_mask(value: str, variants: list[tuple[str, tuple[str, ...]]], scope: bytes) -> int:
+_ALNUM_CHARS: frozenset[str] = frozenset(
+    "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+)
+
+
+def _variant_in_doc_fast(value: str, lowered: str, variant_low: str) -> bool:
+    pos = lowered.find(variant_low, 0)
+    if pos == -1:
+        return False
+    n = len(value)
+    vlen = len(variant_low)
+    alnum = _ALNUM_CHARS
+    while pos != -1:
+        left_ok = (
+            pos == 0
+            or (value[pos - 1] not in alnum)
+            or (
+                value[pos].isupper()
+                and (
+                    value[pos - 1].islower()
+                    or value[pos - 1].isdigit()
+                    or (pos + 1 < n and value[pos + 1].islower())
+                )
+            )
+        )
+        if left_ok:
+            end_p = pos + vlen
+            right_ok = (
+                end_p == n
+                or (value[end_p] not in alnum)
+                or (
+                    value[end_p].isupper()
+                    and (
+                        value[end_p - 1].islower()
+                        or value[end_p - 1].isdigit()
+                        or (end_p + 1 < n and value[end_p + 1].islower())
+                    )
+                )
+            )
+            if right_ok:
+                return True
+        pos = lowered.find(variant_low, pos + 1)
+    return False
+
+
+def _field_mask(
+    value: str,
+    variants: list[tuple[str, tuple[str, ...]]],
+    scope: bytes,
+    *,
+    cache_id: str = "",
+    skip_bits: int = 0,
+) -> int:
     if not value:
         return 0
-    lowered = value.lower()
-    possible = [(i, vs) for i, (_, vs) in enumerate(variants) if any(v in lowered for v in vs)]
-    if not possible:
-        return 0
-    key = None
-    if len(value) >= 1024 and len(variants) <= 64:
-        key = hashlib.blake2b(scope + value.encode(), digest_size=16).digest()
+    key: bytes | None = None
+    if len(value) >= 1024 and len(variants) <= 64 and skip_bits == 0:
+        raw_k = cache_id.encode("ascii", "ignore") if cache_id else value.encode()
+        key = hashlib.blake2b(scope + raw_k, digest_size=16).digest()
         with _MATCH_LOCK:
             cached = _MATCH_MASKS.get(key)
             if cached is not None and cached[0] > time.monotonic():
                 _MATCH_MASKS.move_to_end(key)
                 return cached[1]
-    tokens = _extract_doc_tokens(value)
-    mask = sum(1 << i for i, vs in possible if any(v in tokens for v in vs))
+    lowered = value.lower()
+    if len(value) <= 2048:
+        possible = [(i, vs) for i, (_, vs) in enumerate(variants) if any(v in lowered for v in vs)]
+        if not possible:
+            mask = 0
+        else:
+            tokens = _extract_doc_tokens(value)
+            mask = sum(1 << i for i, vs in possible if any(v in tokens for v in vs))
+    else:
+        mask = 0
+        need_any_hit = skip_bits != 0
+        for i, (_, vs) in enumerate(variants):
+            bit = 1 << i
+            if skip_bits & bit:
+                if need_any_hit and any(_variant_in_doc_fast(value, lowered, v) for v in vs):
+                    mask |= bit
+                    need_any_hit = False
+                continue
+            if any(_variant_in_doc_fast(value, lowered, v) for v in vs):
+                mask |= bit
+                need_any_hit = False
     if key is not None:
         with _MATCH_LOCK:
             _MATCH_MASKS[key] = (time.monotonic() + 60, mask)
@@ -583,17 +653,38 @@ def run_fts_bm25(
         )
 
     w_p, w_i, w_l, w_b = weights
-    sql_short = (
-        "SELECT f.file_id, f.path, f.language, f.sha256, f.parse_status, "
-        "bm25(fts_files, ?, ?, ?, ?) AS bm25_score "
-        "FROM fts_files "
-        "JOIN files f ON f.file_id = fts_files.rowid "
-        "WHERE fts_files MATCH ? "
-        "ORDER BY bm25_score ASC, f.path ASC, f.file_id ASC "
-        "LIMIT ?"
-    )
     fetch_cap = limit if (include_tests and include_docs) else min(max(limit * 3, 200), 2000)
-    rows = snap.conn.execute(sql_short, (w_p, w_i, w_l, w_b, fts_expr, fetch_cap)).fetchall()
+    raw_fts_rows = snap.conn.execute(
+        "SELECT rowid, bm25(fts_files, ?, ?, ?, ?) FROM fts_files WHERE fts_files MATCH ?",
+        (w_p, w_i, w_l, w_b, fts_expr),
+    ).fetchall()
+    all_bm25_by_id: dict[int, float] = {int(r[0]): float(r[1]) for r in raw_fts_rows}
+    if len(raw_fts_rows) <= fetch_cap:
+        top_pairs = sorted(raw_fts_rows, key=lambda x: (float(x[1]), int(x[0])))
+    else:
+        import heapq
+
+        top_pairs = heapq.nsmallest(
+            fetch_cap, raw_fts_rows, key=lambda x: (float(x[1]), int(x[0]))
+        )
+    rows: list[tuple[Any, ...]] = []
+    if top_pairs:
+        top_fids = [int(p[0]) for p in top_pairs]
+        fmeta: dict[int, tuple[Any, ...]] = {}
+        for start_i in range(0, len(top_fids), 500):
+            chunk = top_fids[start_i : start_i + 500]
+            ph = ",".join("?" for _ in chunk)
+            for fr in snap.conn.execute(
+                f"SELECT file_id, path, language, sha256, parse_status FROM files "
+                f"WHERE file_id IN ({ph})",
+                chunk,
+            ).fetchall():
+                fmeta[int(fr[0])] = fr
+        for fid_p, sc_p in top_pairs:
+            fm = fmeta.get(int(fid_p))
+            if fm is not None:
+                rows.append((fm[0], fm[1], fm[2], fm[3], fm[4], float(sc_p)))
+        rows.sort(key=lambda r: (float(r[5]), str(r[1]), int(r[0])))
 
     filtered = []
     for r in rows:
@@ -640,17 +731,27 @@ def run_fts_bm25(
 
     for idx, (r, nsc) in enumerate(zip(filtered, norm_scores, strict=True), start=1):
         fid = int(r[0])
+        fsha = str(r[3] or "")[:16]
         d_p, d_i, d_l, d_b = docs_by_id.get(fid, ("", "", "", ""))
         matched_fields: list[str] = []
         matched_terms: set[str] = set()
+        seen_bits = 0
         for fname, fval in zip(
             ("path", "identifiers", "literals", "body"),
             (d_p, d_i, d_l, d_b),
             strict=True,
         ):
-            mask = _field_mask(str(fval or ""), term_variants, scope)
+            cid = f"{fsha}:{fname}" if fsha else ""
+            mask = _field_mask(
+                str(fval or ""),
+                term_variants,
+                scope,
+                cache_id=cid,
+                skip_bits=seen_bits if fname == "body" else 0,
+            )
             if mask:
                 matched_fields.append(fname)
+                seen_bits |= mask
                 matched_terms.update(q for i, (q, _) in enumerate(term_variants) if mask & (1 << i))
         any_term_matched.update(matched_terms)
 
@@ -679,7 +780,8 @@ def run_fts_bm25(
         missing_fts_count=missing,
         matched_term_fraction=round(cov, 4),
         query_duration_ms=(time.perf_counter() - t0) * 1000.0,
-        exhausted=len(rows) < fetch_cap,
+        exhausted=len(raw_fts_rows) < fetch_cap,
+        all_bm25_by_id=all_bm25_by_id,
     )
 
 
@@ -985,18 +1087,20 @@ def lookup_corpus_bm25_for_files(
     if not fts_expr:
         return {}
     w_p, w_i, w_l, w_b = weights
-    out: dict[int, float] = {}
-    for i in range(0, len(file_ids), 400):
-        chunk = file_ids[i : i + 400]
-        ph = ",".join("?" for _ in chunk)
-        rows = snap.conn.execute(
-            f"SELECT rowid, bm25(fts_files, ?, ?, ?, ?) FROM fts_files "
-            f"WHERE fts_files MATCH ? AND rowid IN ({ph})",
-            (w_p, w_i, w_l, w_b, fts_expr, *chunk),
-        ).fetchall()
-        for r in rows:
-            out[int(r[0])] = float(r[1])
-    return out
+    want = {int(fid) for fid in file_ids}
+    if len(want) == 1:
+        fid_only = next(iter(want))
+        row = snap.conn.execute(
+            "SELECT rowid, bm25(fts_files, ?, ?, ?, ?) FROM fts_files "
+            "WHERE fts_files MATCH ? AND rowid = ?",
+            (w_p, w_i, w_l, w_b, fts_expr, fid_only),
+        ).fetchone()
+        return {int(row[0]): float(row[1])} if row is not None else {}
+    rows = snap.conn.execute(
+        "SELECT rowid, bm25(fts_files, ?, ?, ?, ?) FROM fts_files WHERE fts_files MATCH ?",
+        (w_p, w_i, w_l, w_b, fts_expr),
+    ).fetchall()
+    return {int(r[0]): float(r[1]) for r in rows if int(r[0]) in want}
 
 
 def run_fts_bm25_prefix_recovery(
