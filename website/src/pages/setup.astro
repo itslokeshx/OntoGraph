@@ -3,6 +3,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import Installer from "../components/Installer";
 import CopyButton from "../components/CopyButton";
 
+const guidedBugPrompt = `Use OntoGraph MCP: call locate_bug once first for this issue (do not pre-read all tool schemas or run broad grep/rg/find first). Trust every [COMPLETE] and [COMPLETE FILE] block without re-reading delivered ranges. If anything is still missing, fetch all gaps in one parallel batch (inspect_symbol or targeted line reads), skip test files unless asked, and answer as soon as the root cause, execution path, and exact fix are verified.`;
+const contributorPrompt = `Read AGENTS.md first before inspecting or editing any files. Keep frozen research artifacts untouched, follow existing conventions, run ruff check, mypy, and pytest (plus website typecheck and build for UI changes), and report exact results.`;
 const indexCmd = "ontograph index /path/to/your/project";
 const trayCmd = "ontograph tray";
 const uiCmd = "ontograph ui --workspace /path/to/your/project";
@@ -11,7 +13,7 @@ const doctorCmd = "ontograph doctor --mcp --workspace /path/to/your/project";
 
 <BaseLayout
   title="Setup — OntoGraph"
-  description="Two-step local install, project indexing guide, IDE rules for Antigravity, Claude Code, Cursor, VS Code, Windsurf, and OpenCode, and local loopback verification."
+  description="Two-step local install, project indexing guide, guided prompt template, IDE rules for Antigravity, Claude Code, Cursor, VS Code, Windsurf, and OpenCode, and local loopback verification."
   dimBackdrop={true}
 >
   <section
@@ -69,6 +71,40 @@ const doctorCmd = "ontograph doctor --mcp --workspace /path/to/your/project";
 
       <p style="margin: 0; font-size: 0.82rem; color: var(--text-muted);">
         Note: Project-level configs (such as <code class="font-mono">.vscode/mcp.json</code> or <code class="font-mono">.cursor/mcp.json</code>) contain your local <code class="font-mono">ontograph</code> binary path. Keep them out of Git or use Dynamic global config.
+      </p>
+    </div>
+
+    <div
+      class="og-glass"
+      style="padding: clamp(1.35rem, 3vw, 2rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem;"
+    >
+      <div style="display: grid; gap: 0.35rem;">
+        <h2 style="margin: 0; font-size: var(--text-h3); font-weight: 500;">Use a guided prompt for best results</h2>
+        <p style="margin: 0; font-size: 0.9rem; color: var(--text-muted);">
+          OntoGraph works best when your prompt explicitly directs the agent to use it first. Even with IDE rules installed, unguided prompts often cause agents to pre-read all tool schemas or loop over <code class="font-mono">grep</code>/<code class="font-mono">rg</code>.
+        </p>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 1rem;">
+        <div style="padding: 1rem; border-radius: var(--radius-md); background: var(--surface-sunk); border: 1px solid var(--border); display: grid; gap: 0.6rem; min-width: 0;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+            <span style="font-size: 0.84rem; font-weight: 500; color: var(--text);">Guided bug-localization prompt (recommended)</span>
+            <CopyButton client:load text={guidedBugPrompt} label="Copy prompt" />
+          </div>
+          <pre class="og-code-well" style="margin: 0; padding: 0.75rem 0.85rem; font-size: 0.76rem; white-space: pre-wrap; word-break: break-word;"><code>{guidedBugPrompt}</code></pre>
+        </div>
+
+        <div style="padding: 1rem; border-radius: var(--radius-md); background: var(--surface-sunk); border: 1px solid var(--border); display: grid; gap: 0.6rem; min-width: 0;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+            <span style="font-size: 0.84rem; font-weight: 500; color: var(--text);">Contributing to OntoGraph (AGENTS.md)</span>
+            <CopyButton client:load text={contributorPrompt} label="Copy prompt" />
+          </div>
+          <pre class="og-code-well" style="margin: 0; padding: 0.75rem 0.85rem; font-size: 0.76rem; white-space: pre-wrap; word-break: break-word;"><code>{contributorPrompt}</code></pre>
+        </div>
+      </div>
+
+      <p style="margin: 0; font-size: 0.82rem; color: var(--text-muted);">
+        Contributing to this repository? Point your coding agent at <code class="font-mono">AGENTS.md</code> in the repo root (auto-loaded by OpenCode, Codex, Cursor, Windsurf, and Devin). See <a href="/docs/quickstart" style="color: var(--signal-text); text-decoration: underline; text-underline-offset: 3px;">Quickstart docs</a> for CLI examples.
       </p>
     </div>
 

@@ -4,7 +4,7 @@ Local-first, read-only codebase intelligence MCP server for AI coding agents.
 
 Indexes repositories offline into SQLite/FTS5, a content-addressed source cache, and an immutable dependency graph (`OGCSR v1`). Serves compact, evidence-backed Markdown over STDIO or loopback Streamable HTTP — zero external LLM calls, zero PyTorch on the read path, zero repository writes.
 
-[Website](https://ontograph-beta.vercel.app) · [Technical Overview](docs/TECHNICAL_OVERVIEW.md) · [Client Setup](docs/mcp/clients.md) · `v1.0.0` · `Python 3.11+` · `MIT`
+[Website](https://ontograph-beta.vercel.app) · [Technical Overview](docs/TECHNICAL_OVERVIEW.md) · [Client Setup](docs/mcp/clients.md) · [Agent Guide](AGENTS.md) · `v1.0.0` · `Python 3.11+` · `MIT`
 
 ## Why OntoGraph
 
@@ -32,7 +32,7 @@ ontograph doctor --mcp --workspace /path/to/repo
 ontograph ui --workspace /path/to/repo
 ```
 
-Pass `--dynamic` (with `--allowed-root /path/to/projects`) to switch repositories automatically. Supports 13 MCP clients including Antigravity, OpenCode, VS Code, Cursor, Claude Code, Codex, Gemini CLI, and Windsurf.
+Pass `--dynamic` (with `--allowed-root /path/to/projects`) to switch repositories automatically. For best token savings, give your agent a **guided prompt** (e.g., `"Use OntoGraph MCP: call locate_bug once first, trust [COMPLETE] blocks, and stop once verified"`). Contributing with an AI agent? Have it read [`AGENTS.md`](AGENTS.md) first. Supports 13 MCP clients including Antigravity, OpenCode, VS Code, Cursor, Claude Code, Codex, Gemini CLI, and Windsurf.
 
 ## Results
 

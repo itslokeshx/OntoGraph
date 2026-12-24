@@ -33,11 +33,14 @@ ontograph setup --client antigravity --workspace . --tool-profile compact --wire
     <code>ontograph setup</code> checks Python and dependencies, builds the local index under <code>~/.cache/ontograph/</code>, previews editor config changes before writing (keeping backups outside the repo), optionally installs a marked agent rules block (<code>--install-rules</code>), and runs a real temporary STDIO MCP handshake.
   </p>
 
-  <h2>3. Try your first prompt</h2>
+  <h2>3. Use a guided prompt</h2>
   <p>
-    Reload your editor, approve OntoGraph when prompted, and ask:
+    Reload your editor and approve OntoGraph when prompted. For the best token and latency savings, use a <strong>guided prompt</strong> that tells the agent to call <code>locate_bug</code> first instead of falling back to broad <code>grep</code>/<code>rg</code> loops:
   </p>
-  <pre><code>Call OntoGraph's locate_bug tool for this error and stop once the returned code explains it.</code></pre>
+  <pre><code>Use OntoGraph MCP: call locate_bug once first for this issue (do not pre-read all tool schemas or run broad grep/rg/find first). Trust every [COMPLETE] and [COMPLETE FILE] block without re-reading delivered ranges. If anything is still missing, fetch all gaps in one parallel batch (inspect_symbol or targeted line reads), skip test files unless asked, and answer as soon as the root cause, execution path, and exact fix are verified.</code></pre>
+  <p>
+    Contributing to OntoGraph itself? Ask your coding agent to read <code>AGENTS.md</code> in the repository root before making edits.
+  </p>
 
   <h2>Multiple repositories</h2>
   <p>
