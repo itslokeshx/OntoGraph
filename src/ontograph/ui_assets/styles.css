@@ -152,7 +152,6 @@ html, body {
   height: 10px;
   border-radius: 999px;
   background: var(--signal);
-  box-shadow: 0 0 14px rgba(100, 184, 255, 0.55);
   display: inline-block;
 }
 .brand-name {

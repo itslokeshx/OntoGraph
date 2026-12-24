@@ -407,9 +407,7 @@ export default function PersistentBackdrop() {
           zIndex: 0,
           pointerEvents: "none",
           overflow: "hidden",
-          background: fallbackCss
-            ? "radial-gradient(ellipse 74% 46% at 62% 48%, rgba(255, 107, 61, 0.24), rgba(32, 98, 235, 0.34) 38%, rgba(12, 30, 84, 0.46) 68%, #04060d 100%)"
-            : "#04060d",
+          backgroundColor: fallbackCss ? "#060d20" : "#04060d",
         }}
       >
         <div ref={hostRef} style={{ position: "absolute", inset: 0 }} />
@@ -417,8 +415,7 @@ export default function PersistentBackdrop() {
           style={{
             position: "absolute",
             inset: 0,
-            background:
-              "linear-gradient(90deg, rgba(4, 6, 13, 0.56) 0%, rgba(4, 6, 13, 0.18) 44%, rgba(4, 6, 13, 0.04) 100%)",
+            backgroundColor: "rgba(4, 6, 13, 0.22)",
           }}
         />
         <div
@@ -451,8 +448,8 @@ export default function PersistentBackdrop() {
             height: "100%",
             transformOrigin: "left center",
             transform: "scaleX(0)",
-            background: "linear-gradient(90deg, var(--structure) 0%, var(--signal) 60%, #eaf5ff 100%)",
-            opacity: 0.85,
+            backgroundColor: "var(--signal)",
+            opacity: 0.9,
           }}
         />
       </div>

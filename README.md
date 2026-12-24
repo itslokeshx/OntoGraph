@@ -1,24 +1,21 @@
 # OntoGraph
 
-Local-first, read-only codebase intelligence MCP server and context compiler for AI coding agents.
+Local-first, read-only codebase intelligence MCP server for AI coding agents.
 
-Maps repositories offline into SQLite/FTS5, a SHA-256 content-addressed source cache, and an immutable binary dependency graph (`OGCSR v1`), returning budgeted, evidence-backed context over **STDIO** or loopback **Streamable HTTP** — zero external LLM calls, zero API keys, zero PyTorch required on the read path, and zero repository writes.
+Indexes repositories offline into SQLite/FTS5, a content-addressed source cache, and an immutable dependency graph (`OGCSR v1`). Serves compact, evidence-backed Markdown over STDIO or loopback Streamable HTTP — zero external LLM calls, zero PyTorch on the read path, zero repository writes.
 
-`1.0.0` · `Python 3.11+` · `MIT License` · `MCP 2026-07-28`
+[Website](https://ontograph-beta.vercel.app) · [Technical Overview](docs/TECHNICAL_OVERVIEW.md) · [Client Setup](docs/mcp/clients.md) · `v1.0.0` · `Python 3.11+` · `MIT`
 
-## Capabilities
+## Why OntoGraph
 
-- **Zero-PyTorch neural ranking:** Runs `compact_gnn` (126,151-param sparse `Rel-GATv2`) natively in float32 NumPy/SciPy (`10.54 ms` cold init, `63.36 MiB` RSS, `torch_imported = false`), with deterministic `light_c1` and optional `lgb_tuned` fallbacks.
-- **Lean MCP tool surface:** `compact` profile exposes 3 tools (`locate_bug`, batched `inspect_symbol`, `expand_context`) at **`2,101 B`** total (`-58.1%` vs `full` 7-tool **`5,017 B`**).
-- **Token-native Markdown & zero-spill delivery:** Renders compact Markdown capped at **`<= 9,800 B`** inline (avoiding `10 KiB` client disk-spill extra turns) with AST branch folding, lossless docstring compaction, 1-hop caller/callee bundling, and cross-tool anti-churn session memory.
-- **Polyglot indexing & fast sync:** Tree-sitter ASTs (`Python`, `JS/JSX`, `TS/TSX`), optional Universal Tags (`[grammars]`) with call resolution (`poly10k`: `5,000` call edges), passive SCIP auto-discovery, parallel parsing, directory-Merkle + git dirty-path fast sync, and Linux `inotify` watching.
-- **Universal client setup:** Safe non-destructive config merge and opt-in `--install-rules` agent guidance for 13 MCP clients (`antigravity`, `opencode`, `vscode`, `cursor`, `claude-code`, `codex`, `gemini-cli`, `windsurf`, `cline`, `roo-code`, `jetbrains`, `devin`, `generic`).
+- **Pure-NumPy GNN ranking:** `compact_gnn` (`Rel-GATv2`) runs on CPU in `10.54 ms` cold init / `63.36 MiB` RSS with `torch_imported = false`, plus `lgb_tuned` and zero-ML `light_c1` fallbacks.
+- **Compact MCP surface:** Default `compact` profile exposes 3 tools (`locate_bug`, batched `inspect_symbol`, `expand_context`) at `2,101 B` (`-58.1%` vs `full` 7-tool `5,017 B`).
+- **Zero-spill Markdown:** Capped at `<= 9,800 B` inline with AST branch folding, 1-hop caller/callee bundling, and session anti-churn memory.
+- **Polyglot & fast sync:** Tree-sitter ASTs (`Python`, `JS/JSX`, `TS/TSX`), optional Universal Tags (`[grammars]`), passive SCIP discovery, Merkle + git dirty-path sync, and Linux `inotify`.
 
 ## Quickstart
 
 Requires **Linux** (or **WSL2** on Windows), Git, Python `3.11+`, and [`uv`](https://docs.astral.sh/uv/).
-
-> **Not on PyPI yet:** The bare name `ontograph` is occupied on PyPI by an unrelated `0.4.0` package. Install from a local clone below.
 
 ```bash
 git clone https://github.com/itslokeshx/OntoGraph.git
@@ -27,57 +24,34 @@ cd OntoGraph
 ontograph setup --tool-profile compact --wire-format markdown --install-rules
 ```
 
-Pass `--dynamic` (plus repeatable `--allowed-root /path/to/projects` for global `auto` configs) to switch repositories without editing paths. For offline wheel installs, use `./scripts/install.sh --from dist/ontograph-1.0.0-py3-none-any.whl`. Verify anytime with `ontograph doctor --mcp --workspace /path/to/repo`.
+The bare PyPI name `ontograph` is occupied by an unrelated package, so install from source or an offline wheel (`./scripts/install.sh --from dist/ontograph-1.0.0-py3-none-any.whl`). Verify anytime with:
 
-### Minimal MCP Client Config
-
-```json
-{
-  "mcpServers": {
-    "ontograph": {
-      "command": "/path/to/ontograph",
-      "args": [
-        "serve",
-        "--workspace", "/path/to/repo",
-        "--transport", "stdio",
-        "--bug-mode", "auto",
-        "--budget", "balanced",
-        "--wire-format", "markdown",
-        "--tool-profile", "compact",
-        "--output-mode", "text"
-      ]
-    }
-  }
-}
+```bash
+ontograph doctor --mcp --workspace /path/to/repo
+ontograph ui --workspace /path/to/repo
 ```
 
-Generate editor-specific config with `ontograph mcp-config --client <id> --workspace /path/to/repo --wire-format markdown --tool-profile compact`.
+Pass `--dynamic` (with `--allowed-root /path/to/projects`) to switch repositories automatically. Supports 13 MCP clients including Antigravity, OpenCode, VS Code, Cursor, Claude Code, Codex, Gemini CLI, and Windsurf.
 
-## Verified Results
+## Results
 
-| Benchmark | Key Measured Outcome |
+| Evaluation | Outcome |
 | --- | --- |
-| **Frozen held-out bug localization** (`n = 1,892`, seed `42`, [`test_final_evaluation.md`](reports/phase03/test_final_evaluation.md)) | `compact_gnn` **`0.6116`** `nDCG@10` / `0.8916` `Hit@10` · `lgb_tuned` `0.6051` · `light_c1` `0.5490` *(native CI `compact_gnn − lgb_tuned = +0.0065 [-0.0001, +0.0129]`)* |
-| **Pure-NumPy runtime** ([`frontier_upgrade_final_report.md`](reports/phase06_research/frontier_upgrade_final_report.md)) | Max diff vs PyTorch `2.44e-6` (`2.38e-7` in ML venv) · cold init **`10.54 ms`** (was `1,113.52 ms`) · `8.58 ms` warm `locate_bug` median · `115.04 MiB` MCP RSS · `torch_imported = false` |
-| **50K sync & polyglot calls** ([`frontier_upgrade_final_report.md`](reports/phase06_research/frontier_upgrade_final_report.md)) | 50K cold **`13.70 s`** (was `25.31 s`) · 1-file body dirty-path sync **`61.6–107.3 ms`** (was `5,561 ms`) · `poly10k`: **`5,000`** trusted call edges (was `0`) |
-| **MCP conformance & schema** ([`offline_schema_and_profile.json`](reports/phase07_universal/offline_schema_and_profile.json)) | **`32/32`** `@modelcontextprotocol/conformance@0.2.0` checks · `compact` 3-tool **`2,101 B`** vs `full` 7-tool `5,017 B` (`-58.1%`) |
-| **Live headless `agy` A/B** (`.git`-stripped, [`phase07_final_report.md`](reports/phase07_universal/phase07_final_report.md)) | **Unseen `nestjs/nest` (2,761 TS files, `bed55b4`):** `guided` **`-37.0%`** cumul / **`-18.5%`** fresh / **`-27.4%`** faster; `unguided` **`-15.7%`** cumul / **`-32.7%`** faster (`100%` Call-1) · **Unseen `sqlalchemy` (697 Py files, `bed55b4`):** `guided` **`-14.3%`** fresh / **`-14.8%`** total / **`-10.5%`** faster (`+4.0%` cumul) · **`PostHog` (73,771 files, `28e51a8`):** `guided` **`-24.0%`** fresh / **`-4.4%`** cumul / **`-56.1%`** native (T1 inline `53cf37e`: **`-45.7%`** cumul) |
+| **Held-out bug localization** (`n = 1,892`, seed `42`) | `compact_gnn` `0.6116` `nDCG@10` / `0.8916` `Hit@10` vs `lgb_tuned` `0.6051` and `light_c1` `0.5490` |
+| **Pure-NumPy runtime** | `2.44e-6` max diff vs PyTorch · `10.54 ms` cold init · `8.58 ms` warm `locate_bug` p50 |
+| **50K sync & polyglot calls** | `13.70 s` cold · `61.6–107.3 ms` 1-file dirty sync · `poly10k`: `5,000` call edges |
+| **Live A/B (`nestjs/nest`, `2,761` TS files)** | `-37.0%` cumulative input · `-18.5%` fresh input · `-27.4%` wall time (`100%` accuracy) |
+| **Live A/B (`sqlalchemy`, `697` Py files)** | `-14.3%` fresh input · `-14.8%` total tokens · `-10.5%` wall time (`100%` accuracy) |
+| **Live A/B (`PostHog`, `73,771` files)** | T1 inline: `-45.7%` cumulative · `-32.0%` fresh · `-31.7%` wall time (`18`-run suite: `-24.0%` fresh, `100%` accuracy) |
 
-*Note:* Final `bed55b4` unseen checks use `n=1` repeat per task (2 tasks per repo), and frozen Phase 3 uses single seed `42` (multi-seed GPU retraining command lives in [`docs/TECHNICAL_OVERVIEW.md`](docs/TECHNICAL_OVERVIEW.md)).
+*Scope limits:* Final unseen `bed55b4` checks use `n=1` repeat per task (2 tasks per repo), and frozen Phase 3 uses single seed `42`. Full methodology and CIs are in [`reports/phase03/test_final_evaluation.md`](reports/phase03/test_final_evaluation.md), [`reports/phase06_research/frontier_upgrade_final_report.md`](reports/phase06_research/frontier_upgrade_final_report.md), and [`reports/phase07_universal/phase07_final_report.md`](reports/phase07_universal/phase07_final_report.md).
 
 ## Limitations
 
-- **Token accounting:** Budgets (`minimal` `800`, `balanced` `1,600`, `deep` `3,200`) use conservative offline `est_utf8_div3` plus UTF-8 byte caps; exact counts vary by tokenizer.
-- **Model distribution:** Core wheel omits trained weights and optional ML packages; `compact_gnn` runs natively via NumPy/SciPy once a local bundle is provisioned (`ontograph runtime provision-model`). No auto-downloads.
-- **Platform & transport:** Tested on local Linux (`stdio` default, loopback HTTP). Remote non-loopback HTTP/OAuth, macOS, and native Windows NTFS security parity remain restricted/unverified (use WSL2 on Windows).
-- **Static analysis:** `"no static callers found"` never proves zero runtime callers. Deep ASTs cover `Python`, `JS/JSX`, `TS/TSX`; other languages use Universal Tags (`[grammars]`) or lexical indexing.
-
-## Documentation
-
-- **[Technical Overview (`A–Z`)](docs/TECHNICAL_OVERVIEW.md)** — Full architecture, Phase 1–7.6 context compiler, ontology, `features-v1`, datasets, complete benchmark tables, ablations, operations, and repo layout.
-- **[Client Setup Guides](docs/mcp/clients.md)** · **[Compatibility Matrix](docs/mcp/README.md)** · **[Optional `AGENTS.md` Snippet](docs/mcp/AGENT_INSTRUCTIONS.md)**
-- **[Phase 7 Final Report](reports/phase07_universal/phase07_final_report.md)** · **[Phase 6 Frontier Report](reports/phase06_research/frontier_upgrade_final_report.md)** · **[Threat Model](docs/security/threat_model.md)** · **[Licensing Review](docs/release/licensing_review.md)**
+- Core wheel omits trained weights and optional ML packages (`ontograph runtime provision-model` provisions locally; no auto-downloads).
+- Verified on Linux (`stdio` default, loopback HTTP); macOS and native Windows NTFS parity remain unverified (use WSL2).
+- Deep AST extraction covers `Python`, `JS/JSX`, and `TS/TSX`; other languages use Universal Tags (`[grammars]`) or lexical indexing.
 
 ## License
 
-[MIT License](LICENSE) for OntoGraph source code. Research datasets (`Corpus/`, `data/phase03*`) remain private.
+[MIT License](LICENSE) for OntoGraph source code. Research datasets remain private.
