@@ -1,8 +1,9 @@
-"""Production Compact Rel-GATv2-Res CPU inference adapter (lazy PyTorch import)."""
+"""Production Compact Rel-GATv2-Res CPU inference adapter (NumPy default, optional PyTorch)."""
 
 from __future__ import annotations
 
 import contextlib
+import os
 import time
 from typing import Any
 
@@ -19,8 +20,16 @@ from ontograph.inference.config import (
     resolve_compact_gnn_bundle_dir,
 )
 from ontograph.inference.contracts import ArtifactVerificationError, CandidateGraphInputs
+from ontograph.inference.numpy_gnn import build_numpy_model
 from ontograph.training.batching import batch_inputs_to_torch, collate_graph_batch
 from ontograph.training.gnn import GNNConfig, build_model, count_parameters
+
+
+def resolve_gnn_backend() -> str:
+    raw = os.environ.get("ONTOGRAPH_GNN_BACKEND", "numpy").strip().lower()
+    if raw in ("numpy", "torch"):
+        return raw
+    return "numpy"
 
 
 class _SingleCaseAdapter:
@@ -48,12 +57,19 @@ class _SingleCaseAdapter:
 class CompactGNNRanker:
     """Lazy, verified CPU adapter for the Compact Relational GATv2 ranker (`graph` mode)."""
 
-    def __init__(self, config: InferenceConfig) -> None:
+    def __init__(self, config: InferenceConfig, *, backend: str | None = None) -> None:
         self._config = config
+        self._backend = (backend or resolve_gnn_backend()).strip().lower()
+        if self._backend not in ("numpy", "torch"):
+            raise ValueError(f"Unsupported GNN backend: {self._backend!r} (expected numpy|torch)")
         self._bundle: VerifiedGNNBundle | None = None
         self._gnn_cfg: GNNConfig | None = None
         self._model: Any = None
         self._load_ms: float = 0.0
+
+    @property
+    def backend(self) -> str:
+        return self._backend
 
     @property
     def loaded(self) -> bool:
@@ -72,7 +88,7 @@ class CompactGNNRanker:
         return self._load_ms
 
     def load(self) -> VerifiedGNNBundle:
-        """Verify bundle integrity and lazily build & load the CPU PyTorch model."""
+        """Verify bundle integrity and load the Compact Rel-GATv2 model (NumPy default)."""
         if self._model is not None and self._bundle is not None:
             return self._bundle
         bdir = resolve_compact_gnn_bundle_dir(self._config)
@@ -83,6 +99,28 @@ class CompactGNNRanker:
         t0 = time.perf_counter()
         bundle = verify_compact_gnn_bundle(bdir, self._config)
         weights_np = load_gnn_weights_numpy(bundle)
+        gnn_cfg = GNNConfig.from_dict(bundle.model_config)
+
+        if self._backend == "numpy":
+            model = build_numpy_model(gnn_cfg, weights_np)
+            actual_params = int(model.parameter_count)
+            if actual_params != bundle.parameter_count:
+                raise ArtifactVerificationError(
+                    f"Instantiated GNN parameter count {actual_params} != manifest "
+                    f"{bundle.parameter_count}"
+                )
+            if self._config.require_compact_param_count and (
+                actual_params != EXPECTED_COMPACT_GNN_PARAM_COUNT
+            ):
+                raise ArtifactVerificationError(
+                    f"Compact GNN parameter count {actual_params} != "
+                    f"{EXPECTED_COMPACT_GNN_PARAM_COUNT}"
+                )
+            self._bundle = bundle
+            self._gnn_cfg = gnn_cfg
+            self._model = model
+            self._load_ms = (time.perf_counter() - t0) * 1000.0
+            return bundle
 
         try:
             import torch
@@ -94,7 +132,6 @@ class CompactGNNRanker:
         with contextlib.suppress(RuntimeError):
             torch.set_num_threads(self._config.cpu_threads)
 
-        gnn_cfg = GNNConfig.from_dict(bundle.model_config)
         model = build_model(gnn_cfg)
         param_info = count_parameters(model)
         actual_params = int(param_info["trainable_total"])
@@ -139,8 +176,6 @@ class CompactGNNRanker:
         if inputs.num_candidates == 0:
             return np.zeros(0, dtype=np.float32)
 
-        import torch
-
         assert self._gnn_cfg is not None
         adapter = _SingleCaseAdapter(inputs)
         batch_in, _unused_labels = collate_graph_batch(
@@ -150,10 +185,15 @@ class CompactGNNRanker:
             relation_mode="typed",
             use_edge_conf=self._gnn_cfg.use_edge_conf,
         )
-        t_in = batch_inputs_to_torch(batch_in, torch.device("cpu"))
-        with torch.inference_mode():
-            out = self._model(t_in)
-        scores = np.asarray(out.detach().cpu().numpy(), dtype=np.float32)
+        if self._backend == "numpy":
+            scores = np.asarray(self._model.forward(batch_in), dtype=np.float32)
+        else:
+            import torch
+
+            t_in = batch_inputs_to_torch(batch_in, torch.device("cpu"))
+            with torch.inference_mode():
+                out = self._model(t_in)
+            scores = np.asarray(out.detach().cpu().numpy(), dtype=np.float32)
         if scores.shape != (inputs.num_candidates,):
             raise RuntimeError(
                 f"Compact GNN returned unexpected shape {scores.shape} "
@@ -164,4 +204,4 @@ class CompactGNNRanker:
         return scores
 
 
-__all__ = ["CompactGNNRanker"]
+__all__ = ["CompactGNNRanker", "resolve_gnn_backend"]

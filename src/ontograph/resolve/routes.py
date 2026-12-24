@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from ontograph.extractors.base import ExtractedHttpFact
 from ontograph.extractors.web import (
     classify_url_origin,
+    extract_static_route_suffix,
     has_dynamic_leading_path_segment,
     join_route_paths,
     normalize_route,
@@ -324,7 +325,12 @@ def _compute_router_app_owners(
                 fw, _rk = _resolve_python_web_identity(py_web_map or {}, rel_path, hf)
                 if fw not in ("fastapi", "flask"):
                     continue
-            target_var = hf.mount_target.strip()
+            cand_targets: list[str] = [hf.mount_target.strip()]
+            for h_expr in reversed(hf.handler_exprs):
+                cleaned_h = h_expr.strip()
+                if cleaned_h and cleaned_h not in cand_targets:
+                    cand_targets.append(cleaned_h)
+            target_var = next((tv for tv in cand_targets if tv in file_imps), "")
             if target_var in file_imps:
                 tfile, _orig, is_ext = file_imps[target_var]
                 if not is_ext and tfile is not None:
@@ -715,33 +721,49 @@ def resolve_web_relationships(
                 )
                 continue
 
-            if hf.has_dynamic_leading_segment or has_dynamic_leading_path_segment(raw_url):
-                result.refs.append(
-                    ReferenceSite(
-                        ref_key=f"ref_http:{rel_path}:{hf.byte_start}",
-                        owner_key=caller_node.symbol_key,
-                        source_file=rel_path,
-                        raw_name=f"{method} {raw_url}",
-                        kind="http_request",
-                        byte_start=hf.byte_start,
-                        byte_end=hf.byte_end,
-                        line_start=hf.line_start,
-                        line_end=hf.line_end,
-                        resolution_status=ResolutionTier.UNRESOLVED,
-                        provenance="dynamic_route_segment",
-                        confidence=0.0,
-                        evidence={"method": method, "raw_path": raw_url},
+            is_dyn_lead = hf.has_dynamic_leading_segment or has_dynamic_leading_path_segment(
+                raw_url
+            )
+            if is_dyn_lead:
+                dyn_suffix = extract_static_route_suffix(raw_url)
+                suffix_matches: list[str] = []
+                if dyn_suffix is not None:
+                    for (r_meth, r_path), rkeys in routes_by_method_path.items():
+                        if r_meth == method and (
+                            r_path == dyn_suffix or r_path.endswith(dyn_suffix)
+                        ):
+                            for rk in rkeys:
+                                if rk not in suffix_matches:
+                                    suffix_matches.append(rk)
+                if dyn_suffix is None or len(suffix_matches) != 1:
+                    result.refs.append(
+                        ReferenceSite(
+                            ref_key=f"ref_http:{rel_path}:{hf.byte_start}",
+                            owner_key=caller_node.symbol_key,
+                            source_file=rel_path,
+                            raw_name=f"{method} {raw_url}",
+                            kind="http_request",
+                            byte_start=hf.byte_start,
+                            byte_end=hf.byte_end,
+                            line_start=hf.line_start,
+                            line_end=hf.line_end,
+                            resolution_status=ResolutionTier.UNRESOLVED,
+                            provenance="dynamic_route_segment",
+                            confidence=0.0,
+                            evidence={"method": method, "raw_path": raw_url},
+                        )
                     )
-                )
-                continue
-
-            norm_path = normalize_route(raw_url)
-            matching_rkeys = list(routes_by_method_path.get((method, norm_path), ()))
-            if external_routes_lookup is not None:
-                for ext_rnode in external_routes_lookup(method, norm_path):
-                    if ext_rnode.symbol_key not in matching_rkeys:
-                        matching_rkeys.append(ext_rnode.symbol_key)
-                        result.route_nodes.setdefault(ext_rnode.symbol_key, ext_rnode)
+                    continue
+                norm_path = dyn_suffix
+                matching_rkeys = suffix_matches
+            else:
+                norm_path = normalize_route(raw_url)
+                matching_rkeys = list(routes_by_method_path.get((method, norm_path), ()))
+                if external_routes_lookup is not None:
+                    for ext_rnode in external_routes_lookup(method, norm_path):
+                        if ext_rnode.symbol_key not in matching_rkeys:
+                            matching_rkeys.append(ext_rnode.symbol_key)
+                            result.route_nodes.setdefault(ext_rnode.symbol_key, ext_rnode)
 
             if len(matching_rkeys) == 1:
                 rkey = matching_rkeys[0]

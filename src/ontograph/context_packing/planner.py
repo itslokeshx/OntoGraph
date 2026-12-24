@@ -18,6 +18,8 @@ class PlanCandidate:
     is_hub: bool = False
     base_score: float = 0.0
     detail_level: str = "full"
+    is_callee_of_primary: bool = False
+    is_substantive: bool = True
 
 
 @dataclass(frozen=True)
@@ -43,6 +45,20 @@ def _candidate_serialized_bytes(cand: PlanCandidate) -> int:
     return text_b + meta_b
 
 
+def _is_substantive_span(cand: PlanCandidate) -> bool:
+    if not cand.is_substantive:
+        return False
+    if cand.is_primary or cand.is_callee_of_primary:
+        return True
+    if cand.span.provenance == "anchor" or cand.span.whole_file:
+        return True
+    text = cand.span.text or ""
+    non_empty = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    if len(non_empty) >= 2:
+        return True
+    return len(text.encode("utf-8", "replace")) >= 80
+
+
 def _marginal_utility(
     cand: PlanCandidate,
     covered_concepts: set[str],
@@ -56,15 +72,23 @@ def _marginal_utility(
         u += 3.5
     if cand.connected:
         u += 2.5
+    if cand.is_callee_of_primary:
+        u += 5.0
     u += 3.0 / max(1, cand.file_rank)
     u += min(8.0, max(0.0, cand.base_score) * 0.15)
-    if same_file:
+    if same_file and not cand.is_callee_of_primary:
         u -= 1.8 * overlap
         if novel == 0:
             u -= 3.0
+    if not _is_substantive_span(cand):
+        u -= 6.0
     if cand.is_hub:
         u -= 2.5
     return u
+
+
+def same_path_check(cand: PlanCandidate, covered_paths: set[str]) -> bool:
+    return cand.path in covered_paths
 
 
 def plan_evidence_bundle(
@@ -106,6 +130,16 @@ def plan_evidence_bundle(
                 continue
             cost = _candidate_serialized_bytes(cand)
             if used_bytes + cost > max_evidence_bytes:
+                continue
+            if (
+                not same_path_check(cand, covered_paths)
+                and not _is_substantive_span(cand)
+                and any(
+                    c2.path not in covered_paths and _is_substantive_span(c2)
+                    for c2 in remaining_pool
+                    if c2 is not cand
+                )
+            ):
                 continue
             u = _marginal_utility(cand, covered_concepts, covered_paths)
             if u <= 0.5:

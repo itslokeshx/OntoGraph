@@ -423,6 +423,31 @@ def _has_error_or_guard(
     return any(_ERROR_BEHAVIOR_RE.search(ln) for ln in body)
 
 
+def _is_behavioral_call_handler(
+    lines: list[str], start: int, end: int, *, hash_comments: bool
+) -> bool:
+    if (end - start + 1) < 4:
+        return False
+    if not _has_behavioral_logic(lines, start, end, hash_comments=hash_comments):
+        return False
+    if not (1 <= start <= len(lines)):
+        return False
+    hdr = _strip_inline_comment(lines[start - 1], hash_comments=hash_comments)
+    prev = (
+        _strip_inline_comment(lines[start - 2], hash_comments=hash_comments).rstrip()
+        if start >= 2
+        else ""
+    )
+    in_call_arg = False
+    if "(" in hdr:
+        before_fn = re.split(r"\b(?:async\s+)?(?:function\b|fn\b|lambda\b)|=>", hdr, maxsplit=1)[0]
+        if "(" in before_fn:
+            in_call_arg = True
+    if not in_call_arg and prev.endswith(("(", ",")):
+        in_call_arg = True
+    return in_call_arg
+
+
 def _select_doc_section(
     lines: list[str],
     q_concepts: set[str],
@@ -842,7 +867,12 @@ def select_spans(
             explicit_sc = 100.0 if direct else 0.0
             beh_sc = (2.0 if has_logic else 0.0) + (0.5 if has_guard else 0.0)
             pen = 0.0
-            if "<anon" in short or (contains and end - start < 3 and not direct):
+            if "<anon" in short:
+                if raw_trivial or not _is_behavioral_call_handler(
+                    lines, start, end, hash_comments=hash_comments
+                ):
+                    pen -= 8.0
+            elif contains and end - start < 3 and not direct:
                 pen -= 8.0
             if trivial_stub:
                 pen -= 10.0

@@ -29,7 +29,7 @@ from ontograph.inference.contracts import (
     build_inputs_from_retrieval,
     deterministic_rank_order,
 )
-from ontograph.inference.gnn_ranker import CompactGNNRanker
+from ontograph.inference.gnn_ranker import CompactGNNRanker, resolve_gnn_backend
 from ontograph.inference.lightgbm_ranker import LightGBMRanker
 from ontograph.inputs.contracts import DiagnosticInput, InputLimits, InputStatus
 from ontograph.inputs.processor import InputProcessor
@@ -51,6 +51,13 @@ def _module_available(mod: str) -> bool:
         return importlib.util.find_spec(mod) is not None
     except (ImportError, ValueError):
         return False
+
+
+def _gnn_runtime_available(backend: str | None = None) -> bool:
+    eff = backend or resolve_gnn_backend()
+    if eff == "numpy":
+        return True
+    return _module_available("torch")
 
 
 class InferenceEngine:
@@ -225,7 +232,7 @@ class InferenceEngine:
                     else "graph_runtime_error"
                 )
                 issues.append(f"{tag}:{type(exc).__name__}:{str(exc)[:120]}")
-        elif not _module_available("torch"):
+        elif not _gnn_runtime_available(self._gnn.backend):
             skips.append("gnn_runtime_missing")
         else:
             gnn_dir = resolve_compact_gnn_bundle_dir(self.config)
@@ -469,7 +476,7 @@ class InferenceEngine:
             active=active == "lgb_tuned",
         )
 
-        gnn_runtime = _module_available("torch")
+        gnn_runtime = _gnn_runtime_available(self._gnn.backend)
         gnn_dir = resolve_compact_gnn_bundle_dir(self.config)
         gnn_bundle_avail = gnn_dir is not None and gnn_dir.is_dir()
         gnn_verified = False

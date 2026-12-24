@@ -242,8 +242,8 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
                 "active": False,
             },
             "graph": {
-                "runtime_installed": torch_pkg,
-                "runtime_available": torch_pkg,
+                "runtime_installed": True,
+                "runtime_available": True,
                 "bundle_available": bundle_health["compact_gnn"]["bundle_available"],
                 "bundle_verified": bundle_health["compact_gnn"]["bundle_verified"],
                 "loaded": False,
@@ -267,7 +267,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
             "supported_config_clients": list(ALL_CLIENTS),
             "default_bug_mode": "auto",
             "active_ranker": None,
-            "compact_gnn_numpy_torch_free": False,
+            "compact_gnn_numpy_torch_free": True,
             "optional_ml": {
                 "lightgbm": lgb_pkg,
                 "torch": torch_pkg,

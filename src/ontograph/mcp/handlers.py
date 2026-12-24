@@ -471,6 +471,7 @@ def _build_bug_evidence_bundle(
                 "REV_UI_LINK",
                 "INHERITS",
                 "ACCESSES_DATA",
+                "SHARED_LITERAL",
             ):
                 if sp in top_paths[:1]:
                     connected_paths.add(dp)
@@ -627,6 +628,93 @@ def _build_bug_evidence_bundle(
                                 base_score=alt.score,
                             )
                         )
+
+        if primary_choice is not None and want_bundle:
+            prim_path = primary_choice.path
+            prim_ls, prim_le = primary_choice.start, primary_choice.end
+            prim_text = "\n".join(primary_choice.lines[max(0, prim_ls - 1) : prim_le])
+            called_names = set(re.findall(r"\b([A-Za-z_$][\w$]{2,})\s*\(", prim_text))
+            bundled_keys: set[tuple[int, int]] = set()
+            callee_rows: list[tuple[str, str, int, int, str]] = []
+            try:
+                edge_rows = snap_ex.conn.execute(
+                    "SELECT n2.short_name, n2.qualname, n2.line_start, n2.line_end, n2.subtype "
+                    "FROM edges e "
+                    "JOIN nodes n1 ON n1.node_id = e.src_id "
+                    "JOIN nodes n2 ON n2.node_id = e.dst_id "
+                    "WHERE e.family = ? AND n1.file_path = ? AND n2.file_path = ? "
+                    "AND n1.line_start >= ? AND n1.line_end <= ? "
+                    "ORDER BY n2.line_start ASC LIMIT 8",
+                    (int(RelationFamily.CALLS), prim_path, prim_path, prim_ls, prim_le),
+                ).fetchall()
+                for sn, qn, cls_ln, cle_ln, sub in edge_rows:
+                    callee_rows.append((str(sn), str(qn), int(cls_ln), int(cle_ln), str(sub or "")))
+            except Exception:
+                pass
+            if called_names:
+                sym_rows = snap_ex.conn.execute(
+                    "SELECT n.short_name, n.qualname, n.line_start, n.line_end, n.subtype "
+                    "FROM files f JOIN nodes n ON n.file_id = f.file_id "
+                    "WHERE f.path = ? AND +n.kind = ? "
+                    "ORDER BY n.line_start ASC LIMIT 256",
+                    (prim_path, int(NodeKind.SYMBOL)),
+                ).fetchall()
+                for sn, qn, cls_ln, cle_ln, sub in sym_rows:
+                    sns = str(sn)
+                    if sns in called_names and "<anon" not in sns:
+                        callee_rows.append((sns, str(qn), int(cls_ln), int(cle_ln), str(sub or "")))
+            bundled_count = 0
+            for _sn, qn, c_ls, c_le, sub in callee_rows:
+                if bundled_count >= 2:
+                    break
+                span_h = c_le - c_ls + 1
+                if not (1 <= span_h <= 18):
+                    continue
+                if sub.lower() in ("class", "interface", "struct", "enum", "module", "namespace"):
+                    continue
+                if not (c_le < prim_ls or c_ls > prim_le):
+                    continue
+                if (c_ls, c_le) in bundled_keys:
+                    continue
+                if not (1 <= c_ls <= c_le <= len(primary_choice.lines)):
+                    continue
+                c_txt = "\n".join(primary_choice.lines[c_ls - 1 : c_le])
+                if not c_txt.strip() or len(c_txt.encode("utf-8", "replace")) > 900:
+                    continue
+                bundled_keys.add((c_ls, c_le))
+                c_terms_b = {
+                    t.lower()
+                    for t in tokenize_query_terms(f"{qn} {c_txt}")
+                    if t.lower() in q_terms
+                }
+                plan_candidates.append(
+                    PlanCandidate(
+                        key=f"{prim_path}:{qn}:{c_ls}",
+                        path=prim_path,
+                        span=EvidenceSpan(
+                            path=prim_path,
+                            snapshot_id=loc.snapshot_id,
+                            content_sha256=cand_sha_map.get(prim_path, ""),
+                            qualname=qn,
+                            kind=sub,
+                            line_start=c_ls,
+                            line_end=c_le,
+                            focus_line=c_ls,
+                            provenance="callee",
+                            text=c_txt,
+                            complete=True,
+                            partial=False,
+                            redacted=False,
+                        ),
+                        concepts=frozenset(c_terms_b),
+                        file_rank=cand_rank_map.get(prim_path, 1),
+                        connected=True,
+                        is_primary=False,
+                        is_callee_of_primary=True,
+                        base_score=max(1.0, primary_choice.score * 0.65),
+                    )
+                )
+                bundled_count += 1
 
         if plan_candidates:
             ev_budget = max(512, pol.max_bytes - 1100)

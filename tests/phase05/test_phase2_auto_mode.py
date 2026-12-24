@@ -351,27 +351,65 @@ def test_auto_with_real_models_priority_resource_budget_and_concurrency(
 def test_gnn_npz_requires_torch_and_non_bug_stays_ml_free() -> None:
     if not GNN_BUNDLE.is_dir():
         pytest.skip("GNN bundle not present")
-    probe = f"""
+    probe_np = f"""
 import sys
 from pathlib import Path
+import numpy as np
+from ontograph.inference.config import InferenceConfig
+from ontograph.inference.gnn_ranker import CompactGNNRanker
+from ontograph.inference.contracts import CandidateGraphInputs
+from ontograph.training.schema import FEATURE_DIM
+sys.modules["torch"] = None
+r = CompactGNNRanker(InferenceConfig(compact_gnn_bundle_dir=Path({str(GNN_BUNDLE)!r})))
+assert r.backend == "numpy"
+r.load()
+inp = CandidateGraphInputs(
+    query_id="q",
+    features=np.zeros((2, FEATURE_DIM), dtype=np.float32),
+    file_ids=(1, 2),
+    paths=("a.py", "b.py"),
+    cand_to_node=np.array([0, 1], dtype=np.int32),
+    node_kinds=np.zeros(2, dtype=np.int8),
+    node_file_mask=np.ones(2, dtype=np.int8),
+    node_to_cand=np.array([0, 1], dtype=np.int32),
+    edge_src=np.zeros(0, dtype=np.int32),
+    edge_dst=np.zeros(0, dtype=np.int32),
+    edge_rel=np.zeros(0, dtype=np.int8),
+    edge_conf=np.zeros(0, dtype=np.float32),
+)
+scores = r.score(inp)
+assert scores.shape == (2,)
+assert sys.modules.get("torch") is None
+print("NUMPY_GNN_TORCH_FREE_OK")
+"""
+    p_np = subprocess.run([sys.executable, "-c", probe_np], capture_output=True, text=True)
+    assert p_np.returncode == 0, p_np.stderr
+    assert "NUMPY_GNN_TORCH_FREE_OK" in p_np.stdout
+
+    probe_torch = f"""
+import os
+import sys
+from pathlib import Path
+os.environ["ONTOGRAPH_GNN_BACKEND"] = "torch"
 from ontograph.inference.config import InferenceConfig
 from ontograph.inference.gnn_ranker import CompactGNNRanker
 from ontograph.inference.contracts import ArtifactVerificationError
 sys.modules["torch"] = None
 r = CompactGNNRanker(InferenceConfig(compact_gnn_bundle_dir=Path({str(GNN_BUNDLE)!r})))
+assert r.backend == "torch"
 try:
     r.load()
 except ArtifactVerificationError as exc:
     assert "torch" in str(exc).lower()
     print("TORCH_REQUIRED_OK")
 else:
-    raise SystemExit("Expected ArtifactVerificationError when torch is unavailable")
+    raise SystemExit("Expected ArtifactVerificationError when torch backend lacks torch")
 """
-    p = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True)
+    p = subprocess.run([sys.executable, "-c", probe_torch], capture_output=True, text=True)
     assert p.returncode == 0, p.stderr
     assert "TORCH_REQUIRED_OK" in p.stdout
 
-    probe_auto_lgb = f"""
+    probe_auto_np = f"""
 import sys
 from pathlib import Path
 import numpy as np
@@ -397,10 +435,10 @@ inp = CandidateGraphInputs(
 )
 _, meta = eng.rank(inp)
 assert meta.degraded is False
-assert meta.actual_ranker in ("lgb_tuned", "light_c1")
+assert meta.actual_ranker == "compact_gnn"
 print("NO_TORCH_AUTO_OK", meta.actual_ranker)
 """
-    p2 = subprocess.run([sys.executable, "-c", probe_auto_lgb], capture_output=True, text=True)
+    p2 = subprocess.run([sys.executable, "-c", probe_auto_np], capture_output=True, text=True)
     assert p2.returncode == 0, p2.stderr
     assert "NO_TORCH_AUTO_OK" in p2.stdout
 
@@ -427,7 +465,7 @@ def test_doctor_and_backward_compatible_cli_and_mcp_configs(
     mcp_info = doc["mcp"]
     assert mcp_info["default_bug_mode"] == "auto"
     assert mcp_info["active_ranker"] is None
-    assert mcp_info["compact_gnn_numpy_torch_free"] is False
+    assert mcp_info["compact_gnn_numpy_torch_free"] is True
     for rk in ("light", "fast", "graph"):
         ent = mcp_info["rankers"][rk]
         for k in (

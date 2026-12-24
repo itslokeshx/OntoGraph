@@ -1,0 +1,37 @@
+{
+  "schema_version": "ontograph-phase06-p0-parity-v1",
+  "model_bundle": "artifacts/models/compact_typed_s42_full_v1",
+  "validation_split_cases": 1951,
+  "parity": {
+    "max_abs_diff": 2.4437904357910156e-06,
+    "p99_abs_diff": 1.3113021850585938e-06,
+    "mean_abs_diff": 4.2390786703276914e-07,
+    "gate_max_abs_diff_lt": 1e-5,
+    "gate_passed": true
+  },
+  "latency_comparison_in_ml_env": {
+    "numpy_load_ms": 10.2713,
+    "torch_load_ms": 1113.5172,
+    "cold_init_speedup_x": 108.41,
+    "numpy_mean_ms": 12.9588,
+    "numpy_p50_ms": 8.426,
+    "numpy_p95_ms": 33.4295,
+    "torch_mean_ms": 10.0093,
+    "torch_p50_ms": 6.1835,
+    "torch_p95_ms": 33.5588
+  },
+  "base_zero_ml_runtime": {
+    "backend": "numpy",
+    "torch_imported": false,
+    "cold_model_init_ms": 10.5433,
+    "internal_load_ms": 10.539,
+    "warm_32n_mean_ms": 1.2763,
+    "warm_32n_p95_ms": 1.4122,
+    "rss_before_mib": 61.21,
+    "rss_after_load_mib": 62.43,
+    "rss_final_mib": 63.36,
+    "vm_hwm_mib": 63.36,
+    "gate_cold_init_lt_25ms": true,
+    "gate_rss_lt_180mib": true
+  }
+}

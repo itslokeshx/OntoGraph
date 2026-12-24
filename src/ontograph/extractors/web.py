@@ -87,12 +87,11 @@ def normalize_route(raw_path: str) -> str:
     path = raw_path.strip()
     if not path:
         return "/"
-    # Strip protocol/origin if a full static URL was supplied
     m = re.match(r"^https?://[^/]+(.*)$", path, flags=re.IGNORECASE)
     if m:
         path = m.group(1) or "/"
-    # Drop query string & fragment
     path = path.split("?", 1)[0].split("#", 1)[0]
+    path = re.sub(r"\$\{[^}]+\}", ":param", path)
     if not path.startswith("/"):
         path = "/" + path
     segments: list[str] = []
@@ -104,6 +103,25 @@ def normalize_route(raw_path: str) -> str:
         else:
             segments.append(seg)
     return "/" + "/".join(segments)
+
+
+def extract_static_route_suffix(raw_path: str) -> str | None:
+    """Extract a normalized static trailing path after a leading `${BASE}` interpolation."""
+    s = raw_path.strip()
+    m = re.match(r"^https?://[^/]+(.*)$", s, flags=re.IGNORECASE)
+    if m:
+        s = m.group(1) or "/"
+    s = s.split("?", 1)[0].split("#", 1)[0].lstrip("/")
+    if not s or "/" not in s:
+        return None
+    first_seg, rest = s.split("/", 1)
+    if "${" not in first_seg or not rest:
+        return None
+    norm = normalize_route("/" + rest)
+    static_segs = [seg for seg in norm.split("/") if seg and seg != ":param"]
+    if not static_segs:
+        return None
+    return norm
 
 
 def classify_url_origin(raw_path: str) -> str:
@@ -500,19 +518,25 @@ def extract_http_fact_from_call(
             if prefix is not None and prefix.startswith("/"):
                 if receiver_kind in ("axios_client",):
                     return None
+                tail_args = [a.strip() for a in args_texts[1:] if a.strip()]
+                ident_args = [
+                    a for a in tail_args if re.fullmatch(r"[A-Za-z_$][\w$]*", a)
+                ]
+                mount_t = ident_args[-1] if ident_args else tail_args[-1]
                 return ExtractedHttpFact(
                     owner_qualname=owner_qualname,
                     fact_kind="router_mount",
                     method="USE",
                     raw_path=prefix,
-                    handler_expr=args_texts[-1].strip(),
+                    handler_expr=mount_t,
                     framework="express",
                     byte_start=byte_start,
                     byte_end=byte_end,
                     line_start=line_start,
                     line_end=line_end,
                     router_var=recv,
-                    mount_target=args_texts[-1].strip(),
+                    mount_target=mount_t,
+                    handler_exprs=tuple(tail_args[:-1]),
                     receiver_expr=recv,
                     receiver_kind=receiver_kind,
                     router_scope=router_scope,

@@ -378,6 +378,27 @@ def collect_graph_evidence(
         if len(out_edges) >= 8:
             break
 
+    if len(out_edges) < 8 and not timed_out:
+        from ontograph.resolve.literals import find_shared_literal_links
+
+        seed_paths = list(dict.fromkeys(node_meta[nid][1] for nid in seed_list if nid in node_meta))
+        lit_edges = find_shared_literal_links(
+            snap,
+            seed_paths=seed_paths,
+            pool_paths=pool_paths,
+            max_links=min(3, 8 - len(out_edges)),
+            deadline=deadline,
+        )
+        for le in lit_edges:
+            if le[0] == le[3] and le[1] == le[4]:
+                continue
+            canon_l = (le[1], le[0], le[2], le[4], le[3])
+            if canon_l not in seen_canon:
+                seen_canon.add(canon_l)
+                out_edges.append(le)
+                if len(out_edges) >= 8:
+                    break
+
     return GraphEvidenceBundle(
         mode=mode,
         edges=tuple(out_edges),
