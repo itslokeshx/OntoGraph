@@ -54,4 +54,4 @@ Pass `--dynamic` (with `--allowed-root /path/to/projects`) to switch repositorie
 
 ## License
 
-[MIT License](LICENSE) for OntoGraph source code. Research datasets remain private.
+[MIT License](LICENSE) for OntoGraph source code.
