@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { Pause, Play, RotateCcw, SkipBack, SkipForward } from "lucide-react";
+import { Eye, Focus, Pause, Play, RotateCcw, SkipBack, SkipForward, ZoomIn, ZoomOut } from "lucide-react";
 import rawTrace from "../../data/demo-trace.json";
 import type { DemoTrace } from "./xrayTypes";
 
@@ -15,7 +15,7 @@ interface PipelineStage {
   colorHex: number;
   accentCss: string;
   position: [number, number, number];
-  cameraOffset: [number, number, number];
+  cameraFocus: [number, number, number];
   details: string[];
   showPacket?: boolean;
 }
@@ -27,10 +27,10 @@ const STAGES: PipelineStage[] = [
     title: "SQLite Index",
     subtitle: "Offline AST extraction, FTS5 lexical index, and immutable OGCSR v1 graph.",
     metric: "13.7 s / 50K cold · 62–107 ms dirty sync",
-    colorHex: 0x86c5ff,
+    colorHex: 0x5b9eff,
     accentCss: "var(--structure-text)",
-    position: [-5.4, 0.25, 0.0],
-    cameraOffset: [-4.9, 1.35, 5.4],
+    position: [-5.4, 0.15, 0.0],
+    cameraFocus: [-5.1, 1.35, 4.4],
     details: [
       "Parallel Tree-sitter ASTs (Python, JS/TS) + Universal Tags across 11 extra languages.",
       "Directory-Merkle + git dirty-path fast sync with Linux inotify watching.",
@@ -43,10 +43,10 @@ const STAGES: PipelineStage[] = [
     title: "Pure-NumPy GNN",
     subtitle: "Sparse 126,151-param Rel-GATv2 ranks candidates locally without PyTorch.",
     metric: "10.54 ms cold init · 63.36 MiB RSS · torch=False",
-    colorHex: 0xff9c54,
-    accentCss: "var(--amber)",
-    position: [-2.7, -0.2, 0.45],
-    cameraOffset: [-2.4, 1.2, 5.1],
+    colorHex: 0x94c8ff,
+    accentCss: "var(--structure-text)",
+    position: [-2.7, -0.05, 0.25],
+    cameraFocus: [-2.5, 1.25, 4.3],
     details: [
       "Exact float32 NumPy/SciPy forward pass (max parity diff 2.44e-6 vs PyTorch).",
       "40-slot frozen features-v1 combining lexical, anchor, and typed graph topology.",
@@ -59,10 +59,10 @@ const STAGES: PipelineStage[] = [
     title: "Multi-Method Pack",
     subtitle: "Behavioral AST selector and concave knapsack compile connected symbols.",
     metric: "1-hop callers/callees + branch folding",
-    colorHex: 0xff5d2e,
+    colorHex: 0xff6b3d,
     accentCss: "var(--signal-text)",
-    position: [0.0, 0.3, -0.2],
-    cameraOffset: [0.0, 1.25, 4.95],
+    position: [0.0, 0.18, -0.15],
+    cameraFocus: [0.0, 1.28, 4.2],
     details: [
       "Auto-bundles primary behavioral handlers with compact 1-hop intra/cross-file callees.",
       "Folds unrelated sibling blocks into exact line-numbered expand_context handles.",
@@ -75,10 +75,10 @@ const STAGES: PipelineStage[] = [
     title: "≤ 9.8 KiB Zero-Spill Markdown",
     subtitle: "Token-native wire format stays strictly below the 10 KiB client disk-spill cap.",
     metric: "0 extra disk-spill turns · -28%+ BPE vs JSON",
-    colorHex: 0xf7f8fa,
-    accentCss: "var(--text)",
-    position: [2.7, -0.15, 0.35],
-    cameraOffset: [2.5, 1.15, 5.05],
+    colorHex: 0xffa06b,
+    accentCss: "var(--amber)",
+    position: [2.7, -0.04, 0.2],
+    cameraFocus: [2.5, 1.2, 4.3],
     details: [
       "Compiles redacted source excerpts and exact 1-based line ranges into clean Markdown.",
       "Avoids client stdout-to-file spill (>10 KiB) that otherwise forces an extra read turn.",
@@ -92,10 +92,10 @@ const STAGES: PipelineStage[] = [
     title: "Coding Agent",
     subtitle: "Delivers verified code straight into your MCP host on Call 1.",
     metric: "2,101 B 3-tool schema · 32/32 conformance",
-    colorHex: 0x86c5ff,
+    colorHex: 0x5b9eff,
     accentCss: "var(--structure-text)",
-    position: [5.4, 0.2, 0.0],
-    cameraOffset: [4.8, 1.35, 5.4],
+    position: [5.4, 0.15, 0.0],
+    cameraFocus: [5.1, 1.35, 4.4],
     details: [
       "Works over STDIO or loopback Streamable HTTP across 13 MCP coding editors.",
       "Session anti-churn memory blocks redundant polls and duplicate edge replays.",
@@ -109,18 +109,33 @@ export default function PipelineFlow3D() {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [activeIdx, setActiveIdx] = useState(0);
   const [playing, setPlaying] = useState(true);
+  const [camMode, setCamMode] = useState<"overview" | "focus">("overview");
+  const [zoom, setZoom] = useState(1.0);
   const [progress, setProgress] = useState(0);
   const [webglOk, setWebglOk] = useState(true);
   const [isMobile, setIsMobile] = useState(false);
 
   const activeIdxRef = useRef(0);
   const playingRef = useRef(true);
+  const camModeRef = useRef<"overview" | "focus">("overview");
+  const zoomRef = useRef(1.0);
   const progressRef = useRef(0);
   const orbitRef = useRef({ yaw: 0, pitch: 0 });
-  const dragRef = useRef({ active: false, x: 0, y: 0 });
+  const dragRef = useRef({ active: false, x: 0, y: 0, moved: false });
+  const hoverIdxRef = useRef<number | null>(null);
 
   activeIdxRef.current = activeIdx;
   playingRef.current = playing;
+  camModeRef.current = camMode;
+  zoomRef.current = zoom;
+
+  const adjustZoom = (delta: number) => {
+    setZoom((prev) => {
+      const next = Math.max(0.6, Math.min(1.85, Number((prev + delta).toFixed(2))));
+      zoomRef.current = next;
+      return next;
+    });
+  };
 
   useEffect(() => {
     const check = () => setIsMobile(window.innerWidth < 768);
@@ -168,149 +183,268 @@ export default function PipelineFlow3D() {
     setWebglOk(true);
     renderer.setClearColor(0x000000, 0);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.18;
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
-    camera.position.set(-4.9, 1.35, 5.4);
+    const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+    camera.position.set(0, 2.55, 14.2);
 
-    scene.add(new THREE.AmbientLight(0xdce6f5, 0.8));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.45);
-    keyLight.position.set(4, 7, 6);
+    scene.add(new THREE.AmbientLight(0xdce8ff, 0.85));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.5);
+    keyLight.position.set(5, 8, 6);
     scene.add(keyLight);
 
-    const moltenLight = new THREE.PointLight(0xff5d2e, 2.6, 16);
-    moltenLight.position.set(0, 1.2, 2.4);
-    scene.add(moltenLight);
+    const coralLight = new THREE.PointLight(0xff6b3d, 3.0, 14);
+    coralLight.position.set(0, 1.1, 2.2);
+    scene.add(coralLight);
 
-    const frostLight = new THREE.PointLight(0x86c5ff, 2.0, 18);
-    frostLight.position.set(-4.5, 1.5, 2.8);
-    scene.add(frostLight);
+    const cobaltLight = new THREE.PointLight(0x5b9eff, 2.4, 20);
+    cobaltLight.position.set(-5.2, 1.8, 3.0);
+    scene.add(cobaltLight);
 
     const rig = new THREE.Group();
     scene.add(rig);
 
     const disposables: Array<{ dispose: () => void }> = [];
 
-    const floorGrid = new THREE.GridHelper(18, 28, 0x263144, 0x121620);
-    floorGrid.position.set(0, -1.35, 0);
-    const gridMats = Array.isArray(floorGrid.material) ? floorGrid.material : [floorGrid.material];
-    for (const gm of gridMats) {
+    const grid = new THREE.GridHelper(20, 32, 0x243b66, 0x10182b);
+    grid.position.set(0, -1.25, 0);
+    const gmats = Array.isArray(grid.material) ? grid.material : [grid.material];
+    for (const gm of gmats) {
       gm.transparent = true;
-      gm.opacity = 0.28;
+      gm.opacity = 0.34;
     }
-    rig.add(floorGrid);
+    rig.add(grid);
 
     const stageVecs = STAGES.map((s) => new THREE.Vector3(...s.position));
-    const spline = new THREE.CatmullRomCurve3(stageVecs, false, "catmullrom", 0.35);
+    const spline = new THREE.CatmullRomCurve3(stageVecs, false, "catmullrom", 0.28);
 
-    const trackGeo = new THREE.TubeGeometry(spline, 110, 0.022, 10, false);
-    const trackMat = new THREE.MeshBasicMaterial({
-      color: 0x86c5ff,
+    const railGeo = new THREE.TubeGeometry(spline, 128, 0.024, 10, false);
+    const railMat = new THREE.MeshBasicMaterial({
+      color: 0x5b9eff,
       transparent: true,
-      opacity: 0.32,
+      opacity: 0.45,
       depthWrite: false,
     });
-    rig.add(new THREE.Mesh(trackGeo, trackMat));
-    disposables.push(trackGeo, trackMat);
+    rig.add(new THREE.Mesh(railGeo, railMat));
 
-    const glowTrackGeo = new THREE.TubeGeometry(spline, 110, 0.055, 8, false);
-    const glowTrackMat = new THREE.MeshBasicMaterial({
-      color: 0xff5d2e,
+    const auraGeo = new THREE.TubeGeometry(spline, 128, 0.068, 8, false);
+    const auraMat = new THREE.MeshBasicMaterial({
+      color: 0xff6b3d,
       transparent: true,
-      opacity: 0.14,
+      opacity: 0.16,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
-    rig.add(new THREE.Mesh(glowTrackGeo, glowTrackMat));
-    disposables.push(glowTrackGeo, glowTrackMat);
+    rig.add(new THREE.Mesh(auraGeo, auraMat));
+    disposables.push(railGeo, railMat, auraGeo, auraMat);
 
-    const chamberCoreGeo = new THREE.OctahedronGeometry(0.42, 1);
-    const chamberShellGeo = new THREE.IcosahedronGeometry(0.68, 1);
-    const chamberRingGeo = new THREE.TorusGeometry(0.84, 0.012, 12, 64);
-    const hitGeo = new THREE.SphereGeometry(0.95, 12, 12);
+    const baseDiskGeo = new THREE.RingGeometry(0.72, 0.78, 48);
+    const hitGeo = new THREE.SphereGeometry(1.05, 12, 12);
     const hitMat = new THREE.MeshBasicMaterial({ visible: false });
-    disposables.push(chamberCoreGeo, chamberShellGeo, chamberRingGeo, hitGeo, hitMat);
+    disposables.push(baseDiskGeo, hitGeo, hitMat);
 
-    interface ChamberRef {
-      group: THREE.Group;
-      core: THREE.Mesh;
-      coreMat: THREE.MeshStandardMaterial;
-      shell: THREE.Mesh;
-      shellMat: THREE.MeshBasicMaterial;
-      ring: THREE.Mesh;
-      ringMat: THREE.MeshBasicMaterial;
+    interface ModuleRig {
+      root: THREE.Group;
+      spinner: THREE.Group;
+      baseMat: THREE.MeshBasicMaterial;
+      emissives: THREE.MeshStandardMaterial[];
+      wires: THREE.MeshBasicMaterial[];
     }
 
-    const chambers: ChamberRef[] = [];
+    const modules: ModuleRig[] = [];
     const hitTargets: THREE.Mesh[] = [];
 
+    const slabGeo = new THREE.BoxGeometry(0.95, 0.08, 0.65);
+    const nodeGeo = new THREE.SphereGeometry(0.11, 16, 16);
+    const bracketGeo = new THREE.TorusGeometry(0.62, 0.022, 10, 48);
+    const cardGeo = new THREE.BoxGeometry(0.86, 1.08, 0.08);
+    const lineGeo = new THREE.BoxGeometry(0.56, 0.055, 0.09);
+    const portalGeo = new THREE.TorusGeometry(0.68, 0.04, 16, 64);
+    const coreGeo = new THREE.OctahedronGeometry(0.32, 1);
+    disposables.push(slabGeo, nodeGeo, bracketGeo, cardGeo, lineGeo, portalGeo, coreGeo);
+
     for (const st of STAGES) {
-      const grp = new THREE.Group();
-      grp.position.set(...st.position);
-      rig.add(grp);
+      const root = new THREE.Group();
+      root.position.set(...st.position);
+      rig.add(root);
 
-      const coreMat = new THREE.MeshStandardMaterial({
-        color: st.colorHex,
-        emissive: st.colorHex,
-        emissiveIntensity: 0.38,
-        roughness: 0.24,
-        metalness: 0.42,
-        transparent: true,
-        opacity: 0.92,
-      });
-      const core = new THREE.Mesh(chamberCoreGeo, coreMat);
-      grp.add(core);
-
-      const shellMat = new THREE.MeshBasicMaterial({
-        color: st.colorHex,
-        wireframe: true,
-        transparent: true,
-        opacity: 0.24,
-      });
-      const shell = new THREE.Mesh(chamberShellGeo, shellMat);
-      grp.add(shell);
-
-      const ringMat = new THREE.MeshBasicMaterial({
+      const baseMat = new THREE.MeshBasicMaterial({
         color: st.colorHex,
         transparent: true,
         opacity: 0.35,
+        side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       });
-      const ring = new THREE.Mesh(chamberRingGeo, ringMat);
-      ring.rotation.x = Math.PI * 0.42;
-      grp.add(ring);
+      const disk = new THREE.Mesh(baseDiskGeo, baseMat);
+      disk.rotation.x = -Math.PI / 2;
+      disk.position.y = -0.95;
+      root.add(disk);
+
+      const spinner = new THREE.Group();
+      root.add(spinner);
+
+      const emissives: THREE.MeshStandardMaterial[] = [];
+      const wires: THREE.MeshBasicMaterial[] = [];
+
+      if (st.index === 0) {
+        for (let k = 0; k < 4; k++) {
+          const mat = new THREE.MeshStandardMaterial({
+            color: 0x5b9eff,
+            emissive: 0x5b9eff,
+            emissiveIntensity: 0.36,
+            roughness: 0.25,
+            metalness: 0.35,
+            transparent: true,
+            opacity: 0.85,
+          });
+          const slab = new THREE.Mesh(slabGeo, mat);
+          slab.position.y = -0.42 + k * 0.28;
+          slab.rotation.y = k * 0.14;
+          spinner.add(slab);
+          emissives.push(mat);
+          disposables.push(mat);
+        }
+      } else if (st.index === 1) {
+        const pts: THREE.Vector3[] = [];
+        for (let k = 0; k < 7; k++) {
+          const ang = (k / 7) * Math.PI * 2;
+          const r = k === 0 ? 0 : 0.56;
+          const y = k === 0 ? 0 : (k % 2 === 0 ? 0.26 : -0.26);
+          const v = new THREE.Vector3(Math.cos(ang) * r, y, Math.sin(ang) * r);
+          pts.push(v);
+          const mat = new THREE.MeshStandardMaterial({
+            color: k === 0 ? 0xff6b3d : 0x94c8ff,
+            emissive: k === 0 ? 0xff6b3d : 0x5b9eff,
+            emissiveIntensity: 0.55,
+            roughness: 0.2,
+            metalness: 0.3,
+          });
+          const m = new THREE.Mesh(nodeGeo, mat);
+          m.position.copy(v);
+          if (k === 0) m.scale.setScalar(1.45);
+          spinner.add(m);
+          emissives.push(mat);
+          disposables.push(mat);
+        }
+        const edgePts: number[] = [];
+        for (let k = 1; k < pts.length; k++) {
+          edgePts.push(pts[0].x, pts[0].y, pts[0].z, pts[k].x, pts[k].y, pts[k].z);
+          const nxt = pts[k === pts.length - 1 ? 1 : k + 1];
+          edgePts.push(pts[k].x, pts[k].y, pts[k].z, nxt.x, nxt.y, nxt.z);
+        }
+        const lg = new THREE.BufferGeometry();
+        lg.setAttribute("position", new THREE.Float32BufferAttribute(edgePts, 3));
+        const lm = new THREE.LineBasicMaterial({ color: 0x94c8ff, transparent: true, opacity: 0.55 });
+        spinner.add(new THREE.LineSegments(lg, lm));
+        disposables.push(lg, lm);
+      } else if (st.index === 2) {
+        const coreMat = new THREE.MeshStandardMaterial({
+          color: 0xff6b3d,
+          emissive: 0xff6b3d,
+          emissiveIntensity: 0.65,
+          roughness: 0.2,
+          metalness: 0.35,
+        });
+        spinner.add(new THREE.Mesh(coreGeo, coreMat));
+        emissives.push(coreMat);
+        disposables.push(coreMat);
+
+        for (let k = 0; k < 2; k++) {
+          const wm = new THREE.MeshBasicMaterial({
+            color: k === 0 ? 0xffa06b : 0x5b9eff,
+            transparent: true,
+            opacity: 0.55,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          });
+          const ring = new THREE.Mesh(bracketGeo, wm);
+          ring.rotation.set(k === 0 ? 0.65 : -0.65, k * 1.2, 0.3);
+          spinner.add(ring);
+          wires.push(wm);
+          disposables.push(wm);
+        }
+      } else if (st.index === 3) {
+        const cardMat = new THREE.MeshStandardMaterial({
+          color: 0x162442,
+          emissive: 0x5b9eff,
+          emissiveIntensity: 0.22,
+          roughness: 0.25,
+          metalness: 0.45,
+          transparent: true,
+          opacity: 0.88,
+        });
+        spinner.add(new THREE.Mesh(cardGeo, cardMat));
+        emissives.push(cardMat);
+        disposables.push(cardMat);
+
+        for (let k = 0; k < 5; k++) {
+          const lm = new THREE.MeshStandardMaterial({
+            color: k === 1 ? 0xff6b3d : 0xf7f8fa,
+            emissive: k === 1 ? 0xff6b3d : 0x94c8ff,
+            emissiveIntensity: 0.6,
+            roughness: 0.2,
+          });
+          const bar = new THREE.Mesh(lineGeo, lm);
+          bar.position.set(k % 2 === 0 ? -0.05 : 0.04, 0.34 - k * 0.17, 0.02);
+          bar.scale.x = k === 0 ? 0.72 : k === 4 ? 0.55 : 1.0;
+          spinner.add(bar);
+          emissives.push(lm);
+          disposables.push(lm);
+        }
+      } else {
+        const pm = new THREE.MeshStandardMaterial({
+          color: 0x5b9eff,
+          emissive: 0x5b9eff,
+          emissiveIntensity: 0.52,
+          roughness: 0.22,
+          metalness: 0.4,
+        });
+        spinner.add(new THREE.Mesh(portalGeo, pm));
+        const cm = new THREE.MeshStandardMaterial({
+          color: 0xffa06b,
+          emissive: 0xff6b3d,
+          emissiveIntensity: 0.7,
+          roughness: 0.18,
+          metalness: 0.3,
+        });
+        const core = new THREE.Mesh(coreGeo, cm);
+        core.scale.setScalar(0.82);
+        spinner.add(core);
+        emissives.push(pm, cm);
+        disposables.push(pm, cm);
+      }
 
       const hit = new THREE.Mesh(hitGeo, hitMat);
       hit.userData = { stageIndex: st.index };
-      grp.add(hit);
+      root.add(hit);
       hitTargets.push(hit);
 
-      disposables.push(coreMat, shellMat, ringMat);
-      chambers.push({ group: grp, core, coreMat, shell, shellMat, ring, ringMat });
+      disposables.push(baseMat);
+      modules.push({ root, spinner, baseMat, emissives, wires });
     }
 
-    const pulseCount = 44;
-    const pulseGeo = new THREE.SphereGeometry(0.05, 10, 10);
+    const pulseCount = 48;
+    const pulseGeo = new THREE.SphereGeometry(0.058, 10, 10);
     const pulseMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.95,
+      opacity: 0.96,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     const pulses = new THREE.InstancedMesh(pulseGeo, pulseMat, pulseCount);
-    const pColorA = new THREE.Color(0xff5d2e);
-    const pColorB = new THREE.Color(0x86c5ff);
-    const pColorW = new THREE.Color(0xf7f8fa);
-    const tmpColor = new THREE.Color();
+    const cCoral = new THREE.Color(0xff6b3d);
+    const cAmber = new THREE.Color(0xffa06b);
+    const cCobalt = new THREE.Color(0x94c8ff);
+    const tmpC = new THREE.Color();
     for (let i = 0; i < pulseCount; i++) {
       const f = i / pulseCount;
-      if (f < 0.35) tmpColor.copy(pColorB);
-      else if (f < 0.78) tmpColor.copy(pColorA);
-      else tmpColor.copy(pColorW);
-      pulses.setColorAt(i, tmpColor);
+      if (f < 0.36) tmpC.copy(cCobalt);
+      else if (f < 0.72) tmpC.copy(cCoral);
+      else tmpC.copy(cAmber);
+      pulses.setColorAt(i, tmpC);
     }
     if (pulses.instanceColor) pulses.instanceColor.needsUpdate = true;
     rig.add(pulses);
@@ -350,24 +484,35 @@ export default function PipelineFlow3D() {
     const pointer = new THREE.Vector2();
 
     const onDown = (e: PointerEvent) => {
-      dragRef.current = { active: true, x: e.clientX, y: e.clientY };
+      dragRef.current = { active: true, x: e.clientX, y: e.clientY, moved: false };
       host.setPointerCapture(e.pointerId);
       host.style.cursor = "grabbing";
     };
     const onMove = (e: PointerEvent) => {
-      if (!dragRef.current.active) return;
-      const dx = e.clientX - dragRef.current.x;
-      const dy = e.clientY - dragRef.current.y;
-      orbitRef.current.yaw = Math.max(-0.55, Math.min(0.55, orbitRef.current.yaw + dx * 0.0045));
-      orbitRef.current.pitch = Math.max(-0.35, Math.min(0.35, orbitRef.current.pitch + dy * 0.004));
-      dragRef.current.x = e.clientX;
-      dragRef.current.y = e.clientY;
+      const r = host.getBoundingClientRect();
+      pointer.set(
+        ((e.clientX - r.left) / Math.max(1, r.width)) * 2 - 1,
+        -(((e.clientY - r.top) / Math.max(1, r.height)) * 2 - 1)
+      );
+      if (dragRef.current.active) {
+        const dx = e.clientX - dragRef.current.x;
+        const dy = e.clientY - dragRef.current.y;
+        if (Math.abs(dx) + Math.abs(dy) > 2) dragRef.current.moved = true;
+        orbitRef.current.yaw = Math.max(-0.55, Math.min(0.55, orbitRef.current.yaw + dx * 0.0045));
+        orbitRef.current.pitch = Math.max(-0.35, Math.min(0.35, orbitRef.current.pitch + dy * 0.004));
+        dragRef.current.x = e.clientX;
+        dragRef.current.y = e.clientY;
+        return;
+      }
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(hitTargets);
+      hoverIdxRef.current = hits.length > 0 ? Number(hits[0].object.userData.stageIndex) : null;
+      host.style.cursor = hoverIdxRef.current !== null ? "pointer" : "grab";
     };
     const onUp = (e: PointerEvent) => {
-      const wasDrag = dragRef.current.active;
+      const clicked = !dragRef.current.moved;
       dragRef.current.active = false;
-      host.style.cursor = "grab";
-      if (wasDrag) {
+      if (clicked) {
         const r = host.getBoundingClientRect();
         pointer.set(
           ((e.clientX - r.left) / Math.max(1, r.width)) * 2 - 1,
@@ -380,11 +525,19 @@ export default function PipelineFlow3D() {
           if (Number.isFinite(hitIdx)) selectStage(hitIdx, true);
         }
       }
+      host.style.cursor = hoverIdxRef.current !== null ? "pointer" : "grab";
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      adjustZoom(e.deltaY > 0 ? 0.14 : -0.14);
     };
 
     host.addEventListener("pointerdown", onDown);
     host.addEventListener("pointermove", onMove);
     host.addEventListener("pointerup", onUp);
+    host.addEventListener("wheel", onWheel, { passive: false });
 
     let visible = true;
     const io = new IntersectionObserver(
@@ -403,7 +556,7 @@ export default function PipelineFlow3D() {
     const pt = new THREE.Vector3();
     const targetCamPos = new THREE.Vector3();
     const targetLookAt = new THREE.Vector3();
-    const currentLookAt = new THREE.Vector3(...STAGES[0].position);
+    const currentLookAt = new THREE.Vector3(0, 0, 0);
 
     let raf = 0;
     let prevNow = performance.now();
@@ -418,9 +571,9 @@ export default function PipelineFlow3D() {
         if (!reduced) elapsed += step;
 
         if (playingRef.current && !reduced) {
-          progressRef.current = (progressRef.current + step * 0.055) % 1;
+          progressRef.current = (progressRef.current + step * 0.062) % 1;
           uiSyncAccum += step;
-          if (uiSyncAccum >= 0.08) {
+          if (uiSyncAccum >= 0.07) {
             uiSyncAccum = 0;
             const p = progressRef.current;
             setProgress(p);
@@ -435,54 +588,59 @@ export default function PipelineFlow3D() {
         const i1 = Math.min(STAGES.length - 1, i0 + 1);
         const frac = floatIdx - i0;
         const smoothFrac = frac * frac * (3 - 2 * frac);
-
         const s0 = STAGES[i0];
         const s1 = STAGES[i1];
 
-        targetCamPos.set(
-          THREE.MathUtils.lerp(s0.cameraOffset[0], s1.cameraOffset[0], smoothFrac) + orbitRef.current.yaw * 3.4,
-          THREE.MathUtils.lerp(s0.cameraOffset[1], s1.cameraOffset[1], smoothFrac) - orbitRef.current.pitch * 2.2,
-          THREE.MathUtils.lerp(s0.cameraOffset[2], s1.cameraOffset[2], smoothFrac)
-        );
-        targetLookAt.set(
-          THREE.MathUtils.lerp(s0.position[0], s1.position[0], smoothFrac),
-          THREE.MathUtils.lerp(s0.position[1], s1.position[1], smoothFrac),
-          THREE.MathUtils.lerp(s0.position[2], s1.position[2], smoothFrac)
-        );
+        const zFactor = zoomRef.current;
+        if (camModeRef.current === "overview") {
+          targetCamPos.set(
+            orbitRef.current.yaw * 5.2 + Math.sin(elapsed * 0.25) * 0.35,
+            2.45 * zFactor - orbitRef.current.pitch * 2.6,
+            14.2 * zFactor
+          );
+          targetLookAt.set(0, -0.05, 0);
+        } else {
+          targetCamPos.set(
+            THREE.MathUtils.lerp(s0.cameraFocus[0], s1.cameraFocus[0], smoothFrac) + orbitRef.current.yaw * 3.0,
+            THREE.MathUtils.lerp(s0.cameraFocus[1], s1.cameraFocus[1], smoothFrac) * zFactor - orbitRef.current.pitch * 2.0,
+            THREE.MathUtils.lerp(s0.cameraFocus[2], s1.cameraFocus[2], smoothFrac) * 1.25 * zFactor
+          );
+          targetLookAt.set(
+            THREE.MathUtils.lerp(s0.position[0], s1.position[0], smoothFrac),
+            THREE.MathUtils.lerp(s0.position[1], s1.position[1], smoothFrac),
+            THREE.MathUtils.lerp(s0.position[2], s1.position[2], smoothFrac)
+          );
+        }
 
-        const damp = 1 - Math.exp(-step * 5.2);
+        const damp = 1 - Math.exp(-step * 5.6);
         camera.position.lerp(targetCamPos, damp);
         currentLookAt.lerp(targetLookAt, damp);
         camera.lookAt(currentLookAt);
 
-        moltenLight.position.lerp(
-          pt.set(currentLookAt.x, currentLookAt.y + 1.2, currentLookAt.z + 2.2),
-          damp
-        );
+        spline.getPointAt(Math.max(0.01, Math.min(0.99, p)), pt);
+        coralLight.position.lerp(new THREE.Vector3(pt.x, pt.y + 1.15, pt.z + 2.1), damp);
 
-        for (let i = 0; i < chambers.length; i++) {
-          const ch = chambers[i];
+        for (let i = 0; i < modules.length; i++) {
+          const mod = modules[i];
           const dist = Math.abs(floatIdx - i);
-          const focus = Math.max(0, 1 - dist * 1.15);
-          const targetScale = 0.84 + focus * 0.34;
-          ch.group.scale.lerp(pt.set(targetScale, targetScale, targetScale), damp);
-          ch.core.rotation.y = (reduced ? 0.5 : elapsed * (0.45 + focus * 0.55)) + i * 0.7;
-          ch.core.rotation.x = Math.sin((reduced ? 0 : elapsed * 0.6) + i) * 0.25;
-          ch.shell.rotation.y = -(reduced ? 0.3 : elapsed * 0.22) + i;
-          ch.ring.rotation.z = (reduced ? 0 : elapsed * 0.4) + i * 0.8;
-          ch.coreMat.emissiveIntensity = 0.24 + focus * 0.88;
-          ch.shellMat.opacity = 0.14 + focus * 0.34;
-          ch.ringMat.opacity = 0.18 + focus * 0.58;
+          const hovered = hoverIdxRef.current === i;
+          const focus = Math.max(hovered ? 0.85 : 0, 1 - dist * 1.1);
+          const targetSc = 0.88 + focus * 0.32;
+          mod.root.scale.lerp(pt.set(targetSc, targetSc, targetSc), damp);
+          mod.spinner.rotation.y = (reduced ? 0.3 : elapsed * (0.42 + focus * 0.55)) + i * 0.55;
+          mod.spinner.position.y = Math.sin((reduced ? 0 : elapsed * 1.4) + i * 1.1) * (0.06 + focus * 0.05);
+          mod.baseMat.opacity = 0.22 + focus * 0.62;
+          for (const em of mod.emissives) em.emissiveIntensity = 0.28 + focus * 0.72;
+          for (const wm of mod.wires) wm.opacity = 0.28 + focus * 0.55;
         }
 
         for (let i = 0; i < pulseCount; i++) {
-          const u = ((i / pulseCount) + (reduced ? p : elapsed * 0.14)) % 1;
+          const u = ((i / pulseCount) + (reduced ? p : elapsed * 0.16)) % 1;
           spline.getPointAt(u, pt);
-          const wave = Math.sin(u * Math.PI * 6 + elapsed * 3.0) * 0.07;
-          dummy.position.set(pt.x, pt.y + wave, pt.z + Math.cos(u * Math.PI * 5 + i) * 0.06);
-          const distToHead = Math.abs(u - p);
-          const sz = distToHead < 0.08 ? 1.55 : 0.78;
-          dummy.scale.setScalar(sz);
+          const wave = Math.sin(u * Math.PI * 7 + elapsed * 3.4) * 0.065;
+          dummy.position.set(pt.x, pt.y + wave, pt.z + Math.cos(u * Math.PI * 5 + i) * 0.055);
+          const headBoost = Math.abs(u - p) < 0.07 ? 1.7 : 0.82;
+          dummy.scale.setScalar(headBoost);
           dummy.updateMatrix();
           pulses.setMatrixAt(i, dummy.matrix);
         }
@@ -504,6 +662,7 @@ export default function PipelineFlow3D() {
       host.removeEventListener("pointerdown", onDown);
       host.removeEventListener("pointermove", onMove);
       host.removeEventListener("pointerup", onUp);
+      host.removeEventListener("wheel", onWheel);
       ro.disconnect();
       io.disconnect();
       for (const d of disposables) d.dispose();
@@ -539,7 +698,40 @@ export default function PipelineFlow3D() {
           </span>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "0.35rem", flexWrap: "wrap" }}>
+          {!isMobile && (
+            <>
+              <button
+                type="button"
+                className="og-btn og-btn-secondary og-btn-sm"
+                onClick={() => adjustZoom(-0.18)}
+                aria-label="Zoom in"
+                title="Zoom in"
+                style={{ paddingInline: "0.58rem" }}
+              >
+                <ZoomIn size={14} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="og-btn og-btn-secondary og-btn-sm"
+                onClick={() => adjustZoom(0.18)}
+                aria-label="Zoom out"
+                title="Zoom out"
+                style={{ paddingInline: "0.58rem" }}
+              >
+                <ZoomOut size={14} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="og-btn og-btn-secondary og-btn-sm"
+                onClick={() => setCamMode((m) => (m === "overview" ? "focus" : "overview"))}
+                style={{ gap: "0.35rem" }}
+              >
+                {camMode === "overview" ? <Focus size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
+                <span>{camMode === "overview" ? "Focus stage" : "Wide flow"}</span>
+              </button>
+            </>
+          )}
           <button
             type="button"
             className="og-btn og-btn-secondary og-btn-sm"
@@ -572,6 +764,8 @@ export default function PipelineFlow3D() {
             className="og-btn og-btn-secondary og-btn-sm"
             onClick={() => {
               orbitRef.current = { yaw: 0, pitch: 0 };
+              setZoom(1.0);
+              zoomRef.current = 1.0;
               selectStage(0, false);
               setPlaying(true);
             }}
@@ -587,14 +781,14 @@ export default function PipelineFlow3D() {
         className="og-pipe-split"
         style={{
           display: "grid",
-          gridTemplateColumns: "minmax(0, 1.35fr) minmax(0, 0.95fr)",
+          gridTemplateColumns: "minmax(0, 1.38fr) minmax(0, 0.92fr)",
         }}
       >
         <div
           style={{
             position: "relative",
-            height: isMobile ? "auto" : "clamp(340px, 38vw, 440px)",
-            background: "rgba(3, 3, 5, 0.78)",
+            height: isMobile ? "auto" : "clamp(350px, 38vw, 450px)",
+            background: "rgba(4, 6, 13, 0.78)",
             borderRight: "1px solid var(--border)",
             minWidth: 0,
           }}
@@ -604,22 +798,27 @@ export default function PipelineFlow3D() {
               <div
                 ref={stageRef}
                 role="img"
-                aria-label="Smooth 3D OntoGraph execution pipeline from SQLite index through Pure-NumPy GNN to coding agent."
+                aria-label="Interactive 3D OntoGraph architectural pipeline flowing from SQLite Index through Pure-NumPy GNN to coding agent."
                 style={{ width: "100%", height: "100%", cursor: "grab", touchAction: "none" }}
               />
               <div
                 style={{
                   position: "absolute",
                   left: "1rem",
+                  right: "1rem",
                   bottom: "0.85rem",
                   display: "flex",
+                  justifyContent: "space-between",
                   gap: "0.5rem",
                   alignItems: "center",
                   pointerEvents: "none",
                 }}
               >
                 <span className="font-mono" style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
-                  Drag to orbit · click any 3D stage
+                  Drag to orbit · Ctrl+scroll or +/− to zoom · click any 3D module
+                </span>
+                <span className="font-mono" style={{ fontSize: "0.72rem", color: "var(--structure-text)" }}>
+                  {camMode === "overview" ? "Wide 5-stage view" : `Focused on ${stage.code}`}
                 </span>
               </div>
             </>
@@ -660,7 +859,7 @@ export default function PipelineFlow3D() {
         <div
           style={{
             padding: "1.5rem 1.65rem",
-            background: "rgba(6, 7, 11, 0.88)",
+            background: "rgba(5, 8, 18, 0.88)",
             display: "flex",
             flexDirection: "column",
             justifyContent: "space-between",
@@ -671,7 +870,7 @@ export default function PipelineFlow3D() {
           <div style={{ display: "grid", gap: "0.95rem", minWidth: 0 }}>
             <div style={{ display: "grid", gap: "0.35rem" }}>
               <span className="font-mono" style={{ fontSize: "0.74rem", color: stage.accentCss }}>
-                Step {stage.code}
+                Stage {stage.code}
               </span>
               <h3 style={{ margin: 0, fontSize: "1.22rem", fontWeight: 500 }}>{stage.title}</h3>
               <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--text-secondary)", lineHeight: 1.55 }}>
@@ -692,7 +891,7 @@ export default function PipelineFlow3D() {
                     lineHeight: 1.5,
                   }}
                 >
-                  <span style={{ color: "var(--signal)", flexShrink: 0 }}>•</span>
+                  <span style={{ color: "var(--signal)", flexShrink: 0 }}>→</span>
                   <span>{d}</span>
                 </li>
               ))}
@@ -716,7 +915,7 @@ export default function PipelineFlow3D() {
 
           <div style={{ borderTop: "1px solid var(--border)", paddingTop: "0.8rem", display: "grid", gap: "0.35rem" }}>
             <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.76rem", color: "var(--text-muted)" }}>
-              <span>Pipeline progress</span>
+              <span>Flow position</span>
               <span className="font-mono">{Math.round(progress * 100)}%</span>
             </div>
             <input
@@ -741,7 +940,7 @@ export default function PipelineFlow3D() {
 
       <div
         style={{
-          padding: "0.85rem 1.25rem",
+          padding: "0.9rem 1.25rem",
           borderTop: "1px solid var(--border)",
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
@@ -756,7 +955,7 @@ export default function PipelineFlow3D() {
               type="button"
               onClick={() => selectStage(st.index, true)}
               style={{
-                padding: "0.55rem 0.7rem",
+                padding: "0.58rem 0.75rem",
                 borderRadius: "var(--radius-md)",
                 border: `1px solid ${on ? "var(--signal-line)" : "var(--border)"}`,
                 background: on ? "var(--signal-soft)" : "var(--surface-sunk)",
@@ -764,10 +963,10 @@ export default function PipelineFlow3D() {
                 fontSize: "0.78rem",
                 textAlign: "left",
                 cursor: "pointer",
-                transition: "border-color var(--dur-feedback) var(--ease-standard), color var(--dur-feedback) var(--ease-standard)",
+                transition: "border-color var(--dur-feedback) var(--ease-standard), color var(--dur-feedback) var(--ease-standard), background-color var(--dur-feedback) var(--ease-standard)",
               }}
             >
-              <span className="font-mono" style={{ opacity: 0.7, marginRight: "0.35rem" }}>{st.code}</span>
+              <span className="font-mono" style={{ opacity: 0.72, marginRight: "0.35rem" }}>{st.code}</span>
               <span>{st.title}</span>
             </button>
           );

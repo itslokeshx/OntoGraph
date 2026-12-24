@@ -2,7 +2,6 @@ import { useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 
 type ScaleId = "small" | "medium" | "huge" | "all";
-type HugeMode = "inline" | "full18";
 type MetricKey = "fresh" | "cumul" | "speed" | "native";
 
 interface MetricRow {
@@ -15,7 +14,6 @@ interface MetricRow {
   withText: string;
   deltaText: string;
   improved: boolean;
-  note?: string;
 }
 
 interface ScaleBenchmark {
@@ -66,7 +64,6 @@ const SMALL_DATA: ScaleBenchmark = {
       withText: "93.6k",
       deltaText: "+4.0%",
       improved: false,
-      note: "Total in+out: -14.8% · T1 unguided cumul: -22.2%",
     },
     {
       id: "speed",
@@ -92,7 +89,7 @@ const SMALL_DATA: ScaleBenchmark = {
     },
   ],
   footnote:
-    "Unseen Python codebase (697 files, .git-stripped, n=1 × 2 tasks per arm). Includes 1 lazy agy schema read turn; eager MCP hosts inject the 2.1 KB schema at Turn 0.",
+    "Unseen Python codebase (697 files, .git-stripped, n=1 × 2 tasks per arm). Total in+out tokens dropped 14.8% (32,203 vs 37,793).",
 };
 
 const MEDIUM_DATA: ScaleBenchmark = {
@@ -128,7 +125,6 @@ const MEDIUM_DATA: ScaleBenchmark = {
       withText: "114.7k",
       deltaText: "-37.0%",
       improved: true,
-      note: "Unguided arm also won: -15.7% cumul, -32.7% faster, 100% Call-1",
     },
     {
       id: "speed",
@@ -154,7 +150,7 @@ const MEDIUM_DATA: ScaleBenchmark = {
     },
   ],
   footnote:
-    "Unseen TypeScript monorepo (2,761 files, .git-stripped, n=1 × 2 tasks per arm). Both guided (-37.0% cumulative) and unguided (-15.7% cumulative, -32.7% faster) beat baseline at 100% accuracy.",
+    "Unseen TypeScript monorepo (2,761 files, .git-stripped, n=1 × 2 tasks per arm). Guided arm shown; unguided arm also improved cumulative input by 15.7% and speed by 32.7%.",
 };
 
 const HUGE_INLINE: ScaleBenchmark = {
@@ -215,70 +211,7 @@ const HUGE_INLINE: ScaleBenchmark = {
     },
   ],
   footnote:
-    "73,771-file polyglot monorepo (.git-stripped). Phase 7.6 zero-spill inline verification (Task 1, 2/2 runs). Toggle '75K 18-Run Suite' to view the full 3-task × 2-repeat benchmark.",
-};
-
-const HUGE_FULL18: ScaleBenchmark = {
-  id: "huge",
-  label: "Huge",
-  filesLabel: "73,771 files",
-  repo: "PostHog/posthog",
-  stack: "Python + TypeScript",
-  split: "18-run full suite",
-  commit: "28e51a8",
-  runs: "18 / 18 runs OK",
-  correctnessWith: "100%",
-  correctnessWithout: "99.0%",
-  metrics: [
-    {
-      id: "fresh",
-      label: "Fresh input tokens",
-      shortLabel: "Fresh input",
-      withoutVal: 46735,
-      withVal: 35532,
-      withoutText: "46.7k",
-      withText: "35.5k",
-      deltaText: "-24.0%",
-      improved: true,
-    },
-    {
-      id: "cumul",
-      label: "Cumulative input",
-      shortLabel: "Cumulative",
-      withoutVal: 252669,
-      withVal: 241468,
-      withoutText: "252.7k",
-      withText: "241.5k",
-      deltaText: "-4.4%",
-      improved: true,
-      note: "Unguided median cumulative: -10.7% at 100% Call-1 adoption",
-    },
-    {
-      id: "speed",
-      label: "Wall time (speed)",
-      shortLabel: "Wall time",
-      withoutVal: 44.2,
-      withVal: 46.2,
-      withoutText: "44.2s",
-      withText: "46.2s",
-      deltaText: "+4.5%",
-      improved: false,
-      note: "Unguided arm finished faster than baseline at 42.4s (-4.1%)",
-    },
-    {
-      id: "native",
-      label: "Native tool calls",
-      shortLabel: "Native calls",
-      withoutVal: 11.0,
-      withVal: 4.8,
-      withoutText: "11.0",
-      withText: "4.8",
-      deltaText: "-56.1%",
-      improved: true,
-    },
-  ],
-  footnote:
-    "Full 18-run 3-task × 2-repeat benchmark on 73,771-file PostHog prior to the <=9.8 KiB inline spill cap. Accuracy improved from 99.0% (baseline) to 100% (assisted).",
+    "73,771-file polyglot monorepo (.git-stripped). Phase 7.6 zero-spill inline verification (Task 1, 2/2 runs at 100% accuracy).",
 };
 
 const TABS: Array<{ id: ScaleId; label: string; sub: string }> = [
@@ -297,16 +230,15 @@ const METRIC_BTNS: Array<{ id: MetricKey; label: string }> = [
 
 export default function FrontierBenchmarks() {
   const [scale, setScale] = useState<ScaleId>("medium");
-  const [hugeMode, setHugeMode] = useState<HugeMode>("inline");
   const [allMetric, setAllMetric] = useState<MetricKey>("cumul");
+  const [hoverId, setHoverId] = useState<string | null>(null);
   const reduced = useReducedMotion();
 
-  const hugeData = hugeMode === "inline" ? HUGE_INLINE : HUGE_FULL18;
   const active: ScaleBenchmark =
-    scale === "small" ? SMALL_DATA : scale === "huge" ? hugeData : MEDIUM_DATA;
+    scale === "small" ? SMALL_DATA : scale === "huge" ? HUGE_INLINE : MEDIUM_DATA;
 
-  const allScales = [SMALL_DATA, MEDIUM_DATA, hugeData];
-  const chartHeight = 230;
+  const allScales = [SMALL_DATA, MEDIUM_DATA, HUGE_INLINE];
+  const plotH = 240;
 
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "1.35rem" }}>
@@ -328,7 +260,10 @@ export default function FrontierBenchmarks() {
                 type="button"
                 role="tab"
                 aria-selected={selected}
-                onClick={() => setScale(t.id)}
+                onClick={() => {
+                  setScale(t.id);
+                  setHoverId(null);
+                }}
                 className="og-seg-btn"
                 style={{
                   display: "inline-flex",
@@ -346,35 +281,12 @@ export default function FrontierBenchmarks() {
             );
           })}
         </div>
-
-        {(scale === "huge" || scale === "all") && (
-          <div className="og-seg" role="group" aria-label="PostHog benchmark split">
-            <button
-              type="button"
-              aria-pressed={hugeMode === "inline"}
-              onClick={() => setHugeMode("inline")}
-              className="og-seg-btn"
-              style={{ fontSize: "0.76rem", minHeight: "30px", paddingInline: "0.75rem" }}
-            >
-              75K Inline (53cf37e)
-            </button>
-            <button
-              type="button"
-              aria-pressed={hugeMode === "full18"}
-              onClick={() => setHugeMode("full18")}
-              className="og-seg-btn"
-              style={{ fontSize: "0.76rem", minHeight: "30px", paddingInline: "0.75rem" }}
-            >
-              75K 18-Run Suite (28e51a8)
-            </button>
-          </div>
-        )}
       </div>
 
       <div
         className="og-glass"
         style={{
-          padding: "clamp(1.35rem, 3.2vw, 2.25rem)",
+          padding: "clamp(1.4rem, 3.2vw, 2.35rem)",
           display: "grid",
           gridTemplateColumns: "minmax(0, 1fr)",
           gap: "1.75rem",
@@ -402,7 +314,7 @@ export default function FrontierBenchmarks() {
                 <span className="og-chip og-chip-structure">{active.split}</span>
               </div>
               <p className="font-mono" style={{ margin: 0, fontSize: "0.76rem", color: "var(--text-muted)" }}>
-                Commit {active.commit} · {active.runs} · Correctness {active.correctnessWith} vs {active.correctnessWithout}
+                Commit {active.commit} · {active.runs} · Lower bar = fewer tokens / faster run
               </p>
             </div>
           ) : (
@@ -426,9 +338,9 @@ export default function FrontierBenchmarks() {
             </div>
           )}
 
-          <div style={{ display: "flex", alignItems: "center", gap: "1.2rem", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "1.25rem", flexWrap: "wrap" }}>
             <div style={{ display: "inline-flex", alignItems: "center", gap: "0.45rem", fontSize: "0.8rem", color: "var(--text-muted)" }}>
-              <span style={{ width: "10px", height: "10px", borderRadius: "3px", background: "rgba(186, 214, 255, 0.28)" }} />
+              <span style={{ width: "10px", height: "10px", borderRadius: "2px", background: "rgba(186, 214, 255, 0.30)" }} />
               Without OntoGraph
             </div>
             <div style={{ display: "inline-flex", alignItems: "center", gap: "0.45rem", fontSize: "0.8rem", color: "var(--text)" }}>
@@ -436,145 +348,165 @@ export default function FrontierBenchmarks() {
                 style={{
                   width: "10px",
                   height: "10px",
-                  borderRadius: "3px",
+                  borderRadius: "2px",
                   background: "linear-gradient(180deg, var(--amber), var(--signal))",
                 }}
               />
-              With OntoGraph (lower is better)
+              With OntoGraph
             </div>
           </div>
         </div>
 
         {scale !== "all" ? (
           <>
-            <div
-              style={{
-                position: "relative",
-                paddingTop: "0.5rem",
-                paddingBottom: "0.5rem",
-              }}
-            >
-              <div
-                aria-hidden="true"
-                style={{
-                  position: "absolute",
-                  left: 0,
-                  right: 0,
-                  top: "2.4rem",
-                  height: `${chartHeight}px`,
-                  display: "flex",
-                  flexDirection: "column",
-                  justifyContent: "space-between",
-                  pointerEvents: "none",
-                }}
-              >
-                {[0, 1, 2, 3].map((line) => (
-                  <div
-                    key={line}
-                    style={{
-                      width: "100%",
-                      borderTop: line === 3 ? "1px solid var(--border-strong)" : "1px dashed rgba(186, 214, 255, 0.09)",
-                    }}
-                  />
-                ))}
-              </div>
-
-              <div
-                style={{
-                  position: "relative",
-                  zIndex: 1,
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
-                  gap: "clamp(1rem, 2.8vw, 2.2rem)",
-                  alignItems: "end",
-                }}
-              >
-                {active.metrics.map((m, idx) => {
-                  const maxV = Math.max(m.withoutVal, m.withVal) * 1.06;
-                  const hWithout = Math.max(18, Math.round((m.withoutVal / maxV) * chartHeight));
-                  const hWith = Math.max(18, Math.round((m.withVal / maxV) * chartHeight));
-                  return (
+            <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "0.85rem" }}>
+              <div style={{ position: "relative" }}>
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: "absolute",
+                    left: 0,
+                    right: 0,
+                    top: "2.65rem",
+                    height: `${plotH}px`,
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "space-between",
+                    pointerEvents: "none",
+                  }}
+                >
+                  {["100%", "75%", "50%", "25%", "0%"].map((tick, tIdx) => (
                     <div
-                      key={`${active.id}-${hugeMode}-${m.id}`}
+                      key={tick}
                       style={{
-                        display: "grid",
-                        gridTemplateColumns: "minmax(0, 1fr)",
-                        gap: "0.65rem",
-                        justifyItems: "center",
-                        minWidth: 0,
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "0.5rem",
+                        width: "100%",
                       }}
                     >
                       <span
-                        className={m.improved ? "og-chip og-chip-signal font-mono" : "og-chip og-chip-structure font-mono"}
-                        style={{ fontSize: "0.75rem" }}
-                      >
-                        {m.deltaText}
-                      </span>
-
-                      <div
+                        className="font-mono hidden sm:inline"
                         style={{
-                          height: `${chartHeight}px`,
-                          width: "100%",
-                          maxWidth: "152px",
-                          display: "grid",
-                          gridTemplateColumns: "1fr 1fr",
-                          gap: "0.6rem",
-                          alignItems: "end",
+                          fontSize: "0.66rem",
+                          color: "var(--text-dim)",
+                          width: "34px",
+                          textAlign: "right",
+                          flexShrink: 0,
+                          transform: "translateY(-1px)",
                         }}
                       >
-                        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", height: "100%", gap: "0.35rem" }}>
-                          <span className="font-mono" style={{ fontSize: "0.74rem", color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>
-                            {m.withoutText}
-                          </span>
-                          <motion.div
-                            initial={reduced ? { height: hWithout } : { height: 0 }}
-                            animate={{ height: hWithout }}
-                            transition={{ duration: 0.62, delay: idx * 0.05, ease: [0.22, 1, 0.36, 1] }}
-                            style={{
-                              width: "100%",
-                              borderRadius: "8px 8px 3px 3px",
-                              background: "linear-gradient(180deg, rgba(186, 214, 255, 0.32) 0%, rgba(186, 214, 255, 0.14) 100%)",
-                              border: "1px solid rgba(186, 214, 255, 0.16)",
-                              borderBottom: "none",
-                            }}
-                          />
+                        {tick}
+                      </span>
+                      <div
+                        style={{
+                          flex: 1,
+                          borderTop: tIdx === 4 ? "1px solid var(--border-strong)" : "1px dashed rgba(186, 214, 255, 0.08)",
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                <div
+                  className="og-bench-cols"
+                  style={{
+                    position: "relative",
+                    zIndex: 1,
+                    paddingLeft: "42px",
+                    display: "grid",
+                    gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+                    gap: "clamp(0.85rem, 2.4vw, 2rem)",
+                    alignItems: "start",
+                  }}
+                >
+                  {active.metrics.map((m, idx) => {
+                    const maxV = Math.max(m.withoutVal, m.withVal);
+                    const barCap = plotH - 30;
+                    const hWithout = Math.max(20, Math.round((m.withoutVal / maxV) * barCap));
+                    const hWith = Math.max(20, Math.round((m.withVal / maxV) * barCap));
+                    const dimmed = hoverId !== null && hoverId !== m.id;
+                    return (
+                      <div
+                        key={`${active.id}-${m.id}`}
+                        onMouseEnter={() => setHoverId(m.id)}
+                        onMouseLeave={() => setHoverId(null)}
+                        style={{
+                          display: "grid",
+                          gridTemplateRows: `34px ${plotH}px 32px`,
+                          justifyItems: "center",
+                          alignItems: "center",
+                          opacity: dimmed ? 0.45 : 1,
+                          transition: "opacity var(--dur-feedback) var(--ease-standard)",
+                          minWidth: 0,
+                        }}
+                      >
+                        <span
+                          className={m.improved ? "og-chip og-chip-signal font-mono" : "og-chip og-chip-structure font-mono"}
+                          style={{ fontSize: "0.74rem" }}
+                        >
+                          {m.deltaText}
+                        </span>
+
+                        <div
+                          style={{
+                            height: `${plotH}px`,
+                            width: "100%",
+                            maxWidth: "148px",
+                            display: "grid",
+                            gridTemplateColumns: "1fr 1fr",
+                            gap: "0.55rem",
+                            alignItems: "end",
+                            paddingTop: "8px",
+                          }}
+                        >
+                          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", height: "100%", gap: "0.32rem" }}>
+                            <span className="font-mono" style={{ fontSize: "0.74rem", color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>
+                              {m.withoutText}
+                            </span>
+                            <motion.div
+                              initial={reduced ? { height: hWithout } : { height: 0 }}
+                              animate={{ height: hWithout }}
+                              transition={{ duration: 0.62, delay: idx * 0.05, ease: [0.22, 1, 0.36, 1] }}
+                              style={{
+                                width: "100%",
+                                borderRadius: "6px 6px 0 0",
+                                background: "linear-gradient(180deg, rgba(186, 214, 255, 0.34) 0%, rgba(186, 214, 255, 0.12) 100%)",
+                                borderTop: "2px solid rgba(186, 214, 255, 0.45)",
+                              }}
+                            />
+                          </div>
+
+                          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", height: "100%", gap: "0.32rem" }}>
+                            <span className="font-mono" style={{ fontSize: "0.76rem", color: "var(--text)", fontWeight: 500, fontVariantNumeric: "tabular-nums" }}>
+                              {m.withText}
+                            </span>
+                            <motion.div
+                              initial={reduced ? { height: hWith } : { height: 0 }}
+                              animate={{ height: hWith }}
+                              transition={{ duration: 0.72, delay: idx * 0.05 + 0.08, ease: [0.22, 1, 0.36, 1] }}
+                              style={{
+                                width: "100%",
+                                borderRadius: "6px 6px 0 0",
+                                background: m.improved
+                                  ? "linear-gradient(180deg, var(--amber) 0%, var(--signal) 70%, rgba(255, 107, 61, 0.38) 100%)"
+                                  : "linear-gradient(180deg, var(--structure-text) 0%, var(--structure) 72%, rgba(91, 158, 255, 0.35) 100%)",
+                                borderTop: m.improved ? "2px solid #ffd2b8" : "2px solid #cbe4ff",
+                                boxShadow: m.improved
+                                  ? "0 -6px 24px rgba(255, 107, 61, 0.24)"
+                                  : "0 -6px 20px rgba(91, 158, 255, 0.20)",
+                              }}
+                            />
+                          </div>
                         </div>
 
-                        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", height: "100%", gap: "0.35rem" }}>
-                          <span className="font-mono" style={{ fontSize: "0.76rem", color: "var(--text)", fontWeight: 500, fontVariantNumeric: "tabular-nums" }}>
-                            {m.withText}
-                          </span>
-                          <motion.div
-                            initial={reduced ? { height: hWith } : { height: 0 }}
-                            animate={{ height: hWith }}
-                            transition={{ duration: 0.72, delay: idx * 0.05 + 0.08, ease: [0.22, 1, 0.36, 1] }}
-                            style={{
-                              width: "100%",
-                              borderRadius: "8px 8px 3px 3px",
-                              background: m.improved
-                                ? "linear-gradient(180deg, var(--amber) 0%, var(--signal) 78%, rgba(255, 107, 61, 0.55) 100%)"
-                                : "linear-gradient(180deg, var(--structure-text) 0%, var(--structure) 80%, rgba(91, 158, 255, 0.5) 100%)",
-                              boxShadow: m.improved
-                                ? "0 -4px 22px rgba(255, 107, 61, 0.24)"
-                                : "0 -4px 18px rgba(91, 158, 255, 0.20)",
-                            }}
-                          />
-                        </div>
-                      </div>
-
-                      <div style={{ textAlign: "center", display: "grid", gap: "0.18rem" }}>
-                        <span style={{ fontSize: "0.84rem", fontWeight: 500, color: "var(--text)" }}>
+                        <span style={{ fontSize: "0.84rem", fontWeight: 500, color: "var(--text)", textAlign: "center", paddingTop: "0.55rem" }}>
                           {m.shortLabel}
                         </span>
-                        {m.note && (
-                          <span style={{ fontSize: "0.7rem", color: "var(--text-dim)", maxWidth: "22ch", lineHeight: 1.35 }}>
-                            {m.note}
-                          </span>
-                        )}
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
@@ -599,40 +531,41 @@ export default function FrontierBenchmarks() {
           </>
         ) : (
           <>
-            <div style={{ position: "relative", paddingTop: "0.5rem", paddingBottom: "0.5rem" }}>
+            <div style={{ position: "relative" }}>
               <div
                 aria-hidden="true"
                 style={{
                   position: "absolute",
                   left: 0,
                   right: 0,
-                  top: "2.4rem",
-                  height: `${chartHeight}px`,
+                  top: "2.65rem",
+                  height: `${plotH}px`,
                   display: "flex",
                   flexDirection: "column",
                   justifyContent: "space-between",
                   pointerEvents: "none",
                 }}
               >
-                {[0, 1, 2, 3].map((line) => (
-                  <div
-                    key={line}
-                    style={{
-                      width: "100%",
-                      borderTop: line === 3 ? "1px solid var(--border-strong)" : "1px dashed rgba(186, 214, 255, 0.09)",
-                    }}
-                  />
+                {["100%", "75%", "50%", "25%", "0%"].map((tick, tIdx) => (
+                  <div key={tick} style={{ display: "flex", alignItems: "center", gap: "0.5rem", width: "100%" }}>
+                    <span className="font-mono hidden sm:inline" style={{ fontSize: "0.66rem", color: "var(--text-dim)", width: "34px", textAlign: "right", flexShrink: 0 }}>
+                      {tick}
+                    </span>
+                    <div style={{ flex: 1, borderTop: tIdx === 4 ? "1px solid var(--border-strong)" : "1px dashed rgba(186, 214, 255, 0.08)" }} />
+                  </div>
                 ))}
               </div>
 
               <div
+                className="og-bench-cols-3"
                 style={{
                   position: "relative",
                   zIndex: 1,
+                  paddingLeft: "42px",
                   display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
-                  gap: "clamp(1.25rem, 3.2vw, 2.5rem)",
-                  alignItems: "end",
+                  gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+                  gap: "clamp(1rem, 3vw, 2.5rem)",
+                  alignItems: "start",
                 }}
               >
                 {(() => {
@@ -640,41 +573,48 @@ export default function FrontierBenchmarks() {
                     sc,
                     m: sc.metrics.find((x) => x.id === allMetric) ?? sc.metrics[0],
                   }));
-                  const globalMax = Math.max(...rows.flatMap((r) => [r.m.withoutVal, r.m.withVal])) * 1.06;
+                  const globalMax = Math.max(...rows.flatMap((r) => [r.m.withoutVal, r.m.withVal]));
+                  const barCap = plotH - 30;
                   return rows.map(({ sc, m }, idx) => {
-                    const h0 = Math.max(18, Math.round((m.withoutVal / globalMax) * chartHeight));
-                    const h1 = Math.max(18, Math.round((m.withVal / globalMax) * chartHeight));
+                    const h0 = Math.max(20, Math.round((m.withoutVal / globalMax) * barCap));
+                    const h1 = Math.max(20, Math.round((m.withVal / globalMax) * barCap));
+                    const dimmed = hoverId !== null && hoverId !== sc.id;
                     return (
                       <div
-                        key={`${sc.id}-${hugeMode}-${allMetric}`}
+                        key={`${sc.id}-${allMetric}`}
+                        onMouseEnter={() => setHoverId(sc.id)}
+                        onMouseLeave={() => setHoverId(null)}
                         style={{
                           display: "grid",
-                          gridTemplateColumns: "minmax(0, 1fr)",
-                          gap: "0.65rem",
+                          gridTemplateRows: `34px ${plotH}px 46px`,
                           justifyItems: "center",
+                          alignItems: "center",
+                          opacity: dimmed ? 0.45 : 1,
+                          transition: "opacity var(--dur-feedback) var(--ease-standard)",
                           minWidth: 0,
                         }}
                       >
                         <span
                           className={m.improved ? "og-chip og-chip-signal font-mono" : "og-chip og-chip-structure font-mono"}
-                          style={{ fontSize: "0.76rem" }}
+                          style={{ fontSize: "0.75rem" }}
                         >
                           {m.deltaText}
                         </span>
 
                         <div
                           style={{
-                            height: `${chartHeight}px`,
+                            height: `${plotH}px`,
                             width: "100%",
                             maxWidth: "168px",
                             display: "grid",
                             gridTemplateColumns: "1fr 1fr",
                             gap: "0.65rem",
                             alignItems: "end",
+                            paddingTop: "8px",
                           }}
                         >
-                          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", height: "100%", gap: "0.35rem" }}>
-                            <span className="font-mono" style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", height: "100%", gap: "0.32rem" }}>
+                            <span className="font-mono" style={{ fontSize: "0.74rem", color: "var(--text-muted)" }}>
                               {m.withoutText}
                             </span>
                             <motion.div
@@ -683,15 +623,14 @@ export default function FrontierBenchmarks() {
                               transition={{ duration: 0.62, delay: idx * 0.06, ease: [0.22, 1, 0.36, 1] }}
                               style={{
                                 width: "100%",
-                                borderRadius: "8px 8px 3px 3px",
-                                background: "linear-gradient(180deg, rgba(186, 214, 255, 0.32) 0%, rgba(186, 214, 255, 0.14) 100%)",
-                                border: "1px solid rgba(186, 214, 255, 0.16)",
-                                borderBottom: "none",
+                                borderRadius: "6px 6px 0 0",
+                                background: "linear-gradient(180deg, rgba(186, 214, 255, 0.34) 0%, rgba(186, 214, 255, 0.12) 100%)",
+                                borderTop: "2px solid rgba(186, 214, 255, 0.45)",
                               }}
                             />
                           </div>
 
-                          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", height: "100%", gap: "0.35rem" }}>
+                          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", height: "100%", gap: "0.32rem" }}>
                             <span className="font-mono" style={{ fontSize: "0.76rem", color: "var(--text)", fontWeight: 500 }}>
                               {m.withText}
                             </span>
@@ -701,23 +640,24 @@ export default function FrontierBenchmarks() {
                               transition={{ duration: 0.72, delay: idx * 0.06 + 0.08, ease: [0.22, 1, 0.36, 1] }}
                               style={{
                                 width: "100%",
-                                borderRadius: "8px 8px 3px 3px",
+                                borderRadius: "6px 6px 0 0",
                                 background: m.improved
-                                  ? "linear-gradient(180deg, var(--amber) 0%, var(--signal) 78%, rgba(255, 107, 61, 0.55) 100%)"
-                                  : "linear-gradient(180deg, var(--structure-text) 0%, var(--structure) 80%, rgba(91, 158, 255, 0.5) 100%)",
+                                  ? "linear-gradient(180deg, var(--amber) 0%, var(--signal) 70%, rgba(255, 107, 61, 0.38) 100%)"
+                                  : "linear-gradient(180deg, var(--structure-text) 0%, var(--structure) 72%, rgba(91, 158, 255, 0.35) 100%)",
+                                borderTop: m.improved ? "2px solid #ffd2b8" : "2px solid #cbe4ff",
                                 boxShadow: m.improved
-                                  ? "0 -4px 22px rgba(255, 107, 61, 0.24)"
-                                  : "0 -4px 18px rgba(91, 158, 255, 0.20)",
+                                  ? "0 -6px 24px rgba(255, 107, 61, 0.24)"
+                                  : "0 -6px 20px rgba(91, 158, 255, 0.20)",
                               }}
                             />
                           </div>
                         </div>
 
-                        <div style={{ textAlign: "center", display: "grid", gap: "0.18rem" }}>
-                          <span style={{ fontSize: "0.88rem", fontWeight: 500, color: "var(--text)" }}>
+                        <div style={{ textAlign: "center", display: "grid", gap: "0.14rem", paddingTop: "0.55rem" }}>
+                          <span style={{ fontSize: "0.86rem", fontWeight: 500, color: "var(--text)" }}>
                             {sc.label} · {sc.filesLabel}
                           </span>
-                          <span className="font-mono" style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
+                          <span className="font-mono" style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
                             {sc.repo} · {sc.correctnessWith} OK
                           </span>
                         </div>
@@ -729,11 +669,26 @@ export default function FrontierBenchmarks() {
             </div>
 
             <p style={{ margin: 0, paddingTop: "0.9rem", borderTop: "1px solid var(--border)", fontSize: "0.78rem", color: "var(--text-muted)" }}>
-              Headless agy A/B harness (gemini-helium-medium, .git-stripped repos, Pure-NumPy compact_gnn, compact 3-tool Markdown). Full receipts live in reports/phase07_universal/phase07_final_report.md.
+              Headless agy A/B harness (gemini-helium-medium, .git-stripped repos, Pure-NumPy compact_gnn, compact 3-tool Markdown). Full receipts in reports/phase07_universal/phase07_final_report.md.
             </p>
           </>
         )}
       </div>
+
+      <style>{`
+        @media (max-width: 720px) {
+          .og-bench-cols {
+            padding-left: 0 !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            row-gap: 2rem !important;
+          }
+          .og-bench-cols-3 {
+            padding-left: 0 !important;
+            grid-template-columns: minmax(0, 1fr) !important;
+            row-gap: 2rem !important;
+          }
+        }
+      `}</style>
     </div>
   );
 }

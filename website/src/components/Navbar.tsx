@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Menu, X } from "lucide-react";
+import { Menu, Star, X } from "lucide-react";
 
 const NAV_LINKS: Array<{ href: string; label: string; secondary?: boolean }> = [
   { href: "/", label: "Home" },
@@ -131,8 +131,10 @@ export default function Navbar() {
             target="_blank"
             rel="noreferrer"
             className="og-btn og-btn-secondary og-btn-sm"
+            style={{ gap: "0.42rem" }}
           >
-            GitHub
+            <Star size={14} aria-hidden="true" style={{ color: "var(--amber)" }} />
+            <span>Star on GitHub</span>
           </a>
           <a href="/setup" className="og-btn og-btn-primary og-btn-sm">
             Get started
@@ -202,12 +204,14 @@ export default function Navbar() {
                 minHeight: "44px",
                 display: "flex",
                 alignItems: "center",
+                gap: "0.45rem",
                 color: "var(--text-secondary)",
                 textDecoration: "none",
                 borderBottom: "1px solid var(--border)",
               }}
             >
-              GitHub
+              <Star size={14} aria-hidden="true" style={{ color: "var(--amber)" }} />
+              <span>Star on GitHub</span>
             </a>
             <a
               href="/setup"

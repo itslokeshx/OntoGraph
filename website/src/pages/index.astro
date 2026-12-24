@@ -21,8 +21,8 @@ const verifyCmd = "ontograph ui --workspace /path/to/your/project";
       min-height: 100svh;
       display: flex;
       align-items: center;
-      padding-top: calc(var(--header-h) + clamp(2rem, 5vw, 3.5rem));
-      padding-bottom: clamp(3rem, 6vw, 4.5rem);
+      padding-top: calc(var(--header-h) + clamp(2rem, 5vw, 4rem));
+      padding-bottom: clamp(3.5rem, 8vw, 6rem);
     "
   >
     <div
@@ -31,51 +31,23 @@ const verifyCmd = "ontograph ui --workspace /path/to/your/project";
         position: absolute;
         inset: 0;
         pointer-events: none;
-        background: linear-gradient(90deg, rgba(3, 3, 5, 0.8) 0%, rgba(3, 3, 5, 0.45) 45%, rgba(3, 3, 5, 0) 76%);
+        background: linear-gradient(90deg, rgba(4, 6, 13, 0.72) 0%, rgba(4, 6, 13, 0.34) 48%, rgba(4, 6, 13, 0.06) 100%);
       "
     />
-    <div class="og-container" style="position: relative; z-index: 1; display: grid; gap: clamp(2.5rem, 5vw, 4rem);">
-      <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.45rem; max-width: 54ch;">
+    <div class="og-container" style="position: relative; z-index: 1;">
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.55rem; max-width: 54ch;">
         <h1 style="font-size: var(--text-hero); line-height: 1.02; margin: 0; letter-spacing: -0.04em;">
           Show your agent<br />
           <span class="og-muted-line">where the bug lives.</span>
         </h1>
 
-        <p style="margin: 0; font-size: var(--text-lead); color: var(--text-secondary); max-width: 46ch;">
+        <p style="margin: 0; font-size: var(--text-lead); color: var(--text-secondary); max-width: 44ch;">
           Local-first codebase intelligence MCP server — pure-NumPy GNN ranking, SQLite/FTS5 dependency graph, and zero-spill Markdown context on CPU.
         </p>
 
-        <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; padding-top: 0.25rem;">
+        <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; padding-top: 0.35rem;">
           <a href="#setup" class="og-btn og-btn-primary">Get started</a>
           <a href="#benchmarks" class="og-btn og-btn-secondary">View benchmarks</a>
-        </div>
-      </div>
-
-      <div
-        class="og-glass"
-        style="
-          max-width: 820px;
-          padding: 1rem 1.25rem;
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-          gap: 1rem;
-        "
-      >
-        <div style="display: grid; gap: 0.2rem; min-width: 0;">
-          <span style="font-size: 0.72rem; color: var(--text-muted);">Local ranker</span>
-          <span class="font-mono" style="font-size: 0.84rem; color: var(--text);">compact_gnn · NumPy</span>
-        </div>
-        <div style="display: grid; gap: 0.2rem; min-width: 0;">
-          <span style="font-size: 0.72rem; color: var(--text-muted);">Cold init · Warm p50</span>
-          <span class="font-mono" style="font-size: 0.84rem; color: var(--text);">10.5 ms · 8.6 ms</span>
-        </div>
-        <div style="display: grid; gap: 0.2rem; min-width: 0;">
-          <span style="font-size: 0.72rem; color: var(--text-muted);">Inline wire cap</span>
-          <span class="font-mono" style="font-size: 0.84rem; color: var(--text);">≤ 9.8 KiB Markdown</span>
-        </div>
-        <div style="display: grid; gap: 0.2rem; min-width: 0;">
-          <span style="font-size: 0.72rem; color: var(--text-muted);">Runtime boundary</span>
-          <span class="font-mono" style="font-size: 0.84rem; color: var(--structure-text);">127.0.0.1 · read-only</span>
         </div>
       </div>
     </div>
@@ -164,7 +136,7 @@ const verifyCmd = "ontograph ui --workspace /path/to/your/project";
           "
         >
           <div style="display: grid; gap: 0.18rem; min-width: 0;">
-            <span style="font-size: 0.78rem; color: var(--text-muted);">Verify local status & dashboard on 127.0.0.1:8766</span>
+            <span style="font-size: 0.78rem; color: var(--text-muted);">Verify local status &amp; dashboard on 127.0.0.1:8766</span>
             <code class="font-mono" style="font-size: 0.8rem; color: var(--structure-text);">ontograph tray  ·  {verifyCmd}</code>
           </div>
           <CopyButton client:load text={verifyCmd} label="Copy verify" />
@@ -172,7 +144,7 @@ const verifyCmd = "ontograph ui --workspace /path/to/your/project";
 
         <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.75rem;">
           <CopyButton client:load text={installCmd} label="Copy install command" />
-          <a href="/setup" class="og-btn og-btn-primary">Client tabs & rules</a>
+          <a href="/setup" class="og-btn og-btn-primary">Client tabs &amp; rules</a>
         </div>
       </div>
     </div>

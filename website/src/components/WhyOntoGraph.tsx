@@ -1,17 +1,23 @@
+import { useState } from "react";
 import { ScrollReveal } from "./ScrollMotion";
 
-const PROBLEM_POINTS = [
-  "Blind grep and ripgrep loops pull unrelated files into every agent turn.",
-  "Agents re-read the same 400-line modules repeatedly across multi-hop fixes.",
-  "Outputs exceeding 10 KiB spill to temp files, forcing extra read turns.",
-  "Cross-file HTTP routes, callbacks, and data writes stay invisible to text search.",
-];
-
-const SOLUTION_POINTS = [
-  "Indexes the repo offline into SQLite/FTS5 plus an immutable OGCSR dependency graph.",
-  "Ranks candidates locally with Pure-NumPy compact_gnn — zero PyTorch, zero cloud APIs.",
-  "Bundles primary methods, 1-hop callers/callees, and folded branches in one response.",
-  "Compiles token-native Markdown strictly under 9.8 KiB inline with anti-churn memory.",
+const PAIRS = [
+  {
+    problem: "Blind grep and ripgrep loops pull unrelated files into every agent turn.",
+    solution: "Indexes the repo offline into SQLite/FTS5 plus an immutable OGCSR dependency graph.",
+  },
+  {
+    problem: "Agents re-read the same 400-line modules repeatedly across multi-hop fixes.",
+    solution: "Ranks candidates locally with Pure-NumPy compact_gnn — zero PyTorch, zero cloud APIs.",
+  },
+  {
+    problem: "Outputs exceeding 10 KiB spill to temp files, forcing extra read turns.",
+    solution: "Compiles token-native Markdown strictly under 9.8 KiB inline with anti-churn memory.",
+  },
+  {
+    problem: "Cross-file HTTP routes, callbacks, and data writes stay invisible to text search.",
+    solution: "Bundles primary methods, 1-hop callers/callees, and folded branches in one response.",
+  },
 ];
 
 const INVARIANTS = [
@@ -22,6 +28,8 @@ const INVARIANTS = [
 ];
 
 export default function WhyOntoGraph() {
+  const [activeRow, setActiveRow] = useState<number | null>(null);
+
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "1.5rem" }}>
       <ScrollReveal>
@@ -37,7 +45,7 @@ export default function WhyOntoGraph() {
               padding: "clamp(1.5rem, 3.5vw, 2.5rem)",
               borderRight: "1px solid var(--border)",
               display: "grid",
-              gap: "1.1rem",
+              gap: "1rem",
               alignContent: "start",
             }}
           >
@@ -47,32 +55,42 @@ export default function WhyOntoGraph() {
               </h3>
               <span className="og-chip font-mono">Raw search</span>
             </div>
-            <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: "0.75rem" }}>
-              {PROBLEM_POINTS.map((pt) => (
-                <li
-                  key={pt}
-                  style={{
-                    display: "flex",
-                    alignItems: "baseline",
-                    gap: "0.65rem",
-                    fontSize: "0.92rem",
-                    color: "var(--text-muted)",
-                    lineHeight: 1.55,
-                  }}
-                >
-                  <span style={{ color: "var(--text-dim)", flexShrink: 0 }}>—</span>
-                  <span>{pt}</span>
-                </li>
-              ))}
+            <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: "0.45rem" }}>
+              {PAIRS.map((pair, idx) => {
+                const on = activeRow === idx;
+                return (
+                  <li
+                    key={pair.problem}
+                    onMouseEnter={() => setActiveRow(idx)}
+                    onMouseLeave={() => setActiveRow(null)}
+                    style={{
+                      display: "flex",
+                      alignItems: "baseline",
+                      gap: "0.65rem",
+                      padding: "0.55rem 0.7rem",
+                      borderRadius: "var(--radius-sm)",
+                      background: on ? "rgba(186, 214, 255, 0.06)" : "transparent",
+                      border: `1px solid ${on ? "var(--border-strong)" : "transparent"}`,
+                      fontSize: "0.91rem",
+                      color: on ? "var(--text)" : "var(--text-muted)",
+                      lineHeight: 1.55,
+                      transition: "background-color var(--dur-feedback) var(--ease-standard), color var(--dur-feedback) var(--ease-standard), border-color var(--dur-feedback) var(--ease-standard)",
+                    }}
+                  >
+                    <span style={{ color: on ? "var(--structure-text)" : "var(--text-dim)", flexShrink: 0 }}>—</span>
+                    <span>{pair.problem}</span>
+                  </li>
+                );
+              })}
             </ul>
           </div>
 
           <div
             style={{
               padding: "clamp(1.5rem, 3.5vw, 2.5rem)",
-              background: "rgba(6, 7, 11, 0.65)",
+              background: "rgba(4, 7, 15, 0.65)",
               display: "grid",
-              gap: "1.1rem",
+              gap: "1rem",
               alignContent: "start",
             }}
           >
@@ -82,23 +100,33 @@ export default function WhyOntoGraph() {
               </h3>
               <span className="og-chip og-chip-signal font-mono">Local compiler</span>
             </div>
-            <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: "0.75rem" }}>
-              {SOLUTION_POINTS.map((pt) => (
-                <li
-                  key={pt}
-                  style={{
-                    display: "flex",
-                    alignItems: "baseline",
-                    gap: "0.65rem",
-                    fontSize: "0.92rem",
-                    color: "var(--text-secondary)",
-                    lineHeight: 1.55,
-                  }}
-                >
-                  <span style={{ color: "var(--signal)", flexShrink: 0 }}>→</span>
-                  <span>{pt}</span>
-                </li>
-              ))}
+            <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: "0.45rem" }}>
+              {PAIRS.map((pair, idx) => {
+                const on = activeRow === idx;
+                return (
+                  <li
+                    key={pair.solution}
+                    onMouseEnter={() => setActiveRow(idx)}
+                    onMouseLeave={() => setActiveRow(null)}
+                    style={{
+                      display: "flex",
+                      alignItems: "baseline",
+                      gap: "0.65rem",
+                      padding: "0.55rem 0.7rem",
+                      borderRadius: "var(--radius-sm)",
+                      background: on ? "var(--signal-soft)" : "transparent",
+                      border: `1px solid ${on ? "var(--signal-line)" : "transparent"}`,
+                      fontSize: "0.91rem",
+                      color: on ? "var(--text)" : "var(--text-secondary)",
+                      lineHeight: 1.55,
+                      transition: "background-color var(--dur-feedback) var(--ease-standard), color var(--dur-feedback) var(--ease-standard), border-color var(--dur-feedback) var(--ease-standard)",
+                    }}
+                  >
+                    <span style={{ color: "var(--signal)", flexShrink: 0 }}>→</span>
+                    <span>{pair.solution}</span>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         </div>
