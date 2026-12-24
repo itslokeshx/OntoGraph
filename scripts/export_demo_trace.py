@@ -10,7 +10,14 @@ from typing import Any
 from mcp import Client
 
 from ontograph import __version__ as engine_version
-from ontograph.api import IndexPolicy, SyncOptions, export_graph_json, pin_snapshot, read_source, sync
+from ontograph.api import (
+    IndexPolicy,
+    SyncOptions,
+    export_graph_json,
+    pin_snapshot,
+    read_source,
+    sync,
+)
 from ontograph.graph.ontology import NodeKind, RelationFamily
 from ontograph.inputs.security import redact_production_text
 from ontograph.mcp.config import MCPServerConfig
@@ -46,8 +53,10 @@ export function CartSummary({ orderId }: { orderId: string }) {
   return <button onClick={refreshStatus}>Refresh order</button>;
 }
 """,
-    "packages/web/src/paymentClient.ts": """export async function submitPayment(orderId: string, token: string): Promise<{ ok: boolean }> {
-  const res = await fetch("/api/payments", {
+    "packages/web/src/paymentClient.ts": (
+        "export async function submitPayment("
+        "orderId: string, token: string): Promise<{ ok: boolean }> {\n"
+        """  const res = await fetch("/api/payments", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify({ orderId }),
@@ -65,7 +74,8 @@ export async function fetchOrderStatus(orderId: string): Promise<{ status: strin
   }
   return res.json();
 }
-""",
+"""
+    ),
     "packages/api/src/routes/payments.ts": """import express from "express";
 import { handleCreatePayment, handleGetOrder } from "../controllers/paymentController";
 
@@ -74,8 +84,10 @@ export const paymentRouter = express.Router();
 paymentRouter.post("/api/payments", handleCreatePayment);
 paymentRouter.get("/api/orders/:id", handleGetOrder);
 """,
-    "packages/api/src/controllers/paymentController.ts": """import { authenticateUser, chargeOrder, getOrderById } from "../../../core/src/services/paymentService";
-
+    "packages/api/src/controllers/paymentController.ts": (
+        'import { authenticateUser, chargeOrder, getOrderById } '
+        'from "../../../core/src/services/paymentService";\n'
+        """
 export async function handleCreatePayment(req: {
   headers: { authorization?: string; "idempotency-key"?: string };
   body: { orderId: string };
@@ -88,7 +100,8 @@ export async function handleCreatePayment(req: {
 export async function handleGetOrder(req: { params: { id: string } }) {
   return getOrderById(req.params.id);
 }
-""",
+"""
+    ),
     "packages/core/src/services/baseGateway.ts": """export class BaseGateway {
   async authorize(amountCents: number): Promise<string> {
     return `auth_${amountCents}`;
@@ -132,13 +145,15 @@ export async function releasePaymentLock(idemKey: string): Promise<void> {
   await prisma.idempotency_keys.delete({ where: { key: idemKey } });
 }
 """,
-    "packages/core/src/services/paymentService.ts": """import { acquirePaymentLock, releasePaymentLock } from "./idempotencyGuard";
-import { StripeGateway } from "./stripeGateway";
+    "packages/core/src/services/paymentService.ts": (
+        'import { acquirePaymentLock, releasePaymentLock } from "./idempotencyGuard";\n'
+        """import { StripeGateway } from "./stripeGateway";
 
 declare const prisma: {
   orders: {
-    findUnique: (args: unknown) => Promise<{ id: string; userId: string; amountCents: number; status: string } | null>;
-    update: (args: unknown) => Promise<void>;
+    findUnique: (args: unknown) => Promise<{ """
+        "id: string; userId: string; amountCents: number; status: string } | null>;\n"
+        """    update: (args: unknown) => Promise<void>;
   };
   payment_ledger: {
     create: (args: unknown) => Promise<void>;
@@ -170,7 +185,8 @@ export async function chargeOrder(userId: string, orderId: string, idemKey: stri
 export async function getOrderById(orderId: string) {
   return prisma.orders.findUnique({ where: { id: orderId } });
 }
-""",
+"""
+    ),
     "packages/core/src/workers/receiptMailer.ts": """declare const prisma: {
   orders: {
     findUnique: (args: unknown) => Promise<{ id: string; status: string } | null>;
@@ -186,8 +202,9 @@ export async function sendPaymentReceipt(orderId: string): Promise<void> {
   await smtpTransport.sendMail({ subject: `Receipt for ${order.id}` });
 }
 """,
-    "packages/tests/src/payment.test.ts": """import { authenticateUser, chargeOrder } from "../../core/src/services/paymentService";
-import { acquirePaymentLock } from "../../core/src/services/idempotencyGuard";
+    "packages/tests/src/payment.test.ts": (
+        'import { authenticateUser, chargeOrder } from "../../core/src/services/paymentService";\n'
+        """import { acquirePaymentLock } from "../../core/src/services/idempotencyGuard";
 
 export async function testDuplicateChargeGuard() {
   const user = authenticateUser("Bearer demo_tok");
@@ -196,7 +213,8 @@ export async function testDuplicateChargeGuard() {
   const result = await chargeOrder(user.id, "ord_4091", "idem_1");
   if (!result.ok) throw new Error("Expected settled order");
 }
-""",
+"""
+    ),
 }
 
 SYMPTOM_QUERY = "Duplicate charge submitted when checkout retries after timeout"
@@ -248,14 +266,13 @@ def _classify_planes(
                 interface_keys.add(sk)
             if dk in by_key and int(by_key[dk]["kind"]) == int(NodeKind.SYMBOL):
                 interface_keys.add(dk)
-        elif fam == int(RelationFamily.HTTP_LINK):
-            if (
-                sk in by_key
-                and dk in by_key
-                and int(by_key[sk]["kind"]) == int(NodeKind.SYMBOL)
-                and int(by_key[dk]["kind"]) == int(NodeKind.ROUTE)
-            ):
-                interface_keys.add(sk)
+        elif fam == int(RelationFamily.HTTP_LINK) and (
+            sk in by_key
+            and dk in by_key
+            and int(by_key[sk]["kind"]) == int(NodeKind.SYMBOL)
+            and int(by_key[dk]["kind"]) == int(NodeKind.ROUTE)
+        ):
+            interface_keys.add(sk)
 
     planes: dict[str, str] = {}
     notes: list[str] = []
@@ -446,7 +463,11 @@ def main() -> None:
                             "label": raw_name,
                             "file": str(rf.get("source_file") or ""),
                             "package": _package_of_path(str(rf.get("source_file") or "")),
-                            "plane": owner_plane if owner_plane in ("Interface", "Routes", "Code", "Data") else "Code",
+                            "plane": (
+                                owner_plane
+                                if owner_plane in ("Interface", "Routes", "Code", "Data")
+                                else "Code"
+                            ),
                             "line_start": 0,
                             "line_end": 0,
                             "excerpt": None,
@@ -489,18 +510,24 @@ def main() -> None:
             for idx, cand in enumerate(pool, start=1):
                 channels = set(cand.channels)
                 is_protected = cand.protection.value != "none"
-                if "exact" in channels or "diagnostic" in channels or is_protected:
-                    if cand.path not in lanes["direct_anchors"]:
-                        lanes["direct_anchors"].append(cand.path)
-                if "lexical" in channels:
-                    if cand.path not in lanes["text_search"]:
-                        lanes["text_search"].append(cand.path)
-                if "graph" in channels:
-                    if cand.path not in lanes["graph"]:
-                        lanes["graph"].append(cand.path)
-                if "recovery" in channels or "prefix_recovery" in channels or "lexical_recovery" in channels:
-                    if cand.path not in lanes["recovery"]:
-                        lanes["recovery"].append(cand.path)
+                if (
+                    ("exact" in channels or "diagnostic" in channels or is_protected)
+                    and cand.path not in lanes["direct_anchors"]
+                ):
+                    lanes["direct_anchors"].append(cand.path)
+                if "lexical" in channels and cand.path not in lanes["text_search"]:
+                    lanes["text_search"].append(cand.path)
+                if "graph" in channels and cand.path not in lanes["graph"]:
+                    lanes["graph"].append(cand.path)
+                if (
+                    (
+                        "recovery" in channels
+                        or "prefix_recovery" in channels
+                        or "lexical_recovery" in channels
+                    )
+                    and cand.path not in lanes["recovery"]
+                ):
+                    lanes["recovery"].append(cand.path)
                 ranked_candidates.append(
                     {
                         "rank": idx,
@@ -556,8 +583,10 @@ def main() -> None:
 
             mcp_json_packet, mcp_md_packet = asyncio.run(_run_mcp())
 
-            mcp_items = mcp_json_packet.get("items") if isinstance(mcp_json_packet.get("items"), list) else []
-            mcp_paths = mcp_json_packet.get("paths") if isinstance(mcp_json_packet.get("paths"), list) else []
+            raw_items = mcp_json_packet.get("items")
+            mcp_items = raw_items if isinstance(raw_items, list) else []
+            raw_paths = mcp_json_packet.get("paths")
+            mcp_paths = raw_paths if isinstance(raw_paths, list) else []
             final_ranked_paths: list[dict[str, Any]] = []
             for item in mcp_items:
                 p_idx = item.get("p")
@@ -586,10 +615,12 @@ def main() -> None:
                 "payment_ledger",
             ):
                 for nd in out_nodes:
-                    if nd["label"] == target_label or nd["qualname"].endswith(target_label):
-                        if nd["id"] not in bug_path_nodes:
-                            bug_path_nodes.append(nd["id"])
-                            break
+                    if (
+                        (nd["label"] == target_label or nd["qualname"].endswith(target_label))
+                        and nd["id"] not in bug_path_nodes
+                    ):
+                        bug_path_nodes.append(nd["id"])
+                        break
 
             redacted_md, _, _ = redact_production_text(mcp_md_packet)
             redacted_md = redacted_md.replace(str(demo_repo), "checkout-xray")
