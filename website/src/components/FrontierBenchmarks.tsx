@@ -40,8 +40,8 @@ const SMALL_DATA: ScaleBenchmark = {
   split: "Unseen holdout",
   commit: "bed55b4",
   runs: "6 / 6 runs OK",
-  correctnessWith: "100%",
-  correctnessWithout: "100%",
+  correctnessWith: "6/6 tested",
+  correctnessWithout: "6/6 tested",
   metrics: [
     {
       id: "fresh",
@@ -101,8 +101,8 @@ const MEDIUM_DATA: ScaleBenchmark = {
   split: "Unseen holdout",
   commit: "bed55b4",
   runs: "6 / 6 runs OK",
-  correctnessWith: "100%",
-  correctnessWithout: "100%",
+  correctnessWith: "6/6 tested",
+  correctnessWithout: "6/6 tested",
   metrics: [
     {
       id: "fresh",
@@ -162,8 +162,8 @@ const HUGE_INLINE: ScaleBenchmark = {
   split: "Phase 7.6 inline (Task 1)",
   commit: "53cf37e",
   runs: "2 / 2 runs OK",
-  correctnessWith: "100%",
-  correctnessWithout: "100%",
+  correctnessWith: "2/2 tested",
+  correctnessWithout: "2/2 tested",
   metrics: [
     {
       id: "fresh",
@@ -211,7 +211,7 @@ const HUGE_INLINE: ScaleBenchmark = {
     },
   ],
   footnote:
-    "73,771-file polyglot monorepo (.git-stripped). Phase 7.6 zero-spill inline verification (Task 1, 2/2 runs at 100% accuracy).",
+    "73,771-file polyglot monorepo (.git-stripped). Phase 7.6 zero-spill inline verification (Task 1, 2/2 runs matching baseline).",
 };
 
 const TABS: Array<{ id: ScaleId; label: string; sub: string }> = [
@@ -528,7 +528,7 @@ export default function FrontierBenchmarks() {
                 {active.footnote}
               </p>
               <span className="og-chip og-chip-structure font-mono">
-                Correctness: {active.correctnessWith}
+                Matched baseline: {active.correctnessWith}
               </span>
             </div>
           </>
@@ -656,7 +656,7 @@ export default function FrontierBenchmarks() {
                             {sc.label} · {sc.filesLabel}
                           </span>
                           <span className="font-mono" style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
-                            {sc.repo} · {sc.correctnessWith} OK
+                            {sc.repo} · {sc.correctnessWith}
                           </span>
                         </div>
                       </div>

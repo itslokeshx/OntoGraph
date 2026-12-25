@@ -6,22 +6,25 @@ import DocsLayout from "../../layouts/DocsLayout.astro";
   title="MCP Tools"
   current="/docs/tools"
   prev={{ href: "/docs/editors/opencode", label: "OpenCode" }}
-  next={{ href: "/docs/models", label: "Ranking Models" }}
+  next={{ href: "/docs/models", label: "Models & Dataset" }}
 >
   <h1>MCP Tools Reference</h1>
   <p>
-    All tools are read-only, idempotent, non-destructive, and enforce strict argument validation (unknown args return <code>INVALID_INPUT</code>). Responses render as Token-Native Markdown (<code>--wire-format markdown</code>, capped at <code>≤ 9,800 B</code> inline to avoid client disk-spill turns) or JSON (<code>ontograph-pack-v1</code>).
+    All tools are read-only, idempotent, non-destructive, and enforce strict argument validation (unknown args return <code>INVALID_INPUT</code>). Responses render as Token-Native Markdown (<code>--wire-format markdown</code>) clamped via <code>clamp_inline_markdown</code> to <code>&le; 9,800 B</code> inline to avoid client disk-spill turns, or JSON (<code>ontograph-pack-v1</code>).
   </p>
 
-  <h2>Compact profile (<code>--tool-profile compact</code>, 2,101 B — recommended)</h2>
-  <p>Cuts MCP tool-surface overhead by <strong>58.1%</strong> vs the full 7-tool profile (5,017 B):</p>
+  <h2>Compact profile (<code>--tool-profile compact</code>, <code>1,754 B</code> wire — recommended)</h2>
+  <p>
+    Strips redundant JSON Schema titles and nullable wrappers down to <strong><code>1,754 B</code></strong> on the wire (<code>1,613 B</code> compact JSON vs <code>4,380 B</code> compact / <code>4,753 B</code> wire for the full 7-tool profile):
+  </p>
   <ul>
-    <li><strong><code>locate_bug</code></strong> — 1-call context for bugs (default), tasks (<code>task_type="task"</code>), or architecture (<code>task_type="architecture"</code>). Bundles complete/folded code, 1-hop callees/callers, and cross-file links.</li>
-    <li><strong><code>inspect_symbol</code></strong> — symbol lookup batched up to 8 symbols via <code>symbols=[...]</code>, returning bodies and 1-hop dependencies.</li>
-    <li><strong><code>expand_context</code></strong> — expands opaque continuation/fold handles, or returns index status when passed <code>handle="status"</code>.</li>
+    <li><strong><code>locate_bug</code></strong> — 1-call fault localization &amp; query/log/stack-trace triage (default), plus task (<code>task_type="task"</code>) and architecture (<code>task_type="architecture"</code>) modes. Bundles primary code, AST-folded/compressed spans, 1-hop callees/callers, cross-file links, and a compact <code>## Impact</code> caller/test footer.</li>
+    <li><strong><code>inspect_symbol</code></strong> — batched symbol lookup up to <code>8</code> symbols via <code>symbols=[...]</code> with balanced per-symbol byte budgets, returning bodies and 1-hop call-graph dependencies under the <code>&le; 9,800 B</code> clamp.</li>
+    <li><strong><code>expand_context</code></strong> — targeted line-range expansion for opaque continuation/fold handles, or index readiness and session summary when passed <code>handle="status"</code>.</li>
   </ul>
 
-  <h2>Full profile (<code>--tool-profile full</code>, 5,017 B)</h2>
+  <h2>Full profile (<code>--tool-profile full</code>, <code>4,753 B</code> wire)</h2>
+  <p>Optional explicit 7-tool surface for clients or scripts that prefer un-overloaded tools:</p>
   <ul>
     <li><strong><code>get_codebase_context</code></strong> — languages, frameworks, entry points, modules, routes, and boundaries.</li>
     <li><strong><code>get_task_context</code></strong> — prioritized files, symbols, dependencies, and tests (zero ML imports).</li>

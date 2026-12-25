@@ -1,8 +1,9 @@
 # OntoGraph Documentation Index
 
 ## Start Here
-- [`../README.md`](../README.md) — Concise overview, quickstart, minimal MCP config, and verified results.
-- [`TECHNICAL_OVERVIEW.md`](TECHNICAL_OVERVIEW.md) — Complete A–Z technical breakdown: stack, architecture, Pure-NumPy inference, Phase 7 context compiler, ontology, `features-v1`, datasets, held-out & live A/B benchmarks, limitations, and repo layout.
+- [`../README.md`](../README.md) — Concise overview, 2-step `uv` setup, compact MCP toolset, and calibrated v1 results.
+- [`TECHNICAL_OVERVIEW.md`](TECHNICAL_OVERVIEW.md) — Complete A–Z technical breakdown: stack, architecture, Pure-NumPy inference, context compiler, ontology, `features-v1`, datasets, held-out & live A/B benchmarks, limitations, and repo layout.
+- [`DATASET_AND_TRAINING.md`](DATASET_AND_TRAINING.md) — Complete `OntoGraph-20K` v1.1 dataset documentation ([Hugging Face](https://huggingface.co/datasets/itslokeshx/OntoGraph-20K)), graph generation, `compact_gnn` training setup, held-out evaluation, and provenance.
 
 ## MCP & Agent Integration
 - [`mcp/README.md`](mcp/README.md) — Universal client compatibility matrix and honest verification labels.

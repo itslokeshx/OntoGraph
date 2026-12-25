@@ -68,7 +68,7 @@ export default function Installer() {
   const effectiveGlobal = client.default_scope === "global" || (supportsGlobalToggle && globalScope);
   const resolvedProject = quoteShellPath(projectPath);
 
-  const usesUvRun = osKey === "macos" && isDynamic;
+  const usesUvRun = false;
 
   const installLines = useMemo(() => {
     const raw = plat.install[pref].split("\n");
@@ -81,14 +81,14 @@ export default function Installer() {
   const setupFlags = useMemo(() => {
     const parts = ["ontograph setup"];
     if (client.id !== "generic") parts.push(`--client ${client.id}`);
-    if (usesUvRun) parts.push(`--workspace ${resolvedProject}`);
+    parts.push(`--workspace ${resolvedProject}`);
     if (supportsGlobalToggle && globalScope) parts.push("--scope global");
     parts.push("--tool-profile compact", "--wire-format markdown", "--install-rules");
     if (isDynamic) parts.push("--dynamic");
-    return usesUvRun ? `uv run --extra mcp ${parts.join(" ")}` : parts.join(" ");
-  }, [client.id, usesUvRun, resolvedProject, supportsGlobalToggle, globalScope, isDynamic]);
+    return parts.join(" ");
+  }, [client.id, resolvedProject, supportsGlobalToggle, globalScope, isDynamic]);
 
-  const setupCommand = usesUvRun ? setupFlags : `cd ${resolvedProject}\n${setupFlags}`;
+  const setupCommand = setupFlags;
   const targetConfigPath = effectiveGlobal
     ? (client.global_path ?? client.project_path ?? "editor MCP settings")
     : (client.project_path ? `${resolvedProject}/${client.project_path}` : (client.global_path ?? "editor MCP settings"));
@@ -282,7 +282,7 @@ export default function Installer() {
                 Index &amp; connect {client.name} to your project
               </span>
               <span style={{ fontSize: "0.8rem", color: "var(--text-dim)" }}>
-                {usesUvRun ? "Stays inside OntoGraph clone" : "Do not run inside the OntoGraph clone unless indexing OntoGraph itself"}
+                Point --workspace at the repository you want to index
               </span>
             </div>
             <CopyButton text={setupCommand} label="Copy Step 2" />

@@ -7,7 +7,7 @@ import CopyButton from "../components/CopyButton";
 import manifest from "../data/install_manifest.json";
 
 const installCmd = manifest.platforms.linux.install.recommended;
-const verifyCmd = "ontograph ui --workspace /path/to/your/project";
+const verifyCmd = "ontograph doctor --mcp --workspace /path/to/your/project";
 ---
 
 <BaseLayout
@@ -41,8 +41,8 @@ const verifyCmd = "ontograph ui --workspace /path/to/your/project";
           <span class="og-muted-line">where the bug lives.</span>
         </h1>
 
-        <p style="margin: 0; font-size: var(--text-lead); color: var(--text-secondary); max-width: 44ch;">
-          Local-first codebase intelligence MCP server — pure-NumPy GNN ranking, SQLite/FTS5 dependency graph, and zero-spill Markdown context on CPU.
+        <p style="margin: 0; font-size: var(--text-lead); color: var(--text-secondary); max-width: 48ch;">
+          Local-first, CPU-only codebase intelligence MCP server — Pure-NumPy Rel-GATv2 GNN ranking (511.6 KB, 10.5 ms cold), SQLite/FTS5 + OGCSR v1 dependency graph, structural imports across Python, JS/TS, Go, Rust, Java/Kotlin, and C/C++, and &le; 9,800 B zero-spill Markdown.
         </p>
 
         <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; padding-top: 0.35rem;">
@@ -76,7 +76,7 @@ const verifyCmd = "ontograph ui --workspace /path/to/your/project";
           <span class="og-muted-line">Measured across small, medium, and 75K repos.</span>
         </h2>
         <p>
-          Blind headless agent A/B evaluations on .git-stripped repositories comparing native search alone against OntoGraph compact Markdown MCP at 100% task correctness.
+          Blind headless agent A/B evaluations on .git-stripped repositories comparing native search alone against OntoGraph compact Markdown MCP (1,754 B tools/list), matching baseline task correctness across tested runs. Also verified on 17,705-file langgenius/dify (115.6 s cold, 261–268 ms 1-file sync, -52.6% BPE payload tokens across 6 tasks).
         </p>
       </div>
       <FrontierBenchmarks client:visible />
@@ -115,8 +115,8 @@ const verifyCmd = "ontograph ui --workspace /path/to/your/project";
           <h2 style="font-size: var(--text-h2); line-height: 1.08; margin: 0;">
             Setup in under a minute.
           </h2>
-          <p style="margin: 0; color: var(--text-secondary); font-size: var(--text-lead); max-width: 50ch;">
-            Install once, then run <code class="font-mono">ontograph setup</code> inside the codebase you want to index. Zero PyTorch on CPU.
+          <p style="margin: 0; color: var(--text-secondary); font-size: var(--text-lead); max-width: 52ch;">
+            Install once with <code class="font-mono">uv</code>, then connect your MCP client with <code class="font-mono">ontograph setup</code>. Zero PyTorch on CPU.
           </p>
         </div>
 
@@ -136,8 +136,8 @@ const verifyCmd = "ontograph ui --workspace /path/to/your/project";
           "
         >
           <div style="display: grid; gap: 0.18rem; min-width: 0;">
-            <span style="font-size: 0.78rem; color: var(--text-muted);">Verify local status &amp; dashboard on 127.0.0.1:8766</span>
-            <code class="font-mono" style="font-size: 0.8rem; color: var(--structure-text);">ontograph tray  ·  {verifyCmd}</code>
+            <span style="font-size: 0.78rem; color: var(--text-muted);">Verify MCP handshake, index freshness, and Pure-NumPy ranker</span>
+            <code class="font-mono" style="font-size: 0.8rem; color: var(--structure-text);">{verifyCmd}</code>
           </div>
           <CopyButton client:visible text={verifyCmd} label="Copy verify" />
         </div>

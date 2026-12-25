@@ -10,32 +10,30 @@ import DocsLayout from "../../layouts/DocsLayout.astro";
 >
   <h1>Quickstart</h1>
   <p>
-    Target: first verified local MCP handshake in under two minutes for a small repository (excluding slow downloads).
+    Target: first verified local MCP handshake in under two minutes for a small repository using <code>uv</code>.
   </p>
 
-  <h2>1. Install</h2>
+  <h2>1. Install via <code>uv</code></h2>
   <p>
-    OntoGraph <code>1.0.0</code> is not published to PyPI yet (the bare name <code>ontograph</code> is occupied by an unrelated project). Install from your local clone:
+    Bare PyPI <code>ontograph</code> is occupied by an unrelated <code>0.4.0</code> project. Install OntoGraph v1 directly from GitHub with <code>uv</code> (or from an offline wheel via <code>uv tool install "dist/ontograph-1.0.0-py3-none-any.whl[mcp,grammars]"</code>):
   </p>
-  <pre><code>git clone https://github.com/itslokeshx/OntoGraph.git
-cd OntoGraph
-./scripts/install.sh</code></pre>
+  <pre><code>uv tool install "git+https://github.com/itslokeshx/OntoGraph.git[mcp,grammars]"</code></pre>
 
-  <h2>2. Connect a project</h2>
-  <pre><code>cd /path/to/your/project
-ontograph setup --tool-profile compact --wire-format markdown --install-rules</code></pre>
+  <h2>2. Connect your MCP client &amp; verify</h2>
+  <pre><code>ontograph setup --client &lt;client&gt; --workspace /path/to/repo --tool-profile compact --wire-format markdown --install-rules
+ontograph doctor --mcp --workspace /path/to/repo</code></pre>
   <p>
-    Or run non-interactively:
+    Preview changes first with <code>--dry-run</code>:
   </p>
-  <pre><code>ontograph setup --client antigravity --workspace . --tool-profile compact --wire-format markdown --install-rules --dry-run
-ontograph setup --client antigravity --workspace . --tool-profile compact --wire-format markdown --install-rules</code></pre>
+  <pre><code>ontograph setup --client antigravity --workspace /path/to/repo --tool-profile compact --wire-format markdown --install-rules --dry-run
+ontograph setup --client antigravity --workspace /path/to/repo --tool-profile compact --wire-format markdown --install-rules</code></pre>
   <p>
-    <code>ontograph setup</code> checks Python and dependencies, builds the local index under <code>~/.cache/ontograph/</code>, previews editor config changes before writing (keeping backups outside the repo), optionally installs a marked agent rules block (<code>--install-rules</code>), and runs a real temporary STDIO MCP handshake.
+    <code>ontograph setup</code> verifies Python and dependencies, builds the local index under <code>~/.cache/ontograph/</code>, previews editor config changes before writing (keeping backups outside the repo), installs a marked agent rules block (<code>--install-rules</code>), and runs a real temporary STDIO MCP handshake.
   </p>
 
   <h2>3. Use a guided prompt</h2>
   <p>
-    Reload your editor and approve OntoGraph when prompted. For the best token and latency savings, use a <strong>guided prompt</strong> that tells the agent to call <code>locate_bug</code> first instead of falling back to broad <code>grep</code>/<code>rg</code> loops:
+    Reload your editor and approve OntoGraph when prompted. For strong token and latency savings, use a <strong>guided prompt</strong> that directs the agent to call <code>locate_bug</code> first instead of falling back to broad <code>grep</code>/<code>rg</code> loops:
   </p>
   <pre><code>Use OntoGraph MCP: call locate_bug once first for this issue (do not pre-read all tool schemas or run broad grep/rg/find first). Trust every [COMPLETE] and [COMPLETE FILE] block without re-reading delivered ranges. If anything is still missing, fetch all gaps in one parallel batch (inspect_symbol or targeted line reads), skip test files unless asked, and answer as soon as the root cause, execution path, and exact fix are verified.</code></pre>
   <p>
@@ -44,6 +42,6 @@ ontograph setup --client antigravity --workspace . --tool-profile compact --wire
 
   <h2>Multiple repositories</h2>
   <p>
-    Install OntoGraph once globally. For each additional repository, run <code>ontograph setup --workspace /path/to/other-repo</code>. Every repository gets an isolated index.
+    Install OntoGraph once globally. For each additional repository, run <code>ontograph setup --client &lt;client&gt; --workspace /path/to/other-repo --tool-profile compact --wire-format markdown --install-rules</code> (or pass <code>--dynamic</code> with <code>--allowed-root</code>). Every repository gets an isolated index.
   </p>
 </DocsLayout>

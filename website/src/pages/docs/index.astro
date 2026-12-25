@@ -15,26 +15,26 @@ import manifest from "../../data/install_manifest.json";
 
   <h2>MCP tool profiles</h2>
   <p>
-    The recommended <code>compact</code> profile cuts tool schema overhead by <strong>58.1%</strong> (<code>2,101 B</code> vs <code>5,017 B</code> for default <code>full</code>) while preserving all core localization, symbol lookup, and progressive expansion workflows.
+    The recommended <code>compact</code> profile exposes 3 tools at <strong><code>1,754 B</code></strong> wire <code>tools/list</code> (<code>1,613 B</code> compact JSON vs <code>4,380 B</code> compact / <code>4,753 B</code> wire for <code>full</code>) while keeping all localization, symbol inspection, and expansion workflows.
   </p>
 
   <table>
     <thead>
       <tr>
         <th>Profile</th>
-        <th>Size</th>
+        <th>Wire Size</th>
         <th>Exposed read-only tools</th>
       </tr>
     </thead>
     <tbody>
       <tr>
         <td><code>--tool-profile compact</code> (recommended)</td>
-        <td><code>2,101 B</code></td>
+        <td><code>1,754 B</code></td>
         <td><code>locate_bug</code> (bugs, tasks, architecture), batched <code>inspect_symbol</code> (up to 8 symbols), <code>expand_context</code> (handles &amp; <code>handle="status"</code>)</td>
       </tr>
       <tr>
-        <td><code>--tool-profile full</code> (default)</td>
-        <td><code>5,017 B</code></td>
+        <td><code>--tool-profile full</code> (optional)</td>
+        <td><code>4,753 B</code></td>
         <td><code>get_codebase_context</code>, <code>get_task_context</code>, <code>locate_bug</code>, <code>find_symbol</code>, <code>trace_dependencies</code>, <code>expand_context</code>, <code>get_index_status</code></td>
       </tr>
     </tbody>
@@ -81,7 +81,7 @@ import manifest from "../../data/install_manifest.json";
   <h2>Supported languages</h2>
   <ul>
     <li><strong>Deep Tree-sitter AST &amp; semantic resolution:</strong> Python, JavaScript / JSX, TypeScript / TSX (imports, calls, routes, data models, cross-boundary HTTP/literal links).</li>
-    <li><strong>Universal Tags (<code>[grammars]</code>) with call resolution:</strong> Java, Go, Rust, C, C++, C#, PHP, Ruby, Kotlin, Swift, Dart (<code>poly10k</code>: 5,000 trusted call edges).</li>
+    <li><strong>Universal Tags (<code>[grammars]</code>) with structural imports &amp; calls:</strong> Go (<code>go.mod</code> module prefixes), Rust (<code>crate::</code>/<code>super::</code>/<code>self::</code>/<code>mod</code>), Java &amp; Kotlin (package paths &amp; <code>import static</code>), C/C++ (quoted <code>#include</code> &amp; include roots), plus C#, PHP, Ruby, Swift, and Dart (<code>poly10k</code>: 5,000 trusted call edges).</li>
     <li><strong>Passive SCIP auto-discovery:</strong> Reads valid local <code>index.scip.json</code> / <code>.ontograph/scip.json</code> artifacts with SHA-256 freshness validation without executing build toolchains.</li>
   </ul>
 
@@ -98,7 +98,7 @@ import manifest from "../../data/install_manifest.json";
   <ul>
     <li><a href="/setup" class="og-link">Setup &amp; client tabs</a> — interactive command generator for 13 MCP editors.</li>
     <li><a href="/docs/tools" class="og-link">MCP tools reference</a> — full tool semantics and session anti-churn memory.</li>
-    <li><a href="/docs/models" class="og-link">Ranking models</a> — Pure-NumPy <code>compact_gnn</code>, <code>lgb_tuned</code>, and <code>light_c1</code>.</li>
+    <li><a href="/docs/models" class="og-link">Models &amp; dataset</a> — <code>OntoGraph-20K</code> (Hugging Face), Pure-NumPy <code>compact_gnn</code>, <code>lgb_tuned</code>, and <code>light_c1</code>.</li>
     <li><a href="/docs/security" class="og-link">Security &amp; privacy</a> — read-only confinement, redaction, and loopback-only defaults.</li>
     <li><a href="/how-it-works" class="og-link">How It Works</a> — 3D pipeline flow and frozen Phase 3 academic results.</li>
   </ul>

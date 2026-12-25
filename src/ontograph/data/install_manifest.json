@@ -24,8 +24,8 @@
         "uv (recommended) or pipx / pip"
       ],
       "install": {
-        "recommended": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\n./scripts/install.sh\ncd /path/to/your/project\nontograph setup --tool-profile compact --wire-format markdown --install-rules",
-        "advanced": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\n./scripts/install.sh --with-lightgbm\ncd /path/to/your/project\nontograph setup --tool-profile compact --wire-format markdown --install-rules --dynamic"
+        "recommended": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git[mcp,grammars]\"\nontograph setup --workspace /path/to/your/project --tool-profile compact --wire-format markdown --install-rules",
+        "advanced": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git[mcp,grammars]\"\nontograph setup --workspace /path/to/your/project --tool-profile compact --wire-format markdown --install-rules --dynamic"
       },
       "uninstall": "uv tool uninstall ontograph\nrm -rf ~/.cache/ontograph"
     },
@@ -39,8 +39,8 @@
         "uv (recommended) or pipx / pip"
       ],
       "install": {
-        "recommended": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\nuv build\nuv tool install \"dist/ontograph-1.0.0-py3-none-any.whl[mcp]\"\ncd /path/to/your/project\nontograph setup --tool-profile compact --wire-format markdown --install-rules",
-        "advanced": "git clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\nuv sync --locked --extra mcp\nuv run --extra mcp ontograph setup --workspace /path/to/your/project --tool-profile compact --wire-format markdown --install-rules --dynamic"
+        "recommended": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git[mcp,grammars]\"\nontograph setup --workspace /path/to/your/project --tool-profile compact --wire-format markdown --install-rules",
+        "advanced": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git[mcp,grammars]\"\nontograph setup --workspace /path/to/your/project --tool-profile compact --wire-format markdown --install-rules --dynamic"
       },
       "uninstall": "uv tool uninstall ontograph\nrm -rf ~/.cache/ontograph"
     },
@@ -54,8 +54,8 @@
         "uv (recommended) inside WSL"
       ],
       "install": {
-        "recommended": "# Native Windows PowerShell\ngit clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\npowershell -ExecutionPolicy Bypass -File .\\scripts\\install.ps1\ncd C:\\path\\to\\your\\project\nontograph setup --tool-profile compact --wire-format markdown --install-rules",
-        "advanced": "# Inside WSL2 terminal (with optional LightGBM / fast ranker)\ngit clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\n./scripts/install.sh --with-lightgbm\ncd /path/to/your/project\nontograph setup --tool-profile compact --wire-format markdown --install-rules --dynamic"
+        "recommended": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git[mcp,grammars]\"\nontograph setup --workspace /path/to/your/project --tool-profile compact --wire-format markdown --install-rules",
+        "advanced": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git[mcp,grammars]\"\nontograph setup --workspace /path/to/your/project --tool-profile compact --wire-format markdown --install-rules --dynamic"
       },
       "uninstall": "uv tool uninstall ontograph\nrm -rf ~/.cache/ontograph"
     }
@@ -95,7 +95,7 @@
       "cli_template": "agy mcp add {name} {command} serve --workspace {workspace} --transport stdio --bug-mode {mode} --budget {budget}",
       "verification_status": "VERIFIED",
       "status_label": "Live A/B verified",
-      "status_note": "Verified headless via agy CLI (gemini-helium-medium) with compact 3-tool profile, Markdown wire format, and GEMINI.md rules: 100% unguided Call-1 adoption and 1.000 correctness across SQLAlchemy, NestJS, and PostHog. Interactive GUI untested.",
+      "status_note": "Verified headless via agy CLI (gemini-helium-medium) with compact 3-tool profile, Markdown wire format, and GEMINI.md rules: Call-1 pickup across all tested unguided runs and matched baseline task correctness across SQLAlchemy, NestJS, and PostHog. Interactive GUI untested.",
       "reload_hint": "Restart or reload Antigravity and confirm OntoGraph appears in MCP settings."
     },
     {

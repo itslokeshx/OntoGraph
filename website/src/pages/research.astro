@@ -30,14 +30,14 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
     <h2>Dataset and split isolation</h2>
     <p>
-      Across <code>17,124</code> eligible cases, <code>17,068</code> pre-fix graphs were generated (<code>13,227</code> train, <code>1,951</code> validation, <code>1,890</code> held-out test) with zero cross-split overlap across repository, owner, family, commit, statement hash, and patch hash.
+      The <a href="https://huggingface.co/datasets/itslokeshx/OntoGraph-20K" target="_blank" rel="noreferrer" class="og-link">OntoGraph-20K v1.1</a> corpus contains <code>17,278</code> curated bug instances across <code>4,724</code> repositories (<code>15,278</code> train+val rows hosted on Hugging Face). Across <code>17,124</code> eligible cases, <code>17,068</code> pre-fix graphs were generated (<code>13,227</code> train, <code>1,951</code> validation, <code>1,890</code> held-out test) with zero cross-split overlap across repository, canonical owner, family, commit, statement hash, and patch hash.
     </p>
     <p>
-      On <code>1,892</code> held-out cases, file ranking nDCG@10 was <code>0.61</code> versus <code>0.55</code> for BM25 (single training seed).
+      On <code>1,892</code> held-out cases (<code>912</code> repo families), <code class="font-mono">compact_gnn</code> reached <code>0.6116</code> nDCG@10 and <code>0.8916</code> Hit@10 versus <code>0.5487</code> nDCG@10 for BM25 (single training seed 42).
     </p>
 
     <p>
-      Read the full <a href="https://github.com/itslokeshx/OntoGraph/blob/main/docs/TECHNICAL_OVERVIEW.md" target="_blank" rel="noreferrer" class="og-link">Technical Overview on GitHub</a>.
+      Explore the full <a href="/docs/models" class="og-link">Models &amp; Dataset card</a> or read the <a href="https://github.com/itslokeshx/OntoGraph/blob/main/docs/DATASET_AND_TRAINING.md" target="_blank" rel="noreferrer" class="og-link">Dataset &amp; Training documentation on GitHub</a>.
     </p>
   </article>
 </BaseLayout>

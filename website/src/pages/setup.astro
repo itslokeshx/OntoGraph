@@ -6,14 +6,13 @@ import CopyButton from "../components/CopyButton";
 const guidedBugPrompt = `Use OntoGraph MCP: call locate_bug once first for this issue (do not pre-read all tool schemas or run broad grep/rg/find first). Trust every [COMPLETE] and [COMPLETE FILE] block without re-reading delivered ranges. If anything is still missing, fetch all gaps in one parallel batch (inspect_symbol or targeted line reads), skip test files unless asked, and answer as soon as the root cause, execution path, and exact fix are verified.`;
 const contributorPrompt = `Read AGENTS.md first before inspecting or editing any files. Keep frozen research artifacts untouched, follow existing conventions, run ruff check, mypy, and pytest (plus website typecheck and build for UI changes), and report exact results.`;
 const indexCmd = "ontograph index /path/to/your/project";
-const trayCmd = "ontograph tray";
-const uiCmd = "ontograph ui --workspace /path/to/your/project";
 const doctorCmd = "ontograph doctor --mcp --workspace /path/to/your/project";
+const wheelCmd = 'uv tool install "dist/ontograph-1.0.0-py3-none-any.whl[mcp,grammars]"';
 ---
 
 <BaseLayout
   title="Setup — OntoGraph"
-  description="Two-step local install, project indexing guide, guided prompt template, IDE rules for Antigravity, Claude Code, Cursor, VS Code, Windsurf, and OpenCode, and local loopback verification."
+  description="Two-step uv MCP install, project indexing guide, guided prompt template, IDE rules for 13 MCP clients, and ontograph doctor verification."
   dimBackdrop={true}
 >
   <section
@@ -22,11 +21,11 @@ const doctorCmd = "ontograph doctor --mcp --workspace /path/to/your/project";
   >
     <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.65rem; max-width: 66ch; min-width: 0;">
       <h1 style="font-size: var(--text-h2); line-height: 1.08; margin: 0;">
-        Install once. Index any project.<br />
+        Install once with uv. Index any project.<br />
         <span class="og-muted-line">Zero PyTorch. Runs locally on CPU.</span>
       </h1>
       <p style="margin: 0; font-size: var(--text-lead); color: var(--text-secondary);">
-        Install OntoGraph once from source, then run <code class="font-mono">ontograph setup</code> inside the codebase you want to index. Pure-NumPy <code class="font-mono">compact_gnn</code> runs in 63.4 MiB RSS with zero external LLM calls and never edits your source files.
+        Install OntoGraph once via <code class="font-mono">uv tool install</code>, then run <code class="font-mono">ontograph setup</code> for your editor and workspace. Pure-NumPy <code class="font-mono">compact_gnn</code> runs in 63.4 MiB RSS with zero external LLM calls and never mutates your source files.
       </p>
     </div>
 
@@ -115,7 +114,7 @@ const doctorCmd = "ontograph doctor --mcp --workspace /path/to/your/project";
       <div style="display: grid; gap: 0.35rem;">
         <h2 style="margin: 0; font-size: var(--text-h3); font-weight: 500;">Pre-index &amp; verify locally</h2>
         <p style="margin: 0; font-size: 0.9rem; color: var(--text-muted);">
-          Pre-index a specific codebase, run a live MCP handshake check, or inspect freshness and ranker status on the loopback-only dashboard (<code class="font-mono">http://127.0.0.1:8766</code>).
+          Pre-index a specific codebase, run a live STDIO MCP handshake check, or install from an offline wheel.
         </p>
       </div>
 
@@ -144,25 +143,15 @@ const doctorCmd = "ontograph doctor --mcp --workspace /path/to/your/project";
           style="padding: 1rem; border-radius: var(--radius-md); background: var(--surface-sunk); border: 1px solid var(--border); display: grid; gap: 0.6rem; min-width: 0;"
         >
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
-            <span style="font-size: 0.82rem; font-weight: 500;">Local dashboard (127.0.0.1:8766)</span>
-            <CopyButton client:load text={uiCmd} label="Copy" />
+            <span style="font-size: 0.82rem; font-weight: 500;">Offline wheel install</span>
+            <CopyButton client:load text={wheelCmd} label="Copy" />
           </div>
-          <pre class="og-code-well" style="margin: 0; padding: 0.65rem 0.75rem; font-size: 0.76rem;"><code>{uiCmd}</code></pre>
-        </div>
-
-        <div
-          style="padding: 1rem; border-radius: var(--radius-md); background: var(--surface-sunk); border: 1px solid var(--border); display: grid; gap: 0.6rem; min-width: 0;"
-        >
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
-            <span style="font-size: 0.82rem; font-weight: 500;">Desktop tray launcher</span>
-            <CopyButton client:load text={trayCmd} label="Copy" />
-          </div>
-          <pre class="og-code-well" style="margin: 0; padding: 0.65rem 0.75rem; font-size: 0.76rem;"><code>{trayCmd}</code></pre>
+          <pre class="og-code-well" style="margin: 0; padding: 0.65rem 0.75rem; font-size: 0.76rem;"><code>{wheelCmd}</code></pre>
         </div>
       </div>
 
       <p style="margin: 0; font-size: 0.82rem; color: var(--text-muted);">
-        Note: The bare PyPI package name <code class="font-mono">ontograph</code> is occupied by an unrelated 0.4.0 project. Always install from this repository or an offline wheel (<code class="font-mono">./scripts/install.sh --from dist/ontograph-1.0.0-py3-none-any.whl</code>).
+        Note: The bare PyPI package name <code class="font-mono">ontograph</code> is occupied by an unrelated 0.4.0 project. Install v1 cleanly from GitHub via <code class="font-mono">uv</code> or an offline wheel above (a distinct PyPI package name such as <code class="font-mono">ontograph-mcp</code> is planned).
       </p>
     </div>
   </section>

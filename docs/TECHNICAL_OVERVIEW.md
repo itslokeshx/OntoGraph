@@ -7,6 +7,7 @@ For quick installation and minimal client setup, see the root [`README.md`](../R
 - **Version:** `1.0.0` on `main` (pre-PyPI publication)
 - **License:** MIT ([`LICENSE`](../LICENSE)) for source code *(raw datasets `Corpus/`, `data/phase03*` stay private; trained weights stay outside the wheel pending upstream dataset-term review — [`release/licensing_review.md`](release/licensing_review.md))*
 - **Binding v1 spec:** [`blueprints/v1-final-architecture.pdf`](blueprints/v1-final-architecture.pdf)
+- **Dataset & training reference:** [`DATASET_AND_TRAINING.md`](DATASET_AND_TRAINING.md) · [`OntoGraph-20K` on Hugging Face](https://huggingface.co/datasets/itslokeshx/OntoGraph-20K)
 - **Frozen held-out evaluation:** [`../reports/phase03/test_evaluation_protocol.md`](../reports/phase03/test_evaluation_protocol.md) · [`../reports/phase03/test_final_evaluation.md`](../reports/phase03/test_final_evaluation.md)
 - **Phase 6 & Phase 7 reports:** [`../reports/phase06_research/frontier_upgrade_final_report.md`](../reports/phase06_research/frontier_upgrade_final_report.md) · [`../reports/phase07_universal/phase07_final_report.md`](../reports/phase07_universal/phase07_final_report.md)
 - **ADRs & security:** [`adr/README.md`](adr/README.md) · [`security/threat_model.md`](security/threat_model.md)
@@ -161,7 +162,9 @@ Digest: `1347d8e6ea62edae0af02394c5b8e55cfff2b26488c85db3ce6ce3fb95552bb2` · On
 | **Phase 4A–4G** | TOCTOU-safe inference, diagnostic processor, 9-intent intelligence, `ontograph-pack-v1`, MCP server (`mcp==2.4.0`), `proxy_headers=False`, `32/32` conformance, `0.1.0rc1` RC, MIT license | **G4 `PASS_WITH_WARNINGS`** ([`reports/phase04/`](../reports/phase04/)) |
 | **Phase 5A–5E.3** | Unified expansion store, NL morph/prefix recovery, MCP progress notifications, optional tray UI, behavioral span selection, post-pack delivery accounting, pre-registered agent eval harness | Verified ([`reports/phase05/`](../reports/phase05/)) |
 | **Phase 6 (`P0`/`P1`/`R0`/`R1`)** | Pure-NumPy `compact_gnn` default (`torch_imported=False`), parallel Merkle/dirty-path/inotify sync, AST folding, `poly10k` Universal Tags calls + passive SCIP, schema slimming, `R0` inference controls, `R1` fusion ablation (rejected as neutral) | **PASS** (R0 GPU retrain pending; [`frontier_upgrade_final_report.md`](../reports/phase06_research/frontier_upgrade_final_report.md)) |
-| **Phase 7.1–7.6** | Universal Cross-IDE Token Compiler: concave knapsack, 3-pass folding, docstring compaction, Token-Native Markdown (`<= 9,800 B` zero-spill), `compact` 3-tool profile (`2,101 B`), batched `inspect_symbol`, cross-tool anti-churn, `--install-rules`, sub-second 75K SQLite, live headless `agy` A/B across 3 scales | **PASS** ([`phase07_final_report.md`](../reports/phase07_universal/phase07_final_report.md)) |
+| **Phase 7.1–7.6** | Universal Cross-IDE Token Compiler: concave knapsack, 3-pass folding, docstring compaction, Token-Native Markdown (`<= 9,800 B` zero-spill), `compact` 3-tool profile, batched `inspect_symbol`, cross-tool anti-churn, `--install-rules`, sub-second 75K SQLite, live headless `agy` A/B across 3 scales | **PASS** ([`phase07_final_report.md`](../reports/phase07_universal/phase07_final_report.md)) |
+| **Phase 8** | Core Token-Compiler & Call-1 Precision Upgrade: executable body vs docstring hit weighting (`0.25×` docstring discount), `#1`-file primary floor, universal `compress_long_span()`, session-dedup budget reallocation, compact `## Impact` caller/test footer, and `tools/list` schema stripping (`1,754 B` wire / `1,613 B` compact JSON) | **PASS** (`pytest` regression suite) |
+| **Phase 9** | All-Scale (`10` to `75K` files) & Polyglot Hardening: bounded-RAM streaming cold index (`forkserver` MP, zero multi-threaded `fork()` warnings), slim SQLite (`contentless_delete=1` FTS5 on SQLite `>= 3.43` with pre-`3.43` fallback, `4.72×` smaller `fts_docs`; zlib `extraction_cache`; internal-only `refs`), confidence-gated adaptive packing, all-language comment/docstring compaction, universal `< 5%` AST error-ratio parse gating, repo-adaptive path-segment IDF, and structural import/call resolution for Go (`go.mod`), Rust (`crate::`/`super::`/`self::`/`mod`), Java/Kotlin, and C/C++. Measured on `17,705`-file `langgenius/dify`: `115.6 s` cold (`1,155 MiB` peak RSS), `261–268 ms` 1-file sync, `-52.6%` BPE payload tokens across 6 tasks (`7/7` responses `<= 9,800 B`). | **PASS** (`374 passed, 11 skipped`) |
 
 | Gate | Criteria | Status |
 | --- | --- | --- |
@@ -249,13 +252,13 @@ All runs executed sequentially on `.git`-stripped workspaces (`gemini-helium-med
 | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | **`sqlalchemy/sqlalchemy`** (`697` Py, unseen, `bed55b4`) | `6/6` | `baseline` | `31,912` | `89,935` | `37,793` | `31.2s` | `6.0` | `0 / 0` | `0%` | `1.000` |
 | | | `guided` | **`27,355` (`-14.3%`)** | `93,569` (`+4.0%`) | **`32,203` (`-14.8%`)** | **`27.9s` (`-10.5%`)** | **`5.0` (`-16.7%`)** | `1 / 1` | — | `1.000` |
-| | | `unguided` | **`31,498` (`-1.3%`)** | `122,472` (`+36.2%`; T1 **`-22.2%`**) | **`37,293` (`-1.3%`)** | `36.5s` (T1 `-2.7%`) | `7.5` | `1 / 1` | **`100%`** | `1.000` |
-| **`nestjs/nest`** (`2,761` TS, unseen, `bed55b4`) | `6/6` | `baseline` | `37,702` | `182,054` | `43,036` | `51.7s` | `18.0` | `0 / 0` | `0%` | `1.000` |
+| | | `unguided` | **`31,498` (`-1.3%`)** | `122,472` (`+36.2%`; T1 **`-22.2%`**) | **`37,293` (`-1.3%`)** | `36.5s` (T1 `-2.7%`) | `7.5` | `1 / 1` | **`2/2`** | `1.000` |
+| **`nestjs/nest`** (`2,761` TS, unseen, `bed55b4`) | `6/6` | `baseline` | `37,702` | `182,054` | `43,036` | `51.7s` | `18.0` | `0 / 0` | `0/2` | `1.000` |
 | | | `guided` | **`30,729` (`-18.5%`)** | **`114,656` (`-37.0%`)** | **`36,315` (`-15.6%`)** | **`37.5s` (`-27.4%`)** | **`10.0` (`-44.4%`)** | `1 / 1` | — | `1.000` |
-| | | `unguided` | **`34,937` (`-7.3%`)** | **`153,424` (`-15.7%`)** | **`39,252` (`-8.8%`)** | **`34.8s` (`-32.7%`)** | **`11.5` (`-36.1%`)** | `1 / 1` | **`100%`** | `1.000` |
-| **`PostHog/posthog`** (`73,771` files, `28e51a8` 18-run) | `18/18` | `baseline` | `46,735` | `252,669` (`med 232,582`) | `53,862` | `44.2s` | `11.0` | `0 / 0` | `0%` | `0.990` |
+| | | `unguided` | **`34,937` (`-7.3%`)** | **`153,424` (`-15.7%`)** | **`39,252` (`-8.8%`)** | **`34.8s` (`-32.7%`)** | **`11.5` (`-36.1%`)** | `1 / 1` | **`2/2`** | `1.000` |
+| **`PostHog/posthog`** (`73,771` files, `28e51a8` 18-run) | `18/18` | `baseline` | `46,735` | `252,669` (`med 232,582`) | `53,862` | `44.2s` | `11.0` | `0 / 0` | `0/6` | `0.990` |
 | | | `guided` | **`35,532` (`-24.0%`)** | **`241,468` (`-4.4%`)** | **`42,035` (`-22.0%`)** | `46.2s` | **`4.8` (`-56.1%`)** | `2.8 / 2.2` | — | **`1.000`** |
-| | | `unguided` | `51,064` (`+9.3%`) | `255,026` (**`med -10.7%`**) | `57,727` | **`42.4s` (`-4.1%`)** | **`6.7` (`-39.4%`)** | `2.0 / 1.0` | **`100%`** | **`1.000`** |
+| | | `unguided` | `51,064` (`+9.3%`) | `255,026` (**`med -10.7%`**) | `57,727` | **`42.4s` (`-4.1%`)** | **`6.7` (`-39.4%`)** | `2.0 / 1.0` | **`6/6`** | **`1.000`** |
 | **`PostHog` Task 1 inline** (`53cf37e`) | `2/2` | `guided` vs `base` | **`43,094` vs `63,333` (`-32.0%`)** | **`139,466` vs `256,987` (`-45.7%`)** | **`47,940` vs `70,689` (`-32.2%`)** | **`29.1s` vs `42.6s` (`-31.7%`)** | **`2` vs `7` (`-71.4%`)** | `1 / 1` | — | `1.000` |
 
 ### 9B. Natural Ablation: Real Markdown vs Escaped JSON (`compact` + rules)

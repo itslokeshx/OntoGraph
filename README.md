@@ -1,58 +1,65 @@
 # OntoGraph
 
-Local-first, read-only codebase intelligence MCP server for AI coding agents.
+Local-first, CPU-only, read-only code intelligence and fault-localization MCP server for AI coding agents — zero external LLM calls, zero PyTorch on the read path, zero repository writes.
 
-Indexes repositories offline into SQLite/FTS5, a content-addressed source cache, and an immutable dependency graph (`OGCSR v1`). Serves compact, evidence-backed Markdown over STDIO or loopback Streamable HTTP — zero external LLM calls, zero PyTorch on the read path, zero repository writes.
+Indexes repositories offline into SQLite/FTS5, a packed content-addressed source cache, and an `mmap` binary dependency graph (`OGCSR v1`), then ranks bug-localization candidates with a **Pure-NumPy Rel-GATv2 GNN** (`511.6 KB`, `10.5 ms` cold init) and returns compact, evidence-backed Markdown (`<= 9,800 B` inline).
 
-[Website](https://ontograph-beta.vercel.app) · [Technical Overview](docs/TECHNICAL_OVERVIEW.md) · [Client Setup](docs/mcp/clients.md) · [Agent Guide](AGENTS.md) · `v1.0.0` · `Python 3.11+` · `MIT`
+[Docs & Live Site](https://ontograph-beta.vercel.app/) · [Quickstart](https://ontograph-beta.vercel.app/docs/quickstart) · [Models & Dataset](https://ontograph-beta.vercel.app/docs/models) · [OntoGraph-20K (Hugging Face)](https://huggingface.co/datasets/itslokeshx/OntoGraph-20K) · `v1.0.0` · `Python 3.11+` · `MIT`
 
-## Why OntoGraph
+## Quickstart (2-Step MCP Setup)
 
-- **Pure-NumPy GNN ranking:** `compact_gnn` (`Rel-GATv2`) runs on CPU in `10.54 ms` cold init / `63.36 MiB` RSS with `torch_imported = false`, plus `lgb_tuned` and zero-ML `light_c1` fallbacks.
-- **Compact MCP surface:** Default `compact` profile exposes 3 tools (`locate_bug`, batched `inspect_symbol`, `expand_context`) at `2,101 B` (`-58.1%` vs `full` 7-tool `5,017 B`).
-- **Zero-spill Markdown:** Capped at `<= 9,800 B` inline with AST branch folding, 1-hop caller/callee bundling, and session anti-churn memory.
-- **Polyglot & fast sync:** Tree-sitter ASTs (`Python`, `JS/JSX`, `TS/TSX`), optional Universal Tags (`[grammars]`), passive SCIP discovery, Merkle + git dirty-path sync, and Linux `inotify`.
+Requires Python `3.11+`, Git, and [`uv`](https://docs.astral.sh/uv/).
 
-## Quickstart
-
-Requires **Linux** (or **WSL2** on Windows), Git, Python `3.11+`, and [`uv`](https://docs.astral.sh/uv/).
+**Step 1 — Install (via `uv`):**
 
 ```bash
-git clone https://github.com/itslokeshx/OntoGraph.git
-cd OntoGraph
-./scripts/install.sh
-cd /path/to/your/project
-ontograph setup --tool-profile compact --wire-format markdown --install-rules
+uv tool install "git+https://github.com/itslokeshx/OntoGraph.git[mcp,grammars]"
 ```
 
-The bare PyPI name `ontograph` is occupied by an unrelated package, so install from source or an offline wheel (`./scripts/install.sh --from dist/ontograph-1.0.0-py3-none-any.whl`). Verify anytime with:
+> Bare PyPI `ontograph` is an unrelated package (`0.4.0`). v1 installs directly from GitHub via `uv` (or from an offline wheel via `uv tool install "dist/ontograph-1.0.0-py3-none-any.whl[mcp,grammars]"`; a distinct PyPI name such as `ontograph-mcp` is planned for public registry publishing).
+
+**Step 2 — Connect your MCP client & verify:**
 
 ```bash
+ontograph setup --client <client> --workspace /path/to/repo --tool-profile compact --wire-format markdown --install-rules
 ontograph doctor --mcp --workspace /path/to/repo
-ontograph ui --workspace /path/to/repo
 ```
 
-Pass `--dynamic` (with `--allowed-root /path/to/projects`) to switch repositories automatically. For best token savings, give your agent a **guided prompt** (e.g., `"Use OntoGraph MCP: call locate_bug once first, trust [COMPLETE] blocks, and stop once verified"`). Contributing with an AI agent? Have it read [`AGENTS.md`](AGENTS.md) first. Supports 13 MCP clients including Antigravity, OpenCode, VS Code, Cursor, Claude Code, Codex, Gemini CLI, and Windsurf.
+Supports 13 MCP clients (`claude-code`, `cursor`, `antigravity`, `vscode`, `windsurf`, `codex`, `opencode`, `gemini-cli`, `cline`, `roo-code`, `jetbrains`, `devin`, `generic`). See [`docs/mcp/README.md`](docs/mcp/README.md) and the [Setup guide](https://ontograph-beta.vercel.app/setup) for client configs and `--dynamic` multi-repo mode.
 
-## Results
+## Compact MCP Toolset
 
-| Evaluation | Outcome |
+Default `--tool-profile compact` exposes 3 read-only tools (`1,754 B` `tools/list` wire payload; `<= 9,800 B` zero-spill Markdown):
+
+| Tool | Role |
 | --- | --- |
-| **Held-out bug localization** (`n = 1,892`, seed `42`) | `compact_gnn` `0.6116` `nDCG@10` / `0.8916` `Hit@10` vs `lgb_tuned` `0.6051` and `light_c1` `0.5490` |
-| **Pure-NumPy runtime** | `2.44e-6` max diff vs PyTorch · `10.54 ms` cold init · `8.58 ms` warm `locate_bug` p50 |
-| **50K sync & polyglot calls** | `13.70 s` cold · `61.6–107.3 ms` 1-file dirty sync · `poly10k`: `5,000` call edges |
-| **Live A/B (`nestjs/nest`, `2,761` TS files)** | `-37.0%` cumulative input · `-18.5%` fresh input · `-27.4%` wall time (`100%` accuracy) |
-| **Live A/B (`sqlalchemy`, `697` Py files)** | `-14.3%` fresh input · `-14.8%` total tokens · `-10.5%` wall time (`100%` accuracy) |
-| **Live A/B (`PostHog`, `73,771` files)** | T1 inline: `-45.7%` cumulative · `-32.0%` fresh · `-31.7%` wall time (`18`-run suite: `-24.0%` fresh, `100%` accuracy) |
+| `locate_bug` | Fault localization, query/log/stack-trace triage, and task/architecture context |
+| `inspect_symbol` | Batched symbol lookup (`<= 8` symbols) and 1-hop call-graph inspection |
+| `expand_context` | Targeted line-range expansion for folded regions (or `handle="status"`) |
 
-*Scope limits:* Final unseen `bed55b4` checks use `n=1` repeat per task (2 tasks per repo), and frozen Phase 3 uses single seed `42`. Full methodology and CIs are in [`reports/phase03/test_final_evaluation.md`](reports/phase03/test_final_evaluation.md), [`reports/phase06_research/frontier_upgrade_final_report.md`](reports/phase06_research/frontier_upgrade_final_report.md), and [`reports/phase07_universal/phase07_final_report.md`](reports/phase07_universal/phase07_final_report.md).
+## Calibrated v1 Results
 
-## Limitations
+| Benchmark | Measured Outcome |
+| --- | --- |
+| **Held-out GNN fault localization** (`n = 1,892`, `912` repo families, seed `42`) | `compact_gnn` `0.6116` `nDCG@10` · `0.6345` `MRR` · `0.8916` `Hit@10` (`+0.0630` over BM25; `+0.0103` over MLP; `511.6 KB` Pure-NumPy CPU, `10.5 ms` cold) |
+| **Live headless `agy` A/B — `sqlalchemy`** (`697` Py files, `.git`-stripped) | `-14.8%` total tokens · `-14.3%` fresh input · `-10.5%` wall time (matched baseline on tested tasks, `6/6` runs) |
+| **Live headless `agy` A/B — `nestjs/nest`** (`2,761` TS files, `.git`-stripped) | `-37.0%` cumulative input · `-18.5%` fresh input · `-27.4%` wall time (matched baseline on tested tasks, `6/6` runs) |
+| **Live headless `agy` A/B — `PostHog`** (`73,771` files, `.git`-stripped) | Task 1 inline `-45.7%` cumulative input / `-32.0%` fresh / `-31.7%` wall time (`18`-run suite `-24.0%` fresh; matched baseline on tested runs) |
+| **Scale & sync — `langgenius/dify`** (`17,705` Py+TS/TSX files) | `115.6 s` cold index (`1,155 MiB` peak RSS) · `261–268 ms` 1-file sync · `-52.6%` BPE payload tokens across 6 tasks (`7/7` responses `<= 9,800 B`) |
 
-- Core wheel omits trained weights and optional ML packages (`ontograph runtime provision-model` provisions locally; no auto-downloads).
-- Verified on Linux (`stdio` default, loopback HTTP); macOS and native Windows NTFS parity remain unverified (use WSL2).
-- Deep AST extraction covers `Python`, `JS/JSX`, and `TS/TSX`; other languages use Universal Tags (`[grammars]`) or lexical indexing.
+## Documentation & Dataset
+
+- **Architecture & reference:** [`docs/TECHNICAL_OVERVIEW.md`](docs/TECHNICAL_OVERVIEW.md) · [`docs/mcp/README.md`](docs/mcp/README.md) · [`docs/mcp/clients.md`](docs/mcp/clients.md)
+- **GNN dataset & model training:** [`docs/DATASET_AND_TRAINING.md`](docs/DATASET_AND_TRAINING.md) · [`OntoGraph-20K` on Hugging Face](https://huggingface.co/datasets/itslokeshx/OntoGraph-20K) · [`reports/phase03/`](reports/phase03/)
+- **Live documentation site:** [Quickstart](https://ontograph-beta.vercel.app/docs/quickstart) · [Tools](https://ontograph-beta.vercel.app/docs/tools) · [Models & Dataset](https://ontograph-beta.vercel.app/docs/models) · [Benchmarks](https://ontograph-beta.vercel.app/benchmarks) · [Security](https://ontograph-beta.vercel.app/docs/security) · [Troubleshooting](https://ontograph-beta.vercel.app/docs/troubleshooting)
+
+## Honest Limitations
+
+- **Single training seed (`seed=42`):** Multi-seed (`>= 3` seeds) stability verification and retrained graph-ablation controls remain open.
+- **GNN vs LightGBM margin:** `compact_gnn` (`0.6116`) significantly outperforms `mlp_control` (`0.6013`), `graph_assisted_c1` (`0.5490`), and `weighted_bm25` (`0.5487`), while its `+0.0065` margin over `lgb_tuned` (`0.6051`, 95% CI `[-0.0001, +0.0129]`) is not statistically significant; homogenized untyped-GNN control was skipped in Phase 3E.
+- **Weight distribution & licensing:** Trained model weights stay outside the MIT-licensed wheel pending upstream dataset licensing review ([`docs/release/licensing_review.md`](docs/release/licensing_review.md)); provision locally via `ontograph runtime provision-model`.
+- **Platform & language depth:** Primary verification is on Linux (`stdio` and loopback HTTP; macOS CI and native Windows NTFS symlink/TOCTOU parity remain pending). Deep AST analysis covers `Python` and `JS/JSX/TS/TSX`; `Go`, `Rust`, `Java/Kotlin`, and `C/C++` add structural import/call resolution via `[grammars]`.
 
 ## License
 
-[MIT License](LICENSE) for OntoGraph source code.
+[MIT License](LICENSE) for OntoGraph source code. Upstream repository data and derived corpora are governed separately (see [`docs/DATASET_AND_TRAINING.md`](docs/DATASET_AND_TRAINING.md) and [`docs/release/licensing_review.md`](docs/release/licensing_review.md)).

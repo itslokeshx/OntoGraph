@@ -1,26 +1,239 @@
 ---
 import DocsLayout from "../../layouts/DocsLayout.astro";
+
+const LANGUAGE_SPLIT = [
+  { lang: "TypeScript / TSX", train: "4,574", val: "435", test: "443", total: "5,452" },
+  { lang: "Python", train: "3,147", val: "733", test: "720", total: "4,600" },
+  { lang: "JavaScript / JSX", train: "2,822", val: "191", test: "213", total: "3,226" },
+  { lang: "Java", train: "542", val: "132", test: "126", total: "800" },
+  { lang: "PHP", train: "411", val: "97", test: "92", total: "600" },
+  { lang: "Go", train: "273", val: "64", test: "63", total: "400" },
+  { lang: "Rust", train: "273", val: "64", test: "63", total: "400" },
+  { lang: "Other languages", train: "1,236", val: "284", test: "280", total: "1,800" },
+];
+
+const HELD_OUT_MODELS = [
+  {
+    name: "compact_gnn (default)",
+    runtime: "Pure-NumPy Rel-GATv2 · 511.6 KB · 10.5 ms cold",
+    ndcg10: "0.6116",
+    mrr: "0.6345",
+    hit1: "0.4963",
+    hit3: "0.7315",
+    hit5: "0.8087",
+    hit10: "0.8916",
+    recall10: "0.7612",
+  },
+  {
+    name: "primary_gnn",
+    runtime: "3L Rel-GATv2 · 1,070,088 params · 4.11 MiB",
+    ndcg10: "0.6054",
+    mrr: "0.6290",
+    hit1: "0.4905",
+    hit3: "0.7225",
+    hit5: "0.8029",
+    hit10: "0.8901",
+    recall10: "0.7570",
+  },
+  {
+    name: "lgb_tuned (fast)",
+    runtime: "366-tree LightGBM LambdaMART · 976.5 KB · 1.31 ms p95",
+    ndcg10: "0.6051",
+    mrr: "0.6327",
+    hit1: "0.4989",
+    hit3: "0.7236",
+    hit5: "0.8013",
+    hit10: "0.8774",
+    recall10: "0.7468",
+  },
+  {
+    name: "mlp_control",
+    runtime: "Feature-only residual MLP · 528,964 params · 2.03 MiB",
+    ndcg10: "0.6013",
+    mrr: "0.6262",
+    hit1: "0.4873",
+    hit3: "0.7183",
+    hit5: "0.7997",
+    hit10: "0.8795",
+    recall10: "0.7491",
+  },
+  {
+    name: "graph_assisted_c1 (light)",
+    runtime: "Deterministic zero-ML fallback",
+    ndcg10: "0.5490",
+    mrr: "0.5717",
+    hit1: "0.4218",
+    hit3: "0.6707",
+    hit5: "0.7579",
+    hit10: "0.8462",
+    recall10: "0.7070",
+  },
+  {
+    name: "weighted_bm25",
+    runtime: "Lexical FTS5 baseline",
+    ndcg10: "0.5487",
+    mrr: "0.5720",
+    hit1: "0.4228",
+    hit3: "0.6702",
+    hit5: "0.7574",
+    hit10: "0.8462",
+    recall10: "0.7057",
+  },
+];
+
+const LOAD_SNIPPET = `from datasets import load_dataset
+
+dataset = load_dataset(
+    "itslokeshx/OntoGraph-20K",
+    data_files={"train": "train.parquet", "validation": "validation.parquet"},
+)
+print(len(dataset["train"]), len(dataset["validation"]))`;
 ---
 
 <DocsLayout
-  title="Ranking Modes & Models"
+  title="Models & GNN Dataset"
   current="/docs/models"
   prev={{ href: "/docs/tools", label: "MCP Tools" }}
   next={{ href: "/docs/security", label: "Security & Privacy" }}
 >
-  <h1>Ranking Modes &amp; Models</h1>
+  <h1>Models &amp; GNN Training Dataset</h1>
   <p>
-    Default <code>--bug-mode auto</code> selects <strong><code>compact_gnn → lgb_tuned → light_c1</code></strong> lazily — with <strong>zero PyTorch imports on the default read path</strong>. General codebase tools never load ML rankers.
+    OntoGraph frames ML strictly as local candidate-file reranking over static dependency graphs. Default <code>--bug-mode auto</code> selects <strong><code>compact_gnn → lgb_tuned → light_c1</code></strong> lazily with <strong>zero PyTorch imports on the default read path</strong>. General codebase tools never load ML rankers.
+  </p>
+
+  <h2>Open Dataset: <code>OntoGraph-20K</code> (v1.1)</h2>
+  <p>
+    Hosted on <a href="https://huggingface.co/datasets/itslokeshx/OntoGraph-20K" target="_blank" rel="noreferrer" class="og-link">Hugging Face (<code>itslokeshx/OntoGraph-20K</code>)</a> (revision <code>1438dd5</code>, <code>97.5 MB</code> Apache Parquet, <code>52</code> columns). <code>OntoGraph-20K</code> is the dataset name and initial collection target; after deduplication, base-commit verification, contamination filtering, and split isolation, the finalized corpus contains <strong><code>17,278</code></strong> real open-source bug instances across <strong><code>4,724</code></strong> repositories, <code>4,715</code> repository families, and <code>3,822</code> canonical owners.
   </p>
   <ul>
-    <li><strong><code>graph</code> (<code>compact_gnn</code>, default when bundle present):</strong> 2-layer sparse typed <code>RelGATv2Reranker</code> (<code>126,151</code> params, <code>511.6 KB</code> <code>.npz</code>) executed natively in float32 <strong>NumPy/SciPy</strong> (<code>10.54 ms</code> cold init, <code>8.58 ms</code> warm <code>locate_bug</code> median, max diff <code>2.44e-6</code> vs PyTorch). Held-out E2E <code>nDCG@10 = 0.6116</code>, <code>Hit@10 = 0.8916</code>.</li>
-    <li><strong><code>fast</code> (<code>lgb_tuned</code>, optional):</strong> 366-tree LightGBM LambdaMART (<code>976.5 KB</code>, <code>1.31 ms</code> single-query CPU p95). Held-out E2E <code>nDCG@10 = 0.6051</code>, <code>Hit@10 = 0.8774</code>.</li>
-    <li><strong><code>light</code> (<code>graph_assisted_c1</code>):</strong> Zero-dependency deterministic floor. Held-out E2E <code>nDCG@10 = 0.5490</code>, <code>Hit@10 = 0.8462</code>.</li>
+    <li><strong>Hosted on Hugging Face (<code>15,278</code> rows):</strong> <code>13,278</code> train (<code>train.parquet</code>, <code>75.6 MB</code>, <code>2,802</code> repos) + <code>2,000</code> validation (<code>validation.parquet</code>, <code>13.6 MB</code>, <code>968</code> repos) + <code>100</code>-case infrastructure pilot (<code>pilot_100.parquet</code>, <code>809 KB</code>).</li>
+    <li><strong>Isolated held-out test (<code>2,000</code> rows, <code>954</code> repos):</strong> Kept offline and blocked from training loaders (<code>1,892</code> eligible cases across <code>912</code> distinct <code>repo_family_id</code> clusters).</li>
+    <li><strong>Source aggregation:</strong> Consolidated from SWE-rebench (v1, v2, v2.1, v2 PRs), Multi-SWE-RL, Multi-SWE-RL Verified, Logics-SWE-Env-2.5K, BugsJS, and GitHub full-stack bug-fix mining. Roughly <code>50.2%</code> of instances are JavaScript/TypeScript.</li>
+    <li><strong>Multi-framework coverage (<code>reports/phase03/phase03c_quality_metrics.json</code>):</strong> <code>30</code> tracked frameworks/ecosystems across generated train+val graphs, led by React (<code>1,816</code>), Node.js (<code>1,086</code>), Express (<code>849</code>), PostgreSQL (<code>673</code>), TailwindCSS (<code>605</code>), Zod (<code>579</code>), Vue (<code>492</code>), Redis (<code>382</code>), WebSocket (<code>338</code>), gRPC (<code>333</code>), MySQL (<code>295</code>), SQLite (<code>280</code>), Svelte (<code>278</code>), Next.js (<code>278</code>), Pydantic (<code>243</code>), Electron (<code>219</code>), Nuxt (<code>211</code>), MongoDB (<code>194</code>), Redux (<code>190</code>), Gorilla Mux (<code>132</code>), Laravel (<code>130</code>), SQLAlchemy (<code>127</code>), Fastify (<code>120</code>), Spring (<code>118</code>), aiohttp (<code>110</code>), and SvelteKit (<code>108</code>).</li>
   </ul>
+
+  <div class="og-table-wrap">
+    <table class="og-table">
+      <thead>
+        <tr>
+          <th>Language</th>
+          <th class="num">Train</th>
+          <th class="num">Validation</th>
+          <th class="num">Test</th>
+          <th class="num">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {LANGUAGE_SPLIT.map((row) => (
+          <tr>
+            <td>{row.lang}</td>
+            <td class="num font-mono">{row.train}</td>
+            <td class="num font-mono">{row.val}</td>
+            <td class="num font-mono">{row.test}</td>
+            <td class="num font-mono">{row.total}</td>
+          </tr>
+        ))}
+        <tr>
+          <td><strong>Total</strong></td>
+          <td class="num font-mono"><strong>13,278</strong></td>
+          <td class="num font-mono"><strong>2,000</strong></td>
+          <td class="num font-mono"><strong>2,000</strong></td>
+          <td class="num font-mono"><strong>17,278</strong></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Graph Release: <code>OntoGraph-20K-Graphs v1</code> (<code>198.83 MB</code> Shards)</h2>
   <p>
-    <code>auto</code> reports <code>deg: false</code> for normal selection (including <code>light_c1</code> when no bundle is provisioned). Explicit <code>--mode graph/fast</code> overrides report <code>deg: true</code> if unavailable.
+    Every eligible bug instance is checked out strictly at its pre-fix <code>base_commit</code> and compiled offline into a bounded candidate subgraph (<code>&le; 512</code> nodes, <code>&le; 8,192</code> directional edges across <code>18</code> typed ontology relations) before attaching post-hoc ground-truth labels:
   </p>
+  <ul>
+    <li><strong>Train:</strong> <code>13,227 / 13,277</code> valid graphs (<code>50</code> unresolved: upstream 404, 31K scale limit, watchdog, fixture path/unicode exclusions).</li>
+    <li><strong>Validation:</strong> <code>1,951 / 1,955</code> valid graphs (<code>4</code> unresolved).</li>
+    <li><strong>Total Valid Train+Val:</strong> <code>15,178 / 15,232</code> (<code>99.65%</code>) across <code>607</code> shards (<code>451.8 MB</code> mmap training cache) — comprising <strong><code>1,504,762</code> candidate-file rows</strong> (<code>1,360,688</code> train + <code>144,074</code> val), <code>33,110</code> positive labels, <code>3,514,960</code> graph nodes, and <code>11,767,462</code> directional edges.</li>
+    <li><strong>Isolated Held-Out Test:</strong> <code>1,892</code> eligible cases (<code>1,890</code> succeeded, <code>2</code> failed scored as <code>0.0</code> misses) across <code>912</code> distinct <code>repo_family_id</code> clusters (<code>91</code> shards, <code>20.6 MB</code>).</li>
+    <li><strong>Zero-Leakage Integrity (<code>reports/phase03/phase03c_final_acceptance.md</code>):</strong> <code>0</code> duplicate IDs, <code>0</code> bad shards, <code>0</code> audit errors, <code>0</code> train/val/test overlap by case ID, canonical owner, or <code>repo_family_id</code>, and <code>0</code> secret token hits.</li>
+    <li><strong>40-Slot Feature Schema (<code>features-v1</code>):</strong> <code>33 / 40</code> active slots (lexical BM25 <code>0–7</code>, exact/diagnostics <code>8–15</code>, graph structure <code>22–31</code>, file metadata/channels <code>32–38</code>) and <code>7</code> constant/inactive slots in v1 (semantic placeholders <code>16–21</code> and <code>39:cochange_prebase_score</code>).</li>
+  </ul>
+
+  <h2>Model Architecture &amp; Training Setup</h2>
+  <ul>
+    <li><strong><code>compact_gnn</code> (default when provisioned):</strong> 2-layer sparse relational <code>Rel-GATv2</code> reranker (<code>hidden_dim=64</code>, <code>4</code> heads, <code>126,151</code> trainable params, <code>511.6 KB</code> <code>.npz</code> / <code>523,908 B</code>) with a gated residual head over <code>C1</code>. Executed in float32 <strong>Pure NumPy/SciPy</strong> (<code>10.54 ms</code> cold init, <code>8.58 ms</code> warm <code>locate_bug</code> median, max abs diff <code>2.44e-6</code> vs PyTorch, <code>torch_imported=False</code>).</li>
+    <li><strong>Training configuration:</strong> PyTorch on NVIDIA T4 (Google Colab), AdamW (<code>lr=1e-3</code>, <code>weight_decay=1e-4</code>), warmup (<code>2</code> epochs) + cosine decay, dropout <code>0.15</code>, attention dropout <code>0.10</code>, FP16 AMP, random seed <code>42</code>, best checkpoint at epoch <code>20</code>. Composite loss: <code>L = L_listwise + 0.2 * L_pairwise + 0.005 * L_residual</code> (pairwise margin <code>0.2</code>, up to <code>16</code> hard negatives).</li>
+    <li><strong><code>lgb_tuned</code> (optional <code>fast</code> mode):</strong> <code>366</code>-tree LightGBM LambdaMART (<code>976.5 KB</code>, <code>1.31 ms</code> frozen CPU p95).</li>
+    <li><strong><code>light_c1</code> (zero-ML fallback):</strong> Deterministic lexical + graph-assisted floor; <code>auto</code> reports <code>deg: false</code> for normal fallback.</li>
+  </ul>
+
+  <h2>Frozen Held-Out Test Evaluation (<code>n = 1,892</code>, UTC <code>2026-12-22</code>)</h2>
   <p>
-    Trained bundles stay outside the MIT-licensed wheel pending upstream dataset-license review. <code>ONTOGRAPH_GNN_BACKEND=torch</code> remains available for training and parity checks only. The <code>R1</code> GNN+LightGBM blend tied standalone <code>compact_gnn</code> (<code>+0.0001</code>) and was not promoted.
+    Source: <code>reports/phase03/test_final_evaluation.md</code> (<code>912</code> repo-family clusters; <code>2</code> failed graphs scored as <code>0.0</code>). Candidate pool <code>Any-Gold</code> recall is <code>0.9836</code> for C1 and learned rerankers vs <code>0.9783</code> for BM25.
+  </p>
+
+  <div class="og-table-wrap">
+    <table class="og-table">
+      <thead>
+        <tr>
+          <th>System</th>
+          <th>Runtime / Size</th>
+          <th class="num">nDCG@10</th>
+          <th class="num">MRR</th>
+          <th class="num">Hit@1</th>
+          <th class="num">Hit@3</th>
+          <th class="num">Hit@5</th>
+          <th class="num">Hit@10</th>
+          <th class="num">Recall@10</th>
+        </tr>
+      </thead>
+      <tbody>
+        {HELD_OUT_MODELS.map((row) => (
+          <tr>
+            <td class="font-mono">{row.name}</td>
+            <td style="color: var(--text-muted); font-size: 0.82rem;">{row.runtime}</td>
+            <td class="num font-mono">{row.ndcg10}</td>
+            <td class="num font-mono">{row.mrr}</td>
+            <td class="num font-mono">{row.hit1}</td>
+            <td class="num font-mono">{row.hit3}</td>
+            <td class="num font-mono">{row.hit5}</td>
+            <td class="num font-mono">{row.hit10}</td>
+            <td class="num font-mono">{row.recall10}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Inference-Time Diagnostic Ablations (Not Retrained)</h3>
+  <ul>
+    <li><code>compact_gnn</code> complete typed graph: <code>0.6116</code> <code>nDCG@10</code> (<code>0.6117</code> in Phase 6 R0 torch check).</li>
+    <li><code>compact_gnn_edge_shuffled_diag</code>: <code>0.5976</code> (<code>-0.0140</code>, paired bootstrap 95% CI <code>[+0.0091, +0.0191]</code>).</li>
+    <li><code>homogenized_infer</code> (Phase 6 R0): <code>0.5888</code> (<code>-0.0229</code>, CI <code>[+0.0163, +0.0297]</code>).</li>
+    <li><code>compact_gnn_graph_disabled_G</code>: <code>0.5854</code> (<code>-0.0262</code>, CI <code>[+0.0199, +0.0328]</code>).</li>
+  </ul>
+
+  <div
+    style="
+      margin: 1.75rem 0;
+      padding: 1.15rem 1.25rem;
+      border-radius: var(--radius-md);
+      background: var(--surface-sunk);
+      border: 1px solid var(--border-strong);
+      display: grid;
+      gap: 0.5rem;
+    "
+  >
+    <h3 style="margin: 0;">Honest Scope &amp; Caveats</h3>
+    <ul style="margin: 0; padding-left: 1.2rem; display: grid; gap: 0.35rem; font-size: 0.88rem;">
+      <li><strong>Single training seed (<code>seed=42</code>):</strong> Multi-seed (<code>&ge; 3</code> seeds) stability verification and retrained graph-ablation controls remain open.</li>
+      <li><strong>GNN vs LightGBM statistical boundary:</strong> <code>compact_gnn</code> vs <code>lgb_tuned</code> (<code>+0.0065</code> <code>nDCG@10</code>, 95% CI <code>[-0.0001, +0.0129]</code>) is <strong>not</strong> statistically significant. <code>compact_gnn</code> significantly outperforms <code>mlp_control</code> (<code>+0.0103</code>, CI <code>[+0.0046, +0.0159]</code>), <code>graph_assisted_c1</code> (<code>+0.0626</code>, <code>+11.4%</code> relative), and <code>weighted_bm25</code> (<code>+0.0630</code>).</li>
+      <li><strong>Untyped GNN control skipped:</strong> Homogenized untyped-GNN training was skipped in Phase 3E, so v1 makes <strong>no claim</strong> that typed edges outperform untyped GNNs.</li>
+      <li><strong>Metric precision &amp; licensing:</strong> <code>Hit@10</code> (<code>89.16%</code>) means at least one relevant file appears in the top 10, not bug-fixing rate or <code>Recall@10</code> (<code>76.12%</code>). Trained bundles stay outside the MIT-licensed wheel pending upstream dataset licensing review (<code>docs/release/licensing_review.md</code>).</li>
+    </ul>
+  </div>
+
+  <h2>Load <code>OntoGraph-20K</code> &amp; Provenance</h2>
+  <pre><code>{LOAD_SNIPPET}</code></pre>
+  <p>
+    Frozen digests — training commit <code>ddcfaf36e4d2451731d166d799b989f1b950115d</code> · dataset <code>c48d1f6c...29a8ecb1</code> · <code>features-v1</code> <code>1347d8e6...5552bb2</code> · ontology <code>9e4fbd6f...fbed1ebc</code>. See <a href="https://github.com/itslokeshx/OntoGraph/blob/main/docs/DATASET_AND_TRAINING.md" target="_blank" rel="noreferrer" class="og-link">full dataset &amp; training documentation</a> and <a href="/benchmarks" class="og-link">Benchmarks</a>.
   </p>
 </DocsLayout>

@@ -24,7 +24,7 @@ const INVARIANTS = [
   { metric: "0", label: "External LLM calls or API keys" },
   { metric: "10.5 ms", label: "Pure-NumPy GNN cold init on CPU" },
   { metric: "63.4 MiB", label: "Steady model RSS (no PyTorch)" },
-  { metric: "2.1 KB", label: "Compact 3-tool MCP schema (-58.1%)" },
+  { metric: "1,754 B", label: "Compact 3-tool MCP wire schema" },
 ];
 
 export default function WhyOntoGraph() {
