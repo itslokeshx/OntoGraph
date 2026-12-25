@@ -801,15 +801,22 @@ def run_fts_bm25(
         rows.sort(key=lambda r: (float(r[5]), str(r[1]), int(r[0])))
 
     filtered = []
+    deferred_examples = []
+    wants_example = any(t.lower() in _EXAMPLE_QUERY_TERMS for t in terms)
     for r in rows:
         p = str(r[1])
         if not include_tests and is_test_path(p):
             continue
         if not include_docs and is_doc_path(p):
             continue
+        if not include_docs and not wants_example and is_example_or_tutorial_path(p):
+            deferred_examples.append(r)
+            continue
         filtered.append(r)
         if len(filtered) >= limit:
             break
+    if len(filtered) < limit and deferred_examples:
+        filtered.extend(deferred_examples[: limit - len(filtered)])
 
     docs_by_id: dict[int, tuple[object, object, object, object]] = {}
     if filtered:
@@ -922,9 +929,32 @@ def is_doc_path(rel_path: str) -> bool:
     )
 
 
-def is_vendor_or_example_path(rel_path: str) -> bool:
+_EXAMPLE_QUERY_TERMS: frozenset[str] = frozenset(
+    {"docs_src", "example", "examples", "sample", "samples", "tutorial", "tutorials"}
+)
+
+
+def is_example_or_tutorial_path(rel_path: str) -> bool:
     low = f"/{rel_path.lower()}"
-    return any(seg in low for seg in ("/examples/", "/example/", "/vendor/", "/fixtures/"))
+    return any(
+        seg in low
+        for seg in (
+            "/docs_src/",
+            "/examples/",
+            "/example/",
+            "/samples/",
+            "/sample/",
+            "/tutorials/",
+            "/tutorial/",
+        )
+    )
+
+
+def is_vendor_or_example_path(rel_path: str) -> bool:
+    if is_example_or_tutorial_path(rel_path):
+        return True
+    low = f"/{rel_path.lower()}"
+    return any(seg in low for seg in ("/vendor/", "/fixtures/"))
 
 
 def resolve_exact_anchors(
@@ -1314,15 +1344,22 @@ def run_fts_bm25_prefix_recovery(
                     seen_p.add(int(dr[0]))
             rows.sort(key=lambda r: (float(r[5]), str(r[1]), int(r[0])))
     filtered = []
+    deferred_examples = []
+    wants_example = any(t.lower() in _EXAMPLE_QUERY_TERMS for t in terms)
     for r in rows:
         p = str(r[1])
         if not include_tests and is_test_path(p):
             continue
         if not include_docs and is_doc_path(p):
             continue
+        if not include_docs and not wants_example and is_example_or_tutorial_path(p):
+            deferred_examples.append(r)
+            continue
         filtered.append(r)
         if len(filtered) >= limit:
             break
+    if len(filtered) < limit and deferred_examples:
+        filtered.extend(deferred_examples[: limit - len(filtered)])
 
     raw_scores = [float(r[5]) for r in filtered]
     norm_scores = _normalize_bm25_scores(raw_scores)

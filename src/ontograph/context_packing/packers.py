@@ -390,6 +390,8 @@ def pack_bug_localization(
     related_tests: list[tuple[str, str]] | None = None,
     evidence_notes: list[str] | None = None,
     outline_entries: list[tuple[str, str, int, int]] | None = None,
+    impact_callers: list[tuple[str, str, int]] | None = None,
+    already_in_context: list[str] | None = None,
 ) -> tuple[dict[str, Any], bytes, int]:
     pol = _policy(budget)
     isum = res.input_summary or {}
@@ -438,6 +440,8 @@ def pack_bug_localization(
     rel_tests_raw = list(related_tests or [])
     notes_raw = list(evidence_notes or [])
     outline_raw = list(outline_entries or [])
+    impact_callers_raw = list(impact_callers or [])
+    already_ctx_raw = list(already_in_context or [])
 
     primary = next(iter(span_map), None)
     count = len(cands_all)
@@ -447,8 +451,10 @@ def pack_bug_localization(
     ladder = [
         (min(count, 10), 3, 5, 2, 2, 2, True, top_ex, True, True, 6, 2, True, pol.max_bytes),
         (min(count, 10), 3, 5, 2, 2, 2, True, 3, True, True, 4, 2, True, pol.max_bytes),
-        (min(count, 5), 3, 5, 2, 2, 2, True, 3, False, True, 4, 2, True, pol.max_bytes),
+        (min(count, 5), 3, 5, 2, 2, 2, True, 3, True, False, 4, 2, True, pol.max_bytes),
         (min(count, 5), 3, 5, 2, 2, 2, True, 2, True, True, 4, 2, True, pol.max_bytes),
+        (min(count, 5), 3, 5, 2, 2, 2, True, 2, True, False, 4, 2, True, pol.max_bytes),
+        (min(count, 5), 3, 5, 2, 2, 2, True, 3, False, True, 4, 2, True, pol.max_bytes),
         (min(count, 5), 3, 5, 2, 2, 2, True, 2, False, True, 4, 2, True, pol.max_bytes),
         (min(count, 5), 2, 4, 1, 1, 1, True, 2, False, False, 2, 1, True, pol.max_bytes),
         (min(count, 5), 2, 4, 1, 1, 1, True, 1, True, True, 2, 1, True, pol.max_bytes),
@@ -672,6 +678,18 @@ def pack_bug_localization(
             if max_rt > 0 and rel_tests_raw
             else []
         )
+        impact_out: dict[str, Any] = {}
+        if keep_meta and pol.max_bytes >= 2400:
+            imp_callers = [
+                [pt.ref(cp), int(cln), str(cq)[:64]]
+                for cq, cp, cln in impact_callers_raw[:3]
+                if cp and cln > 0
+            ]
+            imp_tests = [pt.ref(tp) for tp, _ev in rel_tests_raw[:2] if tp]
+            if imp_callers:
+                impact_out["callers"] = imp_callers
+            if imp_tests:
+                impact_out["tests"] = imp_tests
         outline_out: list[list[Any]] = []
         if keep_outline and outline_raw and pol.max_bytes >= 2400:
             delivered_complete_ranges: set[tuple[int | None, int, int]] = set()
@@ -746,6 +764,10 @@ def pack_bug_localization(
             env["edges"] = edges_out
         if rt_out:
             env["tests"] = rt_out
+        if impact_out:
+            env["impact"] = impact_out
+        if already_ctx_raw:
+            env["already_in_ctx"] = already_ctx_raw[:6]
         if outline_out:
             env["outline"] = outline_out
         if keep_lim and notes_raw:

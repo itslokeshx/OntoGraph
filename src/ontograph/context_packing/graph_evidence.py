@@ -80,6 +80,7 @@ class GraphEvidenceBundle:
     elapsed_ms: float
     ppr_iterations: int = 0
     timed_out: bool = False
+    direct_callers: tuple[tuple[str, str, int], ...] = ()
 
 
 def run_local_ppr(
@@ -402,6 +403,45 @@ def collect_graph_evidence(
                 if len(out_edges) >= 8:
                     break
 
+    primary_seed_path = (
+        node_meta[seed_list[0]][1] if seed_list and seed_list[0] in node_meta else ""
+    )
+    primary_seed_ids = {
+        nid
+        for nid in seed_list
+        if nid in node_meta and (not primary_seed_path or node_meta[nid][1] == primary_seed_path)
+    }
+    caller_cands: list[tuple[float, str, str, int]] = []
+    seen_callers: set[tuple[str, str, int]] = set()
+    for u, v, rname, conf, _ev, hop, dw in filtered_edges:
+        if hop != 1 or rname not in ("REV_CALLS", "CALLS"):
+            continue
+        if rname == "REV_CALLS" and u in primary_seed_ids and v not in primary_seed_ids:
+            caller_meta = node_meta.get(v)
+        elif rname == "CALLS" and v in primary_seed_ids and u not in primary_seed_ids:
+            caller_meta = node_meta.get(u)
+        else:
+            continue
+        if caller_meta is None:
+            continue
+        cq, cp, cln = caller_meta
+        if not cp or cln <= 0 or (not include_tests and is_test_path(cp)):
+            continue
+        ckey = (cq, cp, cln)
+        if ckey in seen_callers:
+            continue
+        seen_callers.add(ckey)
+        c_sc = conf * max(0.2, dw)
+        if cp != primary_seed_path:
+            c_sc += 1.5
+        if cp in pool_paths:
+            c_sc += 2.0
+        if is_vendor_or_example_path(cp):
+            c_sc -= 3.0
+        caller_cands.append((-c_sc, cq, cp, cln))
+    caller_cands.sort(key=lambda t: (t[0], t[2], t[3], t[1]))
+    direct_callers = tuple((cq, cp, cln) for _sc, cq, cp, cln in caller_cands[:3])
+
     return GraphEvidenceBundle(
         mode=mode,
         edges=tuple(out_edges),
@@ -413,6 +453,7 @@ def collect_graph_evidence(
         elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
         ppr_iterations=ppr_iters,
         timed_out=timed_out,
+        direct_callers=direct_callers,
     )
 
 

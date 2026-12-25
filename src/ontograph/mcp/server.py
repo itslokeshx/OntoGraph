@@ -66,9 +66,9 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
 }
 
 COMPACT_TOOL_DESCRIPTIONS: dict[str, str] = {
-    "locate_bug": "1-call context: bug (default), task, or architecture (task_type).",
-    "inspect_symbol": "Symbol lookup (batch <=8 via symbols) + 1-hop deps.",
-    "expand_context": "Expand handle lines, or handle='status'.",
+    "locate_bug": "1-call bug/task/arch context.",
+    "inspect_symbol": "Lookup symbol(s<=8) + 1-hop deps.",
+    "expand_context": "Expand handle or 'status'.",
 }
 
 
@@ -438,6 +438,7 @@ def build_mcp_server(
             stack: str = "",
             task_type: str = "bug",
             include_tests: bool = False,
+            force: bool = False,
             budget: BudgetArg | None = "deep",
             ctx: Context[Any, Any] | None = None,
         ) -> CallToolResult:
@@ -493,6 +494,7 @@ def build_mcp_server(
                 paths=list(paths or []),
                 symbols=list(symbols or []),
                 include_tests=include_tests,
+                force=force,
                 budget=budget,
             )
             return await _run_bounded(
@@ -520,6 +522,7 @@ def build_mcp_server(
             path_hint: str | None = None,
             include_deps: bool = True,
             direction: DirectionArg = "both",
+            force: bool = False,
             budget: BudgetArg | None = None,
             ctx: Context[Any, Any] | None = None,
         ) -> CallToolResult:
@@ -570,7 +573,9 @@ def build_mcp_server(
                     if (per_sym_bytes is not None and include_deps)
                     else per_sym_bytes
                 )
-                f_args = FindSymbolArgs(symbol=sym_name, path_hint=path_hint, budget=per_budget)
+                f_args = FindSymbolArgs(
+                    symbol=sym_name, path_hint=path_hint, force=force, budget=per_budget
+                )
                 sym_res: CallToolResult = _handlers().handle_find_symbol(
                     target_state,
                     f_args,
@@ -589,7 +594,7 @@ def build_mcp_server(
                 sym_txt = getattr(sym_res.content[0], "text", "")
                 if not isinstance(sym_txt, str) or (
                     sym_txt.lstrip().startswith(f"# Symbol: {sym_name}")
-                    and "\n- ALREADY DELIVERED:" in sym_txt
+                    and "\n- ALREADY DELIVERED" in sym_txt
                 ):
                     return sym_res
                 dep_cap = (
@@ -669,11 +674,13 @@ def build_mcp_server(
                 per_b: BudgetArg | None = budget or (
                     "minimal" if len(raw_syms) >= 3 else "balanced"
                 )
-                per_sym_bytes = max(
-                    1_200, (MAX_INLINE_MARKDOWN_BYTES - 400) // len(raw_syms)
-                )
+                used_batch_b = 0
+                total_batch_b = MAX_INLINE_MARKDOWN_BYTES - 400
                 any_ok = False
-                for sym_name in raw_syms:
+                for idx_s, sym_name in enumerate(raw_syms):
+                    rem_syms = max(1, len(raw_syms) - idx_s)
+                    rem_b = max(1_200, total_batch_b - used_batch_b)
+                    per_sym_bytes = max(1_200, rem_b // rem_syms)
                     res = _run_one(sym_name, per_b, per_sym_bytes=per_sym_bytes)
                     if not res.is_error:
                         any_ok = True
@@ -684,12 +691,13 @@ def build_mcp_server(
                             if target_state.config.wire_format == "markdown":
                                 chunk = clamp_inline_markdown(chunk, per_sym_bytes)
                             chunks.append(chunk)
+                            used_batch_b += len(chunk.encode("utf-8", "replace")) + 8
                     elif res.structured_content is not None:
                         import json as _json_sym
 
-                        chunks.append(
-                            _json_sym.dumps(res.structured_content, separators=(",", ":"))
-                        )
+                        raw_c = _json_sym.dumps(res.structured_content, separators=(",", ":"))
+                        chunks.append(raw_c)
+                        used_batch_b += len(raw_c.encode("utf-8", "replace")) + 8
                 joined = "\n\n---\n\n".join(chunks)
                 if target_state.config.wire_format == "markdown":
                     joined = clamp_inline_markdown(joined, MAX_INLINE_MARKDOWN_BYTES)
@@ -856,6 +864,7 @@ def build_mcp_server(
             limit: int = 10,
             include_tests: bool = False,
             include_docs: bool = False,
+            force: bool = False,
             budget: BudgetArg | None = None,
             ctx: Context[Any, Any] | None = None,
         ) -> CallToolResult:
@@ -878,6 +887,7 @@ def build_mcp_server(
                 limit=limit,
                 include_tests=include_tests,
                 include_docs=include_docs,
+                force=force,
                 budget=budget,
             )
             return await _run_bounded(
@@ -906,6 +916,7 @@ def build_mcp_server(
             path_hint: str | None = None,
             allow_partial: bool = True,
             limit: int = 25,
+            force: bool = False,
             budget: BudgetArg | None = None,
             check_live: bool = False,
             ctx: Context[Any, Any] | None = None,
@@ -920,6 +931,7 @@ def build_mcp_server(
                     path_hint=path_hint,
                     allow_partial=allow_partial,
                     limit=limit,
+                    force=force,
                     budget=budget,
                     check_live=check_live,
                 )

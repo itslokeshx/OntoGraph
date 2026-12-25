@@ -713,6 +713,35 @@ class InferenceEngine:
         )
         order = deterministic_rank_order(scores)
         pool_by_fid = {c.file_id: c for c in resp.full_pool}
+        if not diagnostic_input.include_docs and len(order) > 1:
+            from ontograph.retrieval.lexical import (
+                is_doc_path,
+                is_example_or_tutorial_path,
+                tokenize_query_terms,
+            )
+
+            q_toks = {t.lower() for t in tokenize_query_terms(processed.normalized_query)}
+            explicit_wants_ex = bool(
+                q_toks
+                & {"docs_src", "example", "examples", "sample", "samples", "tutorial", "tutorials"}
+            ) or any(
+                is_example_or_tutorial_path(ep) or is_doc_path(ep)
+                for ep in processed.user_assertions.explicit_paths
+            )
+            if not explicit_wants_ex:
+                primary_idx: list[int] = []
+                demoted_idx: list[int] = []
+                for orig_idx in order.tolist():
+                    p_str = inputs.paths[orig_idx]
+                    is_anc_i = bool(inputs.is_direct_anchor[orig_idx] > 0.5)
+                    if not is_anc_i and (
+                        is_example_or_tutorial_path(p_str) or is_doc_path(p_str)
+                    ):
+                        demoted_idx.append(orig_idx)
+                    else:
+                        primary_idx.append(orig_idx)
+                if primary_idx and demoted_idx:
+                    order = np.asarray(primary_idx + demoted_idx, dtype=order.dtype)
 
         ranked_out: list[RankedCandidate] = []
         top_n = max(1, min(200, int(diagnostic_input.limit)))

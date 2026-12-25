@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     from ontograph.context_packing.excerpts import (
         ExcerptSpan,
         clip_text_unicode_safe,
+        compress_long_span,
         merge_and_dedupe_spans,
     )
     from ontograph.context_packing.expansion import BudgetedExpansionStore
@@ -68,6 +69,7 @@ _LAZY_MAP: dict[str, tuple[str, str]] = {
     "EPISTEMIC_LEGEND": ("ontograph.context_packing.contracts", "EPISTEMIC_LEGEND"),
     "ExcerptSpan": ("ontograph.context_packing.excerpts", "ExcerptSpan"),
     "clip_text_unicode_safe": ("ontograph.context_packing.excerpts", "clip_text_unicode_safe"),
+    "compress_long_span": ("ontograph.context_packing.excerpts", "compress_long_span"),
     "merge_and_dedupe_spans": ("ontograph.context_packing.excerpts", "merge_and_dedupe_spans"),
     "BudgetedExpansionStore": ("ontograph.context_packing.expansion", "BudgetedExpansionStore"),
     "pack_bug_localization": ("ontograph.context_packing.packers", "pack_bug_localization"),
@@ -107,6 +109,7 @@ __all__ = [
     "ResponseProfile",
     "TokenEstimator",
     "clip_text_unicode_safe",
+    "compress_long_span",
     "estimate_tokens_conservative",
     "fits_budget",
     "merge_and_dedupe_spans",

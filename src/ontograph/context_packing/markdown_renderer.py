@@ -162,6 +162,13 @@ def cap_bug_markdown_doc(
     items = [dict(it) for it in doc.get("items", ()) if isinstance(it, dict)]
     trimmed["items"] = items
 
+    # Pass 0: drop optional ## Impact footer first when tight
+    if trimmed.get("impact"):
+        trimmed.pop("impact", None)
+        cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
+        if len(cand.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
+            return trimmed, cand
+
     # Pass 1: drop verbose file skeleton if needed
     if trimmed.get("outline"):
         trimmed["outline"] = trimmed["outline"][:4]
@@ -232,6 +239,48 @@ def _render_bug_localization(doc: dict[str, Any], *, omit_tests: bool = False) -
     return rendered
 
 
+def _render_impact_footer(
+    doc: dict[str, Any], paths: list[str], *, omit_tests: bool = False
+) -> list[str]:
+    """Render compact <=4-line, <=500B ## Impact footer (up to 3 callers + up to 2 tests)."""
+    imp = doc.get("impact")
+    if not isinstance(imp, dict):
+        return []
+    raw_callers = imp.get("callers") or []
+    raw_tests = [] if omit_tests else (imp.get("tests") or [])
+    caller_parts: list[str] = []
+    for entry in raw_callers[:3]:
+        if isinstance(entry, list) and len(entry) >= 2:
+            cp = _resolve_path(paths, entry[0])
+            cln = int(entry[1] or 0)
+            csym = str(entry[2]) if len(entry) >= 3 and entry[2] else ""
+            if cp and cln > 0:
+                caller_parts.append(f"{cp}:{cln} ({csym})" if csym else f"{cp}:{cln}")
+    test_parts = [
+        _resolve_path(paths, tp)
+        for tp in raw_tests[:2]
+        if _resolve_path(paths, tp)
+    ]
+    if not caller_parts and not test_parts:
+        return []
+    lines: list[str] = ["\n## Impact"]
+    if caller_parts:
+        c_line = f"Callers: {', '.join(caller_parts)}"
+        if len(c_line.encode("utf-8", "replace")) > 320:
+            c_line, _ = clip_text_unicode_safe(c_line, 320)
+        lines.append(c_line)
+    if test_parts:
+        t_line = f"Tests: {', '.join(test_parts)}"
+        if len(t_line.encode("utf-8", "replace")) > 160:
+            t_line, _ = clip_text_unicode_safe(t_line, 160)
+        lines.append(t_line)
+    block = "\n".join(lines)
+    if len(block.encode("utf-8", "replace")) > 500:
+        clipped, _ = clip_text_unicode_safe(block, 500)
+        return clipped.splitlines()
+    return lines
+
+
 def _render_bug_localization_raw(doc: dict[str, Any], *, omit_tests: bool = False) -> str:
     paths = [str(p) for p in doc.get("paths", ())]
     st = str(doc.get("st", "OK"))
@@ -268,6 +317,11 @@ def _render_bug_localization_raw(doc: dict[str, Any], *, omit_tests: bool = Fals
         )
         if frs:
             out.append(f"Frames: {frs}")
+
+    if doc.get("already_in_ctx"):
+        for ptr in doc["already_in_ctx"]:
+            if isinstance(ptr, str) and ptr.strip():
+                out.append(ptr.strip())
 
     unexpanded: list[str] = []
     for it in items:
@@ -362,7 +416,10 @@ def _render_bug_localization_raw(doc: dict[str, Any], *, omit_tests: bool = Fals
                 op = _resolve_path(paths, o[0])
                 out.append(f"- {op}:{o[2]}-{o[3]} {o[1]}")
 
-    if doc.get("tests") and not omit_tests:
+    impact_lines = _render_impact_footer(doc, paths, omit_tests=omit_tests)
+    if doc.get("tests") and not omit_tests and not any(
+        ln.startswith("Tests: ") for ln in impact_lines
+    ):
         out.append("\n## Tests")
         out.append(
             ", ".join(
@@ -371,6 +428,8 @@ def _render_bug_localization_raw(doc: dict[str, Any], *, omit_tests: bool = Fals
                 if isinstance(t, dict)
             )
         )
+    if impact_lines:
+        out.extend(impact_lines)
 
     if doc.get("lim"):
         out.append(f"\nNotes: {', '.join(str(x) for x in doc['lim'])}")
@@ -420,9 +479,14 @@ def _render_symbol_lookup(doc: dict[str, Any]) -> str:
         ln = m.get("l")
         lrange = f":{ln[0]}-{ln[1]}" if isinstance(ln, list) and len(ln) == 2 else ""
         if m.get("already_sent"):
+            lr_fmt = (
+                f" L{ln[0]}-{ln[1]}"
+                if isinstance(ln, list) and len(ln) == 2
+                else ""
+            )
             out.append(
-                f"- ALREADY DELIVERED: {m.get('q')} ({p}{lrange}) was already returned complete "
-                "above. Stop re-querying and synthesize your answer."
+                f"- ALREADY DELIVERED — Already in context: {p}:{m.get('q')}{lr_fmt} "
+                "(pass force=true to resend)"
             )
             continue
         hdls: list[str] = []

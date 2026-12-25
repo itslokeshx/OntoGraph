@@ -269,7 +269,18 @@ def rank_candidates(
         secondary_band = 0
         wants_aux_path = any(
             t in st.matched_terms
-            for t in ("example", "examples", "vendor", "fixture", "fixtures")
+            for t in (
+                "docs_src",
+                "example",
+                "examples",
+                "sample",
+                "samples",
+                "tutorial",
+                "tutorials",
+                "vendor",
+                "fixture",
+                "fixtures",
+            )
         )
         if (
             profile != RetrievalProfile.PLAIN_BM25

@@ -52,17 +52,22 @@ def _candidate_serialized_bytes(cand: PlanCandidate) -> int:
 def _is_substantive_span(cand: PlanCandidate) -> bool:
     if not cand.is_substantive:
         return False
+    text = cand.span.text or ""
+    non_empty = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    if (
+        not cand.is_primary
+        and cand.span.provenance != "anchor"
+        and len(non_empty) <= 3
+        and any(
+            "NotImplementedError" in ln or ln in ("pass", "...", "return;", "return None")
+            for ln in non_empty
+        )
+    ):
+        return False
     if cand.is_primary or cand.is_callee_of_primary:
         return True
     if cand.span.provenance == "anchor" or cand.span.whole_file:
         return True
-    text = cand.span.text or ""
-    non_empty = [ln.strip() for ln in text.splitlines() if ln.strip()]
-    if len(non_empty) <= 3 and any(
-        "NotImplementedError" in ln or ln in ("pass", "...", "return;", "return None")
-        for ln in non_empty
-    ):
-        return False
     if cand.span.provenance == "sibling":
         return len(non_empty) >= 4 or len(text.encode("utf-8", "replace")) >= 140
     if len(non_empty) >= 2:
@@ -76,7 +81,6 @@ def _marginal_utility(
     covered_paths: set[str],
 ) -> float:
     novel = len(cand.concepts - covered_concepts)
-    overlap = len(cand.concepts & covered_concepts)
     same_file = cand.path in covered_paths
     u = 4.0 * novel
     if not same_file:
@@ -84,19 +88,20 @@ def _marginal_utility(
     if cand.connected:
         u += 2.5
     if cand.is_callee_of_primary:
-        u += 5.0
+        u += 5.0 if cand.concepts else 2.0
     u += 3.0 / max(1, cand.file_rank)
-    u += min(8.0, max(0.0, cand.base_score) * 0.15)
-    if same_file and not cand.is_callee_of_primary:
-        u -= 0.8 * overlap
-        if novel == 0:
-            u -= 1.0 if cand.base_score >= 25.0 else 2.5
+    u += min(12.0, max(0.0, cand.base_score) * 0.22)
+    u += min(4.0, 0.8 * len(cand.concepts))
+    if same_file and not cand.is_callee_of_primary and novel == 0:
+        u -= 0.8 if cand.base_score >= 25.0 else 2.0
+    if not cand.is_primary and not cand.concepts and cand.span.provenance != "anchor":
+        u -= 3.0
     if (
         not cand.is_primary
         and cand.span.provenance != "anchor"
         and (cand.span.kind or "").lower() in _PASSIVE_KIND_NAMES
     ):
-        u -= 5.0
+        u -= 9.0
     if not _is_substantive_span(cand):
         u -= 6.0
     if cand.is_hub:
@@ -106,6 +111,25 @@ def _marginal_utility(
 
 def same_path_check(cand: PlanCandidate, covered_paths: set[str]) -> bool:
     return cand.path in covered_paths
+
+
+def _is_behavioral_rank1_floor(cand: PlanCandidate) -> bool:
+    if (cand.span.kind or "").lower() in _PASSIVE_KIND_NAMES:
+        return False
+    return _is_substantive_span(cand)
+
+
+def _public_backfill_bonus(cand: PlanCandidate) -> float:
+    short_nm = cand.span.qualname.rsplit(".", 1)[-1] if cand.span.qualname else ""
+    is_priv = short_nm.startswith("_") and not (
+        short_nm.startswith("__") and short_nm.endswith("__")
+    )
+    sp_lines = max(1, cand.span.line_end - cand.span.line_start + 1)
+    if not is_priv and sp_lines >= 10:
+        return 6.0
+    if is_priv and sp_lines < 8:
+        return -6.0
+    return 0.0
 
 
 def plan_evidence_bundle(
@@ -121,6 +145,19 @@ def plan_evidence_bundle(
 
     remaining_pool = list(candidates)
     prim_idx = next((i for i, c in enumerate(remaining_pool) if c.is_primary), 0)
+    prim_cand = remaining_pool[prim_idx]
+    if prim_cand.file_rank >= 3 and prim_cand.span.provenance != "anchor":
+        r1_idxs = [
+            i
+            for i, c in enumerate(remaining_pool)
+            if c.file_rank == 1 and _is_behavioral_rank1_floor(c)
+        ]
+        if r1_idxs:
+            prim_idx = max(
+                r1_idxs,
+                key=lambda i: remaining_pool[i].base_score
+                + _public_backfill_bonus(remaining_pool[i]),
+            )
     primary = remaining_pool.pop(prim_idx)
 
     selected: list[PlanCandidate] = [primary]
@@ -131,6 +168,31 @@ def plan_evidence_bundle(
     used_ranges: dict[str, list[tuple[int, int]]] = {
         primary.path: [(primary.span.line_start, primary.span.line_end)]
     }
+
+    if primary.file_rank != 1 and len(covered_paths) < max_files:
+        r1_floor_idxs = [
+            i
+            for i, c in enumerate(remaining_pool)
+            if c.file_rank == 1
+            and c.path not in covered_paths
+            and _is_behavioral_rank1_floor(c)
+            and used_bytes + _candidate_serialized_bytes(c) <= max_evidence_bytes
+        ]
+        if r1_floor_idxs:
+            r1_best_i = max(
+                r1_floor_idxs,
+                key=lambda i: remaining_pool[i].base_score
+                + _public_backfill_bonus(remaining_pool[i]),
+            )
+            r1_chosen = remaining_pool.pop(r1_best_i)
+            selected.append(r1_chosen)
+            used_bytes += _candidate_serialized_bytes(r1_chosen)
+            covered_concepts |= r1_chosen.concepts
+            covered_paths.add(r1_chosen.path)
+            spans_per_file[r1_chosen.path] = spans_per_file.get(r1_chosen.path, 0) + 1
+            used_ranges.setdefault(r1_chosen.path, []).append(
+                (r1_chosen.span.line_start, r1_chosen.span.line_end)
+            )
 
     while remaining_pool and used_bytes < max_evidence_bytes:
         best_idx = -1
@@ -179,28 +241,31 @@ def plan_evidence_bundle(
             (chosen.span.line_start, chosen.span.line_end)
         )
 
-    if remaining_pool and used_bytes < int(max_evidence_bytes * 0.85) and max_spans_per_file >= 2:
+    inline_ref = min(max_evidence_bytes, 9_800)
+    fill_trigger = int(inline_ref * 0.75)
+    fill_target = int(inline_ref * 0.85)
+    if remaining_pool and used_bytes < fill_trigger and max_spans_per_file >= 2:
         fill_cap = max(max_spans_per_file, 4)
-        while remaining_pool and used_bytes < int(max_evidence_bytes * 0.85):
+        while remaining_pool and used_bytes < fill_target:
             best_idx = -1
-            best_score = -1.0
+            best_score = -1e9
             best_cost = 0
             for idx, cand in enumerate(remaining_pool):
                 novel_c = cand.concepts - covered_concepts
-                is_top1_backfill = (
-                    (cand.path == primary.path or cand.file_rank == 1)
-                    and spans_per_file.get(cand.path, 0) < 3
+                is_top12_backfill = (
+                    (cand.path == primary.path or cand.file_rank <= 2)
+                    and spans_per_file.get(cand.path, 0) < (4 if cand.file_rank == 1 else 3)
                     and cand.base_score > 0.0
                 )
                 if (
                     not novel_c
                     and not cand.is_callee_of_primary
                     and not cand.is_primary
-                    and not is_top1_backfill
+                    and not is_top12_backfill
                 ):
                     continue
                 if cand.path not in covered_paths and not (
-                    cand.connected and len(covered_paths) < max_files
+                    (cand.connected or cand.file_rank <= 2) and len(covered_paths) < max_files
                 ):
                     continue
                 if spans_per_file.get(cand.path, 0) >= fill_cap:
@@ -215,11 +280,13 @@ def plan_evidence_bundle(
                 cost = _candidate_serialized_bytes(cand)
                 if used_bytes + cost > max_evidence_bytes:
                     continue
-                sc_fill = cand.base_score + 4.0 * len(novel_c)
+                sc_fill = cand.base_score + 4.0 * len(novel_c) + _public_backfill_bonus(cand)
                 if cand.is_callee_of_primary:
                     sc_fill += 6.0
-                if cand.path == primary.path:
-                    sc_fill += 3.0
+                if cand.path == primary.path or cand.file_rank == 1:
+                    sc_fill += 4.0
+                elif cand.file_rank == 2:
+                    sc_fill += 2.0
                 if sc_fill > best_score:
                     best_score = sc_fill
                     best_idx = idx

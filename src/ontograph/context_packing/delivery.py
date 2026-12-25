@@ -39,6 +39,7 @@ def record_packed_delivery(
     sent_path_override: str | None = None,
     incomplete_line: bool = False,
     session_scope: str = "",
+    delivered_symbols: list[tuple[str, str, int, int, str]] | None = None,
 ) -> dict[str, tuple[int, int]]:
     delivered_primary: dict[str, tuple[int, int]] = {}
     if not workspace_id or not snapshot_id:
@@ -146,6 +147,18 @@ def record_packed_delivery(
                     s_ls, s_le = int(sp["ls"]), int(sp["le"])
                     s_inc = bool(sp.get("partial") and s_ls == s_le and not sp.get("complete"))
                     _mark(p_str, s_ls, s_le, sp_ex, eof=False, inc_line=s_inc)
+                    if session_scope and sp.get("complete") and sp.get("sym"):
+                        store.record_delivered_symbol_span(
+                            workspace_id=workspace_id,
+                            snapshot_id=snapshot_id,
+                            path=p_str,
+                            qualname=str(sp["sym"]),
+                            line_start=s_ls,
+                            line_end=s_le,
+                            content_sha256=sha_map.get(p_str, ""),
+                            principal_id=principal_id,
+                            session_scope=session_scope,
+                        )
 
         raw_edges = doc.get("edges")
         if isinstance(raw_edges, list) and raw_edges:
@@ -276,6 +289,32 @@ def record_packed_delivery(
                     le_i = int(m.get("le", ls_i + max(0, count_exact_lines(ex) - 1)))
                 inc = bool(m.get("partial") and ls_i == le_i and not m.get("complete"))
                 _mark(p_str, ls_i, max(ls_i, le_i), ex, eof=False, inc_line=inc)
+                if session_scope and m.get("complete") and m.get("q"):
+                    store.record_delivered_symbol_span(
+                        workspace_id=workspace_id,
+                        snapshot_id=snapshot_id,
+                        path=p_str,
+                        qualname=str(m["q"]),
+                        line_start=ls_i,
+                        line_end=max(ls_i, le_i),
+                        content_sha256=sha_map.get(p_str, ""),
+                        principal_id=principal_id,
+                        session_scope=session_scope,
+                    )
+
+    if session_scope and delivered_symbols:
+        for d_path, d_qual, d_ls, d_le, d_sha in delivered_symbols:
+            store.record_delivered_symbol_span(
+                workspace_id=workspace_id,
+                snapshot_id=snapshot_id,
+                path=d_path,
+                qualname=d_qual,
+                line_start=d_ls,
+                line_end=d_le,
+                content_sha256=d_sha or sha_map.get(d_path, ""),
+                principal_id=principal_id,
+                session_scope=session_scope,
+            )
 
     store.record_tool_call(
         workspace_id=workspace_id,

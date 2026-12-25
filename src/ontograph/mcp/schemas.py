@@ -105,6 +105,7 @@ class LocateBugArgs(_StrictInput):
     limit: int = Field(default=10, ge=1, le=25)
     include_tests: bool = Field(default=False)
     include_docs: bool = Field(default=False)
+    force: bool = Field(default=False)
     budget: BudgetArg | None = Field(default=None)
 
     @field_validator("query")
@@ -140,6 +141,7 @@ class FindSymbolArgs(_StrictInput):
     path_hint: str | None = Field(default=None, max_length=512)
     allow_partial: bool = Field(default=True)
     limit: int = Field(default=25, ge=1, le=50)
+    force: bool = Field(default=False)
     budget: BudgetArg | None = Field(default=None)
     check_live: bool = Field(default=False)
 

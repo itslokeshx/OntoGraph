@@ -158,6 +158,10 @@ class BudgetedExpansionStore:
             tuple[str, str, str, str],
             tuple[list[tuple[str, str, frozenset[str], int, frozenset[str]]], float],
         ] = OrderedDict()
+        self._scope_symbols: OrderedDict[
+            tuple[str, str, str, str],
+            tuple[dict[tuple[str, str, str], tuple[int, int]], float],
+        ] = OrderedDict()
         self._lock = threading.Lock()
 
     def new_family_id(self) -> str:
@@ -449,6 +453,92 @@ class BudgetedExpansionStore:
             family_id=f"scope:{session_scope}",
         )
         return covered
+
+    def record_delivered_symbol_span(
+        self,
+        *,
+        workspace_id: str,
+        snapshot_id: str,
+        path: str,
+        qualname: str,
+        line_start: int,
+        line_end: int,
+        content_sha256: str = "",
+        principal_id: str | None = None,
+        session_scope: str = "",
+    ) -> None:
+        if (
+            not session_scope
+            or not workspace_id
+            or not snapshot_id
+            or not path
+            or not qualname
+            or line_start < 1
+            or line_end < line_start
+        ):
+            return
+        now = time.monotonic()
+        skey = (workspace_id, snapshot_id, principal_id or "", session_scope)
+        sha12 = (content_sha256 or "")[:12]
+        sym_entry = (path, qualname, sha12)
+        with self._lock:
+            self._prune(now)
+            prev = self._scope_symbols.get(skey)
+            smap = dict(prev[0]) if (prev is not None and prev[1] > now) else {}
+            if len(smap) >= 256 and sym_entry not in smap:
+                smap.pop(next(iter(smap)))
+            smap[sym_entry] = (int(line_start), int(line_end))
+            while len(self._scope_symbols) >= 128 and skey not in self._scope_symbols:
+                self._scope_symbols.popitem(last=False)
+            self._scope_symbols[skey] = (smap, now + self._ttl_s)
+            self._scope_symbols.move_to_end(skey)
+
+    def is_symbol_delivered(
+        self,
+        *,
+        workspace_id: str,
+        snapshot_id: str,
+        path: str,
+        qualname: str,
+        content_sha256: str = "",
+        line_start: int = 0,
+        line_end: int = 0,
+        principal_id: str | None = None,
+        session_scope: str = "",
+    ) -> tuple[int, int] | None:
+        if not session_scope or not workspace_id or not snapshot_id or not path:
+            return None
+        now = time.monotonic()
+        skey = (workspace_id, snapshot_id, principal_id or "", session_scope)
+        sha12 = (content_sha256 or "")[:12]
+        if qualname:
+            with self._lock:
+                self._prune(now)
+                rec = self._scope_symbols.get(skey)
+                if rec is not None and rec[1] > now:
+                    hit = rec[0].get((path, qualname, sha12))
+                    if hit is not None:
+                        return hit
+                    if not sha12:
+                        for (sp, sq, _sh), rng in rec[0].items():
+                            if sp == path and sq == qualname:
+                                return rng
+        if (
+            line_start >= 1
+            and line_end >= line_start
+            and self.is_range_delivered(
+                workspace_id=workspace_id,
+                snapshot_id=snapshot_id,
+                path=path,
+                line_start=line_start,
+                line_end=line_end,
+                principal_id=principal_id,
+                content_sha256=content_sha256,
+                session_scope=session_scope,
+            )
+        ):
+            return (int(line_start), int(line_end))
+        return None
 
     def record_scope_edges(
         self,
@@ -1148,6 +1238,9 @@ class BudgetedExpansionStore:
         expired_sq = [sqk for sqk, v in self._scope_queries.items() if v[1] <= now]
         for sqk in expired_sq:
             del self._scope_queries[sqk]
+        expired_ss = [ssk for ssk, v in self._scope_symbols.items() if v[1] <= now]
+        for ssk in expired_ss:
+            del self._scope_symbols[ssk]
 
 
 __all__ = [

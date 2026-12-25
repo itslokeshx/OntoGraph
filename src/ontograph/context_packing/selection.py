@@ -12,6 +12,7 @@ from typing import Any
 
 from ontograph.context_packing.excerpts import (
     clip_lines_preserving_boundaries,
+    compress_long_span,
     fold_oversized_function,
 )
 from ontograph.graph.ontology import NodeKind
@@ -389,28 +390,206 @@ def _strip_docstrings_and_comments(body_lines: list[str], *, hash_comments: bool
     return out
 
 
-def _extract_body_statements(
-    lines: list[str], start: int, end: int, *, hash_comments: bool
-) -> list[str]:
-    if not lines or start < 1 or end < start:
-        return []
+def _find_signature_end(
+    lines: list[str],
+    start: int,
+    end: int,
+    *,
+    hash_comments: bool,
+) -> tuple[int, int, bool]:
+    """Return (hdr_0idx, sig_end_0idx, has_inline_body) for a declaration span."""
     lo = max(0, start - 1)
     hi = min(len(lines), end)
     hdr = lo
     while hdr < hi:
         st = lines[hdr].strip()
-        if not st or (hash_comments and (st.startswith("@") or st.startswith("#"))):
+        if (
+            not st
+            or (hash_comments and (st.startswith("@") or st.startswith("#")))
+            or (
+                not hash_comments
+                and (
+                    st.startswith(("@", "#[", "//", "/*"))
+                    or (st.startswith("[") and st.endswith("]"))
+                )
+            )
+        ):
             hdr += 1
             continue
         break
     if hdr >= hi:
+        return lo, lo, False
+
+    depth = 0
+    in_doc = ""
+    sig_end = hdr
+    has_inline = False
+    for idx in range(hdr, hi):
+        raw = lines[idx]
+        sig_end = idx
+        if in_doc:
+            if in_doc in raw:
+                in_doc = ""
+            continue
+        cleaned = _strip_inline_comment(raw, hash_comments=hash_comments)
+        quote = ""
+        i = 0
+        n = len(cleaned)
+        terminated = False
+        while i < n:
+            ch = cleaned[i]
+            if quote:
+                if ch == "\\" and i + 1 < n:
+                    i += 2
+                    continue
+                if ch == quote:
+                    quote = ""
+                i += 1
+                continue
+            if hash_comments and cleaned[i : i + 3] in ('"""', "'''"):
+                delim = cleaned[i : i + 3]
+                close_pos = cleaned.find(delim, i + 3)
+                if close_pos >= 0:
+                    i = close_pos + 3
+                    continue
+                in_doc = delim
+                break
+            if ch in ("'", '"', "`"):
+                quote = ch
+            elif ch in "([":
+                depth += 1
+            elif ch in ")]" and depth > 0:
+                depth -= 1
+            elif hash_comments and ch == ":" and depth == 0:
+                tail = cleaned[i + 1 :].strip()
+                has_inline = bool(tail)
+                terminated = True
+                break
+            elif not hash_comments and ch == "{" and (
+                depth == 0 or cleaned[:i].rstrip().endswith("=>")
+            ):
+                tail = cleaned[i + 1 :].strip().rstrip("};").strip()
+                has_inline = bool(tail)
+                terminated = True
+                break
+            elif (
+                not hash_comments
+                and ch == "="
+                and i + 1 < n
+                and cleaned[i + 1] == ">"
+                and depth == 0
+            ):
+                tail = cleaned[i + 2 :].strip().rstrip(";").strip()
+                has_inline = bool(tail and not tail.startswith("{"))
+                terminated = True
+                break
+            i += 1
+        if terminated:
+            break
+    return hdr, sig_end, has_inline
+
+
+def _classify_span_lines(
+    lines: list[str],
+    start: int,
+    end: int,
+    *,
+    hash_comments: bool,
+) -> tuple[set[int], set[int], set[int]]:
+    """Classify 1-based lines in [start, end] into (exec_lines, sig_lines, doc_comment_lines)."""
+    exec_lines: set[int] = set()
+    sig_lines: set[int] = set()
+    doc_lines: set[int] = set()
+    if not lines or start < 1 or end < start:
+        return exec_lines, sig_lines, doc_lines
+    lo = max(0, start - 1)
+    hi = min(len(lines), end)
+    _hdr, sig_end, has_inline = _find_signature_end(lines, start, end, hash_comments=hash_comments)
+    for idx in range(lo, min(hi, sig_end + 1)):
+        if has_inline and idx == sig_end:
+            exec_lines.add(idx + 1)
+        else:
+            sig_lines.add(idx + 1)
+
+    in_doc = ""
+    in_block = False
+    for idx in range(sig_end + 1, hi):
+        ln_no = idx + 1
+        s = lines[idx].strip()
+        if in_doc:
+            doc_lines.add(ln_no)
+            if in_doc in s:
+                in_doc = ""
+            continue
+        if in_block:
+            doc_lines.add(ln_no)
+            if "*/" in s:
+                in_block = False
+            continue
+        if not s:
+            continue
+        if hash_comments:
+            if s.startswith("#"):
+                doc_lines.add(ln_no)
+                continue
+            doc_body = (
+                s[1:]
+                if len(s) >= 4 and s[0] in ("r", "u", "f", "b", "R", "U", "F", "B")
+                else s
+            )
+            matched_q = ""
+            for q in ('"""', "'''"):
+                if doc_body.startswith(q):
+                    matched_q = q
+                    break
+            if matched_q:
+                doc_lines.add(ln_no)
+                rest = doc_body[3:]
+                if matched_q not in rest:
+                    in_doc = matched_q
+                continue
+            cleaned = _strip_inline_comment(s, hash_comments=True).strip()
+            if cleaned:
+                exec_lines.add(ln_no)
+            else:
+                doc_lines.add(ln_no)
+        else:
+            if s.startswith("//"):
+                doc_lines.add(ln_no)
+                continue
+            if s.startswith("/*"):
+                doc_lines.add(ln_no)
+                if "*/" not in s[2:]:
+                    in_block = True
+                continue
+            cleaned = _strip_inline_comment(s, hash_comments=False).strip()
+            if cleaned:
+                exec_lines.add(ln_no)
+            else:
+                doc_lines.add(ln_no)
+    return exec_lines, sig_lines, doc_lines
+
+
+def _extract_body_statements(
+    lines: list[str], start: int, end: int, *, hash_comments: bool
+) -> list[str]:
+    if not lines or start < 1 or end < start:
+        return []
+    hi = min(len(lines), end)
+    hdr, sig_end, has_inline = _find_signature_end(lines, start, end, hash_comments=hash_comments)
+    if hdr >= hi:
         return []
     out: list[str] = []
-    inline = _extract_inline_header_body(lines[hdr], hash_comments=hash_comments)
-    if inline:
-        out.extend(_strip_docstrings_and_comments([inline], hash_comments=hash_comments))
-    if hdr + 1 < hi:
-        out.extend(_strip_docstrings_and_comments(lines[hdr + 1 : hi], hash_comments=hash_comments))
+    if has_inline:
+        inline = _extract_inline_header_body(lines[sig_end], hash_comments=hash_comments)
+        if inline:
+            out.extend(_strip_docstrings_and_comments([inline], hash_comments=hash_comments))
+    if sig_end + 1 < hi:
+        out.extend(
+            _strip_docstrings_and_comments(
+                lines[sig_end + 1 : hi], hash_comments=hash_comments
+            )
+        )
     return out
 
 
@@ -642,6 +821,23 @@ class Selection:
         span_len = self.end - self.start + 1
         raw_est = sum(len(s.encode()) + 1 for s in lines[self.start - 1 : self.end]) - 1
         hash_comments = self.path.lower().endswith(_HASH_COMMENT_SUFFIXES)
+        if span_len > 60 and not self.wide_container:
+            c_ls, c_le, c_txt, c_red, did_c = compress_long_span(
+                lines,
+                self.start,
+                self.end,
+                cap_bytes=cap,
+                query_terms=query_terms,
+                focus=self.focus,
+                hash_comments=hash_comments,
+            )
+            if (
+                did_c
+                and c_txt
+                and len(c_txt.encode("utf-8", "replace")) <= cap
+                and (max_lines is None or c_txt.count("\n") + 1 <= max_lines)
+            ):
+                return c_ls, c_le, c_txt, bool(c_red), False, False, True
         if span_len >= fold_min_lines and raw_est > cap:
             f_ls, f_le, f_txt, f_red, did_fold = fold_oversized_function(
                 lines,
@@ -945,10 +1141,39 @@ def select_spans(
             qual_sc = 2.5 * sum(_concept_weight(c) for c in eff_fields) + (
                 1.5 if len(eff_fields) >= 2 else 0.0
             )
-            body_sc = 2.2 * sum(_concept_weight(c) for c in body_concepts)
+            exec_lines: set[int] = set()
+            sig_lines: set[int] = set()
+            doc_lines: set[int] = set()
+            if not is_container:
+                exec_lines, sig_lines, doc_lines = _classify_span_lines(
+                    lines, start, end, hash_comments=hash_comments
+                )
+                exec_mask = 0
+                doc_sig_mask = 0
+                for ln_no in keys:
+                    if ln_no in exec_lines:
+                        exec_mask |= hits[ln_no]
+                    else:
+                        doc_sig_mask |= hits[ln_no]
+                exec_concepts = {
+                    bit_to_concept[b] for b in bit_to_concept if exec_mask & b
+                }
+                doc_sig_only_concepts = {
+                    bit_to_concept[b] for b in bit_to_concept if doc_sig_mask & b
+                } - exec_concepts
+                body_sc = 2.2 * (
+                    sum(_concept_weight(c) for c in exec_concepts)
+                    + 0.25 * sum(_concept_weight(c) for c in doc_sig_only_concepts)
+                )
+            else:
+                exec_concepts = set(body_concepts)
+                body_sc = 2.2 * sum(_concept_weight(c) for c in body_concepts)
+
             max_line_domain = 0
             for ln_no in keys:
                 if is_container and ln_no == start:
+                    continue
+                if not is_container and exec_lines and ln_no not in exec_lines:
                     continue
                 ln_cs = {
                     bit_to_concept[b]
@@ -976,6 +1201,14 @@ def select_spans(
                 pen -= 15.0
             if passive_type:
                 pen -= 18.0
+            if (
+                not is_container
+                and not direct
+                and not contains
+                and span_len >= 12
+                and (len(sig_lines) + len(doc_lines)) / span_len > 0.70
+            ):
+                pen -= 14.0 if not exec_concepts else 10.0
             if (
                 not is_container
                 and not direct
@@ -1010,11 +1243,13 @@ def select_spans(
                 + pen
                 + enc_bonus
             )
+            exec_hit_keys = [ln for ln in keys if ln in exec_lines] if not is_container else keys
+            anchor_keys = exec_hit_keys or keys
             anchor = (
                 frame
                 if contains
                 else max(
-                    keys,
+                    anchor_keys,
                     key=lambda ln: sum(
                         _concept_weight(bit_to_concept[b])
                         for b in bit_to_concept
