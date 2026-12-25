@@ -28,6 +28,7 @@ from ontograph.config import (
 )
 from ontograph.errors import IndexCancelledError, StorageSpaceError, WorkspaceSecurityError
 from ontograph.extractors import ExtractionResult, parse
+from ontograph.extractors.base import ExtractedCall
 from ontograph.graph.compiler import compile_ogcsr_generation, reuse_ogcsr_generation
 from ontograph.graph.models import GraphEdge, GraphNode, ReferenceSite
 from ontograph.graph.ontology import NodeKind, RelationFamily
@@ -49,6 +50,7 @@ from ontograph.index.incremental import (
     ChangeKind,
     classify_changes,
     encode_slim_json,
+    extract_calls_from_blob,
     extract_fts_texts_from_blob,
     is_config_affecting_path,
     serialize_extraction,
@@ -60,6 +62,7 @@ from ontograph.index.inventory import (
     InventoryStatus,
     ParseStatus,
     discover_inventory,
+    is_minified_content,
     is_path_excluded_for_delta,
 )
 from ontograph.index.languages import DEFAULT_REGISTRY, LanguageRegistry
@@ -84,6 +87,7 @@ from ontograph.storage.database import open_database, write_transaction
 from ontograph.storage.fts import (
     bulk_insert_fts_documents,
     delete_fts_document,
+    is_pure_data_fts_excluded,
     upsert_fts_document,
 )
 from ontograph.storage.migrations import backup_and_reinitialize
@@ -191,6 +195,61 @@ def _parse_and_serialize_chunk(
     return out
 
 
+def _detect_available_ram_gb() -> int:
+    """Return available system RAM in GiB (safe cross-platform fallback = 8 GiB)."""
+    if sys.platform.startswith("linux"):
+        try:
+            mem_avail_kb: int | None = None
+            mem_total_kb: int | None = None
+            with open("/proc/meminfo", encoding="utf-8", errors="ignore") as fh:
+                for line in fh:
+                    if line.startswith("MemAvailable:"):
+                        mem_avail_kb = int(line.split()[1])
+                        break
+                    if line.startswith("MemTotal:"):
+                        mem_total_kb = int(line.split()[1])
+            kb = mem_avail_kb if mem_avail_kb is not None else mem_total_kb
+            if kb and kb > 0:
+                return max(1, int(kb // (1024 * 1024)))
+        except OSError:
+            pass
+    elif sys.platform == "win32":
+        try:
+            import ctypes
+
+            class _MemStatusEx(ctypes.Structure):
+                _fields_ = [
+                    ("dwLength", ctypes.c_ulong),
+                    ("dwMemoryLoad", ctypes.c_ulong),
+                    ("ullTotalPhys", ctypes.c_ulonglong),
+                    ("ullAvailPhys", ctypes.c_ulonglong),
+                    ("ullTotalPageFile", ctypes.c_ulonglong),
+                    ("ullAvailPageFile", ctypes.c_ulonglong),
+                    ("ullTotalVirtual", ctypes.c_ulonglong),
+                    ("ullAvailVirtual", ctypes.c_ulonglong),
+                    ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+                ]
+
+            ms = _MemStatusEx()
+            ms.dwLength = ctypes.sizeof(_MemStatusEx)
+            if (
+                ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(ms))  # type: ignore[attr-defined]
+                and ms.ullAvailPhys > 0
+            ):
+                return max(1, int(ms.ullAvailPhys // (1024**3)))
+        except Exception:
+            pass
+    else:
+        try:
+            pg = os.sysconf("SC_PAGE_SIZE")
+            pages = os.sysconf("SC_PHYS_PAGES")
+            if pg > 0 and pages > 0:
+                return max(1, int((pg * pages) // (1024**3)))
+        except (AttributeError, OSError, ValueError):
+            pass
+    return 8
+
+
 def _parse_and_serialize_chunk_strip_fts(
     items: list[tuple[str, str, str, str, bytes]],
 ) -> list[tuple[str, str, str, str, ExtractionResult, bytes]]:
@@ -200,6 +259,21 @@ def _parse_and_serialize_chunk_strip_fts(
         payload = serialize_extraction(ext)
         ext.identifiers_text = ""
         ext.literals_text = ""
+        out.append((path, sha_v, lang, pver, ext, payload))
+    return out
+
+
+def _parse_and_serialize_chunk_stream(
+    items: list[tuple[str, str, str, str, bytes]],
+) -> list[tuple[str, str, str, str, ExtractionResult, bytes]]:
+    """Parse, serialize full extraction to compressed bytes, and strip FTS + calls from RAM."""
+    out: list[tuple[str, str, str, str, ExtractionResult, bytes]] = []
+    for path, sha_v, lang, pver, raw_bytes in items:
+        ext = _parse_single_file(path, raw_bytes, lang, DEFAULT_REGISTRY)
+        payload = serialize_extraction(ext)
+        ext.identifiers_text = ""
+        ext.literals_text = ""
+        ext.calls.clear()
         out.append((path, sha_v, lang, pver, ext, payload))
     return out
 
@@ -1443,7 +1517,20 @@ def sync_workspace(
                         is_tracked=tracked_dirty_map.get(dp, False),
                         file_size=safe_dp.size,
                     )
-                    if obs_dp.is_binary or is_excl_sz:
+                    _cfg_keep = (
+                        "package.json",
+                        "tsconfig.json",
+                        "jsconfig.json",
+                        "pyproject.toml",
+                    )
+                    if (
+                        obs_dp.is_binary
+                        or is_excl_sz
+                        or (
+                            posixpath.basename(dp) not in _cfg_keep
+                            and is_minified_content(safe_dp.data)
+                        )
+                    ):
                         if dp in prev_dirty_rows:
                             changes_fast[dp] = ChangeKind.DELETED
                         continue
@@ -2044,6 +2131,7 @@ def sync_workspace(
             strip_fts_texts = (
                 len(eligible_entries) >= _STREAM_LARGE_REPO_THRESHOLD and not used_fast_dirty
             )
+            stream_calls_from_cache = strip_fts_texts and len(parse_specs) > 64
 
             def _load_parse_items(
                 specs_batch: list[tuple[str, str, str, str]],
@@ -2076,10 +2164,12 @@ def sync_workspace(
             _prog_partial = 0
             _prog_failed = 0
             _cpu_n = max(1, os.cpu_count() or 1)
+            _avail_ram_gb = _detect_available_ram_gb()
+            _ram_worker_cap = min(_cpu_n, max(2, _avail_ram_gb // 2))
             max_workers = (
-                min(pol.parse_workers, _cpu_n)
+                min(pol.parse_workers, _ram_worker_cap)
                 if pol.parse_workers > 1
-                else min(4, _cpu_n)
+                else min(6, _ram_worker_cap)
             )
             _use_proc_pool = (
                 len(parse_specs) >= (2048 if sys.platform == "win32" else 512)
@@ -2090,9 +2180,13 @@ def sync_workspace(
                 chunk_size = 128
                 max_in_flight = max_workers
                 worker_fn = (
-                    _parse_and_serialize_chunk_strip_fts
-                    if strip_fts_texts
-                    else _parse_and_serialize_chunk
+                    _parse_and_serialize_chunk_stream
+                    if stream_calls_from_cache
+                    else (
+                        _parse_and_serialize_chunk_strip_fts
+                        if strip_fts_texts
+                        else _parse_and_serialize_chunk
+                    )
                 )
                 pending_futs: set[
                     Future[list[tuple[str, str, str, str, ExtractionResult, bytes]]]
@@ -2178,6 +2272,8 @@ def sync_workspace(
                             if strip_fts_texts:
                                 ext.identifiers_text = ""
                                 ext.literals_text = ""
+                            if stream_calls_from_cache:
+                                ext.calls.clear()
                             newly_parsed[path] = ext
                             parsed_paths.add(path)
                             new_cache_rows.append((path, sha_v, lang, pver, payload))
@@ -2215,6 +2311,8 @@ def sync_workspace(
                     if strip_fts_texts:
                         ext.identifiers_text = ""
                         ext.literals_text = ""
+                    if stream_calls_from_cache:
+                        ext.calls.clear()
                     newly_parsed[path] = ext
                     parsed_paths.add(path)
                     new_cache_rows.append((path, sha_v, lang, pver, payload))
@@ -2334,6 +2432,7 @@ def sync_workspace(
 
             cochange = CoChangeAnalysis([], inv.git_repo, False, None, 0, 0)
             extractions: dict[str, ExtractionResult] = {}
+            sym_count_by_path: dict[str, int] = {}
             all_nodes: dict[str, GraphNode] = {}
             all_edges: list[GraphEdge] = []
             all_refs: list[ReferenceSite] = []
@@ -2459,6 +2558,8 @@ def sync_workspace(
                         if ext_item.identifiers_text or ext_item.literals_text:
                             ext_item.identifiers_text = ""
                             ext_item.literals_text = ""
+                        if stream_calls_from_cache and ext_item.calls:
+                            ext_item.calls.clear()
                 timings["parse_and_extract"] += (time.perf_counter() - t0_load) * 1000.0
 
                 resolve_contents: dict[str, tuple[bytes, object]] = {}
@@ -2550,6 +2651,9 @@ def sync_workspace(
                     edges=all_edges,
                 )
                 del web_res, data_res, inh_edges
+                sym_count_by_path = {
+                    p_sc: len(ext_sc.symbols) for p_sc, ext_sc in extractions.items()
+                }
                 if strip_fts_texts:
                     for ext_rel in extractions.values():
                         ext_rel.symbols.clear()
@@ -3190,6 +3294,9 @@ def sync_workspace(
                         if use_bulk_fts:
                             bulk_rows: list[tuple[int, str, str, str, str]] = []
                             for fid, path, entry in fts_slice:
+                                sym_n = sym_count_by_path.get(path, len(extractions[path].symbols))
+                                if is_pure_data_fts_excluded(entry.size, sym_n):
+                                    continue
                                 if path in cached_fts_map:
                                     id_txt, lit_txt = cached_fts_map[path]
                                 else:
@@ -3214,6 +3321,10 @@ def sync_workspace(
                             bulk_rows.clear()
                         else:
                             for fid, path, entry in fts_slice:
+                                sym_n = sym_count_by_path.get(path, len(extractions[path].symbols))
+                                if is_pure_data_fts_excluded(entry.size, sym_n):
+                                    delete_fts_document(conn, fid)
+                                    continue
                                 if path in cached_fts_map:
                                     id_txt, lit_txt = cached_fts_map[path]
                                 else:
@@ -3296,101 +3407,124 @@ def sync_workspace(
                         if int(r_nd[2]) != int(NodeKind.UNRESOLVED):
                             node_key_to_id[str(r_nd[1])] = int(r_nd[0])
 
-                    dedup_refs: dict[str, ReferenceSite] = {
-                        r.ref_key: r
-                        for r in all_refs
-                        if should_persist_ref_tier(r.resolution_status)
-                    }
-                    all_refs.clear()
-                    ref_list = [
-                        rf for rf in dedup_refs.values() if rf.source_file in file_id_map
-                    ]
-                    dedup_refs.clear()
-                    for rf_off in range(0, len(ref_list), _SQL_BATCH_ROWS):
-                        conn.executemany(
-                            "INSERT INTO refs(ref_key, owner_node_id, owner_key, source_file_id, "
-                            "source_file, raw_name, kind, byte_start, byte_end, line_start, "
-                            "line_end, receiver_expr, arity, resolution_status, target_node_id, "
-                            "target_key, confidence, provenance, evidence_json) "
-                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                            [
+                    ref_batch: list[tuple[Any, ...]] = []
+                    refs_written = 0
+                    for rf in all_refs:
+                        if (
+                            rf.source_file not in file_id_map
+                            or not should_persist_ref_tier(rf.resolution_status)
+                        ):
+                            continue
+                        ref_batch.append(
+                            (
+                                rf.ref_key,
+                                node_key_to_id.get(rf.owner_key),
+                                rf.owner_key,
+                                file_id_map[rf.source_file],
+                                rf.source_file,
+                                rf.raw_name,
+                                rf.kind,
+                                rf.byte_start,
+                                rf.byte_end,
+                                rf.line_start,
+                                rf.line_end,
+                                rf.receiver_expr,
+                                rf.arity,
+                                str(rf.resolution_status),
+                                node_key_to_id.get(rf.target_key) if rf.target_key else None,
                                 (
-                                    rf.ref_key,
-                                    node_key_to_id.get(rf.owner_key),
-                                    rf.owner_key,
-                                    file_id_map[rf.source_file],
-                                    rf.source_file,
-                                    rf.raw_name,
-                                    rf.kind,
-                                    rf.byte_start,
-                                    rf.byte_end,
-                                    rf.line_start,
-                                    rf.line_end,
-                                    rf.receiver_expr,
-                                    rf.arity,
-                                    str(rf.resolution_status),
-                                    node_key_to_id.get(rf.target_key) if rf.target_key else None,
-                                    (
-                                        rf.target_key
-                                        if rf.target_key and not rf.target_key.startswith("unres:")
-                                        else None
-                                    ),
-                                    rf.confidence,
-                                    rf.provenance,
-                                    encode_slim_json(
-                                        rf.evidence,
-                                        nullable=refs_ev_null,
-                                        drop_keys=("target_file", "target_line"),
-                                    ),
-                                )
-                                for rf in ref_list[rf_off : rf_off + _SQL_BATCH_ROWS]
-                            ],
+                                    rf.target_key
+                                    if rf.target_key and not rf.target_key.startswith("unres:")
+                                    else None
+                                ),
+                                rf.confidence,
+                                rf.provenance,
+                                encode_slim_json(
+                                    rf.evidence,
+                                    nullable=refs_ev_null,
+                                    drop_keys=("target_file", "target_line"),
+                                ),
+                            )
                         )
-                    wc["sql_refs_inserted"] = len(ref_list)
-                    ref_list.clear()
+                        if len(ref_batch) >= _SQL_BATCH_ROWS:
+                            conn.executemany(
+                                "INSERT OR IGNORE INTO refs(ref_key, owner_node_id, owner_key, "
+                                "source_file_id, source_file, raw_name, kind, byte_start, "
+                                "byte_end, line_start, line_end, receiver_expr, arity, "
+                                "resolution_status, target_node_id, target_key, confidence, "
+                                "provenance, evidence_json) "
+                                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                ref_batch,
+                            )
+                            refs_written += len(ref_batch)
+                            ref_batch.clear()
+                    if ref_batch:
+                        conn.executemany(
+                            "INSERT OR IGNORE INTO refs(ref_key, owner_node_id, owner_key, "
+                            "source_file_id, source_file, raw_name, kind, byte_start, byte_end, "
+                            "line_start, line_end, receiver_expr, arity, resolution_status, "
+                            "target_node_id, target_key, confidence, provenance, evidence_json) "
+                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            ref_batch,
+                        )
+                        refs_written += len(ref_batch)
+                        ref_batch.clear()
+                    all_refs.clear()
+                    wc["sql_refs_inserted"] = refs_written
 
-                    dedup_edges: dict[str, GraphEdge] = {}
+                    edge_batch: list[tuple[Any, ...]] = []
+                    edges_written = 0
+                    _edge_upsert_sql = (
+                        "INSERT INTO edges(edge_key, src_id, dst_id, family, subtype, "
+                        "confidence, provenance, resolution_tier, trusted, source_file, "
+                        "byte_start, byte_end, line_start, line_end, source_sha256, "
+                        "generation, metadata_json) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                        "ON CONFLICT(edge_key) DO UPDATE SET "
+                        "src_id=excluded.src_id, dst_id=excluded.dst_id, "
+                        "family=excluded.family, subtype=excluded.subtype, "
+                        "confidence=excluded.confidence, provenance=excluded.provenance, "
+                        "resolution_tier=excluded.resolution_tier, trusted=excluded.trusted, "
+                        "source_file=excluded.source_file, byte_start=excluded.byte_start, "
+                        "byte_end=excluded.byte_end, line_start=excluded.line_start, "
+                        "line_end=excluded.line_end, source_sha256=excluded.source_sha256, "
+                        "generation=excluded.generation, metadata_json=excluded.metadata_json "
+                        "WHERE excluded.confidence > edges.confidence"
+                    )
                     for ed in all_edges:
                         if ed.src_key not in node_key_to_id or ed.dst_key not in node_key_to_id:
                             continue
-                        prev = dedup_edges.get(ed.edge_key)
-                        if prev is None or ed.confidence > prev.confidence:
-                            dedup_edges[ed.edge_key] = ed
-                    all_edges.clear()
-                    edge_list = list(dedup_edges.values())
-                    dedup_edges.clear()
-                    for ed_off in range(0, len(edge_list), _SQL_BATCH_ROWS):
-                        conn.executemany(
-                            "INSERT INTO edges(edge_key, src_id, dst_id, family, subtype, "
-                            "confidence, provenance, resolution_tier, trusted, source_file, "
-                            "byte_start, byte_end, line_start, line_end, source_sha256, "
-                            "generation, metadata_json) "
-                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                            [
-                                (
-                                    ed.edge_key,
-                                    node_key_to_id[ed.src_key],
-                                    node_key_to_id[ed.dst_key],
-                                    int(ed.family),
-                                    ed.subtype,
-                                    ed.confidence,
-                                    ed.provenance,
-                                    str(ed.resolution_tier),
-                                    int(ed.trusted),
-                                    ed.source_file,
-                                    ed.byte_start,
-                                    ed.byte_end,
-                                    ed.line_start,
-                                    ed.line_end,
-                                    ed.source_sha256,
-                                    next_gen,
-                                    encode_slim_json(ed.metadata, nullable=edges_meta_null),
-                                )
-                                for ed in edge_list[ed_off : ed_off + _SQL_BATCH_ROWS]
-                            ],
+                        edge_batch.append(
+                            (
+                                ed.edge_key,
+                                node_key_to_id[ed.src_key],
+                                node_key_to_id[ed.dst_key],
+                                int(ed.family),
+                                ed.subtype,
+                                ed.confidence,
+                                ed.provenance,
+                                str(ed.resolution_tier),
+                                int(ed.trusted),
+                                ed.source_file,
+                                ed.byte_start,
+                                ed.byte_end,
+                                ed.line_start,
+                                ed.line_end,
+                                ed.source_sha256,
+                                next_gen,
+                                encode_slim_json(ed.metadata, nullable=edges_meta_null),
+                            )
                         )
-                    wc["sql_edges_inserted"] = len(edge_list)
-                    edge_list.clear()
+                        if len(edge_batch) >= _SQL_BATCH_ROWS:
+                            conn.executemany(_edge_upsert_sql, edge_batch)
+                            edges_written += len(edge_batch)
+                            edge_batch.clear()
+                    if edge_batch:
+                        conn.executemany(_edge_upsert_sql, edge_batch)
+                        edges_written += len(edge_batch)
+                        edge_batch.clear()
+                    all_edges.clear()
+                    wc["sql_edges_inserted"] = edges_written
                     if cold_chunked:
                         conn.execute("COMMIT")
                         conn.execute("BEGIN IMMEDIATE")
@@ -3400,6 +3534,36 @@ def sync_workspace(
                         t0_calls = time.perf_counter()
                         c_table, c_imp_res, c_supers = full_call_ctx
                         call_batch_idx = 0
+
+                        def _load_calls_batch(
+                            batch_paths: list[str],
+                        ) -> dict[str, list[ExtractedCall]]:
+                            out_calls: dict[str, list[ExtractedCall]] = {}
+                            if not batch_paths:
+                                return out_calls
+                            wanted_cb: dict[str, tuple[str, str, str]] = {}
+                            for bp_c in batch_paths:
+                                ent_c = eligible_entries.get(bp_c)
+                                if ent_c is None or ent_c.sha256 is None:
+                                    continue
+                                lang_c = ent_c.language or "text"
+                                sp_c = registry.get(lang_c)
+                                pver_c = sp_c.parser_version if sp_c else "builtin"
+                                wanted_cb[bp_c] = (ent_c.sha256, lang_c, pver_c)
+                            for c_off in range(0, len(batch_paths), 400):
+                                ch_c = batch_paths[c_off : c_off + 400]
+                                ph_c = ",".join("?" for _ in ch_c)
+                                for r_cb in conn.execute(
+                                    f"SELECT path, sha256, language, parser_version, payload "
+                                    f"FROM extraction_cache WHERE path IN ({ph_c})",
+                                    ch_c,
+                                ).fetchall():
+                                    rp_cb = str(r_cb[0])
+                                    key_cb = (str(r_cb[1]), str(r_cb[2]), str(r_cb[3]))
+                                    if key_cb == wanted_cb.get(rp_cb):
+                                        out_calls[rp_cb] = extract_calls_from_blob(bytes(r_cb[4]))
+                            return out_calls
+
                         for batch in iter_resolved_call_batches(
                             c_table,
                             c_imp_res,
@@ -3409,6 +3573,7 @@ def sync_workspace(
                             batch_size=500,
                             include_unresolved=False,
                             release_calls=strip_fts_texts,
+                            calls_loader=_load_calls_batch if stream_calls_from_cache else None,
                         ):
                             call_batch_idx += 1
                             if batch.refs:
@@ -3755,14 +3920,17 @@ def sync_workspace(
                                 body_b = _decode_source_bytes(
                                     cas.recover_bytes(ent_b.sha256), ent_b.encoding
                                 )
-                            upsert_fts_document(
-                                conn,
-                                fid_b,
-                                bp,
-                                ext_b.identifiers_text,
-                                ext_b.literals_text,
-                                body_b,
-                            )
+                            if is_pure_data_fts_excluded(ent_b.size, len(ext_b.symbols)):
+                                delete_fts_document(conn, fid_b)
+                            else:
+                                upsert_fts_document(
+                                    conn,
+                                    fid_b,
+                                    bp,
+                                    ext_b.identifiers_text,
+                                    ext_b.literals_text,
+                                    body_b,
+                                )
                             wc["sql_fts_touched"] += 1
                         fnode_r = conn.execute(
                             "SELECT node_id, metadata_json FROM nodes WHERE symbol_key = ?",

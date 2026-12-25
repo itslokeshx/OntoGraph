@@ -114,6 +114,15 @@ def extract_fts_texts_from_blob(blob: bytes) -> tuple[str, str]:
     return str(data.get("identifiers_text", "")), str(data.get("literals_text", ""))
 
 
+def extract_calls_from_blob(blob: bytes) -> list[ExtractedCall]:
+    """Read only ExtractedCall records from a cached extraction payload for streaming."""
+    data = json.loads(_decompress_extraction_blob(blob).decode("utf-8"))
+    raw_calls = data.get("calls")
+    if not raw_calls:
+        return []
+    return [ExtractedCall(**c) for c in raw_calls]
+
+
 def deserialize_extraction(blob: bytes) -> ExtractionResult:
     """Reconstruct ExtractionResult from extraction_cache blob."""
     data = json.loads(_decompress_extraction_blob(blob).decode("utf-8"))

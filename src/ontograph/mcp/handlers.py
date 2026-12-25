@@ -1168,6 +1168,13 @@ def _build_bug_evidence_bundle(
             top1_is_rank1 = bool(
                 primary_choice and cand_rank_map.get(primary_choice.path, 99) == 1
             )
+            is_tiny_repo = (
+                snap_ex.conn.execute(
+                    "SELECT 1 FROM files WHERE language NOT IN ('markdown', 'text') "
+                    "LIMIT 1 OFFSET 150"
+                ).fetchone()
+                is None
+            )
             is_high_conf = top1_is_rank1 and (explicit_hit or cand_dom or sel_dom)
             planned = plan_evidence_bundle(
                 plan_candidates,
@@ -1178,6 +1185,7 @@ def _build_bug_evidence_bundle(
                 ),
                 high_confidence=is_high_conf,
                 dedup_repeat=dedup_repeat,
+                tiny_repo=is_tiny_repo,
             )
             sel_spans_list: list[EvidenceSpan] = []
             for pc in planned.selected_spans:
@@ -1194,7 +1202,10 @@ def _build_bug_evidence_bundle(
                             score=pc.base_score,
                         )
                     )
-            if outline_out is not None and want_bundle:
+            prim_is_whole = bool(sel_spans_list and sel_spans_list[0].whole_file)
+            has_partial_expanded_file = any(p not in eof_paths for p in extra_spans)
+            skip_redundant_outline = prim_is_whole and not has_partial_expanded_file
+            if outline_out is not None and want_bundle and not skip_redundant_outline:
                 for ch_sk in choices[:3]:
                     if (
                         ch_sk.path in extra_spans
@@ -1229,7 +1240,7 @@ def _build_bug_evidence_bundle(
                     )
                 )
                 ol = build_conditional_outline(
-                    unseen_outline_pool,
+                    [e for e in unseen_outline_pool if e.path not in eof_paths],
                     sel_spans_list,
                     max_outline_bytes=min(720 if deep_budget else 480, pol.max_bytes // 8),
                     max_items=10 if deep_budget else 6,

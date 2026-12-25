@@ -712,24 +712,34 @@ class InferenceEngine:
             else np.zeros(0, dtype=np.float32)
         )
         pool_by_fid = {c.file_id: c for c in resp.full_pool}
-        if len(scores) > 1:
-            from ontograph.retrieval.lexical import detect_query_layer_cue, path_matches_layer
+        if len(scores) > 1 and req_mode != RankingMode.LIGHT:
+            from ontograph.retrieval.lexical import (
+                extract_query_path_tokens,
+                get_cached_repo_path_segment_idf,
+                score_path_segment_alignment,
+            )
 
-            layer_cue = detect_query_layer_cue(processed.normalized_query)
-            if layer_cue:
+            q_path_toks = extract_query_path_tokens(processed.normalized_query)
+            path_idf = get_cached_repo_path_segment_idf(
+                resp.snapshot_id, workspace_id=resp.workspace_id
+            )
+            if q_path_toks and path_idf:
                 adj_scores = np.array(scores, dtype=np.float64, copy=True)
                 min_s = float(np.min(adj_scores))
                 has_neg = min_s < 0.0
                 for idx_i in range(len(adj_scores)):
                     if bool(inputs.is_direct_anchor[idx_i] > 0.5):
                         continue
-                    cand_i = pool_by_fid.get(inputs.file_ids[idx_i])
-                    lang_i = cand_i.language if cand_i is not None else ""
-                    if path_matches_layer(inputs.paths[idx_i], lang_i, layer_cue):
+                    path_bonus = score_path_segment_alignment(
+                        inputs.paths[idx_i], q_path_toks, path_idf
+                    )
+                    if path_bonus > 0.0:
                         if has_neg:
-                            adj_scores[idx_i] += 0.15 * max(0.0, float(adj_scores[idx_i]) - min_s)
+                            adj_scores[idx_i] += path_bonus * max(
+                                0.0, float(adj_scores[idx_i]) - min_s
+                            )
                         elif adj_scores[idx_i] > 0.0:
-                            adj_scores[idx_i] *= 1.15
+                            adj_scores[idx_i] *= 1.0 + path_bonus
                 scores = adj_scores.astype(scores.dtype, copy=False)
         order = deterministic_rank_order(scores)
         if not diagnostic_input.include_docs and len(order) > 1:

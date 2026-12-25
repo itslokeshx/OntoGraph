@@ -142,6 +142,7 @@ def plan_evidence_bundle(
     high_confidence: bool = False,
     high_conf_max_bytes: int = 4_000,
     dedup_repeat: bool = False,
+    tiny_repo: bool = False,
 ) -> PlannedBundle:
     if not candidates or max_evidence_bytes <= 0:
         return PlannedBundle((), (), 0, frozenset())
@@ -174,7 +175,8 @@ def plan_evidence_bundle(
 
     prim_lines = max(1, primary.span.line_end - primary.span.line_start + 1)
     prim_complete = bool(primary.span.complete or primary.span.whole_file)
-    hc_active = bool(high_confidence and prim_complete and not dedup_repeat)
+    hc_active = bool((high_confidence or tiny_repo) and prim_complete and not dedup_repeat)
+    tiny_ambig_only = bool(tiny_repo and not high_confidence)
     prim_needs_self_backfill = (not primary.span.whole_file) and (prim_lines < 15)
     if hc_active:
         eff_budget = min(
@@ -241,6 +243,12 @@ def plan_evidence_bundle(
                             and cand.base_score >= primary.base_score * 0.50
                             and cand_b_hc <= 800
                             and used_bytes + cand_b_hc <= min(eff_budget, 2_500)
+                        )
+                        or (
+                            tiny_ambig_only
+                            and cand.file_rank <= 2
+                            and cand.base_score >= primary.base_score * 0.85
+                            and used_bytes + cand_b_hc <= min(eff_budget, 3_600)
                         )
                     )
                     if not allow_hc_xfile:

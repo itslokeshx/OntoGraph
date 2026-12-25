@@ -410,11 +410,30 @@ def _render_bug_localization_raw(doc: dict[str, Any], *, omit_tests: bool = Fals
                 out.append(f"- {e[0]} ({sp}) -[{e[2]}]-> {e[3]} ({dp})")
 
     if doc.get("outline"):
-        out.append("\n## File Skeleton")
-        for o in doc["outline"]:
-            if isinstance(o, list) and len(o) >= 4:
-                op = _resolve_path(paths, o[0])
-                out.append(f"- {op}:{o[2]}-{o[3]} {o[1]}")
+        whole_paths = {
+            _resolve_path(paths, it.get("p"))
+            for it in items
+            if isinstance(it, dict) and it.get("whole")
+        }
+        primary_whole = any(
+            isinstance(it, dict) and it.get("primary") and it.get("whole") for it in items
+        )
+        has_non_whole_expanded = any(
+            isinstance(it, dict) and it.get("ex") and not it.get("whole") for it in items
+        )
+        if not (primary_whole and not has_non_whole_expanded):
+            filtered_ol = [
+                o
+                for o in doc["outline"]
+                if isinstance(o, list)
+                and len(o) >= 4
+                and _resolve_path(paths, o[0]) not in whole_paths
+            ]
+            if filtered_ol:
+                out.append("\n## File Skeleton")
+                for o in filtered_ol:
+                    op = _resolve_path(paths, o[0])
+                    out.append(f"- {op}:{o[2]}-{o[3]} {o[1]}")
 
     impact_lines = _render_impact_footer(doc, paths, omit_tests=omit_tests)
     if doc.get("tests") and not omit_tests and not any(

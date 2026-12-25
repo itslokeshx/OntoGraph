@@ -118,6 +118,11 @@ def is_excluded_fts_path(rel_path: str) -> bool:
     return False
 
 
+def is_pure_data_fts_excluded(size_bytes: int, symbol_count: int) -> bool:
+    """Return True if a file is a large (>32 KiB) pure-data blob with zero executable symbols."""
+    return size_bytes > 32_768 and symbol_count == 0
+
+
 def has_doc_fts_table(conn: sqlite3.Connection) -> bool:
     """Return True if the separate documentation FTS5 virtual table exists."""
     row = conn.execute(

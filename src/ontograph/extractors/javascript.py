@@ -16,6 +16,8 @@ from ontograph.extractors.base import (
     ExtractedUiFact,
     ExtractionResult,
     bounded_node_text,
+    classify_parse_status,
+    collect_error_spans,
     node_lines,
     node_text,
     unquote_string,
@@ -113,15 +115,6 @@ def _collect_js_param_names(
             _collect_js_param_names(src, ch, out)
 
 
-def _walk_errors(node: tree_sitter.Node, out: list[tuple[int, int]]) -> None:
-    if node.type == "ERROR" or node.is_missing:
-        out.append((node.start_byte, node.end_byte))
-        return
-    if node.has_error:
-        for c in node.children:
-            _walk_errors(c, out)
-
-
 def extract_js_ts_tree(
     source_bytes: bytes,
     language_id: str,
@@ -133,9 +126,7 @@ def extract_js_ts_tree(
     tree = parser.parse(source_bytes)
     root = tree.root_node
 
-    error_spans: list[tuple[int, int]] = []
-    if root.has_error:
-        _walk_errors(root, error_spans)
+    error_spans = collect_error_spans(root)
 
     res = ExtractionResult(
         path=rel_path,
@@ -1209,32 +1200,11 @@ def extract_js_ts_tree(
 
     visit(root)
 
-    if root.has_error:
-        has_root_error = root.type == "ERROR" or any(
-            c.type == "ERROR" or c.is_missing or (not c.is_named and c.type != ";")
-            for c in root.children
-        )
-        extracted_any = bool(res.symbols or res.imports or res.exports)
-        err_bytes = 0
-        if error_spans:
-            sorted_spans = sorted(error_spans)
-            cur_s, cur_e = sorted_spans[0]
-            for s, e in sorted_spans[1:]:
-                if s <= cur_e:
-                    cur_e = max(cur_e, e)
-                else:
-                    err_bytes += max(1, cur_e - cur_s)
-                    cur_s, cur_e = s, e
-            err_bytes += max(1, cur_e - cur_s)
-        total_nonws = max(1, len(source_bytes.strip()))
-        severe_error = (
-            has_root_error
-            or (not extracted_any and bool(source_bytes.strip()))
-            or (err_bytes / total_nonws > 0.25 and err_bytes > 64)
-        )
-        if severe_error:
-            res.parse_status = ParseStatus.PARTIAL
-            res.has_syntax_errors = True
+    pstatus, has_err_final, _ = classify_parse_status(
+        root, len(source_bytes), len(res.symbols), error_spans=error_spans
+    )
+    res.parse_status = pstatus
+    res.has_syntax_errors = has_err_final
 
     # Also detect process.env.KEY / import.meta.env.KEY config accesses safely
     import bisect

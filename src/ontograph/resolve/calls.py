@@ -507,6 +507,7 @@ def iter_resolved_call_batches(
     batch_size: int = 500,
     include_unresolved: bool = True,
     release_calls: bool = False,
+    calls_loader: Callable[[list[str]], dict[str, list[ExtractedCall]]] | None = None,
 ) -> Iterator[CallResolutionResult]:
     """Stream resolved call batches over bounded file slices to bound peak memory."""
     active_paths = sorted(
@@ -515,9 +516,16 @@ def iter_resolved_call_batches(
     step = max(1, batch_size)
     for start in range(0, len(active_paths), step):
         batch = CallResolutionResult()
-        for rel_path in active_paths[start : start + step]:
+        slice_paths = active_paths[start : start + step]
+        loaded_calls_map = calls_loader(slice_paths) if calls_loader is not None else None
+        for rel_path in slice_paths:
             ext = table.extractions[rel_path]
-            if not ext.calls:
+            calls_seq = (
+                loaded_calls_map.get(rel_path, ())
+                if loaded_calls_map is not None
+                else ext.calls
+            )
+            if not calls_seq:
                 continue
             fhash = file_hashes.get(rel_path, "")
             fkey = file_node_key(rel_path)
@@ -525,7 +533,7 @@ def iter_resolved_call_batches(
             seen_edges: dict[str, GraphEdge] = {}
             scope_cache: dict[str, list[ExtractedSymbol]] = {}
 
-            for call in ext.calls:
+            for call in calls_seq:
                 owner_node = (
                     owner_fallback
                     if call.owner_qualname == "<module>"

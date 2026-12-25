@@ -20,7 +20,7 @@ from ontograph.retrieval.lexical import (
     is_doc_path,
     is_test_path,
     is_vendor_or_example_path,
-    path_matches_layer,
+    score_path_segment_alignment,
 )
 
 RRF_K = 60.0
@@ -243,7 +243,8 @@ def rank_candidates(
     projected_file_ids: set[int] | frozenset[int] = frozenset(),
     include_tests: bool = True,
     include_docs: bool = True,
-    layer_cue: str = "",
+    query_path_tokens: set[str] | None = None,
+    path_segment_idf: dict[str, float] | None = None,
 ) -> list[CandidateRecord]:
     """Deterministically rank the entire candidate pool (never restricts to projected graph).
 
@@ -325,13 +326,17 @@ def rank_candidates(
             raw_score = float(st.bm25_raw_score) if st.bm25_raw_score is not None else -order_score
 
         if (
-            layer_cue
+            query_path_tokens
+            and path_segment_idf
             and profile != RetrievalProfile.PLAIN_BM25
             and not st.is_direct_anchor
             and order_score > 0.0
-            and path_matches_layer(st.path, st.language, layer_cue)
         ):
-            order_score *= 1.15
+            path_bonus = score_path_segment_alignment(
+                st.path, query_path_tokens, path_segment_idf
+            )
+            if path_bonus > 0.0:
+                order_score *= 1.0 + path_bonus
 
         if not math.isfinite(order_score):
             order_score = 0.0

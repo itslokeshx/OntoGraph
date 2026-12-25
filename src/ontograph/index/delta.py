@@ -36,7 +36,11 @@ from ontograph.resolve.symbols import (
     load_tsconfig_map,
     package_node_key,
 )
-from ontograph.storage.fts import delete_fts_document, upsert_fts_document
+from ontograph.storage.fts import (
+    delete_fts_document,
+    is_pure_data_fts_excluded,
+    upsert_fts_document,
+)
 from ontograph.storage.source_store import SourceStore
 
 _STRIP_EXTS: tuple[str, ...] = (
@@ -1235,9 +1239,12 @@ def _reconcile_table_rows(
                         body_txt = raw_rec.decode(entry.encoding or "utf-8", "replace")
                     except LookupError:
                         body_txt = raw_rec.decode("utf-8", "replace")
-                upsert_fts_document(
-                    conn, fid, p, ext.identifiers_text, ext.literals_text, body_txt
-                )
+                if is_pure_data_fts_excluded(entry.size, len(ext.symbols)):
+                    delete_fts_document(conn, fid)
+                else:
+                    upsert_fts_document(
+                        conn, fid, p, ext.identifiers_text, ext.literals_text, body_txt
+                    )
                 wc["sql_fts_touched"] += 1
         else:
             conn.execute(
@@ -1277,10 +1284,11 @@ def _reconcile_table_rows(
                     body_txt = raw_rec.decode(entry.encoding or "utf-8", "replace")
                 except LookupError:
                     body_txt = raw_rec.decode("utf-8", "replace")
-            upsert_fts_document(
-                conn, fid, p, ext.identifiers_text, ext.literals_text, body_txt
-            )
-            wc["sql_fts_touched"] += 1
+            if not is_pure_data_fts_excluded(entry.size, len(ext.symbols)):
+                upsert_fts_document(
+                    conn, fid, p, ext.identifiers_text, ext.literals_text, body_txt
+                )
+                wc["sql_fts_touched"] += 1
 
     if partial_inventory and last_ready_gen > 0:
         if changed_gs_rows:

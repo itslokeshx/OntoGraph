@@ -15,6 +15,7 @@ from ontograph.extractors.base import (
     ExtractedImport,
     ExtractedSymbol,
     ExtractionResult,
+    classify_parse_status,
     node_lines,
     node_text,
     unquote_string,
@@ -276,7 +277,6 @@ def extract_universal_tags(
     parser = tree_sitter.Parser(lang)
     tree = parser.parse(source_bytes)
     root = tree.root_node
-    has_err = bool(root.has_error)
     lines = source_bytes.decode("utf-8", "replace").splitlines()
 
     raw_defs: list[tuple[int, int, int, int, str, str, str, bool]] = []
@@ -413,11 +413,13 @@ def extract_universal_tags(
     imports: list[ExtractedImport] = []
     _extract_imports(source_bytes, root, imports)
     ident_txt, lit_txt = _collect_fts_tokens(source_bytes, root)
+    pstatus, has_err_final, err_spans = classify_parse_status(root, len(source_bytes), len(symbols))
     return ExtractionResult(
         path=path,
         language=language,
-        parse_status=ParseStatus.PARTIAL if has_err else ParseStatus.PARSED,
-        has_syntax_errors=has_err,
+        parse_status=pstatus,
+        has_syntax_errors=has_err_final,
+        error_spans=err_spans,
         symbols=symbols,
         imports=imports,
         calls=calls,

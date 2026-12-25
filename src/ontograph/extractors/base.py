@@ -167,6 +167,54 @@ def node_text(src: bytes, node: tree_sitter.Node) -> str:
     return src[node.start_byte : node.end_byte].decode("utf-8", "replace")
 
 
+def collect_error_spans(root: tree_sitter.Node) -> list[tuple[int, int]]:
+    """Collect Tree-sitter ERROR and missing-token byte spans."""
+    spans: list[tuple[int, int]] = []
+    if not root.has_error:
+        return spans
+    stack: list[tree_sitter.Node] = [root]
+    while stack:
+        node = stack.pop()
+        if node.type == "ERROR" or node.is_missing:
+            spans.append((node.start_byte, node.end_byte))
+            continue
+        if node.has_error:
+            for ch in reversed(node.children):
+                if ch.has_error or ch.type == "ERROR" or ch.is_missing:
+                    stack.append(ch)
+    spans.sort()
+    return spans
+
+
+def classify_parse_status(
+    root: tree_sitter.Node,
+    total_bytes: int,
+    symbol_count: int,
+    *,
+    error_spans: list[tuple[int, int]] | None = None,
+) -> tuple[ParseStatus, bool, list[tuple[int, int]]]:
+    """Universally classify AST parse status by error byte ratio (< 5% & symbols -> PARSED)."""
+    spans = error_spans if error_spans is not None else collect_error_spans(root)
+    if not root.has_error or total_bytes <= 0:
+        return ParseStatus.PARSED, False, spans
+    if symbol_count <= 0:
+        return ParseStatus.PARTIAL, True, spans
+    err_bytes = 0
+    if spans:
+        cur_s, cur_e = spans[0]
+        for s, e in spans[1:]:
+            if s <= cur_e:
+                cur_e = max(cur_e, e)
+            else:
+                err_bytes += (cur_e - cur_s) if cur_e > cur_s else 4
+                cur_s, cur_e = s, e
+        err_bytes += (cur_e - cur_s) if cur_e > cur_s else 4
+    error_byte_ratio = err_bytes / max(1, total_bytes)
+    if error_byte_ratio < 0.05:
+        return ParseStatus.PARSED, False, spans
+    return ParseStatus.PARTIAL, True, spans
+
+
 def bounded_node_text(src: bytes, node: tree_sitter.Node, max_bytes: int = 240) -> str:
     """Decode a bounded UTF-8 slice without allocating giant nested subtrees."""
     start = node.start_byte

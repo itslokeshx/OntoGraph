@@ -11,10 +11,19 @@ _CTRL_FLOW_PY_RE = re.compile(
     r"^(?:if|elif|else|for|async\s+for|while|try|except|finally|with|async\s+with|match|case)\b"
 )
 _CTRL_FLOW_BRACE_RE = re.compile(
-    r"^(?:\}?\s*(?:else\s+if|else|catch|finally)\b|(?:if|for|while|try|switch|case|default|match)\b)"
+    r"^(?:\}?\s*(?:else\s+if|else|catch|finally|rescue|ensure)\b|"
+    r"(?:if|for|foreach|while|loop|try|switch|case|default|match|select|defer|when|guard|do)\b)"
 )
 _GUARD_RET_RE = re.compile(
-    r"^(?:return\b|raise\b|throw\b|assert\b|panic\s*\(|yield\b)"
+    r"^(?:return\b|raise\b|throw\b|assert\b|panic\s*!?\s*\(|yield\b|abort\s*\(|"
+    r"bail!\s*\(|ensure!\s*\(|unreachable!\s*\(|require\s*\(|err\s*(?:!=|==)\s*nil\b|Err\s*\()"
+)
+_INLINE_GUARD_RE = re.compile(
+    r"(?:\bif\s+err\s*!=\s*nil\b|\breturn\s+Err\s*\(|\bthrow\s+new\b|\bpanic!\s*\()"
+)
+_IMPORT_LINE_RE = re.compile(
+    r"^(?:import\b|from\s+[\w.]+\s+import\b|use\s+[\w:]+|using\s+[\w.]+|"
+    r"#include\s*[<\"']|require\s*\(|package\s+[\w.]+|const\s+.*=\s*require\s*\()"
 )
 
 _FOLD_STOPWORDS: frozenset[str] = frozenset(
@@ -527,17 +536,72 @@ def _ast_python_span_metadata(
     return doc_ranges, sig_lines, keep_lines
 
 
-def _structural_sig_end_0idx(red_lines: list[str], *, hash_comments: bool) -> int:
+def _detect_hash_comments(red_lines: list[str]) -> bool:
+    """Infer comment syntax (Python/Ruby/Shell vs C/JS/TS/Go/Rust/Java) from lines."""
+    brace_signals = 0
+    py_signals = 0
+    for ln in red_lines[:80]:
+        st = ln.strip()
+        if not st:
+            continue
+        if st.startswith(("/*", "/**", "//", "///", "//!")):
+            brace_signals += 2
+        elif st.startswith(("def ", "async def ", "elif ", "except ")):
+            py_signals += 2
+        elif st.startswith(
+            (
+                "func ",
+                "fn ",
+                "pub fn ",
+                "pub async fn ",
+                "function ",
+                "export ",
+                "public ",
+                "private ",
+                "protected ",
+            )
+        ):
+            brace_signals += 2
+        elif st.endswith("{") or st.endswith(";"):
+            brace_signals += 1
+        elif st.startswith("#") and not st.startswith(("#[", "#include")):
+            py_signals += 1
+    return py_signals >= brace_signals
+
+
+def _structural_sig_range_0idx(red_lines: list[str], *, hash_comments: bool) -> tuple[int, int]:
+    """Return (sig_start_0idx, sig_end_0idx) excluding leading doc/comment blocks."""
     n = len(red_lines)
     hdr = 0
+    in_block_comment = False
     while hdr < n:
         st = red_lines[hdr].strip()
-        if not st or st.startswith(("@", "#", "//", "/*", "#[")):
+        if in_block_comment:
+            if "*/" in st:
+                in_block_comment = False
+            hdr += 1
+            continue
+        if not st:
+            hdr += 1
+            continue
+        if st.startswith("/*"):
+            if "*/" not in st[2:]:
+                in_block_comment = True
+            hdr += 1
+            continue
+        if st.startswith(("//", "#")) and not st.startswith(("#[", "#include")):
+            hdr += 1
+            continue
+        break
+    sig_start = hdr
+    while hdr < n:
+        st = red_lines[hdr].strip()
+        if st.startswith(("@", "#[")):
             hdr += 1
             continue
         break
     if hdr >= n:
-        return 0
+        return (sig_start, min(n - 1, sig_start)) if n > 0 else (0, 0)
     depth = 0
     for idx in range(hdr, min(n, hdr + 64)):
         ln = red_lines[idx]
@@ -549,8 +613,8 @@ def _structural_sig_end_0idx(red_lines: list[str], *, hash_comments: bool) -> in
             elif depth == 0 and (
                 (hash_comments and ch == ":") or (not hash_comments and ch == "{")
             ):
-                return idx
-    return hdr
+                return sig_start, idx
+    return sig_start, hdr
 
 
 def compress_long_span(
@@ -561,17 +625,18 @@ def compress_long_span(
     cap_bytes: int | None = None,
     query_terms: set[str] | None = None,
     focus: int = 0,
-    hash_comments: bool = True,
+    hash_comments: bool | None = None,
     min_span_lines: int = 61,
     context_radius: int = 3,
 ) -> tuple[int, int, str, bool, bool]:
-    """AST-aware semantic compression for long functions (> 60 lines).
+    """AST-aware semantic compression for long functions (> 60 lines) across all languages.
 
-    Stage A collapses >3-line docstrings to summary + `... [docstring Lx-Ly]` and >3-line
-    consecutive comment blocks to 1 marker line.
-    Stage B (only when `cap_bytes` is set and Stage A still exceeds `cap_bytes`) folds
+    Stage A collapses >3-line docstrings and block/line comment blocks (`\"\"\"`, `/* */`, `/** */`,
+    `///`, `//!`, `//`, `#`) to their first summary line + `... [comment/docstring Lx-Ly]`,
+    and collapses long boilerplate import runs (>5 lines).
+    Stage B (when `cap_bytes` is set and Stage A still exceeds `cap_bytes`) folds
     non-essential boilerplate while preserving 100% of decorators/signatures, returns,
-    raise/throw guards, control-flow headers, and query-hit lines (+/- context_radius).
+    raise/throw/err guards, control-flow headers, and query-hit lines (+/- context_radius).
     """
     if isinstance(lines, str):
         all_lines = lines.replace("\r\n", "\n").replace("\r", "\n").split("\n")
@@ -602,19 +667,36 @@ def compress_long_span(
     if span_len < min_span_lines:
         return ls, le, raw_text, red_any, False
 
+    use_hash = _detect_hash_comments(red_lines) if hash_comments is None else hash_comments
+
+    raw_terms = {
+        t.lower()
+        for t in (query_terms or set())
+        if len(t) >= 3 and t.lower() not in _FOLD_STOPWORDS
+    }
+    sorted_terms = sorted(raw_terms, key=lambda s: (-len(s), s))[:24]
+    term_re = (
+        re.compile(
+            r"(?<![A-Za-z0-9_])(?:" + "|".join(re.escape(t) for t in sorted_terms) + r")",
+            re.IGNORECASE,
+        )
+        if sorted_terms
+        else None
+    )
+
     ast_docs: list[tuple[int, int]] = []
     ast_sig: set[int] = set()
     ast_keep: set[int] = set()
-    if hash_comments:
+    if use_hash:
         ast_docs, ast_sig, ast_keep = _ast_python_span_metadata(red_lines)
 
     if not ast_sig:
-        sig_end = _structural_sig_end_0idx(red_lines, hash_comments=hash_comments)
-        ast_sig = set(range(0, sig_end + 1))
+        sig_s, sig_e = _structural_sig_range_0idx(red_lines, hash_comments=use_hash)
+        ast_sig = set(range(sig_s, sig_e + 1))
 
     doc_by_start: dict[int, int] = {s0: e0 for s0, e0 in ast_docs}
 
-    # Stage A: collapse >3-line docstrings and >3-line pure comment blocks.
+    # Stage A: collapse >3-line docstrings/comments and >5-line boilerplate import headers.
     stage_a: list[tuple[int, str, bool]] = []  # (abs_line, text, is_protected)
     i = 0
     changed = False
@@ -650,7 +732,7 @@ def compress_long_span(
             changed = True
             continue
 
-        if hash_comments and i not in ast_sig:
+        if use_hash and i not in ast_sig:
             doc_body = (
                 stripped[1:]
                 if len(stripped) >= 4 and stripped[0] in ("r", "u", "f", "R", "U", "F")
@@ -683,53 +765,111 @@ def compress_long_span(
                         changed = True
                         continue
 
-        if not hash_comments and stripped.startswith("/*") and "*/" not in stripped[2:]:
+        if stripped.startswith("/*") and "*/" not in stripped[2:]:
             j = i + 1
             while j < span_len and "*/" not in red_lines[j]:
                 j += 1
             if j < span_len and (j - i + 1) > 3:
                 summary = ""
-                for k in range(i, min(j + 1, i + 4)):
+                for k in range(i, min(j + 1, i + 6)):
                     cand = red_lines[k].strip().lstrip("/*").rstrip("*/").strip()
                     if cand:
                         summary = cand[:96]
                         break
                 abs_s = ls + i
                 abs_e = ls + j
+                open_tok = "/**" if stripped.startswith("/**") else "/*"
                 marker = (
-                    f"{indent}/* {summary} ... [docstring L{abs_s}-L{abs_e}] */"
+                    f"{indent}{open_tok} {summary} ... [comment L{abs_s}-L{abs_e}] */"
                     if summary
-                    else f"{indent}/* ... [docstring L{abs_s}-L{abs_e}] */"
+                    else f"{indent}{open_tok} ... [comment L{abs_s}-L{abs_e}] */"
                 )
                 stage_a.append((abs_s, marker, True))
                 i = j + 1
                 changed = True
                 continue
 
-        is_line_comment = (
-            (hash_comments and stripped.startswith("#"))
-            or (not hash_comments and stripped.startswith("//"))
-        )
-        if is_line_comment and i not in ast_sig:
+        comment_prefix = ""
+        if stripped.startswith("///"):
+            comment_prefix = "///"
+        elif stripped.startswith("//!"):
+            comment_prefix = "//!"
+        elif stripped.startswith("//"):
+            comment_prefix = "//"
+        elif use_hash and stripped.startswith("#") and not stripped.startswith(("#[", "#include")):
+            comment_prefix = "#"
+        if comment_prefix and i not in ast_sig:
             j = i + 1
             while j < span_len:
                 sj = red_lines[j].lstrip()
-                if (hash_comments and sj.startswith("#")) or (
-                    not hash_comments and sj.startswith("//")
-                ):
+                if (
+                    comment_prefix == "#"
+                    and sj.startswith("#")
+                    and not sj.startswith(("#[", "#include"))
+                ) or (comment_prefix.startswith("//") and sj.startswith("//")):
                     j += 1
                 else:
                     break
             if (j - i) > 3:
+                summary = ""
+                for k in range(i, min(j, i + 4)):
+                    cand = red_lines[k].lstrip()
+                    if comment_prefix == "#":
+                        cand = cand.lstrip("#").strip()
+                    else:
+                        cand = cand.lstrip("/!").strip()
+                    if cand:
+                        summary = cand[:96]
+                        break
                 abs_s = ls + i
                 abs_e = ls + j - 1
                 cnt = j - i
-                marker = (
-                    f"{indent}# ... [comments L{abs_s}-L{abs_e} ({cnt} lines)]"
-                    if hash_comments
-                    else f"{indent}// ... [comments L{abs_s}-L{abs_e} ({cnt} lines)]"
-                )
+                if comment_prefix == "#":
+                    marker = (
+                        f"{indent}# {summary} ... [comments L{abs_s}-L{abs_e} ({cnt} lines)]"
+                        if summary
+                        else f"{indent}# ... [comments L{abs_s}-L{abs_e} ({cnt} lines)]"
+                    )
+                else:
+                    marker = (
+                        f"{indent}{comment_prefix} {summary} ... [comment L{abs_s}-L{abs_e}]"
+                        if summary
+                        else f"{indent}{comment_prefix} ... [comment L{abs_s}-L{abs_e}]"
+                    )
                 stage_a.append((abs_s, marker, False))
+                i = j
+                changed = True
+                continue
+
+        if i not in ast_sig and _IMPORT_LINE_RE.match(stripped):
+            j = i + 1
+            in_go_import_grp = stripped.startswith("import (") and ")" not in stripped
+            while j < span_len:
+                sj = red_lines[j].strip()
+                if in_go_import_grp:
+                    j += 1
+                    if sj.startswith(")"):
+                        in_go_import_grp = False
+                    continue
+                if _IMPORT_LINE_RE.match(sj):
+                    if sj.startswith("import (") and ")" not in sj:
+                        in_go_import_grp = True
+                    j += 1
+                else:
+                    break
+            run_lines = red_lines[i:j]
+            if (j - i) > 5 and not (term_re and any(term_re.search(x) for x in run_lines)):
+                abs_s = ls + i
+                abs_e = ls + j - 1
+                c_pref = "#" if use_hash else "//"
+                stage_a.append((abs_s, red_lines[i], False))
+                stage_a.append(
+                    (
+                        abs_s + 1,
+                        f"{indent}{c_pref} ... [imports L{abs_s + 1}-L{abs_e} ({j - i - 1} lines)]",
+                        False,
+                    )
+                )
                 i = j
                 changed = True
                 continue
@@ -737,10 +877,15 @@ def compress_long_span(
         is_prot = (i in ast_sig) or (i in ast_keep)
         if not is_prot:
             low_s = stripped.lower()
-            if _GUARD_RET_RE.match(low_s) or (
-                _CTRL_FLOW_PY_RE.match(low_s)
-                if hash_comments
-                else _CTRL_FLOW_BRACE_RE.match(low_s)
+            if (
+                _GUARD_RET_RE.match(stripped)
+                or _GUARD_RET_RE.match(low_s)
+                or _INLINE_GUARD_RE.search(stripped)
+                or (
+                    _CTRL_FLOW_PY_RE.match(low_s)
+                    if use_hash
+                    else _CTRL_FLOW_BRACE_RE.match(low_s)
+                )
             ):
                 is_prot = True
         stage_a.append((ls + i, ln, is_prot))
@@ -752,20 +897,6 @@ def compress_long_span(
 
     # Stage B: semantic budget-fitting compression preserving signature, guards, control flow,
     # and query hits (+/- context_radius).
-    raw_terms = {
-        t.lower()
-        for t in (query_terms or set())
-        if len(t) >= 3 and t.lower() not in _FOLD_STOPWORDS
-    }
-    sorted_terms = sorted(raw_terms, key=lambda s: (-len(s), s))[:24]
-    term_re = (
-        re.compile(
-            r"(?<![A-Za-z0-9_])(?:" + "|".join(re.escape(t) for t in sorted_terms) + r")",
-            re.IGNORECASE,
-        )
-        if sorted_terms
-        else None
-    )
     m = len(stage_a)
     hit_mask = [bool(term_re and term_re.search(txt)) for _, txt, _ in stage_a]
 
@@ -802,7 +933,7 @@ def compress_long_span(
                 ind = " " * max(hdr_ind + 2, _indent_level(stage_a[idx][1]))
                 marker = (
                     f"{ind}# ... [omitted L{o_ls}-L{o_le} ({j - idx} lines)]"
-                    if hash_comments
+                    if use_hash
                     else f"{ind}/* ... [omitted L{o_ls}-L{o_le} ({j - idx} lines)] */"
                 )
                 out_parts.append(marker)

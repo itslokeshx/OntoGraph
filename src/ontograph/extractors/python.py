@@ -14,6 +14,8 @@ from ontograph.extractors.base import (
     ExtractedSymbol,
     ExtractionResult,
     bounded_node_text,
+    classify_parse_status,
+    collect_error_spans,
     node_lines,
     node_text,
     unquote_string,
@@ -35,15 +37,6 @@ _SQL_KW_RE = re.compile(
     r"\b(?:FROM|JOIN|INTO|UPDATE|CREATE\s+TABLE)\s+([`\"]?[A-Za-z_][A-Za-z0-9_]*[`\"]?)",
     re.IGNORECASE,
 )
-
-
-def _walk_errors(node: tree_sitter.Node, out: list[tuple[int, int]]) -> None:
-    if node.type == "ERROR" or node.is_missing:
-        out.append((node.start_byte, node.end_byte))
-        return
-    if node.has_error:
-        for c in node.children:
-            _walk_errors(c, out)
 
 
 def _extract_type_name(src: bytes, tnode: tree_sitter.Node | None) -> str | None:
@@ -71,15 +64,13 @@ def extract_python_tree(
     tree = parser.parse(source_bytes)
     root = tree.root_node
 
-    error_spans: list[tuple[int, int]] = []
-    if root.has_error:
-        _walk_errors(root, error_spans)
+    error_spans = collect_error_spans(root)
 
     res = ExtractionResult(
         path=rel_path,
         language="python",
-        parse_status=ParseStatus.PARTIAL if root.has_error else ParseStatus.PARSED,
-        has_syntax_errors=root.has_error,
+        parse_status=ParseStatus.PARSED,
+        has_syntax_errors=False,
         error_spans=error_spans,
     )
 
@@ -699,6 +690,11 @@ def extract_python_tree(
                 visit(c)
 
     visit(root)
+    pstatus, has_err_final, _ = classify_parse_status(
+        root, len(source_bytes), len(res.symbols), error_spans=error_spans
+    )
+    res.parse_status = pstatus
+    res.has_syntax_errors = has_err_final
     res.identifiers_text = " ".join(dict.fromkeys(identifiers))
     res.literals_text = " ".join(dict.fromkeys(literals))
     return res

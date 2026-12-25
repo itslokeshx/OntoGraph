@@ -957,160 +957,142 @@ def is_vendor_or_example_path(rel_path: str) -> bool:
     return any(seg in low for seg in ("/vendor/", "/fixtures/"))
 
 
-_FRONTEND_CUE_PHRASES: tuple[str, ...] = (
-    "web client",
-    "front end",
-    "front-end",
-    "client side",
-    "client-side",
-    "user interface",
-    "react hook",
-    "react component",
-)
-_BACKEND_CUE_PHRASES: tuple[str, ...] = (
-    "back end",
-    "back-end",
-    "server side",
-    "server-side",
-    "database migration",
-    "rest api",
-    "api endpoint",
-)
-_FRONTEND_CUE_TOKENS: frozenset[str] = frozenset(
-    {
-        "frontend",
-        "browser",
-        "react",
-        "hook",
-        "hooks",
-        "component",
-        "components",
-        "ui",
-        "css",
-        "scss",
-        "tsx",
-        "jsx",
-        "dom",
-        "svelte",
-        "vue",
-        "nextjs",
-        "tailwind",
-        "modal",
-        "sidebar",
-        "tooltip",
-        "dropdown",
-        "navbar",
-        "stylesheet",
-    }
-)
-_BACKEND_CUE_TOKENS: frozenset[str] = frozenset(
-    {
-        "backend",
-        "server",
-        "database",
-        "sql",
-        "sqlalchemy",
-        "alembic",
-        "migration",
-        "migrations",
-        "wsgi",
-        "asgi",
-        "celery",
-        "orm",
-        "postgres",
-        "postgresql",
-        "sqlite",
-        "mysql",
-        "redis",
-        "middleware",
-        "endpoint",
-        "endpoints",
-        "daemon",
-        "worker",
-    }
-)
-_FRONTEND_EXTS: frozenset[str] = frozenset(
-    {".tsx", ".jsx", ".vue", ".svelte", ".css", ".scss", ".sass", ".less", ".html"}
-)
-_JS_TS_EXTS: frozenset[str] = frozenset({".ts", ".js", ".mjs", ".cjs"})
-_BACKEND_EXTS: frozenset[str] = frozenset(
-    {".py", ".go", ".rs", ".java", ".kt", ".rb", ".php", ".cs", ".sql"}
-)
-_FRONTEND_PATH_SEGS: tuple[str, ...] = (
-    "/frontend/",
-    "/web/",
-    "/client/",
-    "/ui/",
-    "/components/",
-    "/hooks/",
-    "/pages/",
-    "/styles/",
-)
-_BACKEND_PATH_SEGS: tuple[str, ...] = (
-    "/backend/",
-    "/server/",
-    "/api/",
-    "/services/",
-    "/controllers/",
-    "/models/",
-    "/migrations/",
-    "/db/",
-    "/database/",
-    "/workers/",
-    "/tasks/",
-)
+_PATH_IDF_LOCK = threading.Lock()
+_PATH_IDF_CACHE: OrderedDict[str, dict[str, float]] = OrderedDict()
+_PATH_IDF_CACHE_MAX = 16
 
 
-def detect_query_layer_cue(query_text: str) -> str:
-    """Return 'frontend', 'backend', or '' when query carries unambiguous layer cues."""
-    low = query_text.lower()
-    if not low.strip():
+def extract_dir_path_segments(rel_path: str) -> tuple[str, ...]:
+    """Extract normalized directory/package segments from a repository-relative path."""
+    dpath = posixpath.dirname(rel_path.replace("\\", "/"))
+    if not dpath:
+        return ()
+    out: list[str] = []
+    seen: set[str] = set()
+    for part in dpath.split("/"):
+        if not part or part in (".", ".."):
+            continue
+        low_part = part.lower()
+        if len(low_part) >= 2 and low_part not in seen:
+            seen.add(low_part)
+            out.append(low_part)
+        clean_p = _CAMEL_RE.sub(" ", part).replace("-", " ").replace("_", " ").replace(".", " ")
+        for sub in clean_p.split():
+            low_sub = sub.lower()
+            if len(low_sub) >= 2 and low_sub not in seen:
+                seen.add(low_sub)
+                out.append(low_sub)
+    return tuple(out)
+
+
+def extract_query_path_tokens(query_text: str) -> set[str]:
+    """Extract lowercase query tokens (including singularized forms) for path-segment matching."""
+    toks: set[str] = set()
+    for raw in re.findall(r"[A-Za-z0-9_]+", query_text):
+        for sub in _CAMEL_RE.sub(" ", raw).replace("_", " ").split():
+            low = sub.lower()
+            if len(low) >= 2 and low not in _STOPWORDS:
+                toks.add(low)
+                if len(low) >= 4 and low.endswith("s") and not low.endswith("ss"):
+                    toks.add(low[:-1])
+    return toks
+
+
+def _path_idf_cache_key(conn: sqlite3.Connection, snapshot_id: str) -> str:
+    if not snapshot_id:
         return ""
-    tokens = set(re.findall(r"[a-z0-9_]+", low))
-    has_fe = bool(tokens & _FRONTEND_CUE_TOKENS) or any(p in low for p in _FRONTEND_CUE_PHRASES)
-    has_be = bool(tokens & _BACKEND_CUE_TOKENS) or any(p in low for p in _BACKEND_CUE_PHRASES)
-    if has_fe and not has_be:
-        return "frontend"
-    if has_be and not has_fe:
-        return "backend"
-    return ""
+    db_row = conn.execute("PRAGMA database_list").fetchone()
+    db_path = str(db_row[2]) if db_row and len(db_row) >= 3 else ""
+    return f"{db_path}|{snapshot_id}"
 
 
-def path_matches_layer(rel_path: str, language: str, layer: str) -> bool:
-    """Return True when a repository path/language aligns with a frontend or backend layer cue."""
-    if not layer:
-        return False
-    norm = f"/{rel_path.lower().replace(chr(92), '/')}"
-    ext = posixpath.splitext(norm)[1]
-    lang = language.lower()
-    if layer == "frontend":
-        if ext in _FRONTEND_EXTS:
-            return True
-        if any(seg in norm for seg in _FRONTEND_PATH_SEGS):
-            return ext not in _BACKEND_EXTS
-        if ext in _JS_TS_EXTS or lang in ("typescript", "javascript", "tsx", "jsx"):
-            return not any(
-                seg in norm
-                for seg in ("/backend/", "/server/", "/migrations/", "/controllers/")
-            )
-        return False
-    if layer == "backend":
-        if ext in _BACKEND_EXTS or lang in (
-            "python",
-            "go",
-            "rust",
-            "java",
-            "kotlin",
-            "ruby",
-            "php",
-            "csharp",
-            "sql",
-        ):
-            return True
-        if ext in _FRONTEND_EXTS:
-            return False
-        return any(seg in norm for seg in _BACKEND_PATH_SEGS)
-    return False
+def compute_repo_path_segment_idf(
+    conn: sqlite3.Connection,
+    snapshot_id: str,
+    *,
+    workspace_id: str = "",
+) -> dict[str, float]:
+    """Compute normalized IDF weights dynamically over the repository's own directory segments."""
+    cache_key = (
+        f"{workspace_id}|{snapshot_id}"
+        if (workspace_id and snapshot_id)
+        else _path_idf_cache_key(conn, snapshot_id)
+    )
+    if cache_key:
+        with _PATH_IDF_LOCK:
+            cached = _PATH_IDF_CACHE.get(cache_key)
+            if cached is not None:
+                _PATH_IDF_CACHE.move_to_end(cache_key)
+                return cached
+
+    df: dict[str, int] = {}
+    total_files = 0
+    for row in conn.execute("SELECT path FROM files"):
+        total_files += 1
+        segs = extract_dir_path_segments(str(row[0]))
+        for seg in segs:
+            df[seg] = df.get(seg, 0) + 1
+
+    idf: dict[str, float] = {}
+    if total_files >= 2:
+        max_idf = math.log((total_files + 1.0) / 2.0)
+        if max_idf > 1e-9:
+            df_cap = 0.85 * total_files
+            for seg, count in df.items():
+                if count < df_cap:
+                    raw_idf = math.log((total_files + 1.0) / (count + 1.0))
+                    if raw_idf > 0.0:
+                        idf[seg] = min(1.0, raw_idf / max_idf)
+
+    if cache_key:
+        with _PATH_IDF_LOCK:
+            while (
+                len(_PATH_IDF_CACHE) >= _PATH_IDF_CACHE_MAX
+                and cache_key not in _PATH_IDF_CACHE
+            ):
+                _PATH_IDF_CACHE.popitem(last=False)
+            _PATH_IDF_CACHE[cache_key] = idf
+            _PATH_IDF_CACHE.move_to_end(cache_key)
+    return idf
+
+
+def get_cached_repo_path_segment_idf(
+    snapshot_id: str,
+    *,
+    workspace_id: str = "",
+) -> dict[str, float]:
+    """Return cached repo path-segment IDF map for a snapshot if already computed."""
+    if not snapshot_id:
+        return {}
+    key = f"{workspace_id}|{snapshot_id}" if workspace_id else ""
+    with _PATH_IDF_LOCK:
+        if key and key in _PATH_IDF_CACHE:
+            return _PATH_IDF_CACHE[key]
+        return {}
+
+
+def score_path_segment_alignment(
+    rel_path: str,
+    query_tokens: set[str],
+    path_segment_idf: dict[str, float],
+    *,
+    max_bonus: float = 0.25,
+) -> float:
+    """Return bounded path-alignment bonus [0.0, max_bonus] from repo-adaptive segment IDF."""
+    if not query_tokens or not path_segment_idf:
+        return 0.0
+    idf_sum = 0.0
+    for seg in extract_dir_path_segments(rel_path):
+        w = path_segment_idf.get(seg, 0.0)
+        if w <= 0.0:
+            continue
+        is_pl = len(seg) >= 4 and seg.endswith("s") and not seg.endswith("ss")
+        seg_sing = seg[:-1] if is_pl else seg
+        if seg in query_tokens or seg_sing in query_tokens:
+            idf_sum += w
+    if idf_sum <= 0.0:
+        return 0.0
+    return min(max_bonus, 0.12 * idf_sum)
 
 
 def resolve_exact_anchors(

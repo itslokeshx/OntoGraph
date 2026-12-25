@@ -321,6 +321,15 @@ _RETAIN_ALWAYS_FILENAMES: frozenset[str] = frozenset(
 )
 
 
+def is_minified_content(data: bytes) -> bool:
+    """Detect structurally minified/bundled files via avg line length > 200 over first 4 KiB."""
+    sample = data[:4096]
+    if len(sample) < 512:
+        return False
+    lines = sample.splitlines()
+    return (len(sample) / max(1, len(lines))) > 200.0
+
+
 def discover_inventory(
     workspace: str | Path | WorkspaceJail,
     policy: IndexPolicy | None = None,
@@ -902,6 +911,31 @@ def discover_inventory(
                         is_binary=True,
                         encoding=obs.encoding,
                         encoding_reliable=False,
+                        line_ending=obs.line_ending,
+                    )
+                )
+                continue
+
+            if (
+                not allowed
+                and name not in _RETAIN_ALWAYS_FILENAMES
+                and is_minified_content(safe.data)
+            ):
+                entries.append(
+                    InventoryEntry(
+                        path=rel_path,
+                        entry_kind=EntryKind.FILE,
+                        status=InventoryStatus.EXCLUDED,
+                        reason="generated_minified",
+                        language=lang_id,
+                        support_level=support_lvl,
+                        size=safe.size,
+                        mtime_ns=safe.mtime_ns,
+                        sha256=obs.sha256,
+                        git_tracked=tracked,
+                        is_binary=False,
+                        encoding=obs.encoding,
+                        encoding_reliable=obs.encoding_reliable,
                         line_ending=obs.line_ending,
                     )
                 )
