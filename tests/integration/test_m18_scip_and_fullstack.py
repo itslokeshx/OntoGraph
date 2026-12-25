@@ -318,18 +318,24 @@ def test_m18_continuous_single_repo_ui_to_db_path_and_negatives(tmp_path: Path) 
                 }
             )
 
-        # Negative checks: DELETE /api/orders/:id -> UNRESOLVED; external origin -> EXTERNAL
+        # Negative checks: DELETE /api/orders/:id & external origin are not resolved/persisted
         del_ref = snap.conn.execute(
             "SELECT resolution_status FROM refs "
             "WHERE source_file = 'distractors/neg_clients.ts' AND raw_name LIKE 'DELETE%'"
         ).fetchone()
-        assert del_ref is not None and str(del_ref[0]) == "UNRESOLVED"
+        assert del_ref is None
         ext_ref = snap.conn.execute(
             "SELECT resolution_status FROM refs "
             "WHERE source_file = 'distractors/neg_clients.ts' AND kind = 'http_request' "
             "AND raw_name LIKE '%unknown.example.com%'"
         ).fetchone()
-        assert ext_ref is not None and str(ext_ref[0]) == "EXTERNAL"
+        assert ext_ref is None
+        neg_http_edges = snap.conn.execute(
+            "SELECT COUNT(*) FROM edges "
+            "WHERE source_file = 'distractors/neg_clients.ts' AND family = ?",
+            (int(RelationFamily.HTTP_LINK),),
+        ).fetchone()[0]
+        assert neg_http_edges == 0
         # Doc-like string literal in helper_0.ts must NOT create ACCESSES_DATA edge to fake_orders_0
         fake_tbl = snap.conn.execute(
             "SELECT COUNT(*) FROM nodes WHERE symbol_key = 'data:sql:table:fake_orders_0'"
@@ -348,7 +354,7 @@ def test_m18_continuous_single_repo_ui_to_db_path_and_negatives(tmp_path: Path) 
             "WHERE source_file = 'web/src/features/orders/submit.ts' AND kind = 'http_request' "
             "AND raw_name LIKE 'POST%'"
         ).fetchone()
-        assert st_brk is not None and str(st_brk[0]) == "UNRESOLVED"
+        assert st_brk is None
 
     srv_file.write_text(orig_srv, encoding="utf-8")
     sync_workspace(repo, SyncOptions(cache_dir=cdir, policy=pol))
@@ -399,12 +405,17 @@ def test_m18_incremental_semantic_regression_pairs(tmp_path: Path) -> None:
     sync_workspace(repo, SyncOptions(cache_dir=cdir, policy=pol))
 
     with pin_snapshot(repo, cache_dir=cdir) as snap:
-        # require('send') never binds to local response.send
+        # require('send') never binds to local response.send (external refs omitted from SQLite)
         send_ref = snap.conn.execute(
             "SELECT resolution_status, target_key FROM refs "
             "WHERE source_file = 'ext_mod.js' AND raw_name LIKE 'send(%'"
         ).fetchone()
-        assert send_ref is not None and str(send_ref[0]) == "EXTERNAL"
+        assert send_ref is None
+        send_edges = snap.conn.execute(
+            "SELECT COUNT(*) FROM edges WHERE source_file = 'ext_mod.js' AND family = ?",
+            (int(RelationFamily.CALLS),),
+        ).fetchone()[0]
+        assert send_edges == 0
 
         # delegate.indexOf must NOT bind as self-edge to wrapper indexOf
         del_edge = snap.conn.execute(

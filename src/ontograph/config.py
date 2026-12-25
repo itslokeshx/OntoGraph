@@ -89,6 +89,7 @@ DEFAULT_BINARY_EXTENSIONS: frozenset[str] = frozenset(
         ".ico",
         ".bmp",
         ".tiff",
+        ".svg",
         ".pdf",
         ".zip",
         ".gz",
@@ -139,6 +140,8 @@ DEFAULT_GENERATED_SUFFIXES: tuple[str, ...] = (
     ".min.css",
     ".bundle.js",
     ".chunk.js",
+    ".lock",
+    ".map",
 )
 
 

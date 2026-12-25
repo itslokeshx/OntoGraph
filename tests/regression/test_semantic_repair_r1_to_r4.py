@@ -294,13 +294,13 @@ def test_r3_http_client_vs_server_discrimination_and_url_normalization(tmp_path:
         assert handle_edge is not None
         assert tuple(handle_edge) == ("backend/tx-routes.ts", 3)
 
-        # External origin fetch MUST remain EXTERNAL, never matched to local route!
+        # External origin fetch MUST remain external/unpersisted, never matched to local route!
         ext_ref = snap.conn.execute(
             "SELECT resolution_status FROM refs "
             "WHERE source_file = 'src/machines/txMachine.ts' AND kind = 'http_request' "
             "AND raw_name LIKE '%external.example.com%'"
         ).fetchone()
-        assert ext_ref is not None and str(ext_ref[0]) == str(ResolutionTier.EXTERNAL)
+        assert ext_ref is None
 
 
 def test_r4_jsx_qualified_member_resolution_and_self_recursion(tmp_path: Path) -> None:

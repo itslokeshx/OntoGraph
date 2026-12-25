@@ -158,14 +158,11 @@ def test_v111_framework_provenance_fastapi_flask_and_unknown(tmp_path: Path) -> 
         ).fetchall()
         assert bad_routes == [], f"Unverified decorators misclassified as routes: {bad_routes}"
 
-        unres_routes = snap.conn.execute(
-            "SELECT raw_name, provenance FROM refs "
-            "WHERE source_file = 'other/custom.py' AND kind = 'http_route' "
-            "AND resolution_status = ?",
-            (str(ResolutionTier.UNRESOLVED),),
+        resolved_custom_routes = snap.conn.execute(
+            "SELECT raw_name, resolution_status FROM refs "
+            "WHERE source_file = 'other/custom.py' AND kind = 'http_route'"
         ).fetchall()
-        assert len(unres_routes) == 2
-        assert all(str(r[1]) == "unverified_route_framework" for r in unres_routes)
+        assert resolved_custom_routes == []
 
 
 def test_v111_python_import_stdlib_shadowing_and_roots(tmp_path: Path) -> None:
@@ -254,9 +251,13 @@ def test_v111_python_import_stdlib_shadowing_and_roots(tmp_path: Path) -> None:
             "WHERE source_file = 'src/myutil/json/__init__.py' AND kind = 'import' "
             "AND raw_name = 'json'"
         ).fetchone()
-        assert json_imp is not None
-        assert str(json_imp[0]) == str(ResolutionTier.EXTERNAL)
-        assert str(json_imp[1]) == "stdlib_python_module"
+        assert json_imp is None
+        json_imp_edges = snap.conn.execute(
+            "SELECT COUNT(*) FROM edges "
+            "WHERE source_file = 'src/myutil/json/__init__.py' AND family = ?",
+            (int(RelationFamily.IMPORTS),),
+        ).fetchone()[0]
+        assert json_imp_edges == 0
 
         # 2. Arbitrary sibling dir svc_b/helper.py MUST NOT satisfy svc_a/main.py `import helper`
         sib_edge = snap.conn.execute(
@@ -382,14 +383,13 @@ def test_v111_js_ts_lexical_shadowing_and_object_properties(tmp_path: Path) -> N
             s == "outer" and d == "outer.inner" for s, d, _p in call_pairs
         )
 
-        # Check explicit UNRESOLVED reason for callable parameters
+        # Callable parameters MUST remain unresolved (omitted from persisted internal refs)
         cb_ref = snap.conn.execute(
             "SELECT resolution_status, provenance FROM refs "
             "WHERE source_file = 'hooks.tsx' AND kind = 'call' AND raw_name LIKE 'cb%'"
         ).fetchone()
-        assert cb_ref is not None
-        assert str(cb_ref[0]) == str(ResolutionTier.UNRESOLVED)
-        assert str(cb_ref[1]) == "callable_parameter"
+        assert cb_ref is None
+        assert not any(s == "higherOrder" for s, _d, _p in call_pairs)
 
 
 def test_v111_incremental_parity_after_v111_fixes(tmp_path: Path) -> None:

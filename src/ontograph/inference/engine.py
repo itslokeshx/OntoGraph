@@ -711,8 +711,27 @@ class InferenceEngine:
             if inputs.num_candidates > 0
             else np.zeros(0, dtype=np.float32)
         )
-        order = deterministic_rank_order(scores)
         pool_by_fid = {c.file_id: c for c in resp.full_pool}
+        if len(scores) > 1:
+            from ontograph.retrieval.lexical import detect_query_layer_cue, path_matches_layer
+
+            layer_cue = detect_query_layer_cue(processed.normalized_query)
+            if layer_cue:
+                adj_scores = np.array(scores, dtype=np.float64, copy=True)
+                min_s = float(np.min(adj_scores))
+                has_neg = min_s < 0.0
+                for idx_i in range(len(adj_scores)):
+                    if bool(inputs.is_direct_anchor[idx_i] > 0.5):
+                        continue
+                    cand_i = pool_by_fid.get(inputs.file_ids[idx_i])
+                    lang_i = cand_i.language if cand_i is not None else ""
+                    if path_matches_layer(inputs.paths[idx_i], lang_i, layer_cue):
+                        if has_neg:
+                            adj_scores[idx_i] += 0.15 * max(0.0, float(adj_scores[idx_i]) - min_s)
+                        elif adj_scores[idx_i] > 0.0:
+                            adj_scores[idx_i] *= 1.15
+                scores = adj_scores.astype(scores.dtype, copy=False)
+        order = deterministic_rank_order(scores)
         if not diagnostic_input.include_docs and len(order) > 1:
             from ontograph.retrieval.lexical import (
                 is_doc_path,

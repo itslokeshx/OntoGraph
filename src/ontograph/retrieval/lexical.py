@@ -957,6 +957,162 @@ def is_vendor_or_example_path(rel_path: str) -> bool:
     return any(seg in low for seg in ("/vendor/", "/fixtures/"))
 
 
+_FRONTEND_CUE_PHRASES: tuple[str, ...] = (
+    "web client",
+    "front end",
+    "front-end",
+    "client side",
+    "client-side",
+    "user interface",
+    "react hook",
+    "react component",
+)
+_BACKEND_CUE_PHRASES: tuple[str, ...] = (
+    "back end",
+    "back-end",
+    "server side",
+    "server-side",
+    "database migration",
+    "rest api",
+    "api endpoint",
+)
+_FRONTEND_CUE_TOKENS: frozenset[str] = frozenset(
+    {
+        "frontend",
+        "browser",
+        "react",
+        "hook",
+        "hooks",
+        "component",
+        "components",
+        "ui",
+        "css",
+        "scss",
+        "tsx",
+        "jsx",
+        "dom",
+        "svelte",
+        "vue",
+        "nextjs",
+        "tailwind",
+        "modal",
+        "sidebar",
+        "tooltip",
+        "dropdown",
+        "navbar",
+        "stylesheet",
+    }
+)
+_BACKEND_CUE_TOKENS: frozenset[str] = frozenset(
+    {
+        "backend",
+        "server",
+        "database",
+        "sql",
+        "sqlalchemy",
+        "alembic",
+        "migration",
+        "migrations",
+        "wsgi",
+        "asgi",
+        "celery",
+        "orm",
+        "postgres",
+        "postgresql",
+        "sqlite",
+        "mysql",
+        "redis",
+        "middleware",
+        "endpoint",
+        "endpoints",
+        "daemon",
+        "worker",
+    }
+)
+_FRONTEND_EXTS: frozenset[str] = frozenset(
+    {".tsx", ".jsx", ".vue", ".svelte", ".css", ".scss", ".sass", ".less", ".html"}
+)
+_JS_TS_EXTS: frozenset[str] = frozenset({".ts", ".js", ".mjs", ".cjs"})
+_BACKEND_EXTS: frozenset[str] = frozenset(
+    {".py", ".go", ".rs", ".java", ".kt", ".rb", ".php", ".cs", ".sql"}
+)
+_FRONTEND_PATH_SEGS: tuple[str, ...] = (
+    "/frontend/",
+    "/web/",
+    "/client/",
+    "/ui/",
+    "/components/",
+    "/hooks/",
+    "/pages/",
+    "/styles/",
+)
+_BACKEND_PATH_SEGS: tuple[str, ...] = (
+    "/backend/",
+    "/server/",
+    "/api/",
+    "/services/",
+    "/controllers/",
+    "/models/",
+    "/migrations/",
+    "/db/",
+    "/database/",
+    "/workers/",
+    "/tasks/",
+)
+
+
+def detect_query_layer_cue(query_text: str) -> str:
+    """Return 'frontend', 'backend', or '' when query carries unambiguous layer cues."""
+    low = query_text.lower()
+    if not low.strip():
+        return ""
+    tokens = set(re.findall(r"[a-z0-9_]+", low))
+    has_fe = bool(tokens & _FRONTEND_CUE_TOKENS) or any(p in low for p in _FRONTEND_CUE_PHRASES)
+    has_be = bool(tokens & _BACKEND_CUE_TOKENS) or any(p in low for p in _BACKEND_CUE_PHRASES)
+    if has_fe and not has_be:
+        return "frontend"
+    if has_be and not has_fe:
+        return "backend"
+    return ""
+
+
+def path_matches_layer(rel_path: str, language: str, layer: str) -> bool:
+    """Return True when a repository path/language aligns with a frontend or backend layer cue."""
+    if not layer:
+        return False
+    norm = f"/{rel_path.lower().replace(chr(92), '/')}"
+    ext = posixpath.splitext(norm)[1]
+    lang = language.lower()
+    if layer == "frontend":
+        if ext in _FRONTEND_EXTS:
+            return True
+        if any(seg in norm for seg in _FRONTEND_PATH_SEGS):
+            return ext not in _BACKEND_EXTS
+        if ext in _JS_TS_EXTS or lang in ("typescript", "javascript", "tsx", "jsx"):
+            return not any(
+                seg in norm
+                for seg in ("/backend/", "/server/", "/migrations/", "/controllers/")
+            )
+        return False
+    if layer == "backend":
+        if ext in _BACKEND_EXTS or lang in (
+            "python",
+            "go",
+            "rust",
+            "java",
+            "kotlin",
+            "ruby",
+            "php",
+            "csharp",
+            "sql",
+        ):
+            return True
+        if ext in _FRONTEND_EXTS:
+            return False
+        return any(seg in norm for seg in _BACKEND_PATH_SEGS)
+    return False
+
+
 def resolve_exact_anchors(
     snap: SnapshotHandle,
     *,

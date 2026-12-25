@@ -58,6 +58,7 @@ from ontograph.retrieval.lexical import (
     PLAIN_BM25_WEIGHTS,
     WEIGHTED_BM25_WEIGHTS,
     LexicalSearchOutput,
+    detect_query_layer_cue,
     lookup_corpus_bm25_for_files,
     resolve_exact_anchors,
     run_fts_bm25,
@@ -825,6 +826,7 @@ class RetrievalService:
             )
 
             allow_aux = request.profile == RetrievalProfile.PLAIN_BM25
+            layer_cue = "" if allow_aux else detect_query_layer_cue(request.query_text)
             ranked = rank_candidates(
                 pool,
                 profile=request.profile,
@@ -833,6 +835,7 @@ class RetrievalService:
                 projected_file_ids=frozenset(),
                 include_tests=request.include_tests or allow_aux,
                 include_docs=request.include_docs or allow_aux,
+                layer_cue=layer_cue,
             )
 
             # Build bounded 512-node / 8,192-edge projection (NEVER shrinks the ranked pool!)

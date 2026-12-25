@@ -1091,7 +1091,11 @@ def _build_bug_evidence_bundle(
                 except Exception:
                     continue
 
+        dedup_repeat = False
         if plan_candidates and session_scope and not force and loc.snapshot_id:
+            orig_prim = next((c for c in plan_candidates if c.is_primary), plan_candidates[0])
+            orig_prim_score = orig_prim.base_score
+            prim_was_deduped = False
             fresh_cands: list[PlanCandidate] = []
             seen_dup_ptrs: set[str] = set()
             for pc in plan_candidates:
@@ -1107,6 +1111,8 @@ def _build_bug_evidence_bundle(
                     session_scope=session_scope,
                 )
                 if prev_rng is not None:
+                    if pc.is_primary:
+                        prim_was_deduped = True
                     sym_lbl = pc.span.qualname or "file"
                     ptr = (
                         f"Already in context: {pc.path}:{sym_lbl} "
@@ -1119,6 +1125,15 @@ def _build_bug_evidence_bundle(
                     continue
                 fresh_cands.append(pc)
             if seen_dup_ptrs:
+                if prim_was_deduped:
+                    dedup_repeat = True
+                    fresh_cands = [
+                        c
+                        for c in fresh_cands
+                        if c.base_score >= orig_prim_score * 0.50
+                        or c.is_callee_of_primary
+                        or c.span.provenance == "anchor"
+                    ]
                 plan_candidates = fresh_cands
                 if plan_candidates and not any(c.is_primary for c in plan_candidates):
                     best_i = min(
@@ -1134,6 +1149,26 @@ def _build_bug_evidence_bundle(
             ev_budget = max(512, pol.max_bytes - (950 if deep_budget else 1100))
             if state.config.wire_format == "markdown":
                 ev_budget = min(ev_budget, 9_000)
+            cand_dom = (
+                len(loc.candidates) >= 2
+                and loc.candidates[0].score > 0.0
+                and loc.candidates[1].score > 0.0
+                and loc.candidates[0].score >= 1.35 * loc.candidates[1].score
+            )
+            sel_dom = (
+                len(choices) >= 2
+                and choices[0].score > 0.0
+                and choices[1].score > 0.0
+                and choices[0].score >= 1.35 * choices[1].score
+            )
+            explicit_hit = bool(
+                (primary_choice and primary_choice.anchored)
+                or (loc.candidates and loc.candidates[0].is_direct_anchor)
+            )
+            top1_is_rank1 = bool(
+                primary_choice and cand_rank_map.get(primary_choice.path, 99) == 1
+            )
+            is_high_conf = top1_is_rank1 and (explicit_hit or cand_dom or sel_dom)
             planned = plan_evidence_bundle(
                 plan_candidates,
                 max_evidence_bytes=ev_budget,
@@ -1141,6 +1176,8 @@ def _build_bug_evidence_bundle(
                 max_spans_per_file=(
                     6 if md_deep else (4 if deep_budget else (3 if want_bundle else 1))
                 ),
+                high_confidence=is_high_conf,
+                dedup_repeat=dedup_repeat,
             )
             sel_spans_list: list[EvidenceSpan] = []
             for pc in planned.selected_spans:

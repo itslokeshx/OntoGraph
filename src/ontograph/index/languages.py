@@ -222,7 +222,7 @@ LANGUAGE_SPECS: tuple[LanguageSpec, ...] = (
     LanguageSpec(
         "text",
         "C",
-        (".txt", ".csv", ".tsv", ".xml", ".svg"),
+        (".txt", ".csv", ".tsv", ".xml"),
         filenames=("README", "LICENSE", "Makefile", "Dockerfile"),
     ),
 )

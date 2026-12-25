@@ -19,6 +19,7 @@ from ontograph.extractors.base import (
     ExtractedUiFact,
     ExtractionResult,
 )
+from ontograph.graph.ontology import ResolutionTier
 from ontograph.graph.reader import GraphReader
 from ontograph.index.inventory import InventoryEntry, InventoryResult, InventoryStatus, ParseStatus
 
@@ -50,22 +51,72 @@ def is_config_affecting_path(rel_path: str) -> bool:
     return name in _CONFIG_FILENAMES
 
 
+def should_persist_ref_tier(tier: ResolutionTier | str) -> bool:
+    """Return True if a reference tier should be persisted in SQLite refs."""
+    t_str = str(tier)
+    return t_str not in (str(ResolutionTier.UNRESOLVED), str(ResolutionTier.EXTERNAL))
+
+
+def table_col_is_nullable(conn: sqlite3.Connection, table: str, col: str) -> bool:
+    """Return True if a SQLite table column allows NULL (handles legacy NOT NULL DBs)."""
+    for row in conn.execute(f"PRAGMA table_info({table})").fetchall():
+        if str(row[1]) == col:
+            return int(row[3]) == 0
+    return False
+
+
+def encode_slim_json(
+    obj: dict[str, Any] | None,
+    *,
+    nullable: bool = True,
+    drop_keys: tuple[str, ...] = (),
+    strip_default_reliability: bool = False,
+) -> str | None:
+    """Serialize metadata/evidence compactly, storing NULL when empty on nullable columns."""
+    if not obj:
+        return None if nullable else "{}"
+    slim: dict[str, Any] = {}
+    for k, v in obj.items():
+        if drop_keys and k in drop_keys:
+            continue
+        if v is None or v is False or v == "" or v == [] or v == {}:
+            continue
+        if strip_default_reliability and k == "reliability" and v == "exact":
+            continue
+        slim[k] = v
+    if not slim:
+        return None if nullable else "{}"
+    return json.dumps(slim, sort_keys=True)
+
+
 def serialize_extraction(ext: ExtractionResult) -> bytes:
     """Serialize ExtractionResult deterministically for SQLite extraction_cache."""
     payload = asdict(ext)
     payload["parse_status"] = str(ext.parse_status)
-    return zlib.compress(json.dumps(payload, separators=(",", ":")).encode("utf-8"), level=4)
+    return zlib.compress(json.dumps(payload, separators=(",", ":")).encode("utf-8"), level=1)
+
+
+def _decompress_extraction_blob(blob: bytes) -> bytes:
+    """Transparently decode zlib-compressed or legacy uncompressed JSON extraction blobs."""
+    if not blob:
+        return b"{}"
+    if blob[:1] == b"{":
+        return blob
+    try:
+        return zlib.decompress(blob)
+    except zlib.error:
+        return blob
 
 
 def extract_fts_texts_from_blob(blob: bytes) -> tuple[str, str]:
     """Read only FTS identifier/literal texts from a cached extraction payload."""
-    data = json.loads(zlib.decompress(blob).decode("utf-8"))
+    data = json.loads(_decompress_extraction_blob(blob).decode("utf-8"))
     return str(data.get("identifiers_text", "")), str(data.get("literals_text", ""))
 
 
 def deserialize_extraction(blob: bytes) -> ExtractionResult:
     """Reconstruct ExtractionResult from extraction_cache blob."""
-    data = json.loads(zlib.decompress(blob).decode("utf-8"))
+    data = json.loads(_decompress_extraction_blob(blob).decode("utf-8"))
     return ExtractionResult(
         path=str(data["path"]),
         language=str(data["language"]),
@@ -280,7 +331,7 @@ def canonical_dump(conn: sqlite3.Connection, reader: GraphReader | None = None) 
             "byte_end": int(r["byte_end"]),
             "line_start": int(r["line_start"]),
             "line_end": int(r["line_end"]),
-            "metadata": json.loads(r["metadata_json"]),
+            "metadata": json.loads(r["metadata_json"]) if r["metadata_json"] else {},
         }
         for r in conn.execute("SELECT * FROM nodes ORDER BY kind ASC, symbol_key ASC").fetchall()
     ]

@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 from ontograph.config import DEFAULT_EXCLUDED_DIRS, IndexPolicy
+from ontograph.graph.ontology import RelationFamily
 from ontograph.index.incremental import canonical_dump
 from ontograph.index.pipeline import SyncOptions, sync_workspace
 from ontograph.snapshots import pin_snapshot
@@ -295,8 +296,16 @@ def test_m15_comments_call_sites_shadowing_and_ambiguity(tmp_path: Path) -> None
             s8.conn.execute(
                 "SELECT resolution_status FROM refs "
                 "WHERE source_file = 'src/missing_imp.py' AND kind = 'call'"
+            ).fetchone()
+            is None
+        )
+        assert (
+            s8.conn.execute(
+                "SELECT COUNT(*) FROM edges "
+                "WHERE source_file = 'src/missing_imp.py' AND family = ?",
+                (int(RelationFamily.CALLS),),
             ).fetchone()[0]
-            == "UNRESOLVED"
+            == 0
         )
         assert search_fts(s8.conn, "xylophonezzz", snapshot_id=s8.snapshot_id) == []
     _assert_inc_equals_fresh(repo, c_inc, c_fresh, pol)
@@ -438,8 +447,15 @@ def test_m15_receiver_barrel_route_policy_and_lifecycle_mutations(tmp_path: Path
             s_rt.conn.execute(
                 "SELECT resolution_status FROM refs "
                 "WHERE source_file = 'pkg_b/client.ts' AND kind = 'http_request'"
+            ).fetchone()
+            is None
+        )
+        assert (
+            s_rt.conn.execute(
+                "SELECT COUNT(*) FROM edges WHERE source_file = 'pkg_b/client.ts' AND family = ?",
+                (int(RelationFamily.HTTP_LINK),),
             ).fetchone()[0]
-            == "UNRESOLVED"
+            == 0
         )
     _assert_inc_equals_fresh(repo, c_inc, c_fresh, pol)
 

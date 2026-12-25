@@ -117,7 +117,7 @@ DDL_STATEMENTS: tuple[str, ...] = (
         byte_end INTEGER NOT NULL DEFAULT 0,
         line_start INTEGER NOT NULL DEFAULT 0,
         line_end INTEGER NOT NULL DEFAULT 0,
-        metadata_json TEXT NOT NULL DEFAULT '{}',
+        metadata_json TEXT DEFAULT NULL,
         FOREIGN KEY (file_id) REFERENCES files(file_id) ON DELETE CASCADE
     )
     """,
@@ -142,7 +142,7 @@ DDL_STATEMENTS: tuple[str, ...] = (
         target_key TEXT,
         confidence REAL NOT NULL DEFAULT 0.0,
         provenance TEXT NOT NULL,
-        evidence_json TEXT NOT NULL DEFAULT '{}',
+        evidence_json TEXT DEFAULT NULL,
         FOREIGN KEY (source_file_id) REFERENCES files(file_id) ON DELETE CASCADE,
         FOREIGN KEY (owner_node_id) REFERENCES nodes(node_id) ON DELETE CASCADE,
         FOREIGN KEY (target_node_id) REFERENCES nodes(node_id) ON DELETE SET NULL
@@ -167,7 +167,7 @@ DDL_STATEMENTS: tuple[str, ...] = (
         line_end INTEGER NOT NULL DEFAULT 0,
         source_sha256 TEXT,
         generation INTEGER NOT NULL,
-        metadata_json TEXT NOT NULL DEFAULT '{}',
+        metadata_json TEXT DEFAULT NULL,
         FOREIGN KEY (src_id) REFERENCES nodes(node_id) ON DELETE CASCADE,
         FOREIGN KEY (dst_id) REFERENCES nodes(node_id) ON DELETE CASCADE
     )

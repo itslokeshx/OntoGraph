@@ -108,11 +108,34 @@ def _matches_sensitive(rel_path: str, name: str) -> bool:
     return _SENSITIVE_RE.match(rel_path.lower()) is not None
 
 
+_LOCALE_DIR_SEGMENTS: tuple[str, ...] = ("/i18n/", "/locales/", "/translations/")
+_MANIFEST_JSON_NAMES: frozenset[str] = frozenset(
+    {"package.json", "tsconfig.json", "jsconfig.json"}
+)
+_MAX_DATA_JSON_BYTES = 32_768
+
+
 def _matches_generated(name: str, policy: IndexPolicy) -> bool:
     if not policy.exclude_minified:
         return False
     lower = name.lower()
     return any(lower.endswith(suffix) for suffix in DEFAULT_GENERATED_SUFFIXES)
+
+
+def _excluded_asset_or_locale_reason(
+    rel_path: str, name: str, size: int | None = None
+) -> str | None:
+    low_name = name.lower()
+    ext = posixpath.splitext(low_name)[1]
+    if ext in (".svg", ".lock", ".map"):
+        return "non_code_asset"
+    if ext == ".json" and low_name not in _MANIFEST_JSON_NAMES:
+        low_path = f"/{rel_path.lower()}"
+        if any(seg in low_path for seg in _LOCALE_DIR_SEGMENTS):
+            return "locale_json"
+        if size is not None and size > _MAX_DATA_JSON_BYTES:
+            return "large_json_blob"
+    return None
 
 
 def _git_tracked_paths(root: Path) -> tuple[bool, set[str]]:
@@ -208,6 +231,7 @@ def is_path_excluded_for_delta(
     policy: IndexPolicy,
     *,
     is_tracked: bool = False,
+    file_size: int | None = None,
 ) -> tuple[bool, str | None]:
     """Apply directory/sensitive/hidden/gitignore/binary/minified checks to a delta path."""
     parts = rel_path.split("/")
@@ -251,6 +275,10 @@ def is_path_excluded_for_delta(
                 return True, "gitignore"
     if not allowed and _matches_generated(name, policy):
         return True, "generated_minified"
+    if not allowed:
+        asset_reason = _excluded_asset_or_locale_reason(rel_path, name, size=file_size)
+        if asset_reason is not None:
+            return True, asset_reason
     if not allowed and any(
         fnmatch.fnmatch(rel_path, g) or fnmatch.fnmatch(name, g)
         for g in policy.extra_exclude_globs
@@ -661,6 +689,25 @@ def discover_inventory(
                     )
                 )
                 continue
+
+            if not allowed:
+                asset_reason = _excluded_asset_or_locale_reason(rel_path, name, size=lst.st_size)
+                if asset_reason is not None:
+                    entries.append(
+                        InventoryEntry(
+                            path=rel_path,
+                            entry_kind=EntryKind.FILE,
+                            status=InventoryStatus.EXCLUDED,
+                            reason=asset_reason,
+                            language=lang_id,
+                            support_level=support_lvl,
+                            size=lst.st_size,
+                            mtime_ns=lst.st_mtime_ns,
+                            git_tracked=tracked,
+                            is_binary=(asset_reason == "non_code_asset"),
+                        )
+                    )
+                    continue
 
             if not allowed and any(
                 fnmatch.fnmatch(rel_path, g) or fnmatch.fnmatch(name, g)

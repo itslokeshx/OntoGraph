@@ -139,6 +139,9 @@ def plan_evidence_bundle(
     min_denom: int = 480,
     max_files: int = 3,
     max_spans_per_file: int = 2,
+    high_confidence: bool = False,
+    high_conf_max_bytes: int = 4_000,
+    dedup_repeat: bool = False,
 ) -> PlannedBundle:
     if not candidates or max_evidence_bytes <= 0:
         return PlannedBundle((), (), 0, frozenset())
@@ -169,14 +172,30 @@ def plan_evidence_bundle(
         primary.path: [(primary.span.line_start, primary.span.line_end)]
     }
 
-    if primary.file_rank != 1 and len(covered_paths) < max_files:
+    prim_lines = max(1, primary.span.line_end - primary.span.line_start + 1)
+    prim_complete = bool(primary.span.complete or primary.span.whole_file)
+    hc_active = bool(high_confidence and prim_complete and not dedup_repeat)
+    prim_needs_self_backfill = (not primary.span.whole_file) and (prim_lines < 15)
+    if hc_active:
+        eff_budget = min(
+            max_evidence_bytes,
+            max(used_bytes + 400, high_conf_max_bytes)
+            if primary.span.whole_file
+            else max(used_bytes + 2_200, high_conf_max_bytes),
+        )
+    elif dedup_repeat:
+        eff_budget = min(max_evidence_bytes, max(used_bytes + 400, 2_000))
+    else:
+        eff_budget = max_evidence_bytes
+
+    if not hc_active and primary.file_rank != 1 and len(covered_paths) < max_files:
         r1_floor_idxs = [
             i
             for i, c in enumerate(remaining_pool)
             if c.file_rank == 1
             and c.path not in covered_paths
             and _is_behavioral_rank1_floor(c)
-            and used_bytes + _candidate_serialized_bytes(c) <= max_evidence_bytes
+            and used_bytes + _candidate_serialized_bytes(c) <= eff_budget
         ]
         if r1_floor_idxs:
             r1_best_i = max(
@@ -194,7 +213,7 @@ def plan_evidence_bundle(
                 (r1_chosen.span.line_start, r1_chosen.span.line_end)
             )
 
-    while remaining_pool and used_bytes < max_evidence_bytes:
+    while remaining_pool and used_bytes < eff_budget:
         best_idx = -1
         best_eff = -1.0
         best_u = 0.0
@@ -204,11 +223,42 @@ def plan_evidence_bundle(
                 continue
             if spans_per_file.get(cand.path, 0) >= max_spans_per_file:
                 continue
+            if hc_active:
+                if cand.path != primary.path:
+                    novel_hc = len(cand.concepts - covered_concepts)
+                    cand_b_hc = _candidate_serialized_bytes(cand)
+                    allow_hc_xfile = (
+                        cand.span.provenance == "anchor"
+                        or (
+                            cand.connected
+                            and novel_hc >= 1
+                            and cand.base_score >= primary.base_score * 0.55
+                            and cand_b_hc <= 1_400
+                        )
+                        or (
+                            cand.connected
+                            and cand.file_rank <= 2
+                            and cand.base_score >= primary.base_score * 0.50
+                            and cand_b_hc <= 800
+                            and used_bytes + cand_b_hc <= min(eff_budget, 2_500)
+                        )
+                    )
+                    if not allow_hc_xfile:
+                        continue
+                else:
+                    if primary.span.whole_file:
+                        continue
+                    if (
+                        not prim_needs_self_backfill
+                        and not cand.is_callee_of_primary
+                        and cand.base_score < primary.base_score * 0.65
+                    ):
+                        continue
             c_ls, c_le = cand.span.line_start, cand.span.line_end
             if any(not (c_le < rs or c_ls > re_) for rs, re_ in used_ranges.get(cand.path, ())):
                 continue
             cost = _candidate_serialized_bytes(cand)
-            if used_bytes + cost > max_evidence_bytes:
+            if used_bytes + cost > eff_budget:
                 continue
             if (
                 not same_path_check(cand, covered_paths)
@@ -241,16 +291,19 @@ def plan_evidence_bundle(
             (chosen.span.line_start, chosen.span.line_end)
         )
 
-    inline_ref = min(max_evidence_bytes, 9_800)
+    inline_ref = min(eff_budget, 9_800)
     fill_trigger = int(inline_ref * 0.75)
     fill_target = int(inline_ref * 0.85)
-    if remaining_pool and used_bytes < fill_trigger and max_spans_per_file >= 2:
+    allow_backfill = (not dedup_repeat) and ((not hc_active) or prim_needs_self_backfill)
+    if allow_backfill and remaining_pool and used_bytes < fill_trigger and max_spans_per_file >= 2:
         fill_cap = max(max_spans_per_file, 4)
         while remaining_pool and used_bytes < fill_target:
             best_idx = -1
             best_score = -1e9
             best_cost = 0
             for idx, cand in enumerate(remaining_pool):
+                if hc_active and cand.path != primary.path:
+                    continue
                 novel_c = cand.concepts - covered_concepts
                 is_top12_backfill = (
                     (cand.path == primary.path or cand.file_rank <= 2)
@@ -278,7 +331,7 @@ def plan_evidence_bundle(
                 if any(not (c_le < rs or c_ls > re_) for rs, re_ in used_ranges.get(cand.path, ())):
                     continue
                 cost = _candidate_serialized_bytes(cand)
-                if used_bytes + cost > max_evidence_bytes:
+                if used_bytes + cost > eff_budget:
                     continue
                 sc_fill = cand.base_score + 4.0 * len(novel_c) + _public_backfill_bonus(cand)
                 if cand.is_callee_of_primary:

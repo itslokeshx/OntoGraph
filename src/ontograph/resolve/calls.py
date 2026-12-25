@@ -505,6 +505,8 @@ def iter_resolved_call_batches(
     target_files: set[str] | None = None,
     global_short_lookup: Callable[[str], list[GraphNode]] | None = None,
     batch_size: int = 500,
+    include_unresolved: bool = True,
+    release_calls: bool = False,
 ) -> Iterator[CallResolutionResult]:
     """Stream resolved call batches over bounded file slices to bound peak memory."""
     active_paths = sorted(
@@ -613,8 +615,16 @@ def iter_resolved_call_batches(
                         )
                     )
                 else:
+                    if not include_unresolved and tier in (
+                        ResolutionTier.UNRESOLVED,
+                        ResolutionTier.EXTERNAL,
+                    ):
+                        continue
                     ukey = unresolved_node_key(rel_path, "call", call.raw_expr, call.byte_start)
-                    if tier in (ResolutionTier.UNRESOLVED, ResolutionTier.AMBIGUOUS):
+                    if include_unresolved and tier in (
+                        ResolutionTier.UNRESOLVED,
+                        ResolutionTier.AMBIGUOUS,
+                    ):
                         batch.unresolved_nodes[ukey] = GraphNode(
                             symbol_key=ukey,
                             kind=NodeKind.UNRESOLVED,
@@ -643,11 +653,17 @@ def iter_resolved_call_batches(
                             arity=call.arity,
                             resolution_status=tier,
                             provenance=prov,
-                            target_key=None if tier == ResolutionTier.EXTERNAL else ukey,
+                            target_key=(
+                                None
+                                if not include_unresolved or tier == ResolutionTier.EXTERNAL
+                                else ukey
+                            ),
                             confidence=conf,
                             evidence={"receiver": call.receiver_expr},
                         )
                     )
+            if release_calls:
+                ext.calls.clear()
         yield batch
 
 

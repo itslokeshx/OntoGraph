@@ -439,6 +439,7 @@ def plan_and_expand_closure(
     eligible_entries: dict[str, InventoryEntry],
     has_scip_change: bool = False,
     total_eligible_override: int | None = None,
+    pkg_cfg_dirs_override: set[str] | None = None,
 ) -> tuple[ChangePlan, set[str], dict[str, FileSurface]]:
     """Construct a bounded ChangePlan and expand invalidation closure via SQLite lookup_deps."""
     added = tuple(sorted(p for p, k in changes.items() if k == ChangeKind.ADDED))
@@ -486,7 +487,7 @@ def plan_and_expand_closure(
     elif has_scip_change:
         full_reason = "scip_provider_changed"
     elif (
-        conn.execute("SELECT COUNT(*) FROM file_surfaces").fetchone()[0] == 0
+        conn.execute("SELECT 1 FROM file_surfaces LIMIT 1").fetchone() is None
         and total_eligible > 0
     ):
         full_reason = "missing_surface_index"
@@ -529,11 +530,15 @@ def plan_and_expand_closure(
     check_surface_paths = direct_changed | set(removed)
     old_surfaces = load_old_surfaces(conn, check_surface_paths)
     _cfg_set = ("package.json", "pyproject.toml", "tsconfig.json", "jsconfig.json")
-    pkg_cfg_dirs = {
-        posixpath.dirname(p)
-        for p in eligible_entries
-        if posixpath.basename(p) in _cfg_set
-    }
+    pkg_cfg_dirs = (
+        set(pkg_cfg_dirs_override)
+        if pkg_cfg_dirs_override is not None
+        else {
+            posixpath.dirname(p)
+            for p in eligible_entries
+            if posixpath.basename(p) in _cfg_set
+        }
+    )
     pkg_cfg_dirs.add("")
     new_surfaces: dict[str, FileSurface] = {}
     for p, ext in newly_parsed.items():
@@ -925,7 +930,7 @@ def make_staged_short_name_lookup(
                     byte_end=int(r[8]),
                     line_start=int(r[9]),
                     line_end=int(r[10]),
-                    metadata=json.loads(str(r[11])),
+                    metadata=json.loads(str(r[11])) if r[11] else {},
                 )
         res = list(merged.values())
         cache[short_name] = res
@@ -970,7 +975,7 @@ def make_staged_external_routes_lookup(
                     byte_end=int(r[8]),
                     line_start=int(r[9]),
                     line_end=int(r[10]),
-                    metadata=json.loads(str(r[11])),
+                    metadata=json.loads(str(r[11])) if r[11] else {},
                 )
             )
         cache[key] = out
@@ -1291,11 +1296,23 @@ def _reconcile_table_rows(
         )
 
     # 3. Surgical nodes diff for touched paths + PACKAGE/ROUTE/DATA_ENTITY reconciliation
+    from ontograph.index.incremental import (
+        encode_slim_json,
+        should_persist_ref_tier,
+        table_col_is_nullable,
+    )
+
+    nodes_meta_null = table_col_is_nullable(conn, "nodes", "metadata_json")
+    refs_ev_null = table_col_is_nullable(conn, "refs", "evidence_json")
+    edges_meta_null = table_col_is_nullable(conn, "edges", "metadata_json")
+
     touched_scope = active_affected | removed_paths
     scope_list = sorted(touched_scope)
 
     desired_nodes: dict[str, GraphNode] = {}
     for nd in all_nodes.values():
+        if nd.kind == NodeKind.UNRESOLVED:
+            continue
         if (
             nd.kind == NodeKind.PACKAGE
             or nd.file_path in active_affected
@@ -1325,16 +1342,25 @@ def _reconcile_table_rows(
                     int(r[10]),
                     int(r[11]),
                     int(r[12]),
-                    str(r[13]),
+                    str(r[13]) if r[13] is not None else None,
                 ),
             )
 
-    for i in range(0, len(scope_list), 400):
-        chunk = scope_list[i : i + 400]
-        ph = ",".join("?" for _ in chunk)
+    scope_fids = sorted({file_id_map[p] for p in scope_list if p in file_id_map})
+    for i in range(0, len(scope_fids), 400):
+        fid_chunk = scope_fids[i : i + 400]
+        ph = ",".join("?" for _ in fid_chunk)
         _add_old_node_rows(
-            conn.execute(f"{_node_cols} WHERE file_path IN ({ph})", chunk).fetchall()
+            conn.execute(f"{_node_cols} WHERE file_id IN ({ph})", fid_chunk).fetchall()
         )
+    if removed_paths:
+        rem_only = sorted(removed_paths)
+        for i in range(0, len(rem_only), 400):
+            chunk = rem_only[i : i + 400]
+            ph = ",".join("?" for _ in chunk)
+            _add_old_node_rows(
+                conn.execute(f"{_node_cols} WHERE file_path IN ({ph})", chunk).fetchall()
+            )
 
     _add_old_node_rows(
         conn.execute(f"{_node_cols} WHERE kind = ?", (int(NodeKind.PACKAGE),)).fetchall()
@@ -1439,7 +1465,11 @@ def _reconcile_table_rows(
                 continue
 
         fid_val = file_id_map.get(nd.file_path) if nd.file_path else None
-        meta_s = json.dumps(nd.metadata, sort_keys=True)
+        meta_s = encode_slim_json(
+            nd.metadata,
+            nullable=nodes_meta_null,
+            strip_default_reliability=(nd.kind == NodeKind.SYMBOL),
+        )
         new_sig = (
             fid_val,
             nd.file_path,
@@ -1499,16 +1529,17 @@ def _reconcile_table_rows(
 
     # 4. Surgical refs diff for active_affected (removed files already cascaded via files)
     act_list = sorted(active_affected)
+    act_fids = sorted({file_id_map[p] for p in act_list if p in file_id_map})
     old_refs_map: dict[str, tuple[int, tuple[Any, ...]]] = {}
-    for i in range(0, len(act_list), 400):
-        chunk = act_list[i : i + 400]
-        ph = ",".join("?" for _ in chunk)
+    for i in range(0, len(act_fids), 400):
+        fid_chunk = act_fids[i : i + 400]
+        ph = ",".join("?" for _ in fid_chunk)
         for r in conn.execute(
             f"SELECT ref_key, ref_id, owner_node_id, owner_key, source_file_id, source_file, "
             f"raw_name, kind, byte_start, byte_end, line_start, line_end, receiver_expr, arity, "
             f"resolution_status, target_node_id, target_key, confidence, provenance, evidence_json "
-            f"FROM refs WHERE source_file IN ({ph})",
-            chunk,
+            f"FROM refs WHERE source_file_id IN ({ph})",
+            fid_chunk,
         ).fetchall():
             old_refs_map[str(r[0])] = (
                 int(r[1]),
@@ -1518,7 +1549,9 @@ def _reconcile_table_rows(
     dedup_refs: dict[str, ReferenceSite] = {
         r.ref_key: r
         for r in all_refs
-        if r.source_file in active_affected and r.source_file in file_id_map
+        if r.source_file in active_affected
+        and r.source_file in file_id_map
+        and should_persist_ref_tier(r.resolution_status)
     }
     del_ref_ids = [v[0] for rk, v in old_refs_map.items() if rk not in dedup_refs]
     if del_ref_ids:
@@ -1533,7 +1566,16 @@ def _reconcile_table_rows(
     for rkey, rf in dedup_refs.items():
         onid = node_key_to_id.get(rf.owner_key)
         tnid = node_key_to_id.get(rf.target_key) if rf.target_key else None
-        ev_s = json.dumps(rf.evidence, sort_keys=True)
+        ev_s = encode_slim_json(
+            rf.evidence,
+            nullable=refs_ev_null,
+            drop_keys=("target_file", "target_line"),
+        )
+        tkey_val = (
+            rf.target_key
+            if (rf.target_key and not rf.target_key.startswith("unres:"))
+            else None
+        )
         rsig = (
             onid,
             rf.owner_key,
@@ -1549,7 +1591,7 @@ def _reconcile_table_rows(
             rf.arity,
             str(rf.resolution_status),
             tnid,
-            rf.target_key,
+            tkey_val,
             rf.confidence,
             rf.provenance,
             ev_s,
@@ -1616,7 +1658,7 @@ def _reconcile_table_rows(
     edge_updates: list[tuple[Any, ...]] = []
     edge_inserts: list[tuple[Any, ...]] = []
     for ek, ed in dedup_edges.items():
-        meta_s = json.dumps(ed.metadata, sort_keys=True)
+        meta_s = encode_slim_json(ed.metadata, nullable=edges_meta_null)
         esig = (
             node_key_to_id[ed.src_key],
             node_key_to_id[ed.dst_key],

@@ -140,8 +140,8 @@ def extract_js_ts_tree(
     res = ExtractionResult(
         path=rel_path,
         language=language_id,
-        parse_status=ParseStatus.PARTIAL if root.has_error else ParseStatus.PARSED,
-        has_syntax_errors=root.has_error,
+        parse_status=ParseStatus.PARSED,
+        has_syntax_errors=False,
         error_spans=error_spans,
     )
 
@@ -1208,6 +1208,33 @@ def extract_js_ts_tree(
                 visit(c, is_exported=is_exported, export_default=export_default)
 
     visit(root)
+
+    if root.has_error:
+        has_root_error = root.type == "ERROR" or any(
+            c.type == "ERROR" or c.is_missing or (not c.is_named and c.type != ";")
+            for c in root.children
+        )
+        extracted_any = bool(res.symbols or res.imports or res.exports)
+        err_bytes = 0
+        if error_spans:
+            sorted_spans = sorted(error_spans)
+            cur_s, cur_e = sorted_spans[0]
+            for s, e in sorted_spans[1:]:
+                if s <= cur_e:
+                    cur_e = max(cur_e, e)
+                else:
+                    err_bytes += max(1, cur_e - cur_s)
+                    cur_s, cur_e = s, e
+            err_bytes += max(1, cur_e - cur_s)
+        total_nonws = max(1, len(source_bytes.strip()))
+        severe_error = (
+            has_root_error
+            or (not extracted_any and bool(source_bytes.strip()))
+            or (err_bytes / total_nonws > 0.25 and err_bytes > 64)
+        )
+        if severe_error:
+            res.parse_status = ParseStatus.PARTIAL
+            res.has_syntax_errors = True
 
     # Also detect process.env.KEY / import.meta.env.KEY config accesses safely
     import bisect

@@ -48,8 +48,12 @@ from ontograph.index.git_cochange import CoChangeAnalysis, mine_git_cochange
 from ontograph.index.incremental import (
     ChangeKind,
     classify_changes,
+    encode_slim_json,
     extract_fts_texts_from_blob,
+    is_config_affecting_path,
     serialize_extraction,
+    should_persist_ref_tier,
+    table_col_is_nullable,
 )
 from ontograph.index.inventory import (
     InventoryEntry,
@@ -148,8 +152,8 @@ class SyncReport:
     stale_rejected: bool = False
 
 
-_DISCOVERY_CONTENT_BUDGET_BYTES = 64 * 1024 * 1024
-_STREAM_LARGE_REPO_THRESHOLD = 2048
+_DISCOVERY_CONTENT_BUDGET_BYTES = 32 * 1024 * 1024
+_STREAM_LARGE_REPO_THRESHOLD = 1000
 _CAS_PACK_BATCH_FILES = 512
 _CAS_PACK_BATCH_BYTES = 16 * 1024 * 1024
 _SQL_BATCH_ROWS = 10_000
@@ -604,13 +608,12 @@ def _prepare_body_only_fast_path(
             continue
 
         # Pure span/line shift inside file p (e.g. comment/whitespace inserted above symbols)
-        unres_cnt = int(
-            conn.execute(
-                "SELECT COUNT(*) FROM nodes WHERE file_path = ? AND kind = ?",
-                (p, int(NodeKind.UNRESOLVED)),
-            ).fetchone()[0]
-        )
-        if unres_cnt > 0:
+        fid_p = file_rows[p][0]
+        unres_hit = conn.execute(
+            "SELECT 1 FROM nodes WHERE file_id = ? AND kind = ? LIMIT 1",
+            (fid_p, int(NodeKind.UNRESOLVED)),
+        ).fetchone()
+        if unres_hit is not None:
             return None
 
         span_map: dict[tuple[int, int], tuple[int, int, int, int]] = {}
@@ -645,8 +648,8 @@ def _prepare_body_only_fast_path(
             "SELECT ref_key, owner_node_id, owner_key, source_file_id, source_file, raw_name, "
             "kind, byte_start, byte_end, line_start, line_end, receiver_expr, arity, "
             "resolution_status, target_node_id, target_key, confidence, provenance, evidence_json "
-            "FROM refs WHERE source_file = ?",
-            (p,),
+            "FROM refs WHERE source_file_id = ?",
+            (fid_p,),
         ).fetchall()
         if existing_refs:
             new_ref_rows: list[tuple[Any, ...]] = []
@@ -1264,6 +1267,8 @@ def sync_workspace(
             prev_git_dirty_paths: list[str] = []
             prev_git_dirty_overflow = False
             prev_sync_start_ns: int | None = None
+            prev_caps_dict: dict[str, Any] = {}
+            prev_report_counts: dict[str, Any] | None = None
             if last_ready_gen > 0:
                 g_row = conn.execute(
                     "SELECT policy_fingerprint, base_commit, capabilities_json "
@@ -1276,6 +1281,8 @@ def sync_workspace(
                     if g_row[2]:
                         with contextlib.suppress(json.JSONDecodeError):
                             caps_old = json.loads(str(g_row[2]))
+                            if isinstance(caps_old, dict):
+                                prev_caps_dict = caps_old
                             previous_versions = caps_old.get("member_versions", {})
                             hk = caps_old.get("history_key")
                             prev_history_key = str(hk) if hk is not None else None
@@ -1290,6 +1297,9 @@ def sync_workspace(
                             ssn = caps_old.get("sync_start_ns")
                             if isinstance(ssn, int):
                                 prev_sync_start_ns = ssn
+                            rc_old = caps_old.get("report_counts")
+                            if isinstance(rc_old, dict):
+                                prev_report_counts = rc_old
 
             # Step 3: Discovery & SHA-256 inventory (fast dirty_paths or git-status path when safe)
             t0 = time.perf_counter()
@@ -1426,7 +1436,14 @@ def sync_workspace(
                             changes_fast[dp] = ChangeKind.DELETED
                         continue
                     obs_dp = observe_source_bytes(safe_dp.data)
-                    if obs_dp.is_binary:
+                    is_excl_sz, _excl_sz_reason = is_path_excluded_for_delta(
+                        jail.root,
+                        dp,
+                        pol,
+                        is_tracked=tracked_dirty_map.get(dp, False),
+                        file_size=safe_dp.size,
+                    )
+                    if obs_dp.is_binary or is_excl_sz:
                         if dp in prev_dirty_rows:
                             changes_fast[dp] = ChangeKind.DELETED
                         continue
@@ -1755,6 +1772,7 @@ def sync_workspace(
                     changes=changes,
                     timings=timings,
                     recovery_actions=recovery_actions,
+                    cached_counts=prev_report_counts,
                     work_counts={
                         "files_scanned": inv.directories_scanned,
                         "files_opened": inv.files_opened,
@@ -1792,13 +1810,15 @@ def sync_workspace(
             all_known_fast: set[str] | None = None
             total_eligible_fast: int | None = None
             pkg_cfg_dirs_fast: set[str] | None = None
-            if used_fast_dirty:
-                cfg_names_fast = (
-                    "package.json",
-                    "tsconfig.json",
-                    "jsconfig.json",
-                    "pyproject.toml",
-                )
+            deferred_fast_cfg_load = False
+            cfg_names_fast = (
+                "package.json",
+                "tsconfig.json",
+                "jsconfig.json",
+                "pyproject.toml",
+            )
+
+            def _load_fast_pkg_configs() -> tuple[set[str], dict[str, InventoryEntry]]:
                 pkg_keys = [
                     str(r[0])
                     for r in conn.execute(
@@ -1811,7 +1831,6 @@ def sync_workspace(
                 ]
                 if "" not in pkg_dirs_list:
                     pkg_dirs_list.append("")
-                pkg_cfg_dirs_fast = set(pkg_dirs_list)
                 cand_cfg_paths = sorted(
                     {
                         f"{d}/{cn}" if d else cn
@@ -1831,7 +1850,7 @@ def sync_workspace(
                             ch_cfg,
                         ).fetchall()
                     )
-                eligible_entries: dict[str, InventoryEntry] = {
+                cfg_entries: dict[str, InventoryEntry] = {
                     str(r[0]): InventoryEntry(
                         path=str(r[0]),
                         entry_kind=EntryKind.FILE,
@@ -1848,8 +1867,36 @@ def sync_workspace(
                     for r in cfg_rows
                     if str(r[0]) not in changes
                 }
-                eligible_entries.update(dirty_eligible)
-                total_files_db = int(conn.execute("SELECT COUNT(*) FROM files").fetchone()[0])
+                return set(pkg_dirs_list), cfg_entries
+
+            if used_fast_dirty:
+                small_mod_only = (
+                    0 < len(changes) <= 10
+                    and all(ck == ChangeKind.MODIFIED for ck in changes.values())
+                    and not any(is_config_affecting_path(p) for p in changes)
+                )
+                if small_mod_only:
+                    ch_paths = sorted(changes)
+                    ph_sf = ",".join("?" for _ in ch_paths)
+                    sf_dirs = {
+                        str(r[0])
+                        for r in conn.execute(
+                            f"SELECT cfg_dir FROM file_surfaces WHERE file_path IN ({ph_sf})",
+                            ch_paths,
+                        ).fetchall()
+                    }
+                    sf_dirs.add("")
+                    pkg_cfg_dirs_fast = sf_dirs
+                    eligible_entries: dict[str, InventoryEntry] = dict(dirty_eligible)
+                    deferred_fast_cfg_load = True
+                else:
+                    pkg_cfg_dirs_fast, eligible_entries = _load_fast_pkg_configs()
+                    eligible_entries.update(dirty_eligible)
+                prev_admitted = prev_caps_dict.get("admitted_count")
+                if isinstance(prev_admitted, int) and prev_admitted > 0:
+                    total_files_db = prev_admitted
+                else:
+                    total_files_db = int(conn.execute("SELECT COUNT(*) FROM files").fetchone()[0])
                 delta_added = sum(1 for ck_d in changes.values() if ck_d == ChangeKind.ADDED)
                 delta_deleted = sum(1 for ck_d in changes.values() if ck_d == ChangeKind.DELETED)
                 total_eligible_fast = max(0, total_files_db + delta_added - delta_deleted)
@@ -1993,7 +2040,7 @@ def sync_workspace(
                 parse_specs.append((path, entry.sha256, lang, pver))
             cached_keys.clear()
 
-            stream_cache_flush = len(parse_specs) >= 1024
+            stream_cache_flush = len(parse_specs) >= 1000
             strip_fts_texts = (
                 len(eligible_entries) >= _STREAM_LARGE_REPO_THRESHOLD and not used_fast_dirty
             )
@@ -2032,7 +2079,7 @@ def sync_workspace(
             max_workers = (
                 min(pol.parse_workers, _cpu_n)
                 if pol.parse_workers > 1
-                else min(8 if len(parse_specs) >= 2048 else 4, _cpu_n)
+                else min(4, _cpu_n)
             )
             _use_proc_pool = (
                 len(parse_specs) >= (2048 if sys.platform == "win32" else 512)
@@ -2040,8 +2087,8 @@ def sync_workspace(
                 and registry is DEFAULT_REGISTRY
             )
             if _use_proc_pool:
-                chunk_size = 256
-                max_in_flight = max_workers * 2
+                chunk_size = 128
+                max_in_flight = max_workers
                 worker_fn = (
                     _parse_and_serialize_chunk_strip_fts
                     if strip_fts_texts
@@ -2078,7 +2125,7 @@ def sync_workspace(
                             newly_parsed[path] = ext
                             parsed_paths.add(path)
                             new_cache_rows.append((path, sha_v, lang, pver, payload))
-                        if stream_cache_flush and len(new_cache_rows) >= 1024:
+                        if stream_cache_flush and len(new_cache_rows) >= 1000:
                             _flush_extraction_cache_batch()
                         while spec_off < len(parse_specs) and len(pending_futs) < max_in_flight:
                             batch_items = _load_parse_items(
@@ -2134,7 +2181,7 @@ def sync_workspace(
                             newly_parsed[path] = ext
                             parsed_paths.add(path)
                             new_cache_rows.append((path, sha_v, lang, pver, payload))
-                        if stream_cache_flush and len(new_cache_rows) >= 1024:
+                        if stream_cache_flush and len(new_cache_rows) >= 1000:
                             _flush_extraction_cache_batch()
                         _now_p = time.perf_counter()
                         if (_now_p - _prog_last_ts) >= 0.15:
@@ -2242,6 +2289,7 @@ def sync_workspace(
                 newly_parsed=newly_parsed,
                 eligible_entries=eligible_entries,
                 total_eligible_override=total_eligible_fast,
+                pkg_cfg_dirs_override=pkg_cfg_dirs_fast,
             )
 
             file_hashes = {p: str(e.sha256) for p, e in eligible_entries.items()}
@@ -2450,7 +2498,6 @@ def sync_workspace(
                 timings["cochange"] = (time.perf_counter() - t0_co) * 1000.0
 
                 all_nodes.update(table.nodes)
-                all_nodes.update(imp_res.unresolved_nodes)
                 all_nodes.update(web_res.route_nodes)
                 all_nodes.update(data_res.data_nodes)
                 all_edges = (
@@ -2461,7 +2508,11 @@ def sync_workspace(
                     + data_res.edges
                     + cochange.edges
                 )
-                all_refs = imp_res.refs + web_res.refs
+                all_refs = [
+                    r
+                    for r in (imp_res.refs + web_res.refs)
+                    if should_persist_ref_tier(r.resolution_status)
+                ]
                 for p, ext in extractions.items():
                     if p not in new_surfaces:
                         new_surfaces[p] = compute_file_surface(
@@ -2499,7 +2550,24 @@ def sync_workspace(
                     edges=all_edges,
                 )
                 del web_res, data_res, inh_edges
+                if strip_fts_texts:
+                    for ext_rel in extractions.values():
+                        ext_rel.symbols.clear()
+                        ext_rel.imports.clear()
+                        ext_rel.exports.clear()
+                        ext_rel.ui_facts.clear()
+                        ext_rel.http_facts.clear()
+                        ext_rel.data_facts.clear()
+                    gc.collect()
             else:
+                if deferred_fast_cfg_load:
+                    pkg_cfg_dirs_loaded, cfg_entries_loaded = _load_fast_pkg_configs()
+                    pkg_cfg_dirs.update(pkg_cfg_dirs_loaded)
+                    for cp, cent in cfg_entries_loaded.items():
+                        if cp not in eligible_entries:
+                            eligible_entries[cp] = cent
+                            if cent.sha256 is not None:
+                                file_hashes[cp] = cent.sha256
                 # Surgical bounded delta resolution over `active_affected` + outbound `ctx_paths`
                 cfg_contents: dict[str, tuple[bytes, object]] = {}
                 for path, entry in eligible_entries.items():
@@ -2619,18 +2687,15 @@ def sync_workspace(
                     timings["cochange"] = 0.0
 
                 all_nodes.update(table.nodes)
-                all_nodes.update(
-                    {
-                        k: v
-                        for k, v in imp_res.unresolved_nodes.items()
-                        if v.file_path in active_affected
-                    }
-                )
-                all_nodes.update(call_res.unresolved_nodes)
                 all_nodes.update(web_res.route_nodes)
                 all_nodes.update(data_res.data_nodes)
                 imp_edges_filtered = [e for e in imp_res.edges if e.source_file in active_affected]
-                imp_refs_filtered = [r for r in imp_res.refs if r.source_file in active_affected]
+                imp_refs_filtered = [
+                    r
+                    for r in imp_res.refs
+                    if r.source_file in active_affected
+                    and should_persist_ref_tier(r.resolution_status)
+                ]
                 contains_filtered = [
                     e for e in table.contains_edges if e.source_file in active_affected
                 ]
@@ -2643,7 +2708,11 @@ def sync_workspace(
                     + data_res.edges
                     + cochange.edges
                 )
-                all_refs = imp_refs_filtered + call_res.refs + web_res.refs
+                all_refs = [
+                    r
+                    for r in (imp_refs_filtered + call_res.refs + web_res.refs)
+                    if should_persist_ref_tier(r.resolution_status)
+                ]
                 for p in active_affected:
                     if p in extractions and p not in new_surfaces:
                         new_surfaces[p] = compute_file_surface(
@@ -2770,31 +2839,42 @@ def sync_workspace(
                     artifact_sha256=None,
                 )
             )
-            caps_json = json.dumps(
-                {
-                    "lexical": True,
-                    "structural": True,
-                    "lexical_ready": True,
-                    "structural_ready": True,
-                    "inventory_complete": True,
-                    "admitted_count": len(eligible_entries),
-                    "searchable_count": len(eligible_entries),
-                    "partial_count": partial_cnt_final,
-                    "skipped_stages": [],
-                    "degraded_reasons": degraded_final,
-                    "source_scope": "saved_files",
-                    "scip": scip_res_full.provider_state == "active",
-                    "scip_sha256": cur_scip_sha,
-                    "scip_stats": scip_res_full.stats,
-                    "history_key": cur_history_key,
-                    "git_head": observed_git_head,
-                    "git_dirty_paths": observed_git_dirty,
-                    "git_dirty_overflow": observed_git_dirty_overflow,
-                    "sync_start_ns": sync_start_ns,
-                    "member_versions": member_versions,
-                },
-                sort_keys=True,
+            eff_admitted_count = (
+                total_eligible_fast if total_eligible_fast is not None else len(eligible_entries)
             )
+            caps_dict: dict[str, Any] = {
+                "lexical": True,
+                "structural": True,
+                "lexical_ready": True,
+                "structural_ready": True,
+                "inventory_complete": True,
+                "admitted_count": eff_admitted_count,
+                "searchable_count": eff_admitted_count,
+                "partial_count": partial_cnt_final,
+                "skipped_stages": [],
+                "degraded_reasons": degraded_final,
+                "source_scope": "saved_files",
+                "scip": scip_res_full.provider_state == "active",
+                "scip_sha256": cur_scip_sha,
+                "scip_stats": scip_res_full.stats,
+                "history_key": cur_history_key,
+                "git_head": observed_git_head,
+                "git_dirty_paths": observed_git_dirty,
+                "git_dirty_overflow": observed_git_dirty_overflow,
+                "sync_start_ns": sync_start_ns,
+                "member_versions": member_versions,
+            }
+            caps_json = json.dumps(caps_dict, sort_keys=True)
+            nodes_meta_null = table_col_is_nullable(conn, "nodes", "metadata_json")
+            refs_ev_null = table_col_is_nullable(conn, "refs", "evidence_json")
+            edges_meta_null = table_col_is_nullable(conn, "edges", "metadata_json")
+            cold_chunked = (
+                change_plan.full_rebuild_reason is not None
+                and last_ready_gen == 0
+                and _fault_hook is None
+                and len(eligible_entries) >= 1000
+            )
+            bo_parse_status_changed = False
             wc: dict[str, int] = {
                 "files_scanned": inv.directories_scanned,
                 "files_opened": inv.files_opened,
@@ -2908,7 +2988,7 @@ def sync_workspace(
                             ed.line_end,
                             ed.source_sha256,
                             next_gen,
-                            json.dumps(ed.metadata, sort_keys=True),
+                            encode_slim_json(ed.metadata, nullable=edges_meta_null),
                         )
                         for ed in cochange.edges
                         if ed.src_key in node_key_to_id and ed.dst_key in node_key_to_id
@@ -3083,6 +3163,7 @@ def sync_workspace(
                     use_bulk_fts = (
                         last_ready_gen == 0 and not existing_file_rows and bool(fts_updates)
                     )
+                    fts_chunk_since_commit = 0
                     for fts_off in range(0, len(fts_updates), _FTS_BATCH_FILES):
                         fts_slice = fts_updates[fts_off : fts_off + _FTS_BATCH_FILES]
                         cached_fts_map: dict[str, tuple[str, str]] = {}
@@ -3153,7 +3234,15 @@ def sync_workspace(
                                     )
                                 upsert_fts_document(conn, fid, path, id_txt, lit_txt, body_txt)
                                 wc["sql_fts_touched"] += 1
+                        fts_chunk_since_commit += len(fts_slice)
+                        if cold_chunked and fts_chunk_since_commit >= 1000:
+                            conn.execute("COMMIT")
+                            conn.execute("BEGIN IMMEDIATE")
+                            fts_chunk_since_commit = 0
                     fts_updates.clear()
+                    if cold_chunked:
+                        conn.execute("COMMIT")
+                        conn.execute("BEGIN IMMEDIATE")
 
                     conn.execute(
                         "INSERT OR REPLACE INTO generation_sources(gen, path, sha256) "
@@ -3166,7 +3255,8 @@ def sync_workspace(
                     conn.execute("DELETE FROM nodes")
 
                     sorted_nodes = sorted(
-                        all_nodes.values(), key=lambda nd: (int(nd.kind), nd.symbol_key)
+                        (nd for nd in all_nodes.values() if nd.kind != NodeKind.UNRESOLVED),
+                        key=lambda nd: (int(nd.kind), nd.symbol_key),
                     )
                     for nd_off in range(0, len(sorted_nodes), _SQL_BATCH_ROWS):
                         conn.executemany(
@@ -3188,7 +3278,11 @@ def sync_workspace(
                                     nd.byte_end,
                                     nd.line_start,
                                     nd.line_end,
-                                    json.dumps(nd.metadata, sort_keys=True),
+                                    encode_slim_json(
+                                        nd.metadata,
+                                        nullable=nodes_meta_null,
+                                        strip_default_reliability=(nd.kind == NodeKind.SYMBOL),
+                                    ),
                                 )
                                 for nd in sorted_nodes[nd_off : nd_off + _SQL_BATCH_ROWS]
                             ],
@@ -3198,19 +3292,15 @@ def sync_workspace(
                     all_nodes.clear()
 
                     node_key_to_id = {}
-                    imp_unres_ids: dict[str, int] = {}
-                    call_max_nid = 0
                     for r_nd in conn.execute("SELECT node_id, symbol_key, kind FROM nodes"):
-                        nid_i = int(r_nd[0])
-                        if nid_i > call_max_nid:
-                            call_max_nid = nid_i
-                        skey_i = str(r_nd[1])
-                        if int(r_nd[2]) == int(NodeKind.UNRESOLVED):
-                            imp_unres_ids[skey_i] = nid_i
-                        else:
-                            node_key_to_id[skey_i] = nid_i
+                        if int(r_nd[2]) != int(NodeKind.UNRESOLVED):
+                            node_key_to_id[str(r_nd[1])] = int(r_nd[0])
 
-                    dedup_refs: dict[str, ReferenceSite] = {r.ref_key: r for r in all_refs}
+                    dedup_refs: dict[str, ReferenceSite] = {
+                        r.ref_key: r
+                        for r in all_refs
+                        if should_persist_ref_tier(r.resolution_status)
+                    }
                     all_refs.clear()
                     ref_list = [
                         rf for rf in dedup_refs.values() if rf.source_file in file_id_map
@@ -3239,24 +3329,25 @@ def sync_workspace(
                                     rf.receiver_expr,
                                     rf.arity,
                                     str(rf.resolution_status),
+                                    node_key_to_id.get(rf.target_key) if rf.target_key else None,
                                     (
-                                        node_key_to_id.get(rf.target_key)
-                                        if rf.target_key in node_key_to_id
-                                        else imp_unres_ids.get(rf.target_key)
-                                    )
-                                    if rf.target_key
-                                    else None,
-                                    rf.target_key,
+                                        rf.target_key
+                                        if rf.target_key and not rf.target_key.startswith("unres:")
+                                        else None
+                                    ),
                                     rf.confidence,
                                     rf.provenance,
-                                    json.dumps(rf.evidence, sort_keys=True),
+                                    encode_slim_json(
+                                        rf.evidence,
+                                        nullable=refs_ev_null,
+                                        drop_keys=("target_file", "target_line"),
+                                    ),
                                 )
                                 for rf in ref_list[rf_off : rf_off + _SQL_BATCH_ROWS]
                             ],
                         )
                     wc["sql_refs_inserted"] = len(ref_list)
                     ref_list.clear()
-                    imp_unres_ids.clear()
 
                     dedup_edges: dict[str, GraphEdge] = {}
                     for ed in all_edges:
@@ -3293,17 +3384,22 @@ def sync_workspace(
                                     ed.line_end,
                                     ed.source_sha256,
                                     next_gen,
-                                    json.dumps(ed.metadata, sort_keys=True),
+                                    encode_slim_json(ed.metadata, nullable=edges_meta_null),
                                 )
                                 for ed in edge_list[ed_off : ed_off + _SQL_BATCH_ROWS]
                             ],
                         )
                     wc["sql_edges_inserted"] = len(edge_list)
                     edge_list.clear()
+                    if cold_chunked:
+                        conn.execute("COMMIT")
+                        conn.execute("BEGIN IMMEDIATE")
+                        gc.collect()
 
                     if full_call_ctx is not None:
                         t0_calls = time.perf_counter()
                         c_table, c_imp_res, c_supers = full_call_ctx
+                        call_batch_idx = 0
                         for batch in iter_resolved_call_batches(
                             c_table,
                             c_imp_res,
@@ -3311,49 +3407,15 @@ def sync_workspace(
                             file_hashes,
                             next_gen,
                             batch_size=500,
+                            include_unresolved=False,
+                            release_calls=strip_fts_texts,
                         ):
-                            batch_unres_ids: dict[str, int] = {}
-                            if batch.unresolved_nodes:
-                                sorted_unres = sorted(
-                                    batch.unresolved_nodes.values(), key=lambda nd: nd.symbol_key
-                                )
-                                conn.executemany(
-                                    "INSERT OR IGNORE INTO nodes(symbol_key, file_id, file_path, "
-                                    "kind, subtype, qualname, short_name, signature, byte_start, "
-                                    "byte_end, line_start, line_end, metadata_json) "
-                                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                                    [
-                                        (
-                                            nd.symbol_key,
-                                            file_id_map.get(nd.file_path) if nd.file_path else None,
-                                            nd.file_path,
-                                            int(nd.kind),
-                                            nd.subtype,
-                                            nd.qualname,
-                                            nd.short_name,
-                                            nd.signature,
-                                            nd.byte_start,
-                                            nd.byte_end,
-                                            nd.line_start,
-                                            nd.line_end,
-                                            json.dumps(nd.metadata, sort_keys=True),
-                                        )
-                                        for nd in sorted_unres
-                                    ],
-                                )
-                                for r_un in conn.execute(
-                                    "SELECT node_id, symbol_key FROM nodes WHERE node_id > ?",
-                                    (call_max_nid,),
-                                ):
-                                    un_id = int(r_un[0])
-                                    if un_id > call_max_nid:
-                                        call_max_nid = un_id
-                                    batch_unres_ids[str(r_un[1])] = un_id
-                                wc["sql_nodes_inserted"] += len(batch_unres_ids)
-
+                            call_batch_idx += 1
                             if batch.refs:
                                 b_dedup_refs: dict[str, ReferenceSite] = {
-                                    r.ref_key: r for r in batch.refs
+                                    r.ref_key: r
+                                    for r in batch.refs
+                                    if should_persist_ref_tier(r.resolution_status)
                                 }
                                 b_ref_rows = [
                                     (
@@ -3373,15 +3435,24 @@ def sync_workspace(
                                         str(rf.resolution_status),
                                         (
                                             node_key_to_id.get(rf.target_key)
-                                            if rf.target_key in node_key_to_id
-                                            else batch_unres_ids.get(rf.target_key)
-                                        )
-                                        if rf.target_key
-                                        else None,
-                                        rf.target_key,
+                                            if rf.target_key
+                                            else None
+                                        ),
+                                        (
+                                            rf.target_key
+                                            if (
+                                                rf.target_key
+                                                and not rf.target_key.startswith("unres:")
+                                            )
+                                            else None
+                                        ),
                                         rf.confidence,
                                         rf.provenance,
-                                        json.dumps(rf.evidence, sort_keys=True),
+                                        encode_slim_json(
+                                            rf.evidence,
+                                            nullable=refs_ev_null,
+                                            drop_keys=("target_file", "target_line"),
+                                        ),
                                     )
                                     for rf in b_dedup_refs.values()
                                     if rf.source_file in file_id_map
@@ -3425,7 +3496,9 @@ def sync_workspace(
                                             ed.line_end,
                                             ed.source_sha256,
                                             next_gen,
-                                            json.dumps(ed.metadata, sort_keys=True),
+                                            encode_slim_json(
+                                                ed.metadata, nullable=edges_meta_null
+                                            ),
                                         )
                                     )
                                     sf_c = ed.source_file
@@ -3452,11 +3525,18 @@ def sync_workspace(
 
                             for src_f_c, cname_c in batch.bare_fallback_calls:
                                 new_deps.setdefault(src_f_c, set()).add(f"bare:{cname_c}")
+                            if cold_chunked and call_batch_idx % 2 == 0:
+                                conn.execute("COMMIT")
+                                conn.execute("BEGIN IMMEDIATE")
                         call_ms = (time.perf_counter() - t0_calls) * 1000.0
                         timings["resolve_calls"] = call_ms
                         timings["resolve"] = timings.get("resolve", 0.0) + call_ms
                         full_call_ctx = None
                         del c_table, c_imp_res, c_supers
+                        if cold_chunked:
+                            conn.execute("COMMIT")
+                            conn.execute("BEGIN IMMEDIATE")
+                            gc.collect()
 
                     if defer_full_scip and eff_scip_path is not None:
                         srefs_db = {
@@ -3479,31 +3559,10 @@ def sync_workspace(
                         )
                         srefs_db.clear()
                         persist_scip_evidence(conn, scip_res_full)
-                        caps_json = json.dumps(
-                            {
-                                "lexical": True,
-                                "structural": True,
-                                "lexical_ready": True,
-                                "structural_ready": True,
-                                "inventory_complete": True,
-                                "admitted_count": len(eligible_entries),
-                                "searchable_count": len(eligible_entries),
-                                "partial_count": partial_cnt_final,
-                                "skipped_stages": [],
-                                "degraded_reasons": degraded_final,
-                                "source_scope": "saved_files",
-                                "scip": scip_res_full.provider_state == "active",
-                                "scip_sha256": cur_scip_sha,
-                                "scip_stats": scip_res_full.stats,
-                                "history_key": cur_history_key,
-                                "git_head": observed_git_head,
-                                "git_dirty_paths": observed_git_dirty,
-                                "git_dirty_overflow": observed_git_dirty_overflow,
-                                "sync_start_ns": sync_start_ns,
-                                "member_versions": member_versions,
-                            },
-                            sort_keys=True,
-                        )
+                        caps_dict["scip"] = scip_res_full.provider_state == "active"
+                        caps_dict["scip_sha256"] = cur_scip_sha
+                        caps_dict["scip_stats"] = scip_res_full.stats
+                        caps_json = json.dumps(caps_dict, sort_keys=True)
                         conn.execute(
                             "UPDATE workspaces SET provider_state = ? WHERE workspace_id = ?",
                             (scip_res_full.provider_state, ws_id),
@@ -3676,6 +3735,8 @@ def sync_workspace(
                                 fid_b,
                             ),
                         )
+                        if old_pstat_b != pstat_b:
+                            bo_parse_status_changed = True
                         if old_sha_b != ent_b.sha256 or old_pstat_b != pstat_b:
                             wc["sql_files_touched"] += 1
                         if old_sha_b != ent_b.sha256:
@@ -3744,7 +3805,10 @@ def sync_workspace(
                         )
                         wc["sql_nodes_updated"] += len(body_only_plan["node_span_updates"])
                     for rp_b, new_rrows in body_only_plan["ref_replacements"].items():
-                        conn.execute("DELETE FROM refs WHERE source_file = ?", (rp_b,))
+                        conn.execute(
+                            "DELETE FROM refs WHERE source_file_id = ?",
+                            (bo_file_rows[rp_b][0],),
+                        )
                         conn.executemany(
                             "INSERT INTO refs(ref_key, owner_node_id, owner_key, source_file_id, "
                             "source_file, raw_name, kind, byte_start, byte_end, line_start, "
@@ -3774,11 +3838,10 @@ def sync_workspace(
 
                         for dm in sorted({posixpath.dirname(p) for p in bo_paths}):
                             if dm:
-                                esc_dm = _escape_like_pattern(dm)
                                 d_rows = conn.execute(
                                     "SELECT path, mtime_ns, sha256 FROM files "
-                                    "WHERE path LIKE ? ESCAPE '\\' ORDER BY path ASC",
-                                    (f"{esc_dm}/%",),
+                                    "WHERE path >= ? AND path < ? ORDER BY path ASC",
+                                    (f"{dm}/", f"{dm}0"),
                                 ).fetchall()
                             else:
                                 d_rows = conn.execute(
@@ -3836,11 +3899,10 @@ def sync_workspace(
                         touched_dirs = sorted({posixpath.dirname(p) for p in changes})
                         for dm in touched_dirs:
                             if dm:
-                                esc_dm = _escape_like_pattern(dm)
                                 d_rows = conn.execute(
                                     "SELECT path, mtime_ns, sha256 FROM files "
-                                    "WHERE path LIKE ? ESCAPE '\\' ORDER BY path ASC",
-                                    (f"{esc_dm}/%",),
+                                    "WHERE path >= ? AND path < ? ORDER BY path ASC",
+                                    (f"{dm}/", f"{dm}0"),
                                 ).fetchall()
                             else:
                                 d_rows = conn.execute(
@@ -3900,7 +3962,7 @@ def sync_workspace(
                                 ed.line_end,
                                 ed.source_sha256,
                                 next_gen,
-                                json.dumps(ed.metadata, sort_keys=True),
+                                encode_slim_json(ed.metadata, nullable=edges_meta_null),
                             )
                             for ed in cochange.edges
                             if ed.src_key in node_key_to_id_co and ed.dst_key in node_key_to_id_co
@@ -3949,9 +4011,20 @@ def sync_workspace(
                 _sync_fault(_fault_hook, "after_graph_publish_before_sql_commit")
 
                 # Step 15–16: Flip ready_gen and mark generation READY, then commit
+                if (
+                    body_only_plan is not None
+                    and prev_report_counts is not None
+                    and not bo_parse_status_changed
+                ):
+                    final_report_counts = prev_report_counts
+                else:
+                    final_report_counts = _query_report_counts(conn)
+                caps_dict["report_counts"] = final_report_counts
+                caps_json = json.dumps(caps_dict, sort_keys=True)
                 conn.execute(
-                    "UPDATE generations SET state = 'READY', manifest_sha256 = ? WHERE gen = ?",
-                    (manifest_sha, next_gen),
+                    "UPDATE generations SET state = 'READY', manifest_sha256 = ?, "
+                    "capabilities_json = ? WHERE gen = ?",
+                    (manifest_sha, caps_json, next_gen),
                 )
                 conn.execute(
                     "UPDATE workspaces SET ready_gen = ?, updated_at = ? WHERE workspace_id = ?",
@@ -4051,6 +4124,7 @@ def sync_workspace(
                 lexical_ready=True,
                 structural_ready=True,
                 degraded_reasons=degraded_final,
+                cached_counts=final_report_counts,
             )
         except Exception as exc:
             if expected_lex_gen is not None and conn is not None:
@@ -4066,6 +4140,45 @@ def sync_workspace(
             if cas is not None:
                 cas.close()
             conn.close()
+
+
+def _query_report_counts(conn: sqlite3.Connection) -> dict[str, Any]:
+    """Compute summary table counts once for SyncReport and generation cache."""
+    inv_counts = {
+        str(r[0]): int(r[1])
+        for r in conn.execute("SELECT status, COUNT(*) FROM inventory GROUP BY status").fetchall()
+    }
+    lang_counts = {
+        str(r[0]): int(r[1])
+        for r in conn.execute("SELECT language, COUNT(*) FROM files GROUP BY language").fetchall()
+    }
+    parse_fail_count = int(
+        conn.execute(
+            "SELECT COUNT(*) FROM inventory WHERE parse_status = ?",
+            (str(ParseStatus.FAILED),),
+        ).fetchone()[0]
+    )
+    node_counts = {
+        str(int(r[0])): int(r[1])
+        for r in conn.execute("SELECT kind, COUNT(*) FROM nodes GROUP BY kind").fetchall()
+    }
+    ref_counts = {
+        str(r[0]): int(r[1])
+        for r in conn.execute(
+            "SELECT resolution_status, COUNT(*) FROM refs GROUP BY resolution_status"
+        ).fetchall()
+    }
+    trusted_edges = int(
+        conn.execute("SELECT COUNT(*) FROM edges WHERE trusted = 1").fetchone()[0]
+    )
+    return {
+        "inv": inv_counts,
+        "lang": lang_counts,
+        "parse_fail": parse_fail_count,
+        "nodes": node_counts,
+        "refs": ref_counts,
+        "trusted_edges": trusted_edges,
+    }
 
 
 def _build_report_from_db(
@@ -4091,35 +4204,28 @@ def _build_report_from_db(
     skipped_stages: list[str] | None = None,
     degraded_reasons: list[str] | None = None,
     stale_rejected: bool = False,
+    cached_counts: dict[str, Any] | None = None,
 ) -> SyncReport:
     from dataclasses import asdict as _asdict
-    inv_counts = {
-        str(r[0]): int(r[1])
-        for r in conn.execute("SELECT status, COUNT(*) FROM inventory GROUP BY status").fetchall()
-    }
-    lang_counts = {
-        str(r[0]): int(r[1])
-        for r in conn.execute("SELECT language, COUNT(*) FROM files GROUP BY language").fetchall()
-    }
-    parse_fail_count = int(
-        conn.execute(
-            "SELECT COUNT(*) FROM inventory WHERE parse_status = ?",
-            (str(ParseStatus.FAILED),),
-        ).fetchone()[0]
+
+    counts = (
+        cached_counts
+        if (
+            isinstance(cached_counts, dict)
+            and "inv" in cached_counts
+            and "lang" in cached_counts
+            and "nodes" in cached_counts
+            and "refs" in cached_counts
+            and "trusted_edges" in cached_counts
+        )
+        else _query_report_counts(conn)
     )
-    node_counts = {
-        int(r[0]): int(r[1])
-        for r in conn.execute("SELECT kind, COUNT(*) FROM nodes GROUP BY kind").fetchall()
-    }
-    ref_counts = {
-        str(r[0]): int(r[1])
-        for r in conn.execute(
-            "SELECT resolution_status, COUNT(*) FROM refs GROUP BY resolution_status"
-        ).fetchall()
-    }
-    trusted_edges = int(
-        conn.execute("SELECT COUNT(*) FROM edges WHERE trusted = 1").fetchone()[0]
-    )
+    inv_counts: dict[str, int] = {str(k): int(v) for k, v in counts["inv"].items()}
+    lang_counts: dict[str, int] = {str(k): int(v) for k, v in counts["lang"].items()}
+    parse_fail_count = int(counts.get("parse_fail", 0))
+    node_counts: dict[int, int] = {int(k): int(v) for k, v in counts["nodes"].items()}
+    ref_counts: dict[str, int] = {str(k): int(v) for k, v in counts["refs"].items()}
+    trusted_edges = int(counts["trusted_edges"])
     g_row = conn.execute(
         "SELECT manifest_sha256 FROM generations WHERE gen = ?", (generation,)
     ).fetchone()

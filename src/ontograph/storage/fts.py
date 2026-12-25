@@ -106,6 +106,18 @@ def is_doc_fts_path(rel_path: str) -> bool:
     )
 
 
+def is_excluded_fts_path(rel_path: str) -> bool:
+    """Return True if a path is a non-code asset or locale JSON excluded from FTS."""
+    low = rel_path.lower()
+    if low.endswith((".svg", ".lock", ".map")):
+        return True
+    if low.endswith(".json"):
+        norm = f"/{low}"
+        if any(seg in norm for seg in ("/i18n/", "/locales/", "/translations/")):
+            return True
+    return False
+
+
 def has_doc_fts_table(conn: sqlite3.Connection) -> bool:
     """Return True if the separate documentation FTS5 virtual table exists."""
     row = conn.execute(
@@ -131,6 +143,9 @@ def upsert_fts_document(
     body: str,
 ) -> None:
     """Transactionally synchronize external-content FTS5 (separating docs from code BM25)."""
+    if is_excluded_fts_path(path):
+        delete_fts_document(conn, file_id)
+        return
     p_tok, i_tok, l_tok, b_tok = prepare_fts_fields(path, identifiers, literals, body)
     has_doc_tbl = has_doc_fts_table(conn)
 
@@ -189,6 +204,8 @@ def bulk_insert_fts_documents(
     code_fts_rows: list[tuple[int, str, str, str, str]] = []
     doc_fts_rows: list[tuple[int, str, str, str, str]] = []
     for fid, path, identifiers, literals, body in rows:
+        if is_excluded_fts_path(path):
+            continue
         p_tok, i_tok, l_tok, b_tok = prepare_fts_fields(path, identifiers, literals, body)
         row_t = (fid, p_tok, i_tok, l_tok, b_tok)
         doc_rows.append(row_t)
@@ -196,6 +213,8 @@ def bulk_insert_fts_documents(
             doc_fts_rows.append(row_t)
         else:
             code_fts_rows.append(row_t)
+    if not doc_rows:
+        return
     conn.executemany(
         "INSERT INTO fts_docs(file_id, path, identifiers, literals, body) VALUES (?, ?, ?, ?, ?)",
         doc_rows,
