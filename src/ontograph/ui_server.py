@@ -43,6 +43,7 @@ from ontograph.setup_ux import (
     _merge_toml_text,
     _resolve_target_path,
     apply_config_update,
+    apply_rules_update,
     load_install_manifest,
     resolve_ontograph_executable,
     verify_stdio_handshake,
@@ -650,6 +651,12 @@ def build_ui_app(state: UIAppState) -> Starlette:
             scope = str(body.get("scope", "auto"))
             dynamic = bool(body.get("dynamic", False))
             mode = str(body.get("mode", "auto"))
+            wire_fmt = str(body.get("wire_format", "markdown")).strip().lower()
+            if wire_fmt not in ("markdown", "json"):
+                wire_fmt = "markdown"
+            tool_prof = str(body.get("tool_profile", "compact")).strip().lower()
+            if tool_prof not in ("compact", "full"):
+                tool_prof = "compact"
             exe = resolve_ontograph_executable()
             cmd_bin = str(exe) if exe else "ontograph"
             cfg = generate_client_config(
@@ -660,6 +667,8 @@ def build_ui_app(state: UIAppState) -> Starlette:
                 dynamic_workspace=dynamic,
                 allowed_roots=tuple(str(r) for r in state.allowed_roots),
                 scope=scope,
+                wire_format=wire_fmt,  # type: ignore[arg-type]
+                tool_profile=tool_prof,  # type: ignore[arg-type]
             )
             target, disp, root_key = _resolve_target_path(cid, repo, scope)
             meta = _client_meta(cid)
@@ -717,6 +726,13 @@ def build_ui_app(state: UIAppState) -> Starlette:
             scope = str(body.get("scope", "auto"))
             dynamic = bool(body.get("dynamic", False))
             mode = str(body.get("mode", "auto"))
+            wire_fmt = str(body.get("wire_format", "markdown")).strip().lower()
+            if wire_fmt not in ("markdown", "json"):
+                wire_fmt = "markdown"
+            tool_prof = str(body.get("tool_profile", "compact")).strip().lower()
+            if tool_prof not in ("compact", "full"):
+                tool_prof = "compact"
+            install_rules = bool(body.get("install_rules", True))
             target, disp, root_key = _resolve_target_path(cid, repo, scope)
             anchor = Path.home() if (target is not None and disp.startswith("~/")) else repo
             meta = _client_meta(cid)
@@ -732,6 +748,8 @@ def build_ui_app(state: UIAppState) -> Starlette:
                     dynamic_workspace=dynamic,
                     allowed_roots=tuple(str(r) for r in state.allowed_roots),
                     scope=scope,
+                    wire_format=wire_fmt,  # type: ignore[arg-type]
+                    tool_profile=tool_prof,  # type: ignore[arg-type]
                 ).content
             res = apply_config_update(
                 target=target,
@@ -743,6 +761,13 @@ def build_ui_app(state: UIAppState) -> Starlette:
                 snippet_text=snippet,
                 disconnect=disconnect,
             )
+            rules_action: str | None = None
+            if not disconnect and install_rules:
+                with contextlib.suppress(Exception):
+                    r_res = apply_rules_update(
+                        client=cid, workspace_root=repo, server_name="ontograph"
+                    )
+                    rules_action = r_res.action
             return JSONResponse(
                 {
                     "ok": res.action != "manual" or disconnect is False,
@@ -750,6 +775,7 @@ def build_ui_app(state: UIAppState) -> Starlette:
                     "target": str(res.target_path) if res.target_path else disp,
                     "backup_path": str(res.backup_path) if res.backup_path else None,
                     "reason": res.reason,
+                    "rules_action": rules_action,
                 }
             )
         except Exception as exc:

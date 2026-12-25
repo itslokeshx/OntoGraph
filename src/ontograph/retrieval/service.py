@@ -553,9 +553,21 @@ class RetrievalService:
                 RetrievalProfile.DIAGNOSTIC_OFF,
                 RetrievalProfile.PLAIN_BM25,
             ):
-                extra_terms = [*diag.error_codes[:6], *diag.failing_tests[:4]]
+                from ontograph.retrieval.lexical import distill_log_query_terms
+
+                extra_terms = list(distill_log_query_terms(diag, max_terms=24))
                 if extra_terms:
-                    query_for_fts = f"{query_for_fts} {' '.join(extra_terms)}"
+                    has_external_diag = bool(
+                        request.stack_text
+                        or request.log_path
+                        or diag.error_messages
+                        or diag.rare_templates
+                        or diag.http_routes
+                    )
+                    if has_external_diag:
+                        query_for_fts = f"{' '.join(extra_terms)} {query_for_fts}".strip()
+                    else:
+                        query_for_fts = f"{query_for_fts} {' '.join(extra_terms)}".strip()
 
             # Initial lexical query uses max regime ceiling (256 or broaden_cap) only after routing
             if request.profile == RetrievalProfile.EXACT_ONLY:
@@ -627,27 +639,85 @@ class RetrievalService:
             if (request.enable_semantic or request.profile == RetrievalProfile.EXPERIMENTAL) and (
                 self._encoder.available() and budget.semantic_allowed
             ):
-                # Build secret-redacted cards for current flat candidates (bounded work)
-                cand_rows = snap.conn.execute(
-                    "SELECT file_id, path, language, sha256, parse_status "
-                    "FROM files ORDER BY path ASC LIMIT ?",
-                    (max(64, MAX_SEMANTIC_EXTRA),),
-                ).fetchall()
+                # Build rich redacted cards (symbols + routes + path) bounded to <=256 files,
+                # prioritizing lexical leaders then non-doc source files for vague recall.
+                from ontograph.graph.ontology import NodeKind as _SemNodeKind
+                from ontograph.retrieval.lexical import is_doc_path as _sem_is_doc
+                from ontograph.retrieval.lexical import is_test_path as _sem_is_test
+
+                sem_limit = max(128, MAX_SEMANTIC_EXTRA * 2)
+                chosen_rows: list[tuple[int, str, str, str, str]] = []
+                seen_sem_fids: set[int] = set()
+                for lh in lex_hits[: min(64, sem_limit // 2)]:
+                    if lh.file_id not in seen_sem_fids:
+                        seen_sem_fids.add(lh.file_id)
+                        chosen_rows.append(
+                            (lh.file_id, lh.path, lh.language, lh.sha256, lh.parse_status)
+                        )
+                if len(chosen_rows) < sem_limit:
+                    cand_rows = snap.conn.execute(
+                        "SELECT file_id, path, language, sha256, parse_status "
+                        "FROM files ORDER BY path ASC LIMIT ?",
+                        (sem_limit * 2,),
+                    ).fetchall()
+                    for cr in cand_rows:
+                        fid = int(cr[0])
+                        if fid in seen_sem_fids:
+                            continue
+                        fpath = str(cr[1])
+                        if not request.include_docs and _sem_is_doc(fpath):
+                            continue
+                        if not request.include_tests and _sem_is_test(fpath):
+                            continue
+                        seen_sem_fids.add(fid)
+                        chosen_rows.append((fid, fpath, str(cr[2]), str(cr[3]), str(cr[4])))
+                        if len(chosen_rows) >= sem_limit:
+                            break
+                syms_by_fid: dict[int, list[str]] = {}
+                routes_by_fid: dict[int, list[str]] = {}
+                chosen_fids = [r[0] for r in chosen_rows]
+                for st_i in range(0, len(chosen_fids), 300):
+                    ch_fids = chosen_fids[st_i : st_i + 300]
+                    ph_s = ",".join("?" for _ in ch_fids)
+                    for nr in snap.conn.execute(
+                        f"SELECT file_id, kind, qualname, short_name FROM nodes "
+                        f"WHERE file_id IN ({ph_s}) AND kind IN (?, ?) "
+                        f"ORDER BY file_id ASC, line_start ASC",
+                        (
+                            *ch_fids,
+                            int(_SemNodeKind.SYMBOL),
+                            int(_SemNodeKind.ROUTE),
+                        ),
+                    ).fetchall():
+                        nfid = int(nr[0])
+                        nkind = int(nr[1])
+                        nqn = str(nr[2] or nr[3] or "")
+                        if not nqn:
+                            continue
+                        if nkind == int(_SemNodeKind.ROUTE):
+                            lst_r = routes_by_fid.setdefault(nfid, [])
+                            if len(lst_r) < 10:
+                                lst_r.append(nqn)
+                        else:
+                            lst_s = syms_by_fid.setdefault(nfid, [])
+                            if len(lst_s) < 20:
+                                lst_s.append(nqn)
                 cards: list[tuple[int, str, str, str, str, str]] = []
-                for cr in cand_rows:
-                    fid = int(cr[0])
-                    fpath = str(cr[1])
-                    flang = str(cr[2])
-                    fsha = str(cr[3])
-                    fparse = str(cr[4])
-                    card_txt = build_redacted_file_card(path=fpath, language=flang, snippet="")
+                for fid, fpath, flang, fsha, fparse in chosen_rows:
+                    card_txt = build_redacted_file_card(
+                        path=fpath,
+                        language=flang,
+                        symbols=tuple(syms_by_fid.get(fid, ())),
+                        routes=tuple(routes_by_fid.get(fid, ())),
+                        snippet="",
+                    )
                     cards.append((fid, fpath, flang, fsha, fparse, card_txt))
                 sem_hits, sem_stats = run_optional_semantic_channel(
                     adapter=self._encoder,
                     cache=self._sem_cache,
                     workspace_id=ws_id,
                     generation=snap.generation,
-                    query_text=request.query_text,
+                    query_text=query_for_fts or request.query_text,
                     file_cards=cards,
                     max_extra=MAX_SEMANTIC_EXTRA,
                     deadline_monotonic=(
@@ -916,13 +986,18 @@ class RetrievalService:
                 include_docs=request.include_docs,
             )
             has_stack_frame = any(m.match_kind == "stack_frame" for m in exact_matches)
-            if (
-                has_stack_frame
-                and len(lex_probe.query_terms) >= 2
-                and lex_probe.matched_term_fraction == 0.0
-                and request.query_text.strip()
-            ):
-                degraded.append("diagnostic_anchor_query_mismatch")
+            if has_stack_frame and request.query_text.strip():
+                from ontograph.retrieval.lexical import tokenize_query_terms as _tok_u
+
+                user_q_terms = [t.lower() for t in _tok_u(request.query_text)]
+                matched_all = {
+                    mt.lower() for lh in lex_probe.hits for mt in lh.matched_terms
+                }
+                user_q_matched = any(ut in matched_all for ut in user_q_terms)
+                if len(user_q_terms) >= 2 and (
+                    lex_probe.matched_term_fraction == 0.0 or not user_q_matched
+                ):
+                    degraded.append("diagnostic_anchor_query_mismatch")
             degraded.extend(n for n in ev_notes if n not in degraded)
 
             if not ranked:

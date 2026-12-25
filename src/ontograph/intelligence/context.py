@@ -894,9 +894,12 @@ def retrieve_task_context(
         ex_eof = False
         if include_excerpts and idx <= 5:
             sel = selected_by_path.get(fp)
+            per_item_bytes = 3200 if idx == 1 else (2200 if idx == 2 else 1400)
             if sel is not None:
                 r_ls, r_le, r_txt, r_red, _r_comp, r_whole = sel.render(
-                    1500, expand_short_lines=25, expand_short_bytes=900
+                    per_item_bytes,
+                    expand_short_lines=25,
+                    expand_short_bytes=900,
                 )
                 already_delivered = (
                     not force
@@ -923,6 +926,7 @@ def retrieve_task_context(
                     ex_le = r_le
                     ex_eof = r_whole
             else:
+                fallback_end = 60 if idx == 1 else 30
                 already_delivered = (
                     not force
                     and hasattr(expansion_store, "_was_sent")
@@ -932,7 +936,7 @@ def retrieve_task_context(
                             snapshot.snapshot_id,
                             fp,
                             1,
-                            24,
+                            fallback_end,
                             principal_id,
                             fsha,
                         )
@@ -942,7 +946,7 @@ def retrieve_task_context(
                     _add_reason(fp, "already_sent")
                 else:
                     try:
-                        sl = snapshot.read_source(fp, line_start=1, line_end=24)
+                        sl = snapshot.read_source(fp, line_start=1, line_end=fallback_end)
                         raw_lines = (sl.text or "").splitlines()
                         if raw_lines:
                             ex_txt, rc, _ = redact_production_text("\n".join(raw_lines))
@@ -950,7 +954,7 @@ def retrieve_task_context(
                             ex_red = rc > 0
                             ex_ls = 1
                             ex_le = len(raw_lines)
-                            ex_eof = len(raw_lines) < 24
+                            ex_eof = len(raw_lines) < fallback_end
                     except Exception:
                         excerpt = None
         handle = _register_handle(

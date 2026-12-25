@@ -75,8 +75,18 @@ _CAUSE_RE = re.compile(
 )
 _PRIMARY_ERR_LINE_RE = re.compile(
     r"(?i)\b([A-Z][A-Za-z0-9_.$]{1,64}(?:Error|Exception|Fault|Panic)|panic:|"
-    r"FATAL|UnhandledPromiseRejection|Uncaught)\b"
+    r"FATAL|ERROR|UnhandledPromiseRejection|Uncaught)\b"
 )
+_PLAIN_ERR_LINE_RE = re.compile(
+    r"(?i)(?:(?:^|\s|\[)(ERROR|FATAL|CRITICAL|ERR|FAIL(?:ED)?|PANIC)(?:\]|\s*:|\s+)|"
+    r"\b(timeout|timed\s+out|refused|denied|rejected|expired|corrupt|deadlock|"
+    r"unable\s+to|could\s+not)\b)"
+)
+_ROUTINE_PREFIX_RE = re.compile(
+    r"(?i)^\s*(?:\[?(?:info|debug|trace)\]?[\s:|>-]|"
+    r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?\s+\[?(?:info|debug|trace)\]?\b)"
+)
+MAX_RAW_MULTILINE_QUERY_BYTES = 256 * 1024
 _DB_ERR_RE = re.compile(
     r"(?i)\b(SQLException|OperationalError|IntegrityError|ProgrammingError|DatabaseError|"
     r"PrismaClient[A-Za-z]*Error|SQLSTATE\[[0-9A-Z]{5}\]|deadlock detected|"
@@ -363,15 +373,25 @@ class _EnrichedAccumulator:
                     source=source,
                 )
 
-        # 5. Primary error messages (skip routine INFO/DEBUG chatter)
-        if not stripped.startswith(("INFO ", "DEBUG ", "[INFO]", "[DEBUG]")) and (
-            "Error" in stripped
-            or "Exception" in stripped
-            or "panic:" in stripped
-            or "FATAL" in stripped
-            or "Fault" in stripped
-            or "Uncaught" in stripped
-            or "UnhandledPromiseRejection" in stripped
+        # 5. Primary error messages (case-insensitive; skip routine INFO/DEBUG chatter)
+        is_routine_log = bool(_ROUTINE_PREFIX_RE.match(stripped))
+        low_s = stripped.lower()
+        if not is_routine_log and (
+            "error" in low_s
+            or "exception" in low_s
+            or "panic" in low_s
+            or "fatal" in low_s
+            or "fault" in low_s
+            or "uncaught" in low_s
+            or "unhandled" in low_s
+            or "failed" in low_s
+            or "timeout" in low_s
+            or "timed out" in low_s
+            or "rejected" in low_s
+            or "refused" in low_s
+            or "denied" in low_s
+            or "expired" in low_s
+            or "deadlock" in low_s
         ):
             mp = _PRIMARY_ERR_LINE_RE.search(stripped)
             if mp:
@@ -384,12 +404,28 @@ class _EnrichedAccumulator:
                     span=span,
                     source=source,
                 )
-                if etype not in self.base._seen_errs and len(self.base._seen_errs) < 128:
+                if (
+                    etype.lower() not in ("error", "fatal", "panic")
+                    and etype not in self.base._seen_errs
+                    and len(self.base._seen_errs) < 128
+                ):
                     em = _ERR_CODE_RE.search(etype)
                     tok = em.group(1) if em else etype
                     if tok not in self.base._seen_errs:
                         self.base._seen_errs.add(tok)
                         self.base.result.error_codes.append(tok)
+            else:
+                m_plain = _PLAIN_ERR_LINE_RE.search(stripped)
+                if m_plain:
+                    etype_p = (m_plain.group(1) or m_plain.group(2) or "ERROR").upper()
+                    self.errors.record(
+                        kind="primary_error",
+                        message=stripped,
+                        error_type=etype_p,
+                        line_no=line_no,
+                        span=span,
+                        source=source,
+                    )
 
         # 6. HTTP (method, route, status_code)
         if " /" in stripped:
@@ -741,7 +777,12 @@ class InputProcessor:
             )
 
         # Enforce actual UTF-8 byte lengths (not only Python char counts).
-        if q_bytes > self.limits.max_query_bytes:
+        # Multi-line pasted logs (>16 KiB, <=256 KiB) are auto-compacted via compact_query_text
+        # before applying the 16 KiB limit; non-multiline oversized blobs reject immediately.
+        allow_multiline_compact = (
+            inp.query.count("\n") >= 8 and q_bytes <= MAX_RAW_MULTILINE_QUERY_BYTES
+        )
+        if q_bytes > self.limits.max_query_bytes and not allow_multiline_compact:
             return _rejected_result(
                 input_mode=mode,
                 reason=(
@@ -862,7 +903,7 @@ class InputProcessor:
         try:
             # Redact user query & explicit references before retrieval or caching.
             red_query, q_red_cnt, q_red_cats = redact_production_text(inp.query)
-            compacted = compact_query_text(red_query)
+            compacted = compact_query_text(red_query, max_chars=self.limits.max_query_bytes)
             norm_query = compacted.text
             if _utf8_len(norm_query) > self.limits.max_query_bytes:
                 norm_query = norm_query.encode("utf-8")[: self.limits.max_query_bytes].decode(
@@ -1005,6 +1046,12 @@ class InputProcessor:
 
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
         diag = acc.base.finalize(elapsed_ms)
+        for cmsg in acc.causes:
+            if cmsg not in diag.exception_chain and len(diag.exception_chain) < 32:
+                diag.exception_chain.append(cmsg)
+        for e_ev in acc.errors.values():
+            if e_ev.message not in diag.error_messages and len(diag.error_messages) < 32:
+                diag.error_messages.append(e_ev.message)
         diag.bytes_processed = total_bytes
         diag.lines_processed = total_lines
         diag.truncated = truncated

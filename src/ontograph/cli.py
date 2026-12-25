@@ -134,6 +134,11 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         gnn_backend = resolve_gnn_backend()
         lgb_pkg = _iu.find_spec("lightgbm") is not None
         torch_pkg = _iu.find_spec("torch") is not None
+        watchfiles_pkg = _iu.find_spec("watchfiles") is not None
+        onnx_pkg = _iu.find_spec("onnxruntime") is not None
+        from ontograph.retrieval.semantic_onnx import OnnxLocalEncoderAdapter
+
+        sem_backend = "onnx" if OnnxLocalEncoderAdapter().available() else "subword_v2"
         numpy_scipy_ok = (
             _iu.find_spec("numpy") is not None and _iu.find_spec("scipy") is not None
         )
@@ -301,7 +306,10 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
             "optional_ml": {
                 "lightgbm": lgb_pkg,
                 "torch": torch_pkg,
+                "onnxruntime": onnx_pkg,
+                "watchfiles": watchfiles_pkg,
             },
+            "semantic_backend": sem_backend,
             "rankers": ranker_status,
             "model_bundles": bundle_health,
             "workspace_status": {
@@ -322,7 +330,9 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
                 f"MCP tools: {len(mcp_info['tools'])} read-only | "
                 f"auto_ranker={auto_ranker} | gnn_backend={gnn_backend} "
                 f"(torch-free={'yes' if gnn_backend == 'numpy' else 'no'}) | "
-                f"optional ML: lgb={lgb_pkg}, torch={torch_pkg}",
+                f"semantic={sem_backend} | "
+                f"optional: lgb={lgb_pkg}, torch={torch_pkg}, "
+                f"onnx={onnx_pkg}, watchfiles={watchfiles_pkg}",
                 f"Model bundles ({mroot}): lgb_tuned={bundle_health['lightgbm_tuned']['status']}, "
                 f"compact_gnn={bundle_health['compact_gnn']['status']}",
                 *[f"Hint: {t}" for t in troubleshooting],

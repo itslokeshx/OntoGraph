@@ -4,6 +4,7 @@
   [string]$Prefix = "",
   [string]$BinDir = "",
   [string]$From = "",
+  [switch]$WithGrammars,
   [switch]$DryRun,
   [switch]$VerifyOnly,
   [switch]$SkipDoctor,
@@ -80,13 +81,14 @@ if (-not (Test-Path $From)) {
 }
 $FromResolved = (Resolve-Path $From).Path.TrimEnd("\", "/")
 $FromItem = Get-Item $FromResolved
+$Extras = if ($WithGrammars) { "mcp,grammars" } else { "mcp" }
 if ($FromItem.PSIsContainer) {
   if (-not (Test-Path (Join-Path $FromResolved "pyproject.toml"))) {
     throw "-From directory does not contain pyproject.toml: $FromResolved"
   }
-  $InstallTarget = "${FromResolved}[mcp]"
+  $InstallTarget = "${FromResolved}[${Extras}]"
 } elseif ($FromResolved.ToLower().EndsWith(".whl")) {
-  $InstallTarget = "${FromResolved}[mcp]"
+  $InstallTarget = "${FromResolved}[${Extras}]"
 } else {
   throw "-From must be a local OntoGraph checkout directory or .whl file: $FromResolved"
 }
@@ -283,6 +285,14 @@ try {
       Invoke-Checked $MlPy @("-c", "import ontograph") "ml-venv import verification"
       Write-WrapperCmd $MlPy
     }
+  }
+
+  $ModelSrc = Join-Path $FromResolved "artifacts\models\compact_typed_s42_full_v1"
+  if ($FromItem.PSIsContainer -and (Test-Path $ModelSrc)) {
+    $ModelDst = Join-Path $Prefix "models\compact_typed_s42_full_v1"
+    New-Item -ItemType Directory -Force -Path $ModelDst | Out-Null
+    Copy-Item -Force -Path (Join-Path $ModelSrc "*") -Destination $ModelDst
+    Write-Host "  [OK] Provisioned local Pure-NumPy Compact GNN weights into $ModelDst"
   }
 
   Write-InstallState "complete" "ok"

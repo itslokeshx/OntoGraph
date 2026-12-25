@@ -1270,6 +1270,101 @@ def _build_bug_evidence_bundle(
     return extra_spans, ctx_edges, rel_tests, notes, eof_paths
 
 
+def _quick_unindexed_lexical_fallback(
+    root: Path,
+    query: str,
+    symbols: tuple[str, ...],
+    *,
+    max_files: int = 1500,
+    deadline_s: float = 0.25,
+) -> str | None:
+    """Bounded read-only lexical scan returning provisional hits while full index builds."""
+    import os
+
+    from ontograph.config import IndexPolicy
+    from ontograph.context_packing.markdown_renderer import (
+        MAX_INLINE_MARKDOWN_BYTES,
+        clamp_inline_markdown,
+    )
+    from ontograph.inputs.security import redact_production_text
+    from ontograph.retrieval.lexical import tokenize_query_terms
+
+    raw_q = " ".join(p for p in (query, *symbols) if p).strip()
+    terms = [t.lower() for t in tokenize_query_terms(raw_q)[:12] if len(t) >= 3]
+    if not terms:
+        return None
+    policy = IndexPolicy()
+    code_exts = {
+        ".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs",
+        ".go", ".rs", ".java", ".kt", ".c", ".h", ".cpp", ".cc", ".hpp", ".cs", ".rb", ".php",
+    }
+    deadline = time.perf_counter() + deadline_s
+    root_resolved = root.resolve()
+    scored: list[tuple[int, str, list[str]]] = []
+    scanned = 0
+    for dirpath, dirnames, filenames in os.walk(root_resolved, followlinks=False):
+        if time.perf_counter() >= deadline or scanned >= max_files:
+            break
+        dirnames[:] = [d for d in sorted(dirnames) if d not in policy.excluded_dirs and d != ".git"]
+        for fn in sorted(filenames):
+            if time.perf_counter() >= deadline or scanned >= max_files:
+                break
+            suf = Path(fn).suffix.lower()
+            if suf not in code_exts:
+                continue
+            abs_p = Path(dirpath) / fn
+            try:
+                rel = abs_p.relative_to(root_resolved).as_posix()
+            except ValueError:
+                continue
+            if is_secret_relative_path(rel):
+                continue
+            try:
+                st = abs_p.stat()
+                if st.st_size <= 0 or st.st_size > 256 * 1024:
+                    continue
+                txt = abs_p.read_bytes().decode("utf-8", errors="ignore")
+            except OSError:
+                continue
+            scanned += 1
+            low = txt.lower()
+            rel_low = rel.lower()
+            score = 0
+            for term in terms:
+                if term in rel_low:
+                    score += 5
+                cnt = low.count(term)
+                if cnt:
+                    score += min(4, cnt)
+            if score > 0:
+                lines = txt.splitlines()
+                hits: list[str] = []
+                for li, ln in enumerate(lines, start=1):
+                    ll = ln.lower()
+                    if any(t in ll for t in terms):
+                        hits.append(f"L{li}: {ln[:160]}")
+                        if len(hits) >= 4:
+                            break
+                scored.append((score, rel, hits))
+    if not scored:
+        return None
+    scored.sort(key=lambda item: (-item[0], item[1]))
+    out = [
+        "# Bug Localization (PROVISIONAL_UNINDEXED, fast_scan)",
+        "> Full graph index is still building in the background; showing provisional lexical hits.",
+    ]
+    for rk, (_sc, rel, hits) in enumerate(scored[:5], start=1):
+        out.append(f"\n## #{rk} {rel} [PROVISIONAL]")
+        if hits:
+            red_h, _, _ = redact_production_text("\n".join(hits))
+            out.append(f"```\n{red_h}\n```")
+    if len(scored) > 5:
+        out.append("\n## Other Provisional Files")
+        others = [f"#{i} {rel}" for i, (_s, rel, _h) in enumerate(scored[5:12], start=6)]
+        out.append(", ".join(others))
+    return clamp_inline_markdown("\n".join(out), MAX_INLINE_MARKDOWN_BYTES)
+
+
 def handle_locate_bug(
     state: MCPAppState,
     args: LocateBugArgs,
@@ -1314,6 +1409,21 @@ def handle_locate_bug(
 
         ready_meta = get_index_ready_meta(state.authorizer.root, cache_dir=state.cache_dir)
         if not ready_meta.get("ready"):
+            if (
+                state.config.wire_format == "markdown"
+                and (args.query.strip() or args.symbols)
+            ):
+                prov_md = _quick_unindexed_lexical_fallback(
+                    state.authorizer.root,
+                    args.query,
+                    tuple(args.symbols),
+                )
+                if prov_md:
+                    return CallToolResult(
+                        content=[TextContent(type="text", text=prov_md)],
+                        structured_content=None,
+                        is_error=False,
+                    )
             lc = state.lifecycle.progress()
             building = (
                 not state.lifecycle.initial_done.is_set() and not state.lifecycle.has_generation()
@@ -1358,11 +1468,30 @@ def handle_locate_bug(
             impact_callers: list[tuple[str, str, int]] = []
             already_in_ctx: list[str] = []
             try:
+                span_q_parts: list[str] = [args.query, *args.symbols]
+                ext_sum = (loc.input_summary or {}).get("extracted")
+                if isinstance(ext_sum, dict):
+                    for err_d in ext_sum.get("errors", ())[:6]:
+                        if isinstance(err_d, dict) and err_d.get("message"):
+                            span_q_parts.append(str(err_d["message"]))
+                    for c_s in ext_sum.get("causes", ())[:4]:
+                        if c_s:
+                            span_q_parts.append(str(c_s))
+                    for lit_s in ext_sum.get("literals", ())[:8]:
+                        if lit_s:
+                            span_q_parts.append(str(lit_s))
+                    for h_d in ext_sum.get("http", ())[:4]:
+                        if isinstance(h_d, dict) and h_d.get("route"):
+                            span_q_parts.append(str(h_d["route"]))
+                    for rt_s in ext_sum.get("rare_templates", ())[:4]:
+                        if rt_s:
+                            span_q_parts.append(str(rt_s))
+                span_query_text = "\n".join(p for p in span_q_parts if p)
                 extra_spans, ctx_edges, rel_tests, ev_notes, eof_paths = _build_bug_evidence_bundle(
                     state,
                     loc,
                     pack_pol,
-                    " ".join((args.query, *args.symbols)),
+                    span_query_text,
                     t0 + state.config.request_timeout_s,
                     scopes,
                     tuple(args.symbols),
@@ -1632,7 +1761,7 @@ def handle_locate_bug(
             bytes=len(raw),
             ms=round((time.perf_counter() - t0) * 1000.0, 2),
         )
-        return format_call_tool_result(
+        res_tool = format_call_tool_result(
             doc,
             raw,
             output_mode=mode,
@@ -1640,6 +1769,24 @@ def handle_locate_bug(
             wire_format=state.config.wire_format,
             omit_tests=not args.include_tests,
         )
+        deliv_b = (
+            len(str(getattr(res_tool.content[0], "text", "")).encode("utf-8", "replace"))
+            if res_tool.content
+            else len(raw)
+        )
+        in_sum = loc.input_summary if isinstance(loc.input_summary, dict) else {}
+        log_in_b = int(in_sum.get("inline_log_utf8_bytes", 0) or 0) + int(
+            in_sum.get("log_file_bytes", 0) or 0
+        )
+        # Conservative avoided-bytes estimate: ranked files examined + distilled log bytes
+        est_avoided_b = max(0, len(loc.candidates[:6]) * 4096 + log_in_b - deliv_b)
+        state.roi.record(
+            bytes_delivered=deliv_b,
+            raw_source_bytes_avoided=est_avoided_b,
+            dedup_hit=bool(already_in_ctx),
+            log_bytes_distilled=log_in_b,
+        )
+        return res_tool
     except Exception as exc:
         state.metrics.record_error()
         doc, raw, _ = pack_error_response(exc, pol)
@@ -2308,22 +2455,181 @@ def handle_get_index_status(
                 snapshot_id=snap_id_st,
                 principal_id=principal_st,
             )
+        with_caps["roi"] = state.roi.snapshot().to_dict()
         cap_doc, cap_raw, _cap_t, fits = finalize_with_accounting(with_caps, pol)
         if fits:
             doc, raw = cap_doc, cap_raw
         else:
-            no_ses = dict(doc)
-            no_ses["caps"] = with_caps["caps"]
-            no_ses["lc"] = with_caps["lc"]
-            cap_doc2, cap_raw2, _cap_t2, fits2 = finalize_with_accounting(no_ses, pol)
-            if fits2:
-                doc, raw = cap_doc2, cap_raw2
+            no_roi = {k: v for k, v in with_caps.items() if k != "roi"}
+            cap_doc_r, cap_raw_r, _cap_tr, fits_r = finalize_with_accounting(no_roi, pol)
+            if fits_r:
+                doc, raw = cap_doc_r, cap_raw_r
             else:
-                no_lc = dict(doc)
-                no_lc["caps"] = with_caps["caps"]
-                cap_doc3, cap_raw3, _cap_t3, fits3 = finalize_with_accounting(no_lc, pol)
-                if fits3:
-                    doc, raw = cap_doc3, cap_raw3
+                no_ses = dict(doc)
+                no_ses["caps"] = with_caps["caps"]
+                no_ses["lc"] = with_caps["lc"]
+                cap_doc2, cap_raw2, _cap_t2, fits2 = finalize_with_accounting(no_ses, pol)
+                if fits2:
+                    doc, raw = cap_doc2, cap_raw2
+                else:
+                    no_lc = dict(doc)
+                    no_lc["caps"] = with_caps["caps"]
+                    cap_doc3, cap_raw3, _cap_t3, fits3 = finalize_with_accounting(no_lc, pol)
+                    if fits3:
+                        doc, raw = cap_doc3, cap_raw3
+        return format_call_tool_result(
+            doc,
+            raw,
+            output_mode=mode,
+            protocol_version=protocol_version,
+            wire_format=state.config.wire_format,
+        )
+    except Exception as exc:
+        state.metrics.record_error()
+        doc, raw, _ = pack_error_response(exc, pol)
+        return format_call_tool_result(
+            doc,
+            raw,
+            output_mode=mode,
+            protocol_version=protocol_version,
+            is_error=True,
+            wire_format=state.config.wire_format,
+        )
+
+
+def handle_file_skeleton(
+    state: MCPAppState,
+    targets: list[str],
+    *,
+    output_mode: OutputMode | None = None,
+    protocol_version: str | None = None,
+    budget: str | int | None = None,
+) -> CallToolResult:
+    pol = state.budget_policy(budget)
+    mode = output_mode or state.config.output_mode
+    try:
+        _authorize_caller(state, state.workspace_id)
+        safe_targets = _filter_paths(state, targets)
+        snap, _st = state.open_snapshot(check_live=False)
+        try:
+            from ontograph.intelligence.v2_tools import build_file_skeleton
+
+            md, avoided = build_file_skeleton(snap, safe_targets)
+        finally:
+            snap.close()
+        state.roi.record(
+            bytes_delivered=len(md.encode("utf-8", "replace")),
+            raw_source_bytes_avoided=avoided,
+        )
+        if state.config.wire_format == "markdown":
+            return CallToolResult(
+                content=[TextContent(type="text", text=md)],
+                structured_content=None,
+                is_error=False,
+            )
+        doc = {"type": "file_skeleton", "st": "OK", "md": md, "avoided_b": avoided}
+        raw = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        return format_call_tool_result(
+            doc,
+            raw,
+            output_mode=mode,
+            protocol_version=protocol_version,
+            wire_format=state.config.wire_format,
+        )
+    except Exception as exc:
+        state.metrics.record_error()
+        doc, raw, _ = pack_error_response(exc, pol)
+        return format_call_tool_result(
+            doc,
+            raw,
+            output_mode=mode,
+            protocol_version=protocol_version,
+            is_error=True,
+            wire_format=state.config.wire_format,
+        )
+
+
+def handle_diff_impact(
+    state: MCPAppState,
+    *,
+    base: str = "HEAD",
+    output_mode: OutputMode | None = None,
+    protocol_version: str | None = None,
+    budget: str | int | None = None,
+) -> CallToolResult:
+    pol = state.budget_policy(budget)
+    mode = output_mode or state.config.output_mode
+    try:
+        _authorize_caller(state, state.workspace_id)
+        snap, _st = state.open_snapshot(check_live=False)
+        try:
+            from ontograph.intelligence.v2_tools import analyze_git_diff_impact
+
+            md, avoided = analyze_git_diff_impact(state.authorizer.root, snap, base=base)
+        finally:
+            snap.close()
+        state.roi.record(
+            bytes_delivered=len(md.encode("utf-8", "replace")),
+            raw_source_bytes_avoided=avoided,
+        )
+        if state.config.wire_format == "markdown":
+            return CallToolResult(
+                content=[TextContent(type="text", text=md)],
+                structured_content=None,
+                is_error=False,
+            )
+        doc = {"type": "diff_impact", "st": "OK", "base": base, "md": md, "avoided_b": avoided}
+        raw = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        return format_call_tool_result(
+            doc,
+            raw,
+            output_mode=mode,
+            protocol_version=protocol_version,
+            wire_format=state.config.wire_format,
+        )
+    except Exception as exc:
+        state.metrics.record_error()
+        doc, raw, _ = pack_error_response(exc, pol)
+        return format_call_tool_result(
+            doc,
+            raw,
+            output_mode=mode,
+            protocol_version=protocol_version,
+            is_error=True,
+            wire_format=state.config.wire_format,
+        )
+
+
+def handle_compress_output(
+    state: MCPAppState,
+    text: str,
+    *,
+    output_mode: OutputMode | None = None,
+    protocol_version: str | None = None,
+    budget: str | int | None = None,
+) -> CallToolResult:
+    pol = state.budget_policy(budget)
+    mode = output_mode or state.config.output_mode
+    try:
+        _authorize_caller(state, state.workspace_id)
+        from ontograph.intelligence.v2_tools import compress_cli_output
+
+        md, stats = compress_cli_output(text, max_bytes=min(4096, pol.max_bytes))
+        raw_b = int(stats.get("raw_bytes", 0))
+        comp_b = int(stats.get("compressed_bytes", 0))
+        state.roi.record(
+            bytes_delivered=comp_b,
+            raw_source_bytes_avoided=max(0, raw_b - comp_b),
+            log_bytes_distilled=raw_b,
+        )
+        if state.config.wire_format == "markdown":
+            return CallToolResult(
+                content=[TextContent(type="text", text=md)],
+                structured_content=None,
+                is_error=False,
+            )
+        doc = {"type": "compress_output", "st": "OK", "md": md, "stats": stats}
+        raw = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         return format_call_tool_result(
             doc,
             raw,
@@ -2347,7 +2653,10 @@ def handle_get_index_status(
 __all__ = [
     "MODERN_STRUCTURED_PROTOCOL_MIN",
     "format_call_tool_result",
+    "handle_compress_output",
+    "handle_diff_impact",
     "handle_expand_context",
+    "handle_file_skeleton",
     "handle_find_symbol",
     "handle_get_codebase_context",
     "handle_get_index_status",

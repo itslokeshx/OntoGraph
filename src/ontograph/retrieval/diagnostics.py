@@ -99,6 +99,21 @@ _FAIL_TEST_RE = re.compile(
     r"(?:FAILED|FAIL)\s+([A-Za-z0-9_./:-]{1,200}::?[A-Za-z0-9_./: -]{1,120})"
 )
 _QUOTED_LIT_RE = re.compile(r"['\"]([A-Za-z0-9_.:/-]{4,96})['\"]")
+_QUOTED_PHRASE_RE = re.compile(r"['\"]([A-Za-z][A-Za-z0-9_.:/\- ]{4,119})['\"]")
+_ROUTINE_LOG_PREFIX_RE = re.compile(
+    r"(?i)^\s*(?:\[?(?:info|debug|trace)\]?[\s:|>-]|"
+    r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?\s+\[?(?:info|debug|trace)\]?\b)"
+)
+_LOG_ERR_SIGNAL_RE = re.compile(
+    r"(?i)\b(error|exception|fatal|panic|failed|failure|timeout|timed\s+out|"
+    r"refused|denied|rejected|expired|corrupt|invalid|missing|unable\s+to|"
+    r"could\s+not|crash|segfault|deadlock|uncaught|unhandled|"
+    r"http\s*[45]\d{2}|status(?:_code)?\s*[=:]\s*[45]\d{2})\b"
+)
+_JSON_LOG_FIELD_RE = re.compile(
+    r'(?i)"(error|err|message|msg|reason|detail|path|route)"\s*:\s*"([^"\r\n]{4,140})"'
+)
+_JSON_ERR_LEVEL_RE = re.compile(r'(?i)"level"\s*:\s*"(?:error|fatal|warn|warning|crit|critical)"')
 _QUAL_SYM_RE = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]{1,48}\.[A-Za-z_][A-Za-z0-9_]{1,48})\b")
 _UUID_RE = re.compile(
     r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"
@@ -172,12 +187,14 @@ class CompiledDiagnostics:
     anchor_paths: list[str] = field(default_factory=list)
     symbols: list[str] = field(default_factory=list)
     error_codes: list[str] = field(default_factory=list)
+    error_messages: list[str] = field(default_factory=list)
     literals: list[str] = field(default_factory=list)
     http_routes: list[tuple[str, str]] = field(default_factory=list)
     failing_tests: list[str] = field(default_factory=list)
     exception_chain: list[str] = field(default_factory=list)
     detailed_records: list[EvidenceRecord] = field(default_factory=list)
     templates: list[TemplateCounter] = field(default_factory=list)
+    rare_templates: list[str] = field(default_factory=list)
     runtime_notes: list[str] = field(default_factory=list)
     bytes_processed: int = 0
     lines_processed: int = 0
@@ -401,6 +418,7 @@ class _DiagnosticAccumulator:
         self._seen_paths: set[str] = set()
         self._seen_syms: set[str] = set()
         self._seen_errs: set[str] = set()
+        self._seen_err_msgs: set[str] = set()
         self._seen_lits: set[str] = set()
         self._seen_routes: set[tuple[str, str]] = set()
         self._seen_tests: set[str] = set()
@@ -602,7 +620,7 @@ class _DiagnosticAccumulator:
                 self.result.failing_tests.append(tname)
                 self._add_record("failing_test", tname, span, line_no)
 
-        # 8. Exact literals & qualified symbols (bounded)
+        # 8. Exact literals, quoted multi-word error phrases, JSON log fields & qualified symbols
         if len(self._seen_lits) < 64 and ("'" in sanitized or '"' in sanitized):
             for lit in _QUOTED_LIT_RE.findall(sanitized):
                 if "[REDACTED" in lit:
@@ -610,6 +628,58 @@ class _DiagnosticAccumulator:
                 if lit not in self._seen_lits and len(self._seen_lits) < 64:
                     self._seen_lits.add(lit)
                     self.result.literals.append(lit)
+            for phrase in _QUOTED_PHRASE_RE.findall(sanitized):
+                clean_p = " ".join(phrase.split()).strip()
+                if (
+                    " " not in clean_p
+                    or "[REDACTED" in clean_p
+                    or len(clean_p) < 6
+                    or _ISO_TS_RE.fullmatch(clean_p)
+                ):
+                    continue
+                if clean_p not in self._seen_lits and len(self._seen_lits) < 64:
+                    self._seen_lits.add(clean_p)
+                    self.result.literals.append(clean_p)
+
+        # 8b. Case-insensitive plain error messages & JSON structured error logs
+        stripped_s = sanitized.strip()
+        is_routine = bool(_ROUTINE_LOG_PREFIX_RE.match(stripped_s))
+        has_err_sig = bool(_LOG_ERR_SIGNAL_RE.search(stripped_s))
+        if has_err_sig and (
+            not is_routine
+            or "500" in stripped_s
+            or "502" in stripped_s
+            or "503" in stripped_s
+            or "504" in stripped_s
+        ):
+            msg_norm = " ".join(stripped_s.split())[:200]
+            msg_key = _normalize_template(msg_norm).lower()
+            if msg_key not in self._seen_err_msgs and len(self.result.error_messages) < 32:
+                self._seen_err_msgs.add(msg_key)
+                self.result.error_messages.append(msg_norm)
+        if "{" in stripped_s and '"' in stripped_s:
+            json_err_lvl = bool(_JSON_ERR_LEVEL_RE.search(stripped_s)) or has_err_sig
+            for jk, jv in _JSON_LOG_FIELD_RE.findall(stripped_s):
+                if "[REDACTED" in jv:
+                    continue
+                jkl = jk.lower()
+                if jkl in ("path", "route") and jv.startswith("/"):
+                    pair = ("HTTP", jv[:160])
+                    if pair not in self._seen_routes and len(self._seen_routes) < 128:
+                        self._seen_routes.add(pair)
+                        self.result.http_routes.append(pair)
+                elif jkl in ("error", "err") or (
+                    json_err_lvl and jkl in ("message", "msg", "reason", "detail")
+                ):
+                    jclean = " ".join(jv.split())[:160]
+                    jkey = jclean.lower()
+                    if jkey not in self._seen_err_msgs and len(self.result.error_messages) < 32:
+                        self._seen_err_msgs.add(jkey)
+                        self.result.error_messages.append(jclean)
+                    if jclean not in self._seen_lits and len(self._seen_lits) < 64:
+                        self._seen_lits.add(jclean)
+                        self.result.literals.append(jclean)
+
         if len(self._seen_syms) < 256 and "." in sanitized:
             for qsym in _QUAL_SYM_RE.findall(sanitized):
                 if qsym not in self._seen_syms and len(self._seen_syms) < 256:
@@ -618,6 +688,21 @@ class _DiagnosticAccumulator:
 
     def finalize(self, elapsed_ms: float) -> CompiledDiagnostics:
         self.result.templates = list(self._tpl_map.values())
+        rare_scored: list[tuple[int, int, int, str]] = []
+        for tpl in self.result.templates:
+            text = tpl.template.strip()
+            if not text or len(text) < 8:
+                continue
+            if tpl.count > 3:
+                continue
+            is_routine = bool(_ROUTINE_LOG_PREFIX_RE.match(text))
+            has_err = bool(_LOG_ERR_SIGNAL_RE.search(text))
+            if is_routine and not has_err:
+                continue
+            prio = (0 if has_err else 1)
+            rare_scored.append((prio, tpl.count, tpl.first_line, text))
+        rare_scored.sort(key=lambda item: (item[0], item[1], item[2]))
+        self.result.rare_templates = [t for _p, _c, _ln, t in rare_scored[:16]]
         self.result.redactions_applied = self.redactor.redaction_count
         self.result.elapsed_ms = elapsed_ms
         return self.result

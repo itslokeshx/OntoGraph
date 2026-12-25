@@ -66,9 +66,9 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
 }
 
 COMPACT_TOOL_DESCRIPTIONS: dict[str, str] = {
-    "locate_bug": "1-call bug/task/arch context.",
-    "inspect_symbol": "Lookup symbol(s<=8) + 1-hop deps.",
-    "expand_context": "Expand handle or 'status'.",
+    "locate_bug": "1-call bug/task/arch/diff.",
+    "inspect_symbol": "Symbol/impact/skeleton/diff.",
+    "expand_context": "Expand handle/status/compress.",
 }
 
 
@@ -100,6 +100,14 @@ def _compact_json_schema_node(node: Any) -> Any:
             out.pop("anyOf", None)
             for ck, cv in cleaned[0].items():
                 out.setdefault(ck, cv)
+        elif (
+            len(cleaned) == 2
+            and all(isinstance(c, dict) for c in cleaned)
+            and any("enum" in c for c in cleaned)
+            and any(c.get("type") == "integer" for c in cleaned)
+        ):
+            out.pop("anyOf", None)
+            out["type"] = ["string", "integer"]
         elif cleaned:
             out["anyOf"] = cleaned
     if (
@@ -436,6 +444,7 @@ def build_mcp_server(
             symbols: list[str] | None = None,
             log: str = "",
             stack: str = "",
+            log_path: str | None = None,
             task_type: str = "bug",
             include_tests: bool = False,
             force: bool = False,
@@ -450,6 +459,20 @@ def build_mcp_server(
             out_mode = _effective_output_mode(config, ctx)
             sscope = _session_scope(ctx, target_state)
             tt = str(task_type or "bug").strip().lower()
+            if tt == "diff":
+                base_ref = (query or "").strip() or "HEAD"
+                return await _run_bounded(
+                    target_state,
+                    ctx,
+                    lambda: _handlers().handle_diff_impact(
+                        target_state,
+                        base=base_ref,
+                        output_mode=out_mode,
+                        protocol_version=proto,
+                        budget=budget,
+                    ),
+                    budget=budget,
+                )
             if (
                 tt == "architecture"
                 and not (query or "").strip()
@@ -457,6 +480,7 @@ def build_mcp_server(
                 and not symbols
                 and not log
                 and not stack
+                and not log_path
             ):
                 c_args = CodebaseContextArgs(budget=budget)
                 return await _run_bounded(
@@ -491,6 +515,7 @@ def build_mcp_server(
                 query=query,
                 log=log,
                 stack=stack,
+                log_path=log_path,
                 paths=list(paths or []),
                 symbols=list(symbols or []),
                 include_tests=include_tests,
@@ -520,6 +545,8 @@ def build_mcp_server(
             symbol: str | None = None,
             symbols: list[str] | None = None,
             path_hint: str | None = None,
+            mode: str = "inspect",
+            depth: int = 1,
             include_deps: bool = True,
             direction: DirectionArg = "both",
             force: bool = False,
@@ -542,6 +569,36 @@ def build_mcp_server(
                 if s_item and s_item not in raw_syms:
                     raw_syms.append(s_item)
             raw_syms = raw_syms[:8]
+            eff_mode = str(mode or "inspect").strip().lower()
+            eff_depth = max(1, min(3, int(depth or 1)))
+            if eff_mode == "diff":
+                base_ref = raw_syms[0] if raw_syms else "HEAD"
+                return await _run_bounded(
+                    target_state,
+                    ctx,
+                    lambda: _handlers().handle_diff_impact(
+                        target_state,
+                        base=base_ref,
+                        output_mode=out_mode,
+                        protocol_version=proto,
+                        budget=budget,
+                    ),
+                    budget=budget,
+                )
+            if eff_mode == "skeleton":
+                skel_targets = raw_syms or ([path_hint] if path_hint else [])
+                return await _run_bounded(
+                    target_state,
+                    ctx,
+                    lambda: _handlers().handle_file_skeleton(
+                        target_state,
+                        skel_targets,
+                        output_mode=out_mode,
+                        protocol_version=proto,
+                        budget=budget,
+                    ),
+                    budget=budget,
+                )
             if not raw_syms:
                 pol_e = target_state.budget_policy(budget)
                 doc_e, raw_e, _ = _errors().pack_error_response(
@@ -556,6 +613,28 @@ def build_mcp_server(
                     wire_format=target_state.config.wire_format,
                 )
                 return err_res
+            if eff_mode == "impact":
+                imp_args = TraceDependenciesArgs(
+                    target=raw_syms[0],
+                    mode="impact",
+                    direction=direction,
+                    max_depth=eff_depth,
+                    max_nodes=64,
+                    max_edges=64,
+                    budget=budget,
+                )
+                return await _run_bounded(
+                    target_state,
+                    ctx,
+                    lambda: _handlers().handle_trace_dependencies(
+                        target_state,
+                        imp_args,
+                        output_mode=out_mode,
+                        protocol_version=proto,
+                        session_scope=sscope,
+                    ),
+                    budget=budget,
+                )
 
             def _run_one(
                 sym_name: str,
@@ -605,7 +684,7 @@ def build_mcp_server(
                 d_args = TraceDependenciesArgs(
                     target=sym_name,
                     direction=direction,
-                    max_depth=1,
+                    max_depth=eff_depth,
                     max_nodes=24,
                     max_edges=16,
                     budget="minimal",
@@ -719,6 +798,7 @@ def build_mcp_server(
             handle: str,
             line_start: int | None = None,
             line_end: int | None = None,
+            text: str | None = None,
             force: bool = False,
             budget: BudgetArg | None = None,
             ctx: Context[Any, Any] | None = None,
@@ -729,7 +809,8 @@ def build_mcp_server(
             if err is not None or target_state is None:
                 assert err is not None
                 return err
-            if handle.strip().lower() == "status":
+            h_low = handle.strip().lower()
+            if h_low == "status":
                 st_args = IndexStatusArgs(check_live=False, budget=budget)
                 return await _run_bounded(
                     target_state,
@@ -740,6 +821,20 @@ def build_mcp_server(
                     budget=budget,
                     wait_initial=False,
                     report_status_progress=True,
+                )
+            if h_low == "compress":
+                return await _run_bounded(
+                    target_state,
+                    ctx,
+                    lambda: _handlers().handle_compress_output(
+                        target_state,
+                        text or "",
+                        output_mode=out_mode,
+                        protocol_version=proto,
+                        budget=budget,
+                    ),
+                    budget=budget,
+                    wait_initial=False,
                 )
             sscope = _session_scope(ctx, target_state)
             e_args = ExpandContextArgs(
@@ -986,6 +1081,25 @@ def build_mcp_server(
         ) -> CallToolResult:
             proto = _protocol_version(ctx)
             out_mode = _effective_output_mode(config, ctx)
+            if mode == "diff":
+                target_state, err = await _resolve_tool_state(
+                    config, app_state, registry, ctx, budget
+                )
+                if err is not None or target_state is None:
+                    assert err is not None
+                    return err
+                return await _run_bounded(
+                    target_state,
+                    ctx,
+                    lambda: _handlers().handle_diff_impact(
+                        target_state,
+                        base=target or "HEAD",
+                        output_mode=out_mode,
+                        protocol_version=proto,
+                        budget=budget,
+                    ),
+                    budget=budget,
+                )
             if mode not in ("trace", "impact"):
                 pol = app_state.budget_policy(budget)
                 doc, raw, _ = _errors().pack_error_response(
@@ -1040,6 +1154,7 @@ def build_mcp_server(
             handle: str,
             line_start: int | None = None,
             line_end: int | None = None,
+            text: str | None = None,
             max_items: int = 20,
             force: bool = False,
             budget: BudgetArg | None = None,
@@ -1047,6 +1162,24 @@ def build_mcp_server(
         ) -> CallToolResult:
             proto = _protocol_version(ctx)
             out_mode = _effective_output_mode(config, ctx)
+            target_state, err = await _resolve_tool_state(config, app_state, registry, ctx, budget)
+            if err is not None or target_state is None:
+                assert err is not None
+                return err
+            if handle.strip().lower() == "compress":
+                return await _run_bounded(
+                    target_state,
+                    ctx,
+                    lambda: _handlers().handle_compress_output(
+                        target_state,
+                        text or "",
+                        output_mode=out_mode,
+                        protocol_version=proto,
+                        budget=budget,
+                    ),
+                    budget=budget,
+                    wait_initial=False,
+                )
             args = ExpandContextArgs(
                 handle=handle,
                 line_start=line_start,
@@ -1055,10 +1188,6 @@ def build_mcp_server(
                 force=force,
                 budget=budget,
             )
-            target_state, err = await _resolve_tool_state(config, app_state, registry, ctx, budget)
-            if err is not None or target_state is None:
-                assert err is not None
-                return err
             sscope = _session_scope(ctx, target_state)
             return await _run_bounded(
                 target_state,
@@ -1101,6 +1230,61 @@ def build_mcp_server(
                 wait_initial=False,
                 report_status_progress=True,
             )
+
+    # Prompt-cache-stable, zero-tool-schema-cost MCP Resources (v2)
+    def _resource_state() -> MCPAppState:
+        return app_state
+
+    @mcp.resource(
+        "ontograph://repo-map",
+        name="repo-map",
+        description="Deterministic PageRank RepoMap over lifted code dependencies.",
+        mime_type="text/markdown",
+    )
+    async def resource_repo_map() -> str:
+        target_state = _resource_state()
+
+        def _build() -> str:
+            snap, _st = target_state.open_snapshot(check_live=False)
+            try:
+                from ontograph.intelligence.v2_tools import render_repo_map_markdown
+
+                return render_repo_map_markdown(snap)
+            finally:
+                snap.close()
+
+        return await anyio.to_thread.run_sync(_build)
+
+    @mcp.resource(
+        "ontograph://architecture",
+        name="architecture",
+        description="Deterministic codebase architecture summary.",
+        mime_type="text/markdown",
+    )
+    async def resource_architecture() -> str:
+        target_state = _resource_state()
+
+        def _build() -> str:
+            from ontograph.context_packing.markdown_renderer import render_pack_markdown
+            from ontograph.context_packing.packers import pack_codebase_context
+
+            cctx = target_state.get_codebase_context_cached(check_live=False)
+            doc, _raw, _tok = pack_codebase_context(cctx, target_state.budget_policy("balanced"))
+            return render_pack_markdown(doc)
+
+        return await anyio.to_thread.run_sync(_build)
+
+    @mcp.resource(
+        "ontograph://roi",
+        name="roi",
+        description="Cumulative local token and cost savings telemetry.",
+        mime_type="text/markdown",
+    )
+    async def resource_roi() -> str:
+        target_state = _resource_state()
+        from ontograph.mcp.roi import format_roi_markdown
+
+        return format_roi_markdown(target_state.roi.snapshot())
 
     allowed_args_by_tool: dict[str, frozenset[str]] = {}
     for tool_name in active_tool_descs:

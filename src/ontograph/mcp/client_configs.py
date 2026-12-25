@@ -104,6 +104,12 @@ def generate_ide_rules(client: str, *, server_name: str = "ontograph") -> Client
             "`inspect_symbol(symbols=[...])` or targeted line-ranged `read_file`), never loop "
             "symbol-by-symbol, and do NOT read test files unless the user explicitly asks about "
             "tests.",
+            "- **v2 power modes:** Use `locate_bug(log_path=...)` for large logs (<=64 MiB), "
+            "`inspect_symbol(mode=\"impact\", depth=2)` for blast radius, "
+            "`inspect_symbol(mode=\"skeleton\", symbol=\"path/to/file\")` for AST outlines, "
+            "`inspect_symbol(mode=\"diff\")` for git-diff blast radius + targeted tests, "
+            "`expand_context(handle=\"compress\", text=...)` to distill noisy CLI/test output, "
+            "and MCP resource `ontograph://repo-map` for high-level orientation.",
             "- Answer immediately once the root cause, execution path, and fix are verified.",
             _RULES_MARKER_END,
         ]

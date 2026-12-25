@@ -1,10 +1,33 @@
 from __future__ import annotations
 
+import hashlib
 from pathlib import PurePosixPath
 from typing import Any
 
 from ontograph.context_packing.excerpts import clip_text_unicode_safe, compact_verbose_docstrings
 from ontograph.retrieval.lexical import is_test_path
+
+
+def format_edit_ready_lines(
+    text: str,
+    start_line: int = 1,
+    *,
+    include_hash: bool = False,
+) -> str:
+    """Format verbatim lines with 1-based line numbers (and optional 3-char content hashes)."""
+    lines = text.splitlines()
+    if not lines:
+        return text
+    width = len(str(start_line + len(lines) - 1))
+    out: list[str] = []
+    for offset, ln in enumerate(lines):
+        lno = start_line + offset
+        if include_hash:
+            h3 = hashlib.blake2b(ln.encode("utf-8", "replace"), digest_size=2).hexdigest()[:3]
+            out.append(f"{lno:>{width}}:{h3}| {ln}")
+        else:
+            out.append(f"{lno:>{width}}| {ln}")
+    return "\n".join(out)
 
 _EXT_LANG: dict[str, str] = {
     ".py": "python",
@@ -281,7 +304,13 @@ def _render_impact_footer(
     return lines
 
 
-def _render_bug_localization_raw(doc: dict[str, Any], *, omit_tests: bool = False) -> str:
+def _render_bug_localization_raw(
+    doc: dict[str, Any],
+    *,
+    omit_tests: bool = False,
+    edit_ready: bool = False,
+    line_numbers: bool = False,
+) -> str:
     paths = [str(p) for p in doc.get("paths", ())]
     st = str(doc.get("st", "OK"))
     ranker = str(doc.get("ranker", ""))
@@ -343,7 +372,15 @@ def _render_bug_localization_raw(doc: dict[str, Any], *, omit_tests: bool = Fals
                 flags.append("PARTIAL")
             lang = _lang_for_path(p)
             is_hash = lang in ("python", "ruby", "bash")
-            allow_compact = lang not in ("markdown", "json", "yaml", "toml", "text", "")
+            is_edit_ready_primary = bool(
+                (edit_ready or doc.get("edit_ready"))
+                and it.get("primary")
+                and len(ex.encode("utf-8", "replace")) <= 4_200
+            )
+            allow_compact = (
+                not is_edit_ready_primary
+                and lang not in ("markdown", "json", "yaml", "toml", "text", "")
+            )
             rendered_ex = (
                 compact_verbose_docstrings(
                     ex, int(ls), hash_comments=is_hash, min_block_lines=4
@@ -355,6 +392,12 @@ def _render_bug_localization_raw(doc: dict[str, Any], *, omit_tests: bool = Fals
                 flags = [f for f in flags if f != "COMPLETE FILE"] + ["COMPACTED"]
             elif rendered_ex != ex and "COMPLETE" in flags:
                 flags = [f for f in flags if f != "COMPLETE"] + ["COMPACTED"]
+            if is_edit_ready_primary:
+                flags.append("EDIT-READY")
+            if line_numbers:
+                rendered_ex = format_edit_ready_lines(
+                    rendered_ex, int(ls), include_hash=is_edit_ready_primary
+                )
             ftag = f" [{', '.join(flags)}]" if flags else ""
             out.append(f"\n## #{rk} {p}:{ls}-{le}{ftag}")
             out.extend(_code_fence(rendered_ex, lang))
@@ -445,21 +488,48 @@ def _render_bug_localization_raw(doc: dict[str, Any], *, omit_tests: bool = Fals
     return "\n".join(out)
 
 
-def _render_task_context(doc: dict[str, Any]) -> str:
+def _render_task_context(
+    doc: dict[str, Any], *, edit_ready: bool = False, line_numbers: bool = False
+) -> str:
     paths = [str(p) for p in doc.get("paths", ())]
+    items = [it for it in doc.get("items", ()) if isinstance(it, dict)]
     out: list[str] = [f"# Task Context ({doc.get('st', 'OK')}, intent={doc.get('intent', '')})"]
-    for it in doc.get("items", ()):
-        if not isinstance(it, dict):
-            continue
+    has_complete = any(
+        isinstance(it.get("ex"), str)
+        and it.get("ex")
+        and (it.get("whole") or it.get("complete"))
+        for it in items
+    )
+    if has_complete:
+        out.append(
+            "> Complete code included below. Do NOT re-read delivered line ranges natively; "
+            "fetch any still-missing lines in ONE parallel batch, then proceed."
+        )
+    for it in items:
         p = _resolve_path(paths, it.get("p"))
         syms = f" syms={','.join(str(s) for s in it['sym'])}" if it.get("sym") else ""
         exp = f" exp={it['exp']}" if it.get("exp") else ""
         ex = it.get("ex")
         if isinstance(ex, str) and ex:
-            ls, le = it.get("ls", 1), it.get("le", 1)
-            fl = " [PARTIAL]" if it.get("partial") else " [COMPLETE]"
+            ls, le = int(it.get("ls") or 1), int(it.get("le") or 1)
+            flags: list[str] = []
+            if it.get("primary"):
+                flags.append("PRIMARY")
+            if it.get("whole"):
+                flags.append("COMPLETE FILE")
+            elif it.get("complete"):
+                flags.append("COMPLETE")
+            else:
+                flags.append("PARTIAL")
+            is_er = bool((edit_ready or doc.get("edit_ready")) and it.get("primary"))
+            if is_er:
+                flags.append("EDIT-READY")
+            rendered = (
+                format_edit_ready_lines(ex, ls, include_hash=is_er) if line_numbers else ex
+            )
+            fl = f" [{', '.join(flags)}]"
             out.append(f"\n## #{it.get('rk')} {p}:{ls}-{le} ({it.get('rl', '')}){fl}{exp}")
-            out.extend(_code_fence(ex, _lang_for_path(p)))
+            out.extend(_code_fence(rendered, _lang_for_path(p)))
         else:
             out.append(f"- #{it.get('rk')} {p} ({it.get('rl', '')}){syms}{exp}")
     if doc.get("tests"):
@@ -654,18 +724,45 @@ def _render_status_or_error(doc: dict[str, Any]) -> str:
             f"Session: calls={ses.get('calls', 0)} unique_B={ses.get('uniq_b', 0)} "
             f"dup_B={ses.get('dup_b', 0)}"
         )
+    if isinstance(doc.get("roi"), dict):
+        roi = doc["roi"]
+        parts.append(
+            f"ROI: calls={roi.get('calls_total', 0)} "
+            f"saved~{int(roi.get('est_native_tokens_avoided', 0)):,} tok "
+            f"(${float(roi.get('est_usd_saved', 0.0)):.4f}) "
+            f"dedup={roi.get('dedup_hits', 0)}"
+        )
     return "\n".join(parts)
 
 
-def render_pack_markdown(doc: dict[str, Any], *, omit_tests: bool = False) -> str:
+def render_pack_markdown(
+    doc: dict[str, Any],
+    *,
+    omit_tests: bool = False,
+    edit_ready: bool = False,
+    line_numbers: bool = False,
+) -> str:
     """Render any packed `ontograph-pack-v1` response dict into lean, token-native Markdown."""
     rtype = str(doc.get("type") or "")
     cont_list = doc.get("cont")
     cont_hint = str(cont_list[0]) if isinstance(cont_list, list) and cont_list else None
     if rtype == "bug_localization":
+        if edit_ready or line_numbers:
+            return clamp_inline_markdown(
+                _render_bug_localization_raw(
+                    doc,
+                    omit_tests=omit_tests,
+                    edit_ready=edit_ready,
+                    line_numbers=line_numbers,
+                ),
+                handle=cont_hint,
+            )
         return _render_bug_localization(doc, omit_tests=omit_tests)
     if rtype == "task_context":
-        return clamp_inline_markdown(_render_task_context(doc), handle=cont_hint)
+        return clamp_inline_markdown(
+            _render_task_context(doc, edit_ready=edit_ready, line_numbers=line_numbers),
+            handle=cont_hint,
+        )
     if rtype == "symbol_lookup":
         return clamp_inline_markdown(_render_symbol_lookup(doc), handle=cont_hint)
     if rtype == "dependency_trace":
@@ -686,5 +783,6 @@ __all__ = [
     "MAX_INLINE_MARKDOWN_BYTES",
     "cap_bug_markdown_doc",
     "clamp_inline_markdown",
+    "format_edit_ready_lines",
     "render_pack_markdown",
 ]

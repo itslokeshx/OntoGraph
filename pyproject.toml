@@ -27,6 +27,13 @@ grammars = [
 mcp = [
     "mcp==2.4.0",
 ]
+watch = [
+    "watchfiles>=0.24",
+]
+semantic = [
+    "onnxruntime>=1.19",
+    "tokenizers>=0.20",
+]
 dev = [
     "pytest>=8.0",
     "hypothesis>=6.100",
@@ -71,5 +78,8 @@ module = [
     "torch.*",
     "safetensors.*",
     "yaml.*",
+    "watchfiles.*",
+    "onnxruntime.*",
+    "tokenizers.*",
 ]
 ignore_missing_imports = true

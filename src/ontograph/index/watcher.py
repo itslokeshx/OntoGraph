@@ -291,6 +291,85 @@ class _LinuxInotifyBackend:
         self._wd_to_dir.clear()
 
 
+class _WatchfilesBackend:
+    """Optional cross-OS native watcher via Rust `watchfiles` (FSEvents/RDCW/inotify)."""
+
+    def __init__(self, root: Path, cache_dir: Path, policy: IndexPolicy) -> None:
+        import watchfiles
+
+        self._watchfiles = watchfiles
+        self._root = root.resolve()
+        self._cache_resolved = cache_dir.resolve()
+        self._policy = policy
+        self._stop_evt = threading.Event()
+        self._queue: list[WatchEvent] = []
+        self._mu = threading.Lock()
+        self._thread = threading.Thread(
+            target=self._run, daemon=True, name="ontograph-watchfiles"
+        )
+        self._thread.start()
+
+    def _run(self) -> None:
+        wf = self._watchfiles
+        chg_create = getattr(wf.Change, "added", None)
+        chg_del = getattr(wf.Change, "deleted", None)
+
+        def _filter(_change: Any, raw_path: str) -> bool:
+            p = Path(raw_path)
+            try:
+                rel_parts = p.resolve().relative_to(self._root).parts
+            except (OSError, ValueError):
+                return False
+            if any(part in self._policy.excluded_dirs for part in rel_parts[:-1]):
+                return False
+            try:
+                if p.resolve().is_relative_to(self._cache_resolved):
+                    return False
+            except OSError:
+                return False
+            return True
+
+        with contextlib.suppress(Exception):
+            for changes in wf.watch(
+                self._root,
+                watch_filter=_filter,
+                stop_event=self._stop_evt,
+                debounce=80,
+                step=50,
+            ):
+                now_ms = time.monotonic() * 1000.0
+                batch: list[WatchEvent] = []
+                for chg, raw_path in changes:
+                    try:
+                        rel = Path(raw_path).resolve().relative_to(self._root).as_posix()
+                    except (OSError, ValueError):
+                        continue
+                    if chg == chg_create:
+                        kind = "create"
+                    elif chg == chg_del:
+                        kind = "delete"
+                    else:
+                        kind = "modify"
+                    batch.append(WatchEvent(kind, rel, event_ts_ms=now_ms))
+                if batch:
+                    with self._mu:
+                        self._queue.extend(batch)
+
+    def read_events(self, timeout_s: float = 0.0) -> list[WatchEvent]:
+        if timeout_s > 0.0:
+            self._stop_evt.wait(min(timeout_s, 0.1))
+        with self._mu:
+            if not self._queue:
+                return []
+            out = list(self._queue)
+            self._queue.clear()
+            return out
+
+    def close(self) -> None:
+        self._stop_evt.set()
+        self._thread.join(timeout=1.5)
+
+
 class WorkspaceWatcher:
     """Debounced, bounded-queue watcher with scan fallback and explicit reconciliation."""
 
@@ -319,7 +398,7 @@ class WorkspaceWatcher:
         self.max_queue_size = max(1, max_queue_size)
         self.verify_interval_flushes = max(0, verify_interval_flushes)
         self.backend = "polling"
-        self._inotify: _LinuxInotifyBackend | None = None
+        self._inotify: _LinuxInotifyBackend | _WatchfilesBackend | None = None
         self._lock = WatcherLock(self.cache_dir)
         self._mu = threading.Lock()
         self._pending_paths: set[str] = set()
@@ -587,10 +666,17 @@ class WorkspaceWatcher:
         finally:
             self.release_lock()
 
-    def start(self, *, prefer_inotify: bool = True) -> None:
-        """Start background watcher thread (Linux inotify with polling fallback)."""
+    def start(self, *, prefer_inotify: bool = True, prefer_watchfiles: bool = True) -> None:
+        """Start background watcher thread (watchfiles -> Linux inotify -> polling fallback)."""
         self.acquire_lock()
-        if prefer_inotify and sys.platform.startswith("linux"):
+        if prefer_watchfiles:
+            try:
+                self._inotify = _WatchfilesBackend(self.jail.root, self.cache_dir, self.policy)
+                self.backend = "watchfiles"
+            except Exception:
+                self._inotify = None
+                self.backend = "polling"
+        if self._inotify is None and prefer_inotify and sys.platform.startswith("linux"):
             try:
                 self._inotify = _LinuxInotifyBackend(self.jail.root, self.cache_dir, self.policy)
                 self.backend = "inotify"

@@ -241,11 +241,13 @@ def pack_task_context(
     ordered_items = sorted(res.items, key=_item_sort_key)
     all_cont = [h.token for h in res.expansion_handles]
 
-    # Try progressive shedding steps: full -> no excerpts -> fewer reasons/syms -> fewer items.
+    # Progressive Phase 7/v2 compiler shedding: rich primary/secondary code -> compact -> metadata.
     n_total = len(ordered_items)
     configs: list[tuple[int, int, int, int, int, bool, bool]] = []
+    ex_tiers = (3200, 2000, 1200, 600) if pol.max_bytes >= 6000 else (1800, 1000, 600)
     for k in (n_total, min(n_total, 10), min(n_total, 6), min(n_total, 4), min(n_total, 2), 1, 0):
-        configs.append((k, 600, 3, 2, 5, True, True))
+        for ex_b in ex_tiers:
+            configs.append((k, ex_b, 3, 2, 5, True, True))
         configs.append((k, 0, 2, 2, 4, True, True))
         configs.append((k, 0, 1, 1, 2, False, False))
 
@@ -258,7 +260,7 @@ def pack_task_context(
         pt = PathTable()
         packed_items: list[dict[str, Any]] = []
         used_cont: list[str] = []
-        for it in ordered_items[:k]:
+        for idx_i, it in enumerate(ordered_items[:k]):
             pid = pt.ref(it.path)
             entry: dict[str, Any] = {
                 "rk": it.rank,
@@ -279,17 +281,24 @@ def pack_task_context(
             if it.hub_dampened:
                 entry["hub"] = True
             if ex_bytes > 0 and it.source_excerpt:
+                item_ex_cap = ex_bytes if idx_i == 0 else max(480, int(ex_bytes * 0.65))
                 src_lines = it.source_excerpt.replace("\r\n", "\n").replace("\r", "\n").split("\n")
                 base_ls = max(1, int(getattr(it, "excerpt_line_start", 1) or 1))
                 c_ls, c_le, clipped, rc_ex, was_c, inc_ln = clip_lines_preserving_boundaries(
-                    src_lines, 1, len(src_lines), ex_bytes
+                    src_lines, 1, len(src_lines), item_ex_cap
                 )
                 if clipped:
                     entry["ls"] = base_ls + c_ls - 1
                     entry["le"] = base_ls + c_le - 1
                     entry["ex"] = clipped
+                    if idx_i == 0:
+                        entry["primary"] = True
                     if was_c or inc_ln:
                         entry["partial"] = True
+                    else:
+                        if bool(getattr(it, "excerpt_eof", False)) and entry["ls"] == 1:
+                            entry["whole"] = True
+                        entry["complete"] = True
                     if rc_ex or it.excerpt_redacted:
                         entry["red"] = True
             if it.expansion_token:

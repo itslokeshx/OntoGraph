@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from ontograph.inputs.processor import InputProcessor
     from ontograph.intelligence.contracts import CodebaseContext
     from ontograph.intelligence.service import CodebaseIntelligenceService
+    from ontograph.mcp.roi import WorkspaceROILedger
     from ontograph.snapshots import SnapshotHandle
 
 
@@ -78,6 +79,7 @@ class MCPAppState:
         self._expansions: BudgetedExpansionStore | None = None
         self._intelligence: CodebaseIntelligenceService | None = None
         self._lifecycle: WorkspaceLifecycleManager | None = None
+        self._roi: WorkspaceROILedger | None = None
         self._lazy_lock = threading.RLock()
         self._graph_cache_lock = threading.Lock()
         self._cached_graph_key: tuple[int, str, str] | None = None
@@ -187,6 +189,16 @@ class MCPAppState:
     def lifecycle(self, value: WorkspaceLifecycleManager) -> None:
         with self._lazy_lock:
             self._lifecycle = value
+
+    @property
+    def roi(self) -> WorkspaceROILedger:
+        if self._roi is None:
+            with self._lazy_lock:
+                if self._roi is None:
+                    from ontograph.mcp.roi import WorkspaceROILedger
+
+                    self._roi = WorkspaceROILedger(self.cache_dir)
+        return self._roi
 
     def start_prewarm(self) -> None:
         """Pre-warm read-only Snapshot + NumPy compact_gnn weights on a daemon thread."""

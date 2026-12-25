@@ -9,6 +9,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 INSTALL_ROOT="${ONTOGRAPH_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/ontograph}"
 BIN_DIR="${ONTOGRAPH_BIN_DIR:-$HOME/.local/bin}"
 TIER="light"
+WITH_GRAMMARS=0
 SOURCE_SPEC=""
 DRY_RUN=0
 VERIFY_ONLY=0
@@ -22,6 +23,7 @@ Usage: scripts/install.sh [options]
 
 Options:
   --light            Install zero-ML core + [mcp] runtime (default)
+  --with-grammars    Also install optional polyglot Tree-sitter grammars ([grammars])
   --with-lightgbm    Also install pinned LightGBM into isolated ml-venv
   --with-ml-cpu      Also install pinned CPU PyTorch + LightGBM + safetensors into isolated ml-venv
   --prefix DIR       Isolated install root (default: ~/.local/share/ontograph)
@@ -39,6 +41,7 @@ EOF
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --light) TIER="light"; shift ;;
+    --with-grammars) WITH_GRAMMARS=1; shift ;;
     --with-lightgbm) TIER="lightgbm"; shift ;;
     --with-ml-cpu) TIER="ml-cpu"; shift ;;
     --prefix)
@@ -200,10 +203,14 @@ trap cleanup_on_err EXIT
 rm -rf "$STAGE_DIR"
 write_state "staging" "creating_isolated_venv"
 
+EXTRAS="mcp"
+if [[ "$WITH_GRAMMARS" -eq 1 ]]; then
+  EXTRAS="mcp,grammars"
+fi
 if [[ -d "$SOURCE_SPEC" ]]; then
-  INSTALL_TARGET="${SOURCE_SPEC}[mcp]"
+  INSTALL_TARGET="${SOURCE_SPEC}[${EXTRAS}]"
 elif [[ "$SOURCE_SPEC" == *.whl ]]; then
-  INSTALL_TARGET="${SOURCE_SPEC}[mcp]"
+  INSTALL_TARGET="${SOURCE_SPEC}[${EXTRAS}]"
 else
   echo "error: --from must be a local directory or .whl file: $SOURCE_SPEC" >&2
   exit 2
@@ -261,6 +268,13 @@ EOF
     chmod 0755 "$TMP_WRAP"
     mv "$TMP_WRAP" "$WRAPPER"
   fi
+fi
+
+if [[ -d "$SOURCE_SPEC" && -d "$SOURCE_SPEC/artifacts/models/compact_typed_s42_full_v1" ]]; then
+  MODEL_DST="$INSTALL_ROOT/models/compact_typed_s42_full_v1"
+  mkdir -p "$MODEL_DST"
+  cp -f "$SOURCE_SPEC/artifacts/models/compact_typed_s42_full_v1/"* "$MODEL_DST/"
+  echo "  ✓ Provisioned local Pure-NumPy Compact GNN weights into $MODEL_DST"
 fi
 
 write_state "complete" "ok"

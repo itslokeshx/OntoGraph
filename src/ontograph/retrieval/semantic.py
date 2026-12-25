@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+import re
 import threading
 import time
 from collections import OrderedDict
@@ -13,6 +14,58 @@ from typing import Any, Protocol
 import numpy as np
 
 from ontograph.retrieval.diagnostics import redact_text
+
+_SUBWORD_CAMEL_RE = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+_SUBWORD_TOK_RE = re.compile(r"[A-Za-z][A-Za-z0-9_]{1,48}")
+_SUBWORD_STOP: frozenset[str] = frozenset(
+    {
+        "the",
+        "and",
+        "for",
+        "with",
+        "that",
+        "this",
+        "from",
+        "are",
+        "was",
+        "were",
+        "not",
+        "have",
+        "has",
+        "had",
+        "can",
+        "will",
+        "into",
+        "when",
+        "where",
+        "what",
+        "why",
+        "how",
+        "path",
+        "lang",
+        "sym",
+        "route",
+        "src",
+        "lib",
+        "app",
+        "def",
+        "class",
+        "return",
+        "import",
+        "const",
+        "let",
+        "var",
+        "function",
+        "async",
+        "await",
+        "self",
+        "none",
+        "true",
+        "false",
+        "null",
+        "undefined",
+    }
+)
 
 CARD_VERSION = "card-v1"
 DEFAULT_MAX_CACHE_BYTES = 32 * 1024 * 1024  # 32 MiB bounded cache
@@ -106,6 +159,102 @@ class DeterministicDoubleAdapter:
             vec = ((raw_u32 / np.float32(2**31)) - np.float32(1.0)).astype(np.float32)
             norm = float(np.linalg.norm(vec))
             out[i] = vec / norm if norm > 1e-9 else vec
+        return out
+
+
+def _stem_subword(tok: str) -> str:
+    s = tok.lower()
+    if len(s) <= 4:
+        return s
+    for suf in (
+        "ations",
+        "ation",
+        "ments",
+        "ment",
+        "ings",
+        "ing",
+        "ities",
+        "ity",
+        "ed",
+        "es",
+        "er",
+        "ly",
+        "s",
+    ):
+        if s.endswith(suf) and len(s) - len(suf) >= 3:
+            return s[: -len(suf)]
+    return s
+
+
+class LocalSubwordSemanticAdapter:
+    """Zero-dependency Pure-NumPy CPU subword + char n-gram semantic bridge.
+
+    Bridges morphological variants, compound identifiers, and vague-query vocabulary gaps
+    strictly locally in <15 ms without PyTorch, external APIs, or hardcoded domain dictionaries.
+    """
+
+    def __init__(self, *, dim: int = 256) -> None:
+        self.spec = EncoderSpec(
+            tier="tier1_subword",
+            model_id="local-subword-charngram-256",
+            model_digest="subword-v2",
+            tokenizer_id="ident-char34-v2",
+            dim=max(64, int(dim)),
+            max_tokens=256,
+            pooling="sum",
+            normalization="l2",
+            dtype="float32",
+        )
+
+    def available(self) -> bool:
+        return True
+
+    def _hash_slot(self, feature: str) -> tuple[int, float]:
+        digest = hashlib.blake2b(feature.encode("utf-8", "replace"), digest_size=8).digest()
+        val = int.from_bytes(digest, "little")
+        slot = val % self.spec.dim
+        sign = 1.0 if ((val >> 63) & 1) == 0 else -1.0
+        return slot, sign
+
+    def encode_texts(
+        self, texts: list[str], *, deadline_monotonic: float | None = None
+    ) -> np.ndarray:
+        dim = self.spec.dim
+        out = np.zeros((len(texts), dim), dtype=np.float32)
+        for i, text in enumerate(texts):
+            if deadline_monotonic is not None and time.monotonic() >= deadline_monotonic:
+                raise TimeoutError("Local subword semantic encoding deadline exceeded")
+            vec = np.zeros(dim, dtype=np.float32)
+            stems: list[str] = []
+            for raw in _SUBWORD_TOK_RE.findall(text)[:256]:
+                for part in _SUBWORD_CAMEL_RE.sub(" ", raw).split():
+                    for sub in part.split("_"):
+                        low = sub.lower()
+                        if len(low) < 2 or low in _SUBWORD_STOP:
+                            continue
+                        st = _stem_subword(low)
+                        stems.append(st)
+                        # Exact stem feature (highest weight)
+                        sl, sg = self._hash_slot(f"w:{st}")
+                        vec[sl] += sg * 2.0
+                        # Character 3-grams & 4-grams bridge compound & morphological drift
+                        padded = f"^{st}$"
+                        if len(padded) >= 4:
+                            for n_len, weight in ((3, 0.75), (4, 0.90)):
+                                if len(padded) < n_len:
+                                    continue
+                                for k in range(len(padded) - n_len + 1):
+                                    gram = f"c{n_len}:{padded[k : k + n_len]}"
+                                    g_sl, g_sg = self._hash_slot(gram)
+                                    vec[g_sl] += g_sg * weight
+            # Adjacent stem bigrams capture multi-word concept phrases
+            for a, b in zip(stems, stems[1:], strict=False):
+                if a != b:
+                    b_sl, b_sg = self._hash_slot(f"bg:{a}_{b}")
+                    vec[b_sl] += b_sg * 1.15
+            norm = float(np.linalg.norm(vec))
+            if norm > 1e-9:
+                out[i] = vec / np.float32(norm)
         return out
 
 

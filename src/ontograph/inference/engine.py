@@ -42,8 +42,12 @@ from ontograph.retrieval.contracts import (
     RetrievalRequest,
 )
 from ontograph.retrieval.features import FEATURE_SCHEMA_DIGEST
+from ontograph.retrieval.semantic_onnx import resolve_local_semantic_adapter
 from ontograph.retrieval.service import RetrievalService
-from ontograph.training.features import compute_c1_baseline_score
+from ontograph.training.features import (
+    compute_c1_baseline_score,
+    enforce_direct_anchor_protection,
+)
 from ontograph.workspace import WorkspaceJail
 
 
@@ -77,7 +81,13 @@ class InferenceEngine:
         self._lgb = LightGBMRanker(self.config)
         self._gnn = CompactGNNRanker(self.config)
         self._active_ranker: str | None = None
-        self._retrieval = RetrievalService(cached_graph_provider=cached_graph_provider)
+        sem_adapter = (
+            resolve_local_semantic_adapter() if self.config.enable_v2_semantic else None
+        )
+        self._retrieval = RetrievalService(
+            encoder=sem_adapter,
+            cached_graph_provider=cached_graph_provider,
+        )
         self._input_processor = InputProcessor(limits=input_limits)
 
     @property
@@ -645,6 +655,15 @@ class InferenceEngine:
         verified_log_path = processed.source_provenance.get("verified_log_path")
         # User assertions stay distinct; extracted evidence flows via precompiled_diagnostics
         # so the large diagnostic input is never compiled twice.
+        has_direct_frame_or_path = bool(
+            processed.user_assertions.explicit_paths
+            or any(not f.frame.third_party_hint for f in processed.frames)
+        )
+        use_v2_sem = bool(
+            self.config.enable_v2_semantic
+            and req_mode != RankingMode.LIGHT
+            and not has_direct_frame_or_path
+        )
         req = RetrievalRequest(
             workspace_root=str(canon_ws),
             cache_dir=str(cache_dir) if cache_dir is not None else None,
@@ -659,7 +678,7 @@ class InferenceEngine:
             profile=RetrievalProfile.DEFAULT,
             include_tests=diagnostic_input.include_tests,
             include_docs=diagnostic_input.include_docs,
-            enable_semantic=False,
+            enable_semantic=use_v2_sem,
             deadline_ms=diagnostic_input.deadline_ms,
             limit=max(1, min(200, int(diagnostic_input.limit))),
         )
@@ -712,6 +731,48 @@ class InferenceEngine:
             else np.zeros(0, dtype=np.float32)
         )
         pool_by_fid = {c.file_id: c for c in resp.full_pool}
+        # OGCSR v2 lifted multi-hop file graph propagation (bridges 3-hop CALLS & 4-hop HTTP/DATA)
+        if (
+            self.config.enable_lifted_graph
+            and len(scores) > 1
+            and req_mode != RankingMode.LIGHT
+        ):
+            try:
+                from ontograph.graph.lifted import (
+                    build_lifted_file_subgraph,
+                    propagate_lifted_scores,
+                )
+                from ontograph.snapshots import pin_snapshot
+
+                lifted_snap = pin_snapshot(
+                    canon_ws,
+                    cache_dir=Path(cache_dir) if cache_dir is not None else None,
+                )
+                try:
+                    lifted_g = build_lifted_file_subgraph(lifted_snap, inputs.file_ids[:128])
+                finally:
+                    lifted_snap.close()
+                if lifted_g.edges:
+                    s_arr = np.asarray(scores, dtype=np.float64)
+                    s_min = float(np.min(s_arr))
+                    s_max = float(np.max(s_arr))
+                    s_span = max(0.25, s_max - s_min)
+                    seed_map = {
+                        inputs.file_ids[i]: max(0.0, float(s_arr[i]) - s_min)
+                        for i in range(min(len(inputs.file_ids), 128))
+                    }
+                    prop_map = propagate_lifted_scores(lifted_g, seed_map, steps=2, alpha=0.22)
+                    if prop_map:
+                        adj_l = s_arr.copy()
+                        for idx_i, fid_i in enumerate(inputs.file_ids):
+                            if bool(inputs.is_direct_anchor[idx_i] > 0.5):
+                                continue
+                            p_val = prop_map.get(fid_i, 0.0)
+                            if p_val > 0.0:
+                                adj_l[idx_i] += 0.14 * s_span * p_val
+                        scores = adj_l.astype(scores.dtype, copy=False)
+            except Exception:
+                pass
         if len(scores) > 1 and req_mode != RankingMode.LIGHT:
             from ontograph.retrieval.lexical import (
                 extract_query_path_tokens,
@@ -741,6 +802,11 @@ class InferenceEngine:
                         elif adj_scores[idx_i] > 0.0:
                             adj_scores[idx_i] *= 1.0 + path_bonus
                 scores = adj_scores.astype(scores.dtype, copy=False)
+        # Strictly enforce direct-anchor protection so residual rankers never drop exact anchors
+        if len(scores) > 1 and bool(np.any(inputs.is_direct_anchor > 0.5)):
+            scores = enforce_direct_anchor_protection(
+                scores, inputs.is_direct_anchor
+            ).astype(scores.dtype, copy=False)
         order = deterministic_rank_order(scores)
         if not diagnostic_input.include_docs and len(order) > 1:
             from ontograph.retrieval.lexical import (

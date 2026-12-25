@@ -29,6 +29,56 @@ _TOKEN_EXTRACT_RE = re.compile(r"[^\s,;:(){}\[\]<>\"'`|!?=+*&^%$#@~\\]+")
 _IDENT_PART_RE = re.compile(r"[0-9A-Za-z_]+", re.UNICODE)
 _MAX_QUERY_TERMS = 32
 _MAX_TERM_LEN = 80
+_LOG_NOISE_ISO_TS_RE = re.compile(r"\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?\b")
+_LOG_NOISE_TIME_RE = re.compile(r"\b\d{2}:\d{2}:\d{2}(?:[.,]\d{1,6})?\b")
+_LOG_NOISE_UUID_RE = re.compile(
+    r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"
+)
+_LOG_NOISE_HEX_RE = re.compile(r"\b0x[0-9a-fA-F]{4,}\b")
+_LOG_NOISE_IP_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?\b")
+_LOG_MULTILINE_BOILERPLATE: frozenset[str] = frozenset(
+    {
+        "info",
+        "debug",
+        "trace",
+        "warn",
+        "warning",
+        "utc",
+        "gmt",
+        "stdout",
+        "stderr",
+        "localhost",
+        "timestamp",
+        "level",
+        "logger",
+        "heartbeat",
+        "healthcheck",
+        "ok",
+        "pid",
+        "tid",
+        "ms",
+        "redacted",
+        "ts",
+        "uuid",
+    }
+)
+_LINE_ERR_PRIO_RE = re.compile(
+    r"(?i)\b(error|exception|fatal|panic|failed|failure|timeout|timed\s+out|"
+    r"refused|denied|rejected|expired|corrupt|invalid|missing|deadlock|"
+    r"caused\s+by|traceback|uncaught|unhandled|http\s*[45]\d{2}|"
+    r"status(?:_code)?\s*[=:]\s*[45]\d{2}|ts\d{4,5}|err_[a-z0-9_]+)\b"
+)
+_LINE_FRAME_PRIO_RE = re.compile(
+    r'(?:File "[^"]+", line \d+|^\s*at\s+\S+|\.[cm]?[jt]sx?:\d+|'
+    r"\.(?:py|go|rs|java|kt|rb|php|cpp|c|h):\d+)"
+)
+_LINE_ROUTE_PRIO_RE = re.compile(
+    r"\b(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+/[A-Za-z0-9_./:{}\[\]-]+"
+)
+_LINE_ROUTINE_RE = re.compile(
+    r"(?i)^\s*(?:\[?(?:info|debug|trace)\]?[\s:|>-]|"
+    r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?\s+\[?(?:info|debug|trace)\]?\b)"
+)
 _STOPWORDS: frozenset[str] = frozenset(
     {
         "the",
@@ -454,13 +504,81 @@ class LexicalSearchOutput:
     all_bm25_by_id: dict[int, float] = field(default_factory=dict)
 
 
+def _is_pure_noise_number(token: str) -> bool:
+    if not token.isdigit():
+        return False
+    val = int(token)
+    return not (400 <= val <= 599)
+
+
+def _strip_log_noise(text: str) -> str:
+    s = _LOG_NOISE_ISO_TS_RE.sub(" ", text)
+    s = _LOG_NOISE_TIME_RE.sub(" ", s)
+    s = _LOG_NOISE_UUID_RE.sub(" ", s)
+    s = _LOG_NOISE_HEX_RE.sub(" ", s)
+    s = _LOG_NOISE_IP_RE.sub(" ", s)
+    return s
+
+
+def _prioritize_multiline_lines(raw_text: str) -> list[str]:
+    """Reorder multi-line queries/logs so error, route, frame, and rare anomaly lines lead."""
+    raw_lines = [ln.strip() for ln in raw_text.splitlines() if ln.strip()]
+    if len(raw_lines) < 4:
+        return raw_lines
+    tpl_counts: dict[str, int] = {}
+    normed: list[str] = []
+    for ln in raw_lines:
+        t = re.sub(r"\d+", "<N>", _strip_log_noise(ln)).strip().lower()[:120]
+        normed.append(t)
+        tpl_counts[t] = tpl_counts.get(t, 0) + 1
+    scored: list[tuple[int, int, str]] = []
+    seen_tpl: set[str] = set()
+    for idx, (ln, tpl) in enumerate(zip(raw_lines, normed, strict=True)):
+        if tpl in seen_tpl and tpl_counts[tpl] >= 3:
+            continue
+        seen_tpl.add(tpl)
+        is_routine = bool(_LINE_ROUTINE_RE.match(ln))
+        has_err = bool(_LINE_ERR_PRIO_RE.search(ln))
+        has_frame = bool(_LINE_FRAME_PRIO_RE.search(ln))
+        has_route = bool(_LINE_ROUTE_PRIO_RE.search(ln))
+        has_quote = '"' in ln or "'" in ln
+        cnt = tpl_counts[tpl]
+        sc = 0
+        if has_err:
+            sc += 120
+        if has_frame:
+            sc += 100
+        if has_route:
+            sc += 80
+        if has_quote and not is_routine:
+            sc += 35
+        if idx < 2 and not is_routine and not _LOG_NOISE_ISO_TS_RE.match(ln):
+            sc += 65
+        if cnt <= 2 and not is_routine:
+            sc += 40
+        if is_routine and not has_err:
+            sc -= 90
+        if cnt >= 4 and not has_err:
+            sc -= 60
+        scored.append((-sc, idx, _strip_log_noise(ln)))
+    scored.sort(key=lambda item: (item[0], item[1]))
+    return [ln for _neg, _idx, ln in scored]
+
+
 def tokenize_query_terms(raw_text: str, *, include_stopwords: bool = False) -> tuple[str, ...]:
     """Deterministic Unicode + camelCase/snake_case/kebab-case/path/error-code tokenizer."""
     if not raw_text:
         return ()
+    non_empty_lines = [ln for ln in raw_text.splitlines() if ln.strip()]
+    is_multiline_log = len(non_empty_lines) >= 4
+    text_to_scan = (
+        "\n".join(_prioritize_multiline_lines(raw_text))
+        if is_multiline_log
+        else _LOG_NOISE_ISO_TS_RE.sub(" ", raw_text)
+    )
     out: list[str] = []
     seen: set[str] = set()
-    for chunk in _TOKEN_EXTRACT_RE.findall(raw_text):
+    for chunk in _TOKEN_EXTRACT_RE.findall(text_to_scan):
         cleaned = chunk.strip("._-:/")
         if not cleaned:
             continue
@@ -470,10 +588,14 @@ def tokenize_query_terms(raw_text: str, *, include_stopwords: bool = False) -> t
             if not p or len(p) > _MAX_TERM_LEN:
                 continue
             low_p = p.lower()
+            if is_multiline_log and (
+                low_p in _LOG_MULTILINE_BOILERPLATE or _is_pure_noise_number(low_p)
+            ):
+                continue
             if (
                 (include_stopwords or low_p not in _STOPWORDS)
                 and low_p not in seen
-                and (len(low_p) >= 2 or low_p.isdigit())
+                and (len(low_p) >= 2 or (low_p.isdigit() and not is_multiline_log))
             ):
                 seen.add(low_p)
                 out.append(p)
@@ -482,6 +604,10 @@ def tokenize_query_terms(raw_text: str, *, include_stopwords: bool = False) -> t
                 for sub in sub_raw.split("_"):
                     sub_c = sub.strip()
                     low_s = sub_c.lower()
+                    if is_multiline_log and (
+                        low_s in _LOG_MULTILINE_BOILERPLATE or _is_pure_noise_number(low_s)
+                    ):
+                        continue
                     if (
                         len(low_s) >= 2
                         and (include_stopwords or low_s not in _STOPWORDS)
@@ -492,6 +618,38 @@ def tokenize_query_terms(raw_text: str, *, include_stopwords: bool = False) -> t
             if len(out) >= _MAX_QUERY_TERMS:
                 return tuple(out[:_MAX_QUERY_TERMS])
     return tuple(out[:_MAX_QUERY_TERMS])
+
+
+def distill_log_query_terms(diag: Any, *, max_terms: int = 24) -> tuple[str, ...]:
+    """Extract high-signal FTS & span-selection terms from all distilled diagnostic channels."""
+    if diag is None or max_terms <= 0:
+        return ()
+    parts: list[str] = []
+    parts.extend(str(x) for x in (getattr(diag, "error_codes", ()) or ())[:8])
+    parts.extend(str(x) for x in (getattr(diag, "failing_tests", ()) or ())[:4])
+    parts.extend(str(x) for x in (getattr(diag, "exception_chain", ()) or ())[:6])
+    parts.extend(str(x) for x in (getattr(diag, "error_messages", ()) or ())[:10])
+    for item in (getattr(diag, "http_routes", ()) or ())[:8]:
+        if isinstance(item, (tuple, list)) and len(item) >= 2:
+            parts.append(str(item[1]))
+    parts.extend(str(x) for x in (getattr(diag, "literals", ()) or ())[:12])
+    parts.extend(str(x) for x in (getattr(diag, "rare_templates", ()) or ())[:8])
+    if not parts:
+        return ()
+    cleaned_blob = "\n".join(_strip_log_noise(p) for p in parts if p)
+    terms: list[str] = []
+    seen: set[str] = set()
+    for tok in tokenize_query_terms(cleaned_blob):
+        low = tok.lower()
+        if low in _LOG_MULTILINE_BOILERPLATE or _is_pure_noise_number(low):
+            continue
+        if low in seen:
+            continue
+        seen.add(low)
+        terms.append(tok)
+        if len(terms) >= max_terms:
+            break
+    return tuple(terms)
 
 
 def build_literal_safe_fts_expr(
