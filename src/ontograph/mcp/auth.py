@@ -36,15 +36,15 @@ _EXTRA_SECRET_GLOBS: tuple[str, ...] = (
 
 def is_secret_relative_path(rel_path: str) -> bool:
     """Return True if a workspace-relative path targets excluded secrets or credential files."""
-    parts = PurePosixPath(rel_path).parts
+    parts = PurePosixPath(rel_path.replace("\\", "/")).parts
     for seg in parts[:-1]:
-        if seg in (".git", ".ssh", ".gnupg", ".aws") and seg in DEFAULT_EXCLUDED_DIRS | {
-            ".ssh",
-            ".gnupg",
-            ".aws",
-        }:
+        if seg.lower() in (".git", ".ssh", ".gnupg", ".aws") and seg.lower() in (
+            DEFAULT_EXCLUDED_DIRS | {".ssh", ".gnupg", ".aws"}
+        ):
             return True
     name = parts[-1].lower() if parts else ""
+    if name == ".git":
+        return True
     if name in DEFAULT_SENSITIVE_ALLOWLIST:
         return False
     if name in BLOCKED_SECRET_FILENAMES:

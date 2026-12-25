@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -149,12 +150,19 @@ def default_cache_root() -> Path:
     xdg = os.environ.get("XDG_CACHE_HOME")
     if xdg:
         return Path(xdg).expanduser() / "ontograph"
+    if sys.platform == "win32":
+        local_app = os.environ.get("LOCALAPPDATA")
+        if local_app:
+            return Path(local_app) / "ontograph" / "cache"
     return Path.home() / ".cache" / "ontograph"
 
 
 def workspace_id_for(canonical_root: Path) -> str:
     """Compute a deterministic workspace identifier from a canonical root path."""
-    digest = hashlib.sha256(os.path.realpath(canonical_root).encode("utf-8", "surrogateescape"))
+    real = os.path.realpath(canonical_root)
+    if sys.platform == "win32":
+        real = os.path.normcase(real)
+    digest = hashlib.sha256(real.encode("utf-8", "surrogateescape"))
     return digest.hexdigest()[:16]
 
 
@@ -188,7 +196,7 @@ class IndexPolicy:
     max_cache_bytes: int | None = None
     max_retained_generations: int = 2
     min_free_disk_bytes: int = 32 * 1024 * 1024
-    pack_cas_blobs: bool = False
+    pack_cas_blobs: bool = True
     scip_index_path: str | None = None
     enable_scip_provider: bool = False
     auto_discover_scip: bool = True

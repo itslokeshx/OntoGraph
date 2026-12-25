@@ -202,6 +202,15 @@ def enforce_cache_quotas(
     for idx, (gen, item) in enumerate(old_unleased_gens):
         if idx < keep_extra and policy.max_cache_bytes is None:
             kept_gens.add(gen)
+            mpath = item / "manifest.json"
+            if mpath.is_file():
+                with contextlib.suppress(OSError, ValueError):
+                    import json
+
+                    mf = json.loads(mpath.read_text(encoding="utf-8"))
+                    prel = mf.get("payload_dir")
+                    if isinstance(prel, str) and prel:
+                        kept_payloads.add((item / prel).resolve())
             continue
         sz = sum(f.stat().st_size for f in item.rglob("*") if f.is_file())
         evict_candidates.append({"kind": "old_gen", "gen": gen, "path": item.name, "bytes": sz})
@@ -274,6 +283,8 @@ def purge_workspace_cache(cache_dir: Path, *, dry_run: bool = False) -> dict[str
         }
     if not dry_run and cache_dir.is_dir():
         for ch in cache_dir.rglob("*"):
+            if ch.is_symlink():
+                continue
             with contextlib.suppress(OSError):
                 os.chmod(ch, 0o700 if ch.is_dir() else 0o600)
         shutil.rmtree(cache_dir)

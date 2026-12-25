@@ -439,7 +439,7 @@ def discover_graph_candidates(
                             or (hop < prev.hop)
                             or (hop == prev.hop and step_score > prev.score)
                         ):
-                            if prev is None and len(discovered_files) >= max_new_files:
+                            if prev is None and len(discovered_files) >= max_new_files * 3:
                                 continue
                             fpath, flang, fsha, fparse = file_meta[d_fid]
                             discovered_files[d_fid] = DiscoveredFile(

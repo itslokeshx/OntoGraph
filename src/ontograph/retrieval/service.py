@@ -564,7 +564,7 @@ class RetrievalService:
                     query_for_fts,
                     limit=max(48, broaden_cap or request.max_broaden_files)
                     if explicit_broaden
-                    else 160,
+                    else 256,
                     weights=weights,
                     include_tests=request.include_tests
                     or request.profile == RetrievalProfile.PLAIN_BM25,
@@ -656,11 +656,15 @@ class RetrievalService:
                     degraded.append(f"semantic_{sem_stats['status'].lower()}")
             stage_ms["semantic"] = (time.perf_counter() - t_s) * 1000.0
 
-            # Build P0 union IDs deterministically (exact + lexical + optional semantic)
+            # Build P0 union IDs deterministically (structural exact -> lexical -> literal -> sem)
             p0_seed_ids: list[int] = []
             p0_seen: set[int] = set()
             evidence_sym_ids: list[int] = []
+            literal_matches: list[Any] = []
             for em in exact_matches:
+                if em.match_kind == "literal":
+                    literal_matches.append(em)
+                    continue
                 if em.file_id not in p0_seen:
                     p0_seen.add(em.file_id)
                     p0_seed_ids.append(em.file_id)
@@ -670,6 +674,10 @@ class RetrievalService:
                 if lh.file_id not in p0_seen:
                     p0_seen.add(lh.file_id)
                     p0_seed_ids.append(lh.file_id)
+            for em in literal_matches:
+                if em.file_id not in p0_seen:
+                    p0_seen.add(em.file_id)
+                    p0_seed_ids.append(em.file_id)
             for sh in sem_hits:
                 if sh[0] not in p0_seen:
                     p0_seen.add(sh[0])
@@ -685,9 +693,10 @@ class RetrievalService:
             )
             if graph_enabled:
                 q_low = request.query_text.lower()
-                has_ui_hint = any(
-                    tok in q_low
-                    for tok in ("button", "click", "ui", "form", "modal", "page", "render")
+                import re as _re_ui
+
+                has_ui_hint = bool(
+                    _re_ui.search(r"\b(?:button|click|ui|form|modal|page|render)\b", q_low)
                 )
                 disc = discover_graph_candidates(
                     snap,
@@ -760,7 +769,8 @@ class RetrievalService:
                 RetrievalProfile.LEXICAL,
                 RetrievalProfile.PLAIN_BM25,
             ):
-                if len(p0_seen) + len(disc.discovered) == 0:
+                cur_pool_n = len(p0_seen) + len(disc.discovered)
+                if cur_pool_n < 10 or lex_probe.matched_term_fraction < 0.35:
                     rec_out = run_fts_bm25_prefix_recovery(
                         snap,
                         query_for_fts,
@@ -769,11 +779,26 @@ class RetrievalService:
                         include_tests=request.include_tests,
                         include_docs=request.include_docs,
                     )
-                    recovery_hits = rec_out.hits
-                    if recovery_hits:
-                        degraded.append("auto_broadened:zero_pool_prefix_recovery")
-                    elif broaden_reason:
-                        degraded.append(f"auto_broadened:{broaden_reason}")
+                    if cur_pool_n == 0:
+                        recovery_hits = rec_out.hits
+                        if recovery_hits:
+                            degraded.append("auto_broadened:zero_pool_prefix_recovery")
+                        elif broaden_reason:
+                            degraded.append(f"auto_broadened:{broaden_reason}")
+                    else:
+                        wide_out = run_fts_bm25(
+                            snap,
+                            query_for_fts,
+                            limit=500,
+                            weights=weights,
+                            include_tests=request.include_tests,
+                            include_docs=request.include_docs,
+                        )
+                        seen_w = {h.file_id for h in wide_out.hits}
+                        recovery_hits = list(wide_out.hits) + [
+                            h for h in rec_out.hits if h.file_id not in seen_w
+                        ]
+                        degraded.append("auto_broadened:low_coverage_prefix_recovery")
                 else:
                     wide_out = run_fts_bm25(
                         snap,
@@ -842,8 +867,15 @@ class RetrievalService:
             feat_bundle: dict[str, Any] | None = None
             if emit_features:
                 ordered_states = [pool[c.file_id] for c in ranked]
-                fsize_rows = snap.conn.execute("SELECT file_id, size FROM files").fetchall()
-                file_sizes = {int(r[0]): int(r[1]) for r in fsize_rows}
+                wanted_fids = sorted({st.file_id for st in ordered_states})
+                file_sizes: dict[int, int] = {}
+                for i_fs in range(0, len(wanted_fids), 400):
+                    ch_fs = wanted_fids[i_fs : i_fs + 400]
+                    ph_fs = ",".join("?" for _ in ch_fs)
+                    for r_fs in snap.conn.execute(
+                        f"SELECT file_id, size FROM files WHERE file_id IN ({ph_fs})", ch_fs
+                    ).fetchall():
+                        file_sizes[int(r_fs[0])] = int(r_fs[1])
                 frame_counts: dict[int, int] = {}
                 for em in exact_matches:
                     if em.match_kind == "stack_frame":
@@ -1132,14 +1164,16 @@ class RetrievalService:
         cdir = Path(st.cache_dir) if st.cache_dir else None
         try:
             snap, _fb, _ws = _open_snapshot_or_lexical_fallback(
-                Path(st.workspace_root), cache_dir=cdir
+                Path(st.workspace_root),
+                cache_dir=cdir,
+                cached_graph_provider=self._cached_graph_provider,
             )
             try:
                 cur_gen = snap.generation
             finally:
                 snap.close()
         except Exception:
-            cur_gen = st.generation
+            cur_gen = -1
 
         if cur_gen != st.generation:
             dummy = RetrievalRequest(

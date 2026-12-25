@@ -49,7 +49,7 @@ def test_format_progress_update_states() -> None:
     assert format_progress_update({"st": "READY", "disc": 42, "idx": 42}) == (
         42.0,
         42.0,
-        "READY (42 indexed)",
+        "READY 100% (42 indexed)",
     )
     assert format_progress_update(
         {
@@ -60,7 +60,7 @@ def test_format_progress_update_states() -> None:
             "eta_ms": 3200,
             "eta_q": True,
         }
-    ) == (120.0, 500.0, "INDEXING 120/500 (eta 3.2s)")
+    ) == (120.0, 500.0, "INDEXING 24.0% (120/500) (eta 3.2s)")
     assert format_progress_update(
         {"st": "DISCOVERING", "stg": "walking", "proc": 0, "disc": 0}
     ) == (
@@ -158,7 +158,7 @@ def test_mcp_progress_emits_throttled_and_handles_errors(tmp_path: Path) -> None
 
         anyio.run(_scenario)
         assert len(ctx.events) >= 1
-        assert ctx.events[0] == (25.0, 100.0, "INDEXING 25/100 (extracting)")
+        assert ctx.events[0] == (25.0, 100.0, "INDEXING 25.0% (25/100) (extracting)")
         assert any(ev[0] == 75.0 for ev in ctx.events)
     finally:
         state.close()

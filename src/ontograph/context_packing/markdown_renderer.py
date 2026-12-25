@@ -52,18 +52,29 @@ def _resolve_path(paths: list[str], idx: Any) -> str:
 
 
 def _code_fence(text: str, lang: str) -> list[str]:
-    fence = "````" if "```" in text else "```"
+    max_run = 0
+    cur = 0
+    for ch in text:
+        if ch == "`":
+            cur += 1
+            if cur > max_run:
+                max_run = cur
+        else:
+            cur = 0
+    fence = "`" * max(3, max_run + 1)
     return [f"{fence}{lang}", text, fence]
 
 
 MAX_INLINE_MARKDOWN_BYTES = 9_800
 
 
-def _cap_bug_markdown_inline(doc: dict[str, Any], text: str, *, omit_tests: bool) -> str:
-    """Keep rendered bug Markdown strictly <= 9.8 KiB so MCP clients never spill to disk."""
-    if len(text.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
-        return text
-    # Progressively trim non-primary metadata/siblings cleanly at structural boundaries.
+def cap_bug_markdown_doc(
+    doc: dict[str, Any], *, omit_tests: bool = False
+) -> tuple[dict[str, Any], str]:
+    """Trim bug_localization doc so rendered Markdown <= 9.8 KiB; return (actual_doc, text)."""
+    rendered = _render_bug_localization_raw(doc, omit_tests=omit_tests)
+    if len(rendered.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
+        return doc, rendered
     trimmed = dict(doc)
     items = [dict(it) for it in doc.get("items", ()) if isinstance(it, dict)]
     trimmed["items"] = items
@@ -73,11 +84,11 @@ def _cap_bug_markdown_inline(doc: dict[str, Any], text: str, *, omit_tests: bool
         trimmed["outline"] = trimmed["outline"][:4]
         cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
         if len(cand.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
-            return cand
+            return trimmed, cand
         trimmed["outline"] = []
         cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
         if len(cand.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
-            return cand
+            return trimmed, cand
 
     # Pass 2: pop trailing secondary sibling spans (never primary body)
     while True:
@@ -85,31 +96,31 @@ def _cap_bug_markdown_inline(doc: dict[str, Any], text: str, *, omit_tests: bool
         for it in reversed(items):
             spans = it.get("spans")
             if isinstance(spans, list) and spans:
-                it["spans"] = spans[:-1]
+                it["spans"] = list(spans[:-1])
                 popped = True
                 break
         if not popped:
             break
         cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
         if len(cand.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
-            return cand
+            return trimmed, cand
 
-    # Pass 3: drop non-primary file bodies from lowest rank upward
+    # Pass 3: drop non-primary file bodies from lowest rank upward and clear delivery flags
     for it in reversed(items):
         if it.get("primary") or not it.get("ex"):
             continue
-        it.pop("ex", None)
-        it.pop("spans", None)
+        for k_drop in ("ex", "spans", "complete", "whole", "ls", "le", "folded", "partial"):
+            it.pop(k_drop, None)
         cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
         if len(cand.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
-            return cand
+            return trimmed, cand
 
-    return _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
+    return trimmed, _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
 
 
 def _render_bug_localization(doc: dict[str, Any], *, omit_tests: bool = False) -> str:
-    rendered = _render_bug_localization_raw(doc, omit_tests=omit_tests)
-    return _cap_bug_markdown_inline(doc, rendered, omit_tests=omit_tests)
+    _trimmed, rendered = cap_bug_markdown_doc(doc, omit_tests=omit_tests)
+    return rendered
 
 
 def _render_bug_localization_raw(doc: dict[str, Any], *, omit_tests: bool = False) -> str:
@@ -119,8 +130,12 @@ def _render_bug_localization_raw(doc: dict[str, Any], *, omit_tests: bool = Fals
     items = [it for it in doc.get("items", ()) if isinstance(it, dict)]
     out: list[str] = [f"# Bug Localization ({st}, {ranker})"]
 
-    has_complete_file = any(it.get("whole") for it in items)
-    has_complete_span = any(it.get("complete") for it in items)
+    has_complete_file = any(
+        isinstance(it.get("ex"), str) and it.get("ex") and it.get("whole") for it in items
+    )
+    has_complete_span = any(
+        isinstance(it.get("ex"), str) and it.get("ex") and it.get("complete") for it in items
+    )
     if has_complete_file or has_complete_span:
         out.append(
             "> Complete code included below. Do NOT re-read delivered line ranges natively or "
@@ -163,34 +178,58 @@ def _render_bug_localization_raw(doc: dict[str, Any], *, omit_tests: bool = Fals
                 flags.append("FOLDED")
             elif it.get("partial"):
                 flags.append("PARTIAL")
-            ftag = f" [{', '.join(flags)}]" if flags else ""
             lang = _lang_for_path(p)
             is_hash = lang in ("python", "ruby", "bash")
-            out.append(f"\n## #{rk} {p}:{ls}-{le}{ftag}")
-            out.extend(
-                _code_fence(
-                    compact_verbose_docstrings(ex, int(ls), hash_comments=is_hash),
-                    lang,
-                )
+            allow_compact = lang in (
+                "python",
+                "ruby",
+                "bash",
+                "javascript",
+                "typescript",
+                "java",
+                "go",
+                "rust",
+                "c",
+                "cpp",
+                "csharp",
+                "kotlin",
+                "swift",
+                "php",
+                "dart",
             )
+            rendered_ex = (
+                compact_verbose_docstrings(ex, int(ls), hash_comments=is_hash)
+                if allow_compact
+                else ex
+            )
+            if rendered_ex != ex and "COMPLETE FILE" in flags:
+                flags = [f for f in flags if f != "COMPLETE FILE"] + ["COMPACTED"]
+            elif rendered_ex != ex and "COMPLETE" in flags:
+                flags = [f for f in flags if f != "COMPLETE"] + ["COMPACTED"]
+            ftag = f" [{', '.join(flags)}]" if flags else ""
+            out.append(f"\n## #{rk} {p}:{ls}-{le}{ftag}")
+            out.extend(_code_fence(rendered_ex, lang))
             for sp in it.get("spans", ()):
                 if not isinstance(sp, dict) or not sp.get("ex"):
                     continue
                 sym = f" {sp['sym']}" if sp.get("sym") else ""
-                if sp.get("complete"):
+                sp_ls = int(sp.get("ls") or 1)
+                sp_raw = str(sp["ex"])
+                sp_rendered = (
+                    compact_verbose_docstrings(sp_raw, sp_ls, hash_comments=is_hash)
+                    if allow_compact
+                    else sp_raw
+                )
+                if sp.get("complete") and sp_rendered == sp_raw:
                     sflag = " [COMPLETE]"
+                elif sp.get("complete"):
+                    sflag = " [COMPACTED]"
                 elif sp.get("folded"):
                     sflag = " [FOLDED]"
                 else:
                     sflag = " [PARTIAL]"
-                sp_ls = int(sp.get("ls") or 1)
                 out.append(f"### {p}:{sp_ls}-{sp.get('le')}{sym}{sflag}")
-                out.extend(
-                    _code_fence(
-                        compact_verbose_docstrings(str(sp["ex"]), sp_ls, hash_comments=is_hash),
-                        lang,
-                    )
-                )
+                out.extend(_code_fence(sp_rendered, lang))
         else:
             if not (omit_tests and is_test_path(p)):
                 unexpanded.append(f"#{rk} {p}")
@@ -315,6 +354,12 @@ def _render_dependency_trace(doc: dict[str, Any]) -> str:
             "All static edges for this target were already delivered earlier in this session. "
             "Stop exploring and answer."
         )
+        if doc.get("cycles"):
+            out.append("\n## Cycles")
+            for c in doc["cycles"]:
+                out.append(f"- {' -> '.join(str(x) for x in c)}")
+        if doc.get("note"):
+            out.append(f"\nNote: {doc['note']}")
         return "\n".join(out)
     for e in doc.get("edges", ()):
         if isinstance(e, list) and len(e) >= 5:

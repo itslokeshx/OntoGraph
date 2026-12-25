@@ -88,14 +88,22 @@ _CACHE_LOCK = threading.Lock()
 _LANG_CACHE: dict[str, tuple[tree_sitter.Language, tree_sitter.Query | None] | None] = {}
 
 
+_TAGS_AVAIL_CACHE: bool | None = None
+
+
 def is_universal_tags_available() -> bool:
     """Return True when optional `tree-sitter-language-pack` is installed and enabled."""
+    global _TAGS_AVAIL_CACHE
     if os.environ.get("ONTOGRAPH_DISABLE_UNIVERSAL_TAGS") == "1":
         return False
+    if _TAGS_AVAIL_CACHE is not None:
+        return _TAGS_AVAIL_CACHE
     try:
-        return importlib.util.find_spec("tree_sitter_language_pack") is not None
+        avail = importlib.util.find_spec("tree_sitter_language_pack") is not None
     except (ImportError, ValueError):
-        return False
+        avail = False
+    _TAGS_AVAIL_CACHE = avail
+    return avail
 
 
 def _load_language_and_query(
@@ -369,33 +377,38 @@ def extract_universal_tags(
             containers.append((bs, be, qualname, subtype))
 
     all_sym_spans.sort(key=lambda s: (s[0], -(s[1] - s[0])))
-
-    def _owner_for(bs: int, be: int) -> str:
+    raw_calls_sorted = sorted(raw_calls, key=lambda c: (c[0], -(c[1] - c[0])))
+    sym_idx = 0
+    sym_n = len(all_sym_spans)
+    active_syms: list[tuple[int, int, str]] = []
+    calls: list[ExtractedCall] = []
+    for bs, be, ls, le, name, expr, recv in raw_calls_sorted:
+        while sym_idx < sym_n and all_sym_spans[sym_idx][0] <= bs:
+            active_syms.append(all_sym_spans[sym_idx])
+            sym_idx += 1
+        active_syms = [sp for sp in active_syms if sp[1] >= bs]
         owner = "<module>"
         best_span = 1 << 60
-        for s_bs, s_be, s_q in all_sym_spans:
+        for s_bs, s_be, s_q in active_syms:
             if s_bs <= bs and be <= s_be:
                 width = s_be - s_bs
                 if width < best_span:
                     best_span = width
                     owner = s_q
-        return owner
-
-    calls: list[ExtractedCall] = [
-        ExtractedCall(
-            owner_qualname=_owner_for(bs, be),
-            raw_name=name,
-            raw_expr=expr,
-            byte_start=bs,
-            byte_end=be,
-            line_start=ls,
-            line_end=le,
-            receiver_expr=recv,
-            arity=_extract_arity(expr, name),
-            reliability="tags_ast",
+        calls.append(
+            ExtractedCall(
+                owner_qualname=owner,
+                raw_name=name,
+                raw_expr=expr,
+                byte_start=bs,
+                byte_end=be,
+                line_start=ls,
+                line_end=le,
+                receiver_expr=recv,
+                arity=_extract_arity(expr, name),
+                reliability="tags_ast",
+            )
         )
-        for bs, be, ls, le, name, expr, recv in raw_calls
-    ]
 
     imports: list[ExtractedImport] = []
     _extract_imports(source_bytes, root, imports)

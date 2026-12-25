@@ -83,12 +83,12 @@ def is_forbidden_workspace_root(path: Path) -> bool:
 def is_within_allowed_roots(path: Path, allowed_roots: tuple[Path, ...]) -> bool:
     if not allowed_roots:
         return True
+    p_cmp = os.path.normcase(str(path))
     for root in allowed_roots:
-        try:
-            path.relative_to(root)
+        r_cmp = os.path.normcase(str(root))
+        r_pref = r_cmp if r_cmp.endswith(os.sep) else r_cmp + os.sep
+        if p_cmp == r_cmp or p_cmp.startswith(r_pref):
             return True
-        except ValueError:
-            continue
     return False
 
 
@@ -112,7 +112,7 @@ def parse_file_uri(uri: str) -> Path:
             "REMOTE_ROOT_REJECTED",
             "Root URI must not contain query or fragment components.",
         )
-    raw_path = urllib.request.url2pathname(urllib.parse.unquote(parsed.path))
+    raw_path = urllib.request.url2pathname(parsed.path)
     if not raw_path or "\x00" in raw_path:
         raise WorkspaceResolutionError("REMOTE_ROOT_REJECTED", "Empty file URI path.")
     p = Path(raw_path)
@@ -141,12 +141,16 @@ def nearest_repo_root(
     the nested repo's own `.git`).
     """
     cur = start
-    home = Path(os.path.realpath(Path.home()))
+    home: Path | None = None
+    try:
+        home = Path(os.path.realpath(Path.home()))
+    except Exception:
+        home = None
     while True:
         if (cur / ".git").exists():
             return cur, cur != start
         parent = cur.parent
-        if parent in (cur, home) or is_filesystem_root(parent):
+        if parent == cur or (home is not None and parent == home) or is_filesystem_root(parent):
             return start, False
         if allowed_roots and not is_within_allowed_roots(parent, allowed_roots):
             return start, False

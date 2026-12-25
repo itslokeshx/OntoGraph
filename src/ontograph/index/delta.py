@@ -511,7 +511,7 @@ def plan_and_expand_closure(
             affected_scope_ids=(),
             changed_edge_keys=("cochange:*",),
             changed_graph_partitions=("cochange",),
-            full_rebuild_reason="cochange_only_refresh" if False else None,
+            full_rebuild_reason=None,
             unresolved_dependencies=(),
             expected_work_counts={"parse": 0, "resolve_files": 0, "fts": 0, "cochange_only": 1},
         )
@@ -597,9 +597,11 @@ def plan_and_expand_closure(
             if mounters:
                 for rk in old_r ^ new_r:
                     meth_s, _, path_s = rk.partition(":")
+                    esc_path = path_s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
                     for rrow in conn.execute(
-                        "SELECT DISTINCT file_path FROM lookup_deps WHERE dep_key LIKE ?",
-                        (f"route:{meth_s}:%{path_s}",),
+                        "SELECT DISTINCT file_path FROM lookup_deps "
+                        "WHERE dep_key LIKE ? ESCAPE '\\'",
+                        (f"route:{meth_s}:%{esc_path}",),
                     ).fetchall():
                         extra_dir_files.add(str(rrow[0]))
 
@@ -621,9 +623,11 @@ def plan_and_expand_closure(
                 for rk in mf_s.routes:
                     seed_keys.add(f"route:{rk}")
                     meth_s, _, path_s = rk.partition(":")
+                    esc_path = path_s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
                     for rrow in conn.execute(
-                        "SELECT DISTINCT file_path FROM lookup_deps WHERE dep_key LIKE ?",
-                        (f"route:{meth_s}:%{path_s}",),
+                        "SELECT DISTINCT file_path FROM lookup_deps "
+                        "WHERE dep_key LIKE ? ESCAPE '\\'",
+                        (f"route:{meth_s}:%{esc_path}",),
                     ).fetchall():
                         extra_dir_files.add(str(rrow[0]))
 
@@ -652,8 +656,9 @@ def plan_and_expand_closure(
             cdir_p = posixpath.dirname(p)
             bname = posixpath.basename(p)
             if cdir_p:
+                esc_cdir = cdir_p.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
                 rows = conn.execute(
-                    "SELECT path FROM files WHERE path LIKE ?", (f"{cdir_p}/%",)
+                    "SELECT path FROM files WHERE path LIKE ? ESCAPE '\\'", (f"{esc_cdir}/%",)
                 ).fetchall()
                 for r in rows:
                     extra_dir_files.add(str(r[0]))
@@ -1162,8 +1167,8 @@ def _reconcile_table_rows(
         ext = extractions[p]
         assert entry.sha256 is not None
         pstat_str = str(ext.parse_status)
-        comp_path = cas.blob_path(entry.sha256)
-        comp_size = comp_path.stat().st_size if comp_path.is_file() else entry.size
+        stored_sz = cas.stored_size(entry.sha256)
+        comp_size = stored_sz if stored_sz is not None else entry.size
         conn.execute(
             "INSERT OR IGNORE INTO source_blobs(sha256, size, compressed_size, "
             "encoding, encoding_reliable, line_ending, bom, ref_count, created_gen) "
@@ -1181,24 +1186,24 @@ def _reconcile_table_rows(
         )
         if p in existing_files:
             fid, old_sha, old_pstat = existing_files[p]
+            conn.execute(
+                "UPDATE files SET language=?, sha256=?, size=?, mtime_ns=?, "
+                "parse_status=?, generation=?, encoding=?, encoding_reliable=?, "
+                "line_ending=? WHERE file_id=?",
+                (
+                    entry.language or "text",
+                    entry.sha256,
+                    entry.size,
+                    entry.mtime_ns,
+                    pstat_str,
+                    next_gen,
+                    entry.encoding or "utf-8",
+                    int(entry.encoding_reliable),
+                    entry.line_ending or "none",
+                    fid,
+                ),
+            )
             if old_sha != entry.sha256 or old_pstat != pstat_str:
-                conn.execute(
-                    "UPDATE files SET language=?, sha256=?, size=?, mtime_ns=?, "
-                    "parse_status=?, generation=?, encoding=?, encoding_reliable=?, "
-                    "line_ending=? WHERE file_id=?",
-                    (
-                        entry.language or "text",
-                        entry.sha256,
-                        entry.size,
-                        entry.mtime_ns,
-                        pstat_str,
-                        next_gen,
-                        entry.encoding or "utf-8",
-                        int(entry.encoding_reliable),
-                        entry.line_ending or "none",
-                        fid,
-                    ),
-                )
                 wc["sql_files_touched"] += 1
             if old_sha != entry.sha256:
                 if partial_inventory:
@@ -1207,11 +1212,19 @@ def _reconcile_table_rows(
                     changed_gs_rows.append((next_gen, p, entry.sha256))
                 if p in inv.contents:
                     raw_bytes, obs = inv.contents[p]
-                    body_txt = (
-                        obs.text if obs.text is not None else raw_bytes.decode("utf-8", "replace")
-                    )
+                    if obs.text is not None:
+                        body_txt = obs.text
+                    else:
+                        try:
+                            body_txt = raw_bytes.decode(entry.encoding or "utf-8", "replace")
+                        except LookupError:
+                            body_txt = raw_bytes.decode("utf-8", "replace")
                 else:
-                    body_txt = cas.recover_bytes(entry.sha256).decode("utf-8", "replace")
+                    raw_rec = cas.recover_bytes(entry.sha256)
+                    try:
+                        body_txt = raw_rec.decode(entry.encoding or "utf-8", "replace")
+                    except LookupError:
+                        body_txt = raw_rec.decode("utf-8", "replace")
                 upsert_fts_document(
                     conn, fid, p, ext.identifiers_text, ext.literals_text, body_txt
                 )
@@ -1241,11 +1254,19 @@ def _reconcile_table_rows(
                 changed_gs_rows.append((next_gen, p, entry.sha256))
             if p in inv.contents:
                 raw_bytes, obs = inv.contents[p]
-                body_txt = (
-                    obs.text if obs.text is not None else raw_bytes.decode("utf-8", "replace")
-                )
+                if obs.text is not None:
+                    body_txt = obs.text
+                else:
+                    try:
+                        body_txt = raw_bytes.decode(entry.encoding or "utf-8", "replace")
+                    except LookupError:
+                        body_txt = raw_bytes.decode("utf-8", "replace")
             else:
-                body_txt = cas.recover_bytes(entry.sha256).decode("utf-8", "replace")
+                raw_rec = cas.recover_bytes(entry.sha256)
+                try:
+                    body_txt = raw_rec.decode(entry.encoding or "utf-8", "replace")
+                except LookupError:
+                    body_txt = raw_rec.decode("utf-8", "replace")
             upsert_fts_document(
                 conn, fid, p, ext.identifiers_text, ext.literals_text, body_txt
             )
@@ -1345,7 +1366,11 @@ def _reconcile_table_rows(
             if fp_sf in removed_paths or fp_sf in active_affected:
                 continue
             blob_row = conn.execute(
-                "SELECT payload FROM extraction_cache WHERE path = ? LIMIT 1", (fp_sf,)
+                "SELECT e.payload FROM files f "
+                "JOIN extraction_cache e ON e.path = f.path AND e.sha256 = f.sha256 "
+                "AND e.language = f.language "
+                "WHERE f.path = ? LIMIT 1",
+                (fp_sf,),
             ).fetchone()
             if blob_row is None:
                 continue
@@ -1560,13 +1585,15 @@ def _reconcile_table_rows(
             f"SELECT edge_key, edge_id, src_id, dst_id, family, subtype, confidence, "
             f"provenance, resolution_tier, trusted, source_file, byte_start, byte_end, "
             f"line_start, line_end, source_sha256, metadata_json FROM edges "
-            f"WHERE source_file IN ({ph})",
-            chunk,
+            f"WHERE source_file IN ({ph}) AND family != ?",
+            (*chunk, int(RelationFamily.CO_CHANGE)),
         ).fetchall():
             old_edges_map[str(r[0])] = (int(r[1]), tuple(r[2:]))
 
     dedup_edges: dict[str, GraphEdge] = {}
     for ed in _filter_edges_by_sources(all_edges, active_affected):
+        if ed.family == RelationFamily.CO_CHANGE:
+            continue
         if ed.src_key not in node_key_to_id or ed.dst_key not in node_key_to_id:
             continue
         prev = dedup_edges.get(ed.edge_key)

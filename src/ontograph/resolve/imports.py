@@ -88,21 +88,43 @@ def _nearest_tsconfig(
         cur = posixpath.dirname(cur)
 
 
+def _strip_dot_slash(raw: str) -> str:
+    out = raw
+    while out.startswith("./"):
+        out = out[2:]
+    return out
+
+
 def _resolve_package_exports(
     pkg_dir: str,
     subpath: str,
     contents: Mapping[str, tuple[bytes, object]],
     known_files: set[str],
+    pkg_json_cache: dict[str, dict[str, object] | None] | None = None,
 ) -> str | None:
     pkg_json_path = f"{pkg_dir}/package.json" if pkg_dir else "package.json"
-    if pkg_json_path not in contents:
-        return None
-    try:
-        obj = json.loads(contents[pkg_json_path][0].decode("utf-8", "replace"))
-    except json.JSONDecodeError:
-        return None
-    if not isinstance(obj, dict):
-        return None
+    if pkg_json_cache is not None and pkg_json_path in pkg_json_cache:
+        obj = pkg_json_cache[pkg_json_path]
+        if obj is None:
+            return None
+    else:
+        if pkg_json_path not in contents:
+            if pkg_json_cache is not None:
+                pkg_json_cache[pkg_json_path] = None
+            return None
+        try:
+            loaded = json.loads(contents[pkg_json_path][0].decode("utf-8", "replace"))
+        except json.JSONDecodeError:
+            if pkg_json_cache is not None:
+                pkg_json_cache[pkg_json_path] = None
+            return None
+        if not isinstance(loaded, dict):
+            if pkg_json_cache is not None:
+                pkg_json_cache[pkg_json_path] = None
+            return None
+        obj = loaded
+        if pkg_json_cache is not None:
+            pkg_json_cache[pkg_json_path] = obj
 
     exports = obj.get("exports")
     entry_key = "." if not subpath else f"./{subpath}"
@@ -115,13 +137,14 @@ def _resolve_package_exports(
                     target = target[cond]
                     break
         if isinstance(target, str):
-            joined = f"{pkg_dir}/{target.lstrip('./')}" if pkg_dir else target.lstrip("./")
+            norm_t = _strip_dot_slash(target)
+            joined = f"{pkg_dir}/{norm_t}" if pkg_dir else norm_t
             hit = _probe_js_ts_candidates(joined, known_files)
             if hit:
                 return hit
 
     if not subpath and isinstance(obj.get("main"), str):
-        main = str(obj["main"]).lstrip("./")
+        main = _strip_dot_slash(str(obj["main"]))
         joined = f"{pkg_dir}/{main}" if pkg_dir else main
         return _probe_js_ts_candidates(joined, known_files)
     return None
@@ -134,6 +157,9 @@ def resolve_js_ts_specifier(
     tsconfigs: dict[str, tuple[str, dict[str, list[str]]]],
     pkg_by_name: dict[str, str],
     contents: Mapping[str, tuple[bytes, object]],
+    *,
+    sorted_pkgs: list[tuple[str, str]] | None = None,
+    pkg_json_cache: dict[str, dict[str, object] | None] | None = None,
 ) -> tuple[str | None, bool, str]:
     """Resolve JS/TS specifier -> (target_file, is_external, resolution_note)."""
     if spec.startswith("./") or spec.startswith("../") or spec in (".", ".."):
@@ -143,7 +169,7 @@ def resolve_js_ts_specifier(
         hit = _probe_js_ts_candidates(base, known_files)
         if hit is None:
             pkg_dir = "" if base == "." else base
-            hit = _resolve_package_exports(pkg_dir, "", contents, known_files)
+            hit = _resolve_package_exports(pkg_dir, "", contents, known_files, pkg_json_cache)
         return (hit, False, "relative") if hit else (None, False, "missing_local_module")
 
     # tsconfig / jsconfig baseUrl & paths
@@ -175,10 +201,15 @@ def resolve_js_ts_specifier(
                 return hit, False, "tsconfig_baseurl"
 
     # Workspace package root match (never match arbitrary external package by basename!)
-    for pkg_name, pkg_dir in sorted(pkg_by_name.items(), key=lambda kv: -len(kv[0])):
+    pkg_items = (
+        sorted_pkgs
+        if sorted_pkgs is not None
+        else sorted(pkg_by_name.items(), key=lambda kv: -len(kv[0]))
+    )
+    for pkg_name, pkg_dir in pkg_items:
         if spec == pkg_name or spec.startswith(pkg_name + "/"):
             sub = spec[len(pkg_name) :].lstrip("/")
-            hit = _resolve_package_exports(pkg_dir, sub, contents, known_files)
+            hit = _resolve_package_exports(pkg_dir, sub, contents, known_files, pkg_json_cache)
             if hit:
                 return hit, False, "workspace_package"
             if sub:
@@ -215,6 +246,8 @@ def resolve_python_import(
     if imp.relative_level > 0:
         cur = posixpath.dirname(from_file)
         for _ in range(imp.relative_level - 1):
+            if not cur:
+                return None, False, "relative_import_beyond_root"
             cur = posixpath.dirname(cur)
         mod = imp.module_specifier.lstrip(".").replace(".", "/")
         base = f"{cur}/{mod}" if (cur and mod) else (cur or mod)
@@ -263,9 +296,10 @@ def resolve_exported_symbol(
     exported_name: str,
     *,
     max_hops: int = 8,
+    _visited: set[tuple[str, str]] | None = None,
 ) -> GraphNode | None:
     """Follow export tables and barrel re-export chains (cycle-safe) to the declaring symbol."""
-    visited: set[tuple[str, str]] = set()
+    visited: set[tuple[str, str]] = _visited if _visited is not None else set()
     cur_file = target_file
     cur_name = exported_name
 
@@ -317,6 +351,7 @@ def resolve_exported_symbol(
                     next_file,
                     cur_name,
                     max_hops=max_hops - 1,
+                    _visited=visited,
                 )
                 if hit is not None:
                     found = hit
@@ -326,10 +361,34 @@ def resolve_exported_symbol(
     return None
 
 
+@dataclass(slots=True)
+class _GenericFileIndex:
+    by_basename: dict[str, list[str]]
+    go_by_dir_tail: dict[str, list[str]]
+
+
+def _build_generic_file_index(known_files: set[str]) -> _GenericFileIndex:
+    by_basename: dict[str, list[str]] = {}
+    go_by_dir_tail: dict[str, list[str]] = {}
+    for p in sorted(known_files):
+        base = posixpath.basename(p)
+        by_basename.setdefault(base, []).append(p)
+        if p.endswith(".go") and not p.endswith("_test.go"):
+            d = posixpath.dirname(p)
+            if d:
+                parts = d.split("/")
+                for i in range(len(parts)):
+                    tail = "/".join(parts[i:])
+                    go_by_dir_tail.setdefault(tail, []).append(p)
+    return _GenericFileIndex(by_basename=by_basename, go_by_dir_tail=go_by_dir_tail)
+
+
 def _resolve_generic_import(
     rel_path: str,
     specifier: str,
     known_files: set[str],
+    *,
+    generic_index: _GenericFileIndex | None = None,
 ) -> tuple[str | None, bool, str]:
     spec = specifier.strip().rstrip(";")
     if not spec:
@@ -369,8 +428,14 @@ def _resolve_generic_import(
     else:
         dotted = normalized.replace(".", "/")
         cand_path = dotted + ext_guess
-    suffix = "/" + cand_path.lstrip("/")
-    matches = [p for p in known_files if p == cand_path or p.endswith(suffix)]
+    cand_norm = cand_path.lstrip("/")
+    suffix = "/" + cand_norm
+    cand_base = posixpath.basename(cand_norm)
+    if generic_index is not None:
+        pool = generic_index.by_basename.get(cand_base, ())
+        matches = [p for p in pool if p == cand_norm or p.endswith(suffix)]
+    else:
+        matches = [p for p in known_files if p == cand_norm or p.endswith(suffix)]
     if len(matches) == 1:
         return matches[0], False, "generic_unique_suffix"
     if len(matches) > 1:
@@ -380,21 +445,28 @@ def _resolve_generic_import(
         return None, False, "generic_ambiguous"
     if ext_guess == ".go":
         dir_norm = normalized.rstrip("/")
-        dir_suffix = "/" + dir_norm + "/"
-        dir_prefix = dir_norm + "/"
-        go_hits = sorted(
-            p
-            for p in known_files
-            if p.endswith(".go")
-            and not p.endswith("_test.go")
-            and (p.startswith(dir_prefix) or dir_suffix in p)
-            and posixpath.dirname(p).endswith(dir_norm)
-        )
+        if generic_index is not None:
+            go_hits = generic_index.go_by_dir_tail.get(dir_norm, [])
+        else:
+            dir_suffix = "/" + dir_norm + "/"
+            dir_prefix = dir_norm + "/"
+            go_hits = sorted(
+                p
+                for p in known_files
+                if p.endswith(".go")
+                and not p.endswith("_test.go")
+                and (p.startswith(dir_prefix) or dir_suffix in p)
+                and posixpath.dirname(p).endswith(dir_norm)
+            )
         if go_hits:
             return go_hits[0], False, "go_package_dir"
     if ext_guess in (".c", ".cc", ".cpp", ".cxx", ".h", ".hpp"):
         hdr_name = posixpath.basename(normalized)
-        hdr_hits = [p for p in known_files if p == normalized or p.endswith("/" + hdr_name)]
+        if generic_index is not None:
+            pool_h = generic_index.by_basename.get(hdr_name, ())
+            hdr_hits = [p for p in pool_h if p == normalized or p.endswith("/" + hdr_name)]
+        else:
+            hdr_hits = [p for p in known_files if p == normalized or p.endswith("/" + hdr_name)]
         if len(hdr_hits) == 1:
             return hdr_hits[0], False, "c_cpp_header"
     return None, True, "generic_external"
@@ -413,7 +485,10 @@ def resolve_all_imports(
     result = ImportResolutionResult()
     all_known = known_files if known_files is not None else set(file_hashes)
     tsconfigs = load_tsconfig_map(contents)
-    pkg_roots = python_import_roots(all_known)
+    pkg_roots = list(dict.fromkeys(python_import_roots(all_known) or ["", "src"]))
+    sorted_pkgs = sorted(table.package_names.items(), key=lambda kv: -len(kv[0]))
+    pkg_json_cache: dict[str, dict[str, object] | None] = {}
+    generic_index: _GenericFileIndex | None = None
     seen_edges: set[str] = set()
     active_set = sorted(
         p for p in table.extractions if target_files is None or p in target_files
@@ -439,10 +514,17 @@ def resolve_all_imports(
                     tsconfigs,
                     table.package_names,
                     contents,
+                    sorted_pkgs=sorted_pkgs,
+                    pkg_json_cache=pkg_json_cache,
                 )
             else:
+                if generic_index is None:
+                    generic_index = _build_generic_file_index(all_known)
                 target_file, is_ext, note = _resolve_generic_import(
-                    rel_path, imp.module_specifier, all_known
+                    rel_path,
+                    imp.module_specifier,
+                    all_known,
+                    generic_index=generic_index,
                 )
 
             f_spec_map[imp.module_specifier] = target_file

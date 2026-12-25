@@ -61,6 +61,10 @@ def default_install_root() -> Path:
     env_home = os.environ.get("ONTOGRAPH_HOME")
     if env_home:
         return Path(env_home).expanduser()
+    if sys.platform == "win32":
+        local_app = os.environ.get("LOCALAPPDATA")
+        if local_app:
+            return Path(local_app) / "ontograph"
     xdg = os.environ.get("XDG_DATA_HOME")
     base = Path(xdg).expanduser() if xdg else (Path.home() / ".local" / "share")
     return base / "ontograph"
@@ -70,6 +74,10 @@ def default_bin_dir() -> Path:
     env_bin = os.environ.get("ONTOGRAPH_BIN_DIR")
     if env_bin:
         return Path(env_bin).expanduser()
+    if sys.platform == "win32":
+        local_app = os.environ.get("LOCALAPPDATA")
+        if local_app:
+            return Path(local_app) / "ontograph" / "bin"
     return Path.home() / ".local" / "bin"
 
 
@@ -139,11 +147,18 @@ def _dir_sha256_tree(root: Path) -> dict[str, str]:
 
 
 def _check_no_symlinks_in_tree(root: Path) -> None:
-    if os.path.islink(root):
+    def _is_link_or_reparse(lst: os.stat_result) -> bool:
+        if stat.S_ISLNK(lst.st_mode):
+            return True
+        return sys.platform == "win32" and bool(
+            int(getattr(lst, "st_file_attributes", 0)) & 0x0400
+        )
+
+    if _is_link_or_reparse(os.lstat(root)):
         raise WorkspaceSecurityError(f"Refusing symlink directory: {root}")
     for p in root.rglob("*"):
         lst = os.lstat(p)
-        if stat.S_ISLNK(lst.st_mode):
+        if _is_link_or_reparse(lst):
             raise WorkspaceSecurityError(f"Refusing symlink inside bundle: {p}")
 
 
@@ -198,7 +213,16 @@ def inspect_runtime_status(
             "error": err,
         }
 
-    rankers = {
+    from ontograph.inference.gnn_ranker import resolve_gnn_backend
+
+    gnn_backend = resolve_gnn_backend()
+    gnn_rt = (
+        (_mod_installed("numpy") and _mod_installed("scipy"))
+        if gnn_backend == "numpy"
+        else (torch_rt and st_rt)
+    )
+    gnn_loaded_mod = "ontograph.inference.numpy_gnn" if gnn_backend == "numpy" else "torch"
+    rankers: dict[str, Any] = {
         "light_c1": {
             "id": "light_c1",
             "runtime_installed": True,
@@ -224,14 +248,15 @@ def inspect_runtime_status(
             gnn_dir,
             DEFAULT_COMPACT_GNN_BUNDLE_REL,
             verify_compact_gnn_bundle,
-            torch_rt and st_rt,
-            "torch",
+            gnn_rt,
+            gnn_loaded_mod,
         ),
     }
     return {
         "schema_version": "ontograph-runtime-v1",
         "platform": asdict(plat),
         "default_bug_mode": "auto",
+        "gnn_backend": gnn_backend,
         "mcp_installed": mcp_rt,
         "optional_packages": {
             "lightgbm": lgb_rt,
@@ -244,7 +269,7 @@ def inspect_runtime_status(
             "Model weights are not auto-downloaded until upstream training dataset "
             "distribution rights are cleared (see docs/release/licensing_review.md)."
         ),
-        "compact_gnn_requires_torch": True,
+        "compact_gnn_requires_torch": gnn_backend == "torch",
         "ml_venv_present": (Path(plat.ml_venv_dir) / "bin" / "python").is_file()
         or (Path(plat.ml_venv_dir) / "Scripts" / "python.exe").is_file(),
         "rankers": rankers,
@@ -301,8 +326,12 @@ def install_ml_runtime(
     uv_bin = shutil.which("uv")
     install_specs = list(specs)
     if source_spec:
-        if "://" in source_spec or "\x00" in source_spec:
-            return {"ok": False, "tier": tier, "errors": ["Remote source_spec URLs are refused."]}
+        if "://" in source_spec or "\x00" in source_spec or source_spec.startswith("-"):
+            return {
+                "ok": False,
+                "tier": tier,
+                "errors": ["Remote URLs and option flags are refused for source_spec."],
+            }
         install_specs.append(source_spec)
     plan = {
         "tier": tier,

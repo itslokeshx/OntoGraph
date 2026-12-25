@@ -156,7 +156,7 @@ class BudgetedExpansionStore:
         ] = OrderedDict()
         self._scope_queries: OrderedDict[
             tuple[str, str, str, str],
-            tuple[list[tuple[str, frozenset[str], int, frozenset[str]]], float],
+            tuple[list[tuple[str, str, frozenset[str], int, frozenset[str]]], float],
         ] = OrderedDict()
         self._lock = threading.Lock()
 
@@ -505,6 +505,7 @@ class BudgetedExpansionStore:
         budget_bytes: int,
         principal_id: str | None = None,
         session_scope: str = "",
+        context_sig: str = "",
     ) -> tuple[bool, set[str]]:
         if not session_scope or not workspace_id or not snapshot_id or not query_terms:
             return False, set()
@@ -518,8 +519,12 @@ class BudgetedExpansionStore:
                 return False, set()
             matched_paths: set[str] = set()
             found_dup = False
-            for prev_tool, prev_terms, prev_budget, prev_paths in rec[0]:
-                if prev_tool != tool_name or budget_bytes > prev_budget:
+            for prev_tool, prev_ctx, prev_terms, prev_budget, prev_paths in rec[0]:
+                if (
+                    prev_tool != tool_name
+                    or prev_ctx != context_sig
+                    or budget_bytes > prev_budget
+                ):
                     continue
                 union_n = len(cur_terms | prev_terms)
                 if union_n == 0:
@@ -541,12 +546,19 @@ class BudgetedExpansionStore:
         delivered_paths: set[str] | frozenset[str],
         principal_id: str | None = None,
         session_scope: str = "",
+        context_sig: str = "",
     ) -> None:
         if not session_scope or not workspace_id or not snapshot_id or not query_terms:
             return
         now = time.monotonic()
         qkey = (workspace_id, snapshot_id, principal_id or "", session_scope)
-        entry = (tool_name, frozenset(query_terms), int(budget_bytes), frozenset(delivered_paths))
+        entry = (
+            tool_name,
+            context_sig,
+            frozenset(query_terms),
+            int(budget_bytes),
+            frozenset(delivered_paths),
+        )
         with self._lock:
             self._prune(now)
             rec = self._scope_queries.get(qkey)
@@ -579,7 +591,7 @@ class BudgetedExpansionStore:
     ) -> ExpansionHandle:
         if target_kind not in SUPPORTED_EXPANSION_KINDS:
             raise ValueError(f"Unsupported expansion target_kind: {target_kind!r}")
-        if "\x00" in target_key or ".." in PurePosixPath(target_key).parts:
+        if "\x00" in target_key or ".." in PurePosixPath(target_key.replace("\\", "/")).parts:
             raise ValueError(f"Unsafe expansion target_key rejected: {target_key!r}")
         token = f"exp_{secrets.token_urlsafe(12)}"
         handle = ExpansionHandle(
@@ -788,7 +800,7 @@ class BudgetedExpansionStore:
             ls = max(1, int(line_start or entry.meta.get("line_start", 1)))
             if line_end is not None:
                 req_le = int(line_end)
-            elif entry.meta.get("line_end") is not None:
+            elif entry.meta.get("line_end") is not None and int(entry.meta["line_end"]) >= ls:
                 req_le = int(entry.meta["line_end"])
             else:
                 req_le = ls + 39

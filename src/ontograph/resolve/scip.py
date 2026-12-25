@@ -134,7 +134,12 @@ def convert_scip_range_to_bytes(
 
 
 def _is_safe_rel_path(rel_path: str) -> bool:
-    if not rel_path or rel_path.startswith(("/", "\\")) or "\x00" in rel_path:
+    if (
+        not rel_path
+        or rel_path.startswith(("/", "\\"))
+        or "\x00" in rel_path
+        or (len(rel_path) >= 2 and rel_path[1] == ":")
+    ):
         return False
     norm = posixpath.normpath(rel_path.replace("\\", "/"))
     return norm not in ("", ".", "..") and not norm.startswith("../")

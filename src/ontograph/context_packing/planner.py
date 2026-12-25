@@ -179,13 +179,16 @@ def plan_evidence_bundle(
             (chosen.span.line_start, chosen.span.line_end)
         )
 
-    if remaining_pool and used_bytes < int(max_evidence_bytes * 0.78) and max_spans_per_file >= 2:
-        fill_cap = max(max_spans_per_file, 6 if max_evidence_bytes >= 10000 else 4)
-        while remaining_pool and used_bytes < int(max_evidence_bytes * 0.95):
+    if remaining_pool and used_bytes < int(max_evidence_bytes * 0.72) and max_spans_per_file >= 2:
+        fill_cap = max(max_spans_per_file, 4)
+        while remaining_pool and used_bytes < int(max_evidence_bytes * 0.85):
             best_idx = -1
             best_score = -1.0
             best_cost = 0
             for idx, cand in enumerate(remaining_pool):
+                novel_c = cand.concepts - covered_concepts
+                if not novel_c and not cand.is_callee_of_primary and not cand.is_primary:
+                    continue
                 if cand.path not in covered_paths and not (
                     cand.connected and len(covered_paths) < max_files
                 ):
@@ -202,7 +205,7 @@ def plan_evidence_bundle(
                 cost = _candidate_serialized_bytes(cand)
                 if used_bytes + cost > max_evidence_bytes:
                     continue
-                sc_fill = cand.base_score + 4.0 * len(cand.concepts - covered_concepts)
+                sc_fill = cand.base_score + 4.0 * len(novel_c)
                 if cand.is_callee_of_primary:
                     sc_fill += 6.0
                 if sc_fill > best_score:

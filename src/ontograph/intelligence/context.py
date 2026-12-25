@@ -582,9 +582,11 @@ def retrieve_task_context(
             scores[ep] += 3.0
             _add_reason(ep, "user_explicit_path")
     for er in processed.user_assertions.explicit_routes:
+        esc_er = er.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         rrows = snapshot.conn.execute(
-            "SELECT file_path, qualname FROM nodes WHERE kind = ? AND qualname LIKE ? LIMIT 8",
-            (int(NodeKind.ROUTE), f"%{er}%"),
+            "SELECT file_path, qualname FROM nodes "
+            "WHERE kind = ? AND qualname LIKE ? ESCAPE '\\' LIMIT 8",
+            (int(NodeKind.ROUTE), f"%{esc_er}%"),
         ).fetchall()
         for rr in rrows:
             if rr[0]:
@@ -754,7 +756,10 @@ def retrieve_task_context(
                 boost = (0.85 if st.hop == 1 else 0.40) * st.confidence * damp
                 if dst_fp not in scores:
                     expanded_count += 1
-                scores[dst_fp] += boost
+                    scores[dst_fp] += boost
+                else:
+                    # Diminishing marginal bonus so repeated edges from one seed cannot dwarf BM25
+                    scores[dst_fp] = min(scores[dst_fp] + boost * 0.25, scores[dst_fp] + 0.5)
                 _add_reason(dst_fp, f"graph_hop{st.hop}:{st.relation_name}")
                 if len(graph_ev[dst_fp]) < 4:
                     graph_ev[dst_fp].append(

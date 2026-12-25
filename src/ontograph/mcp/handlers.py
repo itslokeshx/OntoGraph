@@ -11,6 +11,7 @@ Zero unnecessary duplication between `structured_content` and `content`:
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import time
@@ -103,7 +104,7 @@ def format_call_tool_result(
 ) -> CallToolResult:
     """Wrap packed `ontograph-pack-v1` output cleanly without duplicating payload bytes."""
     use_structured: bool
-    if output_mode == "structured":
+    if output_mode == "structured" and wire_format != "markdown":
         use_structured = True
     elif output_mode == "text" or wire_format == "markdown":
         use_structured = False
@@ -912,8 +913,13 @@ def _build_bug_evidence_bundle(
                         "protocol",
                     ):
                         continue
-                    src_f = state.authorizer.root / v_rel
-                    raw_lines = src_f.read_text(encoding="utf-8", errors="replace").splitlines()
+                    try:
+                        nbr_slice = snap_ex.read_source(nbr_path)
+                        raw_lines = nbr_slice.content_bytes.decode(
+                            "utf-8", "replace"
+                        ).splitlines()
+                    except Exception:
+                        continue
                     if n_le > len(raw_lines):
                         continue
                     k_x = f"{nbr_path}:{n_qn}:{n_ls}"
@@ -923,8 +929,9 @@ def _build_bug_evidence_bundle(
                     seg_txt = "\n".join(raw_lines[n_ls - 1 : n_le])
                     x_folded = False
                     x_complete = True
+                    x_red = False
                     if len(seg_txt.encode("utf-8", "replace")) > x_cap:
-                        f_ls, f_le, f_txt, _f_red, did_f = fold_oversized_function(
+                        f_ls, f_le, f_txt, f_red, did_f = fold_oversized_function(
                             raw_lines,
                             n_ls,
                             n_le,
@@ -937,6 +944,7 @@ def _build_bug_evidence_bundle(
                             n_ls, n_le, seg_txt = f_ls, f_le, f_txt
                             x_folded = True
                             x_complete = False
+                            x_red = bool(f_red)
                         else:
                             continue
                     if not seg_txt.strip():
@@ -964,7 +972,7 @@ def _build_bug_evidence_bundle(
                                 text=seg_txt,
                                 complete=x_complete,
                                 partial=not x_complete,
-                                redacted=False,
+                                redacted=x_red,
                                 folded=x_folded,
                             ),
                             concepts=frozenset(x_terms),
@@ -1138,16 +1146,7 @@ def handle_locate_bug(
             )
         eng = state.get_bug_engine()
         req_mode = args.mode or state.config.default_bug_mode
-        pack_pol = (
-            BudgetPolicy(
-                profile=pol.profile,
-                max_tokens=5_000,
-                max_bytes=15_000,
-                estimator=pol.estimator,
-            )
-            if (state.config.wire_format == "markdown" and pol.max_bytes >= 8000)
-            else pol
-        )
+        pack_pol = pol
         for attempt in range(2):
             loc = eng.locate_input(
                 state.authorizer.root,
@@ -1221,6 +1220,27 @@ def handle_locate_bug(
                     )
                     if "explicit_query_identifiers_unmatched" not in ev_notes:
                         ev_notes.append("explicit_query_identifiers_unmatched")
+        import hashlib as _hl_ctx
+
+        ctx_payload = json.dumps(
+            {
+                "paths": sorted(args.paths),
+                "symbols": sorted(args.symbols),
+                "routes": sorted(args.routes),
+                "stack": _hl_ctx.sha256(args.stack.encode("utf-8", "replace")).hexdigest()[:12]
+                if args.stack
+                else "",
+                "log": _hl_ctx.sha256(args.log.encode("utf-8", "replace")).hexdigest()[:12]
+                if args.log
+                else "",
+                "log_path": args.log_path or "",
+                "include_tests": bool(args.include_tests),
+                "include_docs": bool(args.include_docs),
+                "mode": str(req_mode),
+            },
+            sort_keys=True,
+        )
+        ctx_sig = _hl_ctx.sha256(ctx_payload.encode("utf-8")).hexdigest()[:16]
         if session_scope and loc.snapshot_id:
             from ontograph.retrieval.lexical import tokenize_query_terms
 
@@ -1232,9 +1252,10 @@ def handle_locate_bug(
                 snapshot_id=loc.snapshot_id,
                 tool_name="locate_bug",
                 query_terms=q_terms_dedup,
-                budget_bytes=pol.max_bytes,
+                budget_bytes=pack_pol.max_bytes,
                 principal_id=principal,
                 session_scope=session_scope,
+                context_sig=ctx_sig,
             )
             if is_dup_q and prev_paths:
                 novel_extra = {k: v for k, v in extra_spans.items() if k not in prev_paths}
@@ -1253,6 +1274,10 @@ def handle_locate_bug(
             evidence_notes=ev_notes,
             outline_entries=outline_entries,
         )
+        if state.config.wire_format == "markdown":
+            from ontograph.context_packing.markdown_renderer import cap_bug_markdown_doc
+
+            doc, _pre_md = cap_bug_markdown_doc(doc, omit_tests=not args.include_tests)
         cand_sha = {c.path: c.sha256 for c in loc.candidates}
         delivered: dict[str, tuple[int, int]] = {}
         delivered_complete: dict[str, bool] = {}
@@ -1346,16 +1371,21 @@ def handle_locate_bug(
             session_scope=session_scope,
         )
         if session_scope and loc.snapshot_id and q_terms_dedup:
-            state.expansions.record_query_delivery(
-                workspace_id=loc.workspace_id,
-                snapshot_id=loc.snapshot_id,
-                tool_name="locate_bug",
-                query_terms=q_terms_dedup,
-                budget_bytes=pol.max_bytes,
-                delivered_paths=set(delivered.keys()),
-                principal_id=principal,
-                session_scope=session_scope,
-            )
+            complete_delivered_paths = {
+                p for p, is_c in delivered_complete.items() if is_c and p not in delivered_folded
+            }
+            if complete_delivered_paths:
+                state.expansions.record_query_delivery(
+                    workspace_id=loc.workspace_id,
+                    snapshot_id=loc.snapshot_id,
+                    tool_name="locate_bug",
+                    query_terms=q_terms_dedup,
+                    budget_bytes=pack_pol.max_bytes,
+                    delivered_paths=complete_delivered_paths,
+                    principal_id=principal,
+                    session_scope=session_scope,
+                    context_sig=ctx_sig,
+                )
         log_event(
             state.logger,
             logging.INFO,
@@ -1439,13 +1469,25 @@ def handle_find_symbol(
                     and m0.line_end >= m0.line_start
                 ):
                     require_visible_source(state.authorizer.root, m0.file_path)
-                    if session_scope and state.expansions.is_range_delivered(
+                    snap_s_chk, _ = state.open_snapshot(check_live=False)
+                    m0_sha = ""
+                    try:
+                        if snap_s_chk.snapshot_id == res.snapshot_id:
+                            sha_r = snap_s_chk.conn.execute(
+                                "SELECT sha256 FROM files WHERE path = ?", (m0.file_path,)
+                            ).fetchone()
+                            if sha_r and sha_r[0]:
+                                m0_sha = str(sha_r[0])
+                    finally:
+                        snap_s_chk.close()
+                    if session_scope and m0_sha and state.expansions.is_range_delivered(
                         workspace_id=res.workspace_id,
                         snapshot_id=res.snapshot_id,
                         path=m0.file_path,
                         line_start=m0.line_start,
                         line_end=m0.line_end,
                         principal_id=principal,
+                        content_sha256=m0_sha,
                         session_scope=session_scope,
                     ):
                         already_delivered_ids.add(m0.node_id)
@@ -1725,7 +1767,12 @@ def handle_trace_dependencies(
                     novel_edges = tuple(
                         e
                         for e in tr.edges
-                        if f"{e.src_symbol}:{e.relation}:{e.dst_symbol}" not in seen_e
+                        if (
+                            f"{e.src_symbol}@{e.src_path or ''}:{e.relation}:"
+                            f"{e.dst_symbol}@{e.dst_path or ''}"
+                        )
+                        not in seen_e
+                        and f"{e.src_symbol}:{e.relation}:{e.dst_symbol}" not in seen_e
                     )
                     if not novel_edges:
                         all_edges_sent = True
@@ -1895,8 +1942,16 @@ def _available_inference_modes(state: MCPAppState) -> dict[str, Any]:
             for k, r in health_map.items()
         }
     else:
+        from ontograph.inference.gnn_ranker import resolve_gnn_backend
+
+        gnn_backend = resolve_gnn_backend()
         lgb_pkg = _present("lightgbm")
-        torch_pkg = _present("torch")
+        gnn_rt = (
+            (_present("numpy") and _present("scipy"))
+            if gnn_backend == "numpy"
+            else _present("torch")
+        )
+        torch_pkg = gnn_rt if gnn_backend == "torch" else _present("torch")
         cfg = InferenceConfig(
             default_mode=RankingMode(state.config.default_bug_mode),
             model_root=state.config.model_root,
@@ -1937,6 +1992,7 @@ def _available_inference_modes(state: MCPAppState) -> dict[str, Any]:
                 "reason": reason,
             }
 
+        gnn_missing_lbl = "torch" if gnn_backend == "torch" else "numpy_or_scipy"
         rankers_out = {
             "light": {
                 "runtime_available": True,
@@ -1948,7 +2004,7 @@ def _available_inference_modes(state: MCPAppState) -> dict[str, Any]:
                 "reason": None,
             },
             "fast": _check_ranker("fast", lgb_pkg, "lightgbm"),
-            "graph": _check_ranker("graph", torch_pkg, "torch"),
+            "graph": _check_ranker("graph", gnn_rt, gnn_missing_lbl),
         }
 
     modes = ["auto", "light"]

@@ -92,37 +92,58 @@ def _snapshot_disk_stat(
     out: dict[str, tuple[int, int]] = {}
     cdir_resolved = cache_dir.resolve()
     root_resolved = root.resolve()
-    for dirpath, dirnames, filenames in os.walk(root_resolved, followlinks=False):
-        dp = Path(dirpath)
+    root_str = str(root_resolved)
+    cdir_str = str(cdir_resolved)
+    cache_in_root = cdir_resolved.is_relative_to(root_resolved)
+    root_prefix = root_str if root_str.endswith(os.sep) else root_str + os.sep
+    for dirpath, dirnames, _filenames in os.walk(root_resolved, followlinks=False):
         pruned: list[str] = []
         for d in sorted(dirnames):
-            cand = dp / d
-            if cand.resolve() == cdir_resolved:
+            cand_str = os.path.join(dirpath, d)
+            if cache_in_root and os.path.realpath(cand_str) == cdir_str:
                 continue
             if d == ".git":
-                head_file = cand / "HEAD"
+                git_dir = Path(cand_str)
+                head_file = git_dir / "HEAD"
                 if head_file.is_file():
                     with contextlib.suppress(OSError):
                         st = os.lstat(head_file)
                         out[".git/HEAD"] = (st.st_size, st.st_mtime_ns)
+                for extra_git in ("packed-refs",):
+                    ef = git_dir / extra_git
+                    if ef.is_file():
+                        with contextlib.suppress(OSError):
+                            st = os.lstat(ef)
+                            out[f".git/{extra_git}"] = (st.st_size, st.st_mtime_ns)
+                refs_heads = git_dir / "refs" / "heads"
+                if refs_heads.is_dir():
+                    for rdp, _rdn, rfns in os.walk(refs_heads, followlinks=False):
+                        for rfn in rfns:
+                            rfp = os.path.join(rdp, rfn)
+                            with contextlib.suppress(OSError):
+                                st = os.lstat(rfp)
+                                rel_rf = Path(rfp).relative_to(root_resolved).as_posix()
+                                out[rel_rf] = (st.st_size, st.st_mtime_ns)
                 continue
             if d in policy.excluded_dirs:
                 continue
             pruned.append(d)
         dirnames[:] = pruned
-        for fn in sorted(filenames):
-            fp = dp / fn
-            try:
-                if fp.resolve().is_relative_to(cdir_resolved):
+        with os.scandir(dirpath) as scan_it:
+            for dirent in scan_it:
+                if not dirent.is_file(follow_symlinks=False):
                     continue
-            except OSError:
-                continue
-            try:
-                st = os.lstat(fp)
-            except OSError:
-                continue
-            rel = fp.relative_to(root_resolved).as_posix()
-            out[rel] = (st.st_size, st.st_mtime_ns)
+                if cache_in_root and dirent.path.startswith(cdir_str):
+                    continue
+                try:
+                    st = dirent.stat(follow_symlinks=False)
+                except OSError:
+                    continue
+                if dirent.path.startswith(root_prefix):
+                    rel = dirent.path[len(root_prefix) :].replace("\\", "/")
+                else:
+                    rel = Path(dirent.path).relative_to(root_resolved).as_posix()
+                out[rel] = (st.st_size, st.st_mtime_ns)
     return out
 
 
@@ -199,6 +220,10 @@ class _LinuxInotifyBackend:
                 if d == ".git":
                     with contextlib.suppress(OSError):
                         self._add_dir(cand)
+                    refs_heads = cand / "refs" / "heads"
+                    if refs_heads.is_dir():
+                        with contextlib.suppress(OSError):
+                            self._add_recursive(refs_heads)
                     continue
                 if d in self._policy.excluded_dirs:
                     continue
@@ -319,7 +344,7 @@ class WorkspaceWatcher:
         norm = norm.lstrip("/")
         if not norm:
             return True
-        if norm == ".git/HEAD":
+        if norm in (".git/HEAD", ".git/packed-refs") or norm.startswith(".git/refs/heads/"):
             return False
         if norm.startswith(".git/"):
             return True
@@ -393,7 +418,10 @@ class WorkspaceWatcher:
                     ev.dest_path is None or self._is_excluded_rel(ev.dest_path)
                 ):
                     continue
-                if ev.path == ".git/HEAD":
+                if (
+                    ev.path in (".git/HEAD", ".git/packed-refs")
+                    or ev.path.startswith(".git/refs/heads/")
+                ):
                     self._needs_full_reconcile = True
                 if len(self._pending_paths) >= self.max_queue_size:
                     self._needs_full_reconcile = True
@@ -576,8 +604,10 @@ class WorkspaceWatcher:
         def _loop() -> None:
             try:
                 while not self._stop_evt.is_set():
-                    if self._inotify is not None:
-                        evs = self._inotify.read_events(
+                    with self._mu:
+                        ino = self._inotify
+                    if ino is not None:
+                        evs = ino.read_events(
                             timeout_s=min(0.2, self.poll_interval_ms / 1000.0)
                         )
                         if evs:
@@ -587,12 +617,14 @@ class WorkspaceWatcher:
                     if self.should_flush():
                         with contextlib.suppress(Exception):
                             self.flush_pending()
-                    if self._inotify is None:
+                    if ino is None:
                         self._stop_evt.wait(self.poll_interval_ms / 1000.0)
             finally:
-                if self._inotify is not None:
-                    self._inotify.close()
+                with self._mu:
+                    ino_f = self._inotify
                     self._inotify = None
+                if ino_f is not None:
+                    ino_f.close()
                 self.release_lock()
 
         self._thread = threading.Thread(target=_loop, daemon=True, name="ontograph-watcher")
@@ -604,9 +636,11 @@ class WorkspaceWatcher:
         if self._thread is not None:
             self._thread.join(timeout=timeout_s)
             self._thread = None
-        if self._inotify is not None:
-            self._inotify.close()
+        with self._mu:
+            ino = self._inotify
             self._inotify = None
+        if ino is not None:
+            ino.close()
         self.release_lock()
 
     @property

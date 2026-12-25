@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import contextlib
+import ctypes
 import json
 import os
+import sys
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
@@ -70,6 +72,20 @@ def _pid_alive(pid: int) -> bool:
         return False
     if pid == os.getpid():
         return True
+    if sys.platform == "win32":
+        kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+        process_query_limited = 0x1000
+        still_active = 259
+        handle = kernel32.OpenProcess(process_query_limited, False, int(pid))
+        if not handle:
+            return False
+        try:
+            exit_code = ctypes.c_ulong(0)
+            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
+                return False
+            return int(exit_code.value) == still_active
+        finally:
+            kernel32.CloseHandle(handle)
     try:
         os.kill(pid, 0)
         return True
@@ -110,15 +126,26 @@ def _compute_eta_ms(
     files_processed: int,
     elapsed_ms: float,
     state: str,
+    files_eligible: int = 0,
+    parse_total: int = 0,
+    parse_processed: int = 0,
+    stage_elapsed_ms: float = 0.0,
 ) -> tuple[float | None, bool]:
     if state not in ("INDEXING", "UPDATING"):
         return None, False
-    if files_processed < 16 or elapsed_ms < 250.0 or files_discovered <= files_processed:
+    if parse_total > 0 and parse_processed >= 16 and stage_elapsed_ms >= 200.0:
+        if parse_total <= parse_processed:
+            return None, False
+        rate = parse_processed / stage_elapsed_ms
+        if rate > 0.0:
+            return round((parse_total - parse_processed) / rate, 1), True
+    total = files_eligible if files_eligible > 0 else files_discovered
+    if files_processed < 16 or elapsed_ms < 250.0 or total <= files_processed:
         return None, False
     rate = files_processed / elapsed_ms
     if rate <= 0.0:
         return None, False
-    remaining = (files_discovered - files_processed) / rate
+    remaining = (total - files_processed) / rate
     return round(remaining, 1), True
 
 
@@ -162,12 +189,7 @@ class WorkspaceLifecycleManager:
         self.config = config or LifecycleConfig()
         base_pol = policy or IndexPolicy(cochange_enabled=False)
         if self.config.max_cache_bytes is not None:
-            self.policy = IndexPolicy(
-                excluded_dirs=base_pol.excluded_dirs,
-                cochange_enabled=base_pol.cochange_enabled,
-                max_cache_bytes=self.config.max_cache_bytes,
-                rebuild_threshold_ratio=base_pol.rebuild_threshold_ratio,
-            )
+            self.policy = replace(base_pol, max_cache_bytes=self.config.max_cache_bytes)
         else:
             self.policy = base_pol
 
@@ -193,12 +215,17 @@ class WorkspaceLifecycleManager:
             "snapshot_id": "",
             "stage": stage,
             "files_discovered": 0,
+            "files_eligible": 0,
             "files_processed": 0,
             "files_indexed": 0,
             "files_partial": 0,
             "files_excluded": 0,
             "files_failed": 0,
+            "parse_total": 0,
+            "parse_processed": 0,
+            "progress_pct": 0.0,
             "elapsed_ms": 0.0,
+            "stage_elapsed_ms": 0.0,
             "eta_ms": None,
             "eta_qualified": False,
             "freshness": "unknown",
@@ -227,9 +254,25 @@ class WorkspaceLifecycleManager:
                 files_processed=int(self._snapshot.get("files_processed", 0)),
                 elapsed_ms=float(self._snapshot.get("elapsed_ms", 0.0)),
                 state=str(self._snapshot.get("state", "")),
+                files_eligible=int(self._snapshot.get("files_eligible", 0)),
+                parse_total=int(self._snapshot.get("parse_total", 0)),
+                parse_processed=int(self._snapshot.get("parse_processed", 0)),
+                stage_elapsed_ms=float(self._snapshot.get("stage_elapsed_ms", 0.0)),
             )
             self._snapshot["eta_ms"] = eta_ms
             self._snapshot["eta_qualified"] = eta_ok
+            st_cur = str(self._snapshot.get("state", ""))
+            if st_cur == "READY":
+                self._snapshot["progress_pct"] = 100.0
+            else:
+                elig = int(self._snapshot.get("files_eligible", 0))
+                disc = int(self._snapshot.get("files_discovered", 0))
+                proc = int(self._snapshot.get("files_processed", 0))
+                denom = elig if elig > 0 else disc
+                if denom > 0:
+                    self._snapshot["progress_pct"] = round(min(99.9, (proc / denom) * 100.0), 1)
+                else:
+                    self._snapshot["progress_pct"] = 0.0
             snap = dict(self._snapshot)
         self._persist_snapshot(snap)
         return snap
@@ -251,14 +294,18 @@ class WorkspaceLifecycleManager:
             state=str(evt.get("state", "INDEXING")),
             stage=str(evt.get("stage", "indexing")),
             files_discovered=int(evt.get("files_discovered", 0)),
+            files_eligible=int(evt.get("files_eligible", 0)),
             files_processed=int(evt.get("files_processed", 0)),
             files_indexed=int(evt.get("files_indexed", 0)),
             files_partial=int(evt.get("files_partial", 0)),
             files_excluded=int(evt.get("files_excluded", 0)),
             files_failed=int(evt.get("files_failed", 0)),
+            parse_total=int(evt.get("parse_total", 0)),
+            parse_processed=int(evt.get("parse_processed", 0)),
             generation=int(evt.get("generation", 0)),
             snapshot_id=str(evt.get("snapshot_id", "")),
             elapsed_ms=float(evt.get("elapsed_ms", 0.0)),
+            stage_elapsed_ms=float(evt.get("stage_elapsed_ms", 0.0)),
             writer_active=str(evt.get("state"))
             in ("DISCOVERING", "INDEXING", "FINALIZING", "UPDATING", "PAUSED"),
         )
@@ -426,13 +473,15 @@ class WorkspaceLifecycleManager:
                         continue
                     evs = watcher.poll_once()
                     if evs:
+                        with watcher._mu:
+                            q_depth = len(watcher._pending_paths)
                         self._update_snapshot(
                             state=LifecycleState.UPDATING.value,
                             stage="debouncing_changes",
-                            queue_depth=len(watcher._pending_paths),
+                            queue_depth=q_depth,
                             dirty_count=max(
                                 int(self._snapshot.get("dirty_count", 0)),
-                                len(watcher._pending_paths),
+                                q_depth,
                             ),
                         )
                     if watcher.should_flush():
@@ -442,7 +491,9 @@ class WorkspaceLifecycleManager:
                                 cancel_event=self._cancel_evt,
                                 pause_event=self._pause_evt,
                             )
-                        self._update_snapshot(queue_depth=len(watcher._pending_paths))
+                        with watcher._mu:
+                            q_depth = len(watcher._pending_paths)
+                        self._update_snapshot(queue_depth=q_depth)
                     elif (time.monotonic() - last_idle_check) >= self.config.idle_sync_interval_s:
                         last_idle_check = time.monotonic()
                         st_disk = get_index_status(
@@ -613,11 +664,13 @@ def compact_lifecycle_summary(status: dict[str, Any]) -> dict[str, Any]:
         "st": str(status.get("state", "UNKNOWN")),
         "stg": str(status.get("stage", "")),
         "disc": int(status.get("files_discovered", 0)),
+        "elig": int(status.get("files_eligible", 0)),
         "proc": int(status.get("files_processed", 0)),
         "idx": int(status.get("files_indexed", 0)),
         "part": int(status.get("files_partial", 0)),
         "excl": int(status.get("files_excluded", 0)),
         "fail": int(status.get("files_failed", 0)),
+        "pct": float(status.get("progress_pct", 0.0)),
         "ms": round(float(status.get("elapsed_ms", 0.0)), 1),
         "q": int(status.get("queue_depth", 0)),
         "w": bool(status.get("writer_active", False)),
@@ -636,26 +689,29 @@ def format_progress_update(summary: dict[str, Any]) -> tuple[float, float | None
     state = str(summary.get("st") or summary.get("state") or "UNKNOWN")
     stage = str(summary.get("stg") or summary.get("stage") or "")
     disc = max(0, int(summary.get("disc", summary.get("files_discovered", 0)) or 0))
+    elig = max(0, int(summary.get("elig", summary.get("files_eligible", 0)) or 0))
     proc = max(0, int(summary.get("proc", summary.get("files_processed", 0)) or 0))
     idx = max(0, int(summary.get("idx", summary.get("files_indexed", 0)) or 0))
     eta_ms = summary.get("eta_ms")
     eta_ok = bool(summary.get("eta_q", summary.get("eta_qualified", False)))
+    denom = elig if elig > 0 else disc
     if state == "READY":
-        total_n = float(disc if disc > 0 else max(idx, 1))
-        count_n = disc if disc > 0 else idx
-        msg = f"READY ({count_n} indexed)" if count_n > 0 else "READY"
+        total_n = float(denom if denom > 0 else max(idx, 1))
+        count_n = denom if denom > 0 else idx
+        msg = f"READY 100% ({count_n} indexed)" if count_n > 0 else "READY 100%"
         return total_n, total_n, msg
-    if disc > 0:
-        cur = float(min(proc, disc))
-        total: float | None = float(disc)
-        msg = f"{state} {proc}/{disc}"
+    if denom > 0:
+        cur = float(min(proc, denom))
+        total: float | None = float(denom)
+        pct = min(99.9, (cur / denom) * 100.0)
+        msg = f"{state} {pct:.1f}% ({proc}/{denom})"
     else:
         cur = float(proc)
         total = None
         msg = f"{state} {stage}".strip() if stage else state
     if eta_ok and isinstance(eta_ms, (int, float)) and eta_ms > 0:
         msg = f"{msg} (eta {eta_ms / 1000.0:.1f}s)"
-    elif stage and disc > 0 and stage.lower() not in state.lower():
+    elif stage and denom > 0 and stage.lower() not in state.lower():
         msg = f"{msg} ({stage})"
     return cur, total, msg
 

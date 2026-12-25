@@ -49,10 +49,44 @@ def strip_jsonc(text: str) -> str:
         i += 1
     stripped = "".join(out)
     while True:
-        nxt = _TRAILING_COMMA_RE.sub(r"\1", stripped)
-        if nxt == stripped:
-            return stripped
-        stripped = nxt
+        res_c: list[str] = []
+        in_s = False
+        esc = False
+        j = 0
+        m = len(stripped)
+        changed = False
+        while j < m:
+            c = stripped[j]
+            if in_s:
+                res_c.append(c)
+                if esc:
+                    esc = False
+                elif c == "\\":
+                    esc = True
+                elif c == '"':
+                    in_s = False
+                j += 1
+                continue
+            if c == '"':
+                in_s = True
+                res_c.append(c)
+                j += 1
+            elif c == ",":
+                k = j + 1
+                while k < m and stripped[k] in " \t\r\n":
+                    k += 1
+                if k < m and stripped[k] in "}]":
+                    changed = True
+                    j += 1
+                else:
+                    res_c.append(c)
+                    j += 1
+            else:
+                res_c.append(c)
+                j += 1
+        if not changed:
+            return "".join(res_c)
+        stripped = "".join(res_c)
 
 
 def parse_jsonc(text: str) -> Any:
@@ -387,12 +421,12 @@ def remove_jsonc_nested_entry(
     if len(entries) > 1 and idx == len(entries) - 1 and comma_pos < 0:
         prev_comma = entries[idx - 1][4]
         if prev_comma >= 0 and prev_comma < len(updated) and updated[prev_comma] == ",":
-            # Only strip comma if the object previously had no trailing comma on final entry.
-            pass
+            updated = updated[:prev_comma] + updated[prev_comma + 1 :]
     _ = obj_close
     re_parsed = parse_jsonc(updated)
     re_parent = _get_nested_dict(re_parsed, root_key)
-    assert re_parent is None or server_name not in re_parent
+    if re_parent is not None and server_name in re_parent:
+        raise ValueError(f"Failed to remove '{server_name}' from JSONC object")
     return updated, "removed", f"removed '{server_name}' entry preserving comments"
 
 

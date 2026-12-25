@@ -57,7 +57,7 @@ def _module_available(mod: str) -> bool:
 def _gnn_runtime_available(backend: str | None = None) -> bool:
     eff = backend or resolve_gnn_backend()
     if eff == "numpy":
-        return True
+        return _module_available("numpy") and _module_available("scipy")
     return _module_available("torch")
 
 
@@ -495,10 +495,14 @@ class InferenceEngine:
                 gnn_reason = f"{type(exc).__name__}:{str(exc)[:160]}"
         else:
             gnn_reason = "bundle_not_found"
-        if gnn_verified and not gnn_runtime:
-            gnn_reason = "torch_not_installed"
-        elif not self.config.allow_gnn and gnn_verified and gnn_runtime:
+        if not self.config.allow_gnn and gnn_verified:
             gnn_reason = "gnn_disabled_by_policy"
+        elif gnn_verified and not gnn_runtime:
+            gnn_reason = (
+                "torch_not_installed"
+                if self._gnn.backend == "torch"
+                else "numpy_or_scipy_not_installed"
+            )
         reports[RankingMode.GRAPH.value] = RankerHealthReport(
             mode=RankingMode.GRAPH.value,
             model_id=gnn_model_id,

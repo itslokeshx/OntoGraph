@@ -173,10 +173,11 @@ class _SparseRelGATv2LayerNumPy:
                 )
                 logits = logits + self.conf_weight * log_conf[:, None]
 
-            max_buf = np.full((m_nodes, nh), _NEG_INF_BUF, dtype=np.float32)
+            max_buf = np.full((m_nodes, nh), -np.inf, dtype=np.float32)
             np.maximum.at(max_buf, edge_dst, logits)
+            safe_max = np.where(np.isfinite(max_buf), max_buf, np.float32(0.0))
             exp_w = np.exp(
-                np.clip(logits - max_buf[edge_dst], np.float32(-60.0), np.float32(0.0))
+                np.clip(logits - safe_max[edge_dst], np.float32(-60.0), np.float32(0.0))
             ).astype(np.float32, copy=False)
             sum_buf = np.zeros((m_nodes, nh), dtype=np.float32)
             np.add.at(sum_buf, edge_dst, exp_w)

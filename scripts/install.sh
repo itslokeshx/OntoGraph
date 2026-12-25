@@ -41,9 +41,15 @@ while [[ $# -gt 0 ]]; do
     --light) TIER="light"; shift ;;
     --with-lightgbm) TIER="lightgbm"; shift ;;
     --with-ml-cpu) TIER="ml-cpu"; shift ;;
-    --prefix) INSTALL_ROOT="$2"; shift 2 ;;
-    --bin-dir) BIN_DIR="$2"; shift 2 ;;
-    --from) SOURCE_SPEC="$2"; shift 2 ;;
+    --prefix)
+      [[ $# -ge 2 ]] || { echo "error: --prefix requires a value" >&2; exit 2; }
+      INSTALL_ROOT="$2"; shift 2 ;;
+    --bin-dir)
+      [[ $# -ge 2 ]] || { echo "error: --bin-dir requires a value" >&2; exit 2; }
+      BIN_DIR="$2"; shift 2 ;;
+    --from)
+      [[ $# -ge 2 ]] || { echo "error: --from requires a value" >&2; exit 2; }
+      SOURCE_SPEC="$2"; shift 2 ;;
     --dry-run) DRY_RUN=1; shift ;;
     --verify-only) VERIFY_ONLY=1; shift ;;
     --skip-doctor) SKIP_DOCTOR=1; shift ;;
@@ -142,8 +148,8 @@ fi
 
 mkdir -p "$INSTALL_ROOT" "$BIN_DIR"
 
-if [[ -f "$STATE_FILE" ]]; then
-  PREV_STATUS="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("status",""))' "$STATE_FILE" 2>/dev/null || true)"
+if [[ -f "$STATE_FILE" && -n "$PY_BIN" ]]; then
+  PREV_STATUS="$("$PY_BIN" -c 'import json,sys; print(json.load(open(sys.argv[1])).get("status",""))' "$STATE_FILE" 2>/dev/null || true)"
   if [[ "$PREV_STATUS" == "staging" || "$PREV_STATUS" == "failed" ]]; then
     echo "  Recovering from prior interrupted install ($PREV_STATUS)..."
     rm -rf "$STAGE_DIR"
@@ -236,11 +242,16 @@ mv "$TMP_WRAP" "$WRAPPER"
 
 if [[ "$TIER" != "light" ]]; then
   REQ_ARGS=()
-  if [[ "$TIER" == "ml-cpu" && -f "$REPO_ROOT/requirements-ml-cpu.txt" ]]; then
-    REQ_ARGS=(--requirements "$REPO_ROOT/requirements-ml-cpu.txt")
+  if [[ "$TIER" == "ml-cpu" ]]; then
+    if [[ -d "$SOURCE_SPEC" && -f "$SOURCE_SPEC/requirements-ml-cpu.txt" ]]; then
+      REQ_ARGS=(--requirements "$SOURCE_SPEC/requirements-ml-cpu.txt")
+    elif [[ -f "$REPO_ROOT/requirements-ml-cpu.txt" ]]; then
+      REQ_ARGS=(--requirements "$REPO_ROOT/requirements-ml-cpu.txt")
+    fi
   fi
   "$WRAPPER" runtime install-ml --tier "$TIER" --install-root "$INSTALL_ROOT" --from "$INSTALL_TARGET" "${REQ_ARGS[@]}"
   if [[ -x "$INSTALL_ROOT/ml-venv/bin/python" ]]; then
+    "$INSTALL_ROOT/ml-venv/bin/python" -c 'import ontograph' >/dev/null
     TMP_WRAP="$WRAPPER.tmp.$$"
     cat > "$TMP_WRAP" <<EOF
 #!/usr/bin/env bash

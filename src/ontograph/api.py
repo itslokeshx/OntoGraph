@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import random
 import sqlite3
+import threading
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -83,9 +85,22 @@ class EnrichedTraversalNode:
     confidence: float
 
 
-def sync(workspace: str | Path, options: SyncOptions | None = None) -> SyncReport:
+def sync(
+    workspace: str | Path,
+    options: SyncOptions | None = None,
+    *,
+    progress_callback: Callable[[dict[str, Any]], None] | None = None,
+    cancel_event: threading.Event | None = None,
+    pause_event: threading.Event | None = None,
+) -> SyncReport:
     """Synchronize (or freshly build) the workspace repository index."""
-    return sync_workspace(workspace, options=options)
+    return sync_workspace(
+        workspace,
+        options=options,
+        progress_callback=progress_callback,
+        cancel_event=cancel_event,
+        pause_event=pause_event,
+    )
 
 
 def search_lexical(
@@ -127,11 +142,12 @@ def find_symbol(
         sql += " AND subtype = ?"
         params.append(kind)
     if path_hint is not None:
-        if snapshot.conn.execute("SELECT 1 FROM files WHERE path=?", (path_hint,)).fetchone():
+        norm_hint = path_hint.replace("\\", "/")
+        if snapshot.conn.execute("SELECT 1 FROM files WHERE path=?", (norm_hint,)).fetchone():
             sql += " AND file_path = ?"
         else:
             sql += " AND instr(file_path, ?) > 0"
-        params.append(path_hint)
+        params.append(norm_hint)
     sql += (
         " ORDER BY (symbol_key = ?) DESC, (qualname = ?) DESC, "
         "file_path ASC, line_start ASC LIMIT ?"
@@ -187,15 +203,16 @@ def neighbors(
     if not raw_hits:
         return []
     dst_ids = sorted({h.dst_db_id for h in raw_hits})
-    placeholders = ",".join("?" for _ in dst_ids)
-    node_map = {
-        int(r["node_id"]): r
+    node_map: dict[int, sqlite3.Row] = {}
+    for i in range(0, len(dst_ids), 400):
+        chunk = dst_ids[i : i + 400]
+        placeholders = ",".join("?" for _ in chunk)
         for r in snapshot.conn.execute(
             f"SELECT node_id, symbol_key, qualname, kind, file_path, line_start "
             f"FROM nodes WHERE node_id IN ({placeholders})",
-            dst_ids,
-        ).fetchall()
-    }
+            chunk,
+        ).fetchall():
+            node_map[int(r["node_id"])] = r
     out: list[EnrichedNeighbor] = []
     for h in raw_hits:
         nr = node_map.get(h.dst_db_id)
@@ -248,15 +265,16 @@ def traverse(
     if not steps:
         return []
     ids = sorted({st.db_node_id for st in steps})
-    placeholders = ",".join("?" for _ in ids)
-    node_map = {
-        int(r["node_id"]): r
+    node_map: dict[int, sqlite3.Row] = {}
+    for i in range(0, len(ids), 400):
+        chunk = ids[i : i + 400]
+        placeholders = ",".join("?" for _ in chunk)
         for r in snapshot.conn.execute(
             f"SELECT node_id, symbol_key, qualname, kind, file_path, line_start "
             f"FROM nodes WHERE node_id IN ({placeholders})",
-            ids,
-        ).fetchall()
-    }
+            chunk,
+        ).fetchall():
+            node_map[int(r["node_id"])] = r
     out: list[EnrichedTraversalNode] = []
     for st in steps:
         nr = node_map.get(st.db_node_id)
@@ -315,35 +333,37 @@ def mark_workspace_dirty(
     db_path = cdir / "index.db"
     if not db_path.is_file():
         return False
+    from ontograph.snapshots import WriterLock
     from ontograph.storage.database import write_transaction
 
-    conn = open_database(db_path)
-    try:
-        ws = conn.execute(
-            "SELECT workspace_id, dirty_count, degraded_reasons FROM workspaces "
-            "WHERE canonical_root = ?",
-            (str(jail.root),),
-        ).fetchone()
-        if ws is None:
-            return False
-        new_dirty = max(0, int(ws["dirty_count"]) + int(dirty_delta))
-        reasons: list[str] = []
-        if ws["degraded_reasons"]:
-            try:
-                reasons = [str(x) for x in json.loads(str(ws["degraded_reasons"]))]
-            except json.JSONDecodeError:
-                reasons = []
-        if reason and reason not in reasons:
-            reasons.append(reason)
-        with write_transaction(conn):
-            conn.execute(
-                "UPDATE workspaces SET freshness = ?, dirty_count = ?, degraded_reasons = ? "
-                "WHERE workspace_id = ?",
-                (freshness, new_dirty, json.dumps(reasons), str(ws["workspace_id"])),
-            )
-        return True
-    finally:
-        conn.close()
+    with WriterLock(cdir, blocking=True):
+        conn = open_database(db_path)
+        try:
+            ws = conn.execute(
+                "SELECT workspace_id, dirty_count, degraded_reasons FROM workspaces "
+                "WHERE canonical_root = ?",
+                (str(jail.root),),
+            ).fetchone()
+            if ws is None:
+                return False
+            new_dirty = max(0, int(ws["dirty_count"]) + int(dirty_delta))
+            reasons: list[str] = []
+            if ws["degraded_reasons"]:
+                try:
+                    reasons = [str(x) for x in json.loads(str(ws["degraded_reasons"]))]
+                except json.JSONDecodeError:
+                    reasons = []
+            if reason and reason not in reasons:
+                reasons.append(reason)
+            with write_transaction(conn):
+                conn.execute(
+                    "UPDATE workspaces SET freshness = ?, dirty_count = ?, degraded_reasons = ? "
+                    "WHERE workspace_id = ?",
+                    (freshness, new_dirty, json.dumps(reasons), str(ws["workspace_id"])),
+                )
+            return True
+        finally:
+            conn.close()
 
 
 def get_index_status(
@@ -518,16 +538,62 @@ def get_index_status(
         freshness = str(ws["freshness"] or ("verified" if is_ready else "pending"))
         if check_live and is_ready:
             import os
+            import subprocess
 
             live_drifts = 0
+            known_paths: set[str] = set()
             for frow in conn.execute("SELECT path, size, mtime_ns FROM files").fetchall():
-                fpath_live = jail.root / str(frow[0])
+                fp_rel = str(frow[0])
+                known_paths.add(fp_rel)
+                fpath_live = jail.root / fp_rel
                 try:
                     st = os.lstat(fpath_live)
                     if st.st_size != int(frow[1]) or st.st_mtime_ns != int(frow[2]):
                         live_drifts += 1
                 except OSError:
                     live_drifts += 1
+            if live_drifts == 0 and (jail.root / ".git").exists():
+                prev_gh = caps_obj.get("git_head")
+                prev_dirty_list = caps_obj.get("git_dirty_paths")
+                if prev_dirty_list:
+                    live_drifts += 1
+                else:
+                    try:
+                        cur_gh = subprocess.check_output(
+                            ["git", "rev-parse", "HEAD"],
+                            cwd=jail.root,
+                            stderr=subprocess.DEVNULL,
+                            text=True,
+                            timeout=5,
+                        ).strip()
+                        if isinstance(prev_gh, str) and prev_gh and cur_gh != prev_gh:
+                            live_drifts += 1
+                        else:
+                            raw_st = subprocess.check_output(
+                                [
+                                    "git",
+                                    "status",
+                                    "--porcelain=v1",
+                                    "-z",
+                                    "--untracked-files=all",
+                                ],
+                                cwd=jail.root,
+                                stderr=subprocess.DEVNULL,
+                                timeout=5,
+                            )
+                            if raw_st:
+                                for rec in raw_st.split(b"\x00"):
+                                    if len(rec) >= 4:
+                                        rel_d = (
+                                            rec[3:]
+                                            .decode("utf-8", "surrogateescape")
+                                            .replace("\\", "/")
+                                        )
+                                        if rel_d not in known_paths:
+                                            live_drifts += 1
+                                            break
+                    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                        pass
             if live_drifts > 0:
                 freshness = "stale"
                 dirty_cnt = max(dirty_cnt, live_drifts)

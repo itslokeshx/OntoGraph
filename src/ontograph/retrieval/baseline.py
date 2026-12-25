@@ -106,8 +106,6 @@ def merge_candidate_channels(
         if em.match_kind in ("explicit_path", "stack_frame", "exact_symbol", "exact_route"):
             st.protection = ProtectionKind.DIRECT_ANCHOR
             st.is_direct_anchor = True
-        elif st.protection == ProtectionKind.NONE:
-            st.protection = ProtectionKind.DIRECT_ANCHOR
         if em.match_kind == "explicit_path":
             st.is_explicit_path = True
         elif em.match_kind == "stack_frame":

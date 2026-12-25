@@ -81,7 +81,7 @@ class VerifiedLightGBMBundle:
 
 @dataclass(frozen=True)
 class VerifiedGNNBundle:
-    """Verified pickle-free Compact Rel-GATv2 bundle ready for lazy PyTorch loading."""
+    """Verified pickle-free Compact Rel-GATv2 bundle ready for lazy Pure-NumPy/PyTorch loading."""
 
     bundle_dir: Path
     weights_path: Path

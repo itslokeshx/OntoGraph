@@ -27,14 +27,15 @@ class CoChangeAnalysis:
     mechanical_commits_skipped: int
 
 
-def _run_git(repo: Path, args: list[str]) -> bytes | None:
+def _run_git(repo: Path, args: list[str], *, timeout_s: float = 30.0) -> bytes | None:
     try:
         return subprocess.check_output(
             ["git", *args],
             cwd=repo,
             stderr=subprocess.DEVNULL,
+            timeout=timeout_s,
         )
-    except (OSError, subprocess.CalledProcessError):
+    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
         return None
 
 
@@ -85,11 +86,14 @@ def mine_git_cochange(
         [
             "log",
             rev_spec,
+            "-n",
+            "2000",
             "--name-only",
             "--no-renames",
             "-z",
             "--format=__ONTO_COMMIT__%H",
         ],
+        timeout_s=30.0,
     )
     if raw_log is None:
         return CoChangeAnalysis([], True, shallow, boundary_label, 0, 0)

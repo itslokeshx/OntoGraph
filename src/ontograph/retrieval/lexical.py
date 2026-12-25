@@ -7,6 +7,7 @@ import math
 import posixpath
 import re
 import sqlite3
+import sys
 import threading
 import time
 from collections import OrderedDict
@@ -168,8 +169,75 @@ _STOPWORDS: frozenset[str] = frozenset(
         "anything",
         "everything",
         "nothing",
+        "doesn",
+        "isn",
+        "won",
+        "don",
+        "wasn",
+        "weren",
+        "hasn",
+        "haven",
+        "couldn",
+        "wouldn",
+        "shouldn",
+        "didn",
+        "aren",
+        "fails",
+        "failing",
+        "broken",
+        "wrong",
+        "expected",
+        "actual",
+        "happens",
+        "returns",
+        "causing",
+        "problem",
+        "missing",
+        "appears",
+        "looks",
+        "gives",
+        "takes",
+        "makes",
+        "keeps",
+        "tries",
+        "needs",
+        "wants",
+        "please",
+        "bug",
+        "issue",
     }
 )
+_CODE_ABBREV_MAP: dict[str, tuple[str, ...]] = {
+    "cfg": ("config", "configuration"),
+    "config": ("cfg",),
+    "auth": ("authenticate", "authentication"),
+    "err": ("error",),
+    "msg": ("message",),
+    "req": ("request",),
+    "resp": ("response",),
+    "ctx": ("context",),
+    "db": ("database",),
+    "env": ("environment",),
+    "fn": ("function",),
+    "func": ("function",),
+    "idx": ("index",),
+    "impl": ("implement",),
+    "init": ("initialize",),
+    "len": ("length",),
+    "num": ("number",),
+    "param": ("parameter",),
+    "pkg": ("package",),
+    "prev": ("previous",),
+    "repo": ("repository",),
+    "src": ("source",),
+    "str": ("string",),
+    "sync": ("synchronize",),
+    "tmp": ("temporary",),
+    "temp": ("temporary",),
+    "tx": ("transaction",),
+    "txn": ("transaction",),
+    "val": ("value",),
+}
 _NO_SINGULAR_SUFFIXES: tuple[str, ...] = ("ss", "us", "is", "os", "as", "ics", "ies")
 _SINGULAR_EXACT_GUARD: frozenset[str] = frozenset(
     {
@@ -194,7 +262,7 @@ _SINGULAR_EXACT_GUARD: frozenset[str] = frozenset(
         "thus",
     }
 )
-_DOC_TOKEN_SPLIT_RE = re.compile(r"[0-9A-Za-z_]+", re.UNICODE)
+_DOC_TOKEN_SPLIT_RE = re.compile(r"[^\W]+", re.UNICODE)
 
 
 def _add_unique(out: list[str], seen: set[str], value: str) -> None:
@@ -214,9 +282,14 @@ def expand_query_morph_variants(term: str) -> tuple[str, ...]:
         return (term,)
     out: list[str] = [term]
     seen: set[str] = {low}
-    if low.endswith("ies") and len(low) >= 5:
+    for alias in _CODE_ABBREV_MAP.get(low, ()):
+        _add_unique(out, seen, alias)
+    if (
+        (low.endswith("ies") and len(low) >= 5 and low != "cookies")
+        or (low.endswith("ied") and len(low) >= 5)
+    ):
         _add_unique(out, seen, low[:-3] + "y")
-    elif (
+    elif low in ("statuses", "aliases") or (
         (low.endswith("sses") and len(low) >= 6)
         or (low.endswith(("shes", "tches", "nches", "xes", "zes")) and len(low) >= 5)
     ):
@@ -251,10 +324,16 @@ def expand_query_morph_variants(term: str) -> tuple[str, ...]:
             _add_unique(out, seen, base)
             if base[-1] not in "aeiouy":
                 _add_unique(out, seen, base + "e")
-    elif len(low) >= 7 and low.endswith("tion"):
+    elif len(low) >= 7 and low.endswith(("tion", "sion")):
         base = low[:-3]
         if len(base) >= 4:
             _add_unique(out, seen, base + "e")
+    elif len(low) >= 7 and low.endswith(("ment", "ness", "able", "ible")):
+        base = low[:-4]
+        if len(base) >= 4:
+            _add_unique(out, seen, base)
+    elif len(low) >= 6 and low.endswith("ity") or len(low) >= 6 and low.endswith(("ize", "ify")):
+        _add_unique(out, seen, low[:-3])
     return tuple(out)
 
 
@@ -383,9 +462,9 @@ def tokenize_query_terms(raw_text: str, *, include_stopwords: bool = False) -> t
     seen: set[str] = set()
     for chunk in _TOKEN_EXTRACT_RE.findall(raw_text):
         cleaned = chunk.strip("._-:/")
-        if not cleaned or len(cleaned) > _MAX_TERM_LEN:
+        if not cleaned:
             continue
-        # Keep original token if clean alphanumeric/underscore
+        # Split paths/URLs/dotted names BEFORE checking _MAX_TERM_LEN so long paths aren't dropped
         for part in re.split(r"[/:\-.]+", cleaned):
             p = part.strip("_")
             if not p or len(p) > _MAX_TERM_LEN:
@@ -426,27 +505,28 @@ def build_literal_safe_fts_expr(
     op = " AND " if use_and else " OR "
     clauses: list[str] = []
     seen: set[str] = set()
+    max_total_clauses = max_terms * 3
     total_quoted = 0
     for raw in terms:
         clean = "".join(ch for ch in raw if ch.isalnum() or ch == "_")
         if not clean or len(clean) > _MAX_TERM_LEN:
             continue
         variants: list[str] = []
-        for cand in expand_query_morph_variants(clean):
+        for cand in expand_query_morph_variants(clean)[:3]:
             key = cand.lower()
             if key in seen:
                 continue
             seen.add(key)
             variants.append(f'"{cand}"')
             total_quoted += 1
-            if total_quoted >= max_terms * 2:
+            if total_quoted >= max_total_clauses:
                 break
         if variants:
             if use_and and len(variants) > 1:
                 clauses.append("(" + " OR ".join(variants) + ")")
             else:
                 clauses.extend(variants)
-        if len(clauses) >= max_terms * 2 or total_quoted >= max_terms * 2:
+        if len(clauses) >= max_total_clauses or total_quoted >= max_total_clauses:
             break
     return op.join(clauses)
 
@@ -654,10 +734,18 @@ def run_fts_bm25(
 
     w_p, w_i, w_l, w_b = weights
     fetch_cap = limit if (include_tests and include_docs) else min(max(limit * 3, 200), 2000)
-    raw_fts_rows = snap.conn.execute(
-        "SELECT rowid, bm25(fts_files, ?, ?, ?, ?) FROM fts_files WHERE fts_files MATCH ?",
-        (w_p, w_i, w_l, w_b, fts_expr),
-    ).fetchall()
+    if docs_n > 5000:
+        sql_cap = min(max(fetch_cap, 2048), 5000)
+        raw_fts_rows = snap.conn.execute(
+            "SELECT rowid, bm25(fts_files, ?, ?, ?, ?) AS s FROM fts_files "
+            "WHERE fts_files MATCH ? ORDER BY s ASC, rowid ASC LIMIT ?",
+            (w_p, w_i, w_l, w_b, fts_expr, sql_cap),
+        ).fetchall()
+    else:
+        raw_fts_rows = snap.conn.execute(
+            "SELECT rowid, bm25(fts_files, ?, ?, ?, ?) FROM fts_files WHERE fts_files MATCH ?",
+            (w_p, w_i, w_l, w_b, fts_expr),
+        ).fetchall()
     all_bm25_by_id: dict[int, float] = {int(r[0]): float(r[1]) for r in raw_fts_rows}
     if len(raw_fts_rows) <= fetch_cap:
         top_pairs = sorted(raw_fts_rows, key=lambda x: (float(x[1]), int(x[0])))
@@ -864,11 +952,14 @@ def resolve_exact_anchors(
         norm = raw.strip().replace("\\", "/")
         if norm.startswith("file://"):
             norm = norm[len("file://") :]
-        norm = norm.lstrip("./")
+        while norm.startswith("./"):
+            norm = norm[2:]
         direct = _probe_exact(norm)
         if direct is not None:
             return [direct]
-        if norm.startswith(ws_root + "/"):
+        ws_cmp = ws_root.lower() if sys.platform == "win32" else ws_root
+        norm_cmp = norm.lower() if sys.platform == "win32" else norm
+        if norm_cmp.startswith(ws_cmp + "/"):
             rel = norm[len(ws_root) + 1 :]
             rel_hit = _probe_exact(rel)
             if rel_hit is not None:
@@ -911,7 +1002,10 @@ def resolve_exact_anchors(
         if ".." in ep.split("/") or "\x00" in ep:
             continue
         matched = _match_path_string(ep)
-        ambig = len(matched) > 1 or (len(matched) == 1 and str(matched[0]["path"]) != ep)
+        norm_ep = ep.strip().replace("\\", "/")
+        while norm_ep.startswith("./"):
+            norm_ep = norm_ep[2:]
+        ambig = len(matched) > 1 or (len(matched) == 1 and str(matched[0]["path"]) != norm_ep)
         for fr in matched:
             out.append(
                 ExactMatch(
@@ -1039,20 +1133,28 @@ def resolve_exact_anchors(
         if len(rows) >= max_matches_per_anchor:
             overflowed = True
 
-    # 5. Exact literal anchors (quoted identifiers/errors via FTS literals column)
+    # 5. Exact literal anchors (quoted identifiers/errors via FTS literals column, BM25 ordered)
     for lit in literals[:16]:
-        clean = "".join(_IDENT_PART_RE.findall(lit))
-        if len(clean) < 4:
+        toks = [t for t in _IDENT_PART_RE.findall(lit) if len(t) >= 2]
+        if not toks or len("".join(toks)) < 4:
             continue
-        expr = f'literals:"{clean}"'
+        if len(toks) == 1:
+            expr = f'literals:"{toks[0]}"'
+        else:
+            phrase = " ".join(toks[:8])
+            expr = f'literals:"{phrase}"'
         try:
             rows = conn.execute(
-                "SELECT f.file_id, f.path, f.language, f.sha256, f.parse_status "
+                "SELECT f.file_id, f.path, f.language, f.sha256, f.parse_status, "
+                "bm25(fts_files, 0.0, 0.0, 1.0, 0.0) AS lscore "
                 "FROM fts_files JOIN files f ON f.file_id = fts_files.rowid "
-                "WHERE fts_files MATCH ? ORDER BY f.path ASC LIMIT ?",
-                (expr, 64),
+                "WHERE fts_files MATCH ? ORDER BY lscore ASC, f.path ASC LIMIT ?",
+                (expr, 65),
             ).fetchall()
         except sqlite3.DatabaseError:
+            continue
+        if len(rows) > 64:
+            # High-DF prose literal (e.g. 'user', 'error') — skip promoting as anchor
             continue
         ambig = len(rows) > 1
         for r in rows:
@@ -1087,20 +1189,19 @@ def lookup_corpus_bm25_for_files(
     if not fts_expr:
         return {}
     w_p, w_i, w_l, w_b = weights
-    want = {int(fid) for fid in file_ids}
-    if len(want) == 1:
-        fid_only = next(iter(want))
-        row = snap.conn.execute(
-            "SELECT rowid, bm25(fts_files, ?, ?, ?, ?) FROM fts_files "
-            "WHERE fts_files MATCH ? AND rowid = ?",
-            (w_p, w_i, w_l, w_b, fts_expr, fid_only),
-        ).fetchone()
-        return {int(row[0]): float(row[1])} if row is not None else {}
-    rows = snap.conn.execute(
-        "SELECT rowid, bm25(fts_files, ?, ?, ?, ?) FROM fts_files WHERE fts_files MATCH ?",
-        (w_p, w_i, w_l, w_b, fts_expr),
-    ).fetchall()
-    return {int(r[0]): float(r[1]) for r in rows if int(r[0]) in want}
+    want = sorted({int(fid) for fid in file_ids})
+    out: dict[int, float] = {}
+    for i in range(0, len(want), 400):
+        chunk = want[i : i + 400]
+        ph = ",".join("?" for _ in chunk)
+        rows = snap.conn.execute(
+            f"SELECT rowid, bm25(fts_files, ?, ?, ?, ?) FROM fts_files "
+            f"WHERE fts_files MATCH ? AND rowid IN ({ph})",
+            (w_p, w_i, w_l, w_b, fts_expr, *chunk),
+        ).fetchall()
+        for r in rows:
+            out[int(r[0])] = float(r[1])
+    return out
 
 
 def run_fts_bm25_prefix_recovery(

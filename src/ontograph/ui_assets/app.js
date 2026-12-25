@@ -212,7 +212,7 @@
         method: "POST",
         body: JSON.stringify({ path, action, ...extra }),
       });
-      showToast(`Requested ${action} for ${path.split("/").pop()}`);
+      showToast(`Requested ${action} for ${path.split(/[\\/]/).pop()}`);
       await refreshOverview();
     } catch (e) {
       showToast(e.message);
@@ -222,9 +222,13 @@
   function renderRepoCard(repo, compact = false) {
     const lc = repo.lifecycle || {};
     const disc = lc.files_discovered || 0;
+    const elig = lc.files_eligible || 0;
+    const denom = elig > 0 ? elig : disc;
     const proc = lc.files_processed || 0;
-    const pct = disc > 0 ? Math.min(100, Math.round((proc / disc) * 100)) : (repo.ready ? 100 : 0);
-    const etaTxt = lc.eta_qualified && lc.eta_ms ? `ETA ~${(lc.eta_ms / 1000).toFixed(1)}s` : "ETA unavailable";
+    const pct = denom > 0 ? Math.min(100, Math.round((proc / denom) * 100)) : (repo.ready ? 100 : 0);
+    const etaTxt = lc.eta_qualified && typeof lc.eta_ms === "number" && lc.eta_ms >= 0 ? `ETA ~${(lc.eta_ms / 1000).toFixed(1)}s` : "ETA calculating";
+    const stageTxt = lc.stage ? ` · ${lc.stage}` : "";
+    const showProgress = lc.writer_active || lc.state === "PAUSED";
     const meta = el(
       "div",
       { class: "repo-meta" },
@@ -232,7 +236,7 @@
       el("span", { text: `Freshness: ${repo.freshness}` }),
       el("span", { text: `Files: ${repo.searchable_count} indexed / ${repo.partial_count} partial` }),
       el("span", { text: `Cache: ${fmtBytes(repo.disk_bytes)}` }),
-      el("span", { text: lc.writer_active ? `${proc}/${disc} (${etaTxt})` : (repo.last_reconcile ? `Synced ${repo.last_reconcile}` : "Not yet synced") }),
+      el("span", { text: showProgress ? `${pct}% · ${proc}/${denom}${stageTxt} (${etaTxt})` : (repo.last_reconcile ? `Synced ${repo.last_reconcile}` : "Not yet synced") }),
     );
     const actions = el("div", { class: "repo-actions" });
     if (["DISCOVERING", "INDEXING", "FINALIZING", "UPDATING"].includes(lc.state)) {
@@ -377,8 +381,9 @@
       ["Python", plat.python_version],
       ["MCP SDK", data.runtime.mcp_installed ? "installed" : "missing"],
       ["Executable", data.environment.executable || "not found on PATH"],
-      ["LightGBM", data.runtime.optional_packages.lightgbm ? "installed" : "not installed"],
-      ["CPU PyTorch", data.runtime.optional_packages.torch ? "installed" : "not installed"],
+      ["GNN backend", `${data.runtime.gnn_backend || "numpy"}${data.runtime.compact_gnn_requires_torch ? "" : " (torch-free)"}`],
+      ["LightGBM", data.runtime.optional_packages.lightgbm ? "installed" : "not installed (optional)"],
+      ["CPU PyTorch (optional)", data.runtime.optional_packages.torch ? "installed" : "not installed"],
     ].forEach(([k, v]) => {
       s1.appendChild(el("div", { class: "kv-item" },
         el("div", { class: "kv-key", text: k }),

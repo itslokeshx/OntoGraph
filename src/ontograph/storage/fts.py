@@ -7,9 +7,24 @@ import sqlite3
 from dataclasses import dataclass
 from typing import Any
 
-_IDENT_SPLIT_RE = re.compile(r"[A-Za-z0-9_]+")
+_IDENT_SPLIT_RE = re.compile(r"[^\W]+", re.UNICODE)
 _CAMEL_RE = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
-_TOKEN_RE = re.compile(r"[A-Za-z0-9_]+")
+_TOKEN_RE = re.compile(r"[^\W]+", re.UNICODE)
+
+_FTS_STOPWORDS: frozenset[str] = frozenset(
+    {
+        "the", "and", "for", "with", "that", "this", "from", "are", "was", "were",
+        "have", "has", "had", "not", "but", "you", "your", "can", "will", "would",
+        "could", "should", "does", "did", "when", "where", "what", "which", "who",
+        "why", "how", "into", "onto", "upon", "about", "after", "before", "over",
+        "under", "between", "through", "during", "without", "within", "along",
+        "across", "also", "then", "than", "just", "only", "still", "been", "being",
+        "some", "such", "more", "most", "very", "here", "there", "their", "them",
+        "they", "its", "his", "her", "our", "out", "off", "all", "any", "each",
+        "doesn", "isn", "won", "don", "wasn", "weren", "hasn", "haven", "couldn",
+        "wouldn", "shouldn", "didn", "aren",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -25,11 +40,12 @@ class FtsSearchHit:
     matched_fields: tuple[str, ...]
 
 
-def expand_identifier_tokens(text: str) -> str:
+def expand_identifier_tokens(text: str, *, include_raw: bool = True) -> str:
     """Expand camelCase, PascalCase, snake_case, and dotted names into searchable tokens."""
     out: list[str] = []
     for raw in _IDENT_SPLIT_RE.findall(text):
-        out.append(raw)
+        if include_raw:
+            out.append(raw)
         camel_split = _CAMEL_RE.sub(" ", raw)
         for part in camel_split.split():
             for sub in part.split("_"):
@@ -38,11 +54,11 @@ def expand_identifier_tokens(text: str) -> str:
     return " ".join(out)
 
 
-_MAX_BODY_SUBTOKENS = 512
+_MAX_BODY_SUBTOKENS = 768
 
 
 def _extract_body_subtokens(body: str) -> str:
-    """Extract bounded unique subtokens from compound identifiers when AST idents are absent."""
+    """Extract bounded unique subtokens from compound identifiers in body/comments/docstrings."""
     if not body:
         return ""
     out: list[str] = []
@@ -162,31 +178,36 @@ def build_safe_fts_query(raw_query: str) -> str:
     if not cleaned:
         return ""
     tokens: list[str] = []
+    fallback_tokens: list[str] = []
     seen: set[str] = set()
     for match in _TOKEN_RE.findall(cleaned):
-        # Also include camelCase / snake_case split subtokens as fallback terms
         tok = match.strip("_")
         if not tok:
             continue
         lower = tok.lower()
         if lower in ("and", "or", "not", "near"):
-            # Quote FTS5 reserved keywords
             quoted = f'"{tok}"'
-            if quoted not in seen:
-                seen.add(quoted)
-                tokens.append(quoted)
+            if lower not in seen:
+                seen.add(lower)
+                fallback_tokens.append(quoted)
             continue
-        if tok not in seen:
-            seen.add(tok)
+        if lower in _FTS_STOPWORDS:
+            if lower not in seen:
+                seen.add(lower)
+                fallback_tokens.append(f'"{tok}"')
+            continue
+        if lower not in seen:
+            seen.add(lower)
             tokens.append(f'"{tok}"')
-        for sub in expand_identifier_tokens(tok).split():
-            if len(sub) >= 2 and sub not in seen:
-                seen.add(sub)
+        for sub in expand_identifier_tokens(tok, include_raw=False).split():
+            sub_low = sub.lower()
+            if len(sub) >= 2 and sub_low not in seen and sub_low not in _FTS_STOPWORDS:
+                seen.add(sub_low)
                 tokens.append(f'"{sub}"')
-    if not tokens:
+    chosen = tokens if tokens else fallback_tokens
+    if not chosen:
         return ""
-    # Cap query terms to bound FTS work; combine with OR after top exact tokens
-    return " OR ".join(tokens[:24])
+    return " OR ".join(chosen[:32])
 
 
 def search_fts(
@@ -227,8 +248,10 @@ def search_fts(
             row[5:9],
             strict=True,
         ):
-            lower_val = (field_val or "").lower()
-            if any(term in lower_val for term in query_terms):
+            field_tokens = {
+                tok.lower() for tok in _TOKEN_RE.findall(field_val or "")
+            }
+            if field_tokens & query_terms:
                 matched.append(field_name)
         hits.append(
             FtsSearchHit(

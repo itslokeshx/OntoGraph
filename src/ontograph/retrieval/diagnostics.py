@@ -39,6 +39,27 @@ _HEADER_SECRET_RE = re.compile(
     r"(?i)((?:x-api-key|api[-_]?key|x-auth-token|client[-_]?secret|access[-_]?token|password|passwd|secret)"
     r"\s*[:=]\s*['\"]?)([^\s'\",;&]{4,256})"
 )
+BENIGN_SECRET_SENTINELS: frozenset[str] = frozenset(
+    {
+        "null",
+        "none",
+        "empty",
+        "missing",
+        "invalid",
+        "expired",
+        "undefined",
+        "false",
+        "true",
+        "error",
+        "failed",
+        "timeout",
+        "blank",
+        "unset",
+        "changed",
+        "wrong",
+        "stale",
+    }
+)
 _DB_URL_RE = re.compile(r"([a-z][a-z0-9+.-]{1,16}://[^:\s/@]{1,64}:)([^@\s/]{1,128})(@)")
 _QUERY_SECRET_RE = re.compile(
     r"(?i)([?&](?:token|api_?key|access_?token|secret|password|sig|signature|key)=)([^&\s'\"]{2,256})"
@@ -63,8 +84,16 @@ _HTTP_LINE_RE = re.compile(
     r"\b(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+(/[A-Za-z0-9_./:{}\[\]-]{0,200})"
 )
 _ERR_CODE_RE = re.compile(
-    r"\b(E[A-Z]{3,16}|TS\d{4,5}|ERR_[A-Z0-9_]{2,32}|HTTP\s?[45]\d{2}|"
-    r"[A-Z][A-Za-z0-9]{1,48}(?:Error|Exception|Warning|Fault))\b"
+    r"\b(E(?:[A-Z0-9_]*\d[A-Z0-9_]*|AI_[A-Z0-9_]{2,24})|TS\d{4,5}|ERR_[A-Z0-9_]{2,32}|"
+    r"HTTP\s?[45]\d{2}|[A-Z][A-Za-z0-9]{1,48}(?:Error|Exception|Warning|Fault))\b"
+)
+_POSIX_ERRNO_RE = re.compile(
+    r"\b(EACCES|EADDRINUSE|EADDRNOTAVAIL|EABORT|EAGAIN|EBADF|EBUSY|ECONNABORTED|"
+    r"ECONNREFUSED|ECONNRESET|EDEADLK|EEXIST|EFAULT|EHOSTUNREACH|EINVAL|EIO|EISDIR|"
+    r"ELOOP|EMFILE|EMSGSIZE|ENETDOWN|ENETRESET|ENETUNREACH|ENFILE|ENOBUFS|ENODEV|"
+    r"ENOENT|ENOMEM|ENOSPC|ENOSYS|ENOTCONN|ENOTDIR|ENOTEMPTY|ENOTFOUND|EOPNOTSUPP|"
+    r"EPERM|EPIPE|EPROTO|EPROTONOSUPPORT|ERANGE|EROFS|ESHUTDOWN|ESPIPE|ESRCH|"
+    r"ETIMEDOUT|EWOULDBLOCK|EXDEV)\b"
 )
 _FAIL_TEST_RE = re.compile(
     r"(?:FAILED|FAIL)\s+([A-Za-z0-9_./:-]{1,200}::?[A-Za-z0-9_./: -]{1,120})"
@@ -212,8 +241,15 @@ class Redactor:
             out, n = _COOKIE_RE.subn(r"\1[REDACTED]", out)
             self.redaction_count += n
         if "key" in low or "token" in low or "secret" in low or "pass" in low:
-            out, n = _HEADER_SECRET_RE.subn(r"\1[REDACTED]", out)
-            self.redaction_count += n
+
+            def _mask_header(m: re.Match[str]) -> str:
+                val = m.group(2)
+                if val.startswith("[REDACTED") or val.lower() in BENIGN_SECRET_SENTINELS:
+                    return m.group(0)
+                self.redaction_count += 1
+                return f"{m.group(1)}[REDACTED]"
+
+            out = _HEADER_SECRET_RE.sub(_mask_header, out)
         if "://" in out:
             out, n = _DB_URL_RE.subn(r"\1[REDACTED]\3", out)
             self.redaction_count += n
@@ -541,7 +577,8 @@ class _DiagnosticAccumulator:
             or "TS" in sanitized
             or "E" in sanitized
         ):
-            for em in _ERR_CODE_RE.findall(sanitized):
+            found_errs = [*_POSIX_ERRNO_RE.findall(sanitized), *_ERR_CODE_RE.findall(sanitized)]
+            for em in found_errs:
                 if em not in self._seen_errs and len(self._seen_errs) < 128:
                     self._seen_errs.add(em)
                     self.result.error_codes.append(em)

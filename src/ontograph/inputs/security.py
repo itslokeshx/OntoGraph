@@ -10,7 +10,7 @@ import sys
 from pathlib import Path, PurePosixPath
 
 from ontograph.errors import WorkspaceSecurityError
-from ontograph.retrieval.diagnostics import Redactor
+from ontograph.retrieval.diagnostics import BENIGN_SECRET_SENTINELS, Redactor
 
 # Bounded, backtracking-safe additive secret patterns layered over Phase 2 `Redactor`.
 _JWT_RE = re.compile(
@@ -115,7 +115,7 @@ class ProductionRedactor:
         ):
             def _mask_env(m: re.Match[str]) -> str:
                 val = m.group(3)
-                if val.startswith("[REDACTED"):
+                if val.startswith("[REDACTED") or val.lower() in BENIGN_SECRET_SENTINELS:
                     return m.group(0)
                 self.extra_redaction_count += 1
                 self.categories.add("env_secret")
@@ -308,10 +308,13 @@ def open_authorized_log_fd(
         raise WorkspaceSecurityError("Empty or NUL-containing log_path rejected")
     if "://" in log_path:
         raise WorkspaceSecurityError("Remote URI or file:// scheme forbidden for log_path")
-    if len(log_path) >= 2 and log_path[1] == ":" and log_path[0].isalpha():
-        raise WorkspaceSecurityError("Unsupported drive-qualified log_path")
-    if "\\" in log_path:
-        raise WorkspaceSecurityError("Backslash path separators forbidden in log_path")
+    if sys.platform != "win32":
+        if len(log_path) >= 2 and log_path[1] == ":" and log_path[0].isalpha():
+            raise WorkspaceSecurityError("Unsupported drive-qualified log_path")
+        if "\\" in log_path:
+            raise WorkspaceSecurityError("Backslash path separators forbidden in log_path")
+    elif "\\" in log_path and not Path(log_path).is_absolute():
+        log_path = log_path.replace("\\", "/")
 
     canon_ws = _validate_root_candidate(workspace_root)
     extra_roots: list[Path] = []

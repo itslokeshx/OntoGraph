@@ -516,10 +516,17 @@ def build_mcp_server(
                     protocol_version=proto,
                     session_scope=sscope,
                 )
-                if not include_deps or sym_res.is_error or not sym_res.content:
+                if (
+                    not include_deps
+                    or sym_res.is_error
+                    or not sym_res.content
+                    or target_state.config.wire_format != "markdown"
+                ):
                     return sym_res
                 sym_txt = getattr(sym_res.content[0], "text", "")
-                if not isinstance(sym_txt, str) or "ALREADY DELIVERED" in sym_txt:
+                if not isinstance(sym_txt, str) or sym_txt.lstrip().startswith(
+                    f"# Symbol: {sym_name}"
+                ) and "\n- ALREADY DELIVERED:" in sym_txt:
                     return sym_res
                 d_args = TraceDependenciesArgs(
                     target=sym_name,
@@ -541,8 +548,8 @@ def build_mcp_server(
                     if (
                         isinstance(dep_txt, str)
                         and dep_txt
-                        and "already delivered" not in dep_txt.lower()
-                        and target_state.config.wire_format == "markdown"
+                        and "All static edges for this target were already delivered"
+                        not in dep_txt
                     ):
                         from mcp.types import TextContent
 
@@ -560,18 +567,27 @@ def build_mcp_server(
 
                 chunks: list[str] = []
                 per_b: BudgetArg | None = budget or (
-                    "minimal" if len(raw_syms) >= 4 else "balanced"
+                    "minimal" if len(raw_syms) >= 3 else "balanced"
                 )
+                any_ok = False
                 for sym_name in raw_syms:
                     res = _run_one(sym_name, per_b)
+                    if not res.is_error:
+                        any_ok = True
                     if res.content:
                         txt = getattr(res.content[0], "text", "")
                         if isinstance(txt, str) and txt.strip():
                             chunks.append(txt.strip())
+                    elif res.structured_content is not None:
+                        import json as _json_sym
+
+                        chunks.append(
+                            _json_sym.dumps(res.structured_content, separators=(",", ":"))
+                        )
                 return CallToolResult(
                     content=[TextContent(type="text", text="\n\n---\n\n".join(chunks))],
                     structured_content=None,
-                    is_error=False,
+                    is_error=not any_ok,
                 )
 
             return await _run_bounded(target_state, ctx, _run_inspect, budget=budget)

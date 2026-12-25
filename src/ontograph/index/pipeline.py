@@ -12,9 +12,9 @@ import subprocess
 import sys
 import threading
 import time
-from collections import Counter, deque
+from collections import Counter
 from collections.abc import Callable
-from concurrent.futures import Future, ProcessPoolExecutor, ThreadPoolExecutor
+from concurrent.futures import Future, ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -26,7 +26,7 @@ from ontograph.config import (
     default_workspace_cache_dir,
     workspace_id_for,
 )
-from ontograph.errors import IndexCancelledError, StorageSpaceError
+from ontograph.errors import IndexCancelledError, StorageSpaceError, WorkspaceSecurityError
 from ontograph.extractors import ExtractionResult, parse
 from ontograph.graph.compiler import compile_ogcsr_generation, reuse_ogcsr_generation
 from ontograph.graph.models import GraphEdge, GraphNode, ReferenceSite
@@ -56,6 +56,7 @@ from ontograph.index.inventory import (
     InventoryStatus,
     ParseStatus,
     discover_inventory,
+    is_path_excluded_for_delta,
 )
 from ontograph.index.languages import DEFAULT_REGISTRY, LanguageRegistry
 from ontograph.resolve.calls import (
@@ -236,6 +237,60 @@ def _sync_fault(hook: Callable[[str], None] | None, point: str) -> None:
         hook(point)
 
 
+def _decode_source_bytes(raw_bytes: bytes, encoding: str | None) -> str:
+    enc = encoding or "utf-8"
+    try:
+        return raw_bytes.decode(enc, "replace")
+    except LookupError:
+        return raw_bytes.decode("utf-8", "replace")
+
+
+def _collect_git_dirty_snapshot(root: Path) -> tuple[str | None, list[str], bool]:
+    """Return (git_head_sha, dirty_paths_up_to_512, overflow) for read-only git repos."""
+    if not (root / ".git").exists():
+        return None, [], False
+    try:
+        head_sha = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"],
+            cwd=root,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=15,
+        ).strip()
+        raw_st = subprocess.check_output(
+            ["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"],
+            cwd=root,
+            stderr=subprocess.DEVNULL,
+            timeout=30,
+        )
+    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        return None, [], True
+    parts_st = raw_st.split(b"\x00")
+    dirty: list[str] = []
+    idx_st = 0
+    while idx_st < len(parts_st):
+        rec = parts_st[idx_st]
+        idx_st += 1
+        if not rec:
+            continue
+        if len(rec) < 4:
+            return head_sha, [], True
+        xy = rec[:2].decode("ascii", "ignore")
+        p_rel = rec[3:].decode("utf-8", "surrogateescape").replace("\\", "/")
+        dirty.append(p_rel)
+        if xy[0] in ("R", "C") and idx_st < len(parts_st):
+            p_old = parts_st[idx_st].decode("utf-8", "surrogateescape").replace("\\", "/")
+            idx_st += 1
+            dirty.append(p_old)
+        if len(dirty) > 512:
+            return head_sha, [], True
+    return head_sha, sorted(set(dirty)), False
+
+
+def _escape_like_pattern(raw: str) -> str:
+    return raw.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 def _publish_lexical_snapshot(
     *,
     conn: sqlite3.Connection,
@@ -388,15 +443,24 @@ def _publish_lexical_snapshot(
             str(r[1]): int(r[0])
             for r in conn.execute("SELECT file_id, path FROM files").fetchall()
         }
+        bulk_lex_rows: list[tuple[int, str, str, str, str]] = []
         for path in sorted(eligible_entries):
             entry = eligible_entries[path]
             assert entry.sha256 is not None
             if path in inv.contents:
                 raw_b, obs = inv.contents[path]
-                body_txt = obs.text if obs.text is not None else raw_b.decode("utf-8", "replace")
+                body_txt = (
+                    obs.text
+                    if obs.text is not None
+                    else _decode_source_bytes(raw_b, entry.encoding)
+                )
             else:
-                body_txt = cas.recover_bytes(entry.sha256).decode("utf-8", "replace")
-            upsert_fts_document(conn, fid_map[path], path, "", "", body_txt)
+                body_txt = _decode_source_bytes(
+                    cas.recover_bytes(entry.sha256), entry.encoding
+                )
+            bulk_lex_rows.append((fid_map[path], path, "", "", body_txt))
+        for lx_off in range(0, len(bulk_lex_rows), _FTS_BATCH_FILES):
+            bulk_insert_fts_documents(conn, bulk_lex_rows[lx_off : lx_off + _FTS_BATCH_FILES])
 
         conn.execute(
             "INSERT OR REPLACE INTO generation_sources(gen, path, sha256) "
@@ -504,6 +568,7 @@ def sync_workspace(
     opts = options or SyncOptions()
     pol = opts.policy
     t_start = time.perf_counter()
+    sync_start_ns = time.time_ns()
     timings: dict[str, float] = {}
 
     jail = WorkspaceJail(workspace)
@@ -516,11 +581,15 @@ def sync_workspace(
         stage: str,
         *,
         discovered: int = 0,
+        eligible: int = 0,
         processed: int = 0,
         indexed: int = 0,
         partial: int = 0,
         excluded: int = 0,
         failed: int = 0,
+        parse_total: int = 0,
+        parse_processed: int = 0,
+        stage_elapsed_ms: float = 0.0,
         generation: int = 0,
         snapshot_id: str = "",
     ) -> None:
@@ -532,11 +601,15 @@ def sync_workspace(
                     "state": state,
                     "stage": stage,
                     "files_discovered": discovered,
+                    "files_eligible": eligible,
                     "files_processed": processed,
                     "files_indexed": indexed,
                     "files_partial": partial,
                     "files_excluded": excluded,
                     "files_failed": failed,
+                    "parse_total": parse_total,
+                    "parse_processed": parse_processed,
+                    "stage_elapsed_ms": round(stage_elapsed_ms, 2),
                     "generation": generation,
                     "snapshot_id": snapshot_id,
                     "elapsed_ms": round((time.perf_counter() - t_start) * 1000.0, 2),
@@ -614,45 +687,74 @@ def sync_workspace(
                                     text=True,
                                 ).strip()
                         cas_lex = SourceStore(cdir / "cas", pack_conn=conn_lex)
-                        eligible_lex = {
-                            e.path: e
-                            for e in inv_lex.entries
-                            if e.status in (InventoryStatus.INDEXED, InventoryStatus.PARTIAL)
-                            and e.sha256 is not None
-                        }
-                        for path_l, entry_l in eligible_lex.items():
-                            if path_l in inv_lex.contents:
-                                raw_l, _obs_l = inv_lex.contents[path_l]
-                            else:
-                                raw_l = jail.safe_open_read(
-                                    path_l, max_bytes=pol.max_file_bytes, retries=pol.read_retries
-                                ).data
+                        try:
+                            eligible_lex = {
+                                e.path: e
+                                for e in inv_lex.entries
+                                if e.status in (InventoryStatus.INDEXED, InventoryStatus.PARTIAL)
+                                and e.sha256 is not None
+                            }
+                            lex_verified_dirs: set[str] = set()
                             if pol.pack_cas_blobs:
-                                cas_lex.put_packed_bytes(
-                                    raw_l, conn_lex, expected_sha256=entry_l.sha256
-                                )
+                                lex_batch: list[tuple[bytes, str | None]] = []
+                                lex_batch_bytes = 0
+                                with write_transaction(conn_lex):
+                                    for path_l, entry_l in eligible_lex.items():
+                                        if path_l in inv_lex.contents:
+                                            raw_l, _obs_l = inv_lex.contents[path_l]
+                                        else:
+                                            raw_l = jail.safe_open_read(
+                                                path_l,
+                                                max_bytes=pol.max_file_bytes,
+                                                retries=pol.read_retries,
+                                                verified_dirs=lex_verified_dirs,
+                                            ).data
+                                        lex_batch.append((raw_l, entry_l.sha256))
+                                        lex_batch_bytes += len(raw_l)
+                                        if (
+                                            len(lex_batch) >= _CAS_PACK_BATCH_FILES
+                                            or lex_batch_bytes >= _CAS_PACK_BATCH_BYTES
+                                        ):
+                                            cas_lex.put_packed_batch(lex_batch, conn_lex)
+                                            lex_batch.clear()
+                                            lex_batch_bytes = 0
+                                    if lex_batch:
+                                        cas_lex.put_packed_batch(lex_batch, conn_lex)
+                                        lex_batch.clear()
                             else:
-                                cas_lex.put_bytes(
-                                    raw_l, expected_sha256=entry_l.sha256, fsync_each=False
-                                )
-                        cas_lex.flush_storage()
-                        max_gr = conn_lex.execute(
-                            "SELECT COALESCE(MAX(gen), 0) FROM generations"
-                        ).fetchone()
-                        expected_lex_gen = (int(max_gr[0]) if max_gr else 0) + 1
-                        _publish_lexical_snapshot(
-                            conn=conn_lex,
-                            jail=jail,
-                            ws_id=ws_id,
-                            cdir=cdir,
-                            pol=pol,
-                            inv=inv_lex,
-                            eligible_entries=eligible_lex,
-                            cas=cas_lex,
-                            base_commit=opts.base_commit,
-                            cur_history_key=cur_hk,
-                            next_gen=expected_lex_gen,
-                        )
+                                for path_l, entry_l in eligible_lex.items():
+                                    if path_l in inv_lex.contents:
+                                        raw_l, _obs_l = inv_lex.contents[path_l]
+                                    else:
+                                        raw_l = jail.safe_open_read(
+                                            path_l,
+                                            max_bytes=pol.max_file_bytes,
+                                            retries=pol.read_retries,
+                                            verified_dirs=lex_verified_dirs,
+                                        ).data
+                                    cas_lex.put_bytes(
+                                        raw_l, expected_sha256=entry_l.sha256, fsync_each=False
+                                    )
+                            cas_lex.flush_storage()
+                            max_gr = conn_lex.execute(
+                                "SELECT COALESCE(MAX(gen), 0) FROM generations"
+                            ).fetchone()
+                            expected_lex_gen = (int(max_gr[0]) if max_gr else 0) + 1
+                            _publish_lexical_snapshot(
+                                conn=conn_lex,
+                                jail=jail,
+                                ws_id=ws_id,
+                                cdir=cdir,
+                                pol=pol,
+                                inv=inv_lex,
+                                eligible_entries=eligible_lex,
+                                cas=cas_lex,
+                                base_commit=opts.base_commit,
+                                cur_history_key=cur_hk,
+                                next_gen=expected_lex_gen,
+                            )
+                        finally:
+                            cas_lex.close()
                         timings["time_to_first_search_ms"] = (
                             time.perf_counter() - t_start
                         ) * 1000.0
@@ -673,6 +775,7 @@ def sync_workspace(
             "child_count INTEGER NOT NULL, subtree_hash TEXT NOT NULL, "
             "generation INTEGER NOT NULL)"
         )
+        cas: SourceStore | None = None
         try:
             # Step 2: Recover/cleanup orphans and determine last committed generation
             recovery_actions = recover_and_cleanup_orphans(cdir, conn)
@@ -725,6 +828,10 @@ def sync_workspace(
             previous_versions = {}
             prev_history_key: str | None = None
             prev_scip_sha: str | None = None
+            prev_git_head: str | None = None
+            prev_git_dirty_paths: list[str] = []
+            prev_git_dirty_overflow = False
+            prev_sync_start_ns: int | None = None
             if last_ready_gen > 0:
                 g_row = conn.execute(
                     "SELECT policy_fingerprint, base_commit, capabilities_json "
@@ -742,6 +849,15 @@ def sync_workspace(
                             prev_history_key = str(hk) if hk is not None else None
                             ss = caps_old.get("scip_sha256")
                             prev_scip_sha = str(ss) if ss is not None else None
+                            gh = caps_old.get("git_head")
+                            prev_git_head = str(gh) if isinstance(gh, str) else None
+                            dp_old = caps_old.get("git_dirty_paths")
+                            if isinstance(dp_old, list):
+                                prev_git_dirty_paths = [str(x) for x in dp_old]
+                            prev_git_dirty_overflow = bool(caps_old.get("git_dirty_overflow"))
+                            ssn = caps_old.get("sync_start_ns")
+                            if isinstance(ssn, int):
+                                prev_sync_start_ns = ssn
 
             # Step 3: Discovery & SHA-256 inventory (fast dirty_paths or git-status path when safe)
             t0 = time.perf_counter()
@@ -749,6 +865,9 @@ def sync_workspace(
             from ontograph.index.inventory import EntryKind, InventoryResult
 
             eff_dirty_paths: list[str] | None = None
+            observed_git_head: str | None = None
+            observed_git_dirty: list[str] = []
+            observed_git_dirty_overflow = False
             can_fast_delta = (
                 not opts.verify_hashes
                 and not force_rebuild
@@ -759,60 +878,55 @@ def sync_workspace(
                 and previous_versions == member_versions
             )
             if can_fast_delta and opts.dirty_paths is not None:
-                eff_dirty_paths = sorted(
-                    {
-                        p.replace("\\", "/").lstrip("/")
-                        for p in opts.dirty_paths
-                        if p and not p.startswith((".", "/"))
-                    }
+                norm_dirty: set[str] = set()
+                for raw_dp in opts.dirty_paths:
+                    nd = raw_dp.replace("\\", "/")
+                    while nd.startswith("./"):
+                        nd = nd[2:]
+                    nd = nd.lstrip("/")
+                    if (
+                        not nd
+                        or "\x00" in nd
+                        or ".." in nd.split("/")
+                        or (len(nd) >= 2 and nd[1] == ":")
+                    ):
+                        continue
+                    norm_dirty.add(nd)
+                eff_dirty_paths = sorted(norm_dirty)
+            elif (
+                can_fast_delta
+                and (jail.root / ".git").exists()
+                and not prev_git_dirty_overflow
+                and prev_dirty_cnt == 0
+            ):
+                cur_gh, cur_gd, cur_gov = _collect_git_dirty_snapshot(jail.root)
+                observed_git_head = cur_gh
+                observed_git_dirty = cur_gd
+                observed_git_dirty_overflow = cur_gov
+                ref_head = prev_git_head if prev_git_head is not None else prev_history_key
+                if (
+                    cur_gh is not None
+                    and not cur_gov
+                    and ref_head is not None
+                    and ref_head != "HEAD"
+                    and cur_gh == ref_head
+                ):
+                    merged_dirty = set(cur_gd) | set(prev_git_dirty_paths)
+                    if len(merged_dirty) <= 512 and not any(
+                        p.endswith(".gitignore") for p in merged_dirty
+                    ):
+                        eff_dirty_paths = sorted(merged_dirty)
+
+            def _disc_prog(disc_n: int, _opened_n: int) -> None:
+                _emit_prog(
+                    "DISCOVERING",
+                    f"scanning ({disc_n} files)",
+                    discovered=disc_n,
+                    processed=0,
+                    generation=last_ready_gen,
                 )
-            elif can_fast_delta and (jail.root / ".git").exists():
-                try:
-                    cur_hk_fast = subprocess.check_output(
-                        ["git", "rev-parse", "HEAD"],
-                        cwd=jail.root,
-                        stderr=subprocess.DEVNULL,
-                        text=True,
-                    ).strip()
-                    if prev_history_key is not None and cur_hk_fast == prev_history_key:
-                        raw_st = subprocess.check_output(
-                            ["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"],
-                            cwd=jail.root,
-                            stderr=subprocess.DEVNULL,
-                        )
-                        parts_st = raw_st.split(b"\x00")
-                        cand_dirty: list[str] = []
-                        ok_dirty = True
-                        idx_st = 0
-                        while idx_st < len(parts_st):
-                            rec = parts_st[idx_st]
-                            idx_st += 1
-                            if not rec:
-                                continue
-                            if len(rec) < 4:
-                                ok_dirty = False
-                                break
-                            xy = rec[:2].decode("ascii", "ignore")
-                            p_rel = rec[3:].decode("utf-8", "surrogateescape").replace("\\", "/")
-                            if p_rel.endswith(".gitignore") or p_rel.startswith("."):
-                                ok_dirty = False
-                                break
-                            cand_dirty.append(p_rel)
-                            if xy[0] in ("R", "C") and idx_st < len(parts_st):
-                                p_old = (
-                                    parts_st[idx_st]
-                                    .decode("utf-8", "surrogateescape")
-                                    .replace("\\", "/")
-                                )
-                                idx_st += 1
-                                cand_dirty.append(p_old)
-                            if len(cand_dirty) > 512:
-                                ok_dirty = False
-                                break
-                        if ok_dirty:
-                            eff_dirty_paths = sorted(set(cand_dirty))
-                except (OSError, subprocess.CalledProcessError):
-                    eff_dirty_paths = None
+
+            racy_cutoff_ns: int | None = prev_sync_start_ns
 
             used_fast_dirty = False
             if eff_dirty_paths is not None and len(eff_dirty_paths) <= 512:
@@ -822,6 +936,7 @@ def sync_workspace(
                 entries_fast: list[InventoryEntry] = []
                 dirty_eligible: dict[str, InventoryEntry] = {}
                 prev_dirty_rows: dict[str, tuple[str, int, int, str, str, bool, str]] = {}
+                tracked_dirty_map: dict[str, bool] = {}
                 if eff_dirty_paths:
                     ph_d = ",".join("?" for _ in eff_dirty_paths)
                     for row_d in conn.execute(
@@ -838,12 +953,27 @@ def sync_workspace(
                             bool(row_d[6]),
                             str(row_d[7]),
                         )
+                    for row_t in conn.execute(
+                        f"SELECT path, git_tracked FROM inventory WHERE path IN ({ph_d})",
+                        eff_dirty_paths,
+                    ).fetchall():
+                        tracked_dirty_map[str(row_t[0])] = bool(row_t[1])
                 for dp in eff_dirty_paths:
+                    is_excl_dp, _excl_reason = is_path_excluded_for_delta(
+                        jail.root,
+                        dp,
+                        pol,
+                        is_tracked=tracked_dirty_map.get(dp, False),
+                    )
+                    if is_excl_dp:
+                        if dp in prev_dirty_rows:
+                            changes_fast[dp] = ChangeKind.DELETED
+                        continue
                     spec_lang = registry.detect(dp)
                     lang_id = spec_lang.language_id if spec_lang else "text"
                     sup_lvl = spec_lang.support_level if spec_lang else "C"
                     abs_dp = jail.root / dp
-                    if not abs_dp.exists() or abs_dp.is_symlink():
+                    if not abs_dp.exists() or abs_dp.is_symlink() or abs_dp.is_dir():
                         if dp in prev_dirty_rows:
                             changes_fast[dp] = ChangeKind.DELETED
                         continue
@@ -851,7 +981,17 @@ def sync_workspace(
                         safe_dp = jail.safe_open_read(
                             dp, max_bytes=pol.max_file_bytes, retries=pol.read_retries
                         )
-                    except (OSError, ValueError):
+                    except ValueError:
+                        if dp in prev_dirty_rows:
+                            changes_fast[dp] = ChangeKind.DELETED
+                        continue
+                    except WorkspaceSecurityError:
+                        if dp in prev_dirty_rows:
+                            changes_fast[dp] = ChangeKind.DELETED
+                        continue
+                    except OSError:
+                        if not abs_dp.exists() and dp in prev_dirty_rows:
+                            changes_fast[dp] = ChangeKind.DELETED
                         continue
                     obs_dp = observe_source_bytes(safe_dp.data)
                     if obs_dp.is_binary:
@@ -869,7 +1009,7 @@ def sync_workspace(
                         mtime_ns=safe_dp.mtime_ns,
                         sha256=obs_dp.sha256,
                         parse_status=ParseStatus.NOT_APPLICABLE,
-                        git_tracked=False,
+                        git_tracked=tracked_dirty_map.get(dp, False),
                         is_binary=False,
                         encoding=obs_dp.encoding,
                         encoding_reliable=obs_dp.encoding_reliable,
@@ -922,15 +1062,28 @@ def sync_workspace(
                     known_hints=known_hints,
                     retain_contents_max_bytes=_DISCOVERY_CONTENT_BUDGET_BYTES,
                     retain_text=False,
+                    progress_callback=_disc_prog,
+                    racy_cutoff_ns=racy_cutoff_ns,
                 )
+                if inv.git_repo and observed_git_head is None:
+                    observed_git_head, observed_git_dirty, observed_git_dirty_overflow = (
+                        _collect_git_dirty_snapshot(jail.root)
+                    )
             timings["discovery_and_hash"] = (time.perf_counter() - t0) * 1000.0
             _active_label = "UPDATING" if last_ready_gen > 0 else "INDEXING"
             _disc_total = len(inv.entries)
+            _elig_total = sum(
+                1
+                for e in inv.entries
+                if e.status in (InventoryStatus.INDEXED, InventoryStatus.PARTIAL)
+                and e.sha256 is not None
+            )
             _excl_total = sum(1 for e in inv.entries if e.status != InventoryStatus.INDEXED)
             _emit_prog(
                 _active_label,
                 "classified",
                 discovered=_disc_total,
+                eligible=_elig_total,
                 excluded=_excl_total,
                 generation=last_ready_gen,
             )
@@ -1284,7 +1437,12 @@ def sync_workspace(
                 )
                 packed_batch: list[tuple[bytes, str | None]] = []
                 packed_batch_bytes = 0
+                cas_verified_dirs: set[str] = set()
+                cas_done = 0
+                cas_total = len(dirty_eligible) if used_fast_dirty else len(eligible_entries)
+                cas_last_ts = time.perf_counter()
                 for path, entry in cas_iter:
+                    cas_done += 1
                     ck = changes.get(path)
                     if (
                         not force_rebuild
@@ -1300,7 +1458,10 @@ def sync_workspace(
                         continue
                     if path not in inv.contents:
                         safe = jail.safe_open_read(
-                            path, max_bytes=pol.max_file_bytes, retries=pol.read_retries
+                            path,
+                            max_bytes=pol.max_file_bytes,
+                            retries=pol.read_retries,
+                            verified_dirs=cas_verified_dirs,
                         )
                         raw_to_put = safe.data
                     else:
@@ -1321,6 +1482,17 @@ def sync_workspace(
                             raw_to_put, expected_sha256=entry.sha256, fsync_each=False
                         )
                         wrote_cas = True
+                    if cas_total >= 512 and (time.perf_counter() - cas_last_ts) >= 0.25:
+                        cas_last_ts = time.perf_counter()
+                        _emit_prog(
+                            _active_label,
+                            f"storing_cas ({cas_done}/{cas_total})",
+                            discovered=_disc_total,
+                            eligible=cas_total,
+                            processed=cas_done,
+                            excluded=_excl_total,
+                            generation=last_ready_gen,
+                        )
                 if (
                     pol.pack_cas_blobs
                     and packed_batch
@@ -1413,17 +1585,26 @@ def sync_workspace(
                     )
                 new_cache_rows.clear()
 
-            _prog_last_ts = time.perf_counter()
-            _prog_processed = len(eligible_entries) - len(parse_specs)
+            _parse_stage_t0 = time.perf_counter()
+            _prog_last_ts = _parse_stage_t0
+            _parse_total = len(parse_specs)
+            _parse_done = 0
+            _elig_now = len(eligible_entries)
+            _prog_processed = _elig_now - _parse_total
             _prog_partial = 0
             _prog_failed = 0
-            max_workers = min(4, max(1, os.cpu_count() or 1))
-            if (
-                len(parse_specs) >= 512
+            _cpu_n = max(1, os.cpu_count() or 1)
+            max_workers = (
+                min(pol.parse_workers, _cpu_n)
+                if pol.parse_workers > 1
+                else min(8 if len(parse_specs) >= 2048 else 4, _cpu_n)
+            )
+            _use_proc_pool = (
+                len(parse_specs) >= (2048 if sys.platform == "win32" else 512)
                 and max_workers > 1
-                and sys.platform != "win32"
                 and registry is DEFAULT_REGISTRY
-            ):
+            )
+            if _use_proc_pool:
                 chunk_size = 256
                 max_in_flight = max_workers * 2
                 worker_fn = (
@@ -1431,22 +1612,30 @@ def sync_workspace(
                     if strip_fts_texts
                     else _parse_and_serialize_chunk
                 )
-                pending: deque[
+                pending_futs: set[
                     Future[list[tuple[str, str, str, str, ExtractionResult, bytes]]]
-                ] = deque()
+                ] = set()
                 spec_off = 0
                 with ProcessPoolExecutor(max_workers=max_workers) as p_exec:
-                    while spec_off < len(parse_specs) and len(pending) < max_in_flight:
+                    while spec_off < len(parse_specs) and len(pending_futs) < max_in_flight:
                         batch_items = _load_parse_items(
                             parse_specs[spec_off : spec_off + chunk_size]
                         )
-                        pending.append(p_exec.submit(worker_fn, batch_items))
+                        pending_futs.add(p_exec.submit(worker_fn, batch_items))
                         spec_off += chunk_size
-                    while pending:
-                        res_chunk = pending.popleft().result()
-                        _check_pause_cancel(cancel_event, pause_event)
+                    while pending_futs:
+                        done_batch = next(as_completed(pending_futs))
+                        pending_futs.remove(done_batch)
+                        res_chunk = done_batch.result()
+                        try:
+                            _check_pause_cancel(cancel_event, pause_event)
+                        except BaseException:
+                            for pf in pending_futs:
+                                pf.cancel()
+                            raise
                         for path, sha_v, lang, pver, ext, payload in res_chunk:
                             _prog_processed += 1
+                            _parse_done += 1
                             if ext.parse_status == ParseStatus.PARTIAL:
                                 _prog_partial += 1
                             elif ext.parse_status == ParseStatus.FAILED:
@@ -1456,23 +1645,28 @@ def sync_workspace(
                             new_cache_rows.append((path, sha_v, lang, pver, payload))
                         if stream_cache_flush and len(new_cache_rows) >= 1024:
                             _flush_extraction_cache_batch()
-                        while spec_off < len(parse_specs) and len(pending) < max_in_flight:
+                        while spec_off < len(parse_specs) and len(pending_futs) < max_in_flight:
                             batch_items = _load_parse_items(
                                 parse_specs[spec_off : spec_off + chunk_size]
                             )
-                            pending.append(p_exec.submit(worker_fn, batch_items))
+                            pending_futs.add(p_exec.submit(worker_fn, batch_items))
                             spec_off += chunk_size
-                        if (time.perf_counter() - _prog_last_ts) >= 0.15:
-                            _prog_last_ts = time.perf_counter()
+                        _now_p = time.perf_counter()
+                        if (_now_p - _prog_last_ts) >= 0.15:
+                            _prog_last_ts = _now_p
                             _emit_prog(
                                 _active_label,
                                 "parsing",
                                 discovered=_disc_total,
+                                eligible=_elig_now,
                                 processed=_prog_processed,
                                 indexed=max(0, _prog_processed - _prog_failed),
                                 partial=_prog_partial,
                                 excluded=_excl_total,
                                 failed=_prog_failed,
+                                parse_total=_parse_total,
+                                parse_processed=_parse_done,
+                                stage_elapsed_ms=(_now_p - _parse_stage_t0) * 1000.0,
                                 generation=last_ready_gen,
                             )
             elif len(parse_specs) >= 16 and max_workers > 1:
@@ -1493,6 +1687,7 @@ def sync_workspace(
                         for (path, sha_v, lang, pver, _rb), fut in futs:
                             ext = fut.result()
                             _prog_processed += 1
+                            _parse_done += 1
                             if ext.parse_status == ParseStatus.PARTIAL:
                                 _prog_partial += 1
                             elif ext.parse_status == ParseStatus.FAILED:
@@ -1506,22 +1701,28 @@ def sync_workspace(
                             new_cache_rows.append((path, sha_v, lang, pver, payload))
                         if stream_cache_flush and len(new_cache_rows) >= 1024:
                             _flush_extraction_cache_batch()
-                        if (time.perf_counter() - _prog_last_ts) >= 0.15:
-                            _prog_last_ts = time.perf_counter()
+                        _now_p = time.perf_counter()
+                        if (_now_p - _prog_last_ts) >= 0.15:
+                            _prog_last_ts = _now_p
                             _emit_prog(
                                 _active_label,
                                 "parsing",
                                 discovered=_disc_total,
+                                eligible=_elig_now,
                                 processed=_prog_processed,
                                 indexed=max(0, _prog_processed - _prog_failed),
                                 partial=_prog_partial,
                                 excluded=_excl_total,
                                 failed=_prog_failed,
+                                parse_total=_parse_total,
+                                parse_processed=_parse_done,
+                                stage_elapsed_ms=(_now_p - _parse_stage_t0) * 1000.0,
                                 generation=last_ready_gen,
                             )
             else:
                 for path, sha_v, lang, pver, raw_bytes in _load_parse_items(parse_specs):
                     _prog_processed += 1
+                    _parse_done += 1
                     _check_pause_cancel(cancel_event, pause_event)
                     ext = _parse_single_file(path, raw_bytes, lang, registry)
                     if ext.parse_status == ParseStatus.PARTIAL:
@@ -1535,17 +1736,22 @@ def sync_workspace(
                     newly_parsed[path] = ext
                     parsed_paths.add(path)
                     new_cache_rows.append((path, sha_v, lang, pver, payload))
-                    if _prog_processed % 64 == 0 or (time.perf_counter() - _prog_last_ts) >= 0.15:
-                        _prog_last_ts = time.perf_counter()
+                    _now_p = time.perf_counter()
+                    if _prog_processed % 64 == 0 or (_now_p - _prog_last_ts) >= 0.15:
+                        _prog_last_ts = _now_p
                         _emit_prog(
                             _active_label,
                             "parsing",
                             discovered=_disc_total,
+                            eligible=_elig_now,
                             processed=_prog_processed,
                             indexed=max(0, _prog_processed - _prog_failed),
                             partial=_prog_partial,
                             excluded=_excl_total,
                             failed=_prog_failed,
+                            parse_total=_parse_total,
+                            parse_processed=_parse_done,
+                            stage_elapsed_ms=(_now_p - _parse_stage_t0) * 1000.0,
                             generation=last_ready_gen,
                         )
             if stream_cache_flush and new_cache_rows:
@@ -1572,6 +1778,7 @@ def sync_workspace(
                 "FINALIZING",
                 "resolving_and_compiling",
                 discovered=_disc_total,
+                eligible=len(eligible_entries),
                 processed=_prog_processed,
                 indexed=max(0, _prog_processed - _prog_failed),
                 partial=_prog_partial,
@@ -1644,7 +1851,7 @@ def sync_workspace(
                     )
                 timings["cochange"] = (time.perf_counter() - t0_co) * 1000.0
             elif change_plan.full_rebuild_reason is not None:
-                if change_plan.full_rebuild_reason is not None and used_fast_dirty:
+                if used_fast_dirty:
                     used_fast_dirty = False
                     all_known_fast = None
                     inv = discover_inventory(
@@ -1654,6 +1861,19 @@ def sync_workspace(
                         cache_dir=cdir,
                         retain_contents_max_bytes=_DISCOVERY_CONTENT_BUDGET_BYTES,
                         retain_text=False,
+                        progress_callback=_disc_prog,
+                    )
+                    if inv.git_repo and observed_git_head is None:
+                        observed_git_head, observed_git_dirty, observed_git_dirty_overflow = (
+                            _collect_git_dirty_snapshot(jail.root)
+                        )
+                    changes, has_changes = classify_changes(
+                        inv,
+                        conn,
+                        prev_policy_fp=prev_policy_fp,
+                        prev_base_commit=prev_base_commit,
+                        new_base_commit=opts.base_commit,
+                        force=force_rebuild,
                     )
                     eligible_entries = {
                         e.path: e
@@ -1661,6 +1881,52 @@ def sync_workspace(
                         if e.status in (InventoryStatus.INDEXED, InventoryStatus.PARTIAL)
                         and e.sha256 is not None
                     }
+                    fb_verified_dirs: set[str] = set()
+                    if pol.pack_cas_blobs:
+                        fb_batch: list[tuple[bytes, str | None]] = []
+                        fb_bytes = 0
+                        with write_transaction(conn):
+                            for fb_p, fb_e in eligible_entries.items():
+                                if fb_e.sha256 is None or cas.exists(fb_e.sha256):
+                                    continue
+                                if fb_p in inv.contents:
+                                    fb_raw = inv.contents[fb_p][0]
+                                else:
+                                    fb_raw = jail.safe_open_read(
+                                        fb_p,
+                                        max_bytes=pol.max_file_bytes,
+                                        retries=pol.read_retries,
+                                        verified_dirs=fb_verified_dirs,
+                                    ).data
+                                fb_batch.append((fb_raw, fb_e.sha256))
+                                fb_bytes += len(fb_raw)
+                                if (
+                                    len(fb_batch) >= _CAS_PACK_BATCH_FILES
+                                    or fb_bytes >= _CAS_PACK_BATCH_BYTES
+                                ):
+                                    if cas.put_packed_batch(fb_batch, conn) > 0:
+                                        wrote_cas = True
+                                    fb_batch.clear()
+                                    fb_bytes = 0
+                            if fb_batch and cas.put_packed_batch(fb_batch, conn) > 0:
+                                wrote_cas = True
+                    else:
+                        for fb_p, fb_e in eligible_entries.items():
+                            if fb_e.sha256 is None or cas.exists(fb_e.sha256):
+                                continue
+                            if fb_p in inv.contents:
+                                fb_raw = inv.contents[fb_p][0]
+                            else:
+                                fb_raw = jail.safe_open_read(
+                                    fb_p,
+                                    max_bytes=pol.max_file_bytes,
+                                    retries=pol.read_retries,
+                                    verified_dirs=fb_verified_dirs,
+                                ).data
+                            cas.put_bytes(fb_raw, expected_sha256=fb_e.sha256, fsync_each=False)
+                            wrote_cas = True
+                    if wrote_cas:
+                        cas.flush_storage()
                     file_hashes = {p: str(e.sha256) for p, e in eligible_entries.items()}
                     pkg_cfg_dirs = {
                         posixpath.dirname(p)
@@ -2060,6 +2326,10 @@ def sync_workspace(
                     "scip_sha256": cur_scip_sha,
                     "scip_stats": scip_res_full.stats,
                     "history_key": cur_history_key,
+                    "git_head": observed_git_head,
+                    "git_dirty_paths": observed_git_dirty,
+                    "git_dirty_overflow": observed_git_dirty_overflow,
+                    "sync_start_ns": sync_start_ns,
                     "member_versions": member_versions,
                 },
                 sort_keys=True,
@@ -2233,11 +2503,13 @@ def sync_workspace(
                     wc["sql_inventory_touched"] = len(final_inventory)
                     final_inventory.clear()
 
-                    existing_file_rows: dict[str, tuple[int, str]] = {
-                        str(r[1]): (int(r[0]), str(r[2]))
-                        for r in conn.execute("SELECT file_id, path, sha256 FROM files").fetchall()
+                    existing_file_rows: dict[str, tuple[int, str, str]] = {
+                        str(r[1]): (int(r[0]), str(r[2]), str(r[3]))
+                        for r in conn.execute(
+                            "SELECT file_id, path, sha256, language FROM files"
+                        ).fetchall()
                     }
-                    for old_path, (fid, _old_sha) in existing_file_rows.items():
+                    for old_path, (fid, _old_sha, _old_lang) in existing_file_rows.items():
                         if old_path not in eligible_entries:
                             delete_fts_document(conn, fid)
                             conn.execute("DELETE FROM files WHERE file_id = ?", (fid,))
@@ -2254,11 +2526,12 @@ def sync_workspace(
                         ext = extractions[path]
                         assert entry.sha256 is not None
                         pstat_str = str(ext.parse_status)
+                        stored_sz = cas.stored_size(entry.sha256)
                         blob_rows.append(
                             (
                                 entry.sha256,
                                 entry.size,
-                                entry.size,
+                                stored_sz if stored_sz is not None else entry.size,
                                 entry.encoding or "utf-8",
                                 int(entry.encoding_reliable),
                                 entry.line_ending or "none",
@@ -2267,11 +2540,12 @@ def sync_workspace(
                             )
                         )
                         if path in existing_file_rows:
-                            fid, old_sha = existing_file_rows[path]
+                            fid, old_sha, old_lang = existing_file_rows[path]
                             file_id_map[path] = fid
+                            cur_lang = entry.language or "text"
                             upd_file_rows.append(
                                 (
-                                    entry.language or "text",
+                                    cur_lang,
                                     entry.sha256,
                                     entry.size,
                                     entry.mtime_ns,
@@ -2283,7 +2557,12 @@ def sync_workspace(
                                     fid,
                                 )
                             )
-                            if old_sha != entry.sha256 or force_rebuild:
+                            if (
+                                old_sha != entry.sha256
+                                or old_lang != cur_lang
+                                or path in parsed_paths
+                                or force_rebuild
+                            ):
                                 fts_updates.append((fid, path, entry))
                         else:
                             new_file_rows.append(
@@ -2349,16 +2628,22 @@ def sync_workspace(
                         if strip_fts_texts:
                             slice_paths = [p_f for _, p_f, _ in fts_slice]
                             ph_f = ",".join("?" for _ in slice_paths)
-                            wanted_shas = {p_f: str(e_f.sha256) for _, p_f, e_f in fts_slice}
+                            wanted_pks: dict[str, tuple[str, str, str]] = {}
+                            for _, p_f, e_f in fts_slice:
+                                l_f = e_f.language or "text"
+                                sp_f = registry.get(l_f)
+                                pv_f = sp_f.parser_version if sp_f else "builtin"
+                                wanted_pks[p_f] = (str(e_f.sha256), l_f, pv_f)
                             for r_fc in conn.execute(
-                                f"SELECT path, sha256, payload FROM extraction_cache "
-                                f"WHERE path IN ({ph_f})",
+                                f"SELECT path, sha256, language, parser_version, payload "
+                                f"FROM extraction_cache WHERE path IN ({ph_f})",
                                 slice_paths,
                             ).fetchall():
                                 rp_fc = str(r_fc[0])
-                                if str(r_fc[1]) == wanted_shas.get(rp_fc):
+                                key_fc = (str(r_fc[1]), str(r_fc[2]), str(r_fc[3]))
+                                if key_fc == wanted_pks.get(rp_fc):
                                     cached_fts_map[rp_fc] = extract_fts_texts_from_blob(
-                                        bytes(r_fc[2])
+                                        bytes(r_fc[4])
                                     )
                         if use_bulk_fts:
                             bulk_rows: list[tuple[int, str, str, str, str]] = []
@@ -2374,12 +2659,12 @@ def sync_workspace(
                                     body_txt = (
                                         obs.text
                                         if obs.text is not None
-                                        else raw_bytes.decode("utf-8", "replace")
+                                        else _decode_source_bytes(raw_bytes, entry.encoding)
                                     )
                                 else:
                                     assert entry.sha256 is not None
-                                    body_txt = cas.recover_bytes(entry.sha256).decode(
-                                        "utf-8", "replace"
+                                    body_txt = _decode_source_bytes(
+                                        cas.recover_bytes(entry.sha256), entry.encoding
                                     )
                                 bulk_rows.append((fid, path, id_txt, lit_txt, body_txt))
                             bulk_insert_fts_documents(conn, bulk_rows)
@@ -2398,12 +2683,12 @@ def sync_workspace(
                                     body_txt = (
                                         obs.text
                                         if obs.text is not None
-                                        else raw_bytes.decode("utf-8", "replace")
+                                        else _decode_source_bytes(raw_bytes, entry.encoding)
                                     )
                                 else:
                                     assert entry.sha256 is not None
-                                    body_txt = cas.recover_bytes(entry.sha256).decode(
-                                        "utf-8", "replace"
+                                    body_txt = _decode_source_bytes(
+                                        cas.recover_bytes(entry.sha256), entry.encoding
                                     )
                                 upsert_fts_document(conn, fid, path, id_txt, lit_txt, body_txt)
                                 wc["sql_fts_touched"] += 1
@@ -2750,6 +3035,10 @@ def sync_workspace(
                                 "scip_sha256": cur_scip_sha,
                                 "scip_stats": scip_res_full.stats,
                                 "history_key": cur_history_key,
+                                "git_head": observed_git_head,
+                                "git_dirty_paths": observed_git_dirty,
+                                "git_dirty_overflow": observed_git_dirty_overflow,
+                                "sync_start_ns": sync_start_ns,
                                 "member_versions": member_versions,
                             },
                             sort_keys=True,
@@ -2877,11 +3166,18 @@ def sync_workspace(
 
                         touched_dirs = sorted({posixpath.dirname(p) for p in changes})
                         for dm in touched_dirs:
-                            d_rows = conn.execute(
-                                "SELECT path, mtime_ns, sha256 FROM files "
-                                "WHERE path LIKE ? ORDER BY path ASC",
-                                (f"{dm}/%" if dm else "%",),
-                            ).fetchall()
+                            if dm:
+                                esc_dm = _escape_like_pattern(dm)
+                                d_rows = conn.execute(
+                                    "SELECT path, mtime_ns, sha256 FROM files "
+                                    "WHERE path LIKE ? ESCAPE '\\' ORDER BY path ASC",
+                                    (f"{esc_dm}/%",),
+                                ).fetchall()
+                            else:
+                                d_rows = conn.execute(
+                                    "SELECT path, mtime_ns, sha256 FROM files "
+                                    "WHERE instr(path, '/') = 0 ORDER BY path ASC"
+                                ).fetchall()
                             kids_d = [
                                 (posixpath.basename(str(r[0])), int(r[1]), str(r[2]))
                                 for r in d_rows
@@ -2905,6 +3201,7 @@ def sync_workspace(
                                 (dm, d_mt, len(kids_d), h_d.hexdigest()[:16], next_gen),
                             )
                     if history_changed and pol.cochange_enabled:
+                        wc["ogcsr_topology_changed"] = 1
                         conn.execute(
                             "DELETE FROM edges WHERE family = ?",
                             (int(RelationFamily.CO_CHANGE),),
@@ -2997,6 +3294,7 @@ def sync_workspace(
                 "READY",
                 "published",
                 discovered=_disc_total,
+                eligible=len(eligible_entries),
                 processed=_prog_processed,
                 indexed=len(eligible_entries) - _prog_failed,
                 partial=_prog_partial,
@@ -3096,6 +3394,8 @@ def sync_workspace(
                         )
             raise
         finally:
+            if cas is not None:
+                cas.close()
             conn.close()
 
 

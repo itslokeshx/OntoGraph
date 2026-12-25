@@ -9,6 +9,11 @@ import posixpath
 import re
 import stat
 import subprocess
+import sys
+import threading
+import time
+from collections import OrderedDict
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
@@ -120,8 +125,9 @@ def _git_tracked_paths(root: Path) -> tuple[bool, set[str]]:
             ["git", "ls-files", "-z"],
             cwd=root,
             stderr=subprocess.DEVNULL,
+            timeout=60,
         )
-    except (OSError, subprocess.CalledProcessError):
+    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
         return False, set()
 
     tracked: set[str] = set()
@@ -146,7 +152,9 @@ def _is_explicitly_allowed(rel_path: str, policy: IndexPolicy) -> bool:
     return False
 
 
-_GITIGNORE_CACHE: dict[str, tuple[int, int, pathspec.GitIgnoreSpec]] = {}
+_GITIGNORE_LOCK = threading.Lock()
+_GITIGNORE_CACHE: OrderedDict[str, tuple[int, int, pathspec.GitIgnoreSpec]] = OrderedDict()
+_GITIGNORE_CACHE_MAX = 2048
 
 
 def _load_dir_gitignore(dir_path: Path) -> pathspec.GitIgnoreSpec | None:
@@ -158,17 +166,21 @@ def _load_dir_gitignore(dir_path: Path) -> pathspec.GitIgnoreSpec | None:
     if not stat.S_ISREG(st.st_mode):
         return None
     key = str(gi)
-    cached = _GITIGNORE_CACHE.get(key)
-    if cached is not None and cached[0] == st.st_mtime_ns and cached[1] == st.st_size:
-        return cached[2]
+    with _GITIGNORE_LOCK:
+        cached = _GITIGNORE_CACHE.get(key)
+        if cached is not None and cached[0] == st.st_mtime_ns and cached[1] == st.st_size:
+            _GITIGNORE_CACHE.move_to_end(key)
+            return cached[2]
     try:
         lines = gi.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
         return None
     spec = pathspec.GitIgnoreSpec.from_lines(lines)
-    if len(_GITIGNORE_CACHE) >= 512:
-        _GITIGNORE_CACHE.clear()
-    _GITIGNORE_CACHE[key] = (st.st_mtime_ns, st.st_size, spec)
+    with _GITIGNORE_LOCK:
+        while len(_GITIGNORE_CACHE) >= _GITIGNORE_CACHE_MAX and key not in _GITIGNORE_CACHE:
+            _GITIGNORE_CACHE.popitem(last=False)
+        _GITIGNORE_CACHE[key] = (st.st_mtime_ns, st.st_size, spec)
+        _GITIGNORE_CACHE.move_to_end(key)
     return spec
 
 
@@ -190,10 +202,73 @@ def _is_ignored(
     return False
 
 
-def require_visible_source(root: Path, rel_path: str) -> None:
+def is_path_excluded_for_delta(
+    root: Path,
+    rel_path: str,
+    policy: IndexPolicy,
+    *,
+    is_tracked: bool = False,
+) -> tuple[bool, str | None]:
+    """Apply directory/sensitive/hidden/gitignore/binary/minified checks to a delta path."""
     parts = rel_path.split("/")
+    name = parts[-1]
+    if _matches_sensitive(rel_path, name):
+        return True, "sensitive_file"
+    allowed = _is_explicitly_allowed(rel_path, policy)
+    if not allowed:
+        acc = ""
+        for seg in parts[:-1]:
+            acc = f"{acc}/{seg}" if acc else seg
+            if seg == ".git":
+                return True, "git_internals"
+            if seg in policy.excluded_dirs:
+                return True, f"excluded_dir:{seg}"
+            if policy.exclude_build_dirs and seg in policy.build_dirs:
+                return True, f"build_dir:{seg}"
+            if not policy.include_hidden and seg.startswith("."):
+                return True, "hidden_dir"
+    if not allowed and not is_tracked:
+        if (
+            not policy.include_hidden
+            and name.startswith(".")
+            and name.lower() not in DEFAULT_SENSITIVE_ALLOWLIST
+            and name.lower() != ".gitignore"
+        ):
+            return True, "hidden_file"
+        if policy.respect_gitignore:
+            stack: list[tuple[str, pathspec.GitIgnoreSpec]] = []
+            parent = root
+            for i, seg in enumerate(parts):
+                spec = _load_dir_gitignore(parent)
+                if spec is not None:
+                    stack.append(("/".join(parts[:i]), spec))
+                if i + 1 < len(parts):
+                    dir_rel = "/".join(parts[: i + 1])
+                    if not allowed and _is_ignored(dir_rel, True, stack):
+                        return True, "gitignore"
+                    parent = parent / seg
+            if _is_ignored(rel_path, False, stack):
+                return True, "gitignore"
+    if not allowed and _matches_generated(name, policy):
+        return True, "generated_minified"
+    if not allowed and any(
+        fnmatch.fnmatch(rel_path, g) or fnmatch.fnmatch(name, g)
+        for g in policy.extra_exclude_globs
+    ):
+        return True, "policy_glob"
+    ext = posixpath.splitext(name.lower())[1]
+    if ext in DEFAULT_BINARY_EXTENSIONS:
+        return True, "binary_extension"
+    return False, None
+
+
+def require_visible_source(root: Path, rel_path: str) -> None:
+    norm = rel_path.replace("\\", "/")
+    parts = norm.split("/")
     reason = "Source unavailable or excluded. Refresh the index."
     if root.is_symlink() or any(p in ("", ".", "..") for p in parts):
+        raise WorkspaceSecurityError(reason)
+    if len(norm) >= 2 and norm[1] == ":":
         raise WorkspaceSecurityError(reason)
     stack = []
     parent = root
@@ -227,13 +302,32 @@ def discover_inventory(
     known_hints: dict[str, tuple[int, int, str, str, bool, str]] | None = None,
     retain_contents_max_bytes: int | None = None,
     retain_text: bool = True,
+    progress_callback: Callable[[int, int], None] | None = None,
+    racy_cutoff_ns: int | None = None,
 ) -> InventoryResult:
     """Walk the workspace deterministically and account for every discovered entry."""
     pol = policy or IndexPolicy()
     jail = workspace if isinstance(workspace, WorkspaceJail) else WorkspaceJail(workspace)
     is_git_repo, git_tracked = _git_tracked_paths(jail.root)
+    tracked_dirs: set[str] = set()
+    for tp in git_tracked:
+        idx = tp.rfind("/")
+        while idx > 0:
+            d_pref = tp[:idx]
+            if d_pref in tracked_dirs:
+                break
+            tracked_dirs.add(d_pref)
+            idx = d_pref.rfind("/")
 
     real_cache = os.path.realpath(cache_dir) if cache_dir is not None else None
+    real_root = os.path.realpath(jail.root)
+    cache_cmp = (
+        os.path.normcase(real_cache) if (real_cache and sys.platform == "win32") else real_cache
+    )
+    root_cmp = os.path.normcase(real_root) if sys.platform == "win32" else real_root
+    root_pref_cmp = root_cmp if root_cmp.endswith(os.sep) else root_cmp + os.sep
+    cache_inside_root = bool(cache_cmp and cache_cmp.startswith(root_pref_cmp))
+
     seen_real_dirs: set[tuple[int, int]] = set()
     try:
         root_st = os.stat(jail.root)
@@ -245,10 +339,14 @@ def discover_inventory(
     contents: dict[str, tuple[bytes, SourceObservation]] = {}
     retained_bytes = 0
     seen_paths: set[str] = set()
+    pruned_dirs: set[str] = set()
+    verified_dirs: set[str] = set()
     dirs_scanned = 0
     files_opened = 0
     bytes_read = 0
     bytes_hashed = 0
+    last_prog_ts = time.perf_counter()
+    discovered_count = 0
 
     def walk_dir(
         abs_dir: Path,
@@ -256,6 +354,7 @@ def discover_inventory(
         ignore_stack: list[tuple[str, pathspec.GitIgnoreSpec]],
     ) -> None:
         nonlocal dirs_scanned, files_opened, bytes_read, bytes_hashed, retained_bytes
+        nonlocal last_prog_ts, discovered_count
         dirs_scanned += 1
         local_stack = ignore_stack
         if pol.respect_gitignore:
@@ -264,9 +363,11 @@ def discover_inventory(
                 local_stack = [*ignore_stack, (rel_dir, spec)]
 
         try:
-            dir_items = sorted(os.scandir(abs_dir), key=lambda d: d.name)
+            with os.scandir(abs_dir) as scan_it:
+                dir_items = sorted(scan_it, key=lambda d: d.name)
         except PermissionError:
             if rel_dir:
+                pruned_dirs.add(rel_dir)
                 entries.append(
                     InventoryEntry(
                         path=rel_dir,
@@ -278,6 +379,7 @@ def discover_inventory(
             return
         except OSError as exc:
             if rel_dir:
+                pruned_dirs.add(rel_dir)
                 entries.append(
                     InventoryEntry(
                         path=rel_dir,
@@ -288,13 +390,16 @@ def discover_inventory(
                 )
             return
 
+        if rel_dir:
+            verified_dirs.add(rel_dir)
+
         for dirent in dir_items:
             name = dirent.name
             rel_path = f"{rel_dir}/{name}" if rel_dir else name
             seen_paths.add(rel_path)
 
             try:
-                lst = os.lstat(dirent.path)
+                lst = dirent.stat(follow_symlinks=False)
             except FileNotFoundError:
                 entries.append(
                     InventoryEntry(
@@ -328,8 +433,12 @@ def discover_inventory(
 
             mode = lst.st_mode
 
-            # Symlinks are never blindly followed during indexing.
-            if stat.S_ISLNK(mode):
+            # Symlinks and Windows reparse points are never blindly followed during indexing.
+            is_reparse = stat.S_ISLNK(mode) or (
+                sys.platform == "win32"
+                and bool(int(getattr(lst, "st_file_attributes", 0)) & 0x0400)
+            )
+            if is_reparse:
                 if not jail.is_symlink_inside(Path(dirent.path)):
                     reason = "symlink_outside_workspace"
                     try:
@@ -359,18 +468,23 @@ def discover_inventory(
                 continue
 
             if stat.S_ISDIR(mode):
-                if real_cache and os.path.realpath(dirent.path) == real_cache:
-                    entries.append(
-                        InventoryEntry(
-                            path=rel_path,
-                            entry_kind=EntryKind.PRUNED_DIR,
-                            status=InventoryStatus.EXCLUDED,
-                            reason="ontograph_cache_dir",
+                if cache_inside_root:
+                    d_real = os.path.realpath(dirent.path)
+                    d_cmp = os.path.normcase(d_real) if sys.platform == "win32" else d_real
+                    if d_cmp == cache_cmp:
+                        pruned_dirs.add(rel_path)
+                        entries.append(
+                            InventoryEntry(
+                                path=rel_path,
+                                entry_kind=EntryKind.PRUNED_DIR,
+                                status=InventoryStatus.EXCLUDED,
+                                reason="ontograph_cache_dir",
+                            )
                         )
-                    )
-                    continue
+                        continue
 
                 if name == ".git":
+                    pruned_dirs.add(rel_path)
                     reason = "git_internals" if rel_dir == "" else "nested_repo_or_submodule"
                     entries.append(
                         InventoryEntry(
@@ -382,7 +496,8 @@ def discover_inventory(
                     )
                     continue
 
-                if (Path(dirent.path) / ".git").exists():
+                if os.path.lexists(os.path.join(dirent.path, ".git")):
+                    pruned_dirs.add(rel_path)
                     entries.append(
                         InventoryEntry(
                             path=rel_path,
@@ -396,6 +511,7 @@ def discover_inventory(
                 allowed = _is_explicitly_allowed(rel_path, pol)
                 if not allowed:
                     if name in pol.excluded_dirs:
+                        pruned_dirs.add(rel_path)
                         entries.append(
                             InventoryEntry(
                                 path=rel_path,
@@ -406,6 +522,7 @@ def discover_inventory(
                         )
                         continue
                     if pol.exclude_build_dirs and name in pol.build_dirs:
+                        pruned_dirs.add(rel_path)
                         entries.append(
                             InventoryEntry(
                                 path=rel_path,
@@ -416,6 +533,7 @@ def discover_inventory(
                         )
                         continue
                     if not pol.include_hidden and name.startswith("."):
+                        pruned_dirs.add(rel_path)
                         entries.append(
                             InventoryEntry(
                                 path=rel_path,
@@ -425,22 +543,25 @@ def discover_inventory(
                             )
                         )
                         continue
-                    if pol.respect_gitignore and _is_ignored(rel_path, True, local_stack):
-                        # Only prune directory if no tracked files live beneath it
-                        prefix = rel_path + "/"
-                        if not any(tp.startswith(prefix) for tp in git_tracked):
-                            entries.append(
-                                InventoryEntry(
-                                    path=rel_path,
-                                    entry_kind=EntryKind.PRUNED_DIR,
-                                    status=InventoryStatus.EXCLUDED,
-                                    reason="gitignore",
-                                )
+                    if (
+                        pol.respect_gitignore
+                        and _is_ignored(rel_path, True, local_stack)
+                        and rel_path not in tracked_dirs
+                    ):
+                        pruned_dirs.add(rel_path)
+                        entries.append(
+                            InventoryEntry(
+                                path=rel_path,
+                                entry_kind=EntryKind.PRUNED_DIR,
+                                status=InventoryStatus.EXCLUDED,
+                                reason="gitignore",
                             )
-                            continue
+                        )
+                        continue
 
                 dir_key = (lst.st_dev, lst.st_ino)
                 if dir_key in seen_real_dirs:
+                    pruned_dirs.add(rel_path)
                     entries.append(
                         InventoryEntry(
                             path=rel_path,
@@ -595,9 +716,11 @@ def discover_inventory(
                 continue
 
             # Fast path when caller supplies verified (size, mtime_ns, sha256) hints
+            # Guard against racily-clean same-tick mutations/reverts using racy_cutoff_ns.
             if known_hints is not None and rel_path in known_hints:
                 h_size, h_mtime, h_sha, h_enc, h_rel, h_le = known_hints[rel_path]
-                if lst.st_size == h_size and lst.st_mtime_ns == h_mtime:
+                is_racily_clean = racy_cutoff_ns is not None and lst.st_mtime_ns >= racy_cutoff_ns
+                if lst.st_size == h_size and lst.st_mtime_ns == h_mtime and not is_racily_clean:
                     entries.append(
                         InventoryEntry(
                             path=rel_path,
@@ -617,6 +740,13 @@ def discover_inventory(
                             line_ending=h_le,
                         )
                     )
+                    discovered_count += 1
+                    if progress_callback is not None and (
+                        discovered_count % 256 == 0
+                        or (time.perf_counter() - last_prog_ts) >= 0.25
+                    ):
+                        last_prog_ts = time.perf_counter()
+                        progress_callback(discovered_count, files_opened)
                     continue
 
             try:
@@ -624,6 +754,7 @@ def discover_inventory(
                     rel_path,
                     max_bytes=pol.max_file_bytes,
                     retries=pol.read_retries,
+                    verified_dirs=verified_dirs,
                 )
                 files_opened += 1
                 bytes_read += len(safe.data)
@@ -755,15 +886,27 @@ def discover_inventory(
                     line_ending=obs.line_ending,
                 )
             )
+            discovered_count += 1
+            if progress_callback is not None and (
+                discovered_count % 256 == 0 or (time.perf_counter() - last_prog_ts) >= 0.25
+            ):
+                last_prog_ts = time.perf_counter()
+                progress_callback(discovered_count, files_opened)
 
     walk_dir(jail.root, "", [])
 
+    def _under_pruned(tp: str) -> bool:
+        idx = tp.rfind("/")
+        while idx > 0:
+            pref = tp[:idx]
+            if pref in pruned_dirs:
+                return True
+            idx = pref.rfind("/")
+        return False
+
     # Account for git-tracked paths that were missing on disk unless pruned under a known dir
-    pruned_prefixes = tuple(
-        e.path + "/" for e in entries if e.entry_kind == EntryKind.PRUNED_DIR
-    )
     for tracked_path in sorted(git_tracked):
-        if tracked_path not in seen_paths and not tracked_path.startswith(pruned_prefixes):
+        if tracked_path not in seen_paths and not _under_pruned(tracked_path):
             entries.append(
                 InventoryEntry(
                     path=tracked_path,

@@ -46,25 +46,34 @@ def open_database(
     if readonly:
         if not db_path.exists():
             raise FileNotFoundError(f"Database does not exist: {db_path}")
-        uri = f"file:{db_path.as_posix()}?mode=ro"
+        uri = f"{db_path.resolve().as_uri()}?mode=ro"
         conn = sqlite3.connect(uri, uri=True, timeout=timeout_sec)
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA foreign_keys = ON")
-        conn.execute("PRAGMA query_only = ON")
-        return conn
+        try:
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA foreign_keys = ON")
+            conn.execute("PRAGMA query_only = ON")
+            conn.execute("PRAGMA busy_timeout = 5000")
+            return conn
+        except BaseException:
+            conn.close()
+            raise
 
     ensure_private_dir(db_path.parent)
     conn = sqlite3.connect(db_path, timeout=timeout_sec, isolation_level=None)
-    conn.row_factory = sqlite3.Row
-    with contextlib.suppress(OSError):
-        os.chmod(db_path, 0o600)
+    try:
+        conn.row_factory = sqlite3.Row
+        with contextlib.suppress(OSError):
+            os.chmod(db_path, 0o600)
 
-    conn.execute("PRAGMA foreign_keys = ON")
-    conn.execute("PRAGMA journal_mode = WAL")
-    conn.execute(f"PRAGMA synchronous = {synchronous}")
-    conn.execute("PRAGMA busy_timeout = 5000")
-    initialize_or_verify_schema(conn)
-    return conn
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.execute(f"PRAGMA synchronous = {synchronous}")
+        conn.execute("PRAGMA busy_timeout = 5000")
+        initialize_or_verify_schema(conn)
+        return conn
+    except BaseException:
+        conn.close()
+        raise
 
 
 def check_database_integrity(conn: sqlite3.Connection) -> dict[str, Any]:

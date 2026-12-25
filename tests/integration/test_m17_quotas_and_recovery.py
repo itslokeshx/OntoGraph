@@ -284,6 +284,8 @@ def test_m17_failure_injection_matrix_sigkill_and_isolation(
         raise PermissionError(13, "simulated read-only cache permission denied")
 
     monkeypatch.setattr(SourceStore, "put_bytes", _deny)
+    monkeypatch.setattr(SourceStore, "put_packed_bytes", _deny)
+    monkeypatch.setattr(SourceStore, "put_packed_batch", _deny)
     with pytest.raises(PermissionError):
         sync_workspace(ro_repo, SyncOptions(cache_dir=ro_cache, policy=pol))
     with pin_snapshot(ro_repo, cache_dir=ro_cache) as sp:

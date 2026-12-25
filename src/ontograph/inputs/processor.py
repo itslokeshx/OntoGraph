@@ -895,16 +895,15 @@ class InputProcessor:
 
             if red_query:
                 sources_used.append("query")
-                if bug_diag:
-                    for line in red_query.splitlines():
-                        acc.feed_line(
-                            line,
-                            source="query",
-                            byte_start=None,
-                            byte_end=None,
-                            line_no=None,
-                            extract_bugs=True,
-                        )
+                for line in red_query.splitlines():
+                    acc.feed_line(
+                        line,
+                        source="query",
+                        byte_start=None,
+                        byte_end=None,
+                        line_no=None,
+                        extract_bugs=bug_diag,
+                    )
 
             # Inline stack trace (in-memory only, never written to disk).
             inline_lines_used = 0

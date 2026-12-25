@@ -69,8 +69,41 @@ def clean_jsonc(raw: str) -> str:
             i += 1
 
     cleaned = "".join(out)
-    # Remove simple trailing commas outside strings
-    return re.sub(r",(\s*[}\]])", r"\1", cleaned)
+    # Remove simple trailing commas outside JSON string literals
+    res_chars: list[str] = []
+    in_s = False
+    esc = False
+    j = 0
+    m = len(cleaned)
+    while j < m:
+        c = cleaned[j]
+        if in_s:
+            res_chars.append(c)
+            if esc:
+                esc = False
+            elif c == "\\":
+                esc = True
+            elif c == '"':
+                in_s = False
+            j += 1
+            continue
+        if c == '"':
+            in_s = True
+            res_chars.append(c)
+            j += 1
+        elif c == ",":
+            k = j + 1
+            while k < m and cleaned[k] in " \t\r\n":
+                k += 1
+            if k < m and cleaned[k] in "}]":
+                j += 1
+            else:
+                res_chars.append(c)
+                j += 1
+        else:
+            res_chars.append(c)
+            j += 1
+    return "".join(res_chars)
 
 
 def parse_jsonc_object(raw: str) -> dict[str, object] | None:
@@ -258,9 +291,14 @@ def extract_level_b(source_bytes: bytes, language: str, rel_path: str) -> Extrac
             res.parse_status = ParseStatus.PARTIAL
             res.has_syntax_errors = True
     elif language == "sql":
+        import bisect
+
+        nl_offsets = [m_nl.start() for m_nl in re.finditer("\n", text)]
         for m in _SQL_TABLE_RE.finditer(text):
             tbl = m.group(1).strip('`"[]').lower()
-            line = text.count("\n", 0, m.start()) + 1
+            line = bisect.bisect_left(nl_offsets, m.start()) + 1
+            bs = len(text[: m.start(1)].encode("utf-8"))
+            be = bs + len(m.group(1).encode("utf-8"))
             identifiers.append(tbl)
             res.data_facts.append(
                 ExtractedDataFact(
@@ -268,8 +306,8 @@ def extract_level_b(source_bytes: bytes, language: str, rel_path: str) -> Extrac
                     domain="sql",
                     entity_key=f"table:{tbl}",
                     access_mode="schema" if "create" in m.group(0).lower() else "read",
-                    byte_start=m.start(1),
-                    byte_end=m.end(1),
+                    byte_start=bs,
+                    byte_end=be,
                     line_start=line,
                     line_end=line,
                 )
@@ -298,9 +336,14 @@ def extract_level_b(source_bytes: bytes, language: str, rel_path: str) -> Extrac
             res.parse_status = ParseStatus.PARTIAL
             res.has_syntax_errors = True
     elif language == "css":
+        import bisect
+
+        nl_offsets = [m_nl.start() for m_nl in re.finditer("\n", text)]
         for m in _CSS_SEL_RE.finditer(text):
             sel = m.group(1)
-            line = text.count("\n", 0, m.start()) + 1
+            line = bisect.bisect_left(nl_offsets, m.start()) + 1
+            bs = len(text[: m.start(1)].encode("utf-8"))
+            be = bs + len(m.group(1).encode("utf-8"))
             identifiers.append(sel)
             res.data_facts.append(
                 ExtractedDataFact(
@@ -308,16 +351,21 @@ def extract_level_b(source_bytes: bytes, language: str, rel_path: str) -> Extrac
                     domain="dom",
                     entity_key=f"css:{sel}",
                     access_mode="schema",
-                    byte_start=m.start(1),
-                    byte_end=m.end(1),
+                    byte_start=bs,
+                    byte_end=be,
                     line_start=line,
                     line_end=line,
                 )
             )
     elif language == "yaml":
+        import bisect
+
+        nl_offsets = [m_nl.start() for m_nl in re.finditer("\n", text)]
         for m in _YAML_KEY_RE.finditer(text):
             k = m.group(1)
-            line = text.count("\n", 0, m.start()) + 1
+            line = bisect.bisect_left(nl_offsets, m.start()) + 1
+            bs = len(text[: m.start(1)].encode("utf-8"))
+            be = bs + len(m.group(1).encode("utf-8"))
             identifiers.append(k)
             res.data_facts.append(
                 ExtractedDataFact(
@@ -325,17 +373,22 @@ def extract_level_b(source_bytes: bytes, language: str, rel_path: str) -> Extrac
                     domain="config",
                     entity_key=f"yaml:{k}",
                     access_mode="config",
-                    byte_start=m.start(1),
-                    byte_end=m.end(1),
+                    byte_start=bs,
+                    byte_end=be,
                     line_start=line,
                     line_end=line,
                 )
             )
     else:
+        import bisect
+
+        nl_offsets = [m_nl.start() for m_nl in re.finditer("\n", text)]
         # .env.example, .prisma, ini/cfg/conf — extract ONLY key/model names, never secret values
         for m in _PRISMA_MODEL_RE.finditer(text):
             model = m.group(1)
-            line = text.count("\n", 0, m.start()) + 1
+            line = bisect.bisect_left(nl_offsets, m.start()) + 1
+            bs = len(text[: m.start(1)].encode("utf-8"))
+            be = bs + len(m.group(1).encode("utf-8"))
             identifiers.append(model)
             res.data_facts.append(
                 ExtractedDataFact(
@@ -343,15 +396,17 @@ def extract_level_b(source_bytes: bytes, language: str, rel_path: str) -> Extrac
                     domain="prisma",
                     entity_key=f"model:{model.lower()}",
                     access_mode="schema",
-                    byte_start=m.start(1),
-                    byte_end=m.end(1),
+                    byte_start=bs,
+                    byte_end=be,
                     line_start=line,
                     line_end=line,
                 )
             )
         for m in _ENV_KEY_RE.finditer(text):
             k = m.group(1)
-            line = text.count("\n", 0, m.start()) + 1
+            line = bisect.bisect_left(nl_offsets, m.start()) + 1
+            bs = len(text[: m.start(1)].encode("utf-8"))
+            be = bs + len(m.group(1).encode("utf-8"))
             identifiers.append(k)
             res.data_facts.append(
                 ExtractedDataFact(
@@ -359,8 +414,8 @@ def extract_level_b(source_bytes: bytes, language: str, rel_path: str) -> Extrac
                     domain="config",
                     entity_key=f"env:{k}",
                     access_mode="config",
-                    byte_start=m.start(1),
-                    byte_end=m.end(1),
+                    byte_start=bs,
+                    byte_end=be,
                     line_start=line,
                     line_end=line,
                 )

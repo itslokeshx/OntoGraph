@@ -6,6 +6,22 @@ from ontograph.context_packing.excerpts import count_exact_lines
 from ontograph.context_packing.expansion import BudgetedExpansionStore
 
 
+def _edge_sig(e: list[Any], packed_paths: list[str]) -> str:
+    if len(e) >= 5:
+        sp = (
+            packed_paths[e[1]]
+            if isinstance(e[1], int) and 0 <= e[1] < len(packed_paths)
+            else e[1]
+        )
+        dp = (
+            packed_paths[e[4]]
+            if isinstance(e[4], int) and 0 <= e[4] < len(packed_paths)
+            else e[4]
+        )
+        return f"{e[0]}@{sp}:{e[2]}:{e[3]}@{dp}"
+    return f"{e[0]}:{e[2]}:{e[3]}"
+
+
 def record_packed_delivery(
     store: BudgetedExpansionStore,
     doc: dict[str, Any],
@@ -118,7 +134,7 @@ def record_packed_delivery(
                         inc_line=inc,
                     )
             for sp in it.get("spans", ()):
-                if not isinstance(sp, dict):
+                if not isinstance(sp, dict) or sp.get("folded"):
                     continue
                 sp_ex = sp.get("ex")
                 if (
@@ -134,7 +150,7 @@ def record_packed_delivery(
         raw_edges = doc.get("edges")
         if isinstance(raw_edges, list) and raw_edges:
             edge_sigs = [
-                f"{e[0]}:{e[2]}:{e[3]}"
+                _edge_sig(e, packed_paths)
                 for e in raw_edges
                 if isinstance(e, list) and len(e) >= 4
             ]
@@ -213,7 +229,7 @@ def record_packed_delivery(
         raw_edges = doc.get("edges")
         if isinstance(raw_edges, list) and raw_edges:
             edge_sigs = [
-                f"{e[0]}:{e[2]}:{e[3]}"
+                _edge_sig(e, packed_paths)
                 for e in raw_edges
                 if isinstance(e, list) and len(e) >= 4
             ]

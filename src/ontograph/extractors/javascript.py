@@ -1210,17 +1210,22 @@ def extract_js_ts_tree(
     visit(root)
 
     # Also detect process.env.KEY / import.meta.env.KEY config accesses safely
+    import bisect
+
     text_str = source_bytes.decode("utf-8", "replace")
+    nl_offsets = [m_nl.start() for m_nl in re.finditer("\n", text_str)]
     for m in re.finditer(r"\b(?:process\.env|import\.meta\.env)\.([A-Z_][A-Z0-9_]*)\b", text_str):
-        line = text_str.count("\n", 0, m.start()) + 1
+        line = bisect.bisect_left(nl_offsets, m.start()) + 1
+        bs = len(text_str[: m.start()].encode("utf-8"))
+        be = bs + len(m.group(0).encode("utf-8"))
         res.data_facts.append(
             ExtractedDataFact(
                 owner_qualname="<module>",
                 domain="config",
                 entity_key=f"env:{m.group(1)}",
                 access_mode="config",
-                byte_start=m.start(),
-                byte_end=m.end(),
+                byte_start=bs,
+                byte_end=be,
                 line_start=line,
                 line_end=line,
             )

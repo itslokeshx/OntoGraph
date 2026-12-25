@@ -28,13 +28,22 @@ def _sha256_file(path: Path) -> str:
 
 
 def resolve_array_path(graph_dir: Path, manifest: dict[str, Any], filename: str) -> Path:
-    """Resolve an OGCSR array file path, preferring local overrides inside `graph_dir`."""
-    local_path = graph_dir / filename
+    """Resolve an OGCSR array file path confined to `graph_dir` or cache `payload_dir`."""
+    if not filename or "\x00" in filename or "\\" in filename:
+        raise GraphValidationError(f"Invalid OGCSR array filename: {filename!r}")
+    graph_root = graph_dir.resolve()
+    local_path = (graph_dir / filename).resolve()
+    try:
+        local_path.relative_to(graph_root)
+    except ValueError as exc:
+        raise GraphValidationError(
+            f"OGCSR array filename escapes graph_dir: {filename!r}"
+        ) from exc
     if local_path.is_file():
         return local_path
     payload_rel = manifest.get("payload_dir")
     if isinstance(payload_rel, str) and payload_rel:
-        cache_root = graph_dir.parent.resolve()
+        cache_root = graph_root.parent
         candidate = (graph_dir / payload_rel / filename).resolve()
         try:
             candidate.relative_to(cache_root)

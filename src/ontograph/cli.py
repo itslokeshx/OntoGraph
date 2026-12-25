@@ -124,6 +124,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
             resolve_compact_gnn_bundle_dir,
             resolve_lightgbm_bundle_dir,
         )
+        from ontograph.inference.gnn_ranker import resolve_gnn_backend
 
         mroot_arg = getattr(args, "model_dir", None)
         inf_cfg = InferenceConfig(model_root=Path(mroot_arg) if mroot_arg else None)
@@ -132,10 +133,19 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         mroot = (
             Path(mroot_arg)
             if mroot_arg
-            else (lgb_resolved.parent if lgb_resolved is not None else Path("artifacts/models"))
+            else (
+                lgb_resolved.parent
+                if lgb_resolved is not None
+                else (gnn_resolved.parent if gnn_resolved is not None else Path("artifacts/models"))
+            )
         )
+        gnn_backend = resolve_gnn_backend()
         lgb_pkg = _iu.find_spec("lightgbm") is not None
         torch_pkg = _iu.find_spec("torch") is not None
+        numpy_scipy_ok = (
+            _iu.find_spec("numpy") is not None and _iu.find_spec("scipy") is not None
+        )
+        gnn_rt_ok = numpy_scipy_ok if gnn_backend == "numpy" else torch_pkg
         bundle_health: dict[str, Any] = {}
         for key, bdir_opt, rel, fn, rt_ok in (
             (
@@ -150,7 +160,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
                 gnn_resolved,
                 DEFAULT_COMPACT_GNN_BUNDLE_REL,
                 verify_compact_gnn_bundle,
-                torch_pkg,
+                gnn_rt_ok,
             ),
         ):
             bdir = bdir_opt if bdir_opt is not None else (mroot / rel)
@@ -213,16 +223,33 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
             troubleshooting.append(
                 "Tuned LightGBM bundle failed verification; `auto` skips it unless valid."
             )
-        if not torch_pkg:
+        if gnn_backend == "torch" and not torch_pkg:
             troubleshooting.append(
-                "Optional `torch` not installed; Compact GNN (.npz requires torch) is skipped "
-                "in `auto` mode."
+                "`ONTOGRAPH_GNN_BACKEND=torch` is set, but optional `torch` is not installed; "
+                "unset it to use the default Pure-NumPy Compact GNN backend."
+            )
+        elif not bundle_health["compact_gnn"]["bundle_verified"] and not bundle_health[
+            "compact_gnn"
+        ]["bundle_available"]:
+            troubleshooting.append(
+                "Compact GNN bundle not found locally (no PyTorch needed for `.npz`); "
+                "`auto` falls back to `lgb_tuned` or deterministic `light_c1`."
+            )
+        elif not gnn_rt_ok:
+            troubleshooting.append(
+                "Compact GNN requires `numpy` and `scipy` for Pure-NumPy inference."
             )
         if not lgb_pkg:
-            troubleshooting.append(
-                "Optional `lightgbm` not installed; `auto` selects deterministic `light_c1` "
-                "(no ML required)."
-            )
+            if bundle_health["compact_gnn"]["bundle_verified"] and gnn_rt_ok:
+                troubleshooting.append(
+                    "Optional `lightgbm` not installed; `auto` uses Pure-NumPy `compact_gnn` "
+                    "(falls back to deterministic `light_c1` if skipped)."
+                )
+            else:
+                troubleshooting.append(
+                    "Optional `lightgbm` not installed; `auto` selects deterministic `light_c1` "
+                    "(no ML required)."
+                )
 
         ranker_status: dict[str, Any] = {
             "light": {
@@ -242,8 +269,9 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
                 "active": False,
             },
             "graph": {
-                "runtime_installed": True,
-                "runtime_available": True,
+                "runtime_installed": gnn_rt_ok,
+                "runtime_available": gnn_rt_ok,
+                "backend": gnn_backend,
                 "bundle_available": bundle_health["compact_gnn"]["bundle_available"],
                 "bundle_verified": bundle_health["compact_gnn"]["bundle_verified"],
                 "loaded": False,
@@ -286,10 +314,12 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         payload["ok"] = bool(payload["ok"]) and (mcp_ver is not None)
         human += "\n" + "\n".join(
             [
-                f"MCP SDK: {mcp_ver or 'NOT INSTALLED (install ontograph[mcp])'}"
+                f"MCP SDK: {mcp_ver or 'NOT INSTALLED (run install script or uv sync --extra mcp)'}"
                 f" | latest_protocol={proto_ver or 'n/a'}",
                 "MCP transports: stdio (default), streamable-http (loopback default)",
                 f"MCP tools: {len(mcp_info['tools'])} read-only | "
+                f"gnn_backend={gnn_backend} "
+                f"(torch-free={'yes' if gnn_backend == 'numpy' else 'no'}) | "
                 f"optional ML: lgb={lgb_pkg}, torch={torch_pkg}",
                 f"Model bundles ({mroot}): lgb_tuned={bundle_health['lightgbm_tuned']['status']}, "
                 f"compact_gnn={bundle_health['compact_gnn']['status']}",
@@ -305,7 +335,7 @@ def _cmd_index(args: argparse.Namespace) -> int:
         cochange_enabled=not args.no_cochange,
         enable_scip_provider=bool(args.scip_index),
         scip_index_path=args.scip_index,
-        pack_cas_blobs=bool(args.pack_cas),
+        pack_cas_blobs=not bool(getattr(args, "no_pack_cas", False)),
     )
     opts = SyncOptions(
         policy=pol,
@@ -315,7 +345,52 @@ def _cmd_index(args: argparse.Namespace) -> int:
         cache_dir=Path(args.cache_dir) if args.cache_dir else None,
         staged_publication=args.staged,
     )
-    report = sync(args.repo, opts)
+    show_progress = bool(getattr(args, "progress", False)) or (
+        not args.json and sys.stderr.isatty()
+    )
+    last_line_len = 0
+
+    def _cli_progress(evt: dict[str, Any]) -> None:
+        nonlocal last_line_len
+        state = str(evt.get("state", "INDEXING"))
+        stage = str(evt.get("stage", ""))
+        disc = int(evt.get("files_discovered", 0) or 0)
+        elig = int(evt.get("files_eligible", 0) or 0)
+        proc = int(evt.get("files_processed", 0) or 0)
+        p_tot = int(evt.get("parse_total", 0) or 0)
+        p_done = int(evt.get("parse_processed", 0) or 0)
+        elapsed_ms = float(evt.get("elapsed_ms", 0.0) or 0.0)
+        stage_ms = float(evt.get("stage_elapsed_ms", 0.0) or 0.0)
+        denom = elig if elig > 0 else disc
+        eta_txt = ""
+        if p_tot > 0 and p_done >= 16 and stage_ms >= 200.0 and p_tot > p_done:
+            rate_p = p_done / (stage_ms / 1000.0)
+            if rate_p > 0:
+                eta_s = (p_tot - p_done) / rate_p
+                eta_txt = f" | {rate_p:.0f} files/s | ETA {eta_s:.1f}s"
+        elif denom > 0 and proc >= 16 and elapsed_ms >= 250.0 and denom > proc:
+            rate_g = proc / (elapsed_ms / 1000.0)
+            if rate_g > 0:
+                eta_s = (denom - proc) / rate_g
+                eta_txt = f" | {rate_g:.0f} files/s | ETA {eta_s:.1f}s"
+        if state == "READY":
+            line = f"[100.0%] READY ({denom or proc} files, {elapsed_ms / 1000.0:.2f}s)"
+        elif denom > 0 and proc > 0:
+            pct = min(99.9, (proc / denom) * 100.0)
+            line = f"[{pct:5.1f}%] {state} {stage}: {proc}/{denom}{eta_txt}"
+        else:
+            line = f"[ --- ] {state} {stage} ({elapsed_ms / 1000.0:.1f}s)"
+        pad = max(0, last_line_len - len(line))
+        last_line_len = len(line)
+        sep = "\n" if state == "READY" else ("\r" if sys.stderr.isatty() else "\n")
+        sys.stderr.write(f"{line}{' ' * pad}{sep}")
+        sys.stderr.flush()
+
+    report = sync(
+        args.repo,
+        opts,
+        progress_callback=_cli_progress if show_progress else None,
+    )
     payload = asdict(report)
     total_ms = report.stage_timings_ms.get("total", 0.0)
     human = "\n".join(
@@ -1289,8 +1364,8 @@ def _cmd_serve(args: argparse.Namespace) -> int:
         import mcp as _mcp  # noqa: F401
     except ImportError:
         print(
-            "error: MCP SDK not installed. Install optional extra: `pip install 'ontograph[mcp]'` "
-            "or `uv sync --extra mcp`.",
+            "error: MCP SDK not installed. Run `./scripts/install.sh` (or `scripts\\install.ps1` "
+            "on Windows), or `uv sync --extra mcp` from a checkout.",
             file=sys.stderr,
         )
         return 2
@@ -1298,7 +1373,7 @@ def _cmd_serve(args: argparse.Namespace) -> int:
     from ontograph.mcp.server import run_stdio, run_streamable_http
 
     budget_val: str | int = args.budget
-    if isinstance(budget_val, str) and budget_val.isdigit():
+    if isinstance(budget_val, str) and budget_val.isascii() and budget_val.isdigit():
         budget_val = int(budget_val)
     raw_ws = str(args.workspace).strip()
     is_auto_ws = raw_ws.lower() == "auto"
@@ -1566,13 +1641,20 @@ def _cmd_lifecycle(args: argparse.Namespace) -> int:
                     cmd.append("--force")
                 if args.watch:
                     cmd.append("--watch")
-                proc = subprocess.Popen(
-                    cmd,
-                    stdin=subprocess.DEVNULL,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    start_new_session=True,
-                )
+                popen_kwargs: dict[str, Any] = {
+                    "stdin": subprocess.DEVNULL,
+                    "stdout": subprocess.DEVNULL,
+                    "stderr": subprocess.DEVNULL,
+                }
+                if sys.platform == "win32":
+                    popen_kwargs["creationflags"] = (
+                        getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+                        | getattr(subprocess, "DETACHED_PROCESS", 0)
+                    )
+                    popen_kwargs["close_fds"] = True
+                else:
+                    popen_kwargs["start_new_session"] = True
+                proc = subprocess.Popen(cmd, **popen_kwargs)
                 data = {
                     "ok": True,
                     "started": True,
@@ -1623,7 +1705,21 @@ def build_parser() -> argparse.ArgumentParser:
     p_idx.add_argument("--no-cochange", action="store_true")
     p_idx.add_argument("--staged", action="store_true")
     p_idx.add_argument("--scip-index", default=None)
-    p_idx.add_argument("--pack-cas", action="store_true")
+    p_idx.add_argument(
+        "--pack-cas",
+        action="store_true",
+        help="Store CAS blobs in pack files (now enabled by default)",
+    )
+    p_idx.add_argument(
+        "--no-pack-cas",
+        action="store_true",
+        help="Store CAS blobs as loose per-file .zlib blobs instead of pack files",
+    )
+    p_idx.add_argument(
+        "--progress",
+        action="store_true",
+        help="Print indexing progress percentage and ETA to stderr",
+    )
     p_idx.add_argument("--cache-dir", default=None)
     p_idx.add_argument("--json", action="store_true")
     p_idx.set_defaults(func=_cmd_index)
@@ -1726,7 +1822,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_hc.add_argument("--out", default=None)
     p_hc.add_argument("--file", default=None)
     p_hc.add_argument("--interactive", action="store_true")
-    p_hc.add_argument("--resume", action="store_true", default=True)
+    p_hc.add_argument("--resume", action=argparse.BooleanOptionalAction, default=True)
     p_hc.add_argument("--reviewer", default=None)
     p_hc.add_argument("--strict", action="store_true")
     p_hc.add_argument("--cache-dir", default=None)
@@ -2092,7 +2188,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         return int(args.func(args))
-    except OntoGraphError as exc:
+    except (OntoGraphError, ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 

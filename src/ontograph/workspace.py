@@ -7,10 +7,27 @@ import errno
 import os
 import posixpath
 import stat
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
 from ontograph.errors import WorkspaceSecurityError
+
+_WIN_REPARSE_POINT_ATTR = 0x0400
+
+
+def _is_reparse_or_symlink(lst: os.stat_result) -> bool:
+    if stat.S_ISLNK(lst.st_mode):
+        return True
+    if sys.platform == "win32":
+        attrs = int(getattr(lst, "st_file_attributes", 0))
+        if attrs & _WIN_REPARSE_POINT_ATTR:
+            return True
+    return False
+
+
+def _norm_cmp(path_str: str) -> str:
+    return os.path.normcase(path_str) if sys.platform == "win32" else path_str
 
 
 @dataclass(frozen=True)
@@ -57,11 +74,13 @@ class WorkspaceJail:
         self._root_prefix = (
             self._root_str if self._root_str.endswith(os.sep) else self._root_str + os.sep
         )
+        self._root_cmp = _norm_cmp(self._root_str)
+        self._root_prefix_cmp = _norm_cmp(self._root_prefix)
 
     def contains_real_path(self, candidate: str | Path) -> bool:
         """Return True iff the canonicalized path is the workspace root or inside it."""
-        real = os.path.realpath(candidate)
-        return real == self._root_str or real.startswith(self._root_prefix)
+        real = _norm_cmp(os.path.realpath(candidate))
+        return real == self._root_cmp or real.startswith(self._root_prefix_cmp)
 
     def resolve_inside(self, path: str | Path) -> Path:
         """Resolve a relative path (or workspace-contained path) and verify jail confinement."""
@@ -84,9 +103,10 @@ class WorkspaceJail:
             real = os.path.realpath(path)
         except OSError:
             return False
-        return (real == self._root_str or real.startswith(self._root_prefix)) and os.path.exists(
-            real
-        )
+        real_cmp = _norm_cmp(real)
+        return (
+            real_cmp == self._root_cmp or real_cmp.startswith(self._root_prefix_cmp)
+        ) and os.path.exists(real)
 
     def safe_open_read(
         self,
@@ -94,24 +114,31 @@ class WorkspaceJail:
         *,
         max_bytes: int,
         retries: int = 3,
+        verified_dirs: set[str] | None = None,
     ) -> SafeFileRead:
         """Open and read a regular workspace file using O_NOFOLLOW + O_NONBLOCK checks."""
         norm = normalize_relative_path(rel_path)
         parts = norm.split("/")
 
-        # Walk directory components without following symlinks outside the jail
+        # Walk directory components without following symlinks/junctions outside the jail
         current = self.root
+        rel_dir_acc = ""
         for segment in parts[:-1]:
             current = current / segment
+            rel_dir_acc = f"{rel_dir_acc}/{segment}" if rel_dir_acc else segment
+            if verified_dirs is not None and rel_dir_acc in verified_dirs:
+                continue
             try:
                 lst = os.lstat(current)
             except OSError as exc:
                 msg = f"Cannot stat directory component {current}: {exc}"
                 raise OSError(exc.errno, msg) from exc
-            if stat.S_ISLNK(lst.st_mode):
+            if _is_reparse_or_symlink(lst):
                 raise WorkspaceSecurityError(f"Symlink directory segment disallowed: {norm}")
             if not stat.S_ISDIR(lst.st_mode):
                 raise WorkspaceSecurityError(f"Non-directory path component: {norm}")
+            if verified_dirs is not None:
+                verified_dirs.add(rel_dir_acc)
 
         target = current / parts[-1]
         flags = (
@@ -128,7 +155,7 @@ class WorkspaceJail:
             except OSError as exc:
                 raise OSError(exc.errno, f"Cannot lstat {norm}: {exc}") from exc
 
-            if stat.S_ISLNK(lst.st_mode):
+            if _is_reparse_or_symlink(lst):
                 raise WorkspaceSecurityError(f"Symlink file skipped/rejected: {norm}")
             if not stat.S_ISREG(lst.st_mode):
                 raise WorkspaceSecurityError(f"Non-regular file rejected: {norm}")

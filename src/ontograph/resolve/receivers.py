@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections import deque
+
 from ontograph.extractors.base import ExtractedSymbol
 from ontograph.graph.models import GraphEdge, GraphNode
 from ontograph.graph.ontology import (
@@ -130,10 +132,10 @@ def lookup_class_method(
     if not include_bases:
         return None, ResolutionTier.UNRESOLVED
 
-    queue = list(supers_map.get(cls_node.symbol_key, ()))
+    queue = deque(supers_map.get(cls_node.symbol_key, ()))
     visited = {cls_node.symbol_key}
     while queue:
-        base = queue.pop(0)
+        base = queue.popleft()
         if base.symbol_key in visited:
             continue
         visited.add(base.symbol_key)

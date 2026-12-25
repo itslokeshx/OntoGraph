@@ -786,9 +786,11 @@ def analyze_change_impact_detailed(
         stem = PurePosixPath(tp).stem.lower()
         if len(stem) < 3:
             continue
+        esc_stem = stem.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         trows = snapshot.conn.execute(
-            "SELECT path FROM files WHERE (LOWER(path) LIKE ? OR LOWER(path) LIKE ?) LIMIT 8",
-            (f"%test_{stem}%", f"%{stem}.test.%"),
+            "SELECT path FROM files "
+            "WHERE (LOWER(path) LIKE ? ESCAPE '\\' OR LOWER(path) LIKE ? ESCAPE '\\') LIMIT 8",
+            (f"%test_{esc_stem}%", f"%{esc_stem}.test.%"),
         ).fetchall()
         for tr in trows:
             p_str = str(tr[0])

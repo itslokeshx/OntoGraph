@@ -33,8 +33,13 @@ def default_cache_root_stdlib() -> Path:
     if env_dir:
         return Path(env_dir).expanduser().resolve()
     xdg = os.environ.get("XDG_CACHE_HOME")
-    base = Path(xdg).expanduser() if xdg else Path.home() / ".cache"
-    return (base / "ontograph").resolve()
+    if xdg:
+        return (Path(xdg).expanduser() / "ontograph").resolve()
+    if sys.platform == "win32":
+        local_app = os.environ.get("LOCALAPPDATA")
+        if local_app:
+            return (Path(local_app) / "ontograph" / "cache").resolve()
+    return (Path.home() / ".cache" / "ontograph").resolve()
 
 
 def _pid_alive(pid: int) -> bool:
@@ -42,6 +47,20 @@ def _pid_alive(pid: int) -> bool:
         return False
     if pid == os.getpid():
         return True
+    if sys.platform == "win32":
+        import ctypes
+
+        kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+        handle = kernel32.OpenProcess(0x1000, False, int(pid))
+        if not handle:
+            return False
+        try:
+            exit_code = ctypes.c_ulong(0)
+            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
+                return False
+            return int(exit_code.value) == 259
+        finally:
+            kernel32.CloseHandle(handle)
     try:
         os.kill(pid, 0)
         return True
@@ -96,8 +115,14 @@ def scan_lifecycle_states(
         if raw is None:
             continue
         state = str(raw.get("state", "UNKNOWN")).upper()
-        generation = int(raw.get("generation", 0) or 0)
-        owner_pid = int(raw.get("owner_pid", 0) or 0)
+        try:
+            generation = int(raw.get("generation", 0) or 0)
+        except (TypeError, ValueError):
+            generation = 0
+        try:
+            owner_pid = int(raw.get("owner_pid", 0) or 0)
+        except (TypeError, ValueError):
+            owner_pid = 0
         if state in _ACTIVE_STATES and not pid_alive_fn(owner_pid):
             state = "STALE" if generation > 0 else "FAILED"
             stage = "interrupted_owner_exited"
@@ -105,6 +130,12 @@ def scan_lifecycle_states(
             stage = str(raw.get("stage", ""))
         repo_path = str(raw.get("repository", child.name))
         repo_name = Path(repo_path).name or child.name
+        try:
+            disc_n = max(0, int(raw.get("files_discovered", 0) or 0))
+            proc_n = max(0, int(raw.get("files_processed", 0) or 0))
+            idx_n = max(0, int(raw.get("files_indexed", 0) or 0))
+        except (TypeError, ValueError):
+            disc_n, proc_n, idx_n = 0, 0, 0
         entries.append(
             {
                 "workspace_id": child.name,
@@ -113,9 +144,9 @@ def scan_lifecycle_states(
                 "state": state,
                 "stage": stage,
                 "generation": generation,
-                "files_discovered": max(0, int(raw.get("files_discovered", 0) or 0)),
-                "files_processed": max(0, int(raw.get("files_processed", 0) or 0)),
-                "files_indexed": max(0, int(raw.get("files_indexed", 0) or 0)),
+                "files_discovered": disc_n,
+                "files_processed": proc_n,
+                "files_indexed": idx_n,
                 "eta_ms": raw.get("eta_ms"),
                 "eta_qualified": bool(raw.get("eta_qualified", False)),
                 "updated_at": str(raw.get("updated_at", "")),
@@ -123,23 +154,6 @@ def scan_lifecycle_states(
             }
         )
 
-    def _sort_key(item: dict[str, Any]) -> tuple[int, str, str]:
-        st = str(item["state"])
-        if st in _ACTIVE_STATES:
-            pri = 0
-        elif st == "PAUSED":
-            pri = 1
-        elif st == "FAILED":
-            pri = 2
-        elif st == "STALE":
-            pri = 3
-        elif st == "READY":
-            pri = 4
-        else:
-            pri = 5
-        return (pri, str(item["updated_at"]), str(item["name"]))
-
-    entries.sort(key=lambda x: (_sort_key(x)[0], x["updated_at"]), reverse=False)
     active = [e for e in entries if e["state"] in _ACTIVE_STATES]
     paused = [e for e in entries if e["state"] == "PAUSED"]
     failed = [e for e in entries if e["state"] in ("FAILED", "STALE")]

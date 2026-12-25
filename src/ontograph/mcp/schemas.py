@@ -196,6 +196,11 @@ class ExpandContextArgs(_StrictInput):
     force: bool = Field(default=False)
     budget: BudgetArg | None = Field(default=None)
 
+    @field_validator("budget")
+    @classmethod
+    def _chk_budget(cls, v: str | int | None) -> str | int | None:
+        return _validate_budget(v)
+
 
 class IndexStatusArgs(_StrictInput):
     check_live: bool = Field(default=False)

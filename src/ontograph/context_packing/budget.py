@@ -113,7 +113,7 @@ def resolve_budget_policy(
             rp = ResponseProfile(raw)
             tokens = PROFILE_TOKENS[rp]
             pname = rp.value
-        elif raw.isdigit():
+        elif raw.isascii() and raw.isdigit():
             tokens = int(raw)
             pname = "custom"
         else:

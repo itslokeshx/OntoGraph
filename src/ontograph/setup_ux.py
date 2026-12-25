@@ -159,16 +159,18 @@ def _check_environment() -> tuple[bool, list[str]]:
 
 def resolve_ontograph_executable() -> Path | None:
     """Resolve the installed `ontograph` console script to an absolute path."""
-    exe_name = "ontograph.exe" if sys.platform == "win32" else "ontograph"
-    for cand in (
-        Path(sys.executable).absolute().with_name(exe_name),
-        Path(sys.executable).resolve().with_name(exe_name),
-    ):
-        if cand.is_file():
-            return cand
-    which_hit = shutil.which(exe_name) or shutil.which("ontograph")
-    if which_hit:
-        return Path(which_hit).resolve()
+    names = ("ontograph.exe", "ontograph.cmd") if sys.platform == "win32" else ("ontograph",)
+    for name in names:
+        for cand in (
+            Path(sys.executable).absolute().with_name(name),
+            Path(sys.executable).resolve().with_name(name),
+        ):
+            if cand.is_file():
+                return cand
+    for name in (*names, "ontograph"):
+        which_hit = shutil.which(name)
+        if which_hit:
+            return Path(which_hit).resolve()
     return None
 
 
@@ -546,23 +548,24 @@ def apply_rules_update(
     block = rules.content.strip()
     if exists and start_m in existing_text and end_m in existing_text:
         i0 = existing_text.index(start_m)
-        i1 = existing_text.index(end_m) + len(end_m)
-        updated = existing_text[:i0] + block + existing_text[i1:]
-        if not updated.endswith("\n"):
-            updated += "\n"
-        if updated == existing_text:
+        end_idx = existing_text.find(end_m, i0 + len(start_m))
+        if end_idx >= 0:
+            i1 = end_idx + len(end_m)
+            updated = existing_text[:i0] + block + existing_text[i1:]
+            if not updated.endswith("\n"):
+                updated += "\n"
+            if updated == existing_text:
+                return ConfigUpdateResult(
+                    "unchanged", target, None, "Rules block already current", updated
+                )
+            backup = _backup_outside_repo(target, workspace_root)
+            _atomic_write_private(target, updated, anchor_dir=workspace_root)
             return ConfigUpdateResult(
-                "unchanged", target, None, "Rules block already current", updated
+                "merged", target, backup, "Updated marked OntoGraph rules", updated
             )
-        backup = _backup_outside_repo(target, workspace_root)
-        _atomic_write_private(target, updated, anchor_dir=workspace_root)
-        return ConfigUpdateResult(
-            "merged", target, backup, "Updated marked OntoGraph rules", updated
-        )
     if exists:
-        sep = "\n\n" if existing_text and not existing_text.endswith("\n\n") else ""
         updated = (
-            existing_text.rstrip() + sep + block + "\n"
+            existing_text.rstrip() + "\n\n" + block + "\n"
             if existing_text.strip()
             else rules.content
         )

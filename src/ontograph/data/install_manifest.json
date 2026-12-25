@@ -54,7 +54,7 @@
         "uv (recommended) inside WSL"
       ],
       "install": {
-        "recommended": "# Inside WSL2 terminal (keep your repo on the Linux filesystem)\ngit clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\n./scripts/install.sh\ncd /path/to/your/project\nontograph setup --tool-profile compact --wire-format markdown --install-rules",
+        "recommended": "# Native Windows PowerShell\ngit clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\npowershell -ExecutionPolicy Bypass -File .\\scripts\\install.ps1\ncd C:\\path\\to\\your\\project\nontograph setup --tool-profile compact --wire-format markdown --install-rules",
         "advanced": "# Inside WSL2 terminal (with optional LightGBM / fast ranker)\ngit clone https://github.com/itslokeshx/OntoGraph.git\ncd OntoGraph\n./scripts/install.sh --with-lightgbm\ncd /path/to/your/project\nontograph setup --tool-profile compact --wire-format markdown --install-rules --dynamic"
       },
       "uninstall": "uv tool uninstall ontograph\nrm -rf ~/.cache/ontograph"
@@ -65,7 +65,7 @@
   "troubleshooting": [
     {
       "symptom": "command not found: ontograph",
-      "fix": "Ensure uv's tool bin directory (~/.local/bin) is on your PATH, or pass --command /full/path/to/ontograph."
+      "fix": "Ensure ~/.local/bin (Linux/macOS) or %LOCALAPPDATA%\\ontograph\\bin (Windows) is on your PATH, or pass --command /full/path/to/ontograph."
     },
     {
       "symptom": "NOT_INDEXED in editor",

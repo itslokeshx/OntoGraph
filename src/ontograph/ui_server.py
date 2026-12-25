@@ -322,13 +322,25 @@ class _SecurityHeadersAndHostGuard:
 
         origin = hdrs.get("origin", "").strip()
         if origin:
-            o_host = origin.split("://", 1)[-1].split("/", 1)[0]
-            o_only = (
-                o_host.rsplit(":", 1)[0]
-                if not o_host.startswith("[")
-                else o_host.split("]")[0] + "]"
+            from urllib.parse import urlparse
+
+            parsed_o = urlparse(origin)
+            o_host = parsed_o.hostname or ""
+            o_port = parsed_o.port
+            expected_port = self._state.port
+            host_port_s = (
+                host_raw.rsplit(":", 1)[1]
+                if ":" in host_raw and not host_raw.endswith("]")
+                else ""
             )
-            if not is_loopback_host(o_only):
+            if host_port_s.isascii() and host_port_s.isdigit():
+                expected_port = int(host_port_s)
+            if (
+                parsed_o.scheme not in ("http", "https")
+                or not is_loopback_host(o_host)
+                or (o_port is not None and o_port != expected_port)
+                or (o_port is None and expected_port not in (80, 443))
+            ):
                 resp = JSONResponse(
                     {"ok": False, "error": "Cross-origin rejected"}, status_code=403
                 )
@@ -413,6 +425,11 @@ def _build_troubleshooting(
             if (lgb["runtime_installed"] and lgb["bundle_verified"])
             else "deterministic C1 (light)"
         )
+        action_lbl = (
+            "Provision local model bundle"
+            if gnn["runtime_installed"] and not gnn["bundle_verified"]
+            else "Install optional runtime"
+        )
         items.append(
             {
                 "id": "model_unavailable",
@@ -420,9 +437,10 @@ def _build_troubleshooting(
                 "title": "Learned bug ranker unavailable",
                 "summary": (
                     f"Auto mode is currently using {active_desc}. "
-                    "Code search and architecture analysis work normally without ML packages."
+                    "Pure-NumPy Compact GNN runs without PyTorch when a verified local bundle "
+                    "is present."
                 ),
-                "action_label": "Install CPU ML runtime",
+                "action_label": action_lbl,
                 "detail": json.dumps({"compact_gnn": gnn, "lgb_tuned": lgb}),
             }
         )
@@ -580,8 +598,14 @@ def build_ui_app(state: UIAppState) -> Starlette:
         err = _require_auth(request, state, mutating=True)
         if err is not None:
             return err
-        body = await request.json()
-        ok = state.remove_repo(str(body.get("path", "")))
+        try:
+            body = await request.json()
+        except Exception:
+            return JSONResponse({"ok": False, "error": "Invalid JSON body"}, status_code=400)
+        raw_p = str(body.get("path", "")).strip() if isinstance(body, dict) else ""
+        if not raw_p or "\x00" in raw_p:
+            return JSONResponse({"ok": False, "error": "Repository path required"}, status_code=400)
+        ok = state.remove_repo(raw_p)
         return JSONResponse({"ok": ok, "removed": ok}, status_code=200 if ok else 404)
 
     async def api_repo_action(request: Request) -> JSONResponse:
@@ -802,7 +826,6 @@ def run_ui_server(
     model_root: Path | None = None,
     open_browser: bool = False,
 ) -> None:
-    import sys
     import webbrowser
 
     import uvicorn
@@ -836,7 +859,6 @@ def run_ui_server(
         pass
     finally:
         state.close()
-        _ = sys.stderr
 
 
 __all__ = [

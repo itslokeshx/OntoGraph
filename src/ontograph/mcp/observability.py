@@ -19,7 +19,8 @@ from ontograph.inputs.security import redact_production_text
 class _RedactingJsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         msg = record.getMessage()
-        safe_msg, _, _ = redact_production_text(msg[:512])
+        safe_msg_full, _, _ = redact_production_text(msg)
+        safe_msg = safe_msg_full[:512]
         payload: dict[str, Any] = {
             "ts": round(record.created, 3),
             "level": record.levelname,
@@ -32,8 +33,8 @@ class _RedactingJsonFormatter(logging.Formatter):
                 if isinstance(v, (int, float, bool)) or v is None:
                     payload[k] = v
                 else:
-                    s, _, _ = redact_production_text(str(v)[:200])
-                    payload[k] = s
+                    s_full, _, _ = redact_production_text(str(v))
+                    payload[k] = s_full[:200]
         return json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
 
 
@@ -42,16 +43,23 @@ def configure_mcp_logger(*, log_file: Path | None = None, debug: bool = False) -
     logger = logging.getLogger("ontograph.mcp")
     logger.setLevel(logging.DEBUG if debug else logging.INFO)
     logger.propagate = False
-    for h in list(logger.handlers):
-        logger.removeHandler(h)
-        with contextlib.suppress(Exception):
-            h.close()
-
-    handler: logging.Handler
     if log_file is not None:
         log_file.parent.mkdir(parents=True, exist_ok=True)
-        handler = logging.FileHandler(log_file, encoding="utf-8")
+        target_str = str(log_file.resolve())
+        for h in logger.handlers:
+            if isinstance(h, logging.FileHandler) and h.baseFilename == target_str:
+                return logger
+        handler: logging.Handler = logging.FileHandler(log_file, encoding="utf-8")
+        try:
+            import os
+
+            os.chmod(log_file, 0o600)
+        except OSError:
+            pass
     else:
+        for h in logger.handlers:
+            if isinstance(h, logging.StreamHandler) and not isinstance(h, logging.FileHandler):
+                return logger
         handler = logging.StreamHandler(sys.stderr)
     handler.setFormatter(_RedactingJsonFormatter())
     logger.addHandler(handler)
