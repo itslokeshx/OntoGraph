@@ -850,6 +850,7 @@ def run_fts_bm25(
     any_term_matched: set[str] = set()
     hits: list[LexicalHit] = []
 
+    full_term_mask = (1 << len(term_variants)) - 1
     for idx, (r, nsc) in enumerate(zip(filtered, norm_scores, strict=True), start=1):
         fid = int(r[0])
         fsha = str(r[3] or "")[:16]
@@ -858,8 +859,8 @@ def run_fts_bm25(
         matched_terms: set[str] = set()
         seen_bits = 0
         for fname, fval in zip(
-            ("path", "identifiers", "literals", "body"),
-            (d_p, d_i, d_l, d_b),
+            ("path", "identifiers", "literals"),
+            (d_p, d_i, d_l),
             strict=True,
         ):
             cid = f"{fsha}:{fname}" if fsha else ""
@@ -868,12 +869,35 @@ def run_fts_bm25(
                 term_variants,
                 scope,
                 cache_id=cid,
-                skip_bits=seen_bits if fname == "body" else 0,
+                skip_bits=0,
             )
             if mask:
                 matched_fields.append(fname)
                 seen_bits |= mask
                 matched_terms.update(q for i, (q, _) in enumerate(term_variants) if mask & (1 << i))
+        if seen_bits != full_term_mask or not matched_fields:
+            body_str = str(d_b or "")
+            if not body_str and idx <= 40:
+                try:
+                    src_slice = snap.read_source(str(r[1]))
+                    body_str = src_slice.content_bytes.decode("utf-8", "replace")
+                except Exception:
+                    body_str = ""
+            if body_str:
+                cid_b = f"{fsha}:body" if fsha else ""
+                mask_b = _field_mask(
+                    body_str,
+                    term_variants,
+                    scope,
+                    cache_id=cid_b,
+                    skip_bits=seen_bits,
+                )
+                if mask_b:
+                    matched_fields.append("body")
+                    seen_bits |= mask_b
+                    matched_terms.update(
+                        q for i, (q, _) in enumerate(term_variants) if mask_b & (1 << i)
+                    )
         any_term_matched.update(matched_terms)
 
         hits.append(
@@ -1506,9 +1530,10 @@ def run_fts_bm25_prefix_recovery(
     for idx, (r, nsc) in enumerate(zip(filtered, norm_scores, strict=True), start=1):
         matched_fields: list[str] = []
         hit_stems: set[str] = set()
+        body_rec = str(r[9] or "")
         for fname, fval in zip(
-            ("path", "identifiers", "literals", "body"),
-            (r[6], r[7], r[8], r[9]),
+            ("path", "identifiers", "literals"),
+            (r[6], r[7], r[8]),
             strict=True,
         ):
             tok_set = _extract_doc_tokens(str(fval or ""))
@@ -1520,6 +1545,22 @@ def run_fts_bm25_prefix_recovery(
                     matched_stems.add(st)
             if hit_here:
                 matched_fields.append(fname)
+        if (len(hit_stems) < len(prefixes) or not matched_fields) and (body_rec or idx <= 40):
+            if not body_rec:
+                try:
+                    body_rec = snap.read_source(str(r[1])).content_bytes.decode("utf-8", "replace")
+                except Exception:
+                    body_rec = ""
+            if body_rec:
+                tok_set_b = _extract_doc_tokens(body_rec)
+                hit_b = False
+                for st in prefixes:
+                    if any(tok.startswith(st) for tok in tok_set_b):
+                        hit_b = True
+                        hit_stems.add(st)
+                        matched_stems.add(st)
+                if hit_b:
+                    matched_fields.append("body")
         hits.append(
             LexicalHit(
                 file_id=int(r[0]),

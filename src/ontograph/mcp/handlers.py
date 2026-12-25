@@ -499,11 +499,12 @@ def _build_bug_evidence_bundle(
             for c in choices[:2]:
                 if c.name and c.name not in selected_names:
                     selected_names.append(c.name)
+            path_order = {sp: idx for idx, sp in enumerate(seed_paths)}
             if selected_names:
                 sph = ",".join("?" for _ in seed_paths)
                 nph_s = ",".join("?" for _ in selected_names)
                 node_rows = snap_ex.conn.execute(
-                    f"SELECT n.node_id FROM files f "
+                    f"SELECT n.node_id, f.path, n.line_start FROM files f "
                     f"JOIN nodes n ON n.file_id = f.file_id "
                     f"WHERE f.path IN ({sph}) "
                     f"AND (+n.kind=? OR (+n.kind=? AND n.qualname IN ({nph_s}))) "
@@ -513,13 +514,17 @@ def _build_bug_evidence_bundle(
             else:
                 sph = ",".join("?" for _ in seed_paths)
                 node_rows = snap_ex.conn.execute(
-                    f"SELECT n.node_id FROM files f "
+                    f"SELECT n.node_id, f.path, n.line_start FROM files f "
                     f"JOIN nodes n ON n.file_id = f.file_id "
                     f"WHERE f.path IN ({sph}) AND +n.kind=? "
                     f"ORDER BY f.path ASC, n.line_start ASC LIMIT 24",
                     [*seed_paths, int(NodeKind.FILE)],
                 ).fetchall()
-            seed_nids = [int(nr[0]) for nr in node_rows]
+            node_rows_sorted = sorted(
+                node_rows,
+                key=lambda nr: (path_order.get(str(nr[1]), 99), int(nr[2] or 0), int(nr[0])),
+            )
+            seed_nids = [int(nr[0]) for nr in node_rows_sorted]
             gev = collect_graph_evidence(
                 snap_ex,
                 seed_node_ids=seed_nids,

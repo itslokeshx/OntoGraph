@@ -41,6 +41,8 @@ _CONFIG_FILENAMES: frozenset[str] = frozenset(
         "jsconfig.json",
         "package.json",
         "pyproject.toml",
+        "go.mod",
+        "Cargo.toml",
         "__init__.py",
     }
 )

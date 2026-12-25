@@ -952,17 +952,18 @@ def compact_verbose_docstrings(
     text: str,
     line_start: int = 1,
     *,
-    hash_comments: bool = False,
-    min_block_lines: int = 6,
+    hash_comments: bool | None = None,
+    min_block_lines: int = 4,
 ) -> str:
-    """Collapse verbose multi-line docstrings/block comments, keeping code & line numbers."""
+    """Collapse verbose docstrings, comment blocks, and import headers across all languages."""
     if not text or min_block_lines < 4:
         return text
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     n = len(lines)
-    if n < min_block_lines + 4:
+    if n < min_block_lines + 2:
         return text
 
+    use_hash = _detect_hash_comments(lines) if hash_comments is None else hash_comments
     out: list[str] = []
     i = 0
     changed = False
@@ -971,35 +972,45 @@ def compact_verbose_docstrings(
         stripped = ln.lstrip()
         indent = ln[: len(ln) - len(stripped)]
 
-        if hash_comments and (stripped.startswith('"""') or stripped.startswith("'''")):
-            delim = stripped[:3]
-            rest = stripped[3:]
-            if delim not in rest:
-                j = i + 1
-                while j < n and delim not in lines[j]:
-                    j += 1
-                if j < n and (j - i + 1) >= min_block_lines:
-                    summary = rest.strip()
-                    if not summary and i + 1 < j:
-                        summary = lines[i + 1].strip()
-                    ls_b = line_start + i
-                    le_b = line_start + j
-                    omitted = j - i + 1
-                    sum_part = f" {summary[:72]}" if summary else ""
-                    out.append(
-                        f"{indent}# ... doc L{ls_b}-L{le_b} ({omitted} lines):{sum_part} ..."
-                    )
-                    i = j + 1
-                    changed = True
-                    continue
+        if use_hash:
+            doc_body = (
+                stripped[1:]
+                if len(stripped) >= 4 and stripped[0] in ("r", "u", "f", "R", "U", "F")
+                else stripped
+            )
+            if doc_body.startswith(('"""', "'''")):
+                delim = doc_body[:3]
+                rest = doc_body[3:]
+                if delim not in rest:
+                    j = i + 1
+                    while j < n and delim not in lines[j]:
+                        j += 1
+                    if j < n and (j - i + 1) >= min_block_lines:
+                        summary = rest.strip()
+                        if not summary:
+                            for k in range(i + 1, j + 1):
+                                cand = lines[k].strip().rstrip("\"'").strip()
+                                if cand:
+                                    summary = cand
+                                    break
+                        ls_b = line_start + i
+                        le_b = line_start + j
+                        omitted = j - i + 1
+                        sum_part = f" {summary[:72]}" if summary else ""
+                        out.append(
+                            f"{indent}# ... doc L{ls_b}-L{le_b} ({omitted} lines):{sum_part} ..."
+                        )
+                        i = j + 1
+                        changed = True
+                        continue
 
-        if not hash_comments and stripped.startswith("/*") and "*/" not in stripped[2:]:
+        if stripped.startswith("/*") and "*/" not in stripped[2:]:
             j = i + 1
             while j < n and "*/" not in lines[j]:
                 j += 1
             if j < n and (j - i + 1) >= min_block_lines:
                 summary = ""
-                for k in range(i, min(j + 1, i + 4)):
+                for k in range(i, min(j + 1, i + 6)):
                     cand = lines[k].strip().lstrip("/*").rstrip("*/").strip()
                     if cand:
                         summary = cand
@@ -1012,6 +1023,72 @@ def compact_verbose_docstrings(
                     f"{indent}/* ... doc L{ls_b}-L{le_b} ({omitted} lines):{sum_part} */"
                 )
                 i = j + 1
+                changed = True
+                continue
+
+        c_pref = ""
+        if stripped.startswith("///"):
+            c_pref = "///"
+        elif stripped.startswith("//!"):
+            c_pref = "//!"
+        elif stripped.startswith("//"):
+            c_pref = "//"
+        elif use_hash and stripped.startswith("#") and not stripped.startswith(("#[", "#include")):
+            c_pref = "#"
+        if c_pref:
+            j = i + 1
+            while j < n:
+                sj = lines[j].lstrip()
+                if (
+                    c_pref == "#" and sj.startswith("#") and not sj.startswith(("#[", "#include"))
+                ) or (c_pref.startswith("//") and sj.startswith("//")):
+                    j += 1
+                else:
+                    break
+            if (j - i) >= min_block_lines:
+                summary = ""
+                for k in range(i, min(j, i + 4)):
+                    cand = lines[k].lstrip()
+                    cand = cand.lstrip("#").strip() if c_pref == "#" else cand.lstrip("/!").strip()
+                    if cand:
+                        summary = cand
+                        break
+                ls_b = line_start + i
+                le_b = line_start + j - 1
+                omitted = j - i
+                sum_part = f" {summary[:72]}" if summary else ""
+                out.append(
+                    f"{indent}{c_pref} ... doc L{ls_b}-L{le_b} ({omitted} lines):{sum_part}"
+                )
+                i = j
+                changed = True
+                continue
+
+        if _IMPORT_LINE_RE.match(stripped):
+            j = i + 1
+            in_go_grp = stripped.startswith("import (") and ")" not in stripped
+            while j < n:
+                sj = lines[j].strip()
+                if in_go_grp:
+                    j += 1
+                    if sj.startswith(")"):
+                        in_go_grp = False
+                    continue
+                if _IMPORT_LINE_RE.match(sj):
+                    if sj.startswith("import (") and ")" not in sj:
+                        in_go_grp = True
+                    j += 1
+                else:
+                    break
+            if (j - i) > 5:
+                ls_b = line_start + i
+                le_b = line_start + j - 1
+                ipref = "#" if use_hash else "//"
+                out.append(ln)
+                out.append(
+                    f"{indent}{ipref} ... [imports L{ls_b + 1}-L{le_b} ({j - i - 1} lines)]"
+                )
+                i = j
                 changed = True
                 continue
 

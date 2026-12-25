@@ -2,7 +2,16 @@
 
 from __future__ import annotations
 
+import sqlite3
+
 from ontograph.config import SCHEMA_VERSION
+
+FTS5_SUPPORTS_CONTENTLESS_DELETE: bool = sqlite3.sqlite_version_info >= (3, 43, 0)
+_FTS5_CONTENT_CLAUSE = (
+    "content='',\n        contentless_delete=1,"
+    if FTS5_SUPPORTS_CONTENTLESS_DELETE
+    else "content='fts_docs',\n        content_rowid='file_id',"
+)
 
 DDL_STATEMENTS: tuple[str, ...] = (
     """
@@ -182,25 +191,23 @@ DDL_STATEMENTS: tuple[str, ...] = (
         FOREIGN KEY (file_id) REFERENCES files(file_id) ON DELETE CASCADE
     )
     """,
-    """
+    f"""
     CREATE VIRTUAL TABLE IF NOT EXISTS fts_files USING fts5(
         path,
         identifiers,
         literals,
         body,
-        content='fts_docs',
-        content_rowid='file_id',
+        {_FTS5_CONTENT_CLAUSE}
         tokenize='unicode61 tokenchars _'
     )
     """,
-    """
+    f"""
     CREATE VIRTUAL TABLE IF NOT EXISTS fts_doc_files USING fts5(
         path,
         identifiers,
         literals,
         body,
-        content='fts_docs',
-        content_rowid='file_id',
+        {_FTS5_CONTENT_CLAUSE}
         tokenize='unicode61 tokenchars _'
     )
     """,

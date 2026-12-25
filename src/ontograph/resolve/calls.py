@@ -273,7 +273,7 @@ def _resolve_single_call(
                         )
                 tdir = posixpath.dirname(tfile)
                 src_ext = posixpath.splitext(tfile)[1].lower()
-                if tdir and src_ext == ".go":
+                if src_ext == ".go":
                     for cand in table.by_short_name.get(call.raw_name, ()):
                         if (
                             cand.file_path
@@ -415,6 +415,15 @@ def _resolve_single_call(
         for cand in table.by_file_short.get((tfile, orig), ()):
             if "." not in cand.qualname:
                 return cand, ResolutionTier.IMPORT_BINDING, "import_direct_decl", False
+        if call.reliability == "tags_ast":
+            method_cands = [
+                cand
+                for cand in table.by_file_short.get((tfile, orig), ())
+                if cand.subtype in ("method", "function")
+                and _arity_compatible(call.arity, cand.signature)
+            ]
+            if len(method_cands) == 1:
+                return method_cands[0], ResolutionTier.IMPORT_BINDING, "import_static_member", False
         return None, ResolutionTier.UNRESOLVED, "import_target_missing", False
 
     # 2e. Check top-level/module-level functions or classes in same file (exclude methods/props)
@@ -449,6 +458,45 @@ def _resolve_single_call(
         ]
         if len(imp_hits) == 1:
             return imp_hits[0], ResolutionTier.IMPORT_BINDING, "imported_file_fn", False
+        hdr_targets = [
+            tf
+            for tf in sorted(spec_targets)
+            if posixpath.splitext(tf)[1].lower() in (".h", ".hpp", ".hh", ".hxx")
+        ]
+        if hdr_targets:
+            hdr_stems = {posixpath.splitext(posixpath.basename(tf))[0] for tf in hdr_targets}
+            hdr_set = set(hdr_targets)
+            pool_c = (
+                global_short_lookup(name)
+                if global_short_lookup is not None
+                else table.by_short_name.get(name, ())
+            )
+            companion_hits = [
+                cand
+                for cand in pool_c
+                if cand.file_path
+                and cand.subtype not in ("class", "interface", "struct")
+                and "." not in cand.qualname
+                and posixpath.splitext(cand.file_path)[1].lower()
+                in (".c", ".cc", ".cpp", ".cxx", ".h", ".hpp", ".hh", ".hxx")
+                and (
+                    posixpath.splitext(posixpath.basename(cand.file_path))[0] in hdr_stems
+                    or bool(
+                        hdr_set.intersection(
+                            tf
+                            for tf in imp_res.specifier_map.get(cand.file_path, {}).values()
+                            if tf is not None
+                        )
+                    )
+                )
+            ]
+            if len(companion_hits) == 1:
+                return (
+                    companion_hits[0],
+                    ResolutionTier.IMPORT_BINDING,
+                    "c_cpp_header_impl",
+                    False,
+                )
 
     # 2e. Conservative unique-global plain call (NEVER trusted by default; preserved as SPECULATIVE)
     if name not in _COMMON_SHORT_NAMES and not re.match(r"^[a-z]$", name):

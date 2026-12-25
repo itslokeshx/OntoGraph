@@ -24,9 +24,11 @@ from ontograph.resolve.calls import CallResolutionResult
 from ontograph.resolve.data import DataResolutionResult
 from ontograph.resolve.imports import (
     ImportResolutionResult,
+    StructuralImportContext,
     python_import_roots,
     resolve_js_ts_specifier,
     resolve_python_import,
+    resolve_structural_import,
 )
 from ontograph.resolve.routes import WebResolutionResult
 from ontograph.resolve.symbols import (
@@ -55,7 +57,9 @@ _STRIP_EXTS: tuple[str, ...] = (
     ".py",
 )
 
-_ROOT_PACKAGE_CONFIGS: frozenset[str] = frozenset({"package.json", "pyproject.toml"})
+_ROOT_PACKAGE_CONFIGS: frozenset[str] = frozenset(
+    {"package.json", "pyproject.toml", "go.mod", "Cargo.toml"}
+)
 
 
 @dataclass(frozen=True)
@@ -533,7 +537,14 @@ def plan_and_expand_closure(
     # Compute producer surfaces for newly parsed files and load old surfaces for touched paths
     check_surface_paths = direct_changed | set(removed)
     old_surfaces = load_old_surfaces(conn, check_surface_paths)
-    _cfg_set = ("package.json", "pyproject.toml", "tsconfig.json", "jsconfig.json")
+    _cfg_set = (
+        "package.json",
+        "pyproject.toml",
+        "tsconfig.json",
+        "jsconfig.json",
+        "go.mod",
+        "Cargo.toml",
+    )
     pkg_cfg_dirs = (
         set(pkg_cfg_dirs_override)
         if pkg_cfg_dirs_override is not None
@@ -786,7 +797,14 @@ def gather_context_paths_for_delta(
     ctx: set[str] = set(active_affected)
     for p in eligible_entries:
         fname = posixpath.basename(p)
-        if fname in ("package.json", "tsconfig.json", "jsconfig.json", "pyproject.toml"):
+        if fname in (
+            "package.json",
+            "tsconfig.json",
+            "jsconfig.json",
+            "pyproject.toml",
+            "go.mod",
+            "Cargo.toml",
+        ):
             ctx.add(p)
 
     # Pull in any mounting parent files so route prefixes remain accurate for child routers
@@ -800,6 +818,7 @@ def gather_context_paths_for_delta(
     tsconfigs = load_tsconfig_map(cfg_map)
     _, pkg_names = _discover_packages(cfg_map)
     pkg_roots = python_import_roots(all_known)
+    struct_ctx = StructuralImportContext()
     parsed_now = newly_parsed or {}
 
     # Bounded BFS along outbound `file:<target>` & fresh import targets up to 8 hops
@@ -816,7 +835,7 @@ def gather_context_paths_for_delta(
                 for imp in ext.imports:
                     if ext.language == "python":
                         tgt, _ext_flag, _note = resolve_python_import(p, imp, all_known, pkg_roots)
-                    else:
+                    elif ext.language in ("javascript", "jsx", "typescript", "tsx"):
                         tgt, _ext_flag, _note = resolve_js_ts_specifier(
                             p,
                             imp.module_specifier,
@@ -824,6 +843,15 @@ def gather_context_paths_for_delta(
                             tsconfigs,
                             pkg_names,
                             cfg_map,
+                        )
+                    else:
+                        tgt, _ext_flag, _note = resolve_structural_import(
+                            p,
+                            ext.language,
+                            imp,
+                            all_known,
+                            cfg_map,
+                            struct_ctx,
                         )
                     if tgt is not None and tgt in all_known:
                         targets.add(tgt)
@@ -1433,7 +1461,14 @@ def _reconcile_table_rows(
             break
 
     # Preserve existing PACKAGE/ROUTE/DATA_ENTITY nodes belonging to untouched files
-    _pkg_cfg_names = ("package.json", "tsconfig.json", "jsconfig.json", "pyproject.toml")
+    _pkg_cfg_names = (
+        "package.json",
+        "tsconfig.json",
+        "jsconfig.json",
+        "pyproject.toml",
+        "go.mod",
+        "Cargo.toml",
+    )
     active_pkg_keys = {
         package_node_key(posixpath.dirname(p))
         for p in eligible_entries

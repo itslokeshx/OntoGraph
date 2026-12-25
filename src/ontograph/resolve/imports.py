@@ -1,10 +1,12 @@
-"""Evidence-driven import and multi-hop re-export resolution (JS/TS + Python)."""
+"""Evidence-driven import resolution (JS/TS, Python, Go, Rust, Java/Kotlin, C/C++)."""
 
 from __future__ import annotations
 
 import json
 import posixpath
+import re
 import sys
+import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
@@ -361,26 +363,498 @@ def resolve_exported_symbol(
     return None
 
 
+_C_CPP_HDR_EXTS: frozenset[str] = frozenset({".h", ".hpp", ".hh", ".hxx"})
+_C_CPP_INCLUDE_DIR_NAMES: frozenset[str] = frozenset({"include", "inc"})
+_C_CPP_SRC_DIR_NAMES: frozenset[str] = frozenset({"include", "inc", "src", "source"})
+_GO_MODULE_LINE_RE = re.compile(r'^\s*module\s+("([^"]+)"|(\S+))')
+_RUST_STD_CRATES: frozenset[str] = frozenset({"std", "core", "alloc", "proc_macro", "test"})
+
+
 @dataclass(slots=True)
 class _GenericFileIndex:
     by_basename: dict[str, list[str]]
+    go_by_dir: dict[str, list[str]]
     go_by_dir_tail: dict[str, list[str]]
+    java_kt_by_dir_tail: dict[str, list[str]]
 
 
 def _build_generic_file_index(known_files: set[str]) -> _GenericFileIndex:
     by_basename: dict[str, list[str]] = {}
+    go_by_dir: dict[str, list[str]] = {}
     go_by_dir_tail: dict[str, list[str]] = {}
+    java_kt_by_dir_tail: dict[str, list[str]] = {}
     for p in sorted(known_files):
         base = posixpath.basename(p)
         by_basename.setdefault(base, []).append(p)
         if p.endswith(".go") and not p.endswith("_test.go"):
             d = posixpath.dirname(p)
+            go_by_dir.setdefault(d, []).append(p)
             if d:
                 parts = d.split("/")
                 for i in range(len(parts)):
                     tail = "/".join(parts[i:])
                     go_by_dir_tail.setdefault(tail, []).append(p)
-    return _GenericFileIndex(by_basename=by_basename, go_by_dir_tail=go_by_dir_tail)
+        elif p.endswith((".java", ".kt", ".kts")):
+            d = posixpath.dirname(p)
+            if d:
+                parts = d.split("/")
+                for i in range(len(parts)):
+                    tail = "/".join(parts[i:])
+                    java_kt_by_dir_tail.setdefault(tail, []).append(p)
+    return _GenericFileIndex(
+        by_basename=by_basename,
+        go_by_dir=go_by_dir,
+        go_by_dir_tail=go_by_dir_tail,
+        java_kt_by_dir_tail=java_kt_by_dir_tail,
+    )
+
+
+def _common_dir_depth(a: str, b: str) -> int:
+    ap = posixpath.dirname(a).split("/") if posixpath.dirname(a) else []
+    bp = posixpath.dirname(b).split("/") if posixpath.dirname(b) else []
+    n = 0
+    for x, y in zip(ap, bp, strict=False):
+        if x != y:
+            break
+        n += 1
+    return n
+
+
+def load_go_mod_map(
+    contents: Mapping[str, tuple[bytes, object]],
+) -> list[tuple[str, str]]:
+    """Parse go.mod files into [(module_prefix, mod_dir)] sorted longest-prefix first."""
+    mods: list[tuple[str, str]] = []
+    for rel_path in sorted(contents):
+        if posixpath.basename(rel_path) != "go.mod":
+            continue
+        raw = contents[rel_path][0].decode("utf-8", "replace")
+        for line in raw.splitlines():
+            clean = line.split("//", 1)[0].strip()
+            if not clean:
+                continue
+            m = _GO_MODULE_LINE_RE.match(clean)
+            if m is not None:
+                mod_path = (m.group(2) or m.group(3) or "").strip().rstrip("/")
+                if mod_path:
+                    mods.append((mod_path, posixpath.dirname(rel_path)))
+                break
+    mods.sort(key=lambda item: (-len(item[0]), item[1]))
+    return mods
+
+
+def resolve_go_import(
+    rel_path: str,
+    specifier: str,
+    known_files: set[str],
+    go_modules: list[tuple[str, str]],
+    *,
+    generic_index: _GenericFileIndex | None = None,
+) -> tuple[str | None, bool, str]:
+    """Resolve Go import path via go.mod module prefix -> workspace package directory."""
+    spec = specifier.strip().rstrip("/")
+    if not spec:
+        return None, True, "go_empty_specifier"
+
+    def _pick_go_file(candidates: list[str], pkg_name: str) -> str | None:
+        if not candidates:
+            return None
+        preferred = f"{pkg_name}.go" if pkg_name else ""
+        for c in candidates:
+            if posixpath.basename(c) == preferred:
+                return c
+        for c in candidates:
+            if c != rel_path:
+                return c
+        return candidates[0]
+
+    if go_modules:
+        for mod_prefix, mod_dir in go_modules:
+            if spec == mod_prefix or spec.startswith(mod_prefix + "/"):
+                sub = spec[len(mod_prefix) :].lstrip("/")
+                target_dir = f"{mod_dir}/{sub}".strip("/") if mod_dir else sub
+                pkg_name = (
+                    posixpath.basename(target_dir) if target_dir else posixpath.basename(spec)
+                )
+                if generic_index is not None:
+                    hits = generic_index.go_by_dir.get(target_dir, [])
+                else:
+                    hits = sorted(
+                        p
+                        for p in known_files
+                        if p.endswith(".go")
+                        and not p.endswith("_test.go")
+                        and posixpath.dirname(p) == target_dir
+                    )
+                chosen = _pick_go_file(hits, pkg_name)
+                if chosen is not None:
+                    return chosen, False, "go_mod_prefix"
+                return None, False, "go_mod_missing_package"
+        return None, True, "go_external_or_stdlib"
+
+    if "/" in spec:
+        pkg_name = posixpath.basename(spec)
+        if generic_index is not None:
+            go_hits = generic_index.go_by_dir_tail.get(spec, [])
+        else:
+            go_hits = sorted(
+                p
+                for p in known_files
+                if p.endswith(".go")
+                and not p.endswith("_test.go")
+                and (posixpath.dirname(p) == spec or posixpath.dirname(p).endswith("/" + spec))
+            )
+        chosen = _pick_go_file(go_hits, pkg_name)
+        if chosen is not None:
+            return chosen, False, "go_package_dir"
+    return None, True, "go_external_or_stdlib"
+
+
+def load_cargo_crate_map(
+    contents: Mapping[str, tuple[bytes, object]],
+    known_files: set[str],
+) -> dict[str, str]:
+    """Map normalized Rust crate names from workspace Cargo.toml files to their src root dirs."""
+    crates: dict[str, str] = {}
+    for rel_path in sorted(contents):
+        if posixpath.basename(rel_path) != "Cargo.toml":
+            continue
+        raw = contents[rel_path][0].decode("utf-8", "replace")
+        try:
+            doc = tomllib.loads(raw)
+        except Exception:
+            continue
+        pkg = doc.get("package")
+        if not isinstance(pkg, dict) or not isinstance(pkg.get("name"), str):
+            continue
+        crate_ident = pkg["name"].strip().replace("-", "_")
+        if not crate_ident:
+            continue
+        cdir = posixpath.dirname(rel_path)
+        src_dir = f"{cdir}/src" if cdir else "src"
+        if any(p.startswith(src_dir + "/") and p.endswith(".rs") for p in known_files):
+            crates[crate_ident] = src_dir
+        else:
+            crates[crate_ident] = cdir
+    return crates
+
+
+def rust_crate_roots(known_files: set[str]) -> list[str]:
+    """Discover Rust crate source roots sorted deepest-first for multi-crate workspaces."""
+    roots: set[str] = set()
+    for p in known_files:
+        base = posixpath.basename(p)
+        d = posixpath.dirname(p)
+        if base == "Cargo.toml":
+            src_cand = f"{d}/src" if d else "src"
+            roots.add(src_cand)
+            if d:
+                roots.add(d)
+        elif base == "lib.rs" or (
+            base == "main.rs" and not d.endswith("/bin") and d != "bin"
+        ):
+            roots.add(d)
+    if not roots:
+        roots.update({"src", ""})
+    else:
+        roots.add("")
+    return sorted(roots, key=lambda r: (-len(r), r))
+
+
+def _nearest_rust_crate_root(rel_path: str, crate_roots: list[str]) -> str:
+    for root in crate_roots:
+        if not root:
+            continue
+        if rel_path.startswith(root + "/"):
+            return root
+    return "src" if "src" in crate_roots else ""
+
+
+def _probe_rust_mod(base_dir: str, segs: list[str], known_files: set[str]) -> str | None:
+    max_strip = min(2, len(segs))
+    for strip in range(max_strip + 1):
+        sub = segs[: len(segs) - strip]
+        if sub:
+            rel = "/".join(sub)
+            cand_base = f"{base_dir}/{rel}" if base_dir else rel
+            for cand in (f"{cand_base}.rs", f"{cand_base}/mod.rs"):
+                if cand in known_files:
+                    return cand
+        else:
+            cands: list[str] = []
+            if base_dir:
+                cands.extend(
+                    (
+                        f"{base_dir}/mod.rs",
+                        f"{base_dir}.rs",
+                        f"{base_dir}/lib.rs",
+                        f"{base_dir}/main.rs",
+                    )
+                )
+            else:
+                cands.extend(("lib.rs", "main.rs", "mod.rs"))
+            for cand in cands:
+                if cand in known_files:
+                    return cand
+    return None
+
+
+def resolve_rust_import(
+    rel_path: str,
+    imp: ExtractedImport,
+    known_files: set[str],
+    crate_roots: list[str],
+    *,
+    cargo_crates: Mapping[str, str] | None = None,
+) -> tuple[str | None, bool, str]:
+    """Resolve Rust `mod <name>;` and `use crate::/super::/self::/...` imports."""
+    spec = imp.module_specifier.strip().lstrip(":")
+    if not spec:
+        return None, True, "rust_empty_specifier"
+    base_name = posixpath.basename(rel_path)
+    src_dir = posixpath.dirname(rel_path)
+    if base_name in ("mod.rs", "lib.rs", "main.rs"):
+        cur_mod_dir = src_dir
+    else:
+        stem = posixpath.splitext(base_name)[0]
+        cur_mod_dir = f"{src_dir}/{stem}" if src_dir else stem
+
+    if imp.relative_level > 0:
+        mod_name = spec.replace("::", "/")
+        for base in (cur_mod_dir, src_dir):
+            cand_base = f"{base}/{mod_name}" if base else mod_name
+            for cand in (f"{cand_base}.rs", f"{cand_base}/mod.rs"):
+                if cand in known_files and cand != rel_path:
+                    return cand, False, "rust_mod_decl"
+        return None, False, "rust_missing_mod"
+
+    parts = [seg for seg in spec.split("::") if seg and seg != "*"]
+    if not parts:
+        return None, True, "rust_empty_use"
+
+    head = parts[0]
+    if head == "crate":
+        root = _nearest_rust_crate_root(rel_path, crate_roots)
+        hit = _probe_rust_mod(root, parts[1:], known_files)
+        return (hit, False, "rust_use_crate") if hit else (None, False, "rust_missing_crate_mod")
+
+    if head == "self":
+        hit = _probe_rust_mod(cur_mod_dir, parts[1:], known_files)
+        return (hit, False, "rust_use_self") if hit else (None, False, "rust_missing_self_mod")
+
+    if head == "super":
+        up = 0
+        while up < len(parts) and parts[up] == "super":
+            up += 1
+        target_base = cur_mod_dir
+        for _ in range(up):
+            if not target_base:
+                return None, False, "rust_super_beyond_root"
+            target_base = posixpath.dirname(target_base)
+        hit = _probe_rust_mod(target_base, parts[up:], known_files)
+        return (hit, False, "rust_use_super") if hit else (None, False, "rust_missing_super_mod")
+
+    if cargo_crates and head in cargo_crates:
+        hit = _probe_rust_mod(cargo_crates[head], parts[1:], known_files)
+        if hit:
+            return hit, False, "rust_workspace_crate"
+
+    if head not in _RUST_STD_CRATES:
+        root = _nearest_rust_crate_root(rel_path, crate_roots)
+        root_mod = f"{root}/{head}" if root else head
+        if f"{root_mod}.rs" in known_files or f"{root_mod}/mod.rs" in known_files:
+            hit = _probe_rust_mod(root, parts, known_files)
+            if hit:
+                return hit, False, "rust_crate_root_mod"
+
+    return None, True, "rust_external_crate"
+
+
+def resolve_java_kotlin_import(
+    rel_path: str,
+    specifier: str,
+    known_files: set[str],
+    *,
+    generic_index: _GenericFileIndex | None = None,
+    table: SymbolTable | None = None,
+) -> tuple[str | None, bool, str]:
+    """Resolve Java/Kotlin package imports (including `import static` and Kotlin `as` aliases)."""
+    spec = specifier.strip().rstrip(";")
+    if not spec:
+        return None, True, "java_kotlin_empty"
+    is_wildcard = spec.endswith(".*")
+    clean = spec[:-2] if is_wildcard else spec
+    parts = [p for p in clean.split(".") if p]
+    if not parts:
+        return None, True, "java_kotlin_empty"
+
+    src_ext = posixpath.splitext(rel_path)[1].lower()
+    exts = (".java", ".kt", ".kts") if src_ext == ".java" else (".kt", ".kts", ".java")
+
+    def _find_suffix(rel_suffix: str) -> str | None:
+        base = posixpath.basename(rel_suffix)
+        suffix = "/" + rel_suffix
+        if generic_index is not None:
+            pool = generic_index.by_basename.get(base, ())
+            matches = [p for p in pool if p == rel_suffix or p.endswith(suffix)]
+        else:
+            matches = [p for p in known_files if p == rel_suffix or p.endswith(suffix)]
+        if len(matches) == 1:
+            return matches[0]
+        if len(matches) > 1:
+            scored = sorted(
+                ((_common_dir_depth(rel_path, m), m) for m in matches),
+                key=lambda item: (-item[0], item[1]),
+            )
+            if scored[0][0] > scored[1][0]:
+                return scored[0][1]
+            same_ext = [m for m in matches if posixpath.splitext(m)[1].lower() == src_ext]
+            if len(same_ext) == 1:
+                return same_ext[0]
+        return None
+
+    if not is_wildcard:
+        rel_path_base = "/".join(parts)
+        for ext in exts:
+            hit = _find_suffix(rel_path_base + ext)
+            if hit is not None:
+                return hit, False, "java_kotlin_class"
+        if len(parts) >= 2:
+            parent_base = "/".join(parts[:-1])
+            for ext in exts:
+                hit = _find_suffix(parent_base + ext)
+                if hit is not None:
+                    return hit, False, "java_kotlin_static_or_nested"
+            if table is not None:
+                leaf = parts[-1]
+                pkg_dir = parent_base
+                sym_files = sorted(
+                    {
+                        n.file_path
+                        for n in table.by_short_name.get(leaf, ())
+                        if n.file_path
+                        and n.file_path.endswith((".kt", ".kts", ".java"))
+                        and (
+                            posixpath.dirname(n.file_path) == pkg_dir
+                            or posixpath.dirname(n.file_path).endswith("/" + pkg_dir)
+                        )
+                    }
+                )
+                if len(sym_files) == 1:
+                    return sym_files[0], False, "kotlin_pkg_symbol"
+        return None, True, "java_kotlin_external"
+
+    pkg_dir = "/".join(parts)
+    if generic_index is not None:
+        pkg_files = generic_index.java_kt_by_dir_tail.get(pkg_dir, [])
+    else:
+        pkg_files = sorted(
+            p
+            for p in known_files
+            if p.endswith((".java", ".kt", ".kts"))
+            and (posixpath.dirname(p) == pkg_dir or posixpath.dirname(p).endswith("/" + pkg_dir))
+        )
+    if len(pkg_files) == 1:
+        return pkg_files[0], False, "java_kotlin_wildcard_unique"
+    if len(pkg_files) > 1:
+        return None, False, "java_kotlin_wildcard_pkg"
+    return None, True, "java_kotlin_external"
+
+
+def c_cpp_include_roots(known_files: set[str]) -> tuple[list[str], list[str]]:
+    """Discover workspace C/C++ include roots -> (explicit_include_dirs, all_include_dirs)."""
+    explicit: set[str] = set()
+    all_roots: set[str] = {""}
+    for p in known_files:
+        if posixpath.splitext(p)[1].lower() not in _C_CPP_HDR_EXTS:
+            continue
+        cur = posixpath.dirname(p)
+        while cur:
+            base = posixpath.basename(cur).lower()
+            if base in _C_CPP_INCLUDE_DIR_NAMES:
+                explicit.add(cur)
+                all_roots.add(cur)
+            elif base in _C_CPP_SRC_DIR_NAMES:
+                all_roots.add(cur)
+            cur = posixpath.dirname(cur)
+    return sorted(explicit), sorted(all_roots)
+
+
+def resolve_c_cpp_import(
+    rel_path: str,
+    imp: ExtractedImport,
+    known_files: set[str],
+    include_roots: list[str],
+    explicit_include_roots: list[str],
+    *,
+    generic_index: _GenericFileIndex | None = None,
+) -> tuple[str | None, bool, str]:
+    """Resolve C/C++ quoted `#include "..."` and workspace `#include <...>` headers."""
+    spec = imp.module_specifier.replace("\\", "/").strip()
+    if not spec:
+        return None, True, "c_cpp_empty"
+    src_dir = posixpath.dirname(rel_path)
+    clean = spec
+    while clean.startswith("./"):
+        clean = clean[2:]
+    clean = clean.lstrip("/")
+
+    def _ordered_roots(roots: list[str]) -> list[str]:
+        return sorted(
+            roots,
+            key=lambda r: (-_common_dir_depth(rel_path, f"{r}/x" if r else "x"), len(r), r),
+        )
+
+    if imp.relative_level > 0:
+        rel_cand = posixpath.normpath(posixpath.join(src_dir, spec))
+        if rel_cand != ".." and not rel_cand.startswith("../") and rel_cand in known_files:
+            return rel_cand, False, "c_cpp_relative"
+        if clean in known_files:
+            return clean, False, "c_cpp_root"
+        for root in _ordered_roots(include_roots):
+            cand = posixpath.normpath(f"{root}/{clean}") if root else clean
+            if cand != ".." and not cand.startswith("../") and cand in known_files:
+                return cand, False, "c_cpp_include_dir"
+        base = posixpath.basename(clean)
+        pool = (
+            generic_index.by_basename.get(base, ())
+            if generic_index is not None
+            else [p for p in known_files if posixpath.basename(p) == base]
+        )
+        if "/" in clean:
+            suffix = "/" + clean
+            matches = [p for p in pool if p == clean or p.endswith(suffix)]
+            if len(matches) == 1:
+                return matches[0], False, "c_cpp_unique_suffix"
+        else:
+            hdr_matches = [
+                p for p in pool if posixpath.splitext(p)[1].lower() in _C_CPP_HDR_EXTS
+            ]
+            if len(hdr_matches) == 1:
+                return hdr_matches[0], False, "c_cpp_unique_header"
+        return None, False, "c_cpp_missing_local_header"
+
+    for root in _ordered_roots(explicit_include_roots):
+        cand = posixpath.normpath(f"{root}/{clean}") if root else clean
+        if cand != ".." and not cand.startswith("../") and cand in known_files:
+            return cand, False, "c_cpp_workspace_include_root"
+    if "/" in clean:
+        base = posixpath.basename(clean)
+        suffix = "/" + clean
+        pool = (
+            generic_index.by_basename.get(base, ())
+            if generic_index is not None
+            else [p for p in known_files if posixpath.basename(p) == base]
+        )
+        matches = [
+            p
+            for p in pool
+            if (p == clean or p.endswith(suffix))
+            and ("/include/" in f"/{p}" or "/inc/" in f"/{p}")
+        ]
+        if len(matches) == 1:
+            return matches[0], False, "c_cpp_workspace_include_suffix"
+    return None, True, "c_cpp_system_header"
 
 
 def _resolve_generic_import(
@@ -403,24 +877,6 @@ def _resolve_generic_import(
         return rel_cand, False, "generic_same_dir"
     normalized = spec.replace("\\", "/").replace("::", "/").lstrip("/")
     ext_guess = posixpath.splitext(rel_path)[1].lower()
-    if ext_guess == ".rs":
-        cleaned = normalized
-        for pref in ("crate/", "self/"):
-            if cleaned.startswith(pref):
-                cleaned = cleaned[len(pref) :]
-        if cleaned.startswith("super/"):
-            parent_dir = posixpath.dirname(src_dir)
-            rs_cand = posixpath.normpath(posixpath.join(parent_dir, cleaned[len("super/") :]))
-        else:
-            rs_cand = posixpath.normpath(posixpath.join(src_dir, cleaned))
-        for p_opt in (
-            f"{rs_cand}.rs",
-            f"{rs_cand}/mod.rs",
-            f"src/{cleaned}.rs",
-            f"src/{cleaned}/mod.rs",
-        ):
-            if p_opt in known_files:
-                return p_opt, False, "rust_mod"
     if "." in normalized and "/" not in normalized:
         cand_path = normalized.replace(".", "/") + ext_guess
     elif "." in posixpath.basename(normalized):
@@ -443,33 +899,81 @@ def _resolve_generic_import(
         if len(same_ext) == 1:
             return same_ext[0], False, "generic_unique_ext_suffix"
         return None, False, "generic_ambiguous"
-    if ext_guess == ".go":
-        dir_norm = normalized.rstrip("/")
-        if generic_index is not None:
-            go_hits = generic_index.go_by_dir_tail.get(dir_norm, [])
-        else:
-            dir_suffix = "/" + dir_norm + "/"
-            dir_prefix = dir_norm + "/"
-            go_hits = sorted(
-                p
-                for p in known_files
-                if p.endswith(".go")
-                and not p.endswith("_test.go")
-                and (p.startswith(dir_prefix) or dir_suffix in p)
-                and posixpath.dirname(p).endswith(dir_norm)
-            )
-        if go_hits:
-            return go_hits[0], False, "go_package_dir"
-    if ext_guess in (".c", ".cc", ".cpp", ".cxx", ".h", ".hpp"):
-        hdr_name = posixpath.basename(normalized)
-        if generic_index is not None:
-            pool_h = generic_index.by_basename.get(hdr_name, ())
-            hdr_hits = [p for p in pool_h if p == normalized or p.endswith("/" + hdr_name)]
-        else:
-            hdr_hits = [p for p in known_files if p == normalized or p.endswith("/" + hdr_name)]
-        if len(hdr_hits) == 1:
-            return hdr_hits[0], False, "c_cpp_header"
     return None, True, "generic_external"
+
+
+@dataclass(slots=True)
+class StructuralImportContext:
+    """Reusable workspace-level indices for Go, Rust, Java/Kotlin, and C/C++ resolution."""
+
+    go_modules: list[tuple[str, str]] | None = None
+    rust_roots: list[str] | None = None
+    cargo_crates: dict[str, str] | None = None
+    c_explicit_roots: list[str] | None = None
+    c_all_roots: list[str] | None = None
+    generic_index: _GenericFileIndex | None = None
+
+
+def resolve_structural_import(
+    rel_path: str,
+    language: str,
+    imp: ExtractedImport,
+    known_files: set[str],
+    contents: Mapping[str, tuple[bytes, object]],
+    ctx: StructuralImportContext,
+    *,
+    table: SymbolTable | None = None,
+) -> tuple[str | None, bool, str]:
+    """Dispatch import resolution for Go, Rust, Java/Kotlin, C/C++, and other languages."""
+    if ctx.generic_index is None:
+        ctx.generic_index = _build_generic_file_index(known_files)
+    if language == "go":
+        if ctx.go_modules is None:
+            ctx.go_modules = load_go_mod_map(contents)
+        return resolve_go_import(
+            rel_path,
+            imp.module_specifier,
+            known_files,
+            ctx.go_modules,
+            generic_index=ctx.generic_index,
+        )
+    if language == "rust":
+        if ctx.rust_roots is None:
+            ctx.rust_roots = rust_crate_roots(known_files)
+        if ctx.cargo_crates is None:
+            ctx.cargo_crates = load_cargo_crate_map(contents, known_files)
+        return resolve_rust_import(
+            rel_path,
+            imp,
+            known_files,
+            ctx.rust_roots,
+            cargo_crates=ctx.cargo_crates,
+        )
+    if language in ("java", "kotlin"):
+        return resolve_java_kotlin_import(
+            rel_path,
+            imp.module_specifier,
+            known_files,
+            generic_index=ctx.generic_index,
+            table=table,
+        )
+    if language in ("c", "cpp"):
+        if ctx.c_explicit_roots is None or ctx.c_all_roots is None:
+            ctx.c_explicit_roots, ctx.c_all_roots = c_cpp_include_roots(known_files)
+        return resolve_c_cpp_import(
+            rel_path,
+            imp,
+            known_files,
+            ctx.c_all_roots,
+            ctx.c_explicit_roots,
+            generic_index=ctx.generic_index,
+        )
+    return _resolve_generic_import(
+        rel_path,
+        imp.module_specifier,
+        known_files,
+        generic_index=ctx.generic_index,
+    )
 
 
 def resolve_all_imports(
@@ -488,7 +992,7 @@ def resolve_all_imports(
     pkg_roots = list(dict.fromkeys(python_import_roots(all_known) or ["", "src"]))
     sorted_pkgs = sorted(table.package_names.items(), key=lambda kv: -len(kv[0]))
     pkg_json_cache: dict[str, dict[str, object] | None] = {}
-    generic_index: _GenericFileIndex | None = None
+    struct_ctx = StructuralImportContext()
     seen_edges: set[str] = set()
     active_set = sorted(
         p for p in table.extractions if target_files is None or p in target_files
@@ -518,13 +1022,14 @@ def resolve_all_imports(
                     pkg_json_cache=pkg_json_cache,
                 )
             else:
-                if generic_index is None:
-                    generic_index = _build_generic_file_index(all_known)
-                target_file, is_ext, note = _resolve_generic_import(
+                target_file, is_ext, note = resolve_structural_import(
                     rel_path,
-                    imp.module_specifier,
+                    ext.language,
+                    imp,
                     all_known,
-                    generic_index=generic_index,
+                    contents,
+                    struct_ctx,
+                    table=table,
                 )
 
             f_spec_map[imp.module_specifier] = target_file

@@ -131,6 +131,20 @@ def has_doc_fts_table(conn: sqlite3.Connection) -> bool:
     return row is not None
 
 
+def is_contentless_fts_table(
+    conn: sqlite3.Connection,
+    table_name: str = "fts_files",
+) -> bool:
+    """Return True if an FTS5 table uses `content='', contentless_delete=1` (SQLite >= 3.43)."""
+    row = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name = ?",
+        (table_name,),
+    ).fetchone()
+    if row is None or not row[0]:
+        return False
+    return "contentless_delete" in str(row[0]).lower()
+
+
 def _in_doc_fts(conn: sqlite3.Connection, file_id: int) -> bool:
     row = conn.execute(
         "SELECT 1 FROM fts_doc_files_docsize WHERE id = ?",
@@ -147,12 +161,16 @@ def upsert_fts_document(
     literals: str,
     body: str,
 ) -> None:
-    """Transactionally synchronize external-content FTS5 (separating docs from code BM25)."""
+    """Transactionally synchronize FTS5 (omitting duplicate fts_docs.body on SQLite >= 3.43)."""
     if is_excluded_fts_path(path):
         delete_fts_document(conn, file_id)
         return
     p_tok, i_tok, l_tok, b_tok = prepare_fts_fields(path, identifiers, literals, body)
     has_doc_tbl = has_doc_fts_table(conn)
+    code_cl = is_contentless_fts_table(conn, "fts_files")
+    doc_cl = has_doc_tbl and is_contentless_fts_table(conn, "fts_doc_files")
+    target_is_doc = has_doc_tbl and is_doc_fts_path(path)
+    stored_body = "" if (doc_cl if target_is_doc else code_cl) else b_tok
 
     old = conn.execute(
         "SELECT path, identifiers, literals, body FROM fts_docs WHERE file_id = ?",
@@ -160,30 +178,36 @@ def upsert_fts_document(
     ).fetchone()
     if old is not None:
         if has_doc_tbl and _in_doc_fts(conn, file_id):
-            conn.execute(
-                "INSERT INTO fts_doc_files(fts_doc_files, rowid, path, identifiers, "
-                "literals, body) VALUES ('delete', ?, ?, ?, ?, ?)",
-                (file_id, old[0], old[1], old[2], old[3]),
-            )
+            if doc_cl:
+                conn.execute("DELETE FROM fts_doc_files WHERE rowid = ?", (file_id,))
+            else:
+                conn.execute(
+                    "INSERT INTO fts_doc_files(fts_doc_files, rowid, path, identifiers, "
+                    "literals, body) VALUES ('delete', ?, ?, ?, ?, ?)",
+                    (file_id, old[0], old[1], old[2], old[3]),
+                )
         else:
-            conn.execute(
-                "INSERT INTO fts_files(fts_files, rowid, path, identifiers, literals, body) "
-                "VALUES ('delete', ?, ?, ?, ?, ?)",
-                (file_id, old[0], old[1], old[2], old[3]),
-            )
+            if code_cl:
+                conn.execute("DELETE FROM fts_files WHERE rowid = ?", (file_id,))
+            else:
+                conn.execute(
+                    "INSERT INTO fts_files(fts_files, rowid, path, identifiers, literals, body) "
+                    "VALUES ('delete', ?, ?, ?, ?, ?)",
+                    (file_id, old[0], old[1], old[2], old[3]),
+                )
         conn.execute(
             "UPDATE fts_docs SET path = ?, identifiers = ?, literals = ?, body = ? "
             "WHERE file_id = ?",
-            (p_tok, i_tok, l_tok, b_tok, file_id),
+            (p_tok, i_tok, l_tok, stored_body, file_id),
         )
     else:
         conn.execute(
             "INSERT INTO fts_docs(file_id, path, identifiers, literals, body) "
             "VALUES (?, ?, ?, ?, ?)",
-            (file_id, p_tok, i_tok, l_tok, b_tok),
+            (file_id, p_tok, i_tok, l_tok, stored_body),
         )
 
-    if has_doc_tbl and is_doc_fts_path(path):
+    if target_is_doc:
         conn.execute(
             "INSERT INTO fts_doc_files(rowid, path, identifiers, literals, body) "
             "VALUES (?, ?, ?, ?, ?)",
@@ -205,6 +229,8 @@ def bulk_insert_fts_documents(
     if not rows:
         return
     has_doc_tbl = has_doc_fts_table(conn)
+    code_cl = is_contentless_fts_table(conn, "fts_files")
+    doc_cl = has_doc_tbl and is_contentless_fts_table(conn, "fts_doc_files")
     doc_rows: list[tuple[int, str, str, str, str]] = []
     code_fts_rows: list[tuple[int, str, str, str, str]] = []
     doc_fts_rows: list[tuple[int, str, str, str, str]] = []
@@ -213,10 +239,11 @@ def bulk_insert_fts_documents(
             continue
         p_tok, i_tok, l_tok, b_tok = prepare_fts_fields(path, identifiers, literals, body)
         row_t = (fid, p_tok, i_tok, l_tok, b_tok)
-        doc_rows.append(row_t)
         if has_doc_tbl and is_doc_fts_path(path):
+            doc_rows.append((fid, p_tok, i_tok, l_tok, "" if doc_cl else b_tok))
             doc_fts_rows.append(row_t)
         else:
+            doc_rows.append((fid, p_tok, i_tok, l_tok, "" if code_cl else b_tok))
             code_fts_rows.append(row_t)
     if not doc_rows:
         return
@@ -239,25 +266,32 @@ def bulk_insert_fts_documents(
 
 
 def delete_fts_document(conn: sqlite3.Connection, file_id: int) -> None:
-    """Remove an existing FTS5 document using its stored old values first."""
+    """Remove an existing FTS5 document safely for both contentless_delete and external modes."""
     old = conn.execute(
         "SELECT path, identifiers, literals, body FROM fts_docs WHERE file_id = ?",
         (file_id,),
     ).fetchone()
     if old is None:
         return
-    if has_doc_fts_table(conn) and _in_doc_fts(conn, file_id):
-        conn.execute(
-            "INSERT INTO fts_doc_files(fts_doc_files, rowid, path, identifiers, literals, body) "
-            "VALUES ('delete', ?, ?, ?, ?, ?)",
-            (file_id, old[0], old[1], old[2], old[3]),
-        )
+    has_doc_tbl = has_doc_fts_table(conn)
+    if has_doc_tbl and _in_doc_fts(conn, file_id):
+        if is_contentless_fts_table(conn, "fts_doc_files"):
+            conn.execute("DELETE FROM fts_doc_files WHERE rowid = ?", (file_id,))
+        else:
+            conn.execute(
+                "INSERT INTO fts_doc_files(fts_doc_files, rowid, path, identifiers, "
+                "literals, body) VALUES ('delete', ?, ?, ?, ?, ?)",
+                (file_id, old[0], old[1], old[2], old[3]),
+            )
     else:
-        conn.execute(
-            "INSERT INTO fts_files(fts_files, rowid, path, identifiers, literals, body) "
-            "VALUES ('delete', ?, ?, ?, ?, ?)",
-            (file_id, old[0], old[1], old[2], old[3]),
-        )
+        if is_contentless_fts_table(conn, "fts_files"):
+            conn.execute("DELETE FROM fts_files WHERE rowid = ?", (file_id,))
+        else:
+            conn.execute(
+                "INSERT INTO fts_files(fts_files, rowid, path, identifiers, literals, body) "
+                "VALUES ('delete', ?, ?, ?, ?, ?)",
+                (file_id, old[0], old[1], old[2], old[3]),
+            )
     conn.execute("DELETE FROM fts_docs WHERE file_id = ?", (file_id,))
 
 
@@ -408,12 +442,14 @@ def verify_fts_integrity(conn: sqlite3.Connection) -> dict[str, Any]:
     mismatched_ids = int(
         conn.execute(
             "SELECT COUNT(*) FROM files f LEFT JOIN fts_docs d ON d.file_id = f.file_id "
-            "WHERE d.file_id IS NULL"
+            "WHERE d.file_id IS NULL "
+            "AND (f.size <= 32768 OR EXISTS ("
+            "SELECT 1 FROM nodes n WHERE n.file_id = f.file_id AND n.kind = 2))"
         ).fetchone()[0]
     )
     ok = (
         integrity_ok
-        and docs_count == files_count
+        and docs_count <= files_count
         and docsize_count == docs_count
         and mismatched_ids == 0
     )

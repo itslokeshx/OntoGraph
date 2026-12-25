@@ -343,25 +343,11 @@ def _render_bug_localization_raw(doc: dict[str, Any], *, omit_tests: bool = Fals
                 flags.append("PARTIAL")
             lang = _lang_for_path(p)
             is_hash = lang in ("python", "ruby", "bash")
-            allow_compact = lang in (
-                "python",
-                "ruby",
-                "bash",
-                "javascript",
-                "typescript",
-                "java",
-                "go",
-                "rust",
-                "c",
-                "cpp",
-                "csharp",
-                "kotlin",
-                "swift",
-                "php",
-                "dart",
-            )
+            allow_compact = lang not in ("markdown", "json", "yaml", "toml", "text", "")
             rendered_ex = (
-                compact_verbose_docstrings(ex, int(ls), hash_comments=is_hash)
+                compact_verbose_docstrings(
+                    ex, int(ls), hash_comments=is_hash, min_block_lines=4
+                )
                 if allow_compact
                 else ex
             )
@@ -379,7 +365,9 @@ def _render_bug_localization_raw(doc: dict[str, Any], *, omit_tests: bool = Fals
                 sp_ls = int(sp.get("ls") or 1)
                 sp_raw = str(sp["ex"])
                 sp_rendered = (
-                    compact_verbose_docstrings(sp_raw, sp_ls, hash_comments=is_hash)
+                    compact_verbose_docstrings(
+                        sp_raw, sp_ls, hash_comments=is_hash, min_block_lines=4
+                    )
                     if allow_compact
                     else sp_raw
                 )

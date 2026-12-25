@@ -5,6 +5,8 @@ from __future__ import annotations
 import contextlib
 import gc
 import json
+import multiprocessing
+import multiprocessing.context
 import os
 import posixpath
 import sqlite3
@@ -250,6 +252,14 @@ def _detect_available_ram_gb() -> int:
     return 8
 
 
+def _safe_mp_context() -> multiprocessing.context.BaseContext:
+    """Return a fork-safe multiprocessing context (never raw fork in multi-threaded processes)."""
+    avail = multiprocessing.get_all_start_methods()
+    if "forkserver" in avail:
+        return multiprocessing.get_context("forkserver")
+    return multiprocessing.get_context("spawn")
+
+
 def _parse_and_serialize_chunk_strip_fts(
     items: list[tuple[str, str, str, str, bytes]],
 ) -> list[tuple[str, str, str, str, ExtractionResult, bytes]]:
@@ -323,6 +333,36 @@ def _decode_source_bytes(raw_bytes: bytes, encoding: str | None) -> str:
         return raw_bytes.decode("utf-8", "replace")
 
 
+def _parse_git_porcelain_z(
+    raw_st: bytes, max_entries: int = 512
+) -> tuple[list[str], list[str], bool]:
+    """Parse `git status --porcelain=v1 -z` bytes into (files, untracked_dirs, overflow)."""
+    parts_st = raw_st.split(b"\x00")
+    dirty: list[str] = []
+    untracked_dirs: list[str] = []
+    idx_st = 0
+    while idx_st < len(parts_st):
+        rec = parts_st[idx_st]
+        idx_st += 1
+        if not rec:
+            continue
+        if len(rec) < 4:
+            return [], [], True
+        xy = rec[:2].decode("ascii", "ignore")
+        p_rel = rec[3:].decode("utf-8", "surrogateescape").replace("\\", "/")
+        if xy == "??" and p_rel.endswith("/"):
+            untracked_dirs.append(p_rel.rstrip("/"))
+        else:
+            dirty.append(p_rel)
+        if xy[0] in ("R", "C") and idx_st < len(parts_st):
+            p_old = parts_st[idx_st].decode("utf-8", "surrogateescape").replace("\\", "/")
+            idx_st += 1
+            dirty.append(p_old)
+        if len(dirty) > max_entries:
+            return [], [], True
+    return dirty, untracked_dirs, False
+
+
 def _collect_git_dirty_snapshot(root: Path) -> tuple[str | None, list[str], bool]:
     """Return (git_head_sha, dirty_paths_up_to_512, overflow) for read-only git repos."""
     if not (root / ".git").exists():
@@ -336,30 +376,40 @@ def _collect_git_dirty_snapshot(root: Path) -> tuple[str | None, list[str], bool
             timeout=15,
         ).strip()
         raw_st = subprocess.check_output(
-            ["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"],
+            ["git", "status", "--porcelain=v1", "-z", "--untracked-files=normal"],
             cwd=root,
             stderr=subprocess.DEVNULL,
             timeout=30,
         )
     except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
         return None, [], True
-    parts_st = raw_st.split(b"\x00")
-    dirty: list[str] = []
-    idx_st = 0
-    while idx_st < len(parts_st):
-        rec = parts_st[idx_st]
-        idx_st += 1
-        if not rec:
-            continue
-        if len(rec) < 4:
+    dirty, untracked_dirs, overflow = _parse_git_porcelain_z(raw_st, max_entries=512)
+    if overflow:
+        return head_sha, [], True
+    if untracked_dirs:
+        if len(untracked_dirs) > 32:
             return head_sha, [], True
-        xy = rec[:2].decode("ascii", "ignore")
-        p_rel = rec[3:].decode("utf-8", "surrogateescape").replace("\\", "/")
-        dirty.append(p_rel)
-        if xy[0] in ("R", "C") and idx_st < len(parts_st):
-            p_old = parts_st[idx_st].decode("utf-8", "surrogateescape").replace("\\", "/")
-            idx_st += 1
-            dirty.append(p_old)
+        try:
+            raw_sub = subprocess.check_output(
+                [
+                    "git",
+                    "status",
+                    "--porcelain=v1",
+                    "-z",
+                    "--untracked-files=all",
+                    "--",
+                    *untracked_dirs,
+                ],
+                cwd=root,
+                stderr=subprocess.DEVNULL,
+                timeout=30,
+            )
+        except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            return head_sha, [], True
+        sub_dirty, _sub_dirs, sub_ov = _parse_git_porcelain_z(raw_sub, max_entries=512)
+        if sub_ov:
+            return head_sha, [], True
+        dirty.extend(sub_dirty)
         if len(dirty) > 512:
             return head_sha, [], True
     return head_sha, sorted(set(dirty)), False
@@ -1522,6 +1572,8 @@ def sync_workspace(
                         "tsconfig.json",
                         "jsconfig.json",
                         "pyproject.toml",
+                        "go.mod",
+                        "Cargo.toml",
                     )
                     if (
                         obs_dp.is_binary
@@ -1667,6 +1719,8 @@ def sync_workspace(
                         "jsconfig.json",
                         "package.json",
                         "pyproject.toml",
+                        "go.mod",
+                        "Cargo.toml",
                         "__init__.py",
                     )
                     for p in changes
@@ -1903,6 +1957,8 @@ def sync_workspace(
                 "tsconfig.json",
                 "jsconfig.json",
                 "pyproject.toml",
+                "go.mod",
+                "Cargo.toml",
             )
 
             def _load_fast_pkg_configs() -> tuple[set[str], dict[str, InventoryEntry]]:
@@ -2078,7 +2134,14 @@ def sync_workspace(
                     pack_conn_tx.__exit__(None, None, None)
             if wrote_cas:
                 cas.flush_storage()
-            cfg_names = ("package.json", "tsconfig.json", "jsconfig.json", "pyproject.toml")
+            cfg_names = (
+                "package.json",
+                "tsconfig.json",
+                "jsconfig.json",
+                "pyproject.toml",
+                "go.mod",
+                "Cargo.toml",
+            )
             if len(eligible_entries) >= _STREAM_LARGE_REPO_THRESHOLD and inv.contents:
                 inv.contents = {
                     p: v for p, v in inv.contents.items() if posixpath.basename(p) in cfg_names
@@ -2172,7 +2235,7 @@ def sync_workspace(
                 else min(6, _ram_worker_cap)
             )
             _use_proc_pool = (
-                len(parse_specs) >= (2048 if sys.platform == "win32" else 512)
+                len(parse_specs) >= (2048 if sys.platform == "win32" else 1024)
                 and max_workers > 1
                 and registry is DEFAULT_REGISTRY
             )
@@ -2192,7 +2255,9 @@ def sync_workspace(
                     Future[list[tuple[str, str, str, str, ExtractionResult, bytes]]]
                 ] = set()
                 spec_off = 0
-                with ProcessPoolExecutor(max_workers=max_workers) as p_exec:
+                with ProcessPoolExecutor(
+                    max_workers=max_workers, mp_context=_safe_mp_context()
+                ) as p_exec:
                     while spec_off < len(parse_specs) and len(pending_futs) < max_in_flight:
                         batch_items = _load_parse_items(
                             parse_specs[spec_off : spec_off + chunk_size]
@@ -2391,7 +2456,14 @@ def sync_workspace(
             )
 
             file_hashes = {p: str(e.sha256) for p, e in eligible_entries.items()}
-            cfg_names = ("package.json", "tsconfig.json", "jsconfig.json", "pyproject.toml")
+            cfg_names = (
+                "package.json",
+                "tsconfig.json",
+                "jsconfig.json",
+                "pyproject.toml",
+                "go.mod",
+                "Cargo.toml",
+            )
             pkg_cfg_dirs = (
                 set(pkg_cfg_dirs_fast)
                 if pkg_cfg_dirs_fast is not None

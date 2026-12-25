@@ -214,7 +214,7 @@ def collect_graph_evidence(
             cur,
             direction="both",
             relations=set(_ALLOWED_FAMILIES),
-            min_confidence=0.7,
+            min_confidence=0.6,
             limit=per_seed_neighbors,
         )
         for nb in nbrs:

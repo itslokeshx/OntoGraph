@@ -80,6 +80,15 @@ _RECV_RE = re.compile(r"(\$?[A-Za-z_][\w.]*)\s*(?:\.|::|->)\s*([A-Za-z_]\w*)\s*\
 _SPEC_RE = re.compile(
     r'["<]([^">\n]+)[">]|(?:import|use|using|mod)\s+([A-Za-z_][\w.:\\/*]+)'
 )
+_GO_IMPORT_SPEC_RE = re.compile(r'^(?:([A-Za-z_]\w*|\.|_)\s+)?["`]([^"`\n]+)["`]$')
+_JAVA_IMPORT_RE = re.compile(r"import\s+(static\s+)?([A-Za-z_][\w.]*(?:\.\*)?)")
+_KOTLIN_IMPORT_RE = re.compile(
+    r"import\s+([A-Za-z_][\w.]*(?:\.\*)?)(?:\s+as\s+([A-Za-z_]\w*))?"
+)
+_C_QUOTED_INCLUDE_RE = re.compile(r'"([^"\n]+)"')
+_C_SYSTEM_INCLUDE_RE = re.compile(r"<([^>\n]+)>")
+_GO_MAJOR_VER_RE = re.compile(r"^v\d+$")
+_IDENT_SIMPLE_RE = re.compile(r"^[A-Za-z_]\w*$")
 _MAX_IDENT_TOKENS = 2048
 _MAX_LITERAL_TOKENS = 256
 _MAX_IMPORTS = 256
@@ -195,14 +204,316 @@ def _extract_signature(src: bytes, node: tree_sitter.Node) -> str:
     return re.sub(r"\s+", " ", first)[:240]
 
 
+def _go_default_pkg_name(spec: str) -> str:
+    parts = [seg for seg in spec.rstrip("/").split("/") if seg]
+    if not parts:
+        return ""
+    cand = parts[-2] if len(parts) >= 2 and _GO_MAJOR_VER_RE.match(parts[-1]) else parts[-1]
+    if _IDENT_SIMPLE_RE.match(cand):
+        return cand
+    tail = re.split(r"[-.]", cand)[-1]
+    return tail if _IDENT_SIMPLE_RE.match(tail) else ""
+
+
+def _expand_rust_use_tree(
+    src: bytes,
+    node: tree_sitter.Node,
+    prefix: str,
+    out: list[tuple[str, str, str, tree_sitter.Node]],
+) -> None:
+    ntype = node.type
+    if ntype in ("identifier", "crate", "self", "super"):
+        tok = node_text(src, node).strip()
+        if not tok:
+            return
+        if tok == "self" and prefix:
+            leaf = prefix.rsplit("::", 1)[-1]
+            out.append((prefix, leaf, leaf, node))
+        else:
+            full = f"{prefix}::{tok}" if prefix else tok
+            out.append((full, tok, tok, node))
+        return
+    if ntype == "scoped_identifier":
+        raw = node_text(src, node).strip().lstrip(":")
+        if not raw:
+            return
+        full = f"{prefix}::{raw}" if prefix else raw
+        leaf = full.rsplit("::", 1)[-1]
+        out.append((full, leaf, leaf, node))
+        return
+    if ntype == "use_as_clause":
+        path_n = node.child_by_field_name("path")
+        alias_n = node.child_by_field_name("alias")
+        named = [ch for ch in node.children if ch.is_named]
+        if path_n is None and named:
+            path_n = named[0]
+        if alias_n is None and len(named) >= 2:
+            alias_n = named[-1]
+        if path_n is None or alias_n is None:
+            return
+        raw_p = node_text(src, path_n).strip().lstrip(":")
+        alias = node_text(src, alias_n).strip()
+        if not raw_p or not alias:
+            return
+        full = (
+            prefix
+            if raw_p == "self" and prefix
+            else (f"{prefix}::{raw_p}" if prefix else raw_p)
+        )
+        orig = full.rsplit("::", 1)[-1]
+        out.append((full, orig, alias, node))
+        return
+    if ntype == "use_wildcard":
+        raw_w = node_text(src, node).strip().lstrip(":")
+        if raw_w == "*":
+            full = f"{prefix}::*" if prefix else "*"
+        else:
+            full = f"{prefix}::{raw_w}" if prefix else raw_w
+        out.append((full, "*", "*", node))
+        return
+    if ntype == "scoped_use_list":
+        path_n = node.child_by_field_name("path")
+        list_n = node.child_by_field_name("list")
+        sub = node_text(src, path_n).strip().lstrip(":") if path_n is not None else ""
+        new_prefix = f"{prefix}::{sub}" if (prefix and sub) else (sub or prefix)
+        if list_n is not None:
+            _expand_rust_use_tree(src, list_n, new_prefix, out)
+        return
+    if ntype == "use_list":
+        for ch in node.children:
+            if ch.is_named:
+                _expand_rust_use_tree(src, ch, prefix, out)
+        return
+    for ch in node.children:
+        if ch.is_named:
+            _expand_rust_use_tree(src, ch, prefix, out)
+
+
 def _extract_imports(
-    src: bytes, root: tree_sitter.Node, imports_out: list[ExtractedImport]
+    src: bytes,
+    root: tree_sitter.Node,
+    imports_out: list[ExtractedImport],
+    *,
+    language: str = "",
 ) -> None:
     stack: list[tuple[tree_sitter.Node, int]] = [(root, 0)]
     while stack and len(imports_out) < _MAX_IMPORTS:
         node, depth = stack.pop()
-        if node.type in _IMPORT_NODE_TYPES:
-            if node.type == "mod_item" and node.child_by_field_name("body") is not None:
+        ntype = node.type
+
+        if language == "go":
+            if ntype == "import_spec":
+                txt = node_text(src, node).strip()
+                m = _GO_IMPORT_SPEC_RE.match(txt)
+                if m is not None:
+                    alias_tok = m.group(1)
+                    spec = m.group(2).strip()
+                    if spec and len(spec) <= 180:
+                        default_pkg = _go_default_pkg_name(spec)
+                        if alias_tok == "_":
+                            names: tuple[tuple[str, str], ...] = (("__side_effect__", "_"),)
+                        elif alias_tok == ".":
+                            names = (("*", "*"),)
+                        elif alias_tok:
+                            names = ((default_pkg or alias_tok, alias_tok),)
+                        elif default_pkg:
+                            names = ((default_pkg, default_pkg),)
+                        else:
+                            names = ()
+                        ls, le = node_lines(node)
+                        imports_out.append(
+                            ExtractedImport(
+                                scope_qualname="<module>",
+                                module_specifier=spec,
+                                imported_names=names,
+                                byte_start=node.start_byte,
+                                byte_end=node.end_byte,
+                                line_start=ls,
+                                line_end=le,
+                            )
+                        )
+                continue
+            if ntype in ("import_declaration", "import_spec_list") or depth < 2:
+                for ch in reversed(node.children):
+                    if ch.is_named:
+                        stack.append((ch, depth + 1))
+            continue
+
+        if language == "rust":
+            if ntype == "mod_item":
+                body = node.child_by_field_name("body")
+                if body is not None:
+                    for ch in reversed(body.children):
+                        if ch.is_named:
+                            stack.append((ch, depth))
+                    continue
+                name_node = node.child_by_field_name("name")
+                if name_node is None:
+                    for ch in node.children:
+                        if ch.type == "identifier":
+                            name_node = ch
+                            break
+                if name_node is not None:
+                    mod_name = node_text(src, name_node).strip()
+                    if mod_name and len(mod_name) <= 180:
+                        ls, le = node_lines(node)
+                        imports_out.append(
+                            ExtractedImport(
+                                scope_qualname="<module>",
+                                module_specifier=mod_name,
+                                imported_names=((mod_name, mod_name),),
+                                relative_level=1,
+                                byte_start=node.start_byte,
+                                byte_end=node.end_byte,
+                                line_start=ls,
+                                line_end=le,
+                            )
+                        )
+                continue
+            if ntype == "use_declaration":
+                is_pub = any(ch.type == "visibility_modifier" for ch in node.children)
+                arg = node.child_by_field_name("argument")
+                if arg is None:
+                    for ch in node.children:
+                        if ch.is_named and ch.type != "visibility_modifier":
+                            arg = ch
+                            break
+                if arg is not None:
+                    items: list[tuple[str, str, str, tree_sitter.Node]] = []
+                    _expand_rust_use_tree(src, arg, "", items)
+                    for spec, orig, alias, leaf_n in items:
+                        if not spec or len(spec) > 180:
+                            continue
+                        ls, le = node_lines(leaf_n)
+                        imp_names = (
+                            (("*", "*"),)
+                            if orig == "*"
+                            else ((orig, alias),)
+                            if orig and alias
+                            else ()
+                        )
+                        imports_out.append(
+                            ExtractedImport(
+                                scope_qualname="<module>",
+                                module_specifier=spec,
+                                imported_names=imp_names,
+                                is_reexport=is_pub,
+                                byte_start=leaf_n.start_byte,
+                                byte_end=leaf_n.end_byte,
+                                line_start=ls,
+                                line_end=le,
+                            )
+                        )
+                        if len(imports_out) >= _MAX_IMPORTS:
+                            break
+                continue
+            if depth < 2:
+                for ch in reversed(node.children):
+                    if ch.is_named:
+                        stack.append((ch, depth + 1))
+            continue
+
+        if language == "java":
+            if ntype == "import_declaration":
+                txt = node_text(src, node).strip()
+                m = _JAVA_IMPORT_RE.match(txt)
+                if m is not None:
+                    spec = m.group(2).strip()
+                    if spec and len(spec) <= 180:
+                        if spec.endswith(".*"):
+                            jnames: tuple[tuple[str, str], ...] = (("*", "*"),)
+                        else:
+                            leaf = spec.rsplit(".", 1)[-1]
+                            jnames = ((leaf, leaf),) if leaf else ()
+                        ls, le = node_lines(node)
+                        imports_out.append(
+                            ExtractedImport(
+                                scope_qualname="<module>",
+                                module_specifier=spec,
+                                imported_names=jnames,
+                                byte_start=node.start_byte,
+                                byte_end=node.end_byte,
+                                line_start=ls,
+                                line_end=le,
+                            )
+                        )
+                continue
+            if depth < 2:
+                for ch in reversed(node.children):
+                    if ch.is_named:
+                        stack.append((ch, depth + 1))
+            continue
+
+        if language == "kotlin":
+            if ntype == "import_header":
+                txt = node_text(src, node).strip()
+                m = _KOTLIN_IMPORT_RE.match(txt)
+                if m is not None:
+                    spec = m.group(1).strip()
+                    alias_tok = m.group(2)
+                    if spec and len(spec) <= 180:
+                        if spec.endswith(".*"):
+                            knames: tuple[tuple[str, str], ...] = (("*", "*"),)
+                        else:
+                            leaf = spec.rsplit(".", 1)[-1]
+                            alias = alias_tok.strip() if alias_tok else leaf
+                            knames = ((leaf, alias),) if leaf else ()
+                        ls, le = node_lines(node)
+                        imports_out.append(
+                            ExtractedImport(
+                                scope_qualname="<module>",
+                                module_specifier=spec,
+                                imported_names=knames,
+                                byte_start=node.start_byte,
+                                byte_end=node.end_byte,
+                                line_start=ls,
+                                line_end=le,
+                            )
+                        )
+                continue
+            if ntype == "import_list" or depth < 2:
+                for ch in reversed(node.children):
+                    if ch.is_named:
+                        stack.append((ch, depth + 1))
+            continue
+
+        if language in ("c", "cpp"):
+            if ntype == "preproc_include":
+                txt = node_text(src, node).strip()
+                mq = _C_QUOTED_INCLUDE_RE.search(txt)
+                if mq is not None:
+                    spec = mq.group(1).strip()
+                    rel_lvl = 1
+                else:
+                    ms = _C_SYSTEM_INCLUDE_RE.search(txt)
+                    spec = ms.group(1).strip() if ms is not None else ""
+                    rel_lvl = 0
+                if spec and len(spec) <= 180:
+                    ls, le = node_lines(node)
+                    imports_out.append(
+                        ExtractedImport(
+                            scope_qualname="<module>",
+                            module_specifier=spec,
+                            imported_names=(),
+                            relative_level=rel_lvl,
+                            byte_start=node.start_byte,
+                            byte_end=node.end_byte,
+                            line_start=ls,
+                            line_end=le,
+                        )
+                    )
+                continue
+            if (
+                ntype in ("preproc_ifdef", "preproc_if", "preproc_else", "preproc_elif")
+                or depth < 2
+            ):
+                for ch in reversed(node.children):
+                    if ch.is_named:
+                        stack.append((ch, depth + 1))
+            continue
+
+        if ntype in _IMPORT_NODE_TYPES:
+            if ntype == "mod_item" and node.child_by_field_name("body") is not None:
                 continue
             txt = node_text(src, node).strip()
             for m in _SPEC_RE.finditer(txt):
@@ -282,6 +593,7 @@ def extract_universal_tags(
     raw_defs: list[tuple[int, int, int, int, str, str, str, bool]] = []
     raw_calls: list[tuple[int, int, int, int, str, str, str | None]] = []
     seen_defs: set[tuple[int, int, str, str]] = set()
+    span_def_idx: dict[tuple[int, int, str], int] = {}
     seen_calls: set[tuple[int, int, str]] = set()
 
     if query is not None:
@@ -305,6 +617,25 @@ def extract_universal_tags(
                     if key in seen_defs:
                         continue
                     seen_defs.add(key)
+                    span_key = (target_node.start_byte, target_node.end_byte, name)
+                    prev_idx = span_def_idx.get(span_key)
+                    if prev_idx is not None:
+                        prev_sub = raw_defs[prev_idx][5]
+                        if prev_sub == "function" and subtype in ("method", "constructor"):
+                            old = raw_defs[prev_idx]
+                            raw_defs[prev_idx] = (
+                                old[0],
+                                old[1],
+                                old[2],
+                                old[3],
+                                old[4],
+                                subtype,
+                                old[6],
+                                old[7],
+                            )
+                            continue
+                        if subtype == "function" and prev_sub in ("method", "constructor"):
+                            continue
                     ls, le = node_lines(target_node)
                     prev_ln = lines[ls - 2].strip() if 2 <= ls <= len(lines) + 1 else ""
                     is_test = (
@@ -313,6 +644,7 @@ def extract_universal_tags(
                         or "@Test" in prev_ln
                         or "#[test]" in prev_ln
                     )
+                    span_def_idx.setdefault(span_key, len(raw_defs))
                     raw_defs.append(
                         (
                             target_node.start_byte,
@@ -411,7 +743,7 @@ def extract_universal_tags(
         )
 
     imports: list[ExtractedImport] = []
-    _extract_imports(source_bytes, root, imports)
+    _extract_imports(source_bytes, root, imports, language=language)
     ident_txt, lit_txt = _collect_fts_tokens(source_bytes, root)
     pstatus, has_err_final, err_spans = classify_parse_status(root, len(source_bytes), len(symbols))
     return ExtractionResult(

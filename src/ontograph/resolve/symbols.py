@@ -87,6 +87,10 @@ def _discover_packages(
             pkg_roots[pdir] = (pdir or "root", "python", rel_path)
         elif fname in ("tsconfig.json", "jsconfig.json") and pdir not in pkg_roots:
             pkg_roots[pdir] = (pdir or "root", "typescript", rel_path)
+        elif fname == "go.mod" and pdir not in pkg_roots:
+            pkg_roots[pdir] = (pdir or "root", "go", rel_path)
+        elif fname == "Cargo.toml" and pdir not in pkg_roots:
+            pkg_roots[pdir] = (pdir or "root", "rust", rel_path)
 
     if "" not in pkg_roots:
         pkg_roots[""] = ("root", "workspace", "")

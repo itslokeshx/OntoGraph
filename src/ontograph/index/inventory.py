@@ -317,7 +317,7 @@ def require_visible_source(root: Path, rel_path: str) -> None:
 
 
 _RETAIN_ALWAYS_FILENAMES: frozenset[str] = frozenset(
-    {"package.json", "tsconfig.json", "jsconfig.json", "pyproject.toml"}
+    {"package.json", "tsconfig.json", "jsconfig.json", "pyproject.toml", "go.mod", "Cargo.toml"}
 )
 
 
