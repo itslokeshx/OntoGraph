@@ -5,38 +5,16 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import anyio
 import anyio.to_thread
 from mcp.server import CacheHint, MCPServer
-from mcp.server.auth.middleware.auth_context import AuthContextMiddleware
-from mcp.server.auth.middleware.bearer_auth import BearerAuthBackend
-from mcp.server.auth.settings import AuthSettings
 from mcp.server.mcpserver import Context
-from mcp.server.transport_security import TransportSecuritySettings
-from mcp.types import CallToolResult, ToolAnnotations
-from pydantic import AnyHttpUrl
-from starlette.applications import Starlette
-from starlette.middleware.authentication import AuthenticationMiddleware
-from starlette.responses import JSONResponse
-from starlette.routing import Route
-from starlette.types import ASGIApp, Receive, Scope, Send
+from mcp.types import CallToolResult, NotificationParams, ToolAnnotations
 
 from ontograph import __version__
-from ontograph.mcp.auth import build_token_verifier
 from ontograph.mcp.config import MCPServerConfig, OutputMode
-from ontograph.mcp.errors import pack_error_response
-from ontograph.mcp.handlers import (
-    format_call_tool_result,
-    handle_expand_context,
-    handle_find_symbol,
-    handle_get_codebase_context,
-    handle_get_index_status,
-    handle_get_task_context,
-    handle_locate_bug,
-    handle_trace_dependencies,
-)
 from ontograph.mcp.lifecycle import MCPAppState
 from ontograph.mcp.observability import log_event
 from ontograph.mcp.schemas import (
@@ -53,11 +31,13 @@ from ontograph.mcp.schemas import (
     TaskContextArgs,
     TraceDependenciesArgs,
 )
-from ontograph.mcp.workspace_resolver import (
-    WorkspaceResolutionError,
-    WorkspaceStateRegistry,
-    resolve_workspace_candidate,
-)
+
+if TYPE_CHECKING:
+    from mcp.server.auth.settings import AuthSettings
+    from starlette.applications import Starlette
+    from starlette.types import ASGIApp, Receive, Scope, Send
+
+    from ontograph.mcp.workspace_resolver import WorkspaceStateRegistry
 
 SERVER_INSTRUCTIONS = (
     "Read-only local code intelligence. "
@@ -86,15 +66,49 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
 }
 
 COMPACT_TOOL_DESCRIPTIONS: dict[str, str] = {
-    "locate_bug": (
-        "1-call repo context: bugs (default), tasks (task_type='task'), or architecture "
-        "(task_type='architecture'). Returns complete files/spans + links."
-    ),
-    "inspect_symbol": (
-        "1-call symbol lookup (batch up to 8 via symbols=[...]) returning bodies + 1-hop deps."
-    ),
-    "expand_context": "Expand a handle for missing/folded lines, or pass handle='status'.",
+    "locate_bug": "1-call context: bug (default), task, or architecture (task_type).",
+    "inspect_symbol": "Symbol lookup (batch <=8 via symbols) + 1-hop deps.",
+    "expand_context": "Expand handle lines, or handle='status'.",
 }
+
+
+def _compact_json_schema_node(node: Any) -> Any:
+    """Strip Pydantic titles, redundant defaults, and nullable anyOf wrappers."""
+    if isinstance(node, list):
+        return [_compact_json_schema_node(item) for item in node]
+    if not isinstance(node, dict):
+        return node
+    out: dict[str, Any] = {}
+    for k, v in node.items():
+        if k in ("title", "default"):
+            continue
+        out[k] = _compact_json_schema_node(v)
+    raw_any = out.get("anyOf")
+    if isinstance(raw_any, list):
+        non_null = [b for b in raw_any if b != {"type": "null"}]
+        cleaned: list[Any] = []
+        for b in non_null:
+            if (
+                isinstance(b, dict)
+                and b.get("type") == "string"
+                and isinstance(b.get("enum"), list)
+                and all(isinstance(ev, str) for ev in b["enum"])
+            ):
+                b = {bk: bv for bk, bv in b.items() if bk != "type"}
+            cleaned.append(b)
+        if len(cleaned) == 1 and isinstance(cleaned[0], dict):
+            out.pop("anyOf", None)
+            for ck, cv in cleaned[0].items():
+                out.setdefault(ck, cv)
+        elif cleaned:
+            out["anyOf"] = cleaned
+    if (
+        out.get("type") == "string"
+        and isinstance(out.get("enum"), list)
+        and all(isinstance(ev, str) for ev in out["enum"])
+    ):
+        out.pop("type", None)
+    return out
 
 
 _TEXT_CONTENT_CLIENT_PREFIXES: tuple[str, ...] = (
@@ -108,6 +122,18 @@ _TEXT_CONTENT_CLIENT_PREFIXES: tuple[str, ...] = (
     "roo",
     "codex",
 )
+
+
+def _handlers() -> Any:
+    from ontograph.mcp import handlers
+
+    return handlers
+
+
+def _errors() -> Any:
+    from ontograph.mcp import errors
+
+    return errors
 
 
 def _protocol_version(ctx: Context[Any, Any] | None) -> str | None:
@@ -236,6 +262,9 @@ async def _run_bounded(
                 await _emit_lifecycle_progress(state, ctx, summary_override=lc_obj)
             return result
     except TimeoutError:
+        from ontograph.mcp.errors import pack_error_response
+        from ontograph.mcp.handlers import format_call_tool_result
+
         state.metrics.record_timeout()
         state.metrics.record_error()
         pol = state.budget_policy(budget)
@@ -282,6 +311,11 @@ async def _resolve_tool_state(
                     roots_uris = []
         except Exception:
             roots_uris = []
+    from ontograph.mcp.workspace_resolver import (
+        WorkspaceResolutionError,
+        resolve_workspace_candidate,
+    )
+
     try:
         if declared and not roots_uris:
             raise WorkspaceResolutionError("WORKSPACE_UNRESOLVED", "No usable project root.")
@@ -294,9 +328,11 @@ async def _resolve_tool_state(
         )
         return await anyio.to_thread.run_sync(registry.get_or_create, resolved.root), None
     except WorkspaceResolutionError as exc:
+        from ontograph.context_packing.packers import pack_status_or_error
+        from ontograph.mcp.handlers import format_call_tool_result
+
         base_state.metrics.record_error()
         pol = base_state.budget_policy(budget)
-        from ontograph.context_packing.packers import pack_status_or_error
 
         doc, raw, _ = pack_status_or_error(
             {},
@@ -313,6 +349,9 @@ async def _resolve_tool_state(
             wire_format=config.wire_format,
         )
     except Exception as exc:
+        from ontograph.mcp.errors import pack_error_response
+        from ontograph.mcp.handlers import format_call_tool_result
+
         base_state.metrics.record_error()
         pol = base_state.budget_policy(budget)
         doc, raw, _ = pack_error_response(exc, pol)
@@ -335,14 +374,16 @@ def build_mcp_server(
 ) -> tuple[MCPServer, MCPAppState]:
     """Construct an `MCPServer` instance registering the 7 canonical read-only tools."""
     app_state = state or MCPAppState(config)
-    registry: WorkspaceStateRegistry | None = (
-        WorkspaceStateRegistry(config) if config.dynamic_workspace else None
-    )
+    registry: WorkspaceStateRegistry | None = None
+    if config.dynamic_workspace:
+        from ontograph.mcp.workspace_resolver import WorkspaceStateRegistry
+
+        registry = WorkspaceStateRegistry(config)
     if registry is not None:
         app_state._workspace_registry = registry  # type: ignore[attr-defined]
 
     ws_id: str | None = None
-    if registry is None:
+    if registry is None and (config.has_auth or auth_settings is not None):
         try:
             st = app_state.index_status(check_live=False)
             if st.get("workspace_id"):
@@ -350,11 +391,16 @@ def build_mcp_server(
         except Exception:
             ws_id = None
 
-    verifier = token_verifier if token_verifier is not None else build_token_verifier(
-        config, workspace_id=ws_id
-    )
+    verifier = token_verifier
+    if verifier is None and (config.has_auth or auth_settings is not None):
+        from ontograph.mcp.auth import build_token_verifier
+
+        verifier = build_token_verifier(config, workspace_id=ws_id)
     auth_cfg = auth_settings
     if auth_cfg is None and config.has_oauth:
+        from mcp.server.auth.settings import AuthSettings
+        from pydantic import AnyHttpUrl
+
         auth_cfg = AuthSettings(
             issuer_url=AnyHttpUrl(str(config.issuer_url)),
             resource_server_url=AnyHttpUrl(str(config.resource_server_url)),
@@ -364,8 +410,8 @@ def build_mcp_server(
 
     mcp = MCPServer(
         name="ontograph",
-        title="OntoGraph Code Intelligence",
-        description="Local-first, read-only, budget-packed codebase intelligence MCP server.",
+        title="OntoGraph",
+        description="Local read-only code intelligence MCP.",
         instructions=SERVER_INSTRUCTIONS,
         version=__version__,
         token_verifier=verifier if auth_cfg is not None else None,
@@ -415,7 +461,7 @@ def build_mcp_server(
                 return await _run_bounded(
                     target_state,
                     ctx,
-                    lambda: handle_get_codebase_context(
+                    lambda: _handlers().handle_get_codebase_context(
                         target_state, c_args, output_mode=out_mode, protocol_version=proto
                     ),
                     budget=budget,
@@ -431,7 +477,7 @@ def build_mcp_server(
                 return await _run_bounded(
                     target_state,
                     ctx,
-                    lambda: handle_get_task_context(
+                    lambda: _handlers().handle_get_task_context(
                         target_state,
                         t_args,
                         output_mode=out_mode,
@@ -452,7 +498,7 @@ def build_mcp_server(
             return await _run_bounded(
                 target_state,
                 ctx,
-                lambda: handle_locate_bug(
+                lambda: _handlers().handle_locate_bug(
                     target_state,
                     b_args,
                     output_mode=out_mode,
@@ -495,10 +541,10 @@ def build_mcp_server(
             raw_syms = raw_syms[:8]
             if not raw_syms:
                 pol_e = target_state.budget_policy(budget)
-                doc_e, raw_e, _ = pack_error_response(
+                doc_e, raw_e, _ = _errors().pack_error_response(
                     ValueError("Provide 'symbol' or non-empty 'symbols' list."), pol_e
                 )
-                return format_call_tool_result(
+                err_res: CallToolResult = _handlers().format_call_tool_result(
                     doc_e,
                     raw_e,
                     output_mode=out_mode,
@@ -506,15 +552,32 @@ def build_mcp_server(
                     is_error=True,
                     wire_format=target_state.config.wire_format,
                 )
+                return err_res
 
-            def _run_one(sym_name: str, per_budget: BudgetArg | None) -> CallToolResult:
+            def _run_one(
+                sym_name: str,
+                per_budget: BudgetArg | None,
+                *,
+                per_sym_bytes: int | None = None,
+            ) -> CallToolResult:
+                from ontograph.context_packing.markdown_renderer import (
+                    MAX_INLINE_MARKDOWN_BYTES,
+                    clamp_inline_markdown,
+                )
+
+                sym_cap = (
+                    max(600, per_sym_bytes - 320)
+                    if (per_sym_bytes is not None and include_deps)
+                    else per_sym_bytes
+                )
                 f_args = FindSymbolArgs(symbol=sym_name, path_hint=path_hint, budget=per_budget)
-                sym_res = handle_find_symbol(
+                sym_res: CallToolResult = _handlers().handle_find_symbol(
                     target_state,
                     f_args,
                     output_mode=out_mode,
                     protocol_version=proto,
                     session_scope=sscope,
+                    max_bytes_override=sym_cap,
                 )
                 if (
                     not include_deps
@@ -524,10 +587,16 @@ def build_mcp_server(
                 ):
                     return sym_res
                 sym_txt = getattr(sym_res.content[0], "text", "")
-                if not isinstance(sym_txt, str) or sym_txt.lstrip().startswith(
-                    f"# Symbol: {sym_name}"
-                ) and "\n- ALREADY DELIVERED:" in sym_txt:
+                if not isinstance(sym_txt, str) or (
+                    sym_txt.lstrip().startswith(f"# Symbol: {sym_name}")
+                    and "\n- ALREADY DELIVERED:" in sym_txt
+                ):
                     return sym_res
+                dep_cap = (
+                    max(512, min(900, per_sym_bytes // 3))
+                    if per_sym_bytes is not None
+                    else None
+                )
                 d_args = TraceDependenciesArgs(
                     target=sym_name,
                     direction=direction,
@@ -536,12 +605,13 @@ def build_mcp_server(
                     max_edges=16,
                     budget="minimal",
                 )
-                dep_res = handle_trace_dependencies(
+                dep_res: CallToolResult = _handlers().handle_trace_dependencies(
                     target_state,
                     d_args,
                     output_mode=out_mode,
                     protocol_version=proto,
                     session_scope=sscope,
+                    max_bytes_override=dep_cap,
                 )
                 if not dep_res.is_error and dep_res.content:
                     dep_txt = getattr(dep_res.content[0], "text", "")
@@ -553,39 +623,78 @@ def build_mcp_server(
                     ):
                         from mcp.types import TextContent
 
+                        combined = clamp_inline_markdown(
+                            f"{sym_txt}\n\n{dep_txt}",
+                            per_sym_bytes or MAX_INLINE_MARKDOWN_BYTES,
+                        )
                         return CallToolResult(
-                            content=[TextContent(type="text", text=f"{sym_txt}\n\n{dep_txt}")],
+                            content=[TextContent(type="text", text=combined)],
                             structured_content=None,
                             is_error=False,
                         )
                 return sym_res
 
             def _run_inspect() -> CallToolResult:
+                from ontograph.context_packing.markdown_renderer import (
+                    MAX_INLINE_MARKDOWN_BYTES,
+                    clamp_inline_markdown,
+                )
+
                 if len(raw_syms) == 1:
-                    return _run_one(raw_syms[0], budget)
+                    single_res = _run_one(raw_syms[0], budget)
+                    raw_single_txt = (
+                        getattr(single_res.content[0], "text", None)
+                        if single_res.content
+                        else None
+                    )
+                    if (
+                        target_state.config.wire_format == "markdown"
+                        and isinstance(raw_single_txt, str)
+                    ):
+                        from mcp.types import TextContent
+
+                        clamped_s = clamp_inline_markdown(
+                            raw_single_txt, MAX_INLINE_MARKDOWN_BYTES
+                        )
+                        if clamped_s != raw_single_txt:
+                            return CallToolResult(
+                                content=[TextContent(type="text", text=clamped_s)],
+                                structured_content=None,
+                                is_error=single_res.is_error,
+                            )
+                    return single_res
                 from mcp.types import TextContent
 
                 chunks: list[str] = []
                 per_b: BudgetArg | None = budget or (
                     "minimal" if len(raw_syms) >= 3 else "balanced"
                 )
+                per_sym_bytes = max(
+                    1_200, (MAX_INLINE_MARKDOWN_BYTES - 400) // len(raw_syms)
+                )
                 any_ok = False
                 for sym_name in raw_syms:
-                    res = _run_one(sym_name, per_b)
+                    res = _run_one(sym_name, per_b, per_sym_bytes=per_sym_bytes)
                     if not res.is_error:
                         any_ok = True
                     if res.content:
                         txt = getattr(res.content[0], "text", "")
                         if isinstance(txt, str) and txt.strip():
-                            chunks.append(txt.strip())
+                            chunk = txt.strip()
+                            if target_state.config.wire_format == "markdown":
+                                chunk = clamp_inline_markdown(chunk, per_sym_bytes)
+                            chunks.append(chunk)
                     elif res.structured_content is not None:
                         import json as _json_sym
 
                         chunks.append(
                             _json_sym.dumps(res.structured_content, separators=(",", ":"))
                         )
+                joined = "\n\n---\n\n".join(chunks)
+                if target_state.config.wire_format == "markdown":
+                    joined = clamp_inline_markdown(joined, MAX_INLINE_MARKDOWN_BYTES)
                 return CallToolResult(
-                    content=[TextContent(type="text", text="\n\n---\n\n".join(chunks))],
+                    content=[TextContent(type="text", text=joined)],
                     structured_content=None,
                     is_error=not any_ok,
                 )
@@ -617,7 +726,7 @@ def build_mcp_server(
                 return await _run_bounded(
                     target_state,
                     ctx,
-                    lambda: handle_get_index_status(
+                    lambda: _handlers().handle_get_index_status(
                         target_state, st_args, output_mode=out_mode, protocol_version=proto
                     ),
                     budget=budget,
@@ -635,7 +744,7 @@ def build_mcp_server(
             return await _run_bounded(
                 target_state,
                 ctx,
-                lambda: handle_expand_context(
+                lambda: _handlers().handle_expand_context(
                     target_state,
                     e_args,
                     output_mode=out_mode,
@@ -670,7 +779,7 @@ def build_mcp_server(
             return await _run_bounded(
                 target_state,
                 ctx,
-                lambda: handle_get_codebase_context(
+                lambda: _handlers().handle_get_codebase_context(
                     target_state, args, output_mode=out_mode, protocol_version=proto
                 ),
                 budget=budget,
@@ -719,7 +828,7 @@ def build_mcp_server(
             return await _run_bounded(
                 target_state,
                 ctx,
-                lambda: handle_get_task_context(
+                lambda: _handlers().handle_get_task_context(
                     target_state,
                     args,
                     output_mode=out_mode,
@@ -774,7 +883,7 @@ def build_mcp_server(
             return await _run_bounded(
                 target_state,
                 ctx,
-                lambda: handle_locate_bug(
+                lambda: _handlers().handle_locate_bug(
                     target_state,
                     args,
                     output_mode=out_mode,
@@ -816,8 +925,8 @@ def build_mcp_server(
                 )
             except ValueError as exc:
                 pol = app_state.budget_policy(budget)
-                doc, raw, _ = pack_error_response(exc, pol)
-                return format_call_tool_result(
+                doc, raw, _ = _errors().pack_error_response(exc, pol)
+                err_fs: CallToolResult = _handlers().format_call_tool_result(
                     doc,
                     raw,
                     output_mode=out_mode,
@@ -825,6 +934,7 @@ def build_mcp_server(
                     is_error=True,
                     wire_format=config.wire_format,
                 )
+                return err_fs
             target_state, err = await _resolve_tool_state(config, app_state, registry, ctx, budget)
             if err is not None or target_state is None:
                 assert err is not None
@@ -833,7 +943,7 @@ def build_mcp_server(
             return await _run_bounded(
                 target_state,
                 ctx,
-                lambda: handle_find_symbol(
+                lambda: _handlers().handle_find_symbol(
                     target_state,
                     args,
                     output_mode=out_mode,
@@ -866,10 +976,10 @@ def build_mcp_server(
             out_mode = _effective_output_mode(config, ctx)
             if mode not in ("trace", "impact"):
                 pol = app_state.budget_policy(budget)
-                doc, raw, _ = pack_error_response(
+                doc, raw, _ = _errors().pack_error_response(
                     ValueError("mode must be 'trace' or 'impact'"), pol
                 )
-                return format_call_tool_result(
+                err_td: CallToolResult = _handlers().format_call_tool_result(
                     doc,
                     raw,
                     output_mode=out_mode,
@@ -877,6 +987,7 @@ def build_mcp_server(
                     is_error=True,
                     wire_format=config.wire_format,
                 )
+                return err_td
             args = TraceDependenciesArgs(
                 target=target,
                 mode=mode,  # type: ignore[arg-type]
@@ -897,7 +1008,7 @@ def build_mcp_server(
             return await _run_bounded(
                 target_state,
                 ctx,
-                lambda: handle_trace_dependencies(
+                lambda: _handlers().handle_trace_dependencies(
                     target_state,
                     args,
                     output_mode=out_mode,
@@ -940,7 +1051,7 @@ def build_mcp_server(
             return await _run_bounded(
                 target_state,
                 ctx,
-                lambda: handle_expand_context(
+                lambda: _handlers().handle_expand_context(
                     target_state,
                     args,
                     output_mode=out_mode,
@@ -971,7 +1082,7 @@ def build_mcp_server(
             return await _run_bounded(
                 target_state,
                 ctx,
-                lambda: handle_get_index_status(
+                lambda: _handlers().handle_get_index_status(
                     target_state, args, output_mode=out_mode, protocol_version=proto
                 ),
                 budget=budget,
@@ -983,9 +1094,21 @@ def build_mcp_server(
     for tool_name in active_tool_descs:
         tool_obj = mcp._tool_manager.get_tool(tool_name)
         if tool_obj is not None:
-            tool_obj.parameters["additionalProperties"] = False
+            compacted = _compact_json_schema_node(tool_obj.parameters)
+            if isinstance(compacted, dict):
+                compacted["additionalProperties"] = False
+                tool_obj.parameters = compacted
+            else:
+                tool_obj.parameters["additionalProperties"] = False
             props = tool_obj.parameters.get("properties", {})
             allowed_args_by_tool[tool_name] = frozenset(props.keys())
+
+    async def _on_initialized(_ctx: Any, _params: NotificationParams) -> None:
+        app_state.start_prewarm()
+
+    mcp._lowlevel_server.add_notification_handler(
+        "notifications/initialized", NotificationParams, _on_initialized
+    )
 
     class _RejectUnknownArgsMiddleware:
         async def __call__(self, req_ctx: Any, call_next: Any) -> Any:
@@ -998,14 +1121,14 @@ def build_mcp_server(
                     if extra:
                         app_state.metrics.record_error()
                         pol = app_state.budget_policy(None)
-                        doc, raw, _ = pack_error_response(
+                        doc, raw, _ = _errors().pack_error_response(
                             ValueError(
                                 f"Unknown argument {extra[0] if extra[0].isidentifier() else '?'}"
                                 f". {active_tool_descs[tname]}"
                             ),
                             pol,
                         )
-                        return format_call_tool_result(
+                        return _handlers().format_call_tool_result(
                             doc,
                             raw,
                             output_mode=app_state.config.output_mode,
@@ -1044,6 +1167,8 @@ class _RateLimitAndHeaderGuard:
             client = scope.get("client")
             key = str(client[0]) if client else "unknown"
             if not self._state.rate_limiter.allow(key):
+                from starlette.responses import JSONResponse
+
                 self._state.metrics.record_rate_limited()
                 resp = JSONResponse({"error": "rate_limit_exceeded"}, status_code=429)
                 await resp(scope, receive, send)
@@ -1068,6 +1193,15 @@ def build_http_app(
     auth_settings: AuthSettings | None = None,
 ) -> tuple[Starlette, MCPAppState]:
     """Build Streamable HTTP ASGI app with DNS-rebinding protection, limits, and /healthz."""
+    from mcp.server.auth.middleware.auth_context import AuthContextMiddleware
+    from mcp.server.auth.middleware.bearer_auth import BearerAuthBackend
+    from mcp.server.transport_security import TransportSecuritySettings
+    from starlette.middleware.authentication import AuthenticationMiddleware
+    from starlette.responses import JSONResponse
+    from starlette.routing import Route
+
+    from ontograph.mcp.auth import build_token_verifier
+
     mcp, app_state = build_mcp_server(
         config,
         state=state,

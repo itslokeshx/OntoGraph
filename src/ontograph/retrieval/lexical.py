@@ -736,16 +736,42 @@ def run_fts_bm25(
     fetch_cap = limit if (include_tests and include_docs) else min(max(limit * 3, 200), 2000)
     if docs_n > 5000:
         sql_cap = min(max(fetch_cap, 2048), 5000)
-        raw_fts_rows = snap.conn.execute(
-            "SELECT rowid, bm25(fts_files, ?, ?, ?, ?) AS s FROM fts_files "
-            "WHERE fts_files MATCH ? ORDER BY s ASC, rowid ASC LIMIT ?",
-            (w_p, w_i, w_l, w_b, fts_expr, sql_cap),
-        ).fetchall()
+        raw_fts_rows = list(
+            snap.conn.execute(
+                "SELECT rowid, bm25(fts_files, ?, ?, ?, ?) AS s FROM fts_files "
+                "WHERE fts_files MATCH ? ORDER BY s ASC, rowid ASC LIMIT ?",
+                (w_p, w_i, w_l, w_b, fts_expr, sql_cap),
+            ).fetchall()
+        )
     else:
-        raw_fts_rows = snap.conn.execute(
-            "SELECT rowid, bm25(fts_files, ?, ?, ?, ?) FROM fts_files WHERE fts_files MATCH ?",
-            (w_p, w_i, w_l, w_b, fts_expr),
-        ).fetchall()
+        raw_fts_rows = list(
+            snap.conn.execute(
+                "SELECT rowid, bm25(fts_files, ?, ?, ?, ?) FROM fts_files WHERE fts_files MATCH ?",
+                (w_p, w_i, w_l, w_b, fts_expr),
+            ).fetchall()
+        )
+    if include_docs:
+        from ontograph.storage.fts import has_doc_fts_table
+
+        if has_doc_fts_table(snap.conn):
+            if docs_n > 5000:
+                sql_cap_d = min(max(fetch_cap, 2048), 5000)
+                doc_fts_rows = snap.conn.execute(
+                    "SELECT rowid, bm25(fts_doc_files, ?, ?, ?, ?) AS s FROM fts_doc_files "
+                    "WHERE fts_doc_files MATCH ? ORDER BY s ASC, rowid ASC LIMIT ?",
+                    (w_p, w_i, w_l, w_b, fts_expr, sql_cap_d),
+                ).fetchall()
+            else:
+                doc_fts_rows = snap.conn.execute(
+                    "SELECT rowid, bm25(fts_doc_files, ?, ?, ?, ?) FROM fts_doc_files "
+                    "WHERE fts_doc_files MATCH ?",
+                    (w_p, w_i, w_l, w_b, fts_expr),
+                ).fetchall()
+            seen_r = {int(r[0]) for r in raw_fts_rows}
+            for dr in doc_fts_rows:
+                if int(dr[0]) not in seen_r:
+                    raw_fts_rows.append(dr)
+                    seen_r.add(int(dr[0]))
     all_bm25_by_id: dict[int, float] = {int(r[0]): float(r[1]) for r in raw_fts_rows}
     if len(raw_fts_rows) <= fetch_cap:
         top_pairs = sorted(raw_fts_rows, key=lambda x: (float(x[1]), int(x[0])))
@@ -1201,6 +1227,21 @@ def lookup_corpus_bm25_for_files(
         ).fetchall()
         for r in rows:
             out[int(r[0])] = float(r[1])
+    missing_fids = [fid for fid in want if fid not in out]
+    if missing_fids:
+        from ontograph.storage.fts import has_doc_fts_table
+
+        if has_doc_fts_table(snap.conn):
+            for i in range(0, len(missing_fids), 400):
+                chunk = missing_fids[i : i + 400]
+                ph = ",".join("?" for _ in chunk)
+                rows = snap.conn.execute(
+                    f"SELECT rowid, bm25(fts_doc_files, ?, ?, ?, ?) FROM fts_doc_files "
+                    f"WHERE fts_doc_files MATCH ? AND rowid IN ({ph})",
+                    (w_p, w_i, w_l, w_b, fts_expr, *chunk),
+                ).fetchall()
+                for r in rows:
+                    out[int(r[0])] = float(r[1])
     return out
 
 
@@ -1248,7 +1289,30 @@ def run_fts_bm25_prefix_recovery(
         "LIMIT ?"
     )
     fetch_cap = min(max(limit, 50), 250)
-    rows = snap.conn.execute(sql, (w_p, w_i, w_l, w_b, fts_expr, fetch_cap)).fetchall()
+    rows = list(snap.conn.execute(sql, (w_p, w_i, w_l, w_b, fts_expr, fetch_cap)).fetchall())
+    if include_docs:
+        from ontograph.storage.fts import has_doc_fts_table
+
+        if has_doc_fts_table(snap.conn):
+            sql_doc = (
+                "SELECT f.file_id, f.path, f.language, f.sha256, f.parse_status, "
+                "bm25(fts_doc_files, ?, ?, ?, ?) AS bm25_score, "
+                "d.path, d.identifiers, d.literals, d.body "
+                "FROM fts_doc_files "
+                "JOIN files f ON f.file_id = fts_doc_files.rowid "
+                "JOIN fts_docs d ON d.file_id = f.file_id "
+                "WHERE fts_doc_files MATCH ? "
+                "ORDER BY bm25_score ASC, f.path ASC, f.file_id ASC "
+                "LIMIT ?"
+            )
+            seen_p = {int(r[0]) for r in rows}
+            for dr in snap.conn.execute(
+                sql_doc, (w_p, w_i, w_l, w_b, fts_expr, fetch_cap)
+            ).fetchall():
+                if int(dr[0]) not in seen_p:
+                    rows.append(dr)
+                    seen_p.add(int(dr[0]))
+            rows.sort(key=lambda r: (float(r[5]), str(r[1]), int(r[0])))
     filtered = []
     for r in rows:
         p = str(r[1])

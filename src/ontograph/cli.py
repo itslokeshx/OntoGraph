@@ -12,25 +12,15 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from ontograph.api import (
-    IndexPolicy,
-    SyncOptions,
-    audit_snapshot,
-    export_graph_json,
-    find_symbol,
-    get_index_status,
-    neighbors,
-    pin_snapshot,
-    read_source,
-    sample_edges_for_review,
-    search_lexical,
-    sync,
-    traverse,
-)
-from ontograph.config import SCHEMA_VERSION, default_cache_root
+from ontograph.config import SCHEMA_VERSION, IndexPolicy, default_cache_root
 from ontograph.errors import OntoGraphError
 from ontograph.graph.ontology import ONTOLOGY_SCHEMA_HASH, RelationFamily
-from ontograph.index.languages import DEFAULT_REGISTRY
+
+
+def _api() -> Any:
+    from ontograph import api
+
+    return api
 
 
 def _emit(data: Any, *, as_json: bool, human_text: str) -> None:
@@ -52,6 +42,8 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         fts5_ok = False
     finally:
         con.close()
+
+    from ontograph.index.languages import DEFAULT_REGISTRY
 
     caps = DEFAULT_REGISTRY.doctor_capabilities()
     p0_ok = all(c.get("smoke_ok") for c in caps if c["support_level"] == "A")
@@ -110,7 +102,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         ws_info: dict[str, Any] | None = None
         if getattr(args, "workspace", None):
             cdir = Path(args.cache_dir) if args.cache_dir else None
-            ws_info = get_index_status(args.workspace, cache_dir=cdir, check_live=False)
+            ws_info = _api().get_index_status(args.workspace, cache_dir=cdir, check_live=False)
 
         # Safely verify production model bundle integrity without importing torch/lightgbm.
         from ontograph.inference.artifacts import (
@@ -278,6 +270,15 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
                 "active": False,
             },
         }
+        auto_ranker = (
+            "compact_gnn"
+            if (bundle_health["compact_gnn"]["bundle_verified"] and gnn_rt_ok)
+            else (
+                "lgb_tuned"
+                if (bundle_health["lightgbm_tuned"]["bundle_verified"] and lgb_pkg)
+                else "light_c1"
+            )
+        )
         mcp_info: dict[str, Any] = {
             "installed": mcp_ver is not None,
             "sdk_version": mcp_ver,
@@ -295,6 +296,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
             "supported_config_clients": list(ALL_CLIENTS),
             "default_bug_mode": "auto",
             "active_ranker": None,
+            "auto_selected_ranker": auto_ranker,
             "compact_gnn_numpy_torch_free": True,
             "optional_ml": {
                 "lightgbm": lgb_pkg,
@@ -318,7 +320,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
                 f" | latest_protocol={proto_ver or 'n/a'}",
                 "MCP transports: stdio (default), streamable-http (loopback default)",
                 f"MCP tools: {len(mcp_info['tools'])} read-only | "
-                f"gnn_backend={gnn_backend} "
+                f"auto_ranker={auto_ranker} | gnn_backend={gnn_backend} "
                 f"(torch-free={'yes' if gnn_backend == 'numpy' else 'no'}) | "
                 f"optional ML: lgb={lgb_pkg}, torch={torch_pkg}",
                 f"Model bundles ({mroot}): lgb_tuned={bundle_health['lightgbm_tuned']['status']}, "
@@ -331,6 +333,8 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
 
 
 def _cmd_index(args: argparse.Namespace) -> int:
+    from ontograph.index.pipeline import SyncOptions
+
     pol = IndexPolicy(
         cochange_enabled=not args.no_cochange,
         enable_scip_provider=bool(args.scip_index),
@@ -386,7 +390,7 @@ def _cmd_index(args: argparse.Namespace) -> int:
         sys.stderr.write(f"{line}{' ' * pad}{sep}")
         sys.stderr.flush()
 
-    report = sync(
+    report = _api().sync(
         args.repo,
         opts,
         progress_callback=_cli_progress if show_progress else None,
@@ -427,7 +431,8 @@ def _resolve_cli_budget(args: argparse.Namespace) -> Any:
 
 def _cmd_stats(args: argparse.Namespace) -> int:
     cdir = Path(args.cache_dir) if args.cache_dir else None
-    status = get_index_status(args.repo, cache_dir=cdir, check_live=args.check_live)
+    repo_arg = args.workspace or args.repo or "."
+    status = _api().get_index_status(repo_arg, cache_dir=cdir, check_live=args.check_live)
     if args.budget is not None or args.budget_bytes is not None:
         from ontograph.context_packing.packers import pack_status_or_error
 
@@ -493,8 +498,9 @@ def _cmd_watch(args: argparse.Namespace) -> int:
 
 def _cmd_search(args: argparse.Namespace) -> int:
     cdir = Path(args.cache_dir) if args.cache_dir else None
-    with pin_snapshot(args.repo, cache_dir=cdir) as snap:
-        hits = search_lexical(snap, args.query, limit=args.limit)
+    api = _api()
+    with api.pin_snapshot(args.repo, cache_dir=cdir) as snap:
+        hits = api.search_lexical(snap, args.query, limit=args.limit)
         payload = {
             "snapshot_id": snap.snapshot_id,
             "query": args.query,
@@ -509,8 +515,9 @@ def _cmd_search(args: argparse.Namespace) -> int:
 
 def _cmd_symbol(args: argparse.Namespace) -> int:
     cdir = Path(args.cache_dir) if args.cache_dir else None
-    with pin_snapshot(args.repo, cache_dir=cdir) as snap:
-        hits = find_symbol(
+    api = _api()
+    with api.pin_snapshot(args.repo, cache_dir=cdir) as snap:
+        hits = api.find_symbol(
             snap, args.name, kind=args.kind, path_hint=args.path, limit=args.limit
         )
         payload = {
@@ -538,8 +545,9 @@ def _cmd_neighbors(args: argparse.Namespace) -> int:
     cdir = Path(args.cache_dir) if args.cache_dir else None
     node_arg: int | str = int(args.node) if args.node.isdigit() else args.node
     rels = _parse_relations(args.relation)
-    with pin_snapshot(args.repo, cache_dir=cdir) as snap:
-        nbrs = neighbors(
+    api = _api()
+    with api.pin_snapshot(args.repo, cache_dir=cdir) as snap:
+        nbrs = api.neighbors(
             snap,
             node_arg,
             direction=args.direction,
@@ -614,8 +622,9 @@ def _cmd_trace(args: argparse.Namespace) -> int:
     cdir = Path(args.cache_dir) if args.cache_dir else None
     node_arg: int | str = int(args.node) if args.node.isdigit() else args.node
     rels = _parse_relations(args.relation)
-    with pin_snapshot(args.repo, cache_dir=cdir) as snap:
-        steps = traverse(
+    api = _api()
+    with api.pin_snapshot(args.repo, cache_dir=cdir) as snap:
+        steps = api.traverse(
             snap,
             [node_arg],
             depth=args.depth,
@@ -636,8 +645,9 @@ def _cmd_trace(args: argparse.Namespace) -> int:
 
 def _cmd_audit(args: argparse.Namespace) -> int:
     cdir = Path(args.cache_dir) if args.cache_dir else None
-    with pin_snapshot(args.repo, cache_dir=cdir) as snap:
-        report = audit_snapshot(snap, verify_sources=True, reparse=args.reparse)
+    api = _api()
+    with api.pin_snapshot(args.repo, cache_dir=cdir) as snap:
+        report = api.audit_snapshot(snap, verify_sources=True, reparse=args.reparse)
         human = (
             f"Audit {snap.snapshot_id}: {'PASS' if report['valid'] else 'FAIL'} | "
             f"files={report['files_checked']}, byte_recovery={report['byte_recovery_pct']}%"
@@ -648,9 +658,10 @@ def _cmd_audit(args: argparse.Namespace) -> int:
 
 def _cmd_verify_source(args: argparse.Namespace) -> int:
     cdir = Path(args.cache_dir) if args.cache_dir else None
-    with pin_snapshot(args.repo, cache_dir=cdir) as snap:
+    api = _api()
+    with api.pin_snapshot(args.repo, cache_dir=cdir) as snap:
         if args.path:
-            sl = read_source(
+            sl = api.read_source(
                 snap,
                 args.path,
                 line_start=args.line_start,
@@ -672,7 +683,7 @@ def _cmd_verify_source(args: argparse.Namespace) -> int:
                 human_text=f"{sl.file_path} ({sl.sha256[:12]} stale={sl.stale}):\n{sl.text}",
             )
             return 0
-        report = audit_snapshot(snap, verify_sources=True, reparse=False)
+        report = api.audit_snapshot(snap, verify_sources=True, reparse=False)
         payload = {
             "snapshot_id": snap.snapshot_id,
             "files_checked": report["files_checked"],
@@ -693,8 +704,9 @@ def _cmd_verify_source(args: argparse.Namespace) -> int:
 
 def _cmd_sample_edges(args: argparse.Namespace) -> int:
     cdir = Path(args.cache_dir) if args.cache_dir else None
-    with pin_snapshot(args.repo, cache_dir=cdir) as snap:
-        samples = sample_edges_for_review(snap, n=args.n, seed=args.seed)
+    api = _api()
+    with api.pin_snapshot(args.repo, cache_dir=cdir) as snap:
+        samples = api.sample_edges_for_review(snap, n=args.n, seed=args.seed)
         if args.out:
             out_p = Path(args.out)
             out_p.parent.mkdir(parents=True, exist_ok=True)
@@ -798,8 +810,9 @@ def _cmd_storage(args: argparse.Namespace) -> int:
 
 def _cmd_export(args: argparse.Namespace) -> int:
     cdir = Path(args.cache_dir) if args.cache_dir else None
-    with pin_snapshot(args.repo, cache_dir=cdir) as snap:
-        data = export_graph_json(snap)
+    api = _api()
+    with api.pin_snapshot(args.repo, cache_dir=cdir) as snap:
+        data = api.export_graph_json(snap)
         serialized = json.dumps(data, indent=2)
         if args.out:
             Path(args.out).write_text(serialized + "\n", encoding="utf-8")
@@ -1725,7 +1738,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_idx.set_defaults(func=_cmd_index)
 
     p_stats = sub.add_parser("stats", help="Show index statistics and inventory denominators")
-    p_stats.add_argument("repo")
+    p_stats.add_argument(
+        "repo", nargs="?", default=None, help="Repository path (or use --workspace)"
+    )
+    p_stats.add_argument(
+        "--workspace", default=None, help="Repository path (alias for positional repo)"
+    )
     p_stats.add_argument("--check-live", action="store_true")
     p_stats.add_argument("--cache-dir", default=None)
     p_stats.add_argument("--budget", default=None, help="Phase 4D minimal|balanced|deep|<tokens>")

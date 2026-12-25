@@ -59,7 +59,11 @@ def _migrate_v1_to_v2(conn: sqlite3.Connection) -> None:
             )
 
         for stmt in DDL_STATEMENTS:
-            if "CREATE TABLE" in stmt or "CREATE INDEX" in stmt:
+            if (
+                "CREATE TABLE" in stmt
+                or "CREATE INDEX" in stmt
+                or "CREATE VIRTUAL TABLE IF NOT EXISTS fts_doc_files" in stmt
+            ):
                 conn.execute(stmt)
         conn.execute(
             "INSERT OR REPLACE INTO metadata(key, value) VALUES (?, ?)",
@@ -115,6 +119,12 @@ def initialize_or_verify_schema(conn: sqlite3.Connection) -> None:
                 "Incompatible ontology schema hash in existing database. "
                 "Preserve a backup and rebuild with --force."
             )
+
+    if not _table_exists(conn, "fts_doc_files"):
+        for stmt in DDL_STATEMENTS:
+            if "CREATE VIRTUAL TABLE IF NOT EXISTS fts_doc_files" in stmt:
+                conn.execute(stmt)
+                break
 
 
 def backup_and_reinitialize(db_path: Path) -> Path | None:

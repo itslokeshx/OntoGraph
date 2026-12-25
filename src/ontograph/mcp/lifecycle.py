@@ -2,36 +2,32 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import sys
 import threading
 import time
 from collections import OrderedDict, deque
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import anyio
 
-from ontograph.api import get_index_ready_meta, get_index_status
 from ontograph.config import default_workspace_cache_dir, workspace_id_for
 from ontograph.context_packing.budget import BudgetPolicy, resolve_budget_policy
-from ontograph.context_packing.expansion import BudgetedExpansionStore
 from ontograph.errors import SnapshotNotFoundError
-from ontograph.graph.reader import GraphReader
-from ontograph.index.lifecycle import LifecycleConfig, WorkspaceLifecycleManager
-from ontograph.inputs.contracts import InputLimits
-from ontograph.inputs.processor import InputProcessor
-from ontograph.intelligence.contracts import CodebaseContext
-from ontograph.intelligence.service import CodebaseIntelligenceService
 from ontograph.mcp.auth import WorkspaceAuthorizer
 from ontograph.mcp.config import MCPServerConfig
 from ontograph.mcp.observability import ServerMetrics, configure_mcp_logger
-from ontograph.snapshots import (
-    SnapshotHandle,
-    _acquire_generation_lease,
-    _release_generation_lease,
-    pin_snapshot,
-)
+
+if TYPE_CHECKING:
+    from ontograph.context_packing.expansion import BudgetedExpansionStore
+    from ontograph.graph.reader import GraphReader
+    from ontograph.index.lifecycle import WorkspaceLifecycleManager
+    from ontograph.inputs.processor import InputProcessor
+    from ontograph.intelligence.contracts import CodebaseContext
+    from ontograph.intelligence.service import CodebaseIntelligenceService
+    from ontograph.snapshots import SnapshotHandle
 
 
 class SlidingWindowRateLimiter:
@@ -78,13 +74,11 @@ class MCPAppState:
             if config.cache_dir is not None
             else default_workspace_cache_dir(self.authorizer.root)
         )
-        self.input_processor = InputProcessor(
-            limits=InputLimits(max_inline_log_bytes=config.effective_inline_log_max_bytes)
-        )
-        self.expansions = BudgetedExpansionStore(
-            max_handles=config.max_expansion_handles,
-            ttl_s=config.expansion_ttl_s,
-        )
+        self._input_processor: InputProcessor | None = None
+        self._expansions: BudgetedExpansionStore | None = None
+        self._intelligence: CodebaseIntelligenceService | None = None
+        self._lifecycle: WorkspaceLifecycleManager | None = None
+        self._lazy_lock = threading.RLock()
         self._graph_cache_lock = threading.Lock()
         self._cached_graph_key: tuple[int, str, str] | None = None
         self._cached_graph: GraphReader | None = None
@@ -95,32 +89,134 @@ class MCPAppState:
         )
         self._session_pins_lock = threading.Lock()
         self._session_pinned_gen: OrderedDict[str, tuple[int, str]] = OrderedDict()
-        self.intelligence = CodebaseIntelligenceService(
-            expansion_store=self.expansions,
-            expansion_ttl_s=config.expansion_ttl_s,
-            max_expansion_handles=config.max_expansion_handles,
-            snapshot_opener=self._open_cached_snapshot,
-        )
         self.metrics = ServerMetrics()
         self.rate_limiter = SlidingWindowRateLimiter(max_per_minute=config.rate_limit_per_minute)
         self.initial_wait_lock = anyio.Lock()
         self._concurrency: anyio.Semaphore | None = None
         self._bug_engine: Any = None
         self._bug_engine_lock = threading.Lock()
-        self.lifecycle = WorkspaceLifecycleManager(
-            self.authorizer.root,
-            cache_dir=self.cache_dir,
-            config=LifecycleConfig(
-                auto_first_index=config.auto_index,
-                live_sync=config.live_sync,
-                max_concurrent_jobs=config.max_concurrent_index_jobs,
-                debounce_ms=config.index_debounce_ms,
-                max_queue_size=config.index_max_queue_size,
-                max_cache_bytes=config.max_cache_bytes,
-            ),
-        )
+        self._prewarm_lock = threading.Lock()
+        self._prewarm_started = False
+        self._closed = False
         if not config.dynamic_workspace and (config.auto_index or config.live_sync):
             self.lifecycle.ensure_started(force_reconcile=config.live_sync)
+
+    @property
+    def input_processor(self) -> InputProcessor:
+        if self._input_processor is None:
+            with self._lazy_lock:
+                if self._input_processor is None:
+                    from ontograph.inputs.contracts import InputLimits
+                    from ontograph.inputs.processor import InputProcessor
+
+                    self._input_processor = InputProcessor(
+                        limits=InputLimits(
+                            max_inline_log_bytes=self.config.effective_inline_log_max_bytes
+                        )
+                    )
+        return self._input_processor
+
+    @input_processor.setter
+    def input_processor(self, value: InputProcessor) -> None:
+        with self._lazy_lock:
+            self._input_processor = value
+
+    @property
+    def expansions(self) -> BudgetedExpansionStore:
+        if self._expansions is None:
+            with self._lazy_lock:
+                if self._expansions is None:
+                    from ontograph.context_packing.expansion import BudgetedExpansionStore
+
+                    self._expansions = BudgetedExpansionStore(
+                        max_handles=self.config.max_expansion_handles,
+                        ttl_s=self.config.expansion_ttl_s,
+                    )
+        return self._expansions
+
+    @expansions.setter
+    def expansions(self, value: BudgetedExpansionStore) -> None:
+        with self._lazy_lock:
+            self._expansions = value
+
+    @property
+    def intelligence(self) -> CodebaseIntelligenceService:
+        if self._intelligence is None:
+            with self._lazy_lock:
+                if self._intelligence is None:
+                    from ontograph.intelligence.service import CodebaseIntelligenceService
+
+                    self._intelligence = CodebaseIntelligenceService(
+                        expansion_store=self.expansions,
+                        expansion_ttl_s=self.config.expansion_ttl_s,
+                        max_expansion_handles=self.config.max_expansion_handles,
+                        snapshot_opener=self._open_cached_snapshot,
+                    )
+        return self._intelligence
+
+    @intelligence.setter
+    def intelligence(self, value: CodebaseIntelligenceService) -> None:
+        with self._lazy_lock:
+            self._intelligence = value
+
+    @property
+    def lifecycle(self) -> WorkspaceLifecycleManager:
+        if self._lifecycle is None:
+            with self._lazy_lock:
+                if self._lifecycle is None:
+                    from ontograph.index.lifecycle import (
+                        LifecycleConfig,
+                        WorkspaceLifecycleManager,
+                    )
+
+                    self._lifecycle = WorkspaceLifecycleManager(
+                        self.authorizer.root,
+                        cache_dir=self.cache_dir,
+                        config=LifecycleConfig(
+                            auto_first_index=self.config.auto_index,
+                            live_sync=self.config.live_sync,
+                            max_concurrent_jobs=self.config.max_concurrent_index_jobs,
+                            debounce_ms=self.config.index_debounce_ms,
+                            max_queue_size=self.config.index_max_queue_size,
+                            max_cache_bytes=self.config.max_cache_bytes,
+                        ),
+                    )
+        return self._lifecycle
+
+    @lifecycle.setter
+    def lifecycle(self, value: WorkspaceLifecycleManager) -> None:
+        with self._lazy_lock:
+            self._lifecycle = value
+
+    def start_prewarm(self) -> None:
+        """Pre-warm read-only Snapshot + NumPy compact_gnn weights on a daemon thread."""
+        if self.config.dynamic_workspace or self._closed:
+            return
+        with self._prewarm_lock:
+            if self._prewarm_started:
+                return
+            self._prewarm_started = True
+        threading.Thread(
+            target=self._prewarm_worker,
+            name=f"ontograph-prewarm-{self.workspace_id[:8]}",
+            daemon=True,
+        ).start()
+
+    def _prewarm_worker(self) -> None:
+        if self._closed:
+            return
+        with contextlib.suppress(Exception):
+            snap, _st = self.open_snapshot(check_live=False)
+            snap.close()
+        if self._closed:
+            return
+        if self.config.default_bug_mode in ("auto", "graph"):
+            with contextlib.suppress(Exception):
+                from ontograph.inference.gnn_ranker import resolve_gnn_backend
+
+                if resolve_gnn_backend() == "numpy":
+                    eng = self.get_bug_engine()
+                    eng.prewarm_numpy_gnn()
 
     def get_semaphore(self) -> anyio.Semaphore:
         if self._concurrency is None:
@@ -132,6 +228,8 @@ class MCPAppState:
         return resolve_budget_policy(target)
 
     def index_status(self, *, check_live: bool = False) -> dict[str, Any]:
+        from ontograph.api import get_index_status
+
         return get_index_status(
             self.authorizer.root,
             cache_dir=self.cache_dir,
@@ -147,6 +245,9 @@ class MCPAppState:
         validate_checksums: bool,
     ) -> GraphReader:
         """Cache the immutable mmap OGCSR v1 GraphReader pinned by a reader lease."""
+        from ontograph.graph.reader import GraphReader
+        from ontograph.snapshots import _acquire_generation_lease, _release_generation_lease
+
         key = (generation, manifest_sha, str(graph_dir))
         with self._graph_cache_lock:
             if self._cached_graph is not None and self._cached_graph_key == key:
@@ -168,6 +269,8 @@ class MCPAppState:
     def _open_cached_snapshot(
         self, workspace: str | Path, *, cache_dir: Path | None = None
     ) -> SnapshotHandle:
+        from ontograph.snapshots import pin_snapshot
+
         return pin_snapshot(
             workspace,
             cache_dir=cache_dir,
@@ -232,6 +335,9 @@ class MCPAppState:
         session_scope: str = "",
         refresh_pin: bool = False,
     ) -> tuple[SnapshotHandle, dict[str, Any]]:
+        from ontograph.api import get_index_ready_meta
+        from ontograph.snapshots import pin_snapshot
+
         status = (
             self.index_status(check_live=True)
             if check_live
@@ -345,7 +451,9 @@ class MCPAppState:
         }
 
     def close(self) -> None:
-        self.lifecycle.close()
+        self._closed = True
+        if self._lifecycle is not None:
+            self._lifecycle.close()
         self._bug_engine = None
         with self._graph_cache_lock:
             old_lease = self._cached_graph_lease
@@ -355,6 +463,8 @@ class MCPAppState:
         with self._context_cache_lock:
             self._context_cache.clear()
         if old_lease is not None:
+            from ontograph.snapshots import _release_generation_lease
+
             _release_generation_lease(*old_lease)
 
 

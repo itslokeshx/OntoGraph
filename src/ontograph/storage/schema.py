@@ -194,6 +194,17 @@ DDL_STATEMENTS: tuple[str, ...] = (
     )
     """,
     """
+    CREATE VIRTUAL TABLE IF NOT EXISTS fts_doc_files USING fts5(
+        path,
+        identifiers,
+        literals,
+        body,
+        content='fts_docs',
+        content_rowid='file_id',
+        tokenize='unicode61 tokenchars _'
+    )
+    """,
+    """
     CREATE TABLE IF NOT EXISTS cards (
         node_id INTEGER PRIMARY KEY,
         card_schema TEXT NOT NULL,

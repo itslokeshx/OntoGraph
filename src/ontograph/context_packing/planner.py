@@ -179,7 +179,7 @@ def plan_evidence_bundle(
             (chosen.span.line_start, chosen.span.line_end)
         )
 
-    if remaining_pool and used_bytes < int(max_evidence_bytes * 0.72) and max_spans_per_file >= 2:
+    if remaining_pool and used_bytes < int(max_evidence_bytes * 0.85) and max_spans_per_file >= 2:
         fill_cap = max(max_spans_per_file, 4)
         while remaining_pool and used_bytes < int(max_evidence_bytes * 0.85):
             best_idx = -1
@@ -187,7 +187,17 @@ def plan_evidence_bundle(
             best_cost = 0
             for idx, cand in enumerate(remaining_pool):
                 novel_c = cand.concepts - covered_concepts
-                if not novel_c and not cand.is_callee_of_primary and not cand.is_primary:
+                is_top1_backfill = (
+                    (cand.path == primary.path or cand.file_rank == 1)
+                    and spans_per_file.get(cand.path, 0) < 3
+                    and cand.base_score > 0.0
+                )
+                if (
+                    not novel_c
+                    and not cand.is_callee_of_primary
+                    and not cand.is_primary
+                    and not is_top1_backfill
+                ):
                     continue
                 if cand.path not in covered_paths and not (
                     cand.connected and len(covered_paths) < max_files
@@ -208,6 +218,8 @@ def plan_evidence_bundle(
                 sc_fill = cand.base_score + 4.0 * len(novel_c)
                 if cand.is_callee_of_primary:
                     sc_fill += 6.0
+                if cand.path == primary.path:
+                    sc_fill += 3.0
                 if sc_fill > best_score:
                     best_score = sc_fill
                     best_idx = idx

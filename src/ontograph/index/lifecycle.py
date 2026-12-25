@@ -13,14 +13,14 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from ontograph.api import get_index_status
 from ontograph.config import IndexPolicy, default_workspace_cache_dir, workspace_id_for
 from ontograph.errors import IndexCancelledError, StorageLockError
-from ontograph.index.pipeline import SyncOptions, sync_workspace
-from ontograph.index.watcher import WorkspaceWatcher
 from ontograph.workspace import WorkspaceJail, ensure_private_dir
+
+if TYPE_CHECKING:
+    from ontograph.index.watcher import WorkspaceWatcher
 
 
 class LifecycleState(StrEnum):
@@ -319,6 +319,8 @@ class WorkspaceLifecycleManager:
                     raise IndexCancelledError("Indexing cancelled while waiting for slot.")
                 acquired = sem.acquire(timeout=0.1)
             self._poll_control_file()
+            from ontograph.index.pipeline import SyncOptions, sync_workspace
+
             rep = sync_workspace(
                 self.jail.root,
                 SyncOptions(
@@ -356,6 +358,8 @@ class WorkspaceLifecycleManager:
             )
             return False
         except IndexCancelledError as exc:
+            from ontograph.api import get_index_status
+
             st_disk = get_index_status(self.jail.root, cache_dir=self.cache_dir, check_live=False)
             ready = bool(st_disk.get("ready"))
             self._update_snapshot(
@@ -390,6 +394,8 @@ class WorkspaceLifecycleManager:
             self._cancel_evt.clear()
             self._pause_evt.clear()
             clear_control_command(self.cache_dir)
+            from ontograph.api import get_index_status
+
             st_disk = get_index_status(self.jail.root, cache_dir=self.cache_dir, check_live=False)
             init_state = (
                 LifecycleState.UPDATING
@@ -442,6 +448,8 @@ class WorkspaceLifecycleManager:
             if self._watch_thread is not None and self._watch_thread.is_alive():
                 return False
             self._stop_watch_evt.clear()
+            from ontograph.index.watcher import WorkspaceWatcher
+
             watcher = WorkspaceWatcher(
                 self.jail.root,
                 policy=self.policy,
@@ -496,6 +504,8 @@ class WorkspaceLifecycleManager:
                         self._update_snapshot(queue_depth=q_depth)
                     elif (time.monotonic() - last_idle_check) >= self.config.idle_sync_interval_s:
                         last_idle_check = time.monotonic()
+                        from ontograph.api import get_index_status
+
                         st_disk = get_index_status(
                             self.jail.root, cache_dir=self.cache_dir, check_live=False
                         )
@@ -517,6 +527,8 @@ class WorkspaceLifecycleManager:
         return True
 
     def ensure_started(self, *, force_reconcile: bool = False) -> None:
+        from ontograph.api import get_index_status
+
         st_disk = get_index_status(self.jail.root, cache_dir=self.cache_dir, check_live=False)
         if not st_disk.get("ready"):
             if self.config.auto_first_index:
@@ -536,6 +548,8 @@ class WorkspaceLifecycleManager:
     def resume(self) -> dict[str, Any]:
         self._pause_evt.clear()
         clear_control_command(self.cache_dir)
+        from ontograph.api import get_index_status
+
         st_disk = get_index_status(self.jail.root, cache_dir=self.cache_dir, check_live=False)
         nxt = LifecycleState.READY if st_disk.get("ready") else LifecycleState.INDEXING
         return self._update_snapshot(state=nxt.value, stage="resumed")
@@ -564,6 +578,8 @@ class WorkspaceLifecycleManager:
 
     def status(self) -> dict[str, Any]:
         """Return honest combined lifecycle status without blocking or mutating disk."""
+        from ontograph.api import get_index_status
+
         st_disk = get_index_status(self.jail.root, cache_dir=self.cache_dir, check_live=False)
         ready = bool(st_disk.get("ready"))
         disk_gen = int(st_disk.get("generation", 0) or 0)

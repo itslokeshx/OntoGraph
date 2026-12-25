@@ -291,6 +291,438 @@ def _escape_like_pattern(raw: str) -> str:
     return raw.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
+def _extraction_structural_sig(
+    ext: ExtractionResult, *, include_spans: bool
+) -> tuple[Any, ...]:
+    syms: tuple[Any, ...]
+    imps: tuple[Any, ...]
+    exps: tuple[Any, ...]
+    calls: tuple[Any, ...]
+    uis: tuple[Any, ...]
+    https: tuple[Any, ...]
+    datas: tuple[Any, ...]
+    if include_spans:
+        syms = tuple(
+            (
+                s.qualname,
+                s.short_name,
+                s.subtype,
+                s.parent_qualname,
+                s.signature,
+                s.is_exported,
+                s.is_static,
+                s.is_async,
+                s.is_test,
+                s.decorators,
+                s.superclasses,
+                tuple(sorted(s.param_types.items())),
+                tuple(sorted(s.local_var_types.items())),
+                tuple(sorted(s.destructuring_bindings.items())),
+                tuple(sorted(s.var_bindings.items())),
+                s.param_names,
+                s.is_object_property,
+                s.reliability,
+                s.byte_start,
+                s.byte_end,
+                s.line_start,
+                s.line_end,
+            )
+            for s in ext.symbols
+        )
+        imps = tuple(
+            (
+                i.scope_qualname,
+                i.module_specifier,
+                i.imported_names,
+                i.is_reexport,
+                i.is_require,
+                i.relative_level,
+                i.byte_start,
+                i.byte_end,
+                i.line_start,
+                i.line_end,
+            )
+            for i in ext.imports
+        )
+        exps = tuple(
+            (
+                e.exported_name,
+                e.local_name,
+                e.source_specifier,
+                e.is_default,
+                e.is_star,
+                e.byte_start,
+                e.byte_end,
+                e.line_start,
+                e.line_end,
+            )
+            for e in ext.exports
+        )
+        calls = tuple(
+            (
+                c.owner_qualname,
+                c.raw_name,
+                c.raw_expr,
+                c.receiver_expr,
+                c.arity,
+                c.is_constructor,
+                c.reliability,
+                c.byte_start,
+                c.byte_end,
+                c.line_start,
+                c.line_end,
+            )
+            for c in ext.calls
+        )
+        uis = tuple(
+            (
+                u.owner_qualname,
+                u.fact_kind,
+                u.component_name,
+                u.handler_expr,
+                u.event_name,
+                u.byte_start,
+                u.byte_end,
+                u.line_start,
+                u.line_end,
+            )
+            for u in ext.ui_facts
+        )
+        https = tuple(
+            (
+                h.owner_qualname,
+                h.fact_kind,
+                h.method,
+                h.raw_path,
+                h.handler_expr,
+                h.framework,
+                h.router_var,
+                h.mount_target,
+                h.handler_exprs,
+                h.receiver_expr,
+                h.receiver_kind,
+                h.router_scope,
+                h.has_dynamic_leading_segment,
+                h.byte_start,
+                h.byte_end,
+                h.line_start,
+                h.line_end,
+            )
+            for h in ext.http_facts
+        )
+        datas = tuple(
+            (
+                d.owner_qualname,
+                d.domain,
+                d.entity_key,
+                d.access_mode,
+                d.byte_start,
+                d.byte_end,
+                d.line_start,
+                d.line_end,
+            )
+            for d in ext.data_facts
+        )
+    else:
+        syms = tuple(
+            (
+                s.qualname,
+                s.short_name,
+                s.subtype,
+                s.parent_qualname,
+                s.signature,
+                s.is_exported,
+                s.is_static,
+                s.is_async,
+                s.is_test,
+                s.decorators,
+                s.superclasses,
+                tuple(sorted(s.param_types.items())),
+                tuple(sorted(s.local_var_types.items())),
+                tuple(sorted(s.destructuring_bindings.items())),
+                tuple(sorted(s.var_bindings.items())),
+                s.param_names,
+                s.is_object_property,
+                s.reliability,
+            )
+            for s in ext.symbols
+        )
+        imps = tuple(
+            (
+                i.scope_qualname,
+                i.module_specifier,
+                i.imported_names,
+                i.is_reexport,
+                i.is_require,
+                i.relative_level,
+            )
+            for i in ext.imports
+        )
+        exps = tuple(
+            (e.exported_name, e.local_name, e.source_specifier, e.is_default, e.is_star)
+            for e in ext.exports
+        )
+        calls = tuple(
+            (
+                c.owner_qualname,
+                c.raw_name,
+                c.raw_expr,
+                c.receiver_expr,
+                c.arity,
+                c.is_constructor,
+                c.reliability,
+            )
+            for c in ext.calls
+        )
+        uis = tuple(
+            (u.owner_qualname, u.fact_kind, u.component_name, u.handler_expr, u.event_name)
+            for u in ext.ui_facts
+        )
+        https = tuple(
+            (
+                h.owner_qualname,
+                h.fact_kind,
+                h.method,
+                h.raw_path,
+                h.handler_expr,
+                h.framework,
+                h.router_var,
+                h.mount_target,
+                h.handler_exprs,
+                h.receiver_expr,
+                h.receiver_kind,
+                h.router_scope,
+                h.has_dynamic_leading_segment,
+            )
+            for h in ext.http_facts
+        )
+        datas = tuple(
+            (d.owner_qualname, d.domain, d.entity_key, d.access_mode) for d in ext.data_facts
+        )
+    return (
+        ext.language,
+        ext.parse_status,
+        ext.has_syntax_errors,
+        tuple(sorted(ext.string_constants.items())),
+        tuple(sorted(ext.http_client_bindings.items())),
+        tuple(sorted(ext.express_bindings.items())),
+        tuple(sorted(ext.web_bindings.items())),
+        tuple(sorted(ext.compound_exports.items())),
+        syms,
+        imps,
+        exps,
+        calls,
+        uis,
+        https,
+        datas,
+    )
+
+
+def _prepare_body_only_fast_path(
+    conn: sqlite3.Connection,
+    active_affected: set[str],
+    newly_parsed: dict[str, ExtractionResult],
+    new_surfaces: dict[str, FileSurface],
+    eligible_entries: dict[str, InventoryEntry],
+    registry: LanguageRegistry,
+) -> dict[str, Any] | None:
+    """Verify changed files only modified body/comments and prepare SQL-only span updates."""
+    from ontograph.index.delta import load_old_surfaces
+    from ontograph.index.incremental import deserialize_extraction, is_config_affecting_path
+    from ontograph.resolve.symbols import symbol_node_key
+
+    if not active_affected or len(active_affected) > 64:
+        return None
+    paths_sorted = sorted(active_affected)
+    for p in paths_sorted:
+        if (
+            p not in newly_parsed
+            or p not in new_surfaces
+            or p not in eligible_entries
+            or is_config_affecting_path(p)
+        ):
+            return None
+
+    old_surfaces = load_old_surfaces(conn, active_affected)
+    for p in paths_sorted:
+        old_s = old_surfaces.get(p)
+        new_s = new_surfaces[p]
+        if old_s is None:
+            return None
+        if (
+            old_s.exports_digest != new_s.exports_digest
+            or old_s.free_names != new_s.free_names
+            or old_s.routes != new_s.routes
+            or old_s.data_keys != new_s.data_keys
+            or old_s.cfg_dir != new_s.cfg_dir
+            or old_s.mount_targets != new_s.mount_targets
+        ):
+            return None
+
+    ph = ",".join("?" for _ in paths_sorted)
+    file_rows = {
+        str(r[0]): (int(r[1]), str(r[2]), str(r[3]), str(r[4]))
+        for r in conn.execute(
+            f"SELECT path, file_id, sha256, language, parse_status "
+            f"FROM files WHERE path IN ({ph})",
+            paths_sorted,
+        ).fetchall()
+    }
+    if len(file_rows) != len(paths_sorted):
+        return None
+
+    old_blobs: dict[str, bytes] = {}
+    for r in conn.execute(
+        f"SELECT path, sha256, language, parser_version, payload "
+        f"FROM extraction_cache WHERE path IN ({ph})",
+        paths_sorted,
+    ).fetchall():
+        rp = str(r[0])
+        _fid, old_sha, old_lang, _old_ps = file_rows[rp]
+        spec = registry.get(old_lang)
+        want_pver = spec.parser_version if spec else "builtin"
+        if str(r[1]) == old_sha and str(r[2]) == old_lang and str(r[3]) == want_pver:
+            old_blobs[rp] = bytes(r[4])
+    if len(old_blobs) != len(paths_sorted):
+        return None
+
+    node_span_updates: list[tuple[int, int, int, int, str]] = []
+    ref_replacements: dict[str, list[tuple[Any, ...]]] = {}
+    edge_span_updates: list[tuple[int, int, int, int, str, int]] = []
+    decl_lines_updates: list[tuple[str, str]] = []
+
+    for p in paths_sorted:
+        old_ext = deserialize_extraction(old_blobs[p])
+        new_ext = newly_parsed[p]
+        if _extraction_structural_sig(old_ext, include_spans=False) != _extraction_structural_sig(
+            new_ext, include_spans=False
+        ):
+            return None
+        if _extraction_structural_sig(old_ext, include_spans=True) == _extraction_structural_sig(
+            new_ext, include_spans=True
+        ):
+            continue
+
+        # Pure span/line shift inside file p (e.g. comment/whitespace inserted above symbols)
+        unres_cnt = int(
+            conn.execute(
+                "SELECT COUNT(*) FROM nodes WHERE file_path = ? AND kind = ?",
+                (p, int(NodeKind.UNRESOLVED)),
+            ).fetchone()[0]
+        )
+        if unres_cnt > 0:
+            return None
+
+        span_map: dict[tuple[int, int], tuple[int, int, int, int]] = {}
+        span_pairs: list[tuple[Any, Any]] = [
+            *zip(old_ext.symbols, new_ext.symbols, strict=True),
+            *zip(old_ext.imports, new_ext.imports, strict=True),
+            *zip(old_ext.calls, new_ext.calls, strict=True),
+            *zip(old_ext.ui_facts, new_ext.ui_facts, strict=True),
+            *zip(old_ext.http_facts, new_ext.http_facts, strict=True),
+            *zip(old_ext.data_facts, new_ext.data_facts, strict=True),
+        ]
+        for o_it, n_it in span_pairs:
+            okey = (int(o_it.byte_start), int(o_it.byte_end))
+            nval = (
+                int(n_it.byte_start),
+                int(n_it.byte_end),
+                int(n_it.line_start),
+                int(n_it.line_end),
+            )
+            prev_v = span_map.get(okey)
+            if prev_v is not None and prev_v != nval:
+                return None
+            span_map[okey] = nval
+
+        for sym in new_ext.symbols:
+            skey = symbol_node_key(p, sym.qualname, sym.subtype)
+            node_span_updates.append(
+                (sym.byte_start, sym.byte_end, sym.line_start, sym.line_end, skey)
+            )
+
+        existing_refs = conn.execute(
+            "SELECT ref_key, owner_node_id, owner_key, source_file_id, source_file, raw_name, "
+            "kind, byte_start, byte_end, line_start, line_end, receiver_expr, arity, "
+            "resolution_status, target_node_id, target_key, confidence, provenance, evidence_json "
+            "FROM refs WHERE source_file = ?",
+            (p,),
+        ).fetchall()
+        if existing_refs:
+            new_ref_rows: list[tuple[Any, ...]] = []
+            seen_rkeys: set[str] = set()
+            for rr in existing_refs:
+                rk_old = str(rr[0])
+                obs, obe = int(rr[7]), int(rr[8])
+                if obs == 0 and obe == 0:
+                    mapped = (0, 0, int(rr[9]), int(rr[10]))
+                    rk_new = rk_old
+                else:
+                    mapped_opt = span_map.get((obs, obe))
+                    if mapped_opt is None:
+                        return None
+                    mapped = mapped_opt
+                    suffix = f":{obs}"
+                    if not rk_old.endswith(suffix):
+                        return None
+                    rk_new = f"{rk_old[:-len(suffix)]}:{mapped[0]}"
+                if rk_new in seen_rkeys:
+                    return None
+                seen_rkeys.add(rk_new)
+                new_ref_rows.append(
+                    (
+                        rk_new,
+                        rr[1],
+                        rr[2],
+                        rr[3],
+                        rr[4],
+                        rr[5],
+                        rr[6],
+                        mapped[0],
+                        mapped[1],
+                        mapped[2],
+                        mapped[3],
+                        rr[11],
+                        rr[12],
+                        rr[13],
+                        rr[14],
+                        rr[15],
+                        rr[16],
+                        rr[17],
+                        rr[18],
+                    )
+                )
+            ref_replacements[p] = new_ref_rows
+
+        new_sha = str(eligible_entries[p].sha256 or "")
+        for er in conn.execute(
+            "SELECT edge_id, byte_start, byte_end, line_start, line_end "
+            "FROM edges WHERE source_file = ?",
+            (p,),
+        ).fetchall():
+            eid = int(er[0])
+            obs, obe = int(er[1]), int(er[2])
+            if obs == 0 and obe == 0:
+                continue
+            mapped_opt = span_map.get((obs, obe))
+            if mapped_opt is None:
+                return None
+            edge_span_updates.append(
+                (mapped_opt[0], mapped_opt[1], mapped_opt[2], mapped_opt[3], new_sha, eid)
+            )
+        if old_surfaces[p].decl_lines_digest != new_surfaces[p].decl_lines_digest:
+            decl_lines_updates.append((new_surfaces[p].decl_lines_digest, p))
+
+    return {
+        "paths": paths_sorted,
+        "file_rows": file_rows,
+        "node_span_updates": node_span_updates,
+        "ref_replacements": ref_replacements,
+        "edge_span_updates": edge_span_updates,
+        "decl_lines_updates": decl_lines_updates,
+    }
+
+
 def _publish_lexical_snapshot(
     *,
     conn: sqlite3.Connection,
@@ -897,7 +1329,7 @@ def sync_workspace(
                 can_fast_delta
                 and (jail.root / ".git").exists()
                 and not prev_git_dirty_overflow
-                and prev_dirty_cnt == 0
+                and not pol.allow_paths
             ):
                 cur_gh, cur_gd, cur_gov = _collect_git_dirty_snapshot(jail.root)
                 observed_git_head = cur_gh
@@ -1101,15 +1533,18 @@ def sync_workspace(
 
             cur_history_key = opts.base_commit or "HEAD"
             if opts.base_commit is None and inv.git_repo and pol.cochange_enabled:
-                try:
-                    cur_history_key = subprocess.check_output(
-                        ["git", "rev-parse", "HEAD"],
-                        cwd=jail.root,
-                        stderr=subprocess.DEVNULL,
-                        text=True,
-                    ).strip()
-                except (OSError, subprocess.CalledProcessError):
-                    cur_history_key = "HEAD"
+                if observed_git_head:
+                    cur_history_key = observed_git_head
+                else:
+                    try:
+                        cur_history_key = subprocess.check_output(
+                            ["git", "rev-parse", "HEAD"],
+                            cwd=jail.root,
+                            stderr=subprocess.DEVNULL,
+                            text=True,
+                        ).strip()
+                    except (OSError, subprocess.CalledProcessError):
+                        cur_history_key = "HEAD"
 
             history_changed = (
                 last_ready_gen > 0
@@ -1826,6 +2261,28 @@ def sync_workspace(
                 change_plan.full_rebuild_reason is None
                 and change_plan.expected_work_counts.get("cochange_only") == 1
             )
+            body_only_plan: dict[str, Any] | None = None
+            if (
+                change_plan.full_rebuild_reason is None
+                and not only_cochange
+                and not history_changed
+                and not scip_changed
+                and not (eff_scip_enabled and eff_scip_path is not None)
+                and last_ready_gen > 0
+                and not change_plan.added_paths
+                and not change_plan.removed_paths
+                and not change_plan.moved_pairs
+                and bool(change_plan.changed_paths)
+                and active_affected == set(change_plan.changed_paths)
+            ):
+                body_only_plan = _prepare_body_only_fast_path(
+                    conn,
+                    active_affected,
+                    newly_parsed,
+                    new_surfaces,
+                    eligible_entries,
+                    registry,
+                )
 
             cochange = CoChangeAnalysis([], inv.git_repo, False, None, 0, 0)
             extractions: dict[str, ExtractionResult] = {}
@@ -1850,6 +2307,10 @@ def sync_workspace(
                         generation=next_gen,
                     )
                 timings["cochange"] = (time.perf_counter() - t0_co) * 1000.0
+            elif body_only_plan is not None:
+                extractions = {p: newly_parsed[p] for p in body_only_plan["paths"]}
+                timings["resolve"] = 0.0
+                timings["cochange"] = 0.0
             elif change_plan.full_rebuild_reason is not None:
                 if used_fast_dirty:
                     used_fast_dirty = False
@@ -3138,6 +3599,214 @@ def sync_workspace(
                     inv.contents.clear()
                     ctx_table = None
                     gc.collect()
+                elif body_only_plan is not None:
+                    # Body/comment-only fast path: skip resolution & OGCSR rebuild
+                    wc["ogcsr_topology_changed"] = 0
+                    wc["body_only_fast_path"] = 1
+                    bo_paths: list[str] = body_only_plan["paths"]
+                    bo_file_rows: dict[str, tuple[int, str, str, str]] = body_only_plan[
+                        "file_rows"
+                    ]
+                    bo_inv_by_path = {e.path: e for e in final_inventory}
+                    bo_gs_rows: list[tuple[int, str, str]] = []
+                    for bp in bo_paths:
+                        ent_b = bo_inv_by_path.get(bp, eligible_entries[bp])
+                        ext_b = newly_parsed[bp]
+                        fid_b, old_sha_b, _old_lang_b, old_pstat_b = bo_file_rows[bp]
+                        assert ent_b.sha256 is not None
+                        pstat_b = str(ext_b.parse_status)
+                        stored_sz_b = cas.stored_size(ent_b.sha256)
+                        comp_sz_b = stored_sz_b if stored_sz_b is not None else ent_b.size
+                        conn.execute(
+                            "INSERT OR IGNORE INTO source_blobs(sha256, size, compressed_size, "
+                            "encoding, encoding_reliable, line_ending, bom, ref_count, "
+                            "created_gen) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)",
+                            (
+                                ent_b.sha256,
+                                ent_b.size,
+                                comp_sz_b,
+                                ent_b.encoding or "utf-8",
+                                int(ent_b.encoding_reliable),
+                                ent_b.line_ending or "none",
+                                None,
+                                next_gen,
+                            ),
+                        )
+                        conn.execute(
+                            "INSERT OR REPLACE INTO inventory(path, entry_kind, status, reason, "
+                            "language, support_level, size, mtime_ns, sha256, parse_status, "
+                            "git_tracked, is_binary, encoding, encoding_reliable, line_ending, "
+                            "generation, policy_version) "
+                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            (
+                                ent_b.path,
+                                str(ent_b.entry_kind),
+                                str(ent_b.status),
+                                ent_b.reason,
+                                ent_b.language,
+                                ent_b.support_level,
+                                ent_b.size,
+                                ent_b.mtime_ns,
+                                ent_b.sha256,
+                                pstat_b,
+                                int(ent_b.git_tracked),
+                                int(ent_b.is_binary),
+                                ent_b.encoding,
+                                int(ent_b.encoding_reliable),
+                                ent_b.line_ending,
+                                next_gen,
+                                inv.policy_version,
+                            ),
+                        )
+                        wc["sql_inventory_touched"] += 1
+                        conn.execute(
+                            "UPDATE files SET language=?, sha256=?, size=?, mtime_ns=?, "
+                            "parse_status=?, generation=?, encoding=?, encoding_reliable=?, "
+                            "line_ending=? WHERE file_id=?",
+                            (
+                                ent_b.language or "text",
+                                ent_b.sha256,
+                                ent_b.size,
+                                ent_b.mtime_ns,
+                                pstat_b,
+                                next_gen,
+                                ent_b.encoding or "utf-8",
+                                int(ent_b.encoding_reliable),
+                                ent_b.line_ending or "none",
+                                fid_b,
+                            ),
+                        )
+                        if old_sha_b != ent_b.sha256 or old_pstat_b != pstat_b:
+                            wc["sql_files_touched"] += 1
+                        if old_sha_b != ent_b.sha256:
+                            if used_fast_dirty:
+                                if last_ready_gen > 0:
+                                    bo_gs_rows.append((last_ready_gen, bp, old_sha_b))
+                                bo_gs_rows.append((next_gen, bp, ent_b.sha256))
+                            if bp in inv.contents:
+                                rb_b, obs_b = inv.contents[bp]
+                                body_b = (
+                                    obs_b.text
+                                    if obs_b.text is not None
+                                    else _decode_source_bytes(rb_b, ent_b.encoding)
+                                )
+                            else:
+                                body_b = _decode_source_bytes(
+                                    cas.recover_bytes(ent_b.sha256), ent_b.encoding
+                                )
+                            upsert_fts_document(
+                                conn,
+                                fid_b,
+                                bp,
+                                ext_b.identifiers_text,
+                                ext_b.literals_text,
+                                body_b,
+                            )
+                            wc["sql_fts_touched"] += 1
+                        fnode_r = conn.execute(
+                            "SELECT node_id, metadata_json FROM nodes WHERE symbol_key = ?",
+                            (f"file:{bp}",),
+                        ).fetchone()
+                        if fnode_r is not None:
+                            try:
+                                fmeta = json.loads(str(fnode_r[1] or "{}"))
+                            except json.JSONDecodeError:
+                                fmeta = {}
+                            if isinstance(fmeta, dict) and fmeta.get("sha256") != ent_b.sha256:
+                                fmeta["sha256"] = ent_b.sha256
+                                conn.execute(
+                                    "UPDATE nodes SET metadata_json = ? WHERE node_id = ?",
+                                    (json.dumps(fmeta, sort_keys=True), int(fnode_r[0])),
+                                )
+                        conn.execute(
+                            "UPDATE edges SET source_sha256 = ?, generation = ? "
+                            "WHERE source_file = ?",
+                            (ent_b.sha256, next_gen, bp),
+                        )
+                    if used_fast_dirty and last_ready_gen > 0:
+                        if bo_gs_rows:
+                            conn.executemany(
+                                "INSERT OR REPLACE INTO generation_sources(gen, path, sha256) "
+                                "VALUES (?, ?, ?)",
+                                bo_gs_rows,
+                            )
+                    else:
+                        conn.execute(
+                            "INSERT OR REPLACE INTO generation_sources(gen, path, sha256) "
+                            "SELECT ?, path, sha256 FROM files",
+                            (next_gen,),
+                        )
+                    if body_only_plan["node_span_updates"]:
+                        conn.executemany(
+                            "UPDATE nodes SET byte_start=?, byte_end=?, line_start=?, "
+                            "line_end=? WHERE symbol_key=?",
+                            body_only_plan["node_span_updates"],
+                        )
+                        wc["sql_nodes_updated"] += len(body_only_plan["node_span_updates"])
+                    for rp_b, new_rrows in body_only_plan["ref_replacements"].items():
+                        conn.execute("DELETE FROM refs WHERE source_file = ?", (rp_b,))
+                        conn.executemany(
+                            "INSERT INTO refs(ref_key, owner_node_id, owner_key, source_file_id, "
+                            "source_file, raw_name, kind, byte_start, byte_end, line_start, "
+                            "line_end, receiver_expr, arity, resolution_status, target_node_id, "
+                            "target_key, confidence, provenance, evidence_json) "
+                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            new_rrows,
+                        )
+                        wc["sql_refs_updated"] += len(new_rrows)
+                    if body_only_plan["edge_span_updates"]:
+                        conn.executemany(
+                            "UPDATE edges SET byte_start=?, byte_end=?, line_start=?, "
+                            "line_end=?, source_sha256=?, generation=? WHERE edge_id=?",
+                            [
+                                (bs, be, ls, le, sha, next_gen, eid)
+                                for bs, be, ls, le, sha, eid in body_only_plan["edge_span_updates"]
+                            ],
+                        )
+                        wc["sql_edges_updated"] += len(body_only_plan["edge_span_updates"])
+                    if body_only_plan["decl_lines_updates"]:
+                        conn.executemany(
+                            "UPDATE file_surfaces SET decl_lines_digest = ? WHERE file_path = ?",
+                            body_only_plan["decl_lines_updates"],
+                        )
+                    if used_fast_dirty and bo_paths:
+                        import hashlib as _hl_bo
+
+                        for dm in sorted({posixpath.dirname(p) for p in bo_paths}):
+                            if dm:
+                                esc_dm = _escape_like_pattern(dm)
+                                d_rows = conn.execute(
+                                    "SELECT path, mtime_ns, sha256 FROM files "
+                                    "WHERE path LIKE ? ESCAPE '\\' ORDER BY path ASC",
+                                    (f"{esc_dm}/%",),
+                                ).fetchall()
+                            else:
+                                d_rows = conn.execute(
+                                    "SELECT path, mtime_ns, sha256 FROM files "
+                                    "WHERE instr(path, '/') = 0 ORDER BY path ASC"
+                                ).fetchall()
+                            kids_d = [
+                                (posixpath.basename(str(r[0])), int(r[1]), str(r[2]))
+                                for r in d_rows
+                                if posixpath.dirname(str(r[0])) == dm
+                            ]
+                            if not kids_d:
+                                conn.execute("DELETE FROM dir_merkle WHERE rel_dir = ?", (dm,))
+                                continue
+                            kids_d.sort()
+                            h_d = _hl_bo.sha256()
+                            for kn, km, ks in kids_d:
+                                h_d.update(f"{kn}:{km}:{ks}\n".encode())
+                            try:
+                                d_mt = os.stat(jail.root / dm if dm else jail.root).st_mtime_ns
+                            except OSError:
+                                d_mt = 0
+                            conn.execute(
+                                "INSERT OR REPLACE INTO dir_merkle"
+                                "(rel_dir, mtime_ns, child_count, subtree_hash, generation) "
+                                "VALUES (?, ?, ?, ?, ?)",
+                                (dm, d_mt, len(kids_d), h_d.hexdigest()[:16], next_gen),
+                            )
                 else:
                     # Surgical delta reconciliation
                     assert ctx_table is not None

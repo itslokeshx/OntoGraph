@@ -41,6 +41,9 @@ _DOC_SECTION_SUFFIXES: tuple[str, ...] = (".md", ".markdown", ".rst", ".txt")
 _CONTAINER_SUBTYPES: frozenset[str] = frozenset(
     {"class", "interface", "struct", "enum", "trait", "type", "type_alias", "module", "namespace"}
 )
+_STRUCTURAL_CONTAINER_SUBTYPES: frozenset[str] = frozenset(
+    {"class", "module", "namespace", "interface"}
+)
 _PASSIVE_TYPE_SUBTYPES: frozenset[str] = frozenset(
     {"interface", "type", "type_alias", "enum", "struct", "typedef", "protocol", "record"}
 )
@@ -530,6 +533,7 @@ class Selection:
     anchored: bool
     trivial_stub: bool = False
     wide_container: bool = False
+    superseded_by_child: bool = False
     passive_type: bool = False
     kind: str = ""
     breakdown: SelectionBreakdown | None = None
@@ -549,6 +553,7 @@ class Selection:
         *,
         expand_short_lines: int = 12,
         expand_short_bytes: int = 480,
+        max_lines: int | None = None,
     ) -> tuple[int, int, str, bool, bool, bool]:
         start, end = self.start, self.end
         lines = self.lines
@@ -558,18 +563,39 @@ class Selection:
             and len("\n".join(lines).encode()) <= min(expand_short_bytes, cap)
         ):
             start, end = 1, len(lines)
+        if max_lines is not None and max_lines > 0 and (end - start + 1) > max_lines:
+            foc = self.focus if start <= self.focus <= end else start
+            b_ls, b_le = _find_enclosing_branch(
+                lines, start, end, foc, hash_comments=hash_comments
+            )
+            if (b_le - b_ls + 1) <= max_lines:
+                lo, hi = b_ls, b_le
+                while (hi - lo + 1) < max_lines and (lo > start or hi < end):
+                    if lo > start and (hi >= end or (b_ls - lo) <= (hi - b_le)):
+                        lo -= 1
+                    elif hi < end:
+                        hi += 1
+                    else:
+                        break
+                start, end = lo, hi
+            else:
+                half = max_lines // 2
+                w_lo = max(start, foc - half)
+                w_hi = min(end, w_lo + max_lines - 1)
+                w_lo = max(start, w_hi - max_lines + 1)
+                start, end = w_lo, w_hi
         raw_est = sum(len(s.encode()) + 1 for s in lines[start - 1 : end]) - 1
         if raw_est > cap and self.start < self.end:
             b_ls, b_le = _find_enclosing_branch(
-                lines, self.start, self.end, self.focus, hash_comments=hash_comments
+                lines, start, end, self.focus, hash_comments=hash_comments
             )
             branch_est = sum(len(s.encode()) + 1 for s in lines[b_ls - 1 : b_le]) - 1
             if branch_est <= cap:
                 lo, hi = b_ls, b_le
                 used = branch_est
-                while used < cap and (lo > self.start or hi < self.end):
-                    can_up = lo > self.start
-                    can_dn = hi < self.end
+                while used < cap and (lo > start or hi < end):
+                    can_up = lo > start
+                    can_dn = hi < end
                     pick_up = can_up and (not can_dn or (b_ls - lo) <= (hi - b_le))
                     cand = (lo - 1) if pick_up else (hi + 1)
                     cost = 1 + len(lines[cand - 1].encode())
@@ -610,6 +636,7 @@ class Selection:
         expand_short_lines: int = 12,
         expand_short_bytes: int = 480,
         fold_min_lines: int = 36,
+        max_lines: int | None = None,
     ) -> tuple[int, int, str, bool, bool, bool, bool]:
         lines = self.lines
         span_len = self.end - self.start + 1
@@ -625,12 +652,13 @@ class Selection:
                 query_terms=query_terms,
                 hash_comments=hash_comments,
             )
-            if did_fold and f_txt:
+            if did_fold and f_txt and (max_lines is None or f_txt.count("\n") + 1 <= max_lines):
                 return f_ls, f_le, f_txt, bool(f_red), False, False, True
         out_ls, out_le, text, red, complete, whole = self.render(
             cap,
             expand_short_lines=expand_short_lines,
             expand_short_bytes=expand_short_bytes,
+            max_lines=max_lines,
         )
         return out_ls, out_le, text, red, complete, whole, False
 
@@ -839,6 +867,7 @@ def select_spans(
 
     results: list[Selection] = []
     q_concept_set = set(vocabulary)
+    raw_q_terms_low = {t.lower() for t in terms}
 
     for fdata in staged_files:
         path = fdata["path"]
@@ -867,24 +896,28 @@ def select_spans(
             span_len = end - start + 1
             raw_trivial = _is_trivial_declaration(lines, start, end, hash_comments=hash_comments)
             trivial_stub = (not contains) and raw_trivial and not (prefer_definitions and direct)
-            encloses_named_child = (
+            wide_container = (
+                (not contains) and (sub_low in _STRUCTURAL_CONTAINER_SUBTYPES) and span_len > 60
+            )
+            parent_concepts = set(body_concepts) | set(fields)
+            superseded_by_child = (
                 (not contains)
                 and (not direct)
                 and (not is_container)
                 and span_len > 120
+                and bool(parent_concepts)
                 and any(
                     other is not rec
                     and not other["is_container"]
                     and other["start"] >= start
                     and other["end"] <= end
+                    and (other["end"] - other["start"] + 1) >= 10
                     and (other["end"] - other["start"]) < (end - start)
                     and "<anon" not in other["short"]
-                    and bool(other["body_concepts"] or other["fields"])
+                    and len((set(other["body_concepts"]) | set(other["fields"])) & parent_concepts)
+                    >= 0.8 * len(parent_concepts)
                     for other in file_cands
                 )
-            )
-            wide_container = (not contains) and (
-                (is_container and span_len > 60) or encloses_named_child
             )
             passive_type = (
                 (not contains)
@@ -939,10 +972,19 @@ def select_spans(
                 pen -= 8.0
             if trivial_stub:
                 pen -= 10.0
-            if wide_container:
+            if wide_container or superseded_by_child:
                 pen -= 15.0
             if passive_type:
                 pen -= 18.0
+            if (
+                not is_container
+                and not direct
+                and not contains
+                and short.startswith("_")
+                and not (short.startswith("__") and short.endswith("__"))
+                and short.lower() not in raw_q_terms_low
+            ):
+                pen -= 2.0
 
             enc_bonus = 0.0
             if not is_container and not trivial_stub and body_concepts:
@@ -1003,6 +1045,7 @@ def select_spans(
                     direct or contains,
                     trivial_stub=trivial_stub,
                     wide_container=wide_container,
+                    superseded_by_child=superseded_by_child,
                     passive_type=passive_type,
                     kind=sub_low,
                     breakdown=bd,
@@ -1010,7 +1053,10 @@ def select_spans(
             )
 
         has_behavioral = any(
-            not c.trivial_stub and not c.wide_container and not c.passive_type
+            not c.trivial_stub
+            and not c.wide_container
+            and not c.superseded_by_child
+            and not c.passive_type
             for c in candidates_in_file
         )
         candidates_in_file.sort(
@@ -1018,7 +1064,12 @@ def select_spans(
                 0
                 if (
                     not has_behavioral
-                    or (not c.trivial_stub and not c.wide_container and not c.passive_type)
+                    or (
+                        not c.trivial_stub
+                        and not c.wide_container
+                        and not c.superseded_by_child
+                        and not c.passive_type
+                    )
                 )
                 else 1,
                 -c.score,
@@ -1051,7 +1102,10 @@ def select_spans(
             beh_list = [
                 c
                 for c in candidates_in_file
-                if not c.trivial_stub and not c.wide_container and not c.passive_type
+                if not c.trivial_stub
+                and not c.wide_container
+                and not c.superseded_by_child
+                and not c.passive_type
             ]
             dedup_list: list[Selection] = []
             for cand_s in beh_list or candidates_in_file:

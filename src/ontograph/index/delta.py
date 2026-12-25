@@ -214,7 +214,15 @@ def producer_keys_for_path(
     path_changed: bool,
 ) -> set[str]:
     """Generate dependency keys invalidated when `rel_path` is added, edited, or deleted."""
-    keys: set[str] = {f"file:{rel_path}"}
+    keys: set[str] = set()
+    if (
+        path_changed
+        or old_surface is None
+        or new_surface is None
+        or old_surface.exports_digest != new_surface.exports_digest
+        or old_surface.cfg_dir != new_surface.cfg_dir
+    ):
+        keys.add(f"file:{rel_path}")
     if path_changed:
         stem = _strip_known_ext(rel_path)
         keys.add(f"cand:{stem}")
@@ -584,9 +592,6 @@ def plan_and_expand_closure(
             or is_path_mut
         ):
             propagate_files.add(p)
-        elif old_s.decl_lines_digest != new_s.decl_lines_digest:
-            # Export signatures unchanged, only line numbers shifted -> direct callers update
-            direct_only_dependents.update(_query_consumers_for_keys(conn, {f"file:{p}"}))
 
         # Mounted router consistency: wake mounters or mounted child routers & route consumers
         old_r = set(old_s.routes) if old_s else set()

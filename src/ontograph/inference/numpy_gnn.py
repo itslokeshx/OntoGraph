@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import math
+from typing import Any
 
 import numpy as np
-from scipy.special import erf
 
 from ontograph.inference.contracts import ArtifactVerificationError
 from ontograph.training.batching import GraphBatchInputs
 from ontograph.training.gnn import GNNConfig
+
+_ERF_FN: Any = None
 
 _INV_SQRT2 = np.float32(1.0 / math.sqrt(2.0))
 _LN_EPS = np.float32(1e-5)
@@ -41,9 +43,14 @@ def _layer_norm(
 
 
 def _gelu(x: np.ndarray) -> np.ndarray:
+    global _ERF_FN
+    if _ERF_FN is None:
+        from scipy.special import erf
+
+        _ERF_FN = erf
     half = np.float32(0.5)
     one = np.float32(1.0)
-    return np.asarray(half * x * (one + erf(x * _INV_SQRT2)), dtype=np.float32)
+    return np.asarray(half * x * (one + _ERF_FN(x * _INV_SQRT2)), dtype=np.float32)
 
 
 def _leaky_relu(x: np.ndarray, slope: np.float32 = _LEAKY_SLOPE) -> np.ndarray:

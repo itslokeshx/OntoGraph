@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import PurePosixPath
 from typing import Any
 
-from ontograph.context_packing.excerpts import compact_verbose_docstrings
+from ontograph.context_packing.excerpts import clip_text_unicode_safe, compact_verbose_docstrings
 from ontograph.retrieval.lexical import is_test_path
 
 _EXT_LANG: dict[str, str] = {
@@ -68,6 +68,89 @@ def _code_fence(text: str, lang: str) -> list[str]:
 MAX_INLINE_MARKDOWN_BYTES = 9_800
 
 
+def _fence_prefix_run(line: str) -> tuple[int, str]:
+    stripped = line.lstrip()
+    if not stripped.startswith("```"):
+        return 0, ""
+    n = 0
+    while n < len(stripped) and stripped[n] == "`":
+        n += 1
+    return n, stripped[n:].strip()
+
+
+def clamp_inline_markdown(
+    text: str,
+    max_bytes: int = MAX_INLINE_MARKDOWN_BYTES,
+    *,
+    handle: str | None = None,
+) -> str:
+    """Guarantee valid UTF-8 Markdown <= max_bytes with balanced code fences."""
+    if max_bytes <= 0:
+        return ""
+    if len(text.encode("utf-8", "replace")) <= max_bytes:
+        return text
+    footer = (
+        f"... [truncated; use expand_context(handle={handle!r})]"
+        if handle
+        else "... [truncated; use expand_context(handle=...)]"
+    )
+    footer_b = len(footer.encode("utf-8"))
+    if footer_b >= max_bytes:
+        clipped, _ = clip_text_unicode_safe(footer, max_bytes)
+        return clipped
+
+    lines = text.splitlines()
+    kept: list[str] = []
+    used = 0
+    open_fence_len = 0
+    for ln in lines:
+        ln_b = len(ln.encode("utf-8", "replace"))
+        sep_b = 1 if kept else 0
+        run_n, info = _fence_prefix_run(ln)
+        next_open = open_fence_len
+        if run_n >= 3:
+            if open_fence_len == 0:
+                next_open = run_n
+            elif run_n >= open_fence_len and not info:
+                next_open = 0
+        close_b = (1 + next_open) if next_open > 0 else 0
+        tail_b = close_b + 1 + footer_b
+        if used + sep_b + ln_b + tail_b <= max_bytes:
+            kept.append(ln)
+            used += sep_b + ln_b
+            open_fence_len = next_open
+        else:
+            break
+
+    if not kept and lines:
+        avail = max_bytes - 1 - footer_b
+        if avail > 0:
+            first_clip, _ = clip_text_unicode_safe(lines[0], avail)
+            if first_clip:
+                kept.append(first_clip)
+                run_n, _info = _fence_prefix_run(first_clip)
+                if run_n >= 3:
+                    open_fence_len = run_n
+                    first_len = len(first_clip.encode("utf-8"))
+                    if first_len + 1 + open_fence_len + 1 + footer_b > max_bytes:
+                        kept.clear()
+                        open_fence_len = 0
+
+    if open_fence_len > 0:
+        kept.append("`" * open_fence_len)
+    kept.append(footer)
+    out = "\n".join(kept)
+    if len(out.encode("utf-8", "replace")) > max_bytes:
+        clipped, _ = clip_text_unicode_safe(out, max_bytes)
+        return clipped
+    return out
+
+
+def _drop_item_body(it: dict[str, Any]) -> None:
+    for k_drop in ("ex", "spans", "complete", "whole", "ls", "le", "folded", "partial"):
+        it.pop(k_drop, None)
+
+
 def cap_bug_markdown_doc(
     doc: dict[str, Any], *, omit_tests: bool = False
 ) -> tuple[dict[str, Any], str]:
@@ -90,7 +173,34 @@ def cap_bug_markdown_doc(
         if len(cand.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
             return trimmed, cand
 
-    # Pass 2: pop trailing secondary sibling spans (never primary body)
+    # Pass 2: drop lower-ranked non-primary file bodies (#3, #4, ...) first
+    for idx in range(len(items) - 1, 1, -1):
+        it = items[idx]
+        if it.get("primary") or not it.get("ex"):
+            continue
+        _drop_item_body(it)
+        cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
+        if len(cand.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
+            return trimmed, cand
+
+    # Pass 2b: trim secondary spans then body of remaining non-primary files (e.g. #2)
+    for it in reversed(items):
+        if it.get("primary"):
+            continue
+        spans = it.get("spans")
+        while isinstance(spans, list) and spans:
+            it["spans"] = list(spans[:-1])
+            spans = it["spans"]
+            cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
+            if len(cand.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
+                return trimmed, cand
+        if it.get("ex"):
+            _drop_item_body(it)
+            cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
+            if len(cand.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
+                return trimmed, cand
+
+    # Pass 3: only now pop trailing secondary spans from primary (#1) file
     while True:
         popped = False
         for it in reversed(items):
@@ -105,17 +215,16 @@ def cap_bug_markdown_doc(
         if len(cand.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
             return trimmed, cand
 
-    # Pass 3: drop non-primary file bodies from lowest rank upward and clear delivery flags
-    for it in reversed(items):
-        if it.get("primary") or not it.get("ex"):
-            continue
-        for k_drop in ("ex", "spans", "complete", "whole", "ls", "le", "folded", "partial"):
-            it.pop(k_drop, None)
-        cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
-        if len(cand.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
-            return trimmed, cand
-
-    return trimmed, _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
+    # Pass 4: clamp oversized primary excerpt safely to guarantee <= MAX_INLINE_MARKDOWN_BYTES
+    for it in items:
+        if it.get("ex"):
+            it.pop("complete", None)
+            it.pop("whole", None)
+            it["partial"] = True
+    cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
+    cont_list = trimmed.get("cont")
+    cont_hint = str(cont_list[0]) if isinstance(cont_list, list) and cont_list else None
+    return trimmed, clamp_inline_markdown(cand, MAX_INLINE_MARKDOWN_BYTES, handle=cont_hint)
 
 
 def _render_bug_localization(doc: dict[str, Any], *, omit_tests: bool = False) -> str:
@@ -480,21 +589,31 @@ def _render_status_or_error(doc: dict[str, Any]) -> str:
 def render_pack_markdown(doc: dict[str, Any], *, omit_tests: bool = False) -> str:
     """Render any packed `ontograph-pack-v1` response dict into lean, token-native Markdown."""
     rtype = str(doc.get("type") or "")
+    cont_list = doc.get("cont")
+    cont_hint = str(cont_list[0]) if isinstance(cont_list, list) and cont_list else None
     if rtype == "bug_localization":
         return _render_bug_localization(doc, omit_tests=omit_tests)
     if rtype == "task_context":
-        return _render_task_context(doc)
+        return clamp_inline_markdown(_render_task_context(doc), handle=cont_hint)
     if rtype == "symbol_lookup":
-        return _render_symbol_lookup(doc)
+        return clamp_inline_markdown(_render_symbol_lookup(doc), handle=cont_hint)
     if rtype == "dependency_trace":
-        return _render_dependency_trace(doc)
+        return clamp_inline_markdown(_render_dependency_trace(doc), handle=cont_hint)
     if rtype == "change_impact":
-        return _render_change_impact(doc)
+        return clamp_inline_markdown(_render_change_impact(doc), handle=cont_hint)
     if rtype == "codebase_context":
-        return _render_codebase_context(doc)
+        return clamp_inline_markdown(_render_codebase_context(doc), handle=cont_hint)
     if rtype == "expansion":
-        return _render_expansion(doc)
-    return _render_status_or_error(doc)
+        exp_h = doc.get("h") or cont_hint
+        return clamp_inline_markdown(
+            _render_expansion(doc), handle=str(exp_h) if exp_h else None
+        )
+    return clamp_inline_markdown(_render_status_or_error(doc), handle=cont_hint)
 
 
-__all__ = ["render_pack_markdown"]
+__all__ = [
+    "MAX_INLINE_MARKDOWN_BYTES",
+    "cap_bug_markdown_doc",
+    "clamp_inline_markdown",
+    "render_pack_markdown",
+]

@@ -170,6 +170,16 @@ class InferenceEngine:
         )
         return scores, meta
 
+    def prewarm_numpy_gnn(self) -> bool:
+        """Warm Pure-NumPy Compact GNN weights in the background without setting active_ranker."""
+        if self._gnn.backend != "numpy" or self._gnn.loaded:
+            return self._gnn.loaded
+        with self._lock:
+            if self._gnn.backend != "numpy" or self._gnn.loaded:
+                return self._gnn.loaded
+            self._gnn.load()
+            return self._gnn.loaded
+
     def _try_compact_gnn(
         self,
         inputs: CandidateGraphInputs,

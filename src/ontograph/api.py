@@ -9,25 +9,26 @@ import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ontograph.config import IndexPolicy, default_workspace_cache_dir
-from ontograph.extractors import parse
 from ontograph.graph.models import SourceSlice
 from ontograph.graph.ontology import (
     ONTOLOGY_SCHEMA_HASH,
     NodeKind,
     RelationFamily,
 )
-from ontograph.graph.traversal import bounded_traverse, neighbors_for_node
-from ontograph.graph.validation import validate_graph_directory
 from ontograph.index.hashing import sha256_bytes
-from ontograph.index.inventory import InventoryStatus, ParseStatus, inventory
-from ontograph.index.pipeline import SyncOptions, SyncReport, sync_workspace
-from ontograph.snapshots import SnapshotHandle, pin_snapshot
 from ontograph.storage.database import check_database_integrity, open_database
 from ontograph.storage.fts import FtsSearchHit, search_fts
 from ontograph.workspace import WorkspaceJail
+
+if TYPE_CHECKING:
+    from ontograph.extractors import parse as parse
+    from ontograph.index.inventory import inventory as inventory
+    from ontograph.index.pipeline import SyncOptions, SyncReport
+    from ontograph.snapshots import SnapshotHandle as SnapshotHandle
+    from ontograph.snapshots import pin_snapshot as pin_snapshot
 
 
 @dataclass(frozen=True)
@@ -94,6 +95,8 @@ def sync(
     pause_event: threading.Event | None = None,
 ) -> SyncReport:
     """Synchronize (or freshly build) the workspace repository index."""
+    from ontograph.index.pipeline import sync_workspace
+
     return sync_workspace(
         workspace,
         options=options,
@@ -192,6 +195,8 @@ def neighbors(
     nid = snapshot.resolve_node_id(node)
     if nid is None:
         return []
+    from ontograph.graph.traversal import neighbors_for_node
+
     raw_hits = neighbors_for_node(
         snapshot.graph,
         nid,
@@ -252,6 +257,8 @@ def traverse(
     seed_ids = [nid for s in seeds if (nid := snapshot.resolve_node_id(s)) is not None]
     if not seed_ids:
         return []
+    from ontograph.graph.traversal import bounded_traverse
+
     steps = bounded_traverse(
         snapshot.graph,
         seed_ids,
@@ -601,9 +608,9 @@ def get_index_status(
         skipped_stages = [str(x) for x in caps_obj.get("skipped_stages", [])]
         cap_degraded = [str(x) for x in caps_obj.get("degraded_reasons", [])]
         degraded_all = list(dict.fromkeys([*degraded_ws, *cap_degraded]))
-        indexed_cnt = inv_counts.get(str(InventoryStatus.INDEXED), 0)
-        partial_cnt = inv_counts.get(str(InventoryStatus.PARTIAL), 0)
-        failed_cnt = inv_counts.get(str(InventoryStatus.FAILED), 0)
+        indexed_cnt = inv_counts.get("INDEXED", 0)
+        partial_cnt = inv_counts.get("PARTIAL", 0)
+        failed_cnt = inv_counts.get("FAILED", 0)
         admitted_cnt = indexed_cnt + partial_cnt + failed_cnt
 
         return {
@@ -636,9 +643,9 @@ def get_index_status(
             "indexed_files": indexed_cnt,
             "partial_files": partial_cnt,
             "failed_files": failed_cnt,
-            "excluded_entries": inv_counts.get(str(InventoryStatus.EXCLUDED), 0),
-            "parsed_files": parse_counts.get(str(ParseStatus.PARSED), 0),
-            "parse_failures": parse_counts.get(str(ParseStatus.FAILED), 0),
+            "excluded_entries": inv_counts.get("EXCLUDED", 0),
+            "parsed_files": parse_counts.get("PARSED", 0),
+            "parse_failures": parse_counts.get("FAILED", 0),
             "languages": dict(sorted(lang_counts.items())),
             "nodes": dict(sorted(node_counts.items())),
             "raw_refs": sum(ref_counts.values()),
@@ -760,6 +767,8 @@ def audit_snapshot(
     # Validate OGCSR v1 binary graph
     graph_ok = True
     try:
+        from ontograph.graph.validation import validate_graph_directory
+
         validate_graph_directory(snapshot.graph.graph_dir)
     except Exception as exc:
         graph_ok = False
@@ -796,7 +805,9 @@ def audit_snapshot(
                 continue
             recovered_ok += 1
             if reparse:
-                ext = parse(raw, str(fr["language"]), fpath)
+                from ontograph.extractors import parse as _parse_fn
+
+                ext = _parse_fn(raw, str(fr["language"]), fpath)
                 sym_rows = snapshot.conn.execute(
                     "SELECT COUNT(*) FROM nodes WHERE file_path = ? AND kind = ?",
                     (fpath, int(NodeKind.SYMBOL)),
@@ -971,6 +982,28 @@ def export_graph_json(snapshot: SnapshotHandle) -> dict[str, Any]:
     dump["generation"] = snapshot.generation
     dump["workspace_root"] = str(snapshot.workspace_root)
     return dump
+
+
+_API_LAZY_EXPORTS: dict[str, tuple[str, str]] = {
+    "SyncOptions": ("ontograph.index.pipeline", "SyncOptions"),
+    "SyncReport": ("ontograph.index.pipeline", "SyncReport"),
+    "inventory": ("ontograph.index.inventory", "inventory"),
+    "parse": ("ontograph.extractors", "parse"),
+    "pin_snapshot": ("ontograph.snapshots", "pin_snapshot"),
+    "SnapshotHandle": ("ontograph.snapshots", "SnapshotHandle"),
+}
+
+
+def __getattr__(name: str) -> Any:
+    spec = _API_LAZY_EXPORTS.get(name)
+    if spec is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    import importlib
+
+    mod = importlib.import_module(spec[0])
+    val = getattr(mod, spec[1])
+    globals()[name] = val
+    return val
 
 
 __all__ = [

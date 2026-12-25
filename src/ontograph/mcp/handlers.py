@@ -652,7 +652,11 @@ def _build_bug_evidence_bundle(
                     eof_paths.add(choice.path)
 
             sib_lim = 12 if md_deep else 6
-            sib_ratio = 0.18 if md_deep else (0.35 if deep_budget else 0.45)
+            sib_ratio = (
+                (0.15 if idx_c == 0 else 0.18)
+                if md_deep
+                else (0.35 if deep_budget else 0.45)
+            )
             sib_cap = 3200 if md_deep else (2400 if deep_budget else 1800)
             for alt in ([] if ex_item[5] else by_file.get(choice.path, ())[1:sib_lim]):
                 if alt.start == choice.start and alt.end == choice.end:
@@ -674,11 +678,13 @@ def _build_bug_evidence_bundle(
                     and (idx_c < 3 or cand_rank_map.get(choice.path, 99) <= 3)
                     and alt.score >= choice.score * sib_ratio
                 ):
+                    alt_max_lines = 80 if (alt.end - alt.start + 1) > 80 else None
                     alt_ls, alt_le, alt_txt, alt_red, alt_c, alt_w, alt_f = alt.render_with_folding(
                         min(item_cap, sib_cap),
                         query_terms=q_terms,
                         expand_short_lines=12,
                         expand_short_bytes=480,
+                        max_lines=alt_max_lines,
                     )
                     if alt_txt:
                         if md_deep:
@@ -1426,9 +1432,17 @@ def handle_find_symbol(
     output_mode: OutputMode | None = None,
     protocol_version: str | None = None,
     session_scope: str = "",
+    max_bytes_override: int | None = None,
 ) -> CallToolResult:
     t0 = time.perf_counter()
     pol = state.budget_policy(args.budget)
+    if max_bytes_override is not None:
+        from ontograph.context_packing.budget import resolve_budget_policy
+
+        pol = resolve_budget_policy(
+            args.budget if args.budget is not None else state.config.default_budget,
+            max_bytes=min(pol.max_bytes, max(600, int(max_bytes_override))),
+        )
     mode = output_mode or state.config.output_mode
     try:
         safe_hint: str | None = None
@@ -1528,7 +1542,7 @@ def handle_find_symbol(
                                     raw_lines = (sl.text or "").splitlines()
                                     if raw_lines:
                                         sym_shas[m0.file_path] = sl.sha256
-                                        ex_cap = min(2400, max(256, pol.max_bytes - 650))
+                                        ex_cap = min(2400, max(256, pol.max_bytes - 450))
                                         c_ls, c_le, c_txt, c_red, c_cut, c_inc = (
                                             clip_lines_preserving_boundaries(
                                                 raw_lines, 1, len(raw_lines), ex_cap
@@ -1664,9 +1678,17 @@ def handle_trace_dependencies(
     output_mode: OutputMode | None = None,
     protocol_version: str | None = None,
     session_scope: str = "",
+    max_bytes_override: int | None = None,
 ) -> CallToolResult:
     t0 = time.perf_counter()
     pol = state.budget_policy(args.budget)
+    if max_bytes_override is not None:
+        from ontograph.context_packing.budget import resolve_budget_policy
+
+        pol = resolve_budget_policy(
+            args.budget if args.budget is not None else state.config.default_budget,
+            max_bytes=min(pol.max_bytes, max(512, int(max_bytes_override))),
+        )
     mode = output_mode or state.config.output_mode
     try:
         target = args.target
