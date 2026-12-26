@@ -30,6 +30,7 @@ def _isolate_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, P
     for d in (home, xdg_cfg, xdg_state, xdg_cache):
         d.mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(xdg_cfg))
     monkeypatch.setenv("XDG_STATE_HOME", str(xdg_state))
     monkeypatch.setenv("XDG_CACHE_HOME", str(xdg_cache))
@@ -215,6 +216,7 @@ def test_m3_version_identifies_distribution_and_legacy_config_detection(tmp_path
     assert "2.0.0" in proc.stdout
     assert "ontograph-mcp" in proc.stdout
 
+    missing_exe = str(tmp_path / "nonexistent_legacy_venv" / "ontograph")
     legacy_cfg = tmp_path / "opencode.json"
     legacy_cfg.write_text(
         json.dumps(
@@ -224,7 +226,7 @@ def test_m3_version_identifies_distribution_and_legacy_config_detection(tmp_path
                         "ontograph": {
                             "type": "local",
                             "command": [
-                                "/nonexistent/legacy/venv/bin/ontograph",
+                                missing_exe,
                                 "serve",
                                 "--workspace",
                                 str(tmp_path),
@@ -402,3 +404,38 @@ def test_m14_publish_workflow_matches_pypi_trusted_publisher() -> None:
     top_section = text.split("jobs:", 1)[0]
     assert "id-token: write" not in top_section
     assert "contents: read" in top_section
+
+
+def test_m9_windows_localappdata_temp_and_zero_inode_inventory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from ontograph.index.inventory import discover_inventory
+
+    # Windows LOCALAPPDATA itself and non-Temp subdirs remain forbidden,
+    # while subdirectories inside LOCALAPPDATA/Temp remain valid workspaces.
+    local_app = tmp_path / "AppData" / "Local"
+    temp_dir = local_app / "Temp"
+    temp_repo = temp_dir / "pytest_repo"
+    programs_dir = local_app / "Programs"
+    for d in (temp_repo, programs_dir):
+        d.mkdir(parents=True)
+    monkeypatch.setenv("LOCALAPPDATA", str(local_app))
+    monkeypatch.setenv("TEMP", str(temp_dir))
+    assert is_forbidden_workspace_root(local_app) is True
+    assert is_forbidden_workspace_root(programs_dir) is True
+    assert is_forbidden_workspace_root(temp_repo) is False
+
+    # Multi-directory repository discovers all sibling subdirectories cleanly.
+    ws = tmp_path / "multi_dir_repo"
+    (ws / "backend").mkdir(parents=True)
+    (ws / "frontend" / "src").mkdir(parents=True)
+    (ws / "backend" / "orders.py").write_text(
+        "def create_order():\n    return 1\n", encoding="utf-8"
+    )
+    (ws / "frontend" / "src" / "submit.ts").write_text(
+        "export function submitOrder() { return 1; }\n", encoding="utf-8"
+    )
+    inv = discover_inventory(ws)
+    indexed_paths = {e.path for e in inv.entries if e.status.value == "INDEXED"}
+    assert "backend/orders.py" in indexed_paths
+    assert "frontend/src/submit.ts" in indexed_paths

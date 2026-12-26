@@ -105,13 +105,30 @@ def is_forbidden_workspace_root(path: Path) -> bool:
                 return True
         elif norm_posix == bad_dir or norm_posix.startswith(bad_dir + "/"):
             return True
+    temp_prefixes: list[str] = []
+    for tmp_k in ("TEMP", "TMP"):
+        tv = os.environ.get(tmp_k, "").strip()
+        if tv:
+            with contextlib.suppress(OSError):
+                tn = os.path.realpath(tv).replace("\\", "/").rstrip("/").lower()
+                if tn and tn not in temp_prefixes:
+                    temp_prefixes.append(tn)
     for env_k in ("APPDATA", "LOCALAPPDATA", "ProgramData", "SystemRoot"):
         ev = os.environ.get(env_k, "").strip()
         if not ev:
             continue
         with contextlib.suppress(OSError):
             ev_norm = os.path.realpath(ev).replace("\\", "/").rstrip("/").lower()
-            if ev_norm and (low == ev_norm or low.startswith(ev_norm + "/")):
+            if not ev_norm:
+                continue
+            if low == ev_norm:
+                return True
+            if low.startswith(ev_norm + "/"):
+                if env_k == "LOCALAPPDATA" and (
+                    any(low.startswith(tp + "/") for tp in temp_prefixes)
+                    or low.startswith(ev_norm + "/temp/")
+                ):
+                    continue
                 return True
     return False
 

@@ -92,8 +92,9 @@ def measure_cache_breakdown(
                             bname, {"apparent_bytes": 0, "allocated_bytes": 0, "files": 0}
                         )
                         ino_key = (st.st_dev, st.st_ino)
-                        if ino_key not in seen_inodes:
-                            seen_inodes.add(ino_key)
+                        if st.st_ino == 0 or ino_key not in seen_inodes:
+                            if st.st_ino != 0:
+                                seen_inodes.add(ino_key)
                             app = int(st.st_size)
                             alloc = int(getattr(st, "st_blocks", 0)) * 512
                             b["apparent_bytes"] += app

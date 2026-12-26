@@ -998,7 +998,9 @@ def run_optional_semantic_channel(
             stats["elapsed_ms"] = (time.perf_counter() - t0) * 1000.0
             return [], stats
 
-        valid_vecs = [card_vecs[i] for i in valid_indices if card_vecs[i] is not None]
+        valid_vecs: list[np.ndarray] = [
+            vec for vec in (card_vecs[i] for i in valid_indices) if vec is not None
+        ]
         card_mat = np.vstack(valid_vecs)
         sims = (card_mat @ q_vec).astype(np.float64, copy=False)
         scored: list[tuple[float, int, str, str, str, str]] = []
