@@ -23,10 +23,26 @@ from pathlib import Path
 from typing import Any, BinaryIO
 
 from ontograph.config import default_workspace_cache_dir, workspace_id_for
-from ontograph.context_packing.markdown_renderer import clamp_inline_markdown
 from ontograph.inputs.security import ProductionRedactor
 from ontograph.retrieval.diagnostics import _ANSI_RE, _ISO_TS_RE, _UUID_RE
 from ontograph.workspace import WorkspaceJail, ensure_private_dir
+
+
+def _clamp_utf8_md(text: str, max_bytes: int) -> str:
+    """Fast stdlib UTF-8 Markdown clamp (avoids importing numpy/tree-sitter on CLI hook path)."""
+    cap = max(64, int(max_bytes))
+    raw = text.encode("utf-8", errors="replace")
+    if len(raw) <= cap:
+        return text
+    suffix = "\n... [truncated]"
+    keep = max(16, cap - len(suffix.encode("utf-8")))
+    cut = raw[:keep].decode("utf-8", errors="ignore")
+    if "\n" in cut:
+        cut = cut.rsplit("\n", 1)[0]
+    out = cut.rstrip() + suffix
+    if len(out.encode("utf-8", errors="replace")) > cap:
+        out = raw[:cap].decode("utf-8", errors="ignore")
+    return out
 
 SMALL_OUTPUT_BYPASS_BYTES = 2_048
 DEFAULT_MAX_BYTES = 4_096
@@ -171,7 +187,7 @@ def _summarize_json(raw_txt: str, max_bytes: int) -> str | None:
             out.append(f"- ... ({len(obj) - 5} items omitted)")
     else:
         out.append(f"- Value: {json.dumps(obj, ensure_ascii=False)[:240]}")
-    return clamp_inline_markdown("\n".join(out), max(256, max_bytes - 200))
+    return _clamp_utf8_md("\n".join(out), max(256, max_bytes - 200))
 
 
 @dataclass
@@ -626,8 +642,8 @@ class StreamingTerminalCompressor:
             body_cap = (
                 max(128, self._max_bytes - len(footer.encode()) - 4) if footer else self._max_bytes
             )
-            md = clamp_inline_markdown(
-                clamp_inline_markdown("\n".join(out), body_cap) + footer, self._max_bytes
+            md = _clamp_utf8_md(
+                _clamp_utf8_md("\n".join(out), body_cap) + footer, self._max_bytes
             )
             comp_b = len(md.encode("utf-8", "replace"))
             return self._make_result(
@@ -853,7 +869,7 @@ class TerminalRecoveryStore:
                     out.append(f"\n## Lines {ls}-{le}")
                     out.extend(lines[ls - 1 : le] or ["(range outside stored lines)"])
 
-                md = clamp_inline_markdown("\n".join(out), cap)
+                md = _clamp_utf8_md("\n".join(out), cap)
                 rec_b = len(md.encode("utf-8", "replace"))
                 new_rec = int(row[9]) + rec_b
                 conn.execute("UPDATE runs SET rec_b = ? WHERE handle = ?", (new_rec, handle))

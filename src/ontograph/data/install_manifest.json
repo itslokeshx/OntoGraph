@@ -94,8 +94,11 @@
       "deeplink_scheme": null,
       "cli_template": "agy mcp add {name} {command} serve --workspace {workspace} --transport stdio --bug-mode {mode} --budget {budget}",
       "verification_status": "VERIFIED",
-      "status_label": "Live A/B verified",
-      "status_note": "Verified headless via agy CLI (gemini-helium-medium) with compact 3-tool profile, Markdown wire format, and GEMINI.md rules: Call-1 pickup across all tested unguided runs and matched baseline task correctness across SQLAlchemy, NestJS, and PostHog. Interactive GUI untested.",
+      "tier": 2,
+      "native_hook_supported": false,
+      "native_hook_mechanism": "unsupported:PostToolUse_omits_tool_output",
+      "status_label": "Live A/B verified (Tier 2)",
+      "status_note": "Verified headless via agy 1.6.4 CLI with compact 3-tool profile, Markdown wire format, and GEMINI.md rules. Official hooks.json PostToolUse omits original tool output on stdin; use MCP + `ontograph run` CLI.",
       "reload_hint": "Restart or reload Antigravity and confirm OntoGraph appears in MCP settings."
     },
     {
@@ -111,8 +114,11 @@
       "deeplink_scheme": "vscode:mcp/install",
       "cli_template": "code --add-mcp '{json_entry}'",
       "verification_status": "PARTIALLY VERIFIED",
-      "status_label": "Config generated",
-      "status_note": "VS Code 1.151.1 installed locally with --add-mcp and official vscode:mcp/install deep link. Live Copilot/GUI LLM turn untested.",
+      "tier": 2,
+      "native_hook_supported": false,
+      "native_hook_mechanism": "unsupported:postToolUse_cannot_replace_output",
+      "status_label": "Config verified (Tier 2)",
+      "status_note": "VS Code 1.151.1 installed locally with .vscode/mcp.json (`servers`) and ~/.copilot/mcp-config.json (`mcpServers`). Copilot postToolUse cannot replace native terminal output; live Copilot GUI turn untested.",
       "reload_hint": "Reload the window, trust the MCP server when prompted, and switch Copilot Chat to Agent mode."
     },
     {
@@ -128,8 +134,11 @@
       "deeplink_scheme": "cursor://anysphere.cursor-deeplink/mcp/install",
       "cli_template": null,
       "verification_status": "UNVERIFIED",
-      "status_label": "Config generated",
-      "status_note": "Schema and cursor:// deeplink verified against official docs. Cursor is not installed on this machine.",
+      "tier": 2,
+      "native_hook_supported": false,
+      "native_hook_mechanism": "unsupported:afterShellExecution_observational_only",
+      "status_label": "Config generated (Tier 2)",
+      "status_note": "Schema and cursor:// deeplink verified against official docs; hooks.json postToolUse/afterShellExecution are observational only. Cursor is not installed on this machine.",
       "reload_hint": "Open Cursor Settings -> MCP, enable OntoGraph, and approve the workspace server."
     },
     {
@@ -145,8 +154,11 @@
       "deeplink_scheme": null,
       "cli_template": null,
       "verification_status": "VERIFIED",
-      "status_label": "Integration verified",
-      "status_note": "OpenCode v2.6.6 live-connected over both stdio and streamable-http, disconnect/reconnect (204), and `✓ ontograph connected`. LLM-driven turn untested.",
+      "tier": 1,
+      "native_hook_supported": true,
+      "native_hook_mechanism": "plugin:ctx.tool.hook('execute.after')",
+      "status_label": "Model delivery verified (Tier 1)",
+      "status_note": "OpenCode v2.6.6 live-verified for both MCP (`✓ ontograph connected`) and native zero-dep ES module plugin (`execute.after`) replacing shell output before LLM delivery against a local mock HTTP provider.",
       "reload_hint": "Restart OpenCode, wait ~1-3s for async MCP startup, and run a prompt calling get_index_status."
     },
     {
@@ -162,8 +174,11 @@
       "deeplink_scheme": null,
       "cli_template": "claude mcp add --transport stdio {name} -- {command} serve --workspace {workspace} --transport stdio --bug-mode {mode} --budget {budget}",
       "verification_status": "UNVERIFIED",
-      "status_label": "Config generated",
-      "status_note": "Schema and `claude mcp add` verified against official docs. Not installed on this machine.",
+      "tier": 1,
+      "native_hook_supported": true,
+      "native_hook_mechanism": "PostToolUse:hookSpecificOutput.updatedToolOutput",
+      "status_label": "Config + hook generated (Tier 1)",
+      "status_note": "MCP schema and PostToolUse `updatedToolOutput` hook verified against official docs. Claude Code is not installed on this machine (live runtime unverified).",
       "reload_hint": "Approve the project .mcp.json prompt in Claude Code and run /mcp to confirm status."
     },
     {
@@ -179,8 +194,11 @@
       "deeplink_scheme": null,
       "cli_template": "codex mcp add {name} -- {command} serve --workspace {workspace} --transport stdio --bug-mode {mode} --budget {budget}",
       "verification_status": "PARTIALLY VERIFIED",
-      "status_label": "Config CLI verified",
-      "status_note": "codex-cli 0.179.0 (bundled in VS Code openai.chatgpt) matched TOML output verbatim and listed `enabled` in isolated CODEX_HOME. Live LLM turn untested.",
+      "tier": 2,
+      "native_hook_supported": false,
+      "native_hook_mechanism": "unsupported:PostToolUse_omits_updatedToolOutput",
+      "status_label": "Config CLI verified (Tier 2)",
+      "status_note": "Bundled codex-cli 0.180.0 verified TOML MCP output via `codex mcp list` in isolated CODEX_HOME. Binary PostToolUse schema lacks updatedToolOutput for built-in shell tools; live LLM turn untested.",
       "reload_hint": "Restart Codex or reload VS Code and run `codex mcp list` to verify."
     },
     {
@@ -196,8 +214,11 @@
       "deeplink_scheme": null,
       "cli_template": null,
       "verification_status": "UNVERIFIED",
-      "status_label": "Config generated",
-      "status_note": "Schema verified against official Gemini CLI docs (`httpUrl` for remote HTTP; `.gemini/settings.json` or `~/.gemini/settings.json`). Not installed on this machine.",
+      "tier": 2,
+      "native_hook_supported": false,
+      "native_hook_mechanism": "unsupported:AfterTool_additionalContext_only",
+      "status_label": "Config generated (Tier 2)",
+      "status_note": "Schema verified against official Gemini CLI docs; AfterTool supports additionalContext/audit/deny only, not output replacement. Not installed on this machine.",
       "reload_hint": "Launch Gemini CLI and run /mcp list to confirm OntoGraph tools are loaded."
     },
     {
@@ -213,8 +234,11 @@
       "deeplink_scheme": null,
       "cli_template": null,
       "verification_status": "UNVERIFIED",
-      "status_label": "Manual setup",
-      "status_note": "Schema checked against published Windsurf docs; not tested on this machine.",
+      "tier": 2,
+      "native_hook_supported": false,
+      "native_hook_mechanism": "unsupported:post_run_command_observational_only",
+      "status_label": "Manual setup (Tier 2)",
+      "status_note": "Schema checked against published Windsurf docs; Cascade post_run_command is observational only. Not tested on this machine.",
       "reload_hint": "Refresh MCP servers in Windsurf settings."
     },
     {
@@ -230,8 +254,11 @@
       "deeplink_scheme": null,
       "cli_template": null,
       "verification_status": "UNVERIFIED",
-      "status_label": "Manual setup",
-      "status_note": "Schema checked against published Cline docs; not tested on this machine.",
+      "tier": 2,
+      "native_hook_supported": false,
+      "native_hook_mechanism": "unsupported:PostToolUse_contextModification_only",
+      "status_label": "Manual setup (Tier 2)",
+      "status_note": "Schema checked against published Cline docs; PostToolUse appends contextModification only. Not tested on this machine.",
       "reload_hint": "Reopen Cline MCP Servers view and confirm OntoGraph connects."
     },
     {
@@ -247,8 +274,11 @@
       "deeplink_scheme": null,
       "cli_template": null,
       "verification_status": "UNVERIFIED",
-      "status_label": "Manual setup",
-      "status_note": "Schema checked against published Roo Code docs; not tested on this machine.",
+      "tier": 2,
+      "native_hook_supported": false,
+      "native_hook_mechanism": "unsupported:no_native_hook_api",
+      "status_label": "Manual setup (Tier 2)",
+      "status_note": "Schema checked against published Roo Code docs; no native post-tool hook API. Not tested on this machine.",
       "reload_hint": "Reload Roo Code MCP settings to activate the workspace server."
     },
     {
@@ -264,8 +294,11 @@
       "deeplink_scheme": null,
       "cli_template": null,
       "verification_status": "UNVERIFIED",
-      "status_label": "Manual setup",
-      "status_note": "Paste the generated JSON snippet into JetBrains MCP settings; not IDE-tested here.",
+      "tier": 3,
+      "native_hook_supported": false,
+      "native_hook_mechanism": "unsupported:no_native_hook_api",
+      "status_label": "Manual setup (Tier 3)",
+      "status_note": "Paste the generated JSON snippet into JetBrains MCP settings; no native post-tool hook API. Not IDE-tested here.",
       "reload_hint": "Apply settings inside JetBrains AI Assistant MCP panel."
     },
     {
@@ -281,8 +314,11 @@
       "deeplink_scheme": null,
       "cli_template": null,
       "verification_status": "UNVERIFIED",
-      "status_label": "Remote config required",
-      "status_note": "Cloud agents cannot reach localhost (127.0.0.1). Prefer gitignored `.devin/mcp_config.local.json` for local STDIO inside the agent container, or Marketplace/HTTPS + OAuth/JWT for Cloud Devin.",
+      "tier": 1,
+      "native_hook_supported": true,
+      "native_hook_mechanism": "PostToolUse:hookSpecificOutput.updatedToolOutput",
+      "status_label": "Config + hook generated (Tier 1)",
+      "status_note": "MCP config + official .devin/hooks.v1.json PostToolUse `updatedToolOutput` generated. Cloud agents cannot reach localhost; not installed locally.",
       "reload_hint": "Configure HTTPS + OAuth/JWT or run STDIO inside the agent sandbox."
     },
     {
@@ -298,8 +334,11 @@
       "deeplink_scheme": null,
       "cli_template": null,
       "verification_status": "VERIFIED",
-      "status_label": "Integration verified",
-      "status_note": "Verified with official mcp==2.4.0 Client over STDIO and loopback Streamable HTTP plus 32/32 applicable conformance@0.2.0 checks.",
+      "tier": 3,
+      "native_hook_supported": false,
+      "native_hook_mechanism": "unsupported:generic_mcp_only",
+      "status_label": "Integration verified (Tier 3)",
+      "status_note": "Verified with official mcp==2.4.1 Client over STDIO and loopback Streamable HTTP plus 32/32 applicable conformance@0.2.0 checks.",
       "reload_hint": "Merge into your MCP host's configuration and restart the host."
     }
   ]

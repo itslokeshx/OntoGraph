@@ -2434,6 +2434,24 @@ def build_parser() -> argparse.ArgumentParser:
     p_roi.add_argument("--cache-dir", default=None)
     p_roi.add_argument("--json", action="store_true")
     p_roi.set_defaults(func=_cmd_roi)
+
+    p_hook = sub.add_parser(
+        "hook", help="Process a coding-agent post-tool hook JSON payload from stdin"
+    )
+    p_hook.add_argument(
+        "--client",
+        choices=("opencode", "claude-code", "devin"),
+        required=True,
+        help="Host client hook protocol",
+    )
+    p_hook.add_argument("--max-bytes", type=int, default=4096)
+    p_hook.set_defaults(func=_cmd_hook)
+
+    p_st = sub.add_parser("status", help="Show workspace indexing lifecycle state and progress")
+    p_st.add_argument("--workspace", default=".")
+    p_st.add_argument("--cache-dir", default=None)
+    p_st.add_argument("--json", action="store_true")
+    p_st.set_defaults(func=_cmd_status)
     return parser
 
 
@@ -2647,6 +2665,79 @@ def _cmd_roi(args: argparse.Namespace) -> int:
     md = format_roi_markdown(snap)
     _emit(snap.to_dict(), as_json=bool(args.json), human_text=md)
     return 0
+
+
+def _cmd_hook(args: argparse.Namespace) -> int:
+    from ontograph.intelligence.adapters import MAX_HOOK_STDIN_BYTES, handle_hook_stdin
+
+    src = getattr(sys.stdin, "buffer", None)
+    if src is not None:
+        raw_b = src.read(MAX_HOOK_STDIN_BYTES + 1)
+        if len(raw_b) > MAX_HOOK_STDIN_BYTES:
+            raw_b = raw_b[:MAX_HOOK_STDIN_BYTES]
+        raw_text = raw_b.decode("utf-8", errors="replace")
+    else:
+        raw_text = sys.stdin.read(MAX_HOOK_STDIN_BYTES)
+    out = handle_hook_stdin(str(args.client), raw_text, max_bytes=int(args.max_bytes))
+    sys.stdout.write(json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n")
+    sys.stdout.flush()
+    return 0
+
+
+def _cmd_status(args: argparse.Namespace) -> int:
+    from ontograph.index.lifecycle import LifecycleConfig, WorkspaceLifecycleManager
+
+    ws = Path(args.workspace)
+    cdir = Path(args.cache_dir) if args.cache_dir else None
+    mgr = WorkspaceLifecycleManager(
+        ws, cache_dir=cdir, config=LifecycleConfig(auto_first_index=False, live_sync=False)
+    )
+    raw = mgr.status()
+    st_upper = str(raw.get("state", "NOT_INDEXED")).upper()
+    norm_map = {
+        "NOT_INDEXED": "not_indexed",
+        "DISCOVERING": "indexing",
+        "INDEXING": "indexing",
+        "FINALIZING": "indexing",
+        "PAUSED": "indexing",
+        "READY": "ready",
+        "UPDATING": "updating",
+        "STALE": "updating",
+        "FAILED": "failed",
+    }
+    norm_state = norm_map.get(st_upper, "not_indexed")
+    f_disc = int(raw.get("files_discovered", 0) or 0)
+    f_elig = int(raw.get("files_eligible", 0) or 0)
+    f_proc = int(raw.get("files_processed", 0) or 0)
+    f_idx = int(raw.get("files_indexed", 0) or 0)
+    denom = f_elig if f_elig > 0 else f_disc
+    pct: float | None = (
+        100.0
+        if norm_state == "ready"
+        else (round(min(99.9, (f_proc / denom) * 100.0), 1) if denom > 0 else None)
+    )
+    payload = {
+        "ok": norm_state != "failed",
+        "state": norm_state,
+        "raw_state": st_upper,
+        "repository": raw.get("repository", str(ws)),
+        "workspace_id": raw.get("workspace_id", ""),
+        "generation": int(raw.get("generation", 0) or 0),
+        "files_indexed": f_idx,
+        "files_processed": f_proc,
+        "files_total": denom if denom > 0 else None,
+        "progress_pct": pct,
+        "dirty_count": int(raw.get("dirty_count", 0) or 0),
+        "last_error": raw.get("last_error"),
+    }
+    prog_s = (
+        f"{f_idx} indexed"
+        if norm_state == "ready"
+        else (f"{f_proc}/{denom} ({pct}%)" if pct is not None else f"{f_proc} processed")
+    )
+    human = f"OntoGraph Status: {norm_state} | {payload['repository']} | {prog_s}"
+    _emit(payload, as_json=bool(args.json), human_text=human)
+    return 0 if payload["ok"] else 1
 
 
 def main(argv: Sequence[str] | None = None) -> int:

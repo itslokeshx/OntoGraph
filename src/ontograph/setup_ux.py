@@ -10,7 +10,6 @@ import argparse
 import asyncio
 import contextlib
 import datetime as dt
-import difflib
 import importlib.metadata
 import io
 import json
@@ -30,6 +29,15 @@ from typing import Any, Literal
 from ontograph import __version__
 from ontograph.config import IndexPolicy, default_workspace_cache_dir, workspace_id_for
 from ontograph.errors import WorkspaceSecurityError
+from ontograph.intelligence.adapters import (
+    ADAPTER_MANAGED_MARKER,
+    HOST_CAPABILITIES,
+    InstallOwnershipRegistry,
+    detect_coexisting_adapters,
+    get_host_capability,
+    merge_post_tool_hook_json,
+    render_opencode_plugin_js,
+)
 from ontograph.mcp.client_configs import (
     ALL_CLIENTS,
     generate_client_config,
@@ -45,13 +53,18 @@ _MANIFEST_PATH = Path(__file__).resolve().parent / "data" / "install_manifest.js
 _REPARSE_POINT_ATTR = 0x0400  # Windows FILE_ATTRIBUTE_REPARSE_POINT
 _MENU_CLIENTS: tuple[tuple[str, str, str], ...] = (
     ("1", "antigravity", "Antigravity"),
-    ("2", "vscode", "VS Code"),
+    ("2", "vscode", "VS Code / Copilot"),
     ("3", "cursor", "Cursor"),
     ("4", "opencode", "OpenCode"),
     ("5", "claude-code", "Claude Code"),
     ("6", "codex", "OpenAI Codex"),
     ("7", "gemini-cli", "Gemini CLI"),
     ("8", "generic", "Other MCP client"),
+    ("9", "windsurf", "Windsurf"),
+    ("10", "cline", "Cline"),
+    ("11", "roo-code", "Roo Code"),
+    ("12", "jetbrains", "JetBrains AI"),
+    ("13", "devin", "Devin"),
 )
 
 
@@ -157,6 +170,16 @@ def register_setup(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--dry-run", action="store_true", help="Preview without modifying anything")
     parser.add_argument(
         "--yes", "-y", action="store_true", help="Approve actions non-interactively"
+    )
+    parser.add_argument(
+        "--all-detected",
+        action="store_true",
+        help="Select all locally detected coding applications (requires --yes in non-interactive)",
+    )
+    parser.add_argument(
+        "--plain-text",
+        action="store_true",
+        help="Use numbered plain-text prompts instead of interactive arrow-key selector",
     )
     parser.add_argument("--skip-handshake", action="store_true", help="Skip live STDIO MCP test")
     parser.add_argument("--repair", action="store_true", help="Re-index and re-verify handshake")
@@ -288,19 +311,27 @@ def resolve_durable_launcher() -> tuple[str, tuple[str, ...], bool, str]:
 
 _CLIENT_DETECTION_SPECS: tuple[tuple[str, str, tuple[str, ...], tuple[str, ...]], ...] = (
     ("opencode", "OpenCode", ("opencode",), ("~/.config/opencode", "~/.opencode")),
-    ("antigravity", "Antigravity", ("agy",), ("~/.gemini/config",)),
+    ("antigravity", "Antigravity", ("agy", "antigravity"), ("~/.gemini/config",)),
     ("vscode", "VS Code", ("code", "code-insiders"), ("~/.vscode", "~/.copilot")),
     ("cursor", "Cursor", ("cursor",), ("~/.cursor",)),
     ("claude-code", "Claude Code", ("claude",), ("~/.claude",)),
     ("codex", "OpenAI Codex", ("codex",), ("~/.codex",)),
     ("gemini-cli", "Gemini CLI", ("gemini",), ("~/.gemini/settings.json",)),
     ("windsurf", "Windsurf", ("windsurf",), ("~/.codeium/windsurf",)),
+    ("cline", "Cline", (), ("~/.cline", "~/Documents/Cline")),
+    ("roo-code", "Roo Code", (), ("~/.roo",)),
+    (
+        "jetbrains",
+        "JetBrains AI",
+        (),
+        ("~/.config/JetBrains", "~/Library/Application Support/JetBrains"),
+    ),
 )
 
 
-def detect_installed_clients() -> list[dict[str, str]]:
+def detect_installed_clients() -> list[dict[str, Any]]:
     """Detect supported coding clients locally via PATH binaries or standard config dirs."""
-    detected: list[dict[str, str]] = []
+    detected: list[dict[str, Any]] = []
     for cid, label, bins, paths in _CLIENT_DETECTION_SPECS:
         reason: str | None = None
         for b in bins:
@@ -308,6 +339,13 @@ def detect_installed_clients() -> list[dict[str, str]]:
             if found:
                 reason = f"binary:{b}"
                 break
+        if reason is None and cid == "codex":
+            ext_root = Path("~/.vscode/extensions").expanduser()
+            if ext_root.is_dir():
+                for hit in ext_root.glob("openai.chatgpt-*/bin/*/codex*"):
+                    if hit.is_file():
+                        reason = "binary:vscode-codex"
+                        break
         if reason is None:
             for p_raw in paths:
                 p = Path(p_raw).expanduser()
@@ -315,7 +353,17 @@ def detect_installed_clients() -> list[dict[str, str]]:
                     reason = f"config:{p_raw}"
                     break
         if reason is not None:
-            detected.append({"id": cid, "label": label, "reason": reason})
+            cap = HOST_CAPABILITIES[cid]
+            detected.append(
+                {
+                    "id": cid,
+                    "label": label,
+                    "reason": reason,
+                    "tier": cap.tier,
+                    "native_hook_supported": cap.native_hook_supported,
+                    "capability_state": cap.default_capability_state,
+                }
+            )
     return detected
 
 
@@ -512,6 +560,9 @@ def _resolve_target_path(
         # Fall back cleanly to whichever scope the editor actually supports.
         rel_or_global = meta.get("project_path") or meta.get("global_path")
         chosen = "project" if rel_or_global == meta.get("project_path") else "global"
+    if client in HOST_CAPABILITIES:
+        cap = HOST_CAPABILITIES[client]
+        root_key = cap.global_mcp_root_key if chosen == "global" else cap.project_mcp_root_key
     if not isinstance(rel_or_global, str):
         return None, f"{client} config ({fmt})", root_key
     if rel_or_global.startswith("~/"):
@@ -523,6 +574,93 @@ def _resolve_target_path(
         if alt_jsonc.is_file():
             return alt_jsonc, str(Path(rel_or_global).with_suffix(".jsonc")), root_key
     return target, rel_or_global, root_key
+
+
+def _resolve_adapter_target_path(
+    client: str, root: Path, scope: str
+) -> tuple[Path | None, str, Path]:
+    """Return `(adapter_target_or_none, display_label, anchor_dir)` for native host adapters."""
+    cap = get_host_capability(client)
+    if not cap.native_hook_supported:
+        return None, cap.native_hook_mechanism, root
+    meta = _client_meta(client)
+    chosen = scope if scope != "auto" else str(meta.get("default_scope", "project"))
+    raw_p = (
+        cap.native_hook_global_path
+        if chosen == "global"
+        else cap.native_hook_project_path
+    )
+    if not raw_p:
+        raw_p = cap.native_hook_project_path or cap.native_hook_global_path
+    if not raw_p:
+        return None, cap.native_hook_mechanism, root
+    if raw_p.startswith("~/"):
+        return Path.home() / raw_p[2:], raw_p, Path.home()
+    return root / raw_p, raw_p, root
+
+
+def apply_native_adapter_update(
+    *,
+    client: str,
+    target: Path | None,
+    anchor_dir: Path,
+    workspace_root: Path,
+    command: str = "",
+    command_prefix_args: tuple[str, ...] = (),
+    disconnect: bool = False,
+) -> ConfigUpdateResult:
+    """Install, update, or remove only OntoGraph-managed native adapters safely."""
+    cap = get_host_capability(client)
+    if not cap.native_hook_supported or target is None:
+        return ConfigUpdateResult(
+            "manual",
+            None,
+            None,
+            f"Native output interception unavailable ({cap.native_hook_mechanism})",
+            "",
+        )
+    _check_no_symlink_components(anchor_dir, target)
+    exists = target.exists()
+    existing_text = target.read_text(encoding="utf-8") if exists else None
+
+    if client == "opencode":
+        if disconnect:
+            if existing_text is None:
+                return ConfigUpdateResult("not_found", target, None, "Plugin file absent.", "")
+            if ADAPTER_MANAGED_MARKER not in existing_text:
+                return ConfigUpdateResult(
+                    "manual",
+                    target,
+                    None,
+                    "Refusing to remove unmanaged OpenCode plugin (missing OntoGraph marker).",
+                    existing_text,
+                )
+            backup = _backup_outside_repo(target, workspace_root)
+            target.unlink()
+            return ConfigUpdateResult("removed", target, backup, "removed OntoGraph plugin", "")
+        rendered = render_opencode_plugin_js(
+            command=command, command_prefix_args=command_prefix_args
+        )
+        if existing_text == rendered:
+            return ConfigUpdateResult("unchanged", target, None, "plugin already current", rendered)
+        ad_bak: Path | None = _backup_outside_repo(target, workspace_root) if exists else None
+        _atomic_write_private(target, rendered, anchor_dir=anchor_dir)
+        act: Literal["created", "merged"] = "merged" if exists else "created"
+        return ConfigUpdateResult(act, target, ad_bak, f"{act} OpenCode v2 adapter", rendered)
+
+    # Claude Code / Devin PostToolUse hook JSON merge/remove.
+    updated, act_h, reason = merge_post_tool_hook_json(
+        existing_text,
+        client=client,
+        command=command,
+        command_prefix_args=command_prefix_args,
+        disconnect=disconnect,
+    )
+    if act_h in ("unchanged", "not_found"):
+        return ConfigUpdateResult(act_h, target, None, reason, updated)
+    hook_bak: Path | None = _backup_outside_repo(target, workspace_root) if exists else None
+    _atomic_write_private(target, updated, anchor_dir=anchor_dir)
+    return ConfigUpdateResult(act_h, target, hook_bak, reason, updated)
 
 
 def _strip_jsonc_check(text: str) -> bool:
@@ -836,6 +974,7 @@ def apply_rules_update(
     client: str,
     workspace_root: Path,
     server_name: str = "ontograph",
+    disconnect: bool = False,
 ) -> ConfigUpdateResult:
     rules = generate_ide_rules(client, server_name=server_name)
     target = workspace_root / rules.target_path
@@ -844,6 +983,28 @@ def apply_rules_update(
     existing_text = target.read_text(encoding="utf-8") if exists else ""
     start_m = rules.marker_start
     end_m = rules.marker_end
+    if disconnect:
+        if not exists or start_m not in existing_text or end_m not in existing_text:
+            return ConfigUpdateResult("not_found", target, None, "No OntoGraph rules block.", "")
+        i0 = existing_text.index(start_m)
+        end_idx = existing_text.find(end_m, i0 + len(start_m))
+        if end_idx < 0:
+            return ConfigUpdateResult("not_found", target, None, "Incomplete rules markers.", "")
+        i1 = end_idx + len(end_m)
+        before = existing_text[:i0].rstrip()
+        after = existing_text[i1:].lstrip()
+        # Strip Cursor frontmatter if it was purely OntoGraph's managed file.
+        if client == "cursor" and before.startswith("---") and not after and before.endswith("---"):
+            before = ""
+        backup = _backup_outside_repo(target, workspace_root)
+        if not before and not after:
+            target.unlink()
+            return ConfigUpdateResult("removed", target, backup, "Removed OntoGraph rules file", "")
+        cleaned = (before + ("\n\n" if before and after else "") + after).rstrip() + "\n"
+        _atomic_write_private(target, cleaned, anchor_dir=workspace_root)
+        return ConfigUpdateResult(
+            "removed", target, backup, "Removed marked OntoGraph rules block", cleaned
+        )
     block = rules.content.strip()
     if exists and start_m in existing_text and end_m in existing_text:
         i0 = existing_text.index(start_m)
@@ -1087,24 +1248,196 @@ def verify_stdio_handshake(
     return ok, detail
 
 
-def _prompt_clients(detected: list[dict[str, str]]) -> list[str]:
+def _can_use_tty_picker(*, plain_text: bool) -> bool:
+    if plain_text or os.environ.get("TERM", "").lower() == "dumb":
+        return False
+    in_tty = getattr(sys.stdin, "isatty", lambda: False)()
+    out_tty = getattr(sys.stdout, "isatty", lambda: False)()
+    return bool(in_tty and out_tty)
+
+
+def _read_key() -> str:
+    if sys.platform == "win32":
+        import msvcrt
+
+        ch = msvcrt.getwch()  # type: ignore[attr-defined]
+        if ch in ("\x00", "\xe0"):
+            k2 = msvcrt.getwch()  # type: ignore[attr-defined]
+            return {"H": "UP", "P": "DOWN"}.get(k2, "")
+        return ch
+    import termios
+    import tty
+
+    fd = sys.stdin.fileno()
+    old = termios.tcgetattr(fd)
+    try:
+        tty.setraw(fd)
+        ch = sys.stdin.read(1)
+        if ch == "\x1b":
+            seq = sys.stdin.read(2)
+            if seq == "[A":
+                return "UP"
+            if seq == "[B":
+                return "DOWN"
+            return "ESC"
+        return ch
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, old)
+
+
+def _tier_badge(cid: str) -> str:
+    cap = HOST_CAPABILITIES.get(cid)
+    if cap is None:
+        return "MCP"
+    if cap.native_hook_supported:
+        return "Tier 1: MCP + native auto-compression"
+    if cap.tier == 2:
+        return "Tier 2: MCP + CLI + rules"
+    return "Tier 3: MCP only"
+
+
+def _prompt_clients_tty(detected: list[dict[str, Any]]) -> list[str]:
+    det_ids = {d["id"] for d in detected}
+    items = [(cid, label) for _n, cid, label in _MENU_CLIENTS]
+    selected = {cid for cid, _lbl in items if cid in det_ids}
+    idx = 0
+    while True:
+        print("\033[2J\033[H  OntoGraph Setup — Select coding agent(s)")
+        print("  Use ↑/↓ to move, Space to toggle, Enter to confirm, q to cancel:\n")
+        for i, (cid, label) in enumerate(items):
+            cur = ">" if i == idx else " "
+            chk = "x" if cid in selected else " "
+            det = " [detected]" if cid in det_ids else ""
+            print(f"  {cur} [{chk}] {label:<20s} ({_tier_badge(cid)}){det}")
+        key = _read_key()
+        if key == "UP":
+            idx = (idx - 1) % len(items)
+        elif key == "DOWN":
+            idx = (idx + 1) % len(items)
+        elif key == " ":
+            cid = items[idx][0]
+            if cid in selected:
+                selected.remove(cid)
+            else:
+                selected.add(cid)
+        elif key in ("\r", "\n"):
+            return [cid for cid, _lbl in items if cid in selected]
+        elif key in ("\x03", "q", "Q", "ESC"):
+            raise KeyboardInterrupt()
+        elif key == "\x04":
+            raise EOFError()
+
+
+def _prompt_clients(
+    detected: list[dict[str, Any]], *, plain_text: bool = False
+) -> list[str]:
+    if len(detected) > 1 and _can_use_tty_picker(plain_text=plain_text):
+        return _prompt_clients_tty(detected)
+
     print("\n  OntoGraph")
-    print("  Local code intelligence for your AI agent.\n")
-    if detected:
+    print("  Local code intelligence & terminal optimization for AI coding agents.\n")
+    if len(detected) == 1:
+        one = detected[0]
+        badge = _tier_badge(str(one["id"]))
+        print(f"  Detected: {one['label']} ({one['id']}, {one['reason']}) — {badge}")
+        ans = input(f"  Connect {one['label']}? [Y/n/other] ").strip().lower()
+        if ans in ("", "y", "yes"):
+            return [str(one["id"])]
+        if ans in ("n", "no"):
+            return []
+    elif detected:
         print("  Detected local clients:")
         for item in detected:
-            print(f"    • {item['label']} ({item['id']}, {item['reason']})")
+            print(
+                f"    • {item['label']} ({item['id']}, {item['reason']}) "
+                f"— {_tier_badge(str(item['id']))}"
+            )
         print()
-    print("  Choose editor(s) — comma-separated for multiple:\n")
-    for num, _cid, label in _MENU_CLIENTS:
-        print(f"    {num}. {label}")
-    default_hint = f" [Enter for {detected[0]['id']}]" if len(detected) == 1 else ""
+    else:
+        print("  No supported coding applications were detected automatically.")
+        print("  OntoGraph will not silently write configs for absent apps.")
+        print("  Choose a client manually below, or enter `cli` for CLI-only setup.\n")
+
+    print("  Choose coding agent(s) — comma-separated for multiple (or `all` for detected):\n")
+    for num, cid, label in _MENU_CLIENTS:
+        print(f"    {num:>2s}. {label:<20s} ({_tier_badge(cid)})")
+    print("     0. CLI-only mode        (index + `ontograph run` without IDE configs)")
+    default_hint = (
+        " [Enter for all detected]"
+        if len(detected) > 1
+        else (f" [Enter for {detected[0]['id']}]" if len(detected) == 1 else " [Enter for cli]")
+    )
     raw = input(f"\n  Number(s) or client ID(s){default_hint}: ").strip().lower()
-    if not raw and len(detected) == 1:
-        return [detected[0]["id"]]
+    if not raw:
+        if detected:
+            return [str(d["id"]) for d in detected]
+        return []
+    if raw in ("0", "cli", "cli-only"):
+        return []
+    if raw == "all" and detected:
+        return [str(d["id"]) for d in detected]
     mapping = {num: cid for num, cid, _label in _MENU_CLIENTS}
     picked = [mapping.get(part.strip(), part.strip()) for part in raw.split(",") if part.strip()]
     return _parse_client_list(picked)
+
+
+def _prompt_workspace_scope(
+    root: Path,
+) -> tuple[bool, tuple[str, ...], str]:
+    """Interactive Step 3 (H.8): authorize current project or a parent projects folder."""
+    parent = root.parent
+    home = Path.home().resolve()
+    p_anchor = Path(parent.anchor) if parent.anchor else Path("/")
+    parent_safe = parent != root and parent not in (home, p_anchor)
+    print("\n  Workspace authorization scope:")
+    print(f"    1. Current project only: {root}")
+    if parent_safe:
+        print(f"    2. Projects parent folder: {parent} (authorize once; auto-switch repos)")
+        print("    3. Enter a custom projects parent folder")
+        choice = input("\n  Choose scope [1/2/3, default 1]: ").strip()
+    else:
+        print("    2. Enter a custom projects parent folder (home dir & / are refused)")
+        choice = input("\n  Choose scope [1/2, default 1]: ").strip()
+        if choice == "2":
+            choice = "3"
+
+    if choice == "2" and parent_safe:
+        return True, (str(parent),), "global"
+    if choice == "3":
+        raw_p = input("  Parent projects directory path: ").strip()
+        validated = _validate_workspace_path(raw_p)
+        return True, (str(validated),), "global"
+    return False, (), "auto"
+
+
+def _detect_active_ranker_summary() -> dict[str, Any]:
+    """Inspect local model provisioning honestly without importing PyTorch (H.11)."""
+    try:
+        from ontograph.runtime_manager import inspect_runtime_status
+
+        st = inspect_runtime_status()
+        rk = st.get("rankers", {})
+        gnn = rk.get("compact_gnn", {})
+        lgb = rk.get("lgb_tuned", {})
+        if gnn.get("bundle_verified") and gnn.get("runtime_installed"):
+            selected = "compact_gnn (Pure-NumPy Rel-GATv2)"
+        elif lgb.get("bundle_verified") and lgb.get("runtime_installed"):
+            selected = "lgb_tuned"
+        else:
+            selected = "light_c1 (deterministic lexical+graph fallback; model weights absent)"
+        return {
+            "active_ranker": selected,
+            "gnn_verified": bool(gnn.get("bundle_verified")),
+            "gnn_backend": st.get("gnn_backend", "numpy"),
+            "auto_download_allowed": False,
+        }
+    except Exception:
+        return {
+            "active_ranker": "light_c1 (deterministic fallback)",
+            "gnn_verified": False,
+            "gnn_backend": "numpy",
+            "auto_download_allowed": False,
+        }
 
 
 def _emit(payload: dict[str, Any], *, as_json: bool) -> None:
@@ -1137,16 +1470,38 @@ def run_setup(args: argparse.Namespace) -> int:
         root = _validate_workspace_path(str(args.workspace))
         detected = detect_installed_clients()
         clients = _parse_client_list(getattr(args, "client", None))
+        is_interactive = not as_json and not getattr(args, "yes", False)
+        cli_only_mode = False
         if not clients:
-            if as_json or getattr(args, "yes", False):
+            if getattr(args, "all_detected", False):
+                if not getattr(args, "yes", False) and as_json:
+                    raise ValueError("--all-detected requires --yes in non-interactive JSON mode.")
+                clients = [str(d["id"]) for d in detected]
+                if not clients:
+                    raise ValueError("No supported coding clients were detected locally.")
+            elif not is_interactive:
                 if len(detected) == 1 and getattr(args, "yes", False) and not as_json:
-                    clients = [detected[0]["id"]]
+                    clients = [str(detected[0]["id"])]
                 else:
-                    raise ValueError("--client is required in non-interactive mode.")
+                    raise ValueError(
+                        "--client (or --all-detected --yes) is required in non-interactive mode."
+                    )
             else:
-                clients = _prompt_clients(detected)
-        if not clients:
-            raise ValueError("No valid client selected.")
+                clients = _prompt_clients(
+                    detected, plain_text=bool(getattr(args, "plain_text", False))
+                )
+                if not clients:
+                    cli_only_mode = True
+
+        if cli_only_mode:
+            idx_rc = cli_main(["index", str(root)])
+            if idx_rc != 0:
+                return idx_rc
+            rank_info = _detect_active_ranker_summary()
+            print(f"\n  ✓ CLI-only setup ready for {root}")
+            print(f"  Ranker:   {rank_info['active_ranker']}")
+            print("  Terminal: Wrap noisy commands with `ontograph run -- <cmd>`")
+            return 0
 
         server_name = str(getattr(args, "server_name", "ontograph")).strip() or "ontograph"
         if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", server_name):
@@ -1155,6 +1510,16 @@ def run_setup(args: argparse.Namespace) -> int:
         scope = str(getattr(args, "scope", "auto"))
         dynamic_ws = bool(getattr(args, "dynamic", False))
         allowed_roots = tuple(str(x) for x in (getattr(args, "allowed_root", None) or ()))
+        if (
+            is_interactive
+            and not dynamic_ws
+            and not allowed_roots
+            and scope == "auto"
+            and not getattr(args, "disconnect", False)
+            and not getattr(args, "rollback", False)
+            and not getattr(args, "dry_run", False)
+        ):
+            dynamic_ws, allowed_roots, scope = _prompt_workspace_scope(root)
         for ar in allowed_roots:
             ar_res = Path(ar).expanduser().resolve()
             ar_anchor = Path(ar_res.anchor) if ar_res.anchor else Path("/")
@@ -1163,7 +1528,7 @@ def run_setup(args: argparse.Namespace) -> int:
                     "Refusing home directory or filesystem root in --allowed-root."
                 )
 
-        # Rollback flow (restores latest outside-repo backup for target client config(s)).
+        # Rollback flow (restores latest outside-repo backup for MCP + native adapter configs).
         if getattr(args, "rollback", False):
             rb_results: list[dict[str, Any]] = []
             for cid in clients:
@@ -1173,6 +1538,7 @@ def run_setup(args: argparse.Namespace) -> int:
                     if (target is not None and display_target.startswith("~/"))
                     else root
                 )
+                ad_target, _ad_disp, ad_anchor = _resolve_adapter_target_path(cid, root, scope)
                 if getattr(args, "dry_run", False):
                     rb_results.append(
                         {
@@ -1180,19 +1546,29 @@ def run_setup(args: argparse.Namespace) -> int:
                             "action": "dry_run_rollback",
                             "client": cid,
                             "target": str(target) if target else display_target,
+                            "adapter_target": str(ad_target) if ad_target else None,
                         }
                     )
                     continue
                 r_rb = rollback_config_update(
                     target=target, anchor_dir=anchor_dir, workspace_root=root
                 )
+                ad_rb = (
+                    rollback_config_update(
+                        target=ad_target, anchor_dir=ad_anchor, workspace_root=root
+                    )
+                    if ad_target is not None
+                    else None
+                )
                 rb_results.append(
                     {
-                        "ok": r_rb.action == "merged",
+                        "ok": r_rb.action == "merged"
+                        or (ad_rb is not None and ad_rb.action == "merged"),
                         "action": r_rb.action,
                         "client": cid,
                         "target": str(r_rb.target_path) if r_rb.target_path else display_target,
                         "backup": str(r_rb.backup_path) if r_rb.backup_path else None,
+                        "adapter_rollback": ad_rb.action if ad_rb else None,
                         "reason": r_rb.reason,
                     }
                 )
@@ -1208,7 +1584,8 @@ def run_setup(args: argparse.Namespace) -> int:
                     print(f"  {mark} [{item['client']}] {item.get('reason', item['action'])}")
             return 0 if out_rb["ok"] else 1
 
-        # Disconnect / uninstall flow.
+        # Disconnect / uninstall flow (removes ONLY OntoGraph-owned MCP, adapter, and rules).
+        ownership = InstallOwnershipRegistry()
         if getattr(args, "disconnect", False):
             disc_results: list[dict[str, Any]] = []
             for cid in clients:
@@ -1218,6 +1595,7 @@ def run_setup(args: argparse.Namespace) -> int:
                     if (target is not None and display_target.startswith("~/"))
                     else root
                 )
+                ad_target, _ad_disp, ad_anchor = _resolve_adapter_target_path(cid, root, scope)
                 meta = _client_meta(cid)
                 fmt = str(meta.get("format", "json"))
                 if getattr(args, "dry_run", False):
@@ -1227,13 +1605,15 @@ def run_setup(args: argparse.Namespace) -> int:
                             "action": "dry_run_disconnect",
                             "client": cid,
                             "target": str(target) if target else display_target,
+                            "adapter_target": str(ad_target) if ad_target else None,
                         }
                     )
                     continue
-                if not getattr(args, "yes", False) and not as_json:
+                if is_interactive:
                     ans = (
                         input(
-                            f"  Remove '{server_name}' from {target or display_target}? [y/N] "
+                            f"  Remove OntoGraph ('{server_name}') from {cid} "
+                            f"({target or display_target})? [y/N] "
                         )
                         .strip()
                         .lower()
@@ -1250,13 +1630,30 @@ def run_setup(args: argparse.Namespace) -> int:
                     snippet_text="",
                     disconnect=True,
                 )
+                disc_ad_res = (
+                    apply_native_adapter_update(
+                        client=cid,
+                        target=ad_target,
+                        anchor_dir=ad_anchor,
+                        workspace_root=root,
+                        disconnect=True,
+                    )
+                    if ad_target is not None
+                    else None
+                )
+                rules_rm = apply_rules_update(
+                    client=cid, workspace_root=root, server_name=server_name, disconnect=True
+                )
+                ownership.remove(f"{cid}:{target or display_target}:{server_name}")
                 disc_results.append(
                     {
-                        "ok": res.action in ("removed", "not_found"),
+                        "ok": res.action in ("removed", "not_found", "manual"),
                         "action": res.action,
                         "client": cid,
                         "target": str(res.target_path) if res.target_path else display_target,
                         "backup": str(res.backup_path) if res.backup_path else None,
+                        "adapter_action": disc_ad_res.action if disc_ad_res else None,
+                        "rules_action": rules_rm.action if rules_rm.action == "removed" else None,
                         "reason": res.reason,
                     }
                 )
@@ -1270,6 +1667,10 @@ def run_setup(args: argparse.Namespace) -> int:
                 for item in disc_results:
                     mark = "✓" if item["ok"] else "!"
                     print(f"  {mark} [{item['client']}] {item.get('reason', item['action'])}")
+                    if item.get("adapter_action") == "removed":
+                        print(f"    Removed OntoGraph native adapter for {item['client']}")
+                    if item.get("rules_action") == "removed":
+                        print(f"    Removed marked OntoGraph rules block for {item['client']}")
                     if item.get("backup"):
                         print(f"    Backup saved outside repo: {item['backup']}")
             return 0 if out_disc["ok"] else 1
@@ -1289,6 +1690,7 @@ def run_setup(args: argparse.Namespace) -> int:
         no_hooks = bool(getattr(args, "no_hooks", False))
         install_rules = bool(getattr(args, "install_rules", False)) and not no_rules
         wait_index = bool(getattr(args, "wait_index", False))
+        rank_info = _detect_active_ranker_summary()
 
         planned_entries: list[dict[str, Any]] = []
         for cid in clients:
@@ -1298,8 +1700,15 @@ def run_setup(args: argparse.Namespace) -> int:
                 if (target is not None and display_target.startswith("~/"))
                 else root
             )
+            ad_target, ad_disp, ad_anchor = _resolve_adapter_target_path(cid, root, scope)
+            cap = get_host_capability(cid)
             meta = _client_meta(cid)
             fmt = str(meta.get("format", "json"))
+            eff_scope = (
+                "global"
+                if (target is not None and display_target.startswith("~/"))
+                else ("project" if scope == "auto" else scope)
+            )
             cfg_out = generate_client_config(
                 cid,
                 root,
@@ -1309,7 +1718,7 @@ def run_setup(args: argparse.Namespace) -> int:
                 bug_mode=mode,
                 dynamic_workspace=dynamic_ws,
                 allowed_roots=allowed_roots,
-                scope=scope,
+                scope=eff_scope,
                 wire_format=wire_fmt,  # type: ignore[arg-type]
                 tool_profile=tool_prof,  # type: ignore[arg-type]
             )
@@ -1320,19 +1729,25 @@ def run_setup(args: argparse.Namespace) -> int:
             obsolete = detect_obsolete_config(
                 target, fmt=fmt, root_key=root_key, server_name=server_name
             )
+            coexist = detect_coexisting_adapters(cid, root)
             planned_entries.append(
                 {
                     "client": cid,
+                    "cap": cap,
                     "target": target,
                     "display_target": display_target,
                     "root_key": root_key,
                     "anchor_dir": anchor_dir,
+                    "adapter_target": ad_target,
+                    "adapter_display": ad_disp,
+                    "adapter_anchor": ad_anchor,
                     "meta": meta,
                     "fmt": fmt,
                     "config": cfg_out,
                     "planned_rules": planned_rules,
                     "conflicts": conflicts,
                     "obsolete": obsolete,
+                    "coexist": coexist,
                 }
             )
 
@@ -1346,13 +1761,19 @@ def run_setup(args: argparse.Namespace) -> int:
                 "detected_clients": detected,
                 "package_identity": pkg_identity,
                 "workspace": str(root),
+                "allowed_roots": list(allowed_roots),
+                "dynamic_workspace": dynamic_ws,
                 "executable": cmd_bin,
                 "launcher_kind": launcher_kind,
                 "executable_verified": launcher_durable,
+                "ranker": rank_info,
                 "mode": mode,
                 "wire_format": wire_fmt,
                 "tool_profile": tool_prof,
                 "target": str(first["target"]) if first["target"] else first["display_target"],
+                "adapter_target": (
+                    str(first["adapter_target"]) if first["adapter_target"] else None
+                ),
                 "config": first["config"].content,
                 "rules_target": (
                     str(root / first["planned_rules"].target_path)
@@ -1363,45 +1784,54 @@ def run_setup(args: argparse.Namespace) -> int:
                 "hooks_enabled": not no_hooks,
                 "config_conflicts": first["conflicts"],
                 "obsolete_config_reasons": first["obsolete"],
+                "coexistence_notes": first["coexist"],
                 "notes": env_notes,
             }
             _emit(payload, as_json=as_json)
             if not as_json:
                 print(f"  Workspace: {root}")
+                if allowed_roots:
+                    print(f"  Authorized parent(s): {', '.join(allowed_roots)}")
                 print(f"  Package:   {pkg_identity} ({launcher_kind})")
+                print(f"  Ranker:    {rank_info['active_ranker']}")
                 for entry in planned_entries:
+                    cap = entry["cap"]
                     print(
-                        f"  Editor:    {entry['client']} (STDIO, mode={mode}, "
-                        f"profile={tool_prof}, wire={wire_fmt})"
+                        f"  Editor:    {entry['client']} (Tier {cap.tier}, "
+                        f"mode={mode}, profile={tool_prof}, wire={wire_fmt})"
                     )
-                    print(f"  Target:    {entry['target'] or entry['display_target']}\n")
-                    print(entry["config"].content)
+                    print(f"  MCP file:  {entry['target'] or entry['display_target']}")
+                    if entry["adapter_target"] and not no_hooks:
+                        mech = cap.native_hook_mechanism
+                        print(f"  Adapter:   {entry['adapter_target']} ({mech})")
+                    else:
+                        print(f"  Adapter:   unavailable ({cap.native_hook_mechanism})")
+                    print("\n" + entry["config"].content)
+                    for note in entry["coexist"]:
+                        print(f"  Coexist:   {note}")
                     if entry["obsolete"]:
-                        ob_str = ", ".join(entry["obsolete"])
-                        print(f"  Warning:   Obsolete config detected: {ob_str}")
+                        print(f"  Warning:   Obsolete config: {', '.join(entry['obsolete'])}")
                     if entry["conflicts"]:
-                        cf_str = ", ".join(entry["conflicts"])
-                        print(f"  Warning:   Conflicting configs: {cf_str}")
+                        print(f"  Warning:   Conflicting configs: {', '.join(entry['conflicts'])}")
                     if entry["planned_rules"] is not None:
                         r_path = root / entry["planned_rules"].target_path
-                        print(
-                            f"\n  Planned IDE rules target: {r_path} "
-                            "(requires explicit consent or --install-rules; "
-                            "pass --no-rules to skip)"
-                        )
+                        print(f"  Rules:     {r_path}")
             return 0
 
         if not as_json:
             print(f"\n  Workspace:  {root}")
+            if allowed_roots:
+                print(f"  Authorized: {', '.join(allowed_roots)} (auto-switch repos enabled)")
             print(f"  Editor(s):  {', '.join(clients)} · STDIO · {mode} · {tool_prof}/{wire_fmt}")
             print(f"  Launcher:   {cmd_bin} ({launcher_kind})")
+            print(f"  Ranker:     {rank_info['active_ranker']}")
             print(f"  Index path: {default_workspace_cache_dir(root)}")
             print("  Read-only:  OntoGraph never edits your source files or executes repo code.")
             for note in env_notes:
                 print(f"  Note:       {note}")
             if (
-                not getattr(args, "yes", False)
-                and input("\n  Continue setup for this workspace locally? [Y/n] ").strip().lower()
+                is_interactive
+                and input("\n  Apply configuration and verify setup? [Y/n] ").strip().lower()
                 in ("n", "no")
             ):
                 return 1
@@ -1411,7 +1841,7 @@ def run_setup(args: argparse.Namespace) -> int:
             print("\n  ✓ Runtime checked")
 
         # 1. Adaptive indexing: inline for small/existing/repair/--wait-index;
-        # background for fresh large repositories.
+        # background for fresh large repositories (never scan sibling repos!).
         already_ready = bool(get_index_ready_meta(root).get("ready"))
         should_index_inline = (
             already_ready
@@ -1441,7 +1871,7 @@ def run_setup(args: argparse.Namespace) -> int:
             if not as_json:
                 print(
                     "  ✓ Background indexing scheduled for large repository "
-                    "(pass --wait-index to block until complete)"
+                    "(check `ontograph status` or pass --wait-index)"
                 )
 
         # 2. Check runtime & optional dependencies via doctor
@@ -1456,13 +1886,16 @@ def run_setup(args: argparse.Namespace) -> int:
         if not as_json:
             print("  ✓ Dependencies verified")
 
-        # 3. Safely write/merge MCP configuration(s) with explicit consent & backup
+        # 3. Transactional per-client configuration (MCP + verified native adapter + rules)
         client_outcomes: list[dict[str, Any]] = []
         for entry in planned_entries:
             cid = entry["client"]
+            cap = entry["cap"]
             target = entry["target"]
             display_target = entry["display_target"]
             anchor_dir = entry["anchor_dir"]
+            ad_target = entry["adapter_target"]
+            ad_anchor = entry["adapter_anchor"]
             fmt = entry["fmt"]
             root_key = entry["root_key"]
             cfg_out = entry["config"]
@@ -1471,116 +1904,113 @@ def run_setup(args: argparse.Namespace) -> int:
             cfg_res = ConfigUpdateResult(
                 "manual", target, None, "Skipped config write.", cfg_out.content
             )
-            do_write = target is not None and (
-                bool(getattr(args, "yes", False)) or bool(getattr(args, "repair", False))
-            )
-            if target is not None and not do_write and not as_json:
-                print(f"\n  Configuration preview for {cid} ({target}):\n")
-                if entry["obsolete"]:
-                    print(f"  Repairing obsolete config: {', '.join(entry['obsolete'])}")
-                if entry["conflicts"]:
-                    print(
-                        f"  Warning: conflicting project/global configs: "
-                        f"{', '.join(entry['conflicts'])}"
-                    )
-                if target.exists():
-                    cur_txt = target.read_text(encoding="utf-8")
-                    try:
-                        if fmt == "toml":
-                            cand_txt, _act_t, _rsn_t = _merge_toml_text(
-                                cur_txt, cfg_out.content, server_name=server_name
-                            )
-                        else:
-                            cand_txt, _act_j, _rsn_j = _merge_json_text(
-                                cur_txt,
-                                cfg_out.content,
-                                root_key=root_key,
-                                server_name=server_name,
-                            )
-                        diff_lines = list(
-                            difflib.unified_diff(
-                                cur_txt.splitlines(),
-                                cand_txt.splitlines(),
-                                fromfile=str(target),
-                                tofile=f"{target} (proposed)",
-                                lineterm="",
-                            )
-                        )
-                        if diff_lines:
-                            for ln in diff_lines:
-                                print(f"    {ln}")
-                        else:
-                            print("    (no changes; already configured identically)")
-                    except Exception:
-                        for ln in cfg_out.content.splitlines():
-                            print(f"    {ln}")
-                else:
-                    for ln in cfg_out.content.splitlines():
-                        print(f"    {ln}")
-                print("\n  Contains local machine paths. Keep project-level files out of Git.")
-                do_write = input(f"\n  Write/merge into {target}? [y/N] ").strip().lower() == "y"
-
-            if do_write:
-                cfg_res = apply_config_update(
-                    target=target,
-                    anchor_dir=anchor_dir,
-                    workspace_root=root,
-                    fmt=fmt,
-                    root_key=root_key,
-                    server_name=server_name,
-                    snippet_text=cfg_out.content,
-                )
-                if not as_json:
-                    label = "✓" if cfg_res.action != "manual" else "!"
-                    print(f"  {label} [{cid}] MCP configuration {cfg_res.action}: {cfg_res.reason}")
-                    if cfg_res.backup_path:
-                        print(f"    Backup saved outside repo: {cfg_res.backup_path}")
-            elif not as_json:
-                print(
-                    f"  ! [{cid}] No editor config written. "
-                    f"Merge manually into {target or display_target}."
-                )
-
+            ad_res: ConfigUpdateResult | None = None
             rules_res: ConfigUpdateResult | None = None
-            do_install_rules = install_rules
-            if (
-                not do_install_rules
-                and not no_rules
-                and planned_rules is not None
-                and do_write
-                and not as_json
-                and not getattr(args, "yes", False)
-            ):
-                r_target = root / planned_rules.target_path
-                print(f"\n  Planned IDE rules block -> {r_target}")
-                do_install_rules = (
-                    input(f"  Install/update OntoGraph IDE rules in {r_target}? [y/N] ")
-                    .strip()
-                    .lower()
-                    == "y"
-                )
-            if do_install_rules and do_write:
-                rules_res = apply_rules_update(
-                    client=cid, workspace_root=root, server_name=server_name
-                )
-                if not as_json:
-                    print(
-                        f"  ✓ [{cid}] IDE rules {rules_res.action}: {rules_res.target_path} "
-                        f"({rules_res.reason})"
+            client_err: str | None = None
+
+            do_write = target is not None and (
+                bool(getattr(args, "yes", False))
+                or bool(getattr(args, "repair", False))
+                or is_interactive
+            )
+            try:
+                if do_write:
+                    cfg_res = apply_config_update(
+                        target=target,
+                        anchor_dir=anchor_dir,
+                        workspace_root=root,
+                        fmt=fmt,
+                        root_key=root_key,
+                        server_name=server_name,
+                        snippet_text=cfg_out.content,
                     )
+                    if not as_json:
+                        lbl = "✓" if cfg_res.action != "manual" else "!"
+                        print(f"  {lbl} [{cid}] MCP {cfg_res.action}: {cfg_res.target_path}")
+                        if cfg_res.backup_path:
+                            print(f"    Backup saved outside repo: {cfg_res.backup_path}")
+                elif not as_json:
+                    print(
+                        f"  ! [{cid}] Manual MCP config required: {target or display_target}."
+                    )
+
+                if not no_hooks and cap.native_hook_supported and ad_target is not None:
+                    if do_write:
+                        ad_res = apply_native_adapter_update(
+                            client=cid,
+                            target=ad_target,
+                            anchor_dir=ad_anchor,
+                            workspace_root=root,
+                            command=cmd_bin,
+                            command_prefix_args=cmd_prefix,
+                        )
+                        if not as_json:
+                            print(
+                                f"  ✓ [{cid}] Native adapter {ad_res.action}: "
+                                f"{ad_res.target_path}"
+                            )
+                elif not as_json:
+                    print(
+                        f"  • [{cid}] Native output interception unavailable "
+                        f"({cap.native_hook_mechanism}); MCP + CLI mode active."
+                    )
+
+                do_install_rules = (
+                    (install_rules or is_interactive)
+                    and not no_rules
+                    and planned_rules is not None
+                    and do_write
+                )
+                if do_install_rules:
+                    rules_res = apply_rules_update(
+                        client=cid, workspace_root=root, server_name=server_name
+                    )
+                    if not as_json:
+                        print(
+                            f"  ✓ [{cid}] Optimization instructions {rules_res.action}: "
+                            f"{rules_res.target_path}"
+                        )
+
+                if do_write:
+                    ownership.record(
+                        key=f"{cid}:{target or display_target}:{server_name}",
+                        client=cid,
+                        mcp_target=str(target) if target else None,
+                        server_name=server_name,
+                        adapter_target=(
+                            str(ad_res.target_path)
+                            if (ad_res and ad_res.target_path)
+                            else None
+                        ),
+                        rules_target=(
+                            str(rules_res.target_path)
+                            if (rules_res and rules_res.target_path)
+                            else None
+                        ),
+                        allowed_roots=allowed_roots,
+                    )
+            except Exception as exc:
+                client_err = str(exc)
+                if not as_json:
+                    print(f"  ✗ [{cid}] Configuration failed: {client_err}", file=sys.stderr)
 
             client_outcomes.append(
                 {
                     "client": cid,
+                    "cap": cap,
+                    "ok": client_err is None,
+                    "error": client_err,
                     "meta": entry["meta"],
                     "fmt": fmt,
                     "root_key": root_key,
                     "config_content": cfg_out.content,
                     "cfg_res": cfg_res,
+                    "adapter_res": ad_res,
                     "rules_res": rules_res,
                     "display_target": display_target,
                     "conflicts": entry["conflicts"],
                     "obsolete": entry["obsolete"],
+                    "coexist": entry["coexist"],
                 }
             )
 
@@ -1626,17 +2056,50 @@ def run_setup(args: argparse.Namespace) -> int:
         cfg_written = any(
             o["cfg_res"].action in ("created", "merged", "unchanged") for o in client_outcomes
         )
+        adapters_installed = [
+            o["client"]
+            for o in client_outcomes
+            if o["adapter_res"] is not None
+            and o["adapter_res"].action in ("created", "merged", "unchanged")
+        ]
+        primary_hook_installed = bool(
+            primary["adapter_res"] is not None
+            and primary["adapter_res"].action in ("created", "merged", "unchanged")
+        )
+        all_clients_ok = all(bool(o["ok"]) for o in client_outcomes)
+        overall_ok = bool(hs_ok and all_clients_ok)
         payload = {
-            "ok": hs_ok,
+            "ok": overall_ok,
             "client": primary["client"],
             "clients": [
                 {
                     "client": o["client"],
+                    "ok": o["ok"],
+                    "error": o["error"],
+                    "tier": o["cap"].tier,
+                    "capability_state": (
+                        "configured"
+                        if (o["cfg_res"].action in ("created", "merged", "unchanged"))
+                        else o["cap"].default_capability_state
+                    ),
                     "config_action": o["cfg_res"].action,
                     "config_target": (
                         str(o["cfg_res"].target_path)
                         if o["cfg_res"].target_path
                         else o["display_target"]
+                    ),
+                    "native_adapter_supported": o["cap"].native_hook_supported,
+                    "native_adapter_installed": bool(
+                        o["adapter_res"] is not None
+                        and o["adapter_res"].action in ("created", "merged", "unchanged")
+                    ),
+                    "native_adapter_action": (
+                        o["adapter_res"].action if o["adapter_res"] else None
+                    ),
+                    "native_adapter_target": (
+                        str(o["adapter_res"].target_path)
+                        if (o["adapter_res"] and o["adapter_res"].target_path)
+                        else None
                     ),
                     "rules_action": o["rules_res"].action if o["rules_res"] else None,
                     "backup_path": (
@@ -1644,14 +2107,18 @@ def run_setup(args: argparse.Namespace) -> int:
                     ),
                     "config_conflicts": o["conflicts"],
                     "obsolete_config_reasons": o["obsolete"],
+                    "coexistence_notes": o["coexist"],
                 }
                 for o in client_outcomes
             ],
             "detected_clients": detected,
             "package_identity": pkg_identity,
             "workspace": str(root),
+            "allowed_roots": list(allowed_roots),
+            "dynamic_workspace": dynamic_ws,
             "executable": cmd_bin,
             "launcher_kind": launcher_kind,
+            "ranker": rank_info,
             "mode": mode,
             "wire_format": wire_fmt,
             "tool_profile": tool_prof,
@@ -1679,7 +2146,8 @@ def run_setup(args: argparse.Namespace) -> int:
             "config_written": cfg_written,
             "handshake_passed": bool(hs_ok and not getattr(args, "skip_handshake", False)),
             "editor_integration_verified": False,
-            "hook_installed": False,
+            "hook_installed": primary_hook_installed,
+            "native_adapters_installed": adapters_installed,
             "hook_exercised": False,
             "indexing_status": indexing_status,
             "handshake": hs_detail,
@@ -1689,13 +2157,20 @@ def run_setup(args: argparse.Namespace) -> int:
         }
         _emit(payload, as_json=as_json)
         if not as_json:
+            print(f"\n  Readiness Summary ({total_ms:.0f} ms):")
+            print(f"  - Index state:    {indexing_status.lower()}")
+            print(f"  - Active ranker:  {rank_info['active_ranker']}")
+            if adapters_installed:
+                print(f"  - Native hooks:   installed for {', '.join(adapters_installed)}")
+            for o in client_outcomes:
+                for note in o["coexist"]:
+                    print(f"  - Coexistence:    {note}")
             print(f"\n  {reload_hint}")
             print(
                 "  Note: Local subprocess handshake passed; "
                 "editor trust cannot be verified remotely."
             )
-            print(f"  Total setup time: {total_ms:.0f} ms")
-        return 0 if hs_ok else 1
+        return 0 if overall_ok else 1
     except (OSError, ValueError, WorkspaceSecurityError, EOFError, KeyboardInterrupt) as exc:
         if as_json:
             _emit({"ok": False, "error": str(exc)}, as_json=True)

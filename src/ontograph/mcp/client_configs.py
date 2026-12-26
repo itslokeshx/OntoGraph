@@ -109,6 +109,10 @@ def generate_ide_rules(client: str, *, server_name: str = "ontograph") -> Client
             "`inspect_symbol(mode=\"diff\")` for git-diff blast radius + targeted tests, "
             "`expand_context(handle=\"compress\", text=...)` to distill noisy CLI/test output, "
             "and MCP resource `ontograph://repo-map` for high-level orientation.",
+            "- **Noisy terminal commands:** When native post-tool output compression is "
+            "unavailable, wrap verbose test/build/lint commands with `ontograph run -- <cmd>` "
+            "(preserves exact exit codes and diagnostics; recover omitted lines via "
+            "`ontograph recover <handle>` without rerunning).",
             "- Answer once the root cause, execution path, and fix are verified from evidence.",
             _RULES_MARKER_END,
         ]
@@ -280,16 +284,19 @@ def generate_client_config(
             srv: dict[str, object] = {"type": "http", "url": url}
             if headers:
                 srv["headers"] = headers
-            payload = {"servers": {server_name: srv}}
+            is_glob = scope == "global"
+            vs_rk = "mcpServers" if is_glob else "servers"
+            vs_tp = "~/.copilot/mcp-config.json" if is_glob else ".vscode/mcp.json"
+            payload = {vs_rk: {server_name: srv}}
             return ClientConfigOutput(
                 client="vscode",
-                target_path=".vscode/mcp.json",
+                target_path=vs_tp,
                 fmt="json",
                 content=json.dumps(payload, indent=2, ensure_ascii=False),
                 notes=(
                     *notes,
-                    "For portable GitHub Copilot config (~/.copilot/mcp-config.json or .mcp.json), "
-                    "use root key 'mcpServers' instead of 'servers'.",
+                    "Project `.vscode/mcp.json` uses root key 'servers'; portable global "
+                    "Copilot `~/.copilot/mcp-config.json` uses root key 'mcpServers'.",
                 ),
                 verification_status="documentation-verified",
             )
@@ -383,8 +390,11 @@ def generate_client_config(
         )
 
     if cid == "vscode":
+        is_glob = scope == "global"
+        vs_rk = "mcpServers" if is_glob else "servers"
+        vs_tp = "~/.copilot/mcp-config.json" if is_glob else ".vscode/mcp.json"
         payload = {
-            "servers": {
+            vs_rk: {
                 server_name: {
                     "type": "stdio",
                     "command": command,
@@ -394,13 +404,13 @@ def generate_client_config(
         }
         return ClientConfigOutput(
             client="vscode",
-            target_path=".vscode/mcp.json",
+            target_path=vs_tp,
             fmt="json",
             content=json.dumps(payload, indent=2, ensure_ascii=False),
             notes=(
                 *notes,
-                "For portable GitHub Copilot config (~/.copilot/mcp-config.json or .mcp.json), "
-                "use root key 'mcpServers' instead of 'servers'.",
+                "Project `.vscode/mcp.json` uses root key 'servers'; portable global "
+                "Copilot `~/.copilot/mcp-config.json` uses root key 'mcpServers'.",
             ),
             verification_status="documentation-verified",
         )
