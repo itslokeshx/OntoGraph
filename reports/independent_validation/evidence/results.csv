@@ -1,0 +1,31 @@
+id,target,symbol,lines,pool,edges,present,status,warnings,graph,noedges,light,light_ms,graph_ms,noedges_ms
+1,django/urls/resolvers.py,_route_to_regex,[250],144,1744,1,OK,"('graph_scan_capped',)",1,1,1,0.1118,16.0292,4.7224
+2,django/urls/base.py,reverse,[28],144,1916,1,OK,(),2,4,1,0.2119,23.4174,7.5488
+3,django/views/generic/edit.py,get_form_kwargs,"[39, 110]",144,1416,1,OK,(),12,13,10,0.1524,19.7285,10.01
+4,django/core/paginator.py,page,[87],144,1586,1,OK,(),1,2,2,0.1295,21.371,12.102
+5,django/core/files/uploadhandler.py,TemporaryFileUploadHandler,[161],144,1302,1,OK,(),2,5,4,0.1406,15.7572,6.766
+6,django/utils/text.py,get_valid_filename,[261],224,1186,1,OK,(),10,112,11,0.1759,14.4382,6.3331
+7,django/core/mail/backends/smtp.py,_send,[144],144,1482,1,OK,(),2,3,3,0.384,30.8596,8.7779
+8,django/http/response.py,JsonResponse,[721],144,1312,1,OK,"('graph_scan_capped',)",2,1,2,0.124,13.1849,5.4583
+9,django/http/request.py,build_absolute_uri,[239],144,1436,1,OK,(),1,1,1,0.1181,13.3119,5.9083
+10,django/middleware/common.py,should_redirect_with_slash,[62],144,1076,1,OK,(),1,1,1,0.3449,14.2364,7.586
+11,django/middleware/locale.py,process_request,[19],144,1058,1,OK,(),105,94,60,0.1544,13.3996,5.8803
+12,django/contrib/sessions/middleware.py,process_response,[22],144,1672,1,OK,(),1,1,1,0.1151,20.572,5.6716
+13,django/contrib/sessions/backends/db.py,clear_expired,[191],224,1688,1,OK,(),2,2,2,0.1422,20.9034,8.2644
+14,django/contrib/auth/views.py,redirect_to_login,[180],144,1512,1,OK,(),2,4,3,0.1282,17.501,5.7641
+15,django/contrib/auth/base_user.py,normalize_username,[162],224,1448,1,OK,(),1,1,1,0.1423,17.7559,9.0904
+16,django/core/management/__init__.py,find_commands,[29],144,1262,1,OK,(),2,5,3,0.147,15.1548,6.1129
+17,django/db/migrations/executor.py,detect_soft_applied,[310],144,1322,1,OK,(),2,2,2,0.1285,14.5968,8.1402
+18,django/db/migrations/graph.py,ensure_not_cyclic,[269],167,1726,1,OK,(),7,4,7,0.1267,20.3627,7.4644
+19,django/db/backends/base/base.py,on_commit,[727],224,2188,1,OK,(),1,1,1,0.1246,25.789,8.4893
+20,django/db/models/query.py,_fetch_all,"[1933, 2115]",144,1648,1,OK,"('graph_scan_capped',)",1,1,1,0.2338,28.5559,8.4062
+21,django/forms/models.py,model_to_dict,[98],144,1740,1,OK,"('graph_scan_capped',)",1,1,1,0.1687,18.8465,10.4631
+22,django/forms/forms.py,_clean_fields,[341],144,1710,1,OK,(),1,1,1,0.3228,19.5269,8.0596
+23,django/core/validators.py,EmailValidator,[210],144,1606,1,OK,(),2,2,2,0.1332,20.4741,5.2017
+24,django/template/defaulttags.py,ForNode,[163],144,1422,1,OK,(),1,1,1,0.3403,21.5649,7.8282
+25,django/template/engine.py,find_template,[155],188,1868,1,OK,(),2,2,2,0.1173,18.6738,6.0336
+26,django/contrib/admin/views/main.py,get_results,[308],144,990,1,OK,(),1,1,1,0.1279,14.6069,6.2794
+27,django/contrib/staticfiles/storage.py,hashed_name,[135],144,1486,1,OK,(),1,1,1,0.0946,16.2717,5.2939
+28,django/core/cache/backends/locmem.py,_cull,[92],144,1368,1,OK,(),1,1,1,0.2932,20.547,9.7134
+29,django/utils/timezone.py,make_aware,[237],144,1684,1,OK,(),1,1,1,0.118,15.6514,6.2595
+30,django/views/generic/base.py,dispatch,[133],144,1618,1,OK,(),1,1,1,0.1164,14.5169,6.5072

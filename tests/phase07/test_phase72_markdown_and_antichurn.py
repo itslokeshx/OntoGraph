@@ -4,6 +4,8 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 from ontograph.config import IndexPolicy
 from ontograph.context_packing.markdown_renderer import render_pack_markdown
 from ontograph.index.pipeline import SyncOptions, sync_workspace
@@ -190,5 +192,37 @@ def test_warm_index_serves_immediately_while_lifecycle_reconciling(tmp_path: Pat
         res = handle_locate_bug(st, LocateBugArgs(query="apply_coupon_discount"))
         doc = json.loads(res.content[0].text)
         assert doc["st"] == "OK"
+    finally:
+        st.close()
+
+
+def test_shared_stdio_repeats_source(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+
+    from ontograph.mcp.client_configs import generate_client_config
+
+    repo, cache = _make_sample_repo(tmp_path)
+    cfg = generate_client_config("antigravity", repo)
+    env = json.loads(cfg.content)["mcpServers"]["ontograph"]["env"]
+    monkeypatch.setenv("ONTOGRAPH_SHARED_STDIO", env["ONTOGRAPH_SHARED_STDIO"])
+    st = MCPAppState(
+        MCPServerConfig(
+            workspace=repo,
+            cache_dir=cache,
+            auto_index=False,
+            live_sync=False,
+            output_mode="text",
+            wire_format="markdown",
+            default_bug_mode="light",
+        )
+    )
+    try:
+        args = LocateBugArgs(query="apply_coupon_discount invalid coupon code", budget="deep")
+        for _ in range(2):
+            result = handle_locate_bug(st, args, session_scope="stdio:shared")
+            assert "def apply_coupon_discount" in result.content[0].text
+        symbol = handle_find_symbol(
+            st, FindSymbolArgs(symbol="apply_coupon_discount"), session_scope="stdio:shared"
+        )
+        assert "def apply_coupon_discount" in symbol.content[0].text
     finally:
         st.close()

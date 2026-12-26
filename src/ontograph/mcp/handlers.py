@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import time
 from dataclasses import replace as dc_replace
@@ -84,6 +85,13 @@ _WEAK_CONFIG_NAMES: frozenset[str] = frozenset(
 _EXPLICIT_COMPOUND_ID_RE = re.compile(
     r"\b(?:[A-Z][a-z0-9]+[A-Z][A-Za-z0-9]*|[a-z][a-z0-9]*[A-Z][A-Za-z0-9]*|[a-z][a-z0-9]*(?:_[a-z0-9]+)+)\b"
 )
+
+
+def _reuse_delivery_history(scope: str) -> bool:
+    """A shared STDIO process cannot identify the chat that received a span."""
+    return bool(scope) and not (
+        scope.startswith("stdio:") and os.environ.get("ONTOGRAPH_SHARED_STDIO") == "1"
+    )
 
 
 def _is_config_manifest_path(path: str) -> bool:
@@ -1097,7 +1105,12 @@ def _build_bug_evidence_bundle(
                     continue
 
         dedup_repeat = False
-        if plan_candidates and session_scope and not force and loc.snapshot_id:
+        if (
+            plan_candidates
+            and _reuse_delivery_history(session_scope)
+            and not force
+            and loc.snapshot_id
+        ):
             orig_prim = next((c for c in plan_candidates if c.is_primary), plan_candidates[0])
             orig_prim_score = orig_prim.base_score
             prim_was_deduped = False
@@ -1446,7 +1459,7 @@ def handle_locate_bug(
             sort_keys=True,
         )
         ctx_sig = _hl_ctx.sha256(ctx_payload.encode("utf-8")).hexdigest()[:16]
-        if session_scope and loc.snapshot_id and not args.force:
+        if _reuse_delivery_history(session_scope) and loc.snapshot_id and not args.force:
             from ontograph.retrieval.lexical import tokenize_query_terms
 
             q_terms_dedup = {
@@ -1724,7 +1737,7 @@ def handle_find_symbol(
                         snap_s_chk.close()
                     if (
                         not args.force
-                        and session_scope
+                        and _reuse_delivery_history(session_scope)
                         and m0_sha
                         and state.expansions.is_symbol_delivered(
                             workspace_id=res.workspace_id,
@@ -2013,7 +2026,7 @@ def handle_trace_dependencies(
                 else []
             )
             all_edges_sent = False
-            if session_scope and tr.snapshot_id and tr.edges:
+            if _reuse_delivery_history(session_scope) and tr.snapshot_id and tr.edges:
                 seen_e = state.expansions.get_scope_edges(
                     workspace_id=tr.workspace_id,
                     snapshot_id=tr.snapshot_id,

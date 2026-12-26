@@ -1712,7 +1712,9 @@ def sync_workspace(
                 changes = changes_fast
                 has_changes = bool(changes)
                 history_changed = False
-                if any(
+                # A removed module can invalidate unchanged importers. The sparse Git
+                # inventory omits those files from dependency closure expansion.
+                if ChangeKind.DELETED in changes.values() or any(
                     posixpath.basename(p)
                     in (
                         "tsconfig.json",

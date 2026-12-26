@@ -1,0 +1,30 @@
+Where are URL path converters turned into named regular expression groups?|urls/resolvers.py|_route_to_regex
+Where does reverse append a query string and fragment to the resulting URL?|urls/base.py|reverse
+Where are POST data and uploaded files passed to a form?|views/generic/edit.py|get_form_kwargs
+Where does a paginator decide how many items fit on the final page when orphans are configured?|core/paginator.py|page
+Where does an uploaded file switch to disk storage using a temporary file?|core/files/uploadhandler.py|TemporaryFileUploadHandler
+Where are invalid characters stripped from a proposed file name?|utils/text.py|get_valid_filename
+Where is email recipients prepared for sending?|core/mail/backends/smtp.py|_send
+Where is a JSON response restricted to dictionary data by default?|http/response.py|JsonResponse
+Where does an incoming request build an absolute URI from a relative location?|http/request.py|build_absolute_uri
+Where does middleware decide to redirect a URL by appending a trailing slash?|middleware/common.py|should_redirect_with_slash
+Where is the preferred language selected from the incoming request and activated before the view?|middleware/locale.py|process_request
+Where does the session middleware decide to delete a cookie after the session becomes empty?|contrib/sessions/middleware.py|process_response
+Where are expired session rows removed from the database?|contrib/sessions/backends/db.py|clear_expired
+Where is a login redirect constructed with a next page parameter?|contrib/auth/views.py|redirect_to_login
+Where is a username normalized using Unicode NFKC on the base user model?|contrib/auth/base_user.py|normalize_username
+Where is a management command discovered by scanning an application's commands directory?|core/management/__init__.py|find_commands
+Where does the migration executor decide that an initial migration can be marked as already applied?|db/migrations/executor.py|detect_soft_applied
+Where is a circular dependency in the migration graph detected?|db/migrations/graph.py|ensure_not_cyclic
+Where does a database connection register a callback for execution after commit?|db/backends/base/base.py|on_commit
+Where does a queryset evaluate and cache rows on first iteration?|db/models/query.py|_fetch_all
+Where is a model instance converted into a dictionary of editable fields for a form?|forms/models.py|model_to_dict
+Where does a bound form collect validation errors while cleaning its individual fields?|forms/forms.py|_clean_fields
+Where is an email address split into user and domain parts for validation?|core/validators.py|EmailValidator
+Where does a template loop expose reverse counters during rendering?|template/defaulttags.py|ForNode
+Where does the template engine locate a template by iterating over configured loaders?|template/engine.py|find_template
+Where does the admin change list calculate the total result count and choose whether to paginate?|contrib/admin/views/main.py|get_results
+Where are static asset paths rewritten to include a hash of their file contents?|contrib/staticfiles/storage.py|hashed_name
+Where are local memory cache entries evicted when the cache reaches capacity?|core/cache/backends/locmem.py|_cull
+Where is a naive datetime converted to an aware datetime using the current time zone?|utils/timezone.py|make_aware
+Where is an incoming HTTP request dispatched to a class based view method according to the verb?|views/generic/base.py|dispatch

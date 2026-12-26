@@ -1,0 +1,7 @@
+numpy==2.5.5
+pathspec==1.1.1
+scipy==1.18.1
+tree-sitter==0.27.0
+tree-sitter-javascript==0.25.0
+tree-sitter-python==0.25.0
+tree-sitter-typescript==0.23.2

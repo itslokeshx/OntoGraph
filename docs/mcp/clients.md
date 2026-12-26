@@ -84,3 +84,15 @@ Cloud agents cannot reach `127.0.0.1` on your laptop. Run `ontograph serve --tra
 - **Linux:** Primary verified platform (`stdio`, loopback HTTP, `ctypes` `inotify` watcher).
 - **macOS:** Expected compatible via POSIX paths and directory-Merkle fallback; CI execution pending.
 - **Windows / WSL:** Use WSL2 on the Linux filesystem. Native Windows NTFS reparse-point/TOCTOU parity is unverified.
+
+### Sharing a STDIO server across chats
+
+Generated Antigravity STDIO entries set `ONTOGRAPH_SHARED_STDIO=1`. For an existing
+entry, add this key with the string value `"1"` to the server's `env` object and
+restart that server. Retain any other environment settings.
+
+With this option, repeated bug, symbol and dependency requests can return the
+same evidence again. This can cost extra tokens within a chat, but prevents a
+previous request in another chat from suppressing the evidence. It does not
+create per-chat identities or separate expansion handles. HTTP scopes and
+STDIO entries without the option keep their existing duplicate suppression.

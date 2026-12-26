@@ -403,6 +403,7 @@ def generate_client_config(
         stdio_entry["alwaysAllow"] = []
     if cid == "antigravity":
         stdio_entry["disabled"] = False
+        stdio_entry["env"] = {"ONTOGRAPH_SHARED_STDIO": "1"}
         joined_cmd = " ".join(shlex.quote(x) for x in [command, *args])
         notes.append(f"CLI equivalent: agy mcp add {server_name} {joined_cmd}")
         notes.append("agy 1.6.1 writes ~/.gemini/config/mcp_config.json (mode 0600).")
