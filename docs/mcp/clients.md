@@ -2,44 +2,60 @@
 
 > **Note:** Bare PyPI `ontograph` is occupied by an unrelated package (`0.4.0`). `ontograph-mcp` (`2.0.0`) installs from GitHub via `uv` or from a local wheel (public PyPI release pending final owner approval).
 
-## 1. Install (Zero-PyTorch Default via `uv`)
+## 1. Install & Guided Setup (Zero-PyTorch Default via `uv`)
+
+Public PyPI target (once `ontograph-mcp` is published):
+
+```bash
+uv tool install ontograph-mcp
+ontograph setup
+```
+
+Pre-PyPI install today from GitHub or a built local wheel:
 
 ```bash
 uv tool install "git+https://github.com/itslokeshx/OntoGraph.git"
+ontograph setup
 ```
 
 Or from a local wheel:
 
 ```bash
 uv tool install dist/ontograph_mcp-2.0.0-py3-none-any.whl
+ontograph setup
 ```
 
-Core installation includes `numpy`, `scipy`, `pathspec`, and Tree-sitter (`Python`, `JS/JSX`, `TS/TSX`), while `[grammars]` adds Universal Tags + structural imports/calls for `Go`, `Rust`, `Java/Kotlin`, `C/C++`, `C#`, `PHP`, `Ruby`, `Swift`, and `Dart`. **Pure-NumPy `compact_gnn` requires zero PyTorch** — only a verified local model bundle:
+Check readiness and live editor connection status at any time:
+
+```bash
+ontograph status
+```
+
+Core installation includes `numpy`, `scipy`, `pathspec`, and Tree-sitter (`Python`, `JS/JSX`, `TS/TSX`), while `[grammars]` adds Universal Tags + structural imports/calls for `Go`, `Rust`, `Java/Kotlin`, `C/C++`, `C#`, `PHP`, `Ruby`, `Swift`, and `Dart`. Without an optional model bundle, OntoGraph runs `light_c1` deterministically on local CPU (zero PyTorch). **Pure-NumPy `compact_gnn`** requires zero PyTorch — only an explicitly provisioned verified local model bundle:
 
 ```bash
 ontograph runtime provision-model --kind compact_gnn --source /path/to/compact_typed_s42_full_v1
 ```
 
-Verify environment and bundles without importing `torch`/`lightgbm`:
+Deep runtime diagnostics without importing `torch`/`lightgbm`:
 
 ```bash
 ontograph doctor --mcp --workspace /path/to/repo
 ```
 
-## 2. Recommended Setup (Compact + Markdown + Rules)
+## 2. Scripted / Non-Interactive Setup (Optional)
+
+For CI or scripted setup targeting one specific agent without interactive prompts:
 
 ```bash
 ontograph setup \
   --client antigravity \
   --workspace /path/to/repo \
-  --tool-profile compact \
-  --wire-format markdown \
-  --install-rules
+  --yes
 ```
 
-- `--tool-profile compact`: Exposes 3 tools (`locate_bug`, batched `inspect_symbol`, `expand_context`) at **`1,605 B`** `tools/list` result (`1,639 B` JSON-RPC envelope `<= 1,900 B`, vs `4,753 B` wire for `full`).
-- `--wire-format markdown` (default in `ontograph setup`): Token-Native Markdown capped at `<= 9,800 B` inline to prevent client disk-spill extra turns.
-- `--install-rules`: Inserts/updates a marked universal OntoGraph rules block (`<!-- ontograph:rules:start/end -->`) in the client's native instruction file (`GEMINI.md`, `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/ontograph.mdc`, `.github/copilot-instructions.md`, `.windsurfrules`, `.clinerules`, `.roorules`).
+- Compact 3-tool profile (`locate_bug`, batched `inspect_symbol`, `expand_context`) at **`1,605 B`** `tools/list` result (`1,639 B` JSON-RPC envelope `<= 1,900 B`, vs `4,753 B` wire for `full`) and Markdown wire format (`<= 9,800 B` inline) are enabled by default.
+- Managed instruction blocks (`<!-- ontograph:rules:start/end -->`) are merged safely into the agent's native instruction file (`GEMINI.md`, `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/ontograph.mdc`, `.github/copilot-instructions.md`, `.windsurfrules`, `.clinerules`, `.roorules`) without touching unrelated content.
 - `--dynamic` (with repeatable `--allowed-root /path/to/projects` for global `auto` configs): Avoids hardcoding workspace paths across repos (`${workspaceFolder}`, `${CLAUDE_PROJECT_DIR:-.}`, `.`, or `auto`).
 
 ## 3. Generate Client Configs Manually (Never Overwrites)

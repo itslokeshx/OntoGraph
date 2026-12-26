@@ -7,7 +7,7 @@ import CopyButton from "../components/CopyButton";
 import manifest from "../data/install_manifest.json";
 
 const installCmd = manifest.platforms.linux.install.recommended;
-const verifyCmd = "ontograph doctor --mcp --workspace /path/to/your/project";
+const verifyCmd = "ontograph status";
 ---
 
 <BaseLayout
@@ -76,7 +76,7 @@ const verifyCmd = "ontograph doctor --mcp --workspace /path/to/your/project";
           <span class="og-muted-line">Measured across small, medium, and 75K repos.</span>
         </h2>
         <p>
-          In 48 matched live trials using OpenCode v2.6.6 and MiMo V2.6 Flash Free, OntoGraph V2 Hybrid used 27.65% fewer total tokens per solved task (-48.29% fresh input, -89.1% terminal output bytes, 12/12 vs 10/12 solved; -3.80% across all 96 scheduled trials including 37 provider rate limits). Historical blind headless agy A/B evaluations below also compare compact Markdown MCP (1,605 B tools/list result) across 697 to 73,771-file repos.
+          In 48 matched live trials using OpenCode v2.6.6 and MiMo V2.6 Flash Free, OntoGraph V2 Hybrid used 27.65% fewer total tokens per solved task (-48.29% fresh input, -89.1% terminal output bytes, 12/12 vs 10/12 solved; -3.80% across all 96 scheduled trials including 37 provider rate limits). Phase K live checks also observed +14.3% tokens on a small 38-file bug fix and -57.4% on a multi-file trace. Historical blind headless agy A/B evaluations below also compare compact Markdown MCP (1,605 B tools/list result) across 697 to 73,771-file repos.
         </p>
       </div>
       <FrontierBenchmarks client:visible />
@@ -136,7 +136,7 @@ const verifyCmd = "ontograph doctor --mcp --workspace /path/to/your/project";
           "
         >
           <div style="display: grid; gap: 0.18rem; min-width: 0;">
-            <span style="font-size: 0.78rem; color: var(--text-muted);">Verify MCP handshake, index freshness, and Pure-NumPy ranker</span>
+            <span style="font-size: 0.78rem; color: var(--text-muted);">Check configured agents, live host connection, and indexing status</span>
             <code class="font-mono" style="font-size: 0.8rem; color: var(--structure-text);">{verifyCmd}</code>
           </div>
           <CopyButton client:visible text={verifyCmd} label="Copy verify" />
@@ -148,7 +148,7 @@ const verifyCmd = "ontograph doctor --mcp --workspace /path/to/your/project";
         </div>
 
         <p style="margin: 0; text-align: center; font-size: 0.82rem; color: var(--text-muted);">
-          Tip: use a guided prompt (<code class="font-mono" style="color: var(--structure-text);">"Use OntoGraph MCP: call locate_bug once first..."</code>) so your agent uses the graph before grepping.
+          After PyPI publication, install simplifies to <code class="font-mono" style="color: var(--structure-text);">uv tool install ontograph-mcp</code> + <code class="font-mono" style="color: var(--structure-text);">ontograph setup</code>. Reopen your coding agent and ask normal questions.
         </p>
       </div>
     </div>

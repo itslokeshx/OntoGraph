@@ -575,9 +575,15 @@ def test_k5_cross_platform_paths_unicode_xdg_and_parity(
         with pytest.raises(WorkspaceSecurityError):
             normalize_relative_path(bad)
 
-    # 3. macOS NFC/case normalization & Windows normcase behavior
+    # 3. macOS NFC normalization preserving actual case-sensitive vs case-insensitive APFS semantics
     monkeypatch.setattr(sys, "platform", "darwin")
-    assert _norm_cmp("/Users/Dev/Cafe\u0301") == _norm_cmp("/users/dev/caf\u00e9")
+    assert _norm_cmp("/Users/Dev/Cafe\u0301", case_insensitive=False) == "/Users/Dev/Caf\u00e9"
+    assert _norm_cmp("/Users/Dev/Cafe\u0301", case_insensitive=False) != _norm_cmp(
+        "/users/dev/caf\u00e9", case_insensitive=False
+    )
+    assert _norm_cmp("/Users/Dev/Cafe\u0301", case_insensitive=True) == _norm_cmp(
+        "/users/dev/caf\u00e9", case_insensitive=True
+    )
     monkeypatch.setattr(sys, "platform", "linux")
 
     # 4. Nonstandard XDG_CONFIG_HOME / XDG_STATE_HOME / XDG_CACHE_HOME honored on Linux

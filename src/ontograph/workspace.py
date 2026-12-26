@@ -27,11 +27,40 @@ def _is_reparse_or_symlink(lst: os.stat_result) -> bool:
     return False
 
 
-def _norm_cmp(path_str: str) -> str:
+def is_case_insensitive_path(path: Path) -> bool:
+    """Detect actual filesystem case-insensitivity without assuming all macOS volumes fold case."""
+    if sys.platform == "win32":
+        return True
+    if sys.platform != "darwin":
+        return False
+    cur = path
+    with contextlib.suppress(OSError):
+        cur = Path(os.path.realpath(path))
+    for cand in (cur, *cur.parents):
+        name = cand.name
+        if not name or not any("A" <= ch <= "Z" or "a" <= ch <= "z" for ch in name):
+            continue
+        swapped = cand.with_name(name.swapcase())
+        if swapped == cand:
+            continue
+        try:
+            return bool(swapped.exists() and os.path.samefile(cand, swapped))
+        except OSError:
+            return False
+    return False
+
+
+def _norm_cmp(path_str: str, *, case_insensitive: bool | None = None) -> str:
     if sys.platform == "win32":
         return os.path.normcase(path_str)
     if sys.platform == "darwin":
-        return unicodedata.normalize("NFC", path_str).lower()
+        nfc = unicodedata.normalize("NFC", path_str)
+        fold = (
+            case_insensitive
+            if case_insensitive is not None
+            else is_case_insensitive_path(Path(path_str))
+        )
+        return nfc.lower() if fold else nfc
     return path_str
 
 
@@ -75,16 +104,19 @@ class WorkspaceJail:
         if not resolved.is_dir():
             raise WorkspaceSecurityError(f"Workspace root is not a directory: {resolved}")
         self.root: Path = resolved
+        self._case_insensitive = is_case_insensitive_path(resolved)
         self._root_str = str(resolved)
         self._root_prefix = (
             self._root_str if self._root_str.endswith(os.sep) else self._root_str + os.sep
         )
-        self._root_cmp = _norm_cmp(self._root_str)
-        self._root_prefix_cmp = _norm_cmp(self._root_prefix)
+        self._root_cmp = _norm_cmp(self._root_str, case_insensitive=self._case_insensitive)
+        self._root_prefix_cmp = _norm_cmp(
+            self._root_prefix, case_insensitive=self._case_insensitive
+        )
 
     def contains_real_path(self, candidate: str | Path) -> bool:
         """Return True iff the canonicalized path is the workspace root or inside it."""
-        real = _norm_cmp(os.path.realpath(candidate))
+        real = _norm_cmp(os.path.realpath(candidate), case_insensitive=self._case_insensitive)
         return real == self._root_cmp or real.startswith(self._root_prefix_cmp)
 
     def resolve_inside(self, path: str | Path) -> Path:
@@ -108,7 +140,7 @@ class WorkspaceJail:
             real = os.path.realpath(path)
         except OSError:
             return False
-        real_cmp = _norm_cmp(real)
+        real_cmp = _norm_cmp(real, case_insensitive=self._case_insensitive)
         return (
             real_cmp == self._root_cmp or real_cmp.startswith(self._root_prefix_cmp)
         ) and os.path.exists(real)

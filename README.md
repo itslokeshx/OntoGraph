@@ -1,81 +1,76 @@
 # OntoGraph
 
-Local-first, CPU-only, read-only code intelligence and fault-localization MCP server for AI coding agents — zero external LLM calls, zero PyTorch on the read path, zero repository writes.
+Local-first, read-only, CPU-only code intelligence and terminal output optimization for AI coding agents — zero external LLM calls, zero PyTorch on the read path, zero repository writes.
 
-Indexes repositories offline into SQLite/FTS5, a packed content-addressed source cache, and an `mmap` binary dependency graph (`OGCSR v1`), then ranks bug-localization candidates with a **Pure-NumPy Rel-GATv2 GNN** (`511.6 KB`, `10.5 ms` cold init) and returns compact, evidence-backed Markdown (`<= 9,800 B` inline).
+[Docs & Live Site](https://ontograph-beta.vercel.app/) · [Install & Setup](https://ontograph-beta.vercel.app/setup) · [Benchmarks](https://ontograph-beta.vercel.app/benchmarks) · [Models & Dataset](https://ontograph-beta.vercel.app/docs/models) · `v2.0.0` (`ontograph-mcp`) · `Python 3.11+` · `MIT`
 
-[Docs & Live Site](https://ontograph-beta.vercel.app/) · [Quickstart](https://ontograph-beta.vercel.app/docs/quickstart) · [Models & Dataset](https://ontograph-beta.vercel.app/docs/models) · [OntoGraph-20K (Hugging Face)](https://huggingface.co/datasets/itslokeshx/OntoGraph-20K) · `v2.0.0` (`ontograph-mcp`) · `Python 3.11+` · `MIT`
+## Quickstart (Two Commands)
 
-## Quickstart (2-Step MCP Setup)
+**1. Install · 2. Connect coding agents · 3. Select your projects · 4. Start coding normally.**
 
-Requires Python `3.11+`, Git, and [`uv`](https://docs.astral.sh/uv/).
-
-**Step 1 — Install (via `uv`):**
+Requires [`uv`](https://docs.astral.sh/uv/getting-started/installation/) (Linux/macOS: `curl -LsSf https://astral.sh/uv/install.sh | sh`; Windows PowerShell: `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`).
 
 ```bash
-uv tool install "git+https://github.com/itslokeshx/OntoGraph.git"
+uv tool install ontograph-mcp
+ontograph setup
 ```
 
-> Bare PyPI `ontograph` is an unrelated package (`0.4.0`). `ontograph-mcp` (`2.0.0`) includes MCP and Tree-sitter grammars in core dependencies and installs from GitHub via `uv` or from a local wheel via `uv tool install dist/ontograph_mcp-2.0.0-py3-none-any.whl` (public PyPI publication pending final owner approval).
+> **Pre-PyPI availability:** `ontograph-mcp` (`2.0.0`) is awaiting final public PyPI publication (bare PyPI `ontograph` is an unrelated `0.4.0` package). Until published on PyPI, install directly via `uv` without cloning:
+> ```bash
+> uv tool install "git+https://github.com/itslokeshx/OntoGraph.git"
+> ontograph setup
+> ```
+> Or from a local wheel: `uv tool install dist/ontograph_mcp-2.0.0-py3-none-any.whl`.
 
-**Step 2 — Connect your MCP client & verify:**
+`ontograph setup` detects installed coding agents, asks where your coding projects live, configures code intelligence (and verified native output optimization where supported), verifies the local runtime, and prepares your project. Check live status anytime with `ontograph status`.
 
-```bash
-ontograph setup --client <client> --workspace /path/to/repo --install-rules
-ontograph doctor --mcp --workspace /path/to/repo
-```
+## Daily Use & Primary Commands
 
-`ontograph serve` and `ontograph setup` default to `--tool-profile compact --wire-format markdown --bug-mode auto` (pass `--tool-profile full --wire-format json` for explicit legacy 7-tool JSON mode, or `--no-rules` to skip IDE rules).
+After setup, reopen your coding agent and code normally (e.g., *"Fix the checkout bug and run the relevant tests"*). Your coding agent decides when to call OntoGraph automatically.
 
-Supports 13 MCP clients (`claude-code`, `cursor`, `antigravity`, `vscode`, `windsurf`, `codex`, `opencode`, `gemini-cli`, `cline`, `roo-code`, `jetbrains`, `devin`, `generic`). See [`docs/mcp/README.md`](docs/mcp/README.md) and the [Setup guide](https://ontograph-beta.vercel.app/setup) for client configs and `--dynamic` multi-repo mode.
-
-## Compact MCP Toolset
-
-Default `--tool-profile compact` exposes 3 read-only tools (`1,605 B` `tools/list` result / `1,639 B` JSON-RPC envelope `<= 1,900 B`; `<= 9,800 B` inline Markdown):
-
-| Tool | Role |
+| Command | Purpose |
 | --- | --- |
-| `locate_bug` | Fault localization, query/log/stack-trace triage, and task/architecture/diff context |
-| `inspect_symbol` | Batched symbol lookup (`<= 8` symbols), call-graph impact, AST skeletons, and diff impact |
-| `expand_context` | Targeted line-range expansion for folded regions (`handle="status"` or `"compress"`) |
+| `ontograph setup` | Interactive setup for one or multiple coding agents and authorized project folders (`--repair`, `--disconnect`, `--rollback`, `--plain-text`, `--yes`) |
+| `ontograph status` | Shows install health, configured vs live-connected agents, truthful indexing stages, terminal optimization state, and next action |
+| `ontograph doctor` | Detailed runtime diagnostics and local MCP handshake verification |
+
+Default `--tool-profile compact` exposes 3 read-only MCP tools (`1,605 B` `tools/list` result / `1,639 B` JSON-RPC envelope `<= 1,900 B`; `<= 9,800 B` inline Markdown): `locate_bug`, `inspect_symbol`, and `expand_context`. See [`docs/mcp/README.md`](docs/mcp/README.md) and [`docs/mcp/clients.md`](docs/mcp/clients.md) for all 13 supported clients and advanced flags.
 
 ## Calibrated Benchmarks
 
-> Local wire payload bytes (`<= 9,800 B`) are distinct from provider-reported billing tokens (`input + cached + output`). All measurements below specify sample size, model, and caveats.
+> Savings are **not guaranteed** and vary by task and repository size. Terminal output byte reductions are separate from provider-reported billing tokens (`input + cached + output`).
 
 | Benchmark | Measured Outcome |
 | --- | --- |
-| **V2 Hybrid live paired trials** (`n = 48` matched trials across 12 clean cells, `OpenCode v2.6.6` + `opencode/mimo-v2.6-flash-free`) | In 48 matched live trials, OntoGraph V2 Hybrid used **`27.65%` fewer total tokens per solved task** (`51,783.2` vs `71,574.9` Native TPST), **`48.29%` fewer fresh input tokens per solved task**, and **`89.1%` fewer terminal output bytes**, solving `12/12` vs `10/12` Native (`V1`: `52,675.4` TPST `11/12`; `V2 MCP`: `66,603.7` TPST `9/12`). Across **all `96` scheduled trials** (including `37` free-tier provider rate-limit exits), aggregate TPST delta vs Native was **`-3.80%`** (`68,472.0` vs `71,180.4`). |
-| **Held-out GNN fault localization** (`n = 1,892`, `912` repo families, single seed `42`) | `compact_gnn` `0.6116` `nDCG@10` · `0.6345` `MRR` · `0.8916` `Hit@10` (`+0.0630` over BM25; `+0.0103` over MLP; `511.6 KB` Pure-NumPy CPU, `10.5 ms` cold) |
-| **Historical v1 headless `agy` A/B** (`gemini-helium-medium`, `.git`-stripped) | `sqlalchemy` (`697` Py, unseen, `6/6` runs): `-14.8%` total tokens, `-10.5%` wall time · `nestjs/nest` (`2,761` TS, *train-split overlap noted in Phase J.5*, `6/6` runs): `-37.0%` cumulative input · `PostHog` (`73,771` files, Task 1 inline `2/2` runs): `-45.7%` cumulative input (`18`-run suite `-24.0%` fresh) |
-| **Scale & sync — `langgenius/dify`** (`17,705` Py+TS/TSX files) | `115.6 s` cold index (`1,155 MiB` peak RSS) · `261–268 ms` 1-file sync · `-52.6%` local BPE payload tokens across 6 tasks (`7/7` responses `<= 9,800 B`) |
+| **Phase J live paired trials** (`n = 48` matched runs across 12 clean cells, `OpenCode v2.6.6` + `opencode/mimo-v2.6-flash-free`) | In 48 matched live trials, OntoGraph V2 Hybrid used **`27.65%` fewer total tokens per solved task** (`51,783.2` vs `71,574.9` Native TPST), **`48.29%` fewer fresh input tokens per solved task**, and **`89.1%` fewer terminal output bytes** (`12/12` vs `10/12` solved). Across **all `96` scheduled trials** (including `37` free-tier provider rate-limit exits), aggregate TPST reduction vs Native was **`3.80%`** (`68,472.0` vs `71,180.4`). |
+| **Phase K live Code Mode check** (`n = 6` serial trials, `OpenCode v2.6.6` + `opencode/mimo-v2.6-flash-free`, `6/6` solved, `0` rate limits) | Multi-file trace (`K-LIVE-2`): **`-57.4%` total tokens** (`32,622` vs `76,644`) and `-44.5%` wall time. Small 38-file bug fix (`K-LIVE-1`): **`+14.3%` regression** (`78,825` vs `68,989`). Trivial 1-file read (`K-LIVE-3`): agent correctly skipped OntoGraph (`0` MCP calls). |
+| **Held-out GNN fault localization** (`n = 1,892`, `912` repo families, single seed `42`) | Optional `compact_gnn` `0.6116` `nDCG@10` · `0.6345` `MRR` · `0.8916` `Hit@10` (`+0.0630` over BM25; `+0.0103` over MLP; `511.6 KB` Pure-NumPy CPU, `10.5 ms` cold) |
+| **Scale & cold indexing** (`PostHog/posthog`, `73,771` files, Linux CPU) | `320.94 s` cold index (`72,710` indexed, `835,698` symbols, `1,942,287` canonical edges, `3,994 MiB` peak RSS, `3.95 GiB` DB, `quick_check=ok`); `1,050`-file repo indexes in `1.66 s` (`84.4 ms` body sync). |
 
 ## Uninstall & Disconnect
 
-Disconnect removes only OntoGraph-owned MCP entries, adapters, and marked rules blocks while preserving unrelated editor settings and source repositories:
+Disconnect removes only OntoGraph-owned configs, adapters, and marked rules blocks while preserving unrelated editor settings and source repositories:
 
 ```bash
-ontograph disconnect --client <client> --workspace /path/to/repo
+ontograph setup --disconnect --client <client> --workspace /path/to/repo
 uv tool uninstall ontograph-mcp
-# Optional: remove local indexes/state manually after verifying backups
+# Optional: remove local caches/state manually after checking backups
 # rm -rf ~/.cache/ontograph ~/.local/state/ontograph
 ```
 
-## Documentation & Dataset
+## Documentation & Release Receipts
 
-- **Architecture & reference:** [`docs/TECHNICAL_OVERVIEW.md`](docs/TECHNICAL_OVERVIEW.md) · [`docs/mcp/README.md`](docs/mcp/README.md) · [`docs/mcp/clients.md`](docs/mcp/clients.md)
-- **GNN dataset & model training:** [`docs/DATASET_AND_TRAINING.md`](docs/DATASET_AND_TRAINING.md) · [`OntoGraph-20K` on Hugging Face](https://huggingface.co/datasets/itslokeshx/OntoGraph-20K) · [`reports/phase03/`](reports/phase03/)
-- **Release & evaluation receipts:** [`reports/phase08/phase_j_acceptance.md`](reports/phase08/phase_j_acceptance.md) · [`reports/phase08/phase_k_acceptance.md`](reports/phase08/phase_k_acceptance.md) · [`reports/phase08/phase_k_platform_matrix.md`](reports/phase08/phase_k_platform_matrix.md)
-- **Live documentation site:** [Quickstart](https://ontograph-beta.vercel.app/docs/quickstart) · [Tools](https://ontograph-beta.vercel.app/docs/tools) · [Models & Dataset](https://ontograph-beta.vercel.app/docs/models) · [Benchmarks](https://ontograph-beta.vercel.app/benchmarks) · [Security](https://ontograph-beta.vercel.app/docs/security) · [Troubleshooting](https://ontograph-beta.vercel.app/docs/troubleshooting)
+- **Architecture & clients:** [`docs/TECHNICAL_OVERVIEW.md`](docs/TECHNICAL_OVERVIEW.md) · [`docs/mcp/README.md`](docs/mcp/README.md) · [`docs/mcp/clients.md`](docs/mcp/clients.md)
+- **GNN dataset & training:** [`docs/DATASET_AND_TRAINING.md`](docs/DATASET_AND_TRAINING.md) · [`OntoGraph-20K` on Hugging Face](https://huggingface.co/datasets/itslokeshx/OntoGraph-20K) · [`reports/phase03/`](reports/phase03/)
+- **Evaluation & readiness reports:** [`phase_j_acceptance.md`](reports/phase08/phase_j_acceptance.md) · [`phase_k_acceptance.md`](reports/phase08/phase_k_acceptance.md) · [`phase_l_acceptance.md`](reports/phase08/phase_l_acceptance.md) · [`final_release_checklist.md`](reports/phase08/final_release_checklist.md)
 
 ## Honest Limitations
 
-- **Limited live sample & provider throttling:** Live Phase J comparisons reflect 48 matched trials (96 scheduled, 37 free-tier provider rate-limit exits) on one model (`opencode/mimo-v2.6-flash-free`); external competitor tools were not benchmarked head-to-head.
-- **Single training seed (`seed=42`) & GNN margin:** Multi-seed (`>= 3` seeds) verification remains open. `compact_gnn` (`0.6116`) significantly beats `mlp_control` (`0.6013`), `graph_assisted_c1` (`0.5490`), and `weighted_bm25` (`0.5487`), while its `+0.0065` margin over `lgb_tuned` (`0.6051`, 95% CI `[-0.0001, +0.0129]`) is not statistically significant.
-- **Weight distribution & licensing:** Trained model weights stay outside the MIT-licensed wheel and sdist pending upstream dataset licensing review ([`docs/release/licensing_review.md`](docs/release/licensing_review.md)); deterministic `light_c1` ranking works without external weights, or provision a local bundle via `ontograph setup-gnn --from <local_dir>`.
-- **Platform & host hook coverage:** Live end-to-end verification is Linux-only (`Ubuntu/Linux Mint x86_64`); native Windows 11 and macOS runners remain **UNVERIFIED**. Native post-tool terminal output replacement is live-verified on `OpenCode v2.6.6` (config-generated for `Claude Code` and `Devin`); other clients use MCP + `ontograph run` CLI.
-- **Language depth:** Deep Tree-sitter AST extraction covers `Python` and `JS/JSX/TS/TSX`; `Go`, `Rust`, `Java/Kotlin`, and `C/C++` add structural import/call resolution via bundled grammars.
+- **Default package works without trained weights:** Trained GNN/LightGBM weights stay outside the MIT-licensed wheel/sdist pending upstream dataset licensing review ([`docs/release/licensing_review.md`](docs/release/licensing_review.md)). Clean installs run full AST, dependency graph, BM25, PageRank, and deterministic `light_c1` ranking automatically; authorized local bundles can be provisioned with `ontograph setup-gnn --from <local_dir>`.
+- **Platform & host hook verification:** End-to-end verification is **Linux-only** (`x86_64`); native Windows 11 and macOS runners remain **UNVERIFIED**. Native post-tool terminal output replacement is live-verified on `OpenCode v2.6.6` (config-generated for `Claude Code` and `Devin`); other clients use MCP + `ontograph run` CLI fallback.
+- **Sample size & competitors:** Live LLM trials cover one free-tier model (`opencode/mimo-v2.6-flash-free`, `48` matched / `96` scheduled Phase J + `6` Phase K); external competitors were not benchmarked head-to-head.
+- **Very large monorepos (73K+ files):** Initial cold indexing on 73K files takes ~5.3 min and ~4 GiB RAM/disk on CPU (background indexing allows coding to continue while preparing).
 
 ## License
 
-[MIT License](LICENSE) for OntoGraph source code. Upstream repository data and derived corpora are governed separately (see [`docs/DATASET_AND_TRAINING.md`](docs/DATASET_AND_TRAINING.md) and [`docs/release/licensing_review.md`](docs/release/licensing_review.md)).
+[MIT License](LICENSE) for OntoGraph source code. Upstream repository datasets and derived model weights are governed separately (see [`docs/release/licensing_review.md`](docs/release/licensing_review.md)).

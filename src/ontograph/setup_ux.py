@@ -312,8 +312,13 @@ def resolve_durable_launcher() -> tuple[str, tuple[str, ...], bool, str]:
 _CLIENT_DETECTION_SPECS: tuple[tuple[str, str, tuple[str, ...], tuple[str, ...]], ...] = (
     ("opencode", "OpenCode", ("opencode",), ("~/.config/opencode", "~/.opencode")),
     ("antigravity", "Antigravity", ("agy", "antigravity"), ("~/.gemini/config",)),
-    ("vscode", "VS Code", ("code", "code-insiders"), ("~/.vscode", "~/.copilot")),
-    ("cursor", "Cursor", ("cursor",), ("~/.cursor",)),
+    (
+        "vscode",
+        "VS Code",
+        ("code", "code-insiders"),
+        ("~/.vscode", "~/.copilot", "~/Library/Application Support/Code"),
+    ),
+    ("cursor", "Cursor", ("cursor",), ("~/.cursor", "~/Library/Application Support/Cursor")),
     ("claude-code", "Claude Code", ("claude",), ("~/.claude",)),
     ("codex", "OpenAI Codex", ("codex",), ("~/.codex",)),
     ("gemini-cli", "Gemini CLI", ("gemini",), ("~/.gemini/settings.json",)),
@@ -327,6 +332,14 @@ _CLIENT_DETECTION_SPECS: tuple[tuple[str, str, tuple[str, ...], tuple[str, ...]]
         ("~/.config/JetBrains", "~/Library/Application Support/JetBrains"),
     ),
 )
+
+
+def _expand_detect_path(raw: str) -> Path:
+    if sys.platform != "win32" and raw.startswith("~/.config/"):
+        xdg = os.environ.get("XDG_CONFIG_HOME", "").strip()
+        if xdg:
+            return Path(xdg).expanduser() / raw[len("~/.config/") :]
+    return Path(raw).expanduser()
 
 
 def detect_installed_clients() -> list[dict[str, Any]]:
@@ -348,10 +361,16 @@ def detect_installed_clients() -> list[dict[str, Any]]:
                         break
         if reason is None:
             for p_raw in paths:
-                p = Path(p_raw).expanduser()
+                p = _expand_detect_path(p_raw)
                 if p.exists():
                     reason = f"config:{p_raw}"
                     break
+        if reason is None and sys.platform == "win32" and cid in ("vscode", "cursor"):
+            appdata = os.environ.get("APPDATA", "").strip()
+            if appdata:
+                win_dir = Path(appdata) / ("Code" if cid == "vscode" else "Cursor")
+                if win_dir.exists():
+                    reason = f"config:{win_dir}"
         if reason is not None:
             cap = HOST_CAPABILITIES[cid]
             detected.append(
@@ -362,6 +381,7 @@ def detect_installed_clients() -> list[dict[str, Any]]:
                     "tier": cap.tier,
                     "native_hook_supported": cap.native_hook_supported,
                     "capability_state": cap.default_capability_state,
+                    "capability_summary": human_capability_summary(cid),
                 }
             )
     return detected
@@ -522,19 +542,20 @@ def _count_workspace_files_bounded(root: Path, *, limit: int = 301) -> int:
 
 
 def _validate_workspace_path(raw_workspace: str) -> Path:
+    from ontograph.mcp.workspace_resolver import is_forbidden_workspace_root
+
     if not raw_workspace or "\x00" in raw_workspace:
-        raise WorkspaceSecurityError("Workspace path cannot be empty or contain NUL bytes.")
+        raise WorkspaceSecurityError("Project path cannot be empty or contain NUL bytes.")
     raw = Path(raw_workspace).expanduser()
     if not raw.exists():
-        raise WorkspaceSecurityError(f"Workspace does not exist: {raw_workspace}")
-    resolved = raw.resolve(strict=True)
+        raise WorkspaceSecurityError(f"Project folder does not exist: {raw_workspace}")
+    resolved = Path(os.path.realpath(raw))
     if not resolved.is_dir():
-        raise WorkspaceSecurityError(f"Workspace is not a directory: {resolved}")
-    home = Path.home().resolve()
-    anchor = Path(resolved.anchor) if resolved.anchor else Path("/")
-    if resolved in (home, anchor):
+        raise WorkspaceSecurityError(f"Project path is not a directory: {resolved}")
+    if is_forbidden_workspace_root(resolved):
         raise WorkspaceSecurityError(
-            "Refusing to index home directory or filesystem root. Choose a specific project folder."
+            "Refusing home, filesystem root, system, or sensitive credential directory. "
+            "Choose a specific coding project or projects folder."
         )
     return resolved
 
@@ -1246,6 +1267,7 @@ def verify_stdio_handshake(
 
         assert eff_cmd is not None
         probe_env = dict(os.environ)
+        probe_env["ONTOGRAPH_SETUP_PROBE"] = "1"
         probe_env.pop("ONTOGRAPH_WORKSPACE", None)
         probe_env.pop("CLAUDE_PROJECT_DIR", None)
         if "PYTHONPATH" not in probe_env:
@@ -1288,6 +1310,66 @@ def verify_stdio_handshake(
     return ok, detail
 
 
+class _TermUI:
+    """Restrained terminal typography respecting NO_COLOR, --plain-text, and non-UTF8 terminals."""
+
+    def __init__(self, *, plain_text: bool = False) -> None:
+        is_tty = bool(getattr(sys.stdout, "isatty", lambda: False)())
+        dumb = os.environ.get("TERM", "").lower() == "dumb"
+        no_color = bool(os.environ.get("NO_COLOR", ""))
+        enc = (getattr(sys.stdout, "encoding", "") or "").lower()
+        self.ascii_only = plain_text or dumb or ("utf" not in enc)
+        self.color = is_tty and not plain_text and not dumb and not no_color
+        self.ok = "[OK]" if self.ascii_only else "✓"
+        self.warn = "[!]" if self.ascii_only else "!"
+        self.err = "[X]" if self.ascii_only else "✗"
+        self.dot = "*" if self.ascii_only else "•"
+        self.arrow = ">" if self.ascii_only else "▸"
+        self.dash = "-" if self.ascii_only else "—"
+
+    def _wrap(self, code: str, text: str) -> str:
+        return f"\033[{code}m{text}\033[0m" if self.color else text
+
+    def bold(self, text: str) -> str:
+        return self._wrap("1", text)
+
+    def dim(self, text: str) -> str:
+        return self._wrap("2", text)
+
+    def good(self, text: str) -> str:
+        return self._wrap("32", text)
+
+    def caution(self, text: str) -> str:
+        return self._wrap("33", text)
+
+    def fail(self, text: str) -> str:
+        return self._wrap("31", text)
+
+
+def _client_label(cid: str) -> str:
+    for _n, cid_i, lbl in _MENU_CLIENTS:
+        if cid_i == cid:
+            return lbl
+    cap = HOST_CAPABILITIES.get(cid)
+    return cap.label if cap is not None else cid
+
+
+def human_capability_summary(cid: str) -> str:
+    """Plain-English capability description (L.5) without internal jargon or false claims."""
+    cap = HOST_CAPABILITIES.get(cid)
+    if cap is None:
+        return "Code intelligence"
+    if cap.native_hook_supported and cap.default_capability_state == "model_delivery_verified":
+        return "Code intelligence + automatic output optimization"
+    if cap.native_hook_supported:
+        return "Code intelligence + terminal hook config (unverified locally)"
+    return "Code intelligence (automatic terminal optimization unavailable)"
+
+
+def _tier_badge(cid: str) -> str:
+    return human_capability_summary(cid)
+
+
 def _can_use_tty_picker(*, plain_text: bool) -> bool:
     if plain_text or os.environ.get("TERM", "").lower() == "dumb":
         return False
@@ -1325,30 +1407,24 @@ def _read_key() -> str:
         termios.tcsetattr(fd, termios.TCSADRAIN, old)
 
 
-def _tier_badge(cid: str) -> str:
-    cap = HOST_CAPABILITIES.get(cid)
-    if cap is None:
-        return "MCP"
-    if cap.native_hook_supported:
-        return "Tier 1: MCP + native auto-compression"
-    if cap.tier == 2:
-        return "Tier 2: MCP + CLI + rules"
-    return "Tier 3: MCP only"
-
-
-def _prompt_clients_tty(detected: list[dict[str, Any]]) -> list[str]:
+def _prompt_clients_tty(detected: list[dict[str, Any]], *, plain_text: bool = False) -> list[str]:
+    ui = _TermUI(plain_text=plain_text)
     det_ids = {d["id"] for d in detected}
     items = [(cid, label) for _n, cid, label in _MENU_CLIENTS]
     selected = {cid for cid, _lbl in items if cid in det_ids}
     idx = 0
     while True:
-        print("\033[2J\033[H  OntoGraph Setup — Select coding agent(s)")
-        print("  Use ↑/↓ to move, Space to toggle, Enter to confirm, q to cancel:\n")
+        hdr = ui.bold(f"OntoGraph Setup {ui.dash} Select your coding agent(s)")
+        print(f"\033[2J\033[H  {hdr}")
+        nav = "Up/Down move, Space toggle, Enter confirm, q cancel"
+        print("  " + ui.dim(nav) + "\n")
         for i, (cid, label) in enumerate(items):
-            cur = ">" if i == idx else " "
+            cur = ui.arrow if i == idx else " "
             chk = "x" if cid in selected else " "
-            det = " [detected]" if cid in det_ids else ""
-            print(f"  {cur} [{chk}] {label:<20s} ({_tier_badge(cid)}){det}")
+            det = " [installed]" if cid in det_ids else ""
+            cap_txt = ui.dim(human_capability_summary(cid))
+            print(f"  {cur} [{chk}] {label:<20s}{det}")
+            print(f"        {cap_txt}")
         key = _read_key()
         if key == "UP":
             idx = (idx - 1) % len(items)
@@ -1371,43 +1447,49 @@ def _prompt_clients_tty(detected: list[dict[str, Any]]) -> list[str]:
 def _prompt_clients(
     detected: list[dict[str, Any]], *, plain_text: bool = False
 ) -> list[str]:
-    if len(detected) > 1 and _can_use_tty_picker(plain_text=plain_text):
-        return _prompt_clients_tty(detected)
+    if detected and _can_use_tty_picker(plain_text=plain_text):
+        return _prompt_clients_tty(detected, plain_text=plain_text)
 
-    print("\n  OntoGraph")
-    print("  Local code intelligence & terminal optimization for AI coding agents.\n")
+    ui = _TermUI(plain_text=plain_text)
+    print("\n  " + ui.bold("OntoGraph"))
+    print("  Local code intelligence for your coding agents.\n")
     if len(detected) == 1:
         one = detected[0]
-        badge = _tier_badge(str(one["id"]))
-        print(f"  Detected: {one['label']} ({one['id']}, {one['reason']}) — {badge}")
+        cap_s = human_capability_summary(str(one["id"]))
+        print(f"  Detected coding agent: {ui.bold(str(one['label']))}")
+        print(f"    {ui.dim(cap_s)}")
         ans = input(f"  Connect {one['label']}? [Y/n/other] ").strip().lower()
         if ans in ("", "y", "yes"):
             return [str(one["id"])]
         if ans in ("n", "no"):
             return []
     elif detected:
-        print("  Detected local clients:")
+        print("  Detected coding agents:")
         for item in detected:
-            print(
-                f"    • {item['label']} ({item['id']}, {item['reason']}) "
-                f"— {_tier_badge(str(item['id']))}"
-            )
+            print(f"    {ui.dot} {item['label']}")
+            print(f"      {ui.dim(human_capability_summary(str(item['id'])))}")
         print()
     else:
-        print("  No supported coding applications were detected automatically.")
-        print("  OntoGraph will not silently write configs for absent apps.")
-        print("  Choose a client manually below, or enter `cli` for CLI-only setup.\n")
+        print("  No supported coding agents were detected automatically.")
+        print("  OntoGraph will not install editors or edit absent agent configs.")
+        print("  Choose an agent manually below, pick 8 (Generic), or enter `0` for CLI-only.\n")
 
-    print("  Choose coding agent(s) — comma-separated for multiple (or `all` for detected):\n")
+    print(
+        f"  Select coding agent(s) {ui.dash} "
+        "comma-separated for multiple (or `all` for detected):\n"
+    )
     for num, cid, label in _MENU_CLIENTS:
-        print(f"    {num:>2s}. {label:<20s} ({_tier_badge(cid)})")
-    print("     0. CLI-only mode        (index + `ontograph run` without IDE configs)")
+        print(f"    {num:>2s}. {label:<20s} {ui.dash} {human_capability_summary(cid)}")
+    print(
+        f"     0. CLI-only mode        {ui.dash} "
+        "local terminal optimization only (no editor changes)"
+    )
     default_hint = (
         " [Enter for all detected]"
         if len(detected) > 1
         else (f" [Enter for {detected[0]['id']}]" if len(detected) == 1 else " [Enter for cli]")
     )
-    raw = input(f"\n  Number(s) or client ID(s){default_hint}: ").strip().lower()
+    raw = input(f"\n  Selection{default_hint}: ").strip().lower()
     if not raw:
         if detected:
             return [str(d["id"]) for d in detected]
@@ -1424,30 +1506,371 @@ def _prompt_clients(
 def _prompt_workspace_scope(
     root: Path,
 ) -> tuple[bool, tuple[str, ...], str]:
-    """Interactive Step 3 (H.8): authorize current project or a parent projects folder."""
+    """Interactive project authorization step (L.6): 'Where are your coding projects?'"""
+    from ontograph.mcp.workspace_resolver import is_forbidden_workspace_root
+
     parent = root.parent
-    home = Path.home().resolve()
-    p_anchor = Path(parent.anchor) if parent.anchor else Path("/")
-    parent_safe = parent != root and parent not in (home, p_anchor)
-    print("\n  Workspace authorization scope:")
+    parent_safe = parent != root and not is_forbidden_workspace_root(parent)
+    print("\n  Where are your coding projects?")
+    print("  Only authorized project folders will be accessed.")
+    print("  Authorizing a parent folder does not index every repository inside it.\n")
     print(f"    1. Current project only: {root}")
     if parent_safe:
-        print(f"    2. Projects parent folder: {parent} (authorize once; auto-switch repos)")
-        print("    3. Enter a custom projects parent folder")
-        choice = input("\n  Choose scope [1/2/3, default 1]: ").strip()
+        print(f"    2. Projects folder: {parent} (auto-handles projects you open inside)")
+        print("    3. Enter custom project folder(s) (comma-separated for multiple)")
+        choice = input("\n  Choose access scope [1/2/3, default 1]: ").strip()
     else:
-        print("    2. Enter a custom projects parent folder (home dir & / are refused)")
-        choice = input("\n  Choose scope [1/2, default 1]: ").strip()
+        print("    2. Enter custom project folder(s) (home, system & credential dirs refused)")
+        choice = input("\n  Choose access scope [1/2, default 1]: ").strip()
         if choice == "2":
             choice = "3"
 
     if choice == "2" and parent_safe:
         return True, (str(parent),), "global"
     if choice == "3":
-        raw_p = input("  Parent projects directory path: ").strip()
-        validated = _validate_workspace_path(raw_p)
-        return True, (str(validated),), "global"
+        raw_p = input("  Project directory path(s): ").strip()
+        parts = [p.strip() for p in raw_p.split(",") if p.strip()]
+        if not parts:
+            raise WorkspaceSecurityError("No project directory path provided.")
+        validated = tuple(str(_validate_workspace_path(p)) for p in parts)
+        return True, validated, "global"
     return False, (), "auto"
+
+
+def format_indexing_stages(
+    *,
+    raw_state: str,
+    files_discovered: int = 0,
+    files_eligible: int = 0,
+    files_processed: int = 0,
+    files_indexed: int = 0,
+    elapsed_ms: float = 0.0,
+) -> list[dict[str, str]]:
+    """Produce truthful user-facing indexing stage rows without fabricating % or ETA (L.10)."""
+    st = raw_state.upper()
+    total = files_eligible if files_eligible > 0 else files_discovered
+    if st == "READY":
+        idx_lbl = f"Done ({files_indexed:,} files)" if files_indexed > 0 else "Done"
+        return [
+            {"label": "Discovering source files", "status": "Done"},
+            {"label": "Building code understanding", "status": idx_lbl},
+            {"label": "Linking dependencies", "status": "Done"},
+            {"label": "Preparing search", "status": "Done"},
+        ]
+    if st == "FAILED":
+        return [
+            {"label": "Discovering source files", "status": "Done" if total > 0 else "Failed"},
+            {"label": "Building code understanding", "status": "Failed"},
+            {"label": "Linking dependencies", "status": "Pending"},
+            {"label": "Preparing search", "status": "Pending"},
+        ]
+    if st in ("NOT_INDEXED", ""):
+        return [
+            {"label": "Discovering source files", "status": "Pending"},
+            {"label": "Building code understanding", "status": "Pending"},
+            {"label": "Linking dependencies", "status": "Pending"},
+            {"label": "Preparing search", "status": "Pending"},
+        ]
+    if st == "DISCOVERING":
+        disc_s = (
+            f"{files_discovered:,} files found"
+            if files_discovered > 0
+            else "In progress"
+        )
+        return [
+            {"label": "Discovering source files", "status": disc_s},
+            {"label": "Building code understanding", "status": "Pending"},
+            {"label": "Linking dependencies", "status": "Pending"},
+            {"label": "Preparing search", "status": "Pending"},
+        ]
+    if st == "FINALIZING":
+        built_s = f"{files_processed:,} / {total:,} files" if total > 0 else "Done"
+        return [
+            {"label": "Discovering source files", "status": "Done"},
+            {"label": "Building code understanding", "status": built_s},
+            {"label": "Linking dependencies", "status": "In progress"},
+            {"label": "Preparing search", "status": "In progress"},
+        ]
+    # INDEXING / UPDATING / STALE / PAUSED
+    if total > 0 and files_processed > 0:
+        pct = round(min(99.9, (files_processed / total) * 100.0), 1)
+        build_s = f"{files_processed:,} / {total:,} files ({pct:.1f}%)"
+    elif files_processed > 0:
+        el_s = f" ({elapsed_ms / 1000.0:.1f}s)" if elapsed_ms >= 1000.0 else ""
+        build_s = f"{files_processed:,} files processed{el_s}"
+    else:
+        build_s = "In progress"
+    if st == "PAUSED":
+        build_s = f"Paused ({build_s})"
+    return [
+        {"label": "Discovering source files", "status": "Done"},
+        {"label": "Building code understanding", "status": build_s},
+        {"label": "Linking dependencies", "status": "Pending"},
+        {"label": "Preparing search", "status": "Pending"},
+    ]
+
+
+def _friendly_error_guidance(exc: BaseException) -> tuple[str, str]:
+    """Translate technical exceptions into one clear problem + next action (L.15)."""
+    import errno as _errno
+
+    if isinstance(exc, KeyboardInterrupt):
+        return "Setup cancelled.", "Re-run `ontograph setup` whenever you are ready."
+    if isinstance(exc, WorkspaceSecurityError):
+        return (
+            str(exc),
+            "Choose a specific coding project folder (not your home, root, or system directory).",
+        )
+    if isinstance(exc, PermissionError):
+        return (
+            f"Permission denied: {exc}",
+            "Check folder write permissions or pass a writable config/cache location.",
+        )
+    if isinstance(exc, MemoryError):
+        return (
+            "Insufficient memory to complete preparation.",
+            "Close heavy apps or wait for background indexing on smaller project folders.",
+        )
+    if isinstance(exc, (json.JSONDecodeError, tomllib.TOMLDecodeError)):
+        return (
+            f"Existing client configuration file could not be parsed ({exc}).",
+            "Run `ontograph setup --repair` to back up and fix OntoGraph-owned config, "
+            "or fix syntax errors in the client config file.",
+        )
+    if isinstance(exc, OSError) and exc.errno == _errno.ENOSPC:
+        return (
+            "Not enough free disk space for index storage.",
+            "Free disk space (or clean old caches under `~/.cache/ontograph`) and retry.",
+        )
+    if isinstance(exc, FileNotFoundError):
+        return (
+            f"Required file or folder not found: {exc}",
+            "Check the path and run `ontograph setup` again.",
+        )
+    return (
+        str(exc),
+        "Run `ontograph doctor` for detailed diagnostics, or `ontograph setup --repair`.",
+    )
+
+
+def _compute_connection_state(
+    *,
+    client: str,
+    config_ok: bool,
+    runtime_verified: bool,
+    indexing_ready: bool,
+    live_connections: list[dict[str, Any]],
+) -> str:
+    """Honest L.11 state classifier: never reports CONNECTED unless a live host is verified."""
+    if not config_ok:
+        return "FAILED"
+    has_live = any(
+        bool(c.get("live"))
+        and (
+            client in str(c.get("client_name", "")).lower()
+            or str(c.get("client_name", "")).lower() in ("mcp-client", "")
+        )
+        for c in live_connections
+    )
+    if has_live:
+        return "READY" if indexing_ready else "LIMITED"
+    if runtime_verified:
+        return "RESTART_REQUIRED"
+    return "CONFIGURED"
+
+
+def build_status_report(
+    workspace: Path,
+    *,
+    cache_dir: Path | None = None,
+    plain_text: bool = False,
+) -> tuple[dict[str, Any], str]:
+    """Answer all 7 L.14 user questions truthfully in both JSON and clean human text."""
+    from ontograph.index.lifecycle import LifecycleConfig, WorkspaceLifecycleManager
+    from ontograph.mcp.observability import load_live_host_connections
+
+    ui = _TermUI(plain_text=plain_text)
+    pkg_ok, pkg_id = verify_package_identity()
+    exe_path = resolve_ontograph_executable()
+    on_path = bool(shutil.which("ontograph") or shutil.which("ontograph-mcp"))
+
+    mgr = WorkspaceLifecycleManager(
+        workspace,
+        cache_dir=cache_dir,
+        config=LifecycleConfig(auto_first_index=False, live_sync=False),
+    )
+    raw = mgr.status()
+    st_upper = str(raw.get("state", "NOT_INDEXED")).upper()
+    norm_map = {
+        "NOT_INDEXED": "not_indexed",
+        "DISCOVERING": "indexing",
+        "INDEXING": "indexing",
+        "FINALIZING": "indexing",
+        "PAUSED": "indexing",
+        "READY": "ready",
+        "UPDATING": "updating",
+        "STALE": "updating",
+        "FAILED": "failed",
+    }
+    norm_state = norm_map.get(st_upper, "not_indexed")
+    f_disc = int(raw.get("files_discovered", 0) or 0)
+    f_elig = int(raw.get("files_eligible", 0) or 0)
+    f_proc = int(raw.get("files_processed", 0) or 0)
+    f_idx = int(raw.get("files_indexed", 0) or 0)
+    denom = f_elig if f_elig > 0 else f_disc
+    # Never fabricate percentage unless a valid known denominator exists (L.10).
+    pct: float | None = (
+        100.0
+        if norm_state == "ready"
+        else (
+            round(min(99.9, (f_proc / denom) * 100.0), 1)
+            if (denom > 0 and st_upper not in ("DISCOVERING", "NOT_INDEXED"))
+            else None
+        )
+    )
+    ws_id = str(raw.get("workspace_id", "") or "")
+    stages = format_indexing_stages(
+        raw_state=st_upper,
+        files_discovered=f_disc,
+        files_eligible=f_elig,
+        files_processed=f_proc,
+        files_indexed=f_idx,
+        elapsed_ms=float(raw.get("elapsed_ms", 0.0) or 0.0),
+    )
+
+    ownership = InstallOwnershipRegistry().load().get("entries", {})
+    live_conns = load_live_host_connections(workspace_id=ws_id or None)
+    live_active = [c for c in live_conns if c.get("live")]
+
+    configured_clients: list[dict[str, Any]] = []
+    seen_cids: set[str] = set()
+    for ent in ownership.values():
+        if not isinstance(ent, dict):
+            continue
+        cid = str(ent.get("client") or "").strip().lower()
+        if not cid or cid in seen_cids:
+            continue
+        seen_cids.add(cid)
+        mcp_t = ent.get("mcp_target")
+        cfg_exists = bool(isinstance(mcp_t, str) and Path(mcp_t).is_file())
+        ad_t = ent.get("adapter_target")
+        ad_exists = bool(isinstance(ad_t, str) and Path(ad_t).is_file())
+        c_state = _compute_connection_state(
+            client=cid,
+            config_ok=cfg_exists,
+            runtime_verified=bool(exe_path is not None),
+            indexing_ready=(norm_state == "ready"),
+            live_connections=live_active,
+        )
+        configured_clients.append(
+            {
+                "client": cid,
+                "label": _client_label(cid),
+                "config_target": mcp_t,
+                "config_exists": cfg_exists,
+                "native_optimization": ad_exists,
+                "capability_summary": human_capability_summary(cid),
+                "connection_state": c_state,
+            }
+        )
+
+    if norm_state == "failed":
+        overall_state = "FAILED"
+    elif not configured_clients:
+        overall_state = "READY" if norm_state == "ready" else "CONFIGURED"
+    elif any(c["connection_state"] == "READY" for c in configured_clients):
+        overall_state = "READY"
+    elif any(c["connection_state"] == "LIMITED" for c in configured_clients):
+        overall_state = "LIMITED"
+    elif any(c["connection_state"] == "RESTART_REQUIRED" for c in configured_clients):
+        overall_state = "RESTART_REQUIRED"
+    elif all(c["connection_state"] == "FAILED" for c in configured_clients):
+        overall_state = "FAILED"
+    else:
+        overall_state = "CONFIGURED"
+
+    native_opt_clients = [c["label"] for c in configured_clients if c["native_optimization"]]
+    term_summary = (
+        f"Active ({', '.join(native_opt_clients)})"
+        if native_opt_clients
+        else "CLI fallback (`ontograph run -- <cmd>`); native hooks unavailable"
+    )
+
+    if not pkg_ok or exe_path is None:
+        next_action = "Reinstall with `uv tool install ontograph-mcp` and ensure it is on PATH."
+    elif norm_state == "failed":
+        next_action = "Run `ontograph setup --repair` to rebuild the workspace index."
+    elif not configured_clients:
+        next_action = "Run `ontograph setup` to connect your coding agent(s)."
+    elif overall_state == "RESTART_REQUIRED":
+        lbls = ", ".join(c["label"] for c in configured_clients)
+        next_action = f"Reopen {lbls} to activate OntoGraph."
+    elif overall_state == "LIMITED" or norm_state == "indexing":
+        next_action = (
+            "Project preparation is running in the background; you can start coding "
+            "(limited search while full graph builds)."
+        )
+    elif norm_state == "not_indexed":
+        next_action = "Open the project in your connected agent or run `ontograph setup`."
+    else:
+        next_action = f"None {ui.dash} you are ready to code normally."
+
+    payload: dict[str, Any] = {
+        "ok": norm_state != "failed",
+        "state": norm_state,
+        "raw_state": st_upper,
+        "connection_state": overall_state,
+        "repository": raw.get("repository", str(workspace)),
+        "workspace_id": ws_id,
+        "generation": int(raw.get("generation", 0) or 0),
+        "files_indexed": f_idx,
+        "files_processed": f_proc,
+        "files_total": denom if denom > 0 else None,
+        "progress_pct": pct,
+        "dirty_count": int(raw.get("dirty_count", 0) or 0),
+        "last_error": raw.get("last_error"),
+        "installed": {
+            "ok": bool(pkg_ok and exe_path is not None),
+            "package": pkg_id,
+            "executable": str(exe_path) if exe_path else None,
+            "on_path": on_path,
+        },
+        "configured_clients": configured_clients,
+        "connected_clients": live_active,
+        "terminal_optimization": term_summary,
+        "stages": stages,
+        "next_action": next_action,
+    }
+
+    lines = [
+        f"OntoGraph Status ({overall_state})",
+        f"  Installed:    {pkg_id}"
+        + ("" if on_path else " (not on PATH; add `~/.local/bin` to PATH)"),
+    ]
+    if configured_clients:
+        ag_s = ", ".join(f"{c['label']} [{c['connection_state']}]" for c in configured_clients)
+        lines.append(f"  Agents:       {ag_s}")
+    else:
+        lines.append("  Agents:       None configured yet")
+    if live_active:
+        conn_s = ", ".join(
+            f"{c['client_name']} (pid {c['pid']}, {c['tool_calls']} calls)"
+            for c in live_active
+        )
+        lines.append(f"  Connected:    {conn_s}")
+    else:
+        lines.append("  Connected:    No active agent session detected")
+    lines.append(f"  Project:      {payload['repository']} ({norm_state})")
+    for st_row in stages:
+        lines.append(f"    {ui.dot} {st_row['label']:<30s} {st_row['status']}")
+    if denom > 10_000 and norm_state == "indexing":
+        lines.append(
+            "    Note: Very large repositories (10K+ files) may take several minutes "
+            "and several GiB of RAM."
+        )
+    lines.append(f"  Terminal opt: {term_summary}")
+    lines.append(f"  Next step:    {next_action}")
+    return payload, "\n".join(lines)
 
 
 def _detect_active_ranker_summary() -> dict[str, Any]:
@@ -1491,6 +1914,7 @@ def run_setup(args: argparse.Namespace) -> int:
     from ontograph.cli import main as cli_main
 
     as_json = bool(getattr(args, "json", False))
+    ui = _TermUI(plain_text=bool(getattr(args, "plain_text", False)))
     try:
         env_ok, env_notes = _check_environment()
         pkg_ok, pkg_identity = verify_package_identity()
@@ -1504,7 +1928,7 @@ def run_setup(args: argparse.Namespace) -> int:
                 _emit({"ok": False, "stage": "environment", "notes": env_notes}, as_json=True)
             else:
                 for note in env_notes:
-                    print(f"  ✗ {note}", file=sys.stderr)
+                    print(f"  {ui.err} {note}", file=sys.stderr)
             return 2
 
         root = _validate_workspace_path(str(args.workspace))
@@ -1538,7 +1962,7 @@ def run_setup(args: argparse.Namespace) -> int:
             if idx_rc != 0:
                 return idx_rc
             rank_info = _detect_active_ranker_summary()
-            print(f"\n  ✓ CLI-only setup ready for {root}")
+            print(f"\n  {ui.good(ui.ok)} CLI-only setup ready for {root}")
             print(f"  Ranker:   {rank_info['active_ranker']}")
             print("  Terminal: Wrap noisy commands with `ontograph run -- <cmd>`")
             return 0
@@ -1561,12 +1985,7 @@ def run_setup(args: argparse.Namespace) -> int:
         ):
             dynamic_ws, allowed_roots, scope = _prompt_workspace_scope(root)
         for ar in allowed_roots:
-            ar_res = Path(ar).expanduser().resolve()
-            ar_anchor = Path(ar_res.anchor) if ar_res.anchor else Path("/")
-            if ar_res in (Path.home().resolve(), ar_anchor):
-                raise WorkspaceSecurityError(
-                    "Refusing home directory or filesystem root in --allowed-root."
-                )
+            _validate_workspace_path(ar)
 
         # Rollback flow (restores latest outside-repo backup for MCP + native adapter configs).
         if getattr(args, "rollback", False):
@@ -1620,7 +2039,7 @@ def run_setup(args: argparse.Namespace) -> int:
             _emit(out_rb, as_json=as_json)
             if not as_json:
                 for item in rb_results:
-                    mark = "✓" if item["ok"] else "!"
+                    mark = ui.ok if item["ok"] else ui.warn
                     print(f"  {mark} [{item['client']}] {item.get('reason', item['action'])}")
             return 0 if out_rb["ok"] else 1
 
@@ -1705,7 +2124,7 @@ def run_setup(args: argparse.Namespace) -> int:
             _emit(out_disc, as_json=as_json)
             if not as_json:
                 for item in disc_results:
-                    mark = "✓" if item["ok"] else "!"
+                    mark = ui.ok if item["ok"] else ui.warn
                     print(f"  {mark} [{item['client']}] {item.get('reason', item['action'])}")
                     if item.get("adapter_action") == "removed":
                         print(f"    Removed OntoGraph native adapter for {item['client']}")
@@ -1859,72 +2278,100 @@ def run_setup(args: argparse.Namespace) -> int:
             return 0
 
         if not as_json:
-            print(f"\n  Workspace:  {root}")
+            print(f"\n  {ui.bold('Review setup')}")
+            print(f"  Project:    {root}")
             if allowed_roots:
-                print(f"  Authorized: {', '.join(allowed_roots)} (auto-switch repos enabled)")
-            print(f"  Editor(s):  {', '.join(clients)} · STDIO · {mode} · {tool_prof}/{wire_fmt}")
-            print(f"  Launcher:   {cmd_bin} ({launcher_kind})")
-            print(f"  Ranker:     {rank_info['active_ranker']}")
-            print(f"  Index path: {default_workspace_cache_dir(root)}")
-            print("  Read-only:  OntoGraph never edits your source files or executes repo code.")
+                print(
+                    f"  Authorized: {', '.join(allowed_roots)} "
+                    "(projects inside are handled automatically)"
+                )
+            agent_labels = ", ".join(_client_label(c) for c in clients)
+            print(f"  Agent(s):   {agent_labels}")
+            for entry in planned_entries:
+                c_lbl = _client_label(entry["client"])
+                c_cap = human_capability_summary(entry["client"])
+                print(f"    {ui.dot} {c_lbl}: {c_cap}")
+            print("  Safety:     Read-only access; your source files are never modified.")
             for note in env_notes:
                 print(f"  Note:       {note}")
             if (
                 is_interactive
-                and input("\n  Apply configuration and verify setup? [Y/n] ").strip().lower()
+                and input("\n  Apply setup and verify local runtime? [Y/n] ").strip().lower()
                 in ("n", "no")
             ):
                 return 1
 
         t_start = time.perf_counter()
         if not as_json:
-            print("\n  ✓ Runtime checked")
+            print(f"\n  {ui.good(ui.ok)} Environment ready")
 
         # 1. Adaptive indexing: inline for small/existing/repair/--wait-index;
         # background for fresh large repositories (never scan sibling repos!).
         already_ready = bool(get_index_ready_meta(root).get("ready"))
+        est_files = (
+            0 if (already_ready or wait_index) else _count_workspace_files_bounded(root, limit=301)
+        )
         should_index_inline = (
             already_ready
             or wait_index
             or bool(getattr(args, "repair", False))
-            or _count_workspace_files_bounded(root, limit=301) <= 300
+            or est_files <= 300
         )
         indexing_status = "READY"
         if should_index_inline:
+            if not as_json and not already_ready:
+                print("\n  Preparing your project...")
             if as_json:
                 with contextlib.redirect_stdout(io.StringIO()):
                     idx_rc = cli_main(["index", str(root)])
             else:
-                idx_rc = cli_main(["index", str(root)])
+                with contextlib.redirect_stdout(io.StringIO()):
+                    idx_rc = cli_main(["index", str(root)])
             if idx_rc != 0:
                 _emit({"ok": False, "stage": "index", "exit_code": idx_rc}, as_json=as_json)
+                if not as_json:
+                    print(
+                        f"  {ui.fail(ui.err)} Project preparation failed. "
+                        "Run `ontograph doctor` for details.",
+                        file=sys.stderr,
+                    )
                 return idx_rc
             if not as_json:
-                print("  ✓ Workspace indexed")
+                meta_after = get_index_ready_meta(root)
+                n_idx = int(meta_after.get("files_indexed", 0) or 0)
+                for row in format_indexing_stages(raw_state="READY", files_indexed=n_idx):
+                    print(f"    {ui.good(ui.ok)} {row['label']:<30s} {row['status']}")
         else:
             if as_json:
                 with contextlib.redirect_stdout(io.StringIO()):
                     lc_rc = cli_main(["lifecycle", "start", "--workspace", str(root)])
             else:
-                lc_rc = cli_main(["lifecycle", "start", "--workspace", str(root)])
+                with contextlib.redirect_stdout(io.StringIO()):
+                    lc_rc = cli_main(["lifecycle", "start", "--workspace", str(root)])
             indexing_status = "SCHEDULED" if lc_rc == 0 else "UNINDEXED"
             if not as_json:
+                print("\n  Preparing your project in the background...")
+                for row in format_indexing_stages(raw_state="DISCOVERING"):
+                    print(f"    {ui.dot} {row['label']:<30s} {row['status']}")
                 print(
-                    "  ✓ Background indexing scheduled for large repository "
-                    "(check `ontograph status` or pass --wait-index)"
+                    "  You can start coding while preparation continues "
+                    "(check progress anytime with `ontograph status`)."
                 )
 
-        # 2. Check runtime & optional dependencies via doctor
-        if as_json:
-            with contextlib.redirect_stdout(io.StringIO()):
-                doc_rc = cli_main(["doctor", "--mcp", "--workspace", str(root)])
-        else:
+        # 2. Check runtime & optional dependencies via doctor (quiet for non-technical users)
+        with contextlib.redirect_stdout(io.StringIO()):
             doc_rc = cli_main(["doctor", "--mcp", "--workspace", str(root)])
         if doc_rc != 0:
             _emit({"ok": False, "stage": "doctor", "exit_code": doc_rc}, as_json=as_json)
+            if not as_json:
+                print(
+                    f"  {ui.fail(ui.err)} Runtime check failed. "
+                    "Run `ontograph doctor` for details.",
+                    file=sys.stderr,
+                )
             return doc_rc
         if not as_json:
-            print("  ✓ Dependencies verified")
+            print(f"  {ui.good(ui.ok)} Local runtime checked")
 
         # 3. Transactional per-client configuration (MCP + verified native adapter + rules)
         client_outcomes: list[dict[str, Any]] = []
@@ -1967,13 +2414,16 @@ def run_setup(args: argparse.Namespace) -> int:
                         repair=do_repair,
                     )
                     if not as_json:
-                        lbl = "✓" if cfg_res.action != "manual" else "!"
-                        print(f"  {lbl} [{cid}] MCP {cfg_res.action}: {cfg_res.target_path}")
+                        lbl = ui.good(ui.ok) if cfg_res.action != "manual" else ui.caution(ui.warn)
+                        c_lbl = _client_label(cid)
+                        print(f"  {lbl} {c_lbl} config {cfg_res.action}: {cfg_res.target_path}")
                         if cfg_res.backup_path:
-                            print(f"    Backup saved outside repo: {cfg_res.backup_path}")
+                            print(f"    Backup saved outside project: {cfg_res.backup_path}")
                 elif not as_json:
+                    c_lbl = _client_label(cid)
                     print(
-                        f"  ! [{cid}] Manual MCP config required: {target or display_target}."
+                        f"  {ui.caution(ui.warn)} {c_lbl} requires manual config: "
+                        f"{target or display_target}."
                     )
 
                 if not no_hooks and cap.native_hook_supported and ad_target is not None:
@@ -1988,14 +2438,16 @@ def run_setup(args: argparse.Namespace) -> int:
                             repair=do_repair,
                         )
                         if not as_json:
+                            c_lbl = _client_label(cid)
                             print(
-                                f"  ✓ [{cid}] Native adapter {ad_res.action}: "
+                                f"  {ui.good(ui.ok)} {c_lbl} output optimizer {ad_res.action}: "
                                 f"{ad_res.target_path}"
                             )
                 elif not as_json:
+                    c_lbl = _client_label(cid)
                     print(
-                        f"  • [{cid}] Native output interception unavailable "
-                        f"({cap.native_hook_mechanism}); MCP + CLI mode active."
+                        f"  {ui.dot} {c_lbl}: automatic terminal optimization unavailable "
+                        "(code intelligence active; CLI fallback available via `ontograph run`)."
                     )
 
                 do_install_rules = (
@@ -2009,8 +2461,9 @@ def run_setup(args: argparse.Namespace) -> int:
                         client=cid, workspace_root=root, server_name=server_name
                     )
                     if not as_json:
+                        c_lbl = _client_label(cid)
                         print(
-                            f"  ✓ [{cid}] Optimization instructions {rules_res.action}: "
+                            f"  {ui.good(ui.ok)} {c_lbl} instructions {rules_res.action}: "
                             f"{rules_res.target_path}"
                         )
 
@@ -2035,7 +2488,11 @@ def run_setup(args: argparse.Namespace) -> int:
             except Exception as exc:
                 client_err = str(exc)
                 if not as_json:
-                    print(f"  ✗ [{cid}] Configuration failed: {client_err}", file=sys.stderr)
+                    print(
+                        f"  {ui.fail(ui.err)} {_client_label(cid)} configuration failed: "
+                        f"{client_err}",
+                        file=sys.stderr,
+                    )
 
             client_outcomes.append(
                 {
@@ -2082,19 +2539,20 @@ def run_setup(args: argparse.Namespace) -> int:
             if not as_json:
                 if hs_ok:
                     print(
-                        "  ✓ Real subprocess STDIO handshake verified "
+                        f"  {ui.good(ui.ok)} Local runtime verified "
                         f"({hs_detail['tools_count']} tools, {hs_detail.get('wire_bytes', 0)} B, "
                         f"{hs_detail['elapsed_ms']} ms)"
                     )
                 else:
                     print(
-                        f"  ✗ Local server handshake failed: {hs_detail.get('message', hs_detail)}",
+                        f"  {ui.fail(ui.err)} Local runtime check failed: "
+                        f"{hs_detail.get('message', hs_detail)}",
                         file=sys.stderr,
                     )
 
         total_ms = round((time.perf_counter() - t_start) * 1000.0, 2)
         reload_hint = str(
-            primary["meta"].get("reload_hint", "Reload your editor and enable OntoGraph.")
+            primary["meta"].get("reload_hint", "Reopen your coding agent to activate OntoGraph.")
         )
         cfg_written = any(
             o["cfg_res"].action in ("created", "merged", "unchanged") for o in client_outcomes
@@ -2111,15 +2569,48 @@ def run_setup(args: argparse.Namespace) -> int:
         )
         all_clients_ok = all(bool(o["ok"]) for o in client_outcomes)
         overall_ok = bool(hs_ok and all_clients_ok)
+        runtime_verified = bool(hs_ok and not getattr(args, "skip_handshake", False))
+
+        from ontograph.mcp.observability import load_live_host_connections
+
+        ws_id_now = workspace_id_for(root)
+        live_conns = [
+            c for c in load_live_host_connections(workspace_id=ws_id_now) if c.get("live")
+        ]
+        for o in client_outcomes:
+            o["connection_state"] = _compute_connection_state(
+                client=str(o["client"]),
+                config_ok=bool(o["ok"] and o["cfg_res"].action != "manual"),
+                runtime_verified=runtime_verified,
+                indexing_ready=(indexing_status == "READY"),
+                live_connections=live_conns,
+            )
+        if not overall_ok:
+            overall_conn_state = "FAILED"
+        elif any(o["connection_state"] == "READY" for o in client_outcomes):
+            overall_conn_state = "READY"
+        elif any(o["connection_state"] == "LIMITED" for o in client_outcomes):
+            overall_conn_state = "LIMITED"
+        elif runtime_verified and cfg_written:
+            overall_conn_state = "RESTART_REQUIRED"
+        elif cfg_written:
+            overall_conn_state = "CONFIGURED"
+        else:
+            overall_conn_state = "RUNTIME_VERIFIED" if runtime_verified else "CONFIGURED"
+
         payload = {
             "ok": overall_ok,
+            "connection_state": overall_conn_state,
+            "runtime_verified": runtime_verified,
             "client": primary["client"],
             "clients": [
                 {
                     "client": o["client"],
+                    "label": _client_label(str(o["client"])),
                     "ok": o["ok"],
                     "error": o["error"],
                     "tier": o["cap"].tier,
+                    "connection_state": o["connection_state"],
                     "capability_state": (
                         "configured"
                         if (o["cfg_res"].action in ("created", "merged", "unchanged"))
@@ -2187,36 +2678,52 @@ def run_setup(args: argparse.Namespace) -> int:
                 and (hs_ok or getattr(args, "skip_handshake", False))
             ),
             "config_written": cfg_written,
-            "handshake_passed": bool(hs_ok and not getattr(args, "skip_handshake", False)),
-            "editor_integration_verified": False,
+            "handshake_passed": runtime_verified,
+            "editor_integration_verified": bool(live_conns),
             "hook_installed": primary_hook_installed,
             "native_adapters_installed": adapters_installed,
             "hook_exercised": False,
             "indexing_status": indexing_status,
             "handshake": hs_detail,
             "elapsed_ms": total_ms,
-            "editor_connected": False,  # Server handshake only; editor reload required.
+            "editor_connected": bool(live_conns),
             "next_step": reload_hint,
         }
         _emit(payload, as_json=as_json)
         if not as_json:
-            print(f"\n  Readiness Summary ({total_ms:.0f} ms):")
-            print(f"  - Index state:    {indexing_status.lower()}")
-            print(f"  - Active ranker:  {rank_info['active_ranker']}")
+            print(f"\n  {ui.bold(f'Setup status: {overall_conn_state}')} ({total_ms:.0f} ms)")
+            print(f"  {ui.dot} Project status: {indexing_status.lower()}")
             if adapters_installed:
-                print(f"  - Native hooks:   installed for {', '.join(adapters_installed)}")
+                ad_names = ", ".join(_client_label(c) for c in adapters_installed)
+                print(f"  {ui.dot} Automatic output optimization: enabled for {ad_names}")
             for o in client_outcomes:
+                lbl = _client_label(str(o["client"]))
+                print(f"  {ui.dot} {lbl}: {o['connection_state']}")
                 for note in o["coexist"]:
-                    print(f"  - Coexistence:    {note}")
-            print(f"\n  {reload_hint}")
-            print(
-                "  Note: Local subprocess handshake passed; "
-                "editor trust cannot be verified remotely."
-            )
+                    print(f"    {ui.warn} {note}")
+            if overall_conn_state == "RESTART_REQUIRED":
+                agent_names = ", ".join(_client_label(str(o["client"])) for o in client_outcomes)
+                print(f"\n  OntoGraph is configured. Reopen {agent_names} to activate it.")
+            elif overall_conn_state in ("READY", "LIMITED"):
+                print("\n  OntoGraph is active. Continue coding normally.")
+            else:
+                print(f"\n  {reload_hint}")
+            print("  Check live connection and project readiness anytime with `ontograph status`.")
         return 0 if overall_ok else 1
-    except (OSError, ValueError, WorkspaceSecurityError, EOFError, KeyboardInterrupt) as exc:
+    except (
+        OSError,
+        ValueError,
+        WorkspaceSecurityError,
+        json.JSONDecodeError,
+        tomllib.TOMLDecodeError,
+        MemoryError,
+        EOFError,
+        KeyboardInterrupt,
+    ) as exc:
+        headline, next_act = _friendly_error_guidance(exc)
         if as_json:
-            _emit({"ok": False, "error": str(exc)}, as_json=True)
+            _emit({"ok": False, "error": headline, "next_action": next_act}, as_json=True)
         else:
-            print(f"Setup stopped: {exc}", file=sys.stderr)
+            print(f"Setup stopped: {headline}", file=sys.stderr)
+            print(f"Next step: {next_act}", file=sys.stderr)
         return 1

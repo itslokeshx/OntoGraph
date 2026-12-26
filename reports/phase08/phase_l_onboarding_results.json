@@ -1,0 +1,305 @@
+{
+  "phase": "L",
+  "schema_version": "ontograph-phase-l-onboarding-v1",
+  "environment": {
+    "platform": "linux",
+    "python": "3.12.3",
+    "installed_binary": "/tmp/og_phase_l_bench__y8ajzz2/uv bin café/ontograph",
+    "binary_path_has_spaces_and_unicode": true,
+    "version_output": "ontograph 2.0.0",
+    "torch_imported_in_harness": false
+  },
+  "distributions": {
+    "build_ms": 1270.34,
+    "wheel_path": "/home/loki/Code/OntoGraph/dist/ontograph_mcp-2.0.0-py3-none-any.whl",
+    "wheel_bytes": 744631,
+    "wheel_kib": 727.18,
+    "wheel_within_750kib": true,
+    "wheel_entries": 129,
+    "wheel_forbidden_leaks": [],
+    "sdist_path": "/home/loki/Code/OntoGraph/dist/ontograph_mcp-2.0.0.tar.gz",
+    "sdist_bytes": 705339,
+    "sdist_kib": 688.81,
+    "sdist_entries": 139,
+    "sdist_forbidden_leaks": []
+  },
+  "onboarding_ux": {
+    "required_commands": 2,
+    "required_user_decisions": 2,
+    "uv_tool_install_ms": 94.66,
+    "interactive_setup_small_ms": 46450.96,
+    "interactive_setup_rc": 0,
+    "plain_text_strict_ascii": true,
+    "status_plain_text_strict_ascii": true,
+    "status_before_restart": "RESTART_REQUIRED",
+    "workspace_id_small": "00d16415a3865219",
+    "setup_transcript": "\n  OntoGraph\n  Local code intelligence for your coding agents.\n\n  Detected coding agents:\n    * OpenCode\n      Code intelligence + automatic output optimization\n    * Antigravity\n      Code intelligence (automatic terminal optimization unavailable)\n    * VS Code\n      Code intelligence (automatic terminal optimization unavailable)\n\n  Select coding agent(s) - comma-separated for multiple (or `all` for detected):\n\n     1. Antigravity          - Code intelligence (automatic terminal optimization unavailable)\n     2. VS Code / Copilot    - Code intelligence (automatic terminal optimization unavailable)\n     3. Cursor               - Code intelligence (automatic terminal optimization unavailable)\n     4. OpenCode             - Code intelligence + automatic output optimization\n     5. Claude Code          - Code intelligence + terminal hook config (unverified locally)\n     6. OpenAI Codex         - Code intelligence (automatic terminal optimization unavailable)\n     7. Gemini CLI           - Code intelligence (automatic terminal optimization unavailable)\n     8. Other MCP client     - Code intelligence (automatic terminal optimization unavailable)\n     9. Windsurf             - Code intelligence (automatic terminal optimization unavailable)\n    10. Cline                - Code intelligence (automatic terminal optimization unavailable)\n    11. Roo Code             - Code intelligence (automatic terminal optimization unavailable)\n    12. JetBrains AI         - Code intelligence (automatic terminal optimization unavailable)\n    13. Devin                - Code intelligence + terminal hook config (unverified locally)\n     0. CLI-only mode        - local terminal optimization only (no editor changes)\n\n  Selection [Enter for all detected]: \n  Where are your coding projects?\n  Only authorized project folders will be accessed.\n  Authorizing a parent folder does not index every repository inside it.\n\n    1. Current project only: /tmp/og_phase_l_bench__y8ajzz2/projects café/commerce_app\n    2. Projects folder: /tmp/og_phase_l_bench__y8ajzz2/projects café (auto-handles projects you open inside)\n    3. Enter custom project folder(s) (comma-separated for multiple)\n\n  Choose access scope [1/2/3, default 1]: \n  Review setup\n  Project:    /tmp/og_phase_l_bench__y8ajzz2/projects café/commerce_app\n  Agent(s):   OpenCode\n    * OpenCode: Code intelligence + automatic output optimization\n  Safety:     Read-only access; your source files are never modified.\n\n  Apply setup and verify local runtime? [Y/n] \n  [OK] Environment ready\n\n  Preparing your project...\n    [OK] Discovering source files       Done\n    [OK] Building code understanding    Done\n    [OK] Linking dependencies           Done\n    [OK] Preparing search               Done\n  [OK] Local runtime checked\n  [OK] OpenCode config created: /tmp/og_phase_l_bench__y8ajzz2/projects café/commerce_app/opencode.json\n  [OK] OpenCode output optimizer created: /tmp/og_phase_l_bench__y8ajzz2/projects café/commerce_app/.opencode/plugins/ontograph.js\n  [OK] OpenCode instructions created: /tmp/og_phase_l_bench__y8ajzz2/projects café/commerce_app/AGENTS.md\n  [OK] Local runtime verified (3 tools, 1827 B, 1712.63 ms)\n\n  Setup status: RESTART_REQUIRED (43985 ms)\n  * Project status: ready\n  * Automatic output optimization: enabled for OpenCode\n  * OpenCode: RESTART_REQUIRED\n\n  OntoGraph is configured. Reopen OpenCode to activate it.\n  Check live connection and project readiness anytime with `ontograph status`.\n",
+    "status_transcript": "OntoGraph Status (RESTART_REQUIRED)\n  Installed:    ontograph-mcp==2.0.0\n  Agents:       OpenCode [RESTART_REQUIRED]\n  Connected:    No active agent session detected\n  Project:      /tmp/og_phase_l_bench__y8ajzz2/projects café/commerce_app (ready)\n    * Discovering source files       Done\n    * Building code understanding    Done (43 files)\n    * Linking dependencies           Done\n    * Preparing search               Done\n  Terminal opt: Active (OpenCode)\n  Next step:    Reopen OpenCode to activate OntoGraph.\n"
+  },
+  "clean_isolated_wheel_mcp": {
+    "tools_count": 3,
+    "tools": [
+      "expand_context",
+      "inspect_symbol",
+      "locate_bug"
+    ],
+    "tools_list_bytes": 1827,
+    "tools_list_within_1900b": true,
+    "first_useful_query_ms": 1260.15,
+    "warm_p50_ms": 50.2,
+    "max_response_bytes": 2794,
+    "all_within_9800b": true,
+    "queries_hit": 4,
+    "queries_total": 4,
+    "dedup_repeat_bytes": 370,
+    "dedup_repeat_ms": 19.05,
+    "dedup_smaller_than_initial": true,
+    "status_excerpt": "# Status: OK\nRanker: active=light_c1 default=auto modes=auto,light\nLifecycle: state=READY files=0/0\nSession: calls=5 unique_B=2181 dup_B=0\nTelemetry: calls=5 delivered=7,543B removed=0B dedup=4 provider_usage=unavailable",
+    "per_query": [
+      {
+        "id": "exact_symbol",
+        "latency_ms": 294.78,
+        "bytes": 780,
+        "within_9800b": true,
+        "hit_expected": true,
+        "is_error": false
+      },
+      {
+        "id": "nl_symptom",
+        "latency_ms": 149.56,
+        "bytes": 2794,
+        "within_9800b": true,
+        "hit_expected": true,
+        "is_error": false
+      },
+      {
+        "id": "tax_symptom",
+        "latency_ms": 41.21,
+        "bytes": 1646,
+        "within_9800b": true,
+        "hit_expected": true,
+        "is_error": false
+      },
+      {
+        "id": "vague_log",
+        "latency_ms": 50.2,
+        "bytes": 1953,
+        "within_9800b": true,
+        "hit_expected": true,
+        "is_error": false
+      }
+    ]
+  },
+  "clean_vs_dev_ranker_comparison": {
+    "clean_no_model_default": {
+      "rankers_used": [
+        "light_c1"
+      ],
+      "hit_at_1": "3/4",
+      "hit_at_3": "4/4",
+      "median_ms": 11.23,
+      "torch_loaded": false,
+      "queries": [
+        {
+          "id": "exact_symbol",
+          "ranker": "light_c1",
+          "degraded": false,
+          "top1": "services/pricing.py",
+          "top3": [
+            "services/pricing.py",
+            "services/checkout.py",
+            "models/order.py"
+          ],
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "latency_ms": 21.8
+        },
+        {
+          "id": "nl_symptom",
+          "ranker": "light_c1",
+          "degraded": false,
+          "top1": "services/checkout.py",
+          "top3": [
+            "services/checkout.py",
+            "services/pricing.py",
+            "api/orders.py"
+          ],
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "latency_ms": 8.25
+        },
+        {
+          "id": "tax_symptom",
+          "ranker": "light_c1",
+          "degraded": false,
+          "top1": "models/order.py",
+          "top3": [
+            "models/order.py",
+            "services/tax.py",
+            "services/fraud.py"
+          ],
+          "hit_at_1": false,
+          "hit_at_3": true,
+          "latency_ms": 10.33
+        },
+        {
+          "id": "vague_log",
+          "ranker": "light_c1",
+          "degraded": false,
+          "top1": "services/checkout.py",
+          "top3": [
+            "services/checkout.py",
+            "services/pricing.py",
+            "models/order.py"
+          ],
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "latency_ms": 12.14
+        }
+      ]
+    },
+    "dev_env_compact_gnn": {
+      "rankers_used": [
+        "compact_gnn"
+      ],
+      "hit_at_1": "4/4",
+      "hit_at_3": "4/4",
+      "median_ms": 16.16,
+      "torch_loaded": false,
+      "queries": [
+        {
+          "id": "exact_symbol",
+          "ranker": "compact_gnn",
+          "degraded": false,
+          "top1": "services/pricing.py",
+          "top3": [
+            "services/pricing.py",
+            "services/checkout.py",
+            "utils/currency.py"
+          ],
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "latency_ms": 189.86
+        },
+        {
+          "id": "nl_symptom",
+          "ranker": "compact_gnn",
+          "degraded": false,
+          "top1": "services/checkout.py",
+          "top3": [
+            "services/checkout.py",
+            "services/pricing.py",
+            "api/orders.py"
+          ],
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "latency_ms": 16.8
+        },
+        {
+          "id": "tax_symptom",
+          "ranker": "compact_gnn",
+          "degraded": false,
+          "top1": "services/tax.py",
+          "top3": [
+            "services/tax.py",
+            "services/checkout.py",
+            "models/order.py"
+          ],
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "latency_ms": 15.52
+        },
+        {
+          "id": "vague_log",
+          "ranker": "compact_gnn",
+          "degraded": false,
+          "top1": "services/checkout.py",
+          "top3": [
+            "services/checkout.py",
+            "services/pricing.py",
+            "services/tax.py"
+          ],
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "latency_ms": 15.17
+        }
+      ]
+    }
+  },
+  "terminal_compression_isolated": {
+    "raw_bytes": 15273,
+    "compressed_bytes": 619,
+    "reduction_pct": 95.95,
+    "exit_code_preserved": true,
+    "failure_retained": true,
+    "elapsed_ms": 220.45
+  },
+  "live_opencode_verification": {
+    "opencode_version": "opencode v2.6.6",
+    "server_url_started": true,
+    "connected_in_opencode": true,
+    "status_before_host_boot": "RESTART_REQUIRED",
+    "status_during_host_live": "READY",
+    "live_host_sessions_detected": 1,
+    "live_host_clients": [
+      {
+        "pid": 151759,
+        "client_name": "opencode",
+        "workspace_id": "00d16415a3865219",
+        "transport": "stdio",
+        "live": true,
+        "recent": true,
+        "last_seen_at": 1798297607.0,
+        "tool_calls": 0
+      }
+    ],
+    "mcp_list_excerpt": "✓ ontograph  connected"
+  },
+  "medium_1050_repo": {
+    "setup_ms": 3480.63,
+    "setup_indexing_status": "SCHEDULED",
+    "setup_runtime_verified": true,
+    "full_cold_index_ms": 756.96,
+    "full_cold_index_rc": 0,
+    "warm_1file_incremental_ms": 358.08,
+    "warm_1file_incremental_rc": 0
+  },
+  "local_host_detected_clients": [
+    {
+      "id": "opencode",
+      "label": "OpenCode",
+      "reason": "binary:opencode",
+      "tier": 1,
+      "native_hook_supported": true,
+      "capability_state": "model_delivery_verified",
+      "capability_summary": "Code intelligence + automatic output optimization"
+    },
+    {
+      "id": "antigravity",
+      "label": "Antigravity",
+      "reason": "binary:agy",
+      "tier": 2,
+      "native_hook_supported": false,
+      "capability_state": "subprocess_verified",
+      "capability_summary": "Code intelligence (automatic terminal optimization unavailable)"
+    },
+    {
+      "id": "vscode",
+      "label": "VS Code",
+      "reason": "binary:code",
+      "tier": 2,
+      "native_hook_supported": false,
+      "capability_state": "subprocess_verified",
+      "capability_summary": "Code intelligence (automatic terminal optimization unavailable)"
+    },
+    {
+      "id": "codex",
+      "label": "OpenAI Codex",
+      "reason": "binary:vscode-codex",
+      "tier": 2,
+      "native_hook_supported": false,
+      "capability_state": "subprocess_verified",
+      "capability_summary": "Code intelligence (automatic terminal optimization unavailable)"
+    }
+  ]
+}

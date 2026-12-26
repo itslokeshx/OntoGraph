@@ -24,10 +24,10 @@
         "uv (recommended) or pipx / pip"
       ],
       "install": {
-        "recommended": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git\"\nontograph setup --workspace /path/to/your/project --install-rules",
-        "advanced": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git\"\nontograph setup --workspace /path/to/your/project --install-rules --dynamic"
+        "recommended": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git\"\nontograph setup",
+        "advanced": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git\"\nontograph setup --workspace /path/to/your/project --yes"
       },
-      "uninstall": "uv tool uninstall ontograph-mcp\nrm -rf ~/.cache/ontograph"
+      "uninstall": "ontograph setup --disconnect --client <client> --workspace /path/to/your/project\nuv tool uninstall ontograph-mcp"
     },
     "macos": {
       "label": "macOS",
@@ -39,10 +39,10 @@
         "uv (recommended) or pipx / pip"
       ],
       "install": {
-        "recommended": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git\"\nontograph setup --workspace /path/to/your/project --install-rules",
-        "advanced": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git\"\nontograph setup --workspace /path/to/your/project --install-rules --dynamic"
+        "recommended": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git\"\nontograph setup",
+        "advanced": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git\"\nontograph setup --workspace /path/to/your/project --yes"
       },
-      "uninstall": "uv tool uninstall ontograph-mcp\nrm -rf ~/.cache/ontograph"
+      "uninstall": "ontograph setup --disconnect --client <client> --workspace /path/to/your/project\nuv tool uninstall ontograph-mcp"
     },
     "windows_wsl": {
       "label": "Windows / WSL",
@@ -54,14 +54,14 @@
         "uv (recommended) inside WSL"
       ],
       "install": {
-        "recommended": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git\"\nontograph setup --workspace /path/to/your/project --install-rules",
-        "advanced": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git\"\nontograph setup --workspace /path/to/your/project --install-rules --dynamic"
+        "recommended": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git\"\nontograph setup",
+        "advanced": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git\"\nontograph setup --workspace /path/to/your/project --yes"
       },
-      "uninstall": "uv tool uninstall ontograph-mcp\nrm -rf ~/.cache/ontograph"
+      "uninstall": "ontograph setup --disconnect --client <client> --workspace /path/to/your/project\nuv tool uninstall ontograph-mcp"
     }
   },
-  "public_preview_target_command": "uv tool install \"<published-package-name>[mcp]\"\nontograph setup",
-  "verify_command": "ontograph doctor --mcp --workspace /path/to/your/project",
+  "public_preview_target_command": "uv tool install ontograph-mcp\nontograph setup",
+  "verify_command": "ontograph status",
   "troubleshooting": [
     {
       "symptom": "command not found: ontograph",

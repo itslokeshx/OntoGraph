@@ -194,7 +194,10 @@ def workspace_id_for(canonical_root: Path) -> str:
     if sys.platform == "win32":
         real = os.path.normcase(real)
     elif sys.platform == "darwin":
-        real = unicodedata.normalize("NFC", real).lower()
+        from ontograph.workspace import is_case_insensitive_path
+
+        nfc = unicodedata.normalize("NFC", real)
+        real = nfc.lower() if is_case_insensitive_path(Path(real)) else nfc
     digest = hashlib.sha256(real.encode("utf-8", "surrogateescape"))
     return digest.hexdigest()[:16]
 

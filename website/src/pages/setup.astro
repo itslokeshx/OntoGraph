@@ -3,16 +3,14 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import Installer from "../components/Installer";
 import CopyButton from "../components/CopyButton";
 
-const guidedBugPrompt = `Use OntoGraph MCP: call locate_bug once first for this issue (do not pre-read all tool schemas or run broad grep/rg/find first). Trust every [COMPLETE] and [COMPLETE FILE] block without re-reading delivered ranges. If anything is still missing, fetch all gaps in one parallel batch (inspect_symbol or targeted line reads), skip test files unless asked, and answer as soon as the root cause, execution path, and exact fix are verified.`;
-const contributorPrompt = `Read AGENTS.md first before inspecting or editing any files. Keep frozen research artifacts untouched, follow existing conventions, run ruff check, mypy, and pytest (plus website typecheck and build for UI changes), and report exact results.`;
-const indexCmd = "ontograph index /path/to/your/project";
-const doctorCmd = "ontograph doctor --mcp --workspace /path/to/your/project";
-const wheelCmd = 'uv tool install "dist/ontograph-1.0.0-py3-none-any.whl[mcp,grammars]"';
+const statusCmd = "ontograph status";
+const repairCmd = "ontograph setup --repair";
+const wheelCmd = "uv tool install dist/ontograph_mcp-2.0.0-py3-none-any.whl";
 ---
 
 <BaseLayout
   title="Setup — OntoGraph"
-  description="Two-step uv MCP install, project indexing guide, guided prompt template, IDE rules for 13 MCP clients, and ontograph doctor verification."
+  description="Install OntoGraph with uv tool install ontograph-mcp, run ontograph setup once, authorize your coding projects folder, and code normally."
   dimBackdrop={true}
 >
   <section
@@ -21,11 +19,11 @@ const wheelCmd = 'uv tool install "dist/ontograph-1.0.0-py3-none-any.whl[mcp,gra
   >
     <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.65rem; max-width: 66ch; min-width: 0;">
       <h1 style="font-size: var(--text-h2); line-height: 1.08; margin: 0;">
-        Install once with uv. Index any project.<br />
-        <span class="og-muted-line">Zero PyTorch. Runs locally on CPU.</span>
+        Two commands to set up.<br />
+        <span class="og-muted-line">Then code normally.</span>
       </h1>
       <p style="margin: 0; font-size: var(--text-lead); color: var(--text-secondary);">
-        Install OntoGraph once via <code class="font-mono">uv tool install</code>, then run <code class="font-mono">ontograph setup</code> for your editor and workspace. Pure-NumPy <code class="font-mono">compact_gnn</code> runs in 63.4 MiB RSS with zero external LLM calls and never mutates your source files.
+        Install once with <code class="font-mono">uv</code>, run <code class="font-mono">ontograph setup</code> to connect your coding agents and choose your projects folder, then let your agent decide when to use OntoGraph automatically. Runs locally on CPU with zero PyTorch and never modifies your source files.
       </p>
     </div>
 
@@ -36,41 +34,45 @@ const wheelCmd = 'uv tool install "dist/ontograph-1.0.0-py3-none-any.whl[mcp,gra
       style="padding: clamp(1.35rem, 3vw, 2rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem;"
     >
       <div style="display: grid; gap: 0.35rem;">
-        <h2 style="margin: 0; font-size: var(--text-h3); font-weight: 500;">How project indexing works</h2>
+        <h2 style="margin: 0; font-size: var(--text-h3); font-weight: 500;">Four-step onboarding flow</h2>
         <p style="margin: 0; font-size: 0.9rem; color: var(--text-muted);">
-          What happens after you connect VS Code, Antigravity, Cursor, or another editor — and how to switch codebases.
+          No manual JSON editing, no virtual environments, and no per-prompt configuration.
         </p>
       </div>
 
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem;">
         <div style="padding: 1rem; border-radius: var(--radius-md); background: var(--surface-sunk); border: 1px solid var(--border); display: grid; gap: 0.45rem; align-content: start;">
-          <span class="font-mono" style="font-size: 0.72rem; color: var(--signal-text);">01 · Pick your codebase</span>
-          <p style="margin: 0; font-size: 0.88rem; font-weight: 500; color: var(--text);">Indexed outside your repo</p>
+          <span class="font-mono" style="font-size: 0.72rem; color: var(--signal-text);">01 &middot; Install</span>
+          <p style="margin: 0; font-size: 0.88rem; font-weight: 500; color: var(--text);">One tool install via uv</p>
           <p style="margin: 0; font-size: 0.83rem; color: var(--text-muted);">
-            Step 2 runs <code class="font-mono">ontograph index</code> on the folder you <code class="font-mono">cd</code> into (or pass via <code class="font-mono">--workspace</code>). The SQLite, FTS5, and graph cache live under <code class="font-mono">~/.cache/ontograph/&lt;id&gt;</code>.
+            Installs <code class="font-mono">ontograph-mcp</code> cleanly in its own managed environment with zero PyTorch and zero repository cloning.
           </p>
         </div>
 
         <div style="padding: 1rem; border-radius: var(--radius-md); background: var(--surface-sunk); border: 1px solid var(--border); display: grid; gap: 0.45rem; align-content: start;">
-          <span class="font-mono" style="font-size: 0.72rem; color: var(--signal-text);">02 · Reload &amp; trust once</span>
-          <p style="margin: 0; font-size: 0.88rem; font-weight: 500; color: var(--text);">Auto-index &amp; live sync are on</p>
+          <span class="font-mono" style="font-size: 0.72rem; color: var(--signal-text);">02 &middot; Connect agents</span>
+          <p style="margin: 0; font-size: 0.88rem; font-weight: 500; color: var(--text);">Select one or multiple agents</p>
           <p style="margin: 0; font-size: 0.83rem; color: var(--text-muted);">
-            When your editor launches <code class="font-mono">ontograph serve</code>, background indexing and incremental live sync start automatically. If a query runs before the first build finishes, it returns <code class="font-mono">INDEX_NOT_READY</code> with a retry hint.
+            <code class="font-mono">ontograph setup</code> detects installed coding agents, configures safe defaults, preserves unrelated settings, and backs up modified files outside your repo.
           </p>
         </div>
 
         <div style="padding: 1rem; border-radius: var(--radius-md); background: var(--surface-sunk); border: 1px solid var(--border); display: grid; gap: 0.45rem; align-content: start;">
-          <span class="font-mono" style="font-size: 0.72rem; color: var(--signal-text);">03 · Switch or add repos</span>
-          <p style="margin: 0; font-size: 0.88rem; font-weight: 500; color: var(--text);">One command per new repo</p>
+          <span class="font-mono" style="font-size: 0.72rem; color: var(--signal-text);">03 &middot; Select projects</span>
+          <p style="margin: 0; font-size: 0.88rem; font-weight: 500; color: var(--text);">Authorize once, switch freely</p>
           <p style="margin: 0; font-size: 0.83rem; color: var(--text-muted);">
-            For <strong>Standard</strong> mode, repeat Step 2 inside another repo. For <strong>Dynamic</strong> mode with global config, open any folder in your editor (or pre-index it with <code class="font-mono">ontograph index</code>) — each repo gets its own isolated cache.
+            Authorize your current project or parent projects folder. Opening another repo inside it prepares that repo automatically without re-running setup.
+          </p>
+        </div>
+
+        <div style="padding: 1rem; border-radius: var(--radius-md); background: var(--surface-sunk); border: 1px solid var(--border); display: grid; gap: 0.45rem; align-content: start;">
+          <span class="font-mono" style="font-size: 0.72rem; color: var(--signal-text);">04 &middot; Code normally</span>
+          <p style="margin: 0; font-size: 0.88rem; font-weight: 500; color: var(--text);">Reopen your agent &amp; ask</p>
+          <p style="margin: 0; font-size: 0.83rem; color: var(--text-muted);">
+            Type ordinary prompts like &ldquo;Fix the checkout bug and run tests.&rdquo; Your agent chooses OntoGraph for multi-file analysis and native reads for trivial files.
           </p>
         </div>
       </div>
-
-      <p style="margin: 0; font-size: 0.82rem; color: var(--text-muted);">
-        Note: Project-level configs (such as <code class="font-mono">.vscode/mcp.json</code> or <code class="font-mono">.cursor/mcp.json</code>) contain your local <code class="font-mono">ontograph</code> binary path. Keep them out of Git or use Dynamic global config.
-      </p>
     </div>
 
     <div
@@ -78,70 +80,30 @@ const wheelCmd = 'uv tool install "dist/ontograph-1.0.0-py3-none-any.whl[mcp,gra
       style="padding: clamp(1.35rem, 3vw, 2rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem;"
     >
       <div style="display: grid; gap: 0.35rem;">
-        <h2 style="margin: 0; font-size: var(--text-h3); font-weight: 500;">Use a guided prompt for best results</h2>
+        <h2 style="margin: 0; font-size: var(--text-h3); font-weight: 500;">Check status, repair, or install offline</h2>
         <p style="margin: 0; font-size: 0.9rem; color: var(--text-muted);">
-          OntoGraph works best when your prompt explicitly directs the agent to use it first. Even with IDE rules installed, unguided prompts often cause agents to pre-read all tool schemas or loop over <code class="font-mono">grep</code>/<code class="font-mono">rg</code>.
-        </p>
-      </div>
-
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 1rem;">
-        <div style="padding: 1rem; border-radius: var(--radius-md); background: var(--surface-sunk); border: 1px solid var(--border); display: grid; gap: 0.6rem; min-width: 0;">
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-            <span style="font-size: 0.84rem; font-weight: 500; color: var(--text);">Guided bug-localization prompt (recommended)</span>
-            <CopyButton client:load text={guidedBugPrompt} label="Copy prompt" />
-          </div>
-          <pre class="og-code-well" style="margin: 0; padding: 0.75rem 0.85rem; font-size: 0.76rem; white-space: pre-wrap; word-break: break-word;"><code>{guidedBugPrompt}</code></pre>
-        </div>
-
-        <div style="padding: 1rem; border-radius: var(--radius-md); background: var(--surface-sunk); border: 1px solid var(--border); display: grid; gap: 0.6rem; min-width: 0;">
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-            <span style="font-size: 0.84rem; font-weight: 500; color: var(--text);">Contributing to OntoGraph (AGENTS.md)</span>
-            <CopyButton client:load text={contributorPrompt} label="Copy prompt" />
-          </div>
-          <pre class="og-code-well" style="margin: 0; padding: 0.75rem 0.85rem; font-size: 0.76rem; white-space: pre-wrap; word-break: break-word;"><code>{contributorPrompt}</code></pre>
-        </div>
-      </div>
-
-      <p style="margin: 0; font-size: 0.82rem; color: var(--text-muted);">
-        Contributing to this repository? Point your coding agent at <code class="font-mono">AGENTS.md</code> in the repo root (auto-loaded by OpenCode, Codex, Cursor, Windsurf, and Devin). See <a href="/docs/quickstart" style="color: var(--signal-text); text-decoration: underline; text-underline-offset: 3px;">Quickstart docs</a> for CLI examples.
-      </p>
-    </div>
-
-    <div
-      class="og-glass"
-      style="padding: clamp(1.35rem, 3vw, 2rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem;"
-    >
-      <div style="display: grid; gap: 0.35rem;">
-        <h2 style="margin: 0; font-size: var(--text-h3); font-weight: 500;">Pre-index &amp; verify locally</h2>
-        <p style="margin: 0; font-size: 0.9rem; color: var(--text-muted);">
-          Pre-index a specific codebase, run a live STDIO MCP handshake check, or install from an offline wheel.
+          Inspect live connection and indexing progress, repair broken client configs, or install from a local release wheel.
         </p>
       </div>
 
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem;">
-        <div
-          style="padding: 1rem; border-radius: var(--radius-md); background: var(--surface-sunk); border: 1px solid var(--border); display: grid; gap: 0.6rem; min-width: 0;"
-        >
+        <div style="padding: 1rem; border-radius: var(--radius-md); background: var(--surface-sunk); border: 1px solid var(--border); display: grid; gap: 0.6rem; min-width: 0;">
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
-            <span style="font-size: 0.82rem; font-weight: 500;">Index a specific repo</span>
-            <CopyButton client:load text={indexCmd} label="Copy" />
+            <span style="font-size: 0.82rem; font-weight: 500;">Check live status &amp; progress</span>
+            <CopyButton client:load text={statusCmd} label="Copy" />
           </div>
-          <pre class="og-code-well" style="margin: 0; padding: 0.65rem 0.75rem; font-size: 0.76rem;"><code>{indexCmd}</code></pre>
+          <pre class="og-code-well" style="margin: 0; padding: 0.65rem 0.75rem; font-size: 0.76rem;"><code>{statusCmd}</code></pre>
         </div>
 
-        <div
-          style="padding: 1rem; border-radius: var(--radius-md); background: var(--surface-sunk); border: 1px solid var(--border); display: grid; gap: 0.6rem; min-width: 0;"
-        >
+        <div style="padding: 1rem; border-radius: var(--radius-md); background: var(--surface-sunk); border: 1px solid var(--border); display: grid; gap: 0.6rem; min-width: 0;">
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
-            <span style="font-size: 0.82rem; font-weight: 500;">MCP handshake &amp; runtime check</span>
-            <CopyButton client:load text={doctorCmd} label="Copy" />
+            <span style="font-size: 0.82rem; font-weight: 500;">Repair OntoGraph config</span>
+            <CopyButton client:load text={repairCmd} label="Copy" />
           </div>
-          <pre class="og-code-well" style="margin: 0; padding: 0.65rem 0.75rem; font-size: 0.76rem;"><code>{doctorCmd}</code></pre>
+          <pre class="og-code-well" style="margin: 0; padding: 0.65rem 0.75rem; font-size: 0.76rem;"><code>{repairCmd}</code></pre>
         </div>
 
-        <div
-          style="padding: 1rem; border-radius: var(--radius-md); background: var(--surface-sunk); border: 1px solid var(--border); display: grid; gap: 0.6rem; min-width: 0;"
-        >
+        <div style="padding: 1rem; border-radius: var(--radius-md); background: var(--surface-sunk); border: 1px solid var(--border); display: grid; gap: 0.6rem; min-width: 0;">
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
             <span style="font-size: 0.82rem; font-weight: 500;">Offline wheel install</span>
             <CopyButton client:load text={wheelCmd} label="Copy" />
@@ -151,7 +113,7 @@ const wheelCmd = 'uv tool install "dist/ontograph-1.0.0-py3-none-any.whl[mcp,gra
       </div>
 
       <p style="margin: 0; font-size: 0.82rem; color: var(--text-muted);">
-        Note: The bare PyPI package name <code class="font-mono">ontograph</code> is occupied by an unrelated 0.4.0 project. Install v1 cleanly from GitHub via <code class="font-mono">uv</code> or an offline wheel above (a distinct PyPI package name such as <code class="font-mono">ontograph-mcp</code> is planned).
+        Note: Bare PyPI <code class="font-mono">ontograph</code> is an unrelated 0.4.0 package. <code class="font-mono">ontograph-mcp</code> (2.0.0) works cleanly without trained model weights using deterministic lexical + graph ranking; native Windows 11 and macOS runners remain unverified.
       </p>
     </div>
   </section>

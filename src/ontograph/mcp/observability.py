@@ -17,6 +17,152 @@ from typing import Any
 from ontograph.inputs.security import redact_production_text
 
 _OBS_LOCK = threading.Lock()
+_CONN_LOCK = threading.Lock()
+_PROBE_CLIENT_PREFIXES: tuple[str, ...] = ("ontograph-setup-probe", "k12-probe")
+
+
+def _pid_is_alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    if pid == os.getpid():
+        return True
+    if sys.platform == "win32":
+        try:
+            import ctypes
+
+            k32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+            h = k32.OpenProcess(0x1000, False, int(pid))
+            if not h:
+                return False
+            try:
+                code = ctypes.c_ulong(0)
+                ok_rc = bool(k32.GetExitCodeProcess(h, ctypes.byref(code)))
+                return ok_rc and int(code.value) == 259
+            finally:
+                k32.CloseHandle(h)
+        except Exception:
+            return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+
+def record_host_connection(
+    *,
+    client_name: str,
+    workspace_id: str = "",
+    transport: str = "stdio",
+    tool_call: bool = False,
+) -> None:
+    """Record a verified real-host MCP connection locally under state root (L.11).
+
+    Skips internal setup probe connections so `ontograph setup` never fakes editor connectivity.
+    Stores zero source text, paths, or credentials.
+    """
+    if os.environ.get("ONTOGRAPH_SETUP_PROBE") == "1":
+        return
+    cname = str(client_name or "").strip()[:80]
+    low = cname.lower()
+    if any(low.startswith(p) for p in _PROBE_CLIENT_PREFIXES):
+        return
+    try:
+        from ontograph.config import default_state_root
+
+        conn_path = default_state_root() / "connections.json"
+        now = round(time.time(), 2)
+        pid = os.getpid()
+        key = f"{pid}:{workspace_id or 'dynamic'}"
+        with _CONN_LOCK:
+            data: dict[str, Any] = {"schema": "ontograph-connections-v1", "entries": {}}
+            if conn_path.is_file():
+                with contextlib.suppress(OSError, json.JSONDecodeError):
+                    loaded = json.loads(conn_path.read_text(encoding="utf-8"))
+                    if isinstance(loaded, dict) and isinstance(loaded.get("entries"), dict):
+                        data = loaded
+            entries: dict[str, Any] = data["entries"]
+            prev_raw = entries.get(key)
+            prev: dict[str, Any] = prev_raw if isinstance(prev_raw, dict) else {}
+            entries[key] = {
+                "pid": pid,
+                "client_name": cname or str(prev.get("client_name") or "mcp-client"),
+                "workspace_id": workspace_id or str(prev.get("workspace_id") or ""),
+                "transport": transport,
+                "connected_at": float(prev.get("connected_at") or now),
+                "last_seen_at": now,
+                "tool_calls": int(prev.get("tool_calls", 0)) + (1 if tool_call else 0),
+            }
+            # Bound size & drop dead stale entries (> 24h)
+            pruned = {
+                k: v
+                for k, v in sorted(
+                    entries.items(),
+                    key=lambda kv: float(kv[1].get("last_seen_at", 0.0))
+                    if isinstance(kv[1], dict)
+                    else 0.0,
+                    reverse=True,
+                )[:32]
+                if isinstance(v, dict)
+                and (now - float(v.get("last_seen_at", 0.0)) <= 86_400.0)
+            }
+            data["entries"] = pruned
+            conn_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = conn_path.with_name(f".connections.{pid}.tmp")
+            tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            with contextlib.suppress(OSError):
+                os.chmod(tmp, 0o600)
+            os.replace(tmp, conn_path)
+    except OSError:
+        pass
+
+
+def load_live_host_connections(
+    *, workspace_id: str | None = None, recent_window_s: float = 900.0
+) -> list[dict[str, Any]]:
+    """Return recorded real-host MCP connections annotated with actual process liveness (L.11)."""
+    try:
+        from ontograph.config import default_state_root
+
+        conn_path = default_state_root() / "connections.json"
+        if not conn_path.is_file():
+            return []
+        loaded = json.loads(conn_path.read_text(encoding="utf-8"))
+        entries = loaded.get("entries") if isinstance(loaded, dict) else None
+        if not isinstance(entries, dict):
+            return []
+    except (OSError, json.JSONDecodeError):
+        return []
+    now = time.time()
+    out: list[dict[str, Any]] = []
+    for raw in entries.values():
+        if not isinstance(raw, dict):
+            continue
+        ws_i = str(raw.get("workspace_id") or "")
+        if workspace_id and ws_i and ws_i != workspace_id:
+            continue
+        pid = int(raw.get("pid", 0) or 0)
+        last_seen = float(raw.get("last_seen_at", 0.0) or 0.0)
+        alive = _pid_is_alive(pid)
+        recent = (now - last_seen) <= recent_window_s
+        if not alive and not recent:
+            continue
+        out.append(
+            {
+                "pid": pid,
+                "client_name": str(raw.get("client_name") or "mcp-client"),
+                "workspace_id": ws_i,
+                "transport": str(raw.get("transport") or "stdio"),
+                "live": alive,
+                "recent": recent,
+                "last_seen_at": last_seen,
+                "tool_calls": int(raw.get("tool_calls", 0) or 0),
+            }
+        )
+    out.sort(key=lambda r: (bool(r["live"]), float(r["last_seen_at"])), reverse=True)
+    return out
 
 
 def append_local_obs_event(event: str, **fields: Any) -> None:
@@ -75,6 +221,15 @@ def configure_mcp_logger(*, log_file: Path | None = None, debug: bool = False) -
     logger = logging.getLogger("ontograph.mcp")
     logger.setLevel(logging.DEBUG if debug else logging.INFO)
     logger.propagate = False
+    for existing in list(logger.handlers):
+        if isinstance(existing, logging.StreamHandler) and not isinstance(
+            existing, logging.FileHandler
+        ):
+            stream = getattr(existing, "stream", None)
+            if stream is None or getattr(stream, "closed", False):
+                logger.removeHandler(existing)
+                with contextlib.suppress(Exception):
+                    existing.close()
     if log_file is not None:
         log_file.parent.mkdir(parents=True, exist_ok=True)
         target_str = str(log_file.resolve())
@@ -82,15 +237,12 @@ def configure_mcp_logger(*, log_file: Path | None = None, debug: bool = False) -
             if isinstance(h, logging.FileHandler) and h.baseFilename == target_str:
                 return logger
         handler: logging.Handler = logging.FileHandler(log_file, encoding="utf-8")
-        try:
-            import os
-
+        with contextlib.suppress(OSError):
             os.chmod(log_file, 0o600)
-        except OSError:
-            pass
     else:
         for h in logger.handlers:
             if isinstance(h, logging.StreamHandler) and not isinstance(h, logging.FileHandler):
+                h.setStream(sys.stderr)
                 return logger
         handler = logging.StreamHandler(sys.stderr)
     handler.setFormatter(_RedactingJsonFormatter())
@@ -268,6 +420,8 @@ __all__ = [
     "ServerMetricsSnapshot",
     "append_local_obs_event",
     "configure_mcp_logger",
+    "load_live_host_connections",
     "log_event",
+    "record_host_connection",
     "redirect_stdout_to_stderr",
 ]

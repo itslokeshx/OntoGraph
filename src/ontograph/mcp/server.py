@@ -21,7 +21,11 @@ from mcp.types import CallToolResult, NotificationParams, ToolAnnotations
 from ontograph import __version__
 from ontograph.mcp.config import MCPServerConfig, OutputMode
 from ontograph.mcp.lifecycle import MCPAppState
-from ontograph.mcp.observability import append_local_obs_event, log_event
+from ontograph.mcp.observability import (
+    append_local_obs_event,
+    log_event,
+    record_host_connection,
+)
 from ontograph.mcp.schemas import (
     BudgetArg,
     BugModeArg,
@@ -1644,17 +1648,49 @@ def build_mcp_server(
         "notifications/initialized", NotificationParams, _on_initialized
     )
 
+    def _extract_client_name(req_ctx: Any) -> str:
+        try:
+            params = getattr(req_ctx, "params", None)
+            if isinstance(params, dict):
+                ci = params.get("clientInfo") or params.get("client_info")
+                if isinstance(ci, dict) and ci.get("name"):
+                    return str(ci["name"])
+            sess = getattr(req_ctx, "session", None)
+            cparams = getattr(sess, "client_params", None)
+            cinfo = getattr(cparams, "client_info", None) or getattr(cparams, "clientInfo", None)
+            cname = getattr(cinfo, "name", None)
+            if cname:
+                return str(cname)
+        except Exception:
+            pass
+        return ""
+
     class _RejectUnknownArgsMiddleware:
         async def __call__(self, req_ctx: Any, call_next: Any) -> Any:
             ctx_tok = _CURRENT_REQ_CTX.set(req_ctx)
             try:
                 method = str(getattr(req_ctx, "method", "") or "")
+                cname = _extract_client_name(req_ctx)
+                ws_id_conn = "" if config.dynamic_workspace else app_state.workspace_id
                 if method in ("initialize", "server/discover"):
                     app_state.metrics.record_initialize()
                     append_local_obs_event(f"mcp.{method}", transport=config.transport)
+                    if cname:
+                        record_host_connection(
+                            client_name=cname,
+                            workspace_id=ws_id_conn,
+                            transport=config.transport,
+                            tool_call=False,
+                        )
                 elif method == "tools/list":
                     app_state.metrics.record_tools_list()
                     append_local_obs_event("mcp.tools_list", profile=config.tool_profile)
+                    record_host_connection(
+                        client_name=cname or "mcp-client",
+                        workspace_id=ws_id_conn,
+                        transport=config.transport,
+                        tool_call=False,
+                    )
                 elif method == "resources/read":
                     app_state.metrics.record_resource_read()
                     uri_val = (
@@ -1718,6 +1754,12 @@ def build_mcp_server(
                         else getattr(inner, "is_error", getattr(inner, "isError", False))
                     )
                     app_state.metrics.record_tool_call(tname, bytes_delivered=out_b)
+                    record_host_connection(
+                        client_name=cname or "mcp-client",
+                        workspace_id=ws_id_conn,
+                        transport=config.transport,
+                        tool_call=True,
+                    )
                     append_local_obs_event(
                         "mcp.tools_call",
                         tool=tname,
