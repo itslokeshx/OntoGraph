@@ -201,12 +201,12 @@ Executed in a clean isolated `HOME`/`UV_TOOL_DIR`/`UV_TOOL_BIN_DIR` outside the 
 
 ## 15. PyPI Trusted Publishing Readiness (`M.14`)
 
-Created [`.github/workflows/publish.yml`](../../.github/workflows/publish.yml):
-- **Triggers:** `release: [published]` and explicit `workflow_dispatch` (`target: testpypi | pypi`, `expected_tag`).
-- **Concurrency:** `group: pypi-publish`, `cancel-in-progress: false`.
-- **Action pinning:** Every third-party action pinned to a verified 40-character commit SHA (`actions/checkout`, `astral-sh/setup-uv`, `actions/upload-artifact`, `actions/download-artifact`, `pypa/gh-action-pypi-publish`).
-- **Job isolation & OIDC security:** Separate `validate` → `build` (verifies `v<pyproject.version>` == release tag, `uv build --no-sources`, `twine check --strict`, archive hygiene, `SHA256SUMS.txt`, uploads immutable `release-dist`) → `verify-install` (`ubuntu-latest`, `macos-latest`, `windows-latest` wheel + sdist E2E) → `publish-testpypi` / `publish-pypi`. Top-level `permissions: contents: read`; `id-token: write` granted **only** in `publish-testpypi` and `publish-pypi`, using protected `testpypi` and `pypi` GitHub Environments and `attestations: true`.
-- **No upload performed** in Phase M.
+Configured [`.github/workflows/publish.yml`](../../.github/workflows/publish.yml) to match the owner's PyPI Trusted Publisher settings verbatim:
+- **Trusted Publisher identity:** Project `ontograph-mcp`, Owner `itslokeshx`, Repository `OntoGraph` (`github.repository == 'itslokeshx/OntoGraph'`), Workflow `publish.yml`, Environment `pypi` (`url: https://pypi.org/p/ontograph-mcp`).
+- **OIDC authentication:** Zero static tokens or passwords (`PYPI_API_TOKEN` / `TWINE_PASSWORD` absent). Top-level `permissions: contents: read`; `id-token: write` granted **only** in `publish-testpypi` and `publish-pypi`, using `pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086` (`release/v1`) with `verify-metadata: true`, `print-hash: true`, and `attestations: true`.
+- **Triggers & safeguards:** `release: [published]` (gated on `!draft && !prerelease`) and explicit `workflow_dispatch` (`target: testpypi | pypi`, `expected_tag`, with `pypi` gated on `refs/heads/main` or `refs/tags/v*`), plus `concurrency: { group: pypi-publish, cancel-in-progress: false }`.
+- **Job isolation:** `validate` → `build` (verifies `name == "ontograph-mcp"` and `v<version>` == tag, `uv build --no-sources`, strips `dist/.gitignore`, `twine check --strict`, archive hygiene confirming exactly 1 wheel + 1 sdist, `SHA256SUMS.txt`, uploads immutable `release-dist`) → `verify-install` (`ubuntu-latest`, `macos-latest`, `windows-latest` wheel + sdist isolated E2E) → `publish-testpypi` / `publish-pypi` (verifies `SHA256SUMS.txt` before publishing).
+- **Verified by automated unit test** (`test_m14_publish_workflow_matches_pypi_trusted_publisher`) and local dry-run execution of the exact `build` job script. **No upload or release triggered.**
 
 ---
 

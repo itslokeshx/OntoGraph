@@ -38,7 +38,7 @@ jobs:
         run: |
           uv lock --check
           cmp -s src/ontograph/data/install_manifest.json website/src/data/install_manifest.json
-          python3 -c 'b = open("scripts/install.ps1", "rb").read(); assert b"\r\n" in b and b"\n" not in b.replace(b"\r\n", b"")'
+          uv run --no-project --python 3.12 python -c 'b = open("scripts/install.ps1", "rb").read(); assert b"\r\n" in b and b"\n" not in b.replace(b"\r\n", b"")'
       - name: Sync locked dev + mcp dependencies
         run: uv sync --locked --extra dev --extra mcp
       - name: Lint, typecheck, and run full test suite
@@ -56,11 +56,12 @@ jobs:
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
         with:
           python-version: "3.12"
-      - name: Verify release tag matches pyproject.toml version
+      - name: Verify repository, package name, and release tag match pyproject.toml
         env:
+          REPO_SLUG: ${{ github.repository }}
           RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.expected_tag }}
         run: |
-          python3 -c '
+          uv run --no-project --python 3.12 python -c '
           import os, tomllib
           with open("pyproject.toml", "rb") as fh:
               meta = tomllib.load(fh)["project"]
@@ -70,17 +71,24 @@ jobs:
           tag = os.environ["RELEASE_TAG"].strip()
           expected = f"v{ver}"
           assert tag == expected, f"Release tag {tag!r} does not match pyproject version {expected!r}"
-          print(f"Verified {name}=={ver} matches tag {tag}")
+          repo = os.environ["REPO_SLUG"]
+          print(f"Verified {name}=={ver} matches tag {tag} in {repo}")
           '
       - name: Build clean wheel and sdist
-        run: uv build --no-sources --out-dir dist
+        run: |
+          rm -rf dist
+          uv build --no-sources --out-dir dist
+          rm -f dist/.gitignore
+          ls -la dist
       - name: Validate Twine metadata and archive hygiene
         run: |
-          uvx twine check --strict dist/*
-          python3 -c '
+          uvx twine check --strict dist/ontograph_mcp-*.whl dist/ontograph_mcp-*.tar.gz
+          PYTHONPATH=. uv run --no-project --python 3.12 python -c '
           from pathlib import Path
           from scripts.verify_release_install import check_archive_hygiene
-          for p in sorted(Path("dist").iterdir()):
+          dists = sorted(p for p in Path("dist").iterdir() if p.is_file() and (p.suffix == ".whl" or p.name.endswith(".tar.gz")))
+          assert len(dists) == 2, f"Expected exactly 1 wheel + 1 sdist, found: {[p.name for p in dists]}"
+          for p in dists:
               print(check_archive_hygiene(p))
           '
       - name: Generate SHA-256 checksums
@@ -120,9 +128,12 @@ jobs:
           uv run --offline --locked --extra dev --extra mcp python scripts/verify_release_install.py --dist "$SDIST" --check-archive
 
   publish-testpypi:
-    name: Publish to TestPyPI (Trusted Publishing)
+    name: Publish ontograph-mcp to TestPyPI (OIDC)
     needs: verify-install
-    if: github.event_name == 'workflow_dispatch' && inputs.target == 'testpypi'
+    if: >-
+      github.repository == 'itslokeshx/OntoGraph' &&
+      github.event_name == 'workflow_dispatch' &&
+      inputs.target == 'testpypi'
     runs-on: ubuntu-latest
     environment:
       name: testpypi
@@ -134,22 +145,28 @@ jobs:
         with:
           name: release-dist
           path: dist
-      - name: Verify artifact checksums and strip non-distribution files
+      - name: Verify artifact checksums and prepare dist directory
         run: |
           (cd dist && sha256sum -c SHA256SUMS.txt)
-          rm -f dist/SHA256SUMS.txt
+          rm -f dist/SHA256SUMS.txt dist/.gitignore
+          ls -la dist
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
         with:
           repository-url: https://test.pypi.org/legacy/
           packages-dir: dist/
+          verify-metadata: true
+          print-hash: true
           attestations: true
 
   publish-pypi:
-    name: Publish to PyPI (Trusted Publishing)
+    name: Publish ontograph-mcp to PyPI (OIDC Trusted Publisher)
     needs: verify-install
     if: >-
-      github.event_name == 'release' ||
-      (github.event_name == 'workflow_dispatch' && inputs.target == 'pypi')
+      github.repository == 'itslokeshx/OntoGraph' &&
+      (
+        (github.event_name == 'release' && !github.event.release.draft && !github.event.release.prerelease) ||
+        (github.event_name == 'workflow_dispatch' && inputs.target == 'pypi' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')))
+      )
     runs-on: ubuntu-latest
     environment:
       name: pypi
@@ -161,11 +178,14 @@ jobs:
         with:
           name: release-dist
           path: dist
-      - name: Verify artifact checksums and strip non-distribution files
+      - name: Verify artifact checksums and prepare dist directory
         run: |
           (cd dist && sha256sum -c SHA256SUMS.txt)
-          rm -f dist/SHA256SUMS.txt
+          rm -f dist/SHA256SUMS.txt dist/.gitignore
+          ls -la dist
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
         with:
           packages-dir: dist/
+          verify-metadata: true
+          print-hash: true
           attestations: true

@@ -39,11 +39,15 @@ jobs:
         run: uv run --offline --locked --extra dev --extra mcp pytest -q -rs
       - name: Build release artifacts and verify archive hygiene
         run: |
+          rm -rf dist-ci
           uv build --no-sources --out-dir dist-ci
-          uv run --offline --locked --extra dev --extra mcp python -c '
+          rm -f dist-ci/.gitignore
+          PYTHONPATH=. uv run --offline --locked --extra dev --extra mcp python -c '
           from pathlib import Path
           from scripts.verify_release_install import check_archive_hygiene
-          for p in sorted(Path("dist-ci").iterdir()):
+          dists = sorted(p for p in Path("dist-ci").iterdir() if p.is_file() and (p.suffix == ".whl" or p.name.endswith(".tar.gz")))
+          assert len(dists) == 2, f"Expected wheel + sdist, got: {[p.name for p in dists]}"
+          for p in dists:
               print(check_archive_hygiene(p))
           '
 

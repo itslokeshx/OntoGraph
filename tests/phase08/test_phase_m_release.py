@@ -376,3 +376,29 @@ def test_m6_adapter_cache_dir_rejects_sensitive_and_system_dirs(
     good = _make_repo(env["home"] / "Code", "valid_app")
     cdir, ws_id, root_s = _resolve_safe_cache_dir(str(good))
     assert cdir is not None and ws_id and root_s == str(good.resolve())
+
+
+def test_m14_publish_workflow_matches_pypi_trusted_publisher() -> None:
+    repo_root = Path(__file__).resolve().parents[2]
+    wf_path = repo_root / ".github" / "workflows" / "publish.yml"
+    assert wf_path.is_file()
+    text = wf_path.read_text(encoding="utf-8")
+
+    # Exact PyPI Trusted Publisher bindings:
+    # Project=ontograph-mcp, Owner=itslokeshx, Repo=OntoGraph, Workflow=publish.yml, Env=pypi
+    assert 'assert name == "ontograph-mcp"' in text
+    assert "github.repository == 'itslokeshx/OntoGraph'" in text
+    assert "name: pypi" in text
+    assert "url: https://pypi.org/p/ontograph-mcp" in text
+    assert "pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086" in text
+    assert "id-token: write" in text
+    assert "attestations: true" in text
+    assert "verify-metadata: true" in text
+    assert "rm -f dist/.gitignore" in text
+
+    # No static credentials/secrets anywhere; top-level permissions stay read-only.
+    for forbidden in ("PYPI_API_TOKEN", "TWINE_PASSWORD", "password:", "__token__"):
+        assert forbidden not in text
+    top_section = text.split("jobs:", 1)[0]
+    assert "id-token: write" not in top_section
+    assert "contents: read" in top_section
