@@ -7,6 +7,13 @@ uniform float uFlow;
 uniform float uScrollOpen;
 uniform vec2 uPointerPx;
 uniform float uPointerStrength;
+uniform vec2 uHoverDir;
+uniform vec2 uDragStretch;
+uniform vec4 uPulses[3];
+
+float wrapDistFluid(float a, float b) {
+  return abs(fract(a - b + 0.5) - 0.5);
+}
 
 vec2 toScreenPx(vec3 p) {
   vec4 c = uProj * uModel * vec4(p, 1.0);
@@ -14,18 +21,77 @@ vec2 toScreenPx(vec3 p) {
   return (ndc * 0.5 + 0.5) * uViewport;
 }
 
-vec3 fluidDisplace(vec3 pos, vec3 off, vec3 radial, vec3 nrm, float u, float phase, out float hover) {
+vec3 fluidDisplace(
+  vec3 pos,
+  vec3 off,
+  vec3 radial,
+  vec3 nrm,
+  float u,
+  float phase,
+  out float hoverOut,
+  out float pulseOut
+) {
   vec3 center = pos - off;
-  float breathe = 1.0 + uFlow * (0.07 * sin(u * 2.0 - uTime * 0.8) + 0.035 * sin(u * 5.0 + uTime * 0.65 + phase));
+  float scrollWaveBoost = 1.0 + uScrollOpen * 0.45;
+  float breathe =
+    1.0 +
+    uFlow *
+      scrollWaveBoost *
+      (0.052 * sin(u * 2.0 - uTime * 0.72) +
+        0.032 * sin(u * 3.0 + uTime * 0.54 + phase * 1.45) +
+        0.018 * cos(u * 5.0 - uTime * 0.46 + phase * 1.2));
+
   vec2 cPx = toScreenPx(center);
   float d = length(cPx - uPointerPx);
-  float g = exp(-pow(d / 120.0, 2.0)) * uPointerStrength;
-  float ripple = sin(d * 0.07 - uTime * 5.0) * exp(-d / 160.0) * uPointerStrength;
-  float swell = breathe * (1.0 + uScrollOpen * 0.38) * (1.0 + g * 0.9);
-  float wave = uFlow * 0.011 * sin(u * 3.0 - uTime * 1.05 + phase * 6.2831);
-  hover = g;
-  vec3 p = center + off * swell + radial * (g * 0.11) + nrm * (wave + ripple * 0.02);
-  p.xy *= 1.0 + uScrollOpen * 0.05;
+  float g = exp(-pow(d / 128.0, 2.0)) * uPointerStrength;
+  float hWave = sin(d * 0.042 - uTime * 3.8 + phase * 0.9) * exp(-d / 185.0) * uPointerStrength;
+
+  vec2 r2 = normalize(center.xy + vec2(0.0001, 0.0));
+  float align = dot(r2, uHoverDir);
+  float opp = smoothstep(-0.1, -0.92, align) * uPointerStrength;
+  float flank = (1.0 - abs(align)) * uPointerStrength;
+
+  float loopT = fract(u / 6.2831853);
+  float clickDisp = 0.0;
+  float clickLight = 0.0;
+  for (int i = 0; i < 3; i++) {
+    vec4 pl = uPulses[i];
+    if (pl.z > 0.001) {
+      float travel = pl.y * 0.46;
+      float dF = wrapDistFluid(loopT, fract(pl.x + travel));
+      float dB = wrapDistFluid(loopT, fract(pl.x - travel));
+      float env = exp(-pow(dF / 0.068, 2.0)) + exp(-pow(dB / 0.068, 2.0));
+      float osc = cos(min(dF, dB) * 22.0 - pl.y * 8.2);
+      clickDisp += env * osc * pl.z;
+      clickLight += env * pl.z;
+    }
+  }
+
+  float radialShift =
+    uFlow * 0.02 * sin(u * 3.0 - uTime * 0.82 + phase * 0.8) +
+    g * 0.165 -
+    opp * 0.072 +
+    flank * 0.032 +
+    clickDisp * 0.064;
+
+  float localSpread =
+    breathe *
+    (1.0 + uScrollOpen * 0.24) *
+    (1.0 + g * 0.48 - opp * 0.16 + clickDisp * 0.22);
+
+  float surfWave =
+    uFlow * 0.018 * cos(u * 2.0 - uTime * 0.64 - phase * 1.35) +
+    hWave * 0.026 +
+    clickDisp * 0.018;
+
+  vec3 p = center + off * localSpread + radial * radialShift + nrm * surfWave;
+
+  float stretchProj = dot(r2, uDragStretch);
+  p.xy += uDragStretch * (0.048 + 0.065 * abs(stretchProj));
+  p.xy *= 1.0 + uScrollOpen * 0.055 + uPointerStrength * 0.032;
+
+  hoverOut = g;
+  pulseOut = clickLight;
   return p;
 }
 `;
@@ -52,8 +118,9 @@ out float vHover;
 void main() {
   float u = aUv.x * 6.2831853;
   float hover;
-  vec3 pos = fluidDisplace(aPos, aOff, aRadial, aNorm, u, 0.0, hover);
-  pos.z += sin(u + uAppearTwist) * uAppearTwist * 0.12;
+  float pulse;
+  vec3 pos = fluidDisplace(aPos, aOff, aRadial, aNorm, u, 0.0, hover, pulse);
+  pos.z += sin(u + uAppearTwist) * uAppearTwist * 0.1;
 
   vec4 mv = uModel * vec4(pos, 1.0);
   gl_Position = uProj * mv;
@@ -62,7 +129,7 @@ void main() {
   vViewDir = normalize(-mv.xyz);
   vUv = aUv;
   vRelZ = mv.z - uCenterZ;
-  vDepth = clamp(0.5 - vRelZ * 0.42, 0.0, 1.0);
+  vDepth = clamp(0.5 - vRelZ * 0.46, 0.0, 1.0);
   vHover = hover;
 }
 `;
@@ -90,20 +157,20 @@ void main() {
   if (!gl_FrontFacing) N = -N;
   vec3 V = normalize(vViewDir);
   float ndv = abs(dot(N, V));
-  float fresnel = pow(1.0 - ndv, 2.4);
-  float edge = smoothstep(0.8, 1.0, abs(vUv.y));
+  float fresnel = pow(1.0 - ndv, 2.6);
+  float edge = smoothstep(0.84, 1.0, abs(vUv.y));
 
-  vec3 deepIndigo = vec3(0.09, 0.075, 0.22);
-  vec3 shadowViolet = vec3(0.19, 0.15, 0.37);
-  vec3 periwinkle = vec3(0.44, 0.5, 0.9);
+  vec3 deepIndigo = vec3(0.08, 0.09, 0.22);
+  vec3 shadowSlate = vec3(0.16, 0.19, 0.38);
+  vec3 mutedBlue = vec3(0.40, 0.48, 0.80);
 
-  vec3 col = mix(deepIndigo, shadowViolet, 0.5 + (1.0 - vDepth) * 0.3);
-  col = mix(col, periwinkle, fresnel * 0.35 + edge * 0.2);
-  col *= 1.0 + vHover * 0.12;
-  col *= mix(1.0, 0.6, vDepth);
+  vec3 col = mix(deepIndigo, shadowSlate, 0.46 + (1.0 - vDepth) * 0.36);
+  col = mix(col, mutedBlue, fresnel * 0.34 + edge * 0.18);
+  col *= 1.0 + vHover * 0.16;
+  col *= mix(0.98, 0.50, vDepth);
 
-  float alpha = (0.05 + fresnel * 0.08 + edge * 0.05) * uOpacity * mix(1.0, 0.7, vDepth);
-  outColor = vec4(col, clamp(alpha, 0.0, 0.2));
+  float alpha = (0.065 + fresnel * 0.085 + edge * 0.045) * uOpacity * mix(1.0, 0.65, vDepth);
+  outColor = vec4(col, clamp(alpha, 0.0, 0.19));
 }
 `;
 
@@ -130,7 +197,6 @@ uniform float uAppearFibers;
 uniform float uAppearTwist;
 uniform float uSignalU;
 uniform float uSignalAlpha;
-uniform vec4 uPulses[3];
 uniform float uLineScale;
 uniform float uCenterZ;
 
@@ -149,10 +215,6 @@ out float vU;
 out float vLogoFlash;
 out float vCenterGlow;
 
-float wrapDist(float a, float b) {
-  return abs(fract(a - b + 0.5) - 0.5);
-}
-
 void main() {
   float t = aMeta.x;
   float vCoord = aMeta.y;
@@ -169,9 +231,11 @@ void main() {
   float u = t * 12.5663706;
   float morphOut = 1.0 - max(uGraphMorph, uLogoMorph);
   float hover;
-  vec3 orbitPos = fluidDisplace(aOrbitPos, aOff, aRadial, aOrbitNorm, u, strandFrac, hover);
+  float clickWave;
+  vec3 orbitPos = fluidDisplace(aOrbitPos, aOff, aRadial, aOrbitNorm, u, strandFrac, hover, clickWave);
   hover *= morphOut;
-  orbitPos.z += sin(u + vCoord * 3.14159) * uAppearTwist * 0.15;
+  clickWave *= morphOut;
+  orbitPos.z += sin(u + vCoord * 3.14159) * uAppearTwist * 0.12;
 
   vec3 pos = orbitPos;
   vec3 tanDir = aOrbitTan;
@@ -197,60 +261,48 @@ void main() {
 
   vec3 N = normalize(mat3(uModel) * aOrbitNorm);
   vec3 V = normalize(-mv.xyz);
-  float fresnel = pow(1.0 - abs(dot(N, V)), 1.8);
-  float rim = smoothstep(0.7, 1.0, abs(vCoord));
+  float fresnel = pow(1.0 - abs(dot(N, V)), 1.85);
+  float rim = smoothstep(0.66, 1.0, abs(vCoord));
 
   float sigDelta = fract(t - uSignalU);
   float headDist = sigDelta > 0.5 ? (1.0 - sigDelta) : sigDelta;
   float behind = fract(uSignalU - t);
-  float headGlow = exp(-pow(headDist / 0.014, 2.0));
-  float tailGlow = exp(-behind / 0.04) * smoothstep(0.0, 0.005, behind) * step(behind, 0.16);
+  float headGlow = exp(-pow(headDist / 0.020, 2.0));
+  float tailGlow = exp(-behind / 0.058) * smoothstep(0.0, 0.006, behind) * step(behind, 0.20);
   float sigSign = uSignalU < 0.5 ? 1.0 : -1.0;
   float vMatch = exp(-pow((vCoord * sigSign - 0.88) / 0.18, 2.0));
-  float orbitGolden = (headGlow * 1.1 + tailGlow * 0.55) * vMatch * uSignalAlpha;
+  float orbitGolden = (headGlow * 0.92 + tailGlow * 0.46) * vMatch * uSignalAlpha;
 
-  float graphGolden = isGraphPath * uGraphHighlight * (0.58 + 0.42 * exp(-pow((t - fract(uTime * 0.46)) / 0.18, 2.0)));
-  float logoGolden = isLogoSig * uLogoMorph * 0.85;
+  float graphGolden = isGraphPath * uGraphHighlight * (0.58 + 0.34 * exp(-pow((t - fract(uTime * 0.44)) / 0.18, 2.0)));
+  float logoGolden = isLogoSig * uLogoMorph * 0.82;
   float golden = max(orbitGolden, max(graphGolden, logoGolden));
-
-  float loopT = fract(t * 2.0);
-  float pulseSum = 0.0;
-  for (int i = 0; i < 3; i++) {
-    vec4 pl = uPulses[i];
-    if (pl.z > 0.001) {
-      float travel = pl.y * 0.5;
-      float dF = wrapDist(loopT, fract(pl.x + travel));
-      float dB = wrapDist(loopT, fract(pl.x - travel));
-      pulseSum += (exp(-pow(dF / 0.03, 2.0)) + exp(-pow(dB / 0.03, 2.0))) * pl.z;
-    }
-  }
 
   float logoWaveFlash = 0.0;
   if (uLogoWave > 0.001) {
-    logoWaveFlash = exp(-pow(wrapDist(t, uLogoWave) / 0.055, 2.0));
+    logoWaveFlash = exp(-pow(wrapDistFluid(t, uLogoWave) / 0.055, 2.0));
   }
 
   float rel = 1.0;
   if (uGraphHighlight > 0.001) {
-    rel = mix(1.0, isGraphPath > 0.5 ? 1.2 : 0.16, uGraphHighlight);
+    rel = mix(1.0, isGraphPath > 0.5 ? 1.25 : 0.32, uGraphHighlight);
   }
 
   float fiberReveal = smoothstep(strandFrac * 0.68, strandFrac * 0.68 + 0.32, uAppearFibers);
-  float baseW = mix(0.42, 0.62, isPrimary) + rim * 0.18 + golden * 0.38 + pulseSum * 0.4 + hover * 0.22 + uLogoMorph * 0.3;
-  float halfWidthPx = max(0.5, baseW * uLineScale * 0.85) * fiberReveal;
+  float baseW = mix(0.72, 1.04, isPrimary) + rim * 0.24 + golden * 0.34 + clickWave * 0.30 + hover * 0.24 + uGraphMorph * 0.28 + uLogoMorph * 0.38;
+  float halfWidthPx = max(0.86, baseW * uLineScale) * fiberReveal;
 
   vec2 offsetNdc = (perp2d * side * halfWidthPx / max(vec2(1.0), uViewport)) * 2.0;
   gl_Position = vec4((ndc + offsetNdc) * clip.w, clip.z, clip.w);
 
   vSide = side;
   vRelZ = mv.z - uCenterZ;
-  vDepth = clamp(0.5 - vRelZ * 0.44, 0.0, 1.0);
+  vDepth = clamp(0.5 - vRelZ * 0.48, 0.0, 1.0);
   vFresnel = fresnel;
   vRim = rim;
   vPrimary = isPrimary;
   vHover = hover;
-  vGolden = clamp(golden, 0.0, 1.2);
-  vPulse = clamp(pulseSum, 0.0, 1.2);
+  vGolden = clamp(golden, 0.0, 0.95);
+  vPulse = clamp(clickWave, 0.0, 0.95);
   vRelevance = rel * fiberReveal;
   vStrand = strandFrac;
   vU = t;
@@ -279,6 +331,7 @@ in float vCenterGlow;
 
 uniform float uOpacity;
 uniform float uTime;
+uniform float uGraphMorph;
 uniform float uLogoMorph;
 uniform float uDepthPass;
 
@@ -288,36 +341,40 @@ void main() {
   if (uDepthPass < -0.5 && vRelZ >= 0.0) discard;
   if (uDepthPass > 0.5 && vRelZ < 0.0) discard;
 
-  float profile = exp(-pow(vSide * 2.4, 2.0));
-  if (profile < 0.03 || vRelevance < 0.01) discard;
+  float profile = exp(-pow(vSide * 1.78, 2.0));
+  if (profile < 0.04 || vRelevance < 0.01) discard;
 
-  vec3 deepViolet = vec3(0.2, 0.19, 0.46);
-  vec3 periwinkle = vec3(0.47, 0.55, 0.96);
-  vec3 lavender = vec3(0.66, 0.67, 0.98);
-  vec3 silver = vec3(0.8, 0.83, 0.98);
-  vec3 signalAmber = vec3(1.0, 0.741, 0.439);
-  vec3 signalCore = vec3(1.0, 0.941, 0.78);
+  vec3 rearBlue = vec3(0.20, 0.25, 0.48);
+  vec3 mutedBlue = vec3(0.44, 0.53, 0.84);
+  vec3 mutedLavender = vec3(0.68, 0.72, 0.94);
+  vec3 mutedSilver = vec3(0.85, 0.88, 0.97);
+  vec3 restrainedAmber = vec3(0.96, 0.70, 0.36);
+  vec3 amberCenter = vec3(0.99, 0.91, 0.74);
 
+  float morphState = max(uGraphMorph, uLogoMorph);
   float front = 1.0 - vDepth;
-  float shimmer = 0.92 + 0.08 * sin(vStrand * 43.0 + vU * 18.85 + uTime * 0.4);
+  float depthContrast = mix(mix(0.44, 1.0, smoothstep(0.06, 0.94, front)), 0.95, morphState);
+  float shimmer = 0.95 + 0.05 * sin(vStrand * 37.0 + vU * 12.566 + uTime * 0.35);
 
-  vec3 col = mix(deepViolet, periwinkle, 0.3 + front * 0.45);
-  col = mix(col, lavender, vPrimary * 0.3 + vRim * 0.3);
-  col = mix(col, silver, vPrimary * vRim * 0.35 + uLogoMorph * 0.3);
-  col *= shimmer;
-  col += lavender * (vHover * 0.18 + vCenterGlow * 0.2);
-  col += silver * vLogoFlash * 0.4;
+  vec3 col = mix(rearBlue, mutedBlue, 0.30 + front * 0.54);
+  col = mix(col, mutedLavender, vPrimary * 0.38 + vRim * 0.26 + morphState * 0.22);
+  col = mix(col, mutedSilver, vPrimary * front * (0.34 + vRim * 0.36) + uLogoMorph * 0.32);
+  col *= depthContrast * shimmer;
 
-  float warm = clamp(vGolden + vPulse * 0.9, 0.0, 1.2);
-  col = mix(col, signalAmber, clamp(warm * 0.85, 0.0, 0.95));
-  col += signalCore * smoothstep(0.6, 1.2, warm) * 0.4;
+  col += mutedSilver * (vHover * 0.22 + vCenterGlow * 0.16);
+  col += mutedSilver * vLogoFlash * 0.36;
 
-  float grazeDamp = 1.0 - vFresnel * 0.48;
-  float alpha = mix(0.16, 0.54, vPrimary) * (0.44 + front * 0.5 + vRim * 0.24) * grazeDamp * profile;
-  alpha += (warm * 0.44 + vHover * 0.14 + vCenterGlow * 0.14 + vLogoFlash * 0.34) * profile;
+  float warm = clamp(vGolden + vPulse * 0.70, 0.0, 0.95);
+  col = mix(col, restrainedAmber, clamp(warm * 0.86, 0.0, 0.92));
+  col += amberCenter * smoothstep(0.50, 1.0, warm) * 0.26;
+
+  float grazeDamp = mix(1.0 - vFresnel * 0.28, 1.0, morphState);
+  float depthAlpha = mix(mix(0.52, 1.0, front), 0.96, morphState);
+  float alpha = mix(0.24, 0.62, vPrimary) * (0.56 + front * 0.40 + vRim * 0.22) * depthAlpha * grazeDamp * profile;
+  alpha += (warm * 0.42 + vHover * 0.16 + vCenterGlow * 0.12 + vLogoFlash * 0.28 + uGraphMorph * 0.26 + uLogoMorph * 0.34) * profile;
   alpha *= vRelevance * uOpacity;
 
-  outColor = vec4(col, clamp(alpha, 0.0, 0.86));
+  outColor = vec4(col, clamp(alpha, 0.0, 0.84));
 }
 `;
 
@@ -344,7 +401,7 @@ void main() {
   vec2 ndcT = clipT.xy / max(0.0001, clipT.w);
   vec2 dir = normalize((ndcT - ndc) * uViewport + vec2(0.0001, 0.0));
   vec2 perp = vec2(-dir.y, dir.x);
-  vec2 pxOffset = dir * (aQuad.x * uSizePx * 1.7) + perp * (aQuad.y * uSizePx * 0.7);
+  vec2 pxOffset = dir * (aQuad.x * uSizePx * 1.65) + perp * (aQuad.y * uSizePx * 0.46);
   vec2 ndcOffset = (pxOffset / max(vec2(1.0), uViewport)) * 2.0;
   gl_Position = vec4((ndc + ndcOffset) * clip.w, clip.z - 0.002 * clip.w, clip.w);
   vUv = aQuad;
@@ -362,15 +419,15 @@ out vec4 outColor;
 void main() {
   float r = length(vUv);
   if (r > 1.0) discard;
-  float core = exp(-r * r * 70.0);
-  float inner = exp(-r * r * 16.0);
-  float halo = exp(-r * r * 4.0) * (1.0 - r);
-  float streak = exp(-abs(vUv.y) * 26.0) * exp(-abs(vUv.x) * 2.6) * 0.7;
+  float core = exp(-r * r * 52.0);
+  float inner = exp(-r * r * 14.0);
+  float halo = exp(-r * r * 4.4) * (1.0 - r);
+  float streak = exp(-abs(vUv.y) * 18.0) * exp(-abs(vUv.x) * 2.4) * 0.52;
 
-  vec3 signalAmber = vec3(1.0, 0.741, 0.439);
-  vec3 signalCore = vec3(1.0, 0.941, 0.78);
-  vec3 col = signalAmber * (halo * 0.4 + inner * 0.75 + streak * 0.7) + signalCore * (core * 1.2 + streak * 0.3);
-  float a = clamp((core + inner * 0.55 + halo * 0.25 + streak * 0.5) * uIntensity, 0.0, 1.0);
+  vec3 amber = vec3(0.96, 0.70, 0.36);
+  vec3 warmCore = vec3(0.99, 0.91, 0.74);
+  vec3 col = amber * (halo * 0.22 + inner * 0.52 + streak * 0.62) + warmCore * (core * 0.88 + streak * 0.24);
+  float a = clamp((core * 0.88 + inner * 0.40 + halo * 0.16 + streak * 0.44) * uIntensity, 0.0, 0.86);
   outColor = vec4(col * a, a);
 }
 `;
@@ -398,11 +455,11 @@ void main() {
   float alpha;
   float ptSize;
   if (modeTag < 1.5) {
-    alpha = uGraphReveal * mix(1.0, onPath > 0.5 ? 1.0 : 0.24, uGraphHighlight);
-    ptSize = isTarget > 0.5 ? mix(11.0, 20.0, uGraphHighlight) : (onPath > 0.5 ? 10.0 : 7.0);
+    alpha = uGraphReveal * mix(1.0, onPath > 0.5 ? 1.0 : 0.22, uGraphHighlight);
+    ptSize = isTarget > 0.5 ? mix(9.5, 17.0, uGraphHighlight) : (onPath > 0.5 ? 9.0 : 6.5);
   } else {
     alpha = smoothstep(0.45, 0.9, uLogoMorph);
-    ptSize = isTarget > 0.5 ? 16.0 : 11.0;
+    ptSize = isTarget > 0.5 ? 14.0 : 10.0;
   }
   gl_Position = uProj * uModel * vec4(aPos, 1.0);
   gl_PointSize = ptSize * uDpr;
@@ -424,13 +481,13 @@ void main() {
   vec2 c = gl_PointCoord * 2.0 - 1.0;
   float r = length(c);
   if (r > 1.0) discard;
-  float core = exp(-r * r * 18.0);
-  float ring = exp(-pow((r - 0.52) / 0.14, 2.0)) * 0.4;
-  float halo = exp(-r * r * 3.4) * (1.0 - r);
-  vec3 cool = vec3(0.72, 0.77, 0.98);
-  vec3 gold = vec3(1.0, 0.74, 0.44);
-  vec3 col = mix(cool, gold, vIsTarget) * (halo * 0.7 + core * 0.8 + ring);
-  float a = clamp((core + ring * 0.6 + halo * 0.5) * vAlpha, 0.0, 0.9);
+  float core = exp(-r * r * 20.0);
+  float ring = exp(-pow((r - 0.52) / 0.14, 2.0)) * 0.34;
+  float halo = exp(-r * r * 3.8) * (1.0 - r);
+  vec3 cool = vec3(0.64, 0.70, 0.90);
+  vec3 amber = vec3(0.95, 0.68, 0.36);
+  vec3 col = mix(cool, amber, vIsTarget) * (halo * 0.52 + core * 0.75 + ring);
+  float a = clamp((core * 0.85 + ring * 0.5 + halo * 0.35) * vAlpha, 0.0, 0.82);
   outColor = vec4(col * a, a);
 }
 `;

@@ -38,7 +38,7 @@ function buildPosterGeometry(): {
     return [(nx * 0.5 + 0.5) * size, (0.5 - ny * 0.5) * size, nz];
   };
 
-  const strandCount = 26;
+  const strandCount = 22;
   const samples = 96;
   const strands: PosterStrand[] = [];
 
@@ -54,9 +54,9 @@ function buildPosterGeometry(): {
     }
     strands.push({
       d,
-      stroke: rim > 0.72 ? "#ccd2f8" : rim > 0.35 ? "#9ea4ec" : "#6f80de",
-      opacity: Number((0.18 + rim * 0.34).toFixed(2)),
-      width: Number((0.68 + rim * 0.32).toFixed(2)),
+      stroke: rim > 0.72 ? "#bfc8eb" : rim > 0.35 ? "#949ed6" : "#6175c2",
+      opacity: Number((0.16 + rim * 0.28).toFixed(2)),
+      width: Number((0.64 + rim * 0.26).toFixed(2)),
     });
   }
 

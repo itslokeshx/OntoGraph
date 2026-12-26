@@ -166,8 +166,8 @@ function orbitBasis(u: number): OrbitBasis {
     0.062 * Math.cos(2.0 * (u - 0.62)) -
     0.055 * (1.0 - open);
 
-  const hw = 0.19 + 0.2 * open;
-  const th = 0.07 + 0.2 * hw;
+  const hw = 0.135 + 0.235 * open;
+  const th = 0.072 + 0.20 * hw;
   const twist = 0.5 * rel + Math.PI * 0.5;
   const cosT = Math.cos(twist);
   const sinT = Math.sin(twist);
@@ -264,8 +264,8 @@ export const SIGNAL_PHI = 0.5;
 
 export const RESTING_QUAT: Quat = quatNormalize(
   quatMultiply(
-    quatFromAxisAngle(0, 1, 0, 0.2),
-    quatMultiply(quatFromAxisAngle(1, 0, 0, 0.22), quatFromAxisAngle(0, 0, 1, 0.08))
+    quatFromAxisAngle(0, 1, 0, 0.16),
+    quatMultiply(quatFromAxisAngle(1, 0, 0, 0.18), quatFromAxisAngle(0, 0, 1, 0.06))
   )
 );
 

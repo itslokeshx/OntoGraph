@@ -20,9 +20,9 @@ export interface QualityProfile {
 }
 
 export const QUALITY_PROFILES: Record<OrbitQuality, QualityProfile> = {
-  high: { strands: 72, samplesPerLoop: 220, shellU: 150, shellV: 14, maxDpr: 2.0 },
-  medium: { strands: 54, samplesPerLoop: 180, shellU: 120, shellV: 12, maxDpr: 1.5 },
-  low: { strands: 34, samplesPerLoop: 128, shellU: 88, shellV: 10, maxDpr: 1.25 },
+  high: { strands: 60, samplesPerLoop: 210, shellU: 144, shellV: 14, maxDpr: 2.0 },
+  medium: { strands: 48, samplesPerLoop: 176, shellU: 116, shellV: 12, maxDpr: 1.5 },
+  low: { strands: 34, samplesPerLoop: 132, shellU: 88, shellV: 10, maxDpr: 1.25 },
 };
 
 export interface MeshData<I extends Uint16Array | Uint32Array> {

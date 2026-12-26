@@ -27,7 +27,6 @@ import {
   quatMultiply,
   quatNormalize,
   quatSlerp,
-  type Quat,
   type Vec3,
 } from "./orbitMath";
 import {
@@ -67,6 +66,30 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 function easeOutCubic(t: number): number {
   const c = clamp(t, 0, 1);
   return 1 - Math.pow(1 - c, 3);
+}
+
+function softLimit(v: number, limit: number): number {
+  return limit * Math.tanh(v / limit);
+}
+
+function wrapDist(a: number, b: number): number {
+  const d = (a - b + 0.5) % 1;
+  return Math.abs((d < 0 ? d + 1 : d) - 0.5);
+}
+
+function stepCriticallyDamped(
+  cur: number,
+  vel: number,
+  target: number,
+  omega: number,
+  dt: number
+): [number, number] {
+  const f = 1 + omega * dt;
+  const exp = Math.exp(-omega * dt);
+  const diff = cur - target;
+  const nextCur = target + (diff * f + vel * dt) * exp;
+  const nextVel = (vel - diff * omega * omega * dt) * exp;
+  return [nextCur, nextVel];
 }
 
 function compileShader(
@@ -147,6 +170,8 @@ function selectInitialQuality(gl: WebGL2RenderingContext): OrbitQuality {
 const CAM_DIST = 4.65;
 const FOV_RAD = (34 * Math.PI) / 180;
 const INITIAL_SIGNAL_U = (((PINCH_ANGLE % TWO_PI) + TWO_PI) % TWO_PI) / FOUR_PI;
+const MAX_DRAG_YAW = 0.56;
+const MAX_DRAG_PITCH = 0.44;
 
 export class OrbitController {
   private canvas: HTMLCanvasElement;
@@ -214,17 +239,35 @@ export class OrbitController {
   private ptrCurY = 0;
   private ptrVelX = 0;
   private ptrVelY = 0;
+
   private ptrStrengthTarget = 0;
   private ptrStrengthCur = 0;
   private ptrStrengthVel = 0;
+
   private ptrPxTargetX = -2000;
   private ptrPxTargetY = -2000;
   private ptrPxCurX = -2000;
   private ptrPxCurY = -2000;
+
+  private hoverDirTargetX = 1;
+  private hoverDirTargetY = 0;
+  private hoverDirCurX = 1;
+  private hoverDirCurY = 0;
+
   private centerHoverTarget = 0;
   private centerHoverCur = 0;
 
-  private dragQuat: Quat = quatIdentity();
+  private dragYawRaw = 0;
+  private dragPitchRaw = 0;
+  private dragYawVel = 0;
+  private dragPitchVel = 0;
+  private dragStretchTargetX = 0;
+  private dragStretchTargetY = 0;
+  private dragStretchCurX = 0;
+  private dragStretchCurY = 0;
+  private dragStretchVelX = 0;
+  private dragStretchVelY = 0;
+
   private dragging = false;
   private dragPointerId = -1;
   private downX = 0;
@@ -233,8 +276,6 @@ export class OrbitController {
   private lastDragY = 0;
   private dragMoved = false;
   private dragTouchLocked = false;
-  private velYaw = 0;
-  private velPitch = 0;
 
   private signalU = INITIAL_SIGNAL_U;
   private pulses: PulseSlot[] = [
@@ -366,6 +407,9 @@ export class OrbitController {
       uScrollOpen: gl.getUniformLocation(this.shellProg, "uScrollOpen"),
       uPointerPx: gl.getUniformLocation(this.shellProg, "uPointerPx"),
       uPointerStrength: gl.getUniformLocation(this.shellProg, "uPointerStrength"),
+      uHoverDir: gl.getUniformLocation(this.shellProg, "uHoverDir"),
+      uDragStretch: gl.getUniformLocation(this.shellProg, "uDragStretch"),
+      uPulses: gl.getUniformLocation(this.shellProg, "uPulses"),
       uAppearTwist: gl.getUniformLocation(this.shellProg, "uAppearTwist"),
       uCenterZ: gl.getUniformLocation(this.shellProg, "uCenterZ"),
       uOpacity: gl.getUniformLocation(this.shellProg, "uOpacity"),
@@ -381,6 +425,9 @@ export class OrbitController {
       uScrollOpen: gl.getUniformLocation(this.filamentProg, "uScrollOpen"),
       uPointerPx: gl.getUniformLocation(this.filamentProg, "uPointerPx"),
       uPointerStrength: gl.getUniformLocation(this.filamentProg, "uPointerStrength"),
+      uHoverDir: gl.getUniformLocation(this.filamentProg, "uHoverDir"),
+      uDragStretch: gl.getUniformLocation(this.filamentProg, "uDragStretch"),
+      uPulses: gl.getUniformLocation(this.filamentProg, "uPulses"),
       uGraphMorph: gl.getUniformLocation(this.filamentProg, "uGraphMorph"),
       uGraphHighlight: gl.getUniformLocation(this.filamentProg, "uGraphHighlight"),
       uLogoMorph: gl.getUniformLocation(this.filamentProg, "uLogoMorph"),
@@ -390,7 +437,6 @@ export class OrbitController {
       uAppearTwist: gl.getUniformLocation(this.filamentProg, "uAppearTwist"),
       uSignalU: gl.getUniformLocation(this.filamentProg, "uSignalU"),
       uSignalAlpha: gl.getUniformLocation(this.filamentProg, "uSignalAlpha"),
-      uPulses: gl.getUniformLocation(this.filamentProg, "uPulses"),
       uLineScale: gl.getUniformLocation(this.filamentProg, "uLineScale"),
       uCenterZ: gl.getUniformLocation(this.filamentProg, "uCenterZ"),
       uOpacity: gl.getUniformLocation(this.filamentProg, "uOpacity"),
@@ -599,12 +645,16 @@ export class OrbitController {
     const normR = Math.max(120, this.anchorSize * 0.78);
     const dist = Math.hypot(dx, dy);
 
-    if (dist < normR * 2.2 && localY >= -48 && localY <= this.cssH + 48) {
+    if (dist < normR * 2.1 && localY >= -48 && localY <= this.cssH + 48) {
       this.ptrTargetX = clamp(dx / normR, -1, 1);
       this.ptrTargetY = clamp(dy / normR, -1, 1);
       this.ptrPxTargetX = localX;
       this.ptrPxTargetY = this.cssH - localY;
-      this.ptrStrengthTarget = smoothstep(normR * 1.55, normR * 0.42, dist);
+      this.ptrStrengthTarget = smoothstep(normR * 1.48, normR * 0.44, dist);
+      if (dist > 8) {
+        this.hoverDirTargetX = dx / dist;
+        this.hoverDirTargetY = -dy / dist;
+      }
       const holeR = this.anchorSize * 0.22;
       this.centerHoverTarget = smoothstep(holeR * 1.35, holeR * 0.6, dist);
     } else {
@@ -632,8 +682,8 @@ export class OrbitController {
     this.lastDragY = e.clientY;
     this.dragMoved = false;
     this.dragTouchLocked = e.pointerType !== "touch";
-    this.velYaw = 0;
-    this.velPitch = 0;
+    this.dragYawVel = 0;
+    this.dragPitchVel = 0;
 
     if (e.pointerType !== "touch") {
       try {
@@ -672,13 +722,12 @@ export class OrbitController {
       this.lastDragX = e.clientX;
       this.lastDragY = e.clientY;
 
-      const dYaw = dx * 0.0095;
-      const dPitch = dy * 0.0095;
-      const qYaw = quatFromAxisAngle(0, 1, 0, dYaw);
-      const qPitch = quatFromAxisAngle(1, 0, 0, dPitch);
-      this.dragQuat = quatNormalize(quatMultiply(qYaw, quatMultiply(qPitch, this.dragQuat)));
-      this.velYaw = clamp(dYaw * 32, -6.5, 6.5);
-      this.velPitch = clamp(dPitch * 32, -6.5, 6.5);
+      this.dragYawRaw = clamp(this.dragYawRaw + dx * 0.0068, -1.6, 1.6);
+      this.dragPitchRaw = clamp(this.dragPitchRaw + dy * 0.0062, -1.4, 1.4);
+      this.dragYawVel = clamp(dx * 0.055, -2.6, 2.6);
+      this.dragPitchVel = clamp(dy * 0.055, -2.6, 2.6);
+      this.dragStretchTargetX = clamp(totalDx / 180, -0.75, 0.75);
+      this.dragStretchTargetY = clamp(-totalDy / 180, -0.75, 0.75);
     }
   };
 
@@ -707,6 +756,8 @@ export class OrbitController {
   private endDrag(pointerId: number): void {
     this.dragging = false;
     this.dragPointerId = -1;
+    this.dragStretchTargetX = 0;
+    this.dragStretchTargetY = 0;
     this.hitEl.style.cursor = "grab";
     try {
       if (pointerId >= 0 && this.hitEl.hasPointerCapture(pointerId)) {
@@ -808,7 +859,10 @@ export class OrbitController {
       this.stopLoop();
       this.appearElapsed = 1.0;
       this.easterMode = "none";
-      this.dragQuat = quatIdentity();
+      this.dragYawRaw = 0;
+      this.dragPitchRaw = 0;
+      this.dragStretchCurX = 0;
+      this.dragStretchCurY = 0;
       this.renderFrame();
     } else if (!this.paused && this.heroVisible && !document.hidden) {
       this.startLoop();
@@ -931,14 +985,14 @@ export class OrbitController {
     const dt = clamp(rawDtMs * 0.001, 0.001, 0.05);
     this.prevNow = now;
 
-    this.fpsAccumMs += rawDtMs;
+    this.fpsAccumMs += Math.min(rawDtMs, 66);
     this.fpsSamples += 1;
     if (this.fpsSamples >= 30) {
       const avgMs = this.fpsAccumMs / this.fpsSamples;
       this.statusHost.dataset.orbitFps = String(Math.round(1000 / Math.max(1, avgMs)));
-      if (avgMs > 28 && this.quality !== "low" && this.gl) {
+      if (avgMs > 34 && this.quality !== "low" && this.gl) {
         this.slowFrameCount += 1;
-        if (this.slowFrameCount >= 2) {
+        if (this.slowFrameCount >= 3) {
           this.slowFrameCount = 0;
           this.quality = this.quality === "high" ? "medium" : "low";
           this.uploadGeometry(this.gl, this.quality);
@@ -964,39 +1018,56 @@ export class OrbitController {
     const scrollAlpha = 1 - Math.exp(-12.0 * dt);
     this.scrollCur += (this.scrollTarget - this.scrollCur) * scrollAlpha;
 
-    const stiffness = 62.0;
-    const damping = 11.5;
-    this.ptrVelX += ((this.ptrTargetX - this.ptrCurX) * stiffness - this.ptrVelX * damping) * dt;
-    this.ptrVelY += ((this.ptrTargetY - this.ptrCurY) * stiffness - this.ptrVelY * damping) * dt;
-    this.ptrCurX += this.ptrVelX * dt;
-    this.ptrCurY += this.ptrVelY * dt;
+    const ptrOmega = this.ptrStrengthTarget > 0.01 ? 14.0 : 7.5;
+    [this.ptrCurX, this.ptrVelX] = stepCriticallyDamped(this.ptrCurX, this.ptrVelX, this.ptrTargetX, ptrOmega, dt);
+    [this.ptrCurY, this.ptrVelY] = stepCriticallyDamped(this.ptrCurY, this.ptrVelY, this.ptrTargetY, ptrOmega, dt);
 
-    const swellStiff = this.ptrStrengthTarget > this.ptrStrengthCur ? 78.0 : 42.0;
-    const swellDamp = this.ptrStrengthTarget > this.ptrStrengthCur ? 11.2 : 9.8;
-    this.ptrStrengthVel +=
-      ((this.ptrStrengthTarget - this.ptrStrengthCur) * swellStiff - this.ptrStrengthVel * swellDamp) * dt;
-    this.ptrStrengthCur = clamp(this.ptrStrengthCur + this.ptrStrengthVel * dt, 0, 1.18);
+    const swellOmega = this.ptrStrengthTarget > this.ptrStrengthCur ? 22.0 : 7.2;
+    [this.ptrStrengthCur, this.ptrStrengthVel] = stepCriticallyDamped(
+      this.ptrStrengthCur,
+      this.ptrStrengthVel,
+      this.ptrStrengthTarget,
+      swellOmega,
+      dt
+    );
+    this.ptrStrengthCur = clamp(this.ptrStrengthCur, 0, 1.0);
 
-    const pxAlpha = 1 - Math.exp(-15.0 * dt);
+    const pxAlpha = 1 - Math.exp(-16.0 * dt);
     this.ptrPxCurX += (this.ptrPxTargetX - this.ptrPxCurX) * pxAlpha;
     this.ptrPxCurY += (this.ptrPxTargetY - this.ptrPxCurY) * pxAlpha;
+
+    const dirAlpha = 1 - Math.exp(-10.0 * dt);
+    this.hoverDirCurX += (this.hoverDirTargetX - this.hoverDirCurX) * dirAlpha;
+    this.hoverDirCurY += (this.hoverDirTargetY - this.hoverDirCurY) * dirAlpha;
+    const dirLen = Math.hypot(this.hoverDirCurX, this.hoverDirCurY) || 1;
+    this.hoverDirCurX /= dirLen;
+    this.hoverDirCurY /= dirLen;
+
     this.centerHoverCur += (this.centerHoverTarget - this.centerHoverCur) * (1 - Math.exp(-8.5 * dt));
 
     if (!this.dragging) {
-      const damp = Math.exp(-3.6 * dt);
-      this.velYaw *= damp;
-      this.velPitch *= damp;
-      if (Math.abs(this.velYaw) > 0.002 || Math.abs(this.velPitch) > 0.002) {
-        const qY = quatFromAxisAngle(0, 1, 0, this.velYaw * dt);
-        const qP = quatFromAxisAngle(1, 0, 0, this.velPitch * dt);
-        this.dragQuat = quatNormalize(quatMultiply(qY, quatMultiply(qP, this.dragQuat)));
-      }
-      const restore = 1 - Math.exp(-1.75 * dt);
-      this.dragQuat = quatSlerp(this.dragQuat, quatIdentity(), restore);
+      [this.dragYawRaw, this.dragYawVel] = stepCriticallyDamped(this.dragYawRaw, this.dragYawVel, 0, 5.2, dt);
+      [this.dragPitchRaw, this.dragPitchVel] = stepCriticallyDamped(this.dragPitchRaw, this.dragPitchVel, 0, 5.2, dt);
     }
 
-    const scrollOpen = smoothstep(0.05, 0.72, this.scrollCur);
-    let signalSpeed = (1 / 8.4) * (1 + scrollOpen * 0.45 + this.centerHoverCur * 0.7);
+    const stretchOmega = this.dragging ? 16.0 : 6.8;
+    [this.dragStretchCurX, this.dragStretchVelX] = stepCriticallyDamped(
+      this.dragStretchCurX,
+      this.dragStretchVelX,
+      this.dragStretchTargetX,
+      stretchOmega,
+      dt
+    );
+    [this.dragStretchCurY, this.dragStretchVelY] = stepCriticallyDamped(
+      this.dragStretchCurY,
+      this.dragStretchVelY,
+      this.dragStretchTargetY,
+      stretchOmega,
+      dt
+    );
+
+    const scrollOpen = smoothstep(0.0, 0.48, this.scrollCur);
+    let signalSpeed = (1 / 8.8) * (1 + scrollOpen * 0.45 + this.centerHoverCur * 0.65);
     if (this.easterMode === "logo" && this.easterElapsed < 0.24) {
       signalSpeed = 0;
     }
@@ -1006,7 +1077,7 @@ export class OrbitController {
       const p = this.pulses[i];
       if (!p.active) continue;
       p.age += dt;
-      if (p.age >= 0.72) {
+      if (p.age >= 0.68) {
         p.active = false;
       }
     }
@@ -1036,7 +1107,7 @@ export class OrbitController {
     const s = this.reducedMotion ? 0 : this.scrollCur;
     this.statusHost.dataset.orbitScroll = s.toFixed(2);
 
-    const scrollOpen = smoothstep(0.06, 0.72, s);
+    const scrollOpen = smoothstep(0.0, 0.48, s);
     const flowWeight = this.reducedMotion ? 0 : 1;
 
     let graphMorph = 0;
@@ -1047,8 +1118,8 @@ export class OrbitController {
       const enter = easeOutCubic(t / 0.34);
       const exit = 1 - smoothstep(1.82, 2.25, t);
       graphMorph = enter * exit;
-      graphReveal = smoothstep(0.24, 0.62, t) * exit;
-      graphHighlight = smoothstep(0.58, 0.95, t) * exit;
+      graphReveal = smoothstep(0.18, 0.50, t) * exit;
+      graphHighlight = smoothstep(0.32, 0.66, t) * exit;
     }
 
     let logoMorph = 0;
@@ -1072,41 +1143,43 @@ export class OrbitController {
     const appearTwist = this.reducedMotion ? 0 : 1 - easeOutCubic((this.appearElapsed - 0.14) / 0.5);
     const appearSignal = this.reducedMotion ? 1 : smoothstep(0.56, 0.78, this.appearElapsed);
 
-    const idleYaw = this.reducedMotion ? 0 : Math.sin((this.elapsed * TWO_PI) / 16.5) * 0.075;
-    const idlePitch = this.reducedMotion ? 0 : Math.cos((this.elapsed * TWO_PI) / 13.8) * 0.048;
-    const idleFloatPx = this.reducedMotion ? 0 : Math.sin((this.elapsed * TWO_PI) / 7.8) * 4.5;
+    const idleYaw = this.reducedMotion ? 0 : Math.sin((this.elapsed * TWO_PI) / 17.5) * 0.052;
+    const idlePitch = this.reducedMotion ? 0 : Math.cos((this.elapsed * TWO_PI) / 14.6) * 0.036;
+    const idleFloatPx = this.reducedMotion ? 0 : Math.sin((this.elapsed * TWO_PI) / 8.4) * 3.8;
 
-    const ptrYaw = this.ptrCurX * 0.21;
-    const ptrPitch = this.ptrCurY * 0.14;
-    const ptrShiftPxX = this.ptrCurX * 9.0;
-    const ptrShiftPxY = this.ptrCurY * 6.5;
+    const ptrYaw = this.ptrCurX * 0.135;
+    const ptrPitch = this.ptrCurY * 0.095;
+    const ptrShiftPxX = this.ptrCurX * 7.5;
+    const ptrShiftPxY = this.ptrCurY * 5.5;
 
-    const scrollYaw = scrollOpen * 0.32;
-    const scrollPitch = -scrollOpen * 0.14 + this.centerHoverCur * 0.06;
+    const scrollYaw = scrollOpen * 0.14;
+    const scrollPitch = -scrollOpen * 0.08 + this.centerHoverCur * 0.045;
 
-    const dynamicQuat = quatNormalize(
-      quatMultiply(
-        quatFromAxisAngle(0, 1, 0, idleYaw + ptrYaw + scrollYaw),
-        quatFromAxisAngle(1, 0, 0, idlePitch + ptrPitch + scrollPitch)
-      )
-    );
+    const dragYaw = softLimit(this.dragYawRaw, MAX_DRAG_YAW);
+    const dragPitch = softLimit(this.dragPitchRaw, MAX_DRAG_PITCH);
 
     const morphMax = Math.max(graphMorph, logoMorph);
-    const orientWeight = 1 - morphMax * 0.88;
-    const restBlended = quatSlerp(quatIdentity(), RESTING_QUAT, orientWeight);
-    const dragBlended = quatSlerp(quatIdentity(), this.dragQuat, 1 - morphMax);
-    const finalQuat = quatNormalize(quatMultiply(dragBlended, quatMultiply(dynamicQuat, restBlended)));
+    const activeYaw = softLimit(idleYaw + ptrYaw + scrollYaw + dragYaw, 0.62) * (1 - morphMax);
+    const activePitch = softLimit(idlePitch + ptrPitch + scrollPitch + dragPitch, 0.48) * (1 - morphMax);
+
+    const dynamicQuat = quatNormalize(
+      quatMultiply(quatFromAxisAngle(0, 1, 0, activeYaw), quatFromAxisAngle(1, 0, 0, activePitch))
+    );
+
+    const restBlended = quatSlerp(quatIdentity(), RESTING_QUAT, 1 - morphMax * 0.88);
+    const finalQuat = quatNormalize(quatMultiply(dynamicQuat, restBlended));
 
     const aspect = this.cssW / Math.max(1, this.cssH);
     const halfViewH = CAM_DIST * Math.tan(FOV_RAD * 0.5);
     const worldPerPx = (2 * halfViewH) / Math.max(1, this.cssH);
 
+    const scrollParallaxPx = s * 22.0;
     const cx = this.anchorCx + ptrShiftPxX;
-    const cy = this.anchorCy + idleFloatPx + ptrShiftPxY;
+    const cy = this.anchorCy + idleFloatPx + ptrShiftPxY + scrollParallaxPx;
 
     const tx = (cx - this.cssW * 0.5) * worldPerPx;
     const ty = (this.cssH * 0.5 - cy) * worldPerPx;
-    const scale = this.anchorSize * 0.342 * worldPerPx * (1 + appearTwist * 0.035);
+    const scale = this.anchorSize * 0.342 * worldPerPx * (1 + appearTwist * 0.03);
 
     const proj = mat4Perspective(FOV_RAD, aspect, 0.5, 24.0);
     const model = mat4FromQuatScaleTranslate(finalQuat, scale, scale, scale, tx, ty, -CAM_DIST);
@@ -1114,12 +1187,15 @@ export class OrbitController {
 
     const shellOpacity = appearShell * (1 - smoothstep(0.0, 0.3, morphMax));
     const signalAlpha = appearSignal * (1 - graphMorph) * (1 - logoMorph);
+    const ptrEff = this.ptrStrengthCur * (1 - morphMax);
+    const stretchX = this.dragStretchCurX * (1 - morphMax);
+    const stretchY = this.dragStretchCurY * (1 - morphMax);
 
     for (let i = 0; i < 3; i++) {
       const p = this.pulses[i];
       const base = i * 4;
       if (p.active) {
-        const life = clamp(p.age / 0.72, 0, 1);
+        const life = clamp(p.age / 0.68, 0, 1);
         const env = Math.sin(life * Math.PI) * (1 - life * 0.28);
         this.pulseUniformBuf[base] = p.u0;
         this.pulseUniformBuf[base + 1] = life;
@@ -1147,7 +1223,10 @@ export class OrbitController {
       gl.uniform1f(this.shellLoc.uFlow, flowWeight);
       gl.uniform1f(this.shellLoc.uScrollOpen, scrollOpen);
       gl.uniform2f(this.shellLoc.uPointerPx, this.ptrPxCurX, this.ptrPxCurY);
-      gl.uniform1f(this.shellLoc.uPointerStrength, this.ptrStrengthCur * (1 - morphMax));
+      gl.uniform1f(this.shellLoc.uPointerStrength, ptrEff);
+      gl.uniform2f(this.shellLoc.uHoverDir, this.hoverDirCurX, this.hoverDirCurY);
+      gl.uniform2f(this.shellLoc.uDragStretch, stretchX, stretchY);
+      gl.uniform4fv(this.shellLoc.uPulses, this.pulseUniformBuf);
       gl.uniform1f(this.shellLoc.uAppearTwist, appearTwist);
       gl.uniform1f(this.shellLoc.uCenterZ, -CAM_DIST);
       gl.uniform1f(this.shellLoc.uOpacity, shellOpacity);
@@ -1166,7 +1245,10 @@ export class OrbitController {
       gl.uniform1f(this.filLoc.uFlow, flowWeight * (1 - morphMax));
       gl.uniform1f(this.filLoc.uScrollOpen, scrollOpen * (1 - morphMax));
       gl.uniform2f(this.filLoc.uPointerPx, this.ptrPxCurX, this.ptrPxCurY);
-      gl.uniform1f(this.filLoc.uPointerStrength, this.ptrStrengthCur * (1 - morphMax));
+      gl.uniform1f(this.filLoc.uPointerStrength, ptrEff);
+      gl.uniform2f(this.filLoc.uHoverDir, this.hoverDirCurX, this.hoverDirCurY);
+      gl.uniform2f(this.filLoc.uDragStretch, stretchX, stretchY);
+      gl.uniform4fv(this.filLoc.uPulses, this.pulseUniformBuf);
       gl.uniform1f(this.filLoc.uGraphMorph, graphMorph);
       gl.uniform1f(this.filLoc.uGraphHighlight, graphHighlight);
       gl.uniform1f(this.filLoc.uLogoMorph, logoMorph);
@@ -1176,7 +1258,6 @@ export class OrbitController {
       gl.uniform1f(this.filLoc.uAppearTwist, appearTwist);
       gl.uniform1f(this.filLoc.uSignalU, this.signalU);
       gl.uniform1f(this.filLoc.uSignalAlpha, signalAlpha);
-      gl.uniform4fv(this.filLoc.uPulses, this.pulseUniformBuf);
       gl.uniform1f(this.filLoc.uLineScale, this.cssW < 640 ? 0.92 : 1.0);
       gl.uniform1f(this.filLoc.uCenterZ, -CAM_DIST);
       gl.uniform1f(this.filLoc.uOpacity, 1.0);
@@ -1206,19 +1287,17 @@ export class OrbitController {
     let flarePos: Vec3;
     let flareTan: Vec3;
     let flareIntensity = 0;
-    let flareSize = Math.max(18, Math.min(34, this.anchorSize * 0.074));
+    let flareSize = Math.max(24, Math.min(38, this.anchorSize * 0.088));
 
     if (logoPulse >= 0) {
       flarePos = evaluateLogoPulsePoint(logoPulse);
       const nextP = evaluateLogoPulsePoint(Math.min(1, logoPulse + 0.02));
       flareTan = [nextP[0] - flarePos[0], nextP[1] - flarePos[1], 0.01];
-      flareIntensity = 0.92;
-      flareSize *= 0.9;
+      flareIntensity = 0.82;
     } else if (graphHighlight > 0.05) {
       flarePos = SECRET_GRAPH_NODES[12].pos;
       flareTan = [1, 0, 0];
-      flareIntensity = graphHighlight * 0.85;
-      flareSize *= 0.92;
+      flareIntensity = graphHighlight * 0.78;
     } else {
       const uSig = this.signalU * FOUR_PI;
       const sf = evaluateTubeFrame(uSig, SIGNAL_PHI);
@@ -1227,24 +1306,69 @@ export class OrbitController {
       const cPxX = (cProj[0] * 0.5 + 0.5) * this.cssW;
       const cPxY = (cProj[1] * 0.5 + 0.5) * this.cssH;
       const dPtr = Math.hypot(cPxX - this.ptrPxCurX, cPxY - this.ptrPxCurY);
-      const ptrEff = this.ptrStrengthCur * (1 - morphMax);
-      const gHover = Math.exp(-Math.pow(dPtr / 120.0, 2.0)) * ptrEff;
-      const ripple = Math.sin(dPtr * 0.07 - this.elapsed * 5.0) * Math.exp(-dPtr / 160.0) * ptrEff;
+      const gHover = Math.exp(-Math.pow(dPtr / 128.0, 2.0)) * ptrEff;
+      const phase = SIGNAL_PHI / Math.PI;
+      const hWave = Math.sin(dPtr * 0.042 - this.elapsed * 3.8 + phase * 0.9) * Math.exp(-dPtr / 185.0) * ptrEff;
+
+      const rLen = Math.hypot(cPt[0], cPt[1]) || 1;
+      const r2x = cPt[0] / rLen;
+      const r2y = cPt[1] / rLen;
+      const align = r2x * this.hoverDirCurX + r2y * this.hoverDirCurY;
+      const opp = smoothstep(-0.1, -0.92, align) * ptrEff;
+      const flank = (1 - Math.abs(align)) * ptrEff;
+
+      const loopT = ((uSig / TWO_PI) % 1 + 1) % 1;
+      let clickDisp = 0;
+      for (let i = 0; i < 3; i++) {
+        const pl = this.pulses[i];
+        if (!pl.active) continue;
+        const life = clamp(pl.age / 0.68, 0, 1);
+        const env0 = Math.sin(life * Math.PI) * (1 - life * 0.28);
+        const travel = life * 0.46;
+        const dF = wrapDist(loopT, (pl.u0 + travel) % 1);
+        const dB = wrapDist(loopT, ((pl.u0 - travel) % 1 + 1) % 1);
+        const env = Math.exp(-Math.pow(dF / 0.068, 2.0)) + Math.exp(-Math.pow(dB / 0.068, 2.0));
+        const osc = Math.cos(Math.min(dF, dB) * 22.0 - life * 8.2);
+        clickDisp += env * osc * env0;
+      }
+
+      const scrollWaveBoost = 1 + scrollOpen * 0.45;
       const breathe =
         1 +
         flowWeight *
-          (0.07 * Math.sin(uSig * 2.0 - this.elapsed * 0.8) +
-            0.035 * Math.sin(uSig * 5.0 + this.elapsed * 0.65 + SIGNAL_PHI / Math.PI));
-      const swell = breathe * (1 + scrollOpen * 0.38) * (1 + gHover * 0.9);
-      const wave = flowWeight * 0.011 * Math.sin(uSig * 3.0 - this.elapsed * 1.05 + SIGNAL_PHI * 2.0);
-      const xyScale = 1 + scrollOpen * 0.05;
+          scrollWaveBoost *
+          (0.052 * Math.sin(uSig * 2.0 - this.elapsed * 0.72) +
+            0.032 * Math.sin(uSig * 3.0 + this.elapsed * 0.54 + phase * 1.45) +
+            0.018 * Math.cos(uSig * 5.0 - this.elapsed * 0.46 + phase * 1.2));
+
+      const radialShift =
+        flowWeight * 0.02 * Math.sin(uSig * 3.0 - this.elapsed * 0.82 + phase * 0.8) +
+        gHover * 0.165 -
+        opp * 0.072 +
+        flank * 0.032 +
+        clickDisp * 0.064;
+
+      const localSpread =
+        breathe *
+        (1 + scrollOpen * 0.24) *
+        (1 + gHover * 0.48 - opp * 0.16 + clickDisp * 0.22);
+
+      const surfWave =
+        flowWeight * 0.018 * Math.cos(uSig * 2.0 - this.elapsed * 0.64 - phase * 1.35) +
+        hWave * 0.026 +
+        clickDisp * 0.018;
+
+      const stretchProj = r2x * stretchX + r2y * stretchY;
+      const stretchScale = 0.048 + 0.065 * Math.abs(stretchProj);
+      const xyScale = 1 + scrollOpen * 0.055 + ptrEff * 0.032;
+
       flarePos = [
-        (cPt[0] + sf.off[0] * swell + sf.radial[0] * gHover * 0.11 + sf.norm[0] * (wave + ripple * 0.02)) * xyScale,
-        (cPt[1] + sf.off[1] * swell + sf.radial[1] * gHover * 0.11 + sf.norm[1] * (wave + ripple * 0.02)) * xyScale,
-        cPt[2] + sf.off[2] * swell + sf.radial[2] * gHover * 0.11 + sf.norm[2] * (wave + ripple * 0.02),
+        (cPt[0] + sf.off[0] * localSpread + sf.radial[0] * radialShift + sf.norm[0] * surfWave + stretchX * stretchScale) * xyScale,
+        (cPt[1] + sf.off[1] * localSpread + sf.radial[1] * radialShift + sf.norm[1] * surfWave + stretchY * stretchScale) * xyScale,
+        cPt[2] + sf.off[2] * localSpread + sf.radial[2] * radialShift + sf.norm[2] * surfWave,
       ];
       flareTan = sf.tan;
-      flareIntensity = signalAlpha * 0.86;
+      flareIntensity = signalAlpha * 0.82;
     }
 
     if (flareIntensity > 0.01) {
