@@ -734,7 +734,7 @@ def _prepare_body_only_fast_path(
         # Pure span/line shift inside file p (e.g. comment/whitespace inserted above symbols)
         fid_p = file_rows[p][0]
         unres_hit = conn.execute(
-            "SELECT 1 FROM nodes WHERE file_id = ? AND kind = ? LIMIT 1",
+            "SELECT 1 FROM nodes WHERE file_id = ? AND +kind = ? LIMIT 1",
             (fid_p, int(NodeKind.UNRESOLVED)),
         ).fetchone()
         if unres_hit is not None:

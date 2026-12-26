@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import threading
 import time
 from collections import defaultdict
 from collections.abc import Sequence
@@ -144,11 +145,17 @@ def discover_graph_candidates(
     has_failing_test: bool = False,
     has_ui_hint: bool = False,
     deadline_monotonic: float | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> DiscoveryOutput:
     """Perform bounded directed traversal over OGCSR v1, skipping self-loops and invalid nodes."""
     t0 = time.perf_counter()
     out = DiscoveryOutput()
     if max_new_files <= 0 or not seed_file_ids:
+        return out
+    if cancel_event is not None and cancel_event.is_set():
+        return out
+    if deadline_monotonic is not None and time.monotonic() >= deadline_monotonic:
+        out.stats.deadline_hit = True
         return out
 
     reader = snap.graph
@@ -491,6 +498,8 @@ def discover_graph_candidates(
         ] = []
 
         for cur_id, orig_fid, cur_score, seq, last_step in frontier:
+            if cancel_event is not None and cancel_event.is_set():
+                break
             if deadline_monotonic is not None and time.monotonic() >= deadline_monotonic:
                 out.stats.deadline_hit = True
                 break

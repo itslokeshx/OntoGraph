@@ -100,6 +100,9 @@ class MCPAppState:
         self.rate_limiter = SlidingWindowRateLimiter(max_per_minute=config.rate_limit_per_minute)
         self.initial_wait_lock = anyio.Lock()
         self._concurrency: anyio.Semaphore | None = None
+        self._thread_limiter: anyio.CapacityLimiter | None = None
+        self._worker_lock = threading.Lock()
+        self._active_workers = 0
         self._bug_engine: Any = None
         self._bug_engine_lock = threading.Lock()
         self._prewarm_lock = threading.Lock()
@@ -284,6 +287,26 @@ class MCPAppState:
         if self._concurrency is None:
             self._concurrency = anyio.Semaphore(self.config.max_concurrent_requests)
         return self._concurrency
+
+    def get_thread_limiter(self) -> anyio.CapacityLimiter:
+        if self._thread_limiter is None:
+            self._thread_limiter = anyio.CapacityLimiter(
+                max(1, int(self.config.max_concurrent_requests))
+            )
+        return self._thread_limiter
+
+    def worker_started(self) -> None:
+        with self._worker_lock:
+            self._active_workers += 1
+
+    def worker_finished(self) -> None:
+        with self._worker_lock:
+            self._active_workers = max(0, self._active_workers - 1)
+
+    @property
+    def active_workers(self) -> int:
+        with self._worker_lock:
+            return self._active_workers
 
     def budget_policy(self, requested: str | int | None) -> BudgetPolicy:
         target = requested if requested is not None else self.config.default_budget

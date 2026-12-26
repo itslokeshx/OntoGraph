@@ -63,6 +63,8 @@ class InferenceConfig:
     enable_lifted_ppr: bool = True
     graph_rrf_weight: float = 0.0
     enable_v2_semantic: bool = True
+    enable_bounded_semantic: bool = True
+    max_semantic_candidates: int = 192
     adaptive_routing: bool = True
 
     def validate(self) -> None:

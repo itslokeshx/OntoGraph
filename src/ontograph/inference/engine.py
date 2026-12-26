@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import threading
 import time
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 
@@ -81,14 +82,48 @@ class InferenceEngine:
         self._lgb = LightGBMRanker(self.config)
         self._gnn = CompactGNNRanker(self.config)
         self._active_ranker: str | None = None
+        self._local_graph_lock = threading.Lock()
+        self._local_graph_cache: OrderedDict[tuple[int, str, str], Any] = OrderedDict()
+        eff_graph_provider = (
+            cached_graph_provider
+            if cached_graph_provider is not None
+            else self._get_local_cached_graph
+        )
         sem_adapter = (
-            resolve_local_semantic_adapter() if self.config.enable_v2_semantic else None
+            resolve_local_semantic_adapter(cpu_threads=self.config.cpu_threads)
+            if self.config.enable_v2_semantic
+            else None
         )
         self._retrieval = RetrievalService(
             encoder=sem_adapter,
-            cached_graph_provider=cached_graph_provider,
+            cached_graph_provider=eff_graph_provider,
         )
         self._input_processor = InputProcessor(limits=input_limits)
+
+    def _get_local_cached_graph(
+        self,
+        _cache_dir: Path,
+        generation: int,
+        manifest_sha: str,
+        graph_dir: Path,
+        validate_checksums: bool,
+    ) -> Any:
+        """Reuse immutable mmap GraphReader across stages when no external provider is set."""
+        from ontograph.graph.reader import GraphReader
+
+        key = (int(generation), str(manifest_sha), str(graph_dir))
+        with self._local_graph_lock:
+            cached = self._local_graph_cache.get(key)
+            if cached is not None and graph_dir.is_dir():
+                self._local_graph_cache.move_to_end(key)
+                return cached
+        reader = GraphReader(graph_dir, validate_checksums=validate_checksums)
+        with self._local_graph_lock:
+            self._local_graph_cache[key] = reader
+            self._local_graph_cache.move_to_end(key)
+            while len(self._local_graph_cache) > 2:
+                self._local_graph_cache.popitem(last=False)
+        return reader
 
     @property
     def active_ranker(self) -> str | None:
@@ -701,10 +736,25 @@ class InferenceEngine:
                 input_summary=None,
             )
 
+        det_offline = bool(deterministic_offline)
         eff_deadline_mono = (
-            deadline_monotonic
-            if deadline_monotonic is not None
-            else (time.monotonic() + (diagnostic_input.deadline_ms / 1000.0))
+            None
+            if det_offline
+            else (
+                deadline_monotonic
+                if deadline_monotonic is not None
+                else (time.monotonic() + (diagnostic_input.deadline_ms / 1000.0))
+            )
+        )
+        total_budget_s = (
+            max(0.001, eff_deadline_mono - time.monotonic())
+            if eff_deadline_mono is not None
+            else (diagnostic_input.deadline_ms / 1000.0)
+        )
+        work_deadline_mono = (
+            eff_deadline_mono - min(0.035, total_budget_s * 0.2)
+            if eff_deadline_mono is not None
+            else None
         )
         t_inp = time.perf_counter()
         if pre_processed is not None:
@@ -715,7 +765,7 @@ class InferenceEngine:
             processed = self._input_processor.process(
                 diagnostic_input,
                 workspace_root=canon_ws,
-                deadline_monotonic=eff_deadline_mono,
+                deadline_monotonic=work_deadline_mono,
             )
             if exec_state is not None:
                 exec_state.cached_processed = processed
@@ -748,6 +798,8 @@ class InferenceEngine:
 
         if cancel_event is not None and cancel_event.is_set():
             return _cancelled_result()
+        if eff_deadline_mono is not None and time.monotonic() >= eff_deadline_mono:
+            return _deadline_result()
 
         verified_log_path = processed.source_provenance.get("verified_log_path")
         # User assertions stay distinct; extracted evidence flows via precompiled_diagnostics
@@ -767,14 +819,9 @@ class InferenceEngine:
             and not has_direct_frame_or_anchor
         )
         rem_ms = (
-            max(1.0, (deadline_monotonic - time.monotonic()) * 1000.0)
-            if deadline_monotonic is not None
+            max(1.0, (eff_deadline_mono - time.monotonic()) * 1000.0)
+            if eff_deadline_mono is not None
             else diagnostic_input.deadline_ms
-        )
-        det_offline = (
-            deterministic_offline
-            if deterministic_offline is not None
-            else (deadline_monotonic is None)
         )
         plan_allows_graph = plan is None or plan.allows(RetrievalStage.DEPENDENCY_GRAPH)
         ret_profile = (
@@ -813,6 +860,7 @@ class InferenceEngine:
         resp, _packed, feat_bundle = self._retrieval.retrieve(
             req,
             cancel_event=cancel_event,
+            deadline_monotonic=eff_deadline_mono,
             emit_projection=True,
             emit_features=True,
             include_reverse_edges=True,
@@ -820,6 +868,8 @@ class InferenceEngine:
             precompiled_diagnostics=processed.compiled_diagnostics,
             task_hint=task_hint_str,
             graph_rrf_weight=self.config.graph_rrf_weight,
+            max_semantic_candidates=self.config.max_semantic_candidates,
+            enable_bounded_semantic=self.config.enable_bounded_semantic,
         )
         retrieval_ms = (time.perf_counter() - t_ret) * 1000.0
 
@@ -834,6 +884,7 @@ class InferenceEngine:
             and req_mode != RankingMode.LIGHT
             and (feat_bundle is None or resp.counts.enumerated_exact == 0)
             and (cancel_event is None or not cancel_event.is_set())
+            and (work_deadline_mono is None or time.monotonic() < work_deadline_mono)
         ):
             from ontograph.intelligence.router import AdaptiveOptimizationController
 
@@ -846,8 +897,8 @@ class InferenceEngine:
                 plan = esc_dec
                 use_v2_sem = True
                 rem_ms_esc = (
-                    max(1.0, (deadline_monotonic - time.monotonic()) * 1000.0)
-                    if deadline_monotonic is not None
+                    max(1.0, (eff_deadline_mono - time.monotonic()) * 1000.0)
+                    if eff_deadline_mono is not None
                     else diagnostic_input.deadline_ms
                 )
                 req_esc = RetrievalRequest(
@@ -872,6 +923,7 @@ class InferenceEngine:
                 resp, _packed, feat_bundle = self._retrieval.retrieve(
                     req_esc,
                     cancel_event=cancel_event,
+                    deadline_monotonic=eff_deadline_mono,
                     emit_projection=True,
                     emit_features=True,
                     include_reverse_edges=True,
@@ -879,6 +931,8 @@ class InferenceEngine:
                     precompiled_diagnostics=processed.compiled_diagnostics,
                     task_hint=task_hint_str,
                     graph_rrf_weight=self.config.graph_rrf_weight,
+                    max_semantic_candidates=self.config.max_semantic_candidates,
+                    enable_bounded_semantic=self.config.enable_bounded_semantic,
                 )
                 retrieval_ms += (time.perf_counter() - t_ret2) * 1000.0
 
@@ -956,6 +1010,26 @@ class InferenceEngine:
                 ranking_t0=t_rk,
                 selection_reason="auto_selected_light_c1:diagnostic_single_verified_anchor",
             )
+        elif (
+            work_deadline_mono is not None
+            and req_mode != RankingMode.LIGHT
+            and (work_deadline_mono - time.monotonic()) < 0.015
+        ):
+            if exec_state is not None:
+                exec_state.deadline_exhausted = True
+            fb_reason = (
+                "deadline_exceeded_graph_fallback"
+                if req_mode == RankingMode.GRAPH
+                else "deadline_budget_fallback_to_light"
+            )
+            scores, rmeta = self._run_light(
+                inputs,
+                requested_mode=req_mode,
+                degraded=True,
+                fallback_reason=fb_reason,
+                ranking_t0=t_rk,
+                selection_reason=fb_reason,
+            )
         else:
             scores, rmeta = self.rank(inputs, mode=req_mode)
 
@@ -1016,10 +1090,10 @@ class InferenceEngine:
                         fused[idx_i] += sem_weight * s_span * float(sem_norm[idx_i])
                 scores = fused.astype(scores.dtype, copy=False)
 
-        # Phase 1.4 / D.8: Bounded lifted multi-hop graph PPR propagation (<=25 ms, top-80 cands).
+        # Phase 1.4 / D.8 / E.3: Bounded lifted PPR strictly clamped to work_deadline_mono.
         lifted_allowed = plan is None or plan.allows(RetrievalStage.LIFTED_PROPAGATION)
         lifted_time_ok = (
-            deadline_monotonic is None or (deadline_monotonic - time.monotonic()) >= 0.025
+            work_deadline_mono is None or (work_deadline_mono - time.monotonic()) >= 0.008
         )
         if (
             self.config.enable_lifted_graph
@@ -1040,7 +1114,11 @@ class InferenceEngine:
 
                 top_order = deterministic_rank_order(scores)
                 top_fids_l = [inputs.file_ids[int(i)] for i in top_order[:80].tolist()]
-                lifted_dl = time.monotonic() + 0.025
+                lifted_dl = (
+                    min(time.monotonic() + 0.025, work_deadline_mono)
+                    if work_deadline_mono is not None
+                    else (time.monotonic() + 0.025)
+                )
                 lifted_snap = pin_snapshot(
                     canon_ws,
                     cache_dir=Path(cache_dir) if cache_dir is not None else None,
@@ -1052,10 +1130,11 @@ class InferenceEngine:
                         top_fids_l,
                         max_nodes_per_file=128,
                         deadline_monotonic=lifted_dl,
+                        cancel_event=cancel_event,
                     )
                 finally:
                     lifted_snap.close()
-                if lifted_g.edges:
+                if lifted_g.edges and (cancel_event is None or not cancel_event.is_set()):
                     s_arr = np.asarray(scores, dtype=np.float64)
                     s_min = float(np.min(s_arr))
                     s_max = float(np.max(s_arr))
@@ -1073,6 +1152,7 @@ class InferenceEngine:
                             max_iter=60,
                             tol=1e-5,
                             deadline_monotonic=lifted_dl,
+                            cancel_event=cancel_event,
                         )
                         anchor_fids = {
                             inputs.file_ids[int(j)]

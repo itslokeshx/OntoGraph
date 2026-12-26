@@ -22,6 +22,7 @@ import re
 import shutil
 import stat
 import tempfile
+import threading
 import time
 import urllib.request
 from dataclasses import dataclass
@@ -814,6 +815,7 @@ class OnnxLocalEncoderAdapter:
         self._cpu_threads = max(1, min(8, int(cpu_threads)))
         self._session: Any = None
         self._tokenizer: Any = None
+        self._load_lock = threading.Lock()
         self._verified: VerifiedSemanticBundle | None = None
         self._verification_error: str | None = None
 
@@ -868,60 +870,73 @@ class OnnxLocalEncoderAdapter:
     def _ensure_loaded(self) -> None:
         if self._session is not None and self._tokenizer is not None:
             return
-        if self._model_dir is None:
-            raise ArtifactVerificationError("No local ONNX semantic model directory configured")
-        # Strictly re-verify bundle integrity on the load path before initializing ORT.
-        verified = verify_semantic_model_bundle(self._model_dir)
-        self._verified = verified
-        if importlib.util.find_spec("onnxruntime") is None:
-            raise RuntimeError("Optional `onnxruntime` is not installed")
-        import onnxruntime as ort
-
-        opts = ort.SessionOptions()
-        opts.intra_op_num_threads = self._cpu_threads
-        opts.inter_op_num_threads = 1
-        session = ort.InferenceSession(
-            str(verified.onnx_path),
-            sess_options=opts,
-            providers=["CPUExecutionProvider"],
-        )
-        outs = session.get_outputs()
-        if outs and isinstance(outs[0].shape, list) and len(outs[0].shape) >= 2:
-            last_d = outs[0].shape[-1]
-            if isinstance(last_d, int) and last_d > 0 and last_d != verified.dim:
+        with self._load_lock:
+            if self._session is not None and self._tokenizer is not None:
+                return
+            if self._model_dir is None:
                 raise ArtifactVerificationError(
-                    f"ONNX model output dim ({last_d}) != verified manifest dim ({verified.dim})"
+                    "No local ONNX semantic model directory configured"
+                )
+            # Strictly re-verify bundle integrity on the load path before initializing ORT.
+            verified = verify_semantic_model_bundle(self._model_dir)
+            self._verified = verified
+            if importlib.util.find_spec("onnxruntime") is None:
+                raise RuntimeError("Optional `onnxruntime` is not installed")
+            import onnxruntime as ort
+
+            opts = ort.SessionOptions()
+            opts.intra_op_num_threads = self._cpu_threads
+            opts.inter_op_num_threads = 1
+            session = ort.InferenceSession(
+                str(verified.onnx_path),
+                sess_options=opts,
+                providers=["CPUExecutionProvider"],
+            )
+            outs = session.get_outputs()
+            if outs and isinstance(outs[0].shape, list) and len(outs[0].shape) >= 2:
+                last_d = outs[0].shape[-1]
+                if isinstance(last_d, int) and last_d > 0 and last_d != verified.dim:
+                    raise ArtifactVerificationError(
+                        f"ONNX model output dim ({last_d}) != verified manifest dim "
+                        f"({verified.dim})"
+                    )
+
+            tok_json = verified.bundle_dir / "tokenizer.json"
+            if tok_json.is_file() and importlib.util.find_spec("tokenizers") is not None:
+                from tokenizers import Tokenizer
+
+                tok = Tokenizer.from_file(str(tok_json))
+                tok.enable_truncation(max_length=self._max_tokens)
+                tok.enable_padding(pad_id=0, pad_token="[PAD]")
+                tokenizer: Any = tok
+            else:
+                tokenizer = _SimpleWordPieceTokenizer(
+                    verified.bundle_dir / "vocab.txt",
+                    max_tokens=self._max_tokens,
+                    do_lower_case=verified.do_lower_case,
                 )
 
-        tok_json = verified.bundle_dir / "tokenizer.json"
-        if tok_json.is_file() and importlib.util.find_spec("tokenizers") is not None:
-            from tokenizers import Tokenizer
-
-            tok = Tokenizer.from_file(str(tok_json))
-            tok.enable_truncation(max_length=self._max_tokens)
-            tok.enable_padding(pad_id=0, pad_token="[PAD]")
-            tokenizer: Any = tok
-        else:
-            tokenizer = _SimpleWordPieceTokenizer(
-                verified.bundle_dir / "vocab.txt",
-                max_tokens=self._max_tokens,
-                do_lower_case=verified.do_lower_case,
-            )
-
-        self._session = session
-        self._tokenizer = tokenizer
+            self._session = session
+            self._tokenizer = tokenizer
 
     def encode_texts(
         self,
         texts: list[str],
         *,
         deadline_monotonic: float | None = None,
+        cancel_event: threading.Event | None = None,
         is_query: bool = False,
     ) -> np.ndarray:
         if not texts:
             return np.zeros((0, self.spec.dim), dtype=np.float32)
+        if cancel_event is not None and cancel_event.is_set():
+            raise InterruptedError("ONNX semantic encoding cancelled")
+        if deadline_monotonic is not None and time.monotonic() >= deadline_monotonic:
+            raise TimeoutError("ONNX semantic encoding deadline exceeded")
         self._ensure_loaded()
         assert self._verified is not None
+        if cancel_event is not None and cancel_event.is_set():
+            raise InterruptedError("ONNX semantic encoding cancelled")
         if deadline_monotonic is not None and time.monotonic() >= deadline_monotonic:
             raise TimeoutError("ONNX semantic encoding deadline exceeded")
 
@@ -957,9 +972,10 @@ def resolve_local_semantic_adapter(
     *,
     model_dir: Path | None = None,
     allow_subword_fallback: bool = True,
+    cpu_threads: int = 2,
 ) -> EncoderAdapter:
     """Return verified local ONNX encoder when installed+verified, else Pure-NumPy subword."""
-    onnx_ad = OnnxLocalEncoderAdapter(model_dir=model_dir)
+    onnx_ad = OnnxLocalEncoderAdapter(model_dir=model_dir, cpu_threads=cpu_threads)
     if onnx_ad.available():
         return onnx_ad
     if allow_subword_fallback:

@@ -85,7 +85,7 @@ def build_file_skeleton(
         out.append(f"\n## {fp} ({lang}, {fsize:,} B)")
         sym_rows = conn.execute(
             "SELECT subtype, qualname, signature, line_start, line_end FROM nodes "
-            "WHERE file_id = ? AND kind = ? ORDER BY line_start ASC, line_end ASC LIMIT 120",
+            "WHERE file_id = ? AND +kind = ? ORDER BY line_start ASC, line_end ASC LIMIT 120",
             (fid, int(NodeKind.SYMBOL)),
         ).fetchall()
         imp_rows = conn.execute(
@@ -191,7 +191,7 @@ def analyze_git_diff_impact(
         changed_file_ids.append(fid)
         file_syms = conn.execute(
             "SELECT node_id, qualname, subtype, line_start, line_end FROM nodes "
-            "WHERE file_id = ? AND kind = ? ORDER BY line_start ASC",
+            "WHERE file_id = ? AND +kind = ? ORDER BY line_start ASC",
             (fid, int(NodeKind.SYMBOL)),
         ).fetchall()
         matched_syms: list[tuple[int, str, str, int, int]] = []
@@ -218,7 +218,7 @@ def analyze_git_diff_impact(
     if changed_file_ids:
         ph_f = ",".join("?" for _ in changed_file_ids)
         for r in conn.execute(
-            f"SELECT node_id FROM nodes WHERE file_id IN ({ph_f}) AND kind = ?",
+            f"SELECT node_id FROM nodes WHERE file_id IN ({ph_f}) AND +kind = ?",
             (*changed_file_ids, int(NodeKind.FILE)),
         ).fetchall():
             seed_nodes.append(int(r[0]))

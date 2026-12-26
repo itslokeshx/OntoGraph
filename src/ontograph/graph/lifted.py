@@ -110,6 +110,7 @@ def select_top_structural_file_ids(
                 _STRUCT_HUBS_CACHE.move_to_end(ckey)
                 return list(hit)
     # Compute structural importance in SQL: 2 * file-touching edges + symbol count.
+    # Uses UNION ALL endpoints joined against nodes(node_id) PK instead of an OR join scan.
     rows = conn.execute(
         """
         WITH sym_cnt AS (
@@ -118,11 +119,16 @@ def select_top_structural_file_ids(
             WHERE file_id IS NOT NULL AND kind = ?
             GROUP BY file_id
         ),
+        edge_endpoints AS (
+            SELECT src_id AS nid FROM edges WHERE trusted = 1 AND family != ?
+            UNION ALL
+            SELECT dst_id AS nid FROM edges WHERE trusted = 1 AND family != ?
+        ),
         edge_deg AS (
             SELECT n.file_id AS fid, COUNT(*) AS dc
-            FROM edges e
-            JOIN nodes n ON n.node_id = e.src_id OR n.node_id = e.dst_id
-            WHERE n.file_id IS NOT NULL AND e.trusted = 1 AND e.family != ?
+            FROM edge_endpoints ep
+            JOIN nodes n ON n.node_id = ep.nid
+            WHERE n.file_id IS NOT NULL
             GROUP BY n.file_id
         )
         SELECT f.file_id, f.path, f.language, f.sha256, f.parse_status,
@@ -133,7 +139,12 @@ def select_top_structural_file_ids(
         ORDER BY imp DESC, f.size DESC, f.file_id ASC
         LIMIT ?
         """,
-        (int(NodeKind.SYMBOL), int(RelationFamily.CONTAINS), cap * 3),
+        (
+            int(NodeKind.SYMBOL),
+            int(RelationFamily.CONTAINS),
+            int(RelationFamily.CONTAINS),
+            cap * 3,
+        ),
     ).fetchall()
 
     selected: list[tuple[int, str, str, str, str]] = []
@@ -254,6 +265,7 @@ def compute_sparse_pagerank(
     tol: float = 1e-7,
     allow_self_loops: bool = False,
     deadline_monotonic: float | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> PageRankResult:
     """Sparse PageRank with exact dangling-node mass redistribution:
 
@@ -314,6 +326,8 @@ def compute_sparse_pagerank(
     converged = False
     cap_iter = max(1, int(max_iter))
     for it in range(1, cap_iter + 1):
+        if cancel_event is not None and cancel_event.is_set():
+            break
         if deadline_monotonic is not None and it > 1 and time.monotonic() >= deadline_monotonic:
             break
         iters = it
@@ -357,10 +371,11 @@ def build_lifted_file_subgraph(
     max_edges: int = 8192,
     max_nodes_per_file: int = 128,
     deadline_monotonic: float | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> LiftedFileGraph:
     """Lift multi-hop symbol/route/data relations into direct weighted FILE <-> FILE edges."""
     ordered_fids = tuple(dict.fromkeys(int(fid) for fid in candidate_file_ids))
-    if len(ordered_fids) < 2:
+    if len(ordered_fids) < 2 or (cancel_event is not None and cancel_event.is_set()):
         return _empty_lifted_graph(ordered_fids)
 
     cand_set = set(ordered_fids)
@@ -372,6 +387,8 @@ def build_lifted_file_subgraph(
     file_node_counts: dict[int, int] = defaultdict(int)
     node_ids: list[int] = []
     for start in range(0, len(ordered_fids), 400):
+        if cancel_event is not None and cancel_event.is_set():
+            break
         if deadline_monotonic is not None and time.monotonic() >= deadline_monotonic:
             break
         chunk = ordered_fids[start : start + 400]
@@ -600,6 +617,7 @@ def compute_personalized_lifted_pagerank(
     max_iter: int = 60,
     tol: float = 1e-5,
     deadline_monotonic: float | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> tuple[dict[int, float], PageRankResult]:
     """Run query-personalized sparse PageRank over canonical + dampened reverse lifted edges.
 
@@ -664,6 +682,7 @@ def compute_personalized_lifted_pagerank(
         max_iter=max_iter,
         tol=tol,
         deadline_monotonic=deadline_monotonic,
+        cancel_event=cancel_event,
     )
     scores = {
         lifted.file_ids[i]: float(res.scores[i])
@@ -943,7 +962,7 @@ def rank_lifted_repo_map(
         ph = ",".join("?" for _ in top_fids)
         sym_rows = snap.conn.execute(
             f"SELECT file_id, qualname, subtype, line_start FROM nodes "
-            f"WHERE file_id IN ({ph}) AND kind = ? "
+            f"WHERE file_id IN ({ph}) AND +kind = ? "
             f"ORDER BY file_id ASC, line_start ASC",
             (*top_fids, int(NodeKind.SYMBOL)),
         ).fetchall()

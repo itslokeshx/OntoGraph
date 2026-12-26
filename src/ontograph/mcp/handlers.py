@@ -1958,7 +1958,6 @@ def handle_locate_bug(
 
     t0 = time.perf_counter()
     eff_cancel = _effective_cancel_event(cancel_event)
-    has_req_dl = deadline_monotonic is not None or _REQUEST_DEADLINE_MONO.get() is not None
     eff_dl_mono, rem_ms = _effective_request_deadline(state, deadline_monotonic)
     req_mode = args.mode or state.config.default_bug_mode
     ctrl = state.adaptive_controller
@@ -2029,7 +2028,7 @@ def handle_locate_bug(
                 wire_format=state.config.wire_format,
             )
 
-        if has_req_dl and time.monotonic() >= eff_dl_mono:
+        if time.monotonic() >= eff_dl_mono:
             exec_state.deadline_exhausted = True
             doc_d, raw_d, _ = pack_status_or_error(
                 {"workspace_id": state.workspace_id},
@@ -2185,7 +2184,7 @@ def handle_locate_bug(
                 route_plan=cur_dec,
                 exec_state=exec_state,
                 cancel_event=eff_cancel,
-                deadline_monotonic=(eff_dl_mono if has_req_dl else None),
+                deadline_monotonic=eff_dl_mono,
             )
             state.record_active_ranker(loc_eng.ranking.actual_ranker)
             return loc_eng, local_notes, local_gmode

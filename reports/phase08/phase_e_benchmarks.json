@@ -1,0 +1,2546 @@
+{
+  "benchmark_version": "phase_e_v1",
+  "phase_d_baseline_commit": "b288ee7",
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-56-generic-x86_64-with-glibc2.39",
+    "cpu_count": 8,
+    "sqlite_version": "3.45.1",
+    "numpy_version": "2.5.5",
+    "scipy_version": "1.18.1"
+  },
+  "scales": {
+    "real_ontograph": {
+      "index_time_s": 3.957,
+      "variants": {
+        "E0_phase_d_b288ee7": {
+          "variant": "E0_phase_d_b288ee7",
+          "cases": 6,
+          "cold_p50_ms": 125.5952,
+          "warm_p50_ms": 106.599,
+          "warm_p95_ms": 280.0085,
+          "vague_cold_p50_ms": 357.0924,
+          "vague_warm_p50_ms": 224.2669,
+          "exact_warm_p50_ms": 17.1881,
+          "exact_warm_p95_ms": 20.2103,
+          "exact_bytes": 4709,
+          "gnn_p50_ms": 67.984,
+          "gnn_invocations": 3,
+          "cpu_time_ms": 15745.94,
+          "deadline_50ms_status": "OK",
+          "deadline_50ms_elapsed_ms": 613.04,
+          "deadline_50ms_overshoot_ms": 563.036,
+          "sem_cache_hits": 2715,
+          "sem_cache_misses": 269,
+          "card_cache_hits": 0,
+          "card_cache_misses": 0,
+          "sem_disk_bytes": 0,
+          "top1": 0.6667,
+          "hit3": 1.0,
+          "hit10": 1.0,
+          "mrr": 0.8056,
+          "ndcg10": 0.8347,
+          "torch_imported": false,
+          "peak_rss_kib": 142372,
+          "per_case": [
+            {
+              "id": "R1_exact",
+              "category": "exact",
+              "warm_p50_ms": 25.9437,
+              "ranker": "light_c1",
+              "top3": [
+                "src/ontograph/retrieval/diagnostics.py",
+                "src/ontograph/retrieval/__init__.py",
+                "scripts/benchmark_phase04b_diagnostics.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "R2_exact_path",
+              "category": "exact",
+              "warm_p50_ms": 32.7135,
+              "ranker": "light_c1",
+              "top3": [
+                "src/ontograph/retrieval/discovery.py",
+                "src/ontograph/retrieval/__init__.py",
+                "src/ontograph/retrieval/baseline.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "R3_diag",
+              "category": "diag",
+              "warm_p50_ms": 106.5825,
+              "ranker": "light_c1",
+              "top3": [
+                "src/ontograph/retrieval/diagnostics.py",
+                "scripts/benchmark_phase_e.py",
+                "src/ontograph/inputs/processor.py"
+              ],
+              "top1": true,
+              "ndcg10": 0.8772
+            },
+            {
+              "id": "R4_vague_lex",
+              "category": "vague",
+              "warm_p50_ms": 224.2669,
+              "ranker": "compact_gnn",
+              "top3": [
+                "scripts/benchmark_phase_e.py",
+                "src/ontograph/retrieval/lexical.py",
+                "src/ontograph/storage/fts.py"
+              ],
+              "top1": false,
+              "ndcg10": 0.6309
+            },
+            {
+              "id": "R5_vague_pr",
+              "category": "vague",
+              "warm_p50_ms": 246.4014,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/ontograph/graph/lifted.py",
+                "scripts/benchmark_phase_d.py",
+                "scripts/benchmark_phase_e.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "R6_vague_uni",
+              "category": "vague",
+              "warm_p50_ms": 221.8426,
+              "ranker": "compact_gnn",
+              "top3": [
+                "scripts/benchmark_phase_e.py",
+                "src/ontograph/resolve/literals.py",
+                "src/ontograph/retrieval/lexical.py"
+              ],
+              "top1": false,
+              "ndcg10": 0.5
+            }
+          ]
+        },
+        "E1_deadlines_unbounded_sem": {
+          "variant": "E1_deadlines_unbounded_sem",
+          "cases": 6,
+          "cold_p50_ms": 124.2709,
+          "warm_p50_ms": 101.973,
+          "warm_p95_ms": 236.5183,
+          "vague_cold_p50_ms": 302.7751,
+          "vague_warm_p50_ms": 212.2733,
+          "exact_warm_p50_ms": 17.8109,
+          "exact_warm_p95_ms": 19.0522,
+          "exact_bytes": 4709,
+          "gnn_p50_ms": 63.9548,
+          "gnn_invocations": 3,
+          "cpu_time_ms": 15852.0,
+          "deadline_50ms_status": "DEADLINE_EXCEEDED",
+          "deadline_50ms_elapsed_ms": 43.77,
+          "deadline_50ms_overshoot_ms": 0.0,
+          "sem_cache_hits": 2985,
+          "sem_cache_misses": 327,
+          "card_cache_hits": 2976,
+          "card_cache_misses": 324,
+          "sem_disk_bytes": 176128,
+          "top1": 0.8333,
+          "hit3": 1.0,
+          "hit10": 1.0,
+          "mrr": 0.8889,
+          "ndcg10": 0.8962,
+          "torch_imported": false,
+          "peak_rss_kib": 589512,
+          "per_case": [
+            {
+              "id": "R1_exact",
+              "category": "exact",
+              "warm_p50_ms": 20.8961,
+              "ranker": "light_c1",
+              "top3": [
+                "src/ontograph/retrieval/diagnostics.py",
+                "src/ontograph/retrieval/__init__.py",
+                "scripts/benchmark_phase04b_diagnostics.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "R2_exact_path",
+              "category": "exact",
+              "warm_p50_ms": 28.6791,
+              "ranker": "light_c1",
+              "top3": [
+                "src/ontograph/retrieval/discovery.py",
+                "src/ontograph/retrieval/__init__.py",
+                "src/ontograph/retrieval/baseline.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "R3_diag",
+              "category": "diag",
+              "warm_p50_ms": 99.783,
+              "ranker": "light_c1",
+              "top3": [
+                "src/ontograph/retrieval/diagnostics.py",
+                "scripts/benchmark_phase_e.py",
+                "src/ontograph/inputs/processor.py"
+              ],
+              "top1": true,
+              "ndcg10": 0.8772
+            },
+            {
+              "id": "R4_vague_lex",
+              "category": "vague",
+              "warm_p50_ms": 207.1666,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/ontograph/retrieval/lexical.py",
+                "scripts/benchmark_phase_e.py",
+                "src/ontograph/storage/fts.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "R5_vague_pr",
+              "category": "vague",
+              "warm_p50_ms": 219.9825,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/ontograph/graph/lifted.py",
+                "scripts/benchmark_phase_e.py",
+                "scripts/benchmark_phase_d.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "R6_vague_uni",
+              "category": "vague",
+              "warm_p50_ms": 211.4596,
+              "ranker": "compact_gnn",
+              "top3": [
+                "scripts/benchmark_phase_e.py",
+                "src/ontograph/resolve/literals.py",
+                "src/ontograph/retrieval/lexical.py"
+              ],
+              "top1": false,
+              "ndcg10": 0.5
+            }
+          ]
+        },
+        "E2_bounded_sem_cold_cache": {
+          "variant": "E2_bounded_sem_cold_cache",
+          "cases": 6,
+          "cold_p50_ms": 106.1695,
+          "warm_p50_ms": 138.9554,
+          "warm_p95_ms": 367.3534,
+          "vague_cold_p50_ms": 291.4952,
+          "vague_warm_p50_ms": 238.1701,
+          "exact_warm_p50_ms": 23.0429,
+          "exact_warm_p95_ms": 25.5315,
+          "exact_bytes": 4709,
+          "gnn_p50_ms": 68.3598,
+          "gnn_invocations": 3,
+          "cpu_time_ms": 15443.46,
+          "deadline_50ms_status": "DEADLINE_EXCEEDED",
+          "deadline_50ms_elapsed_ms": 46.83,
+          "deadline_50ms_overshoot_ms": 0.0,
+          "sem_cache_hits": 1487,
+          "sem_cache_misses": 261,
+          "card_cache_hits": 1478,
+          "card_cache_misses": 258,
+          "sem_disk_bytes": 135168,
+          "top1": 0.6667,
+          "hit3": 1.0,
+          "hit10": 1.0,
+          "mrr": 0.8056,
+          "ndcg10": 0.8347,
+          "torch_imported": false,
+          "peak_rss_kib": 589512,
+          "per_case": [
+            {
+              "id": "R1_exact",
+              "category": "exact",
+              "warm_p50_ms": 22.7362,
+              "ranker": "light_c1",
+              "top3": [
+                "src/ontograph/retrieval/diagnostics.py",
+                "src/ontograph/retrieval/__init__.py",
+                "scripts/benchmark_phase04b_diagnostics.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "R2_exact_path",
+              "category": "exact",
+              "warm_p50_ms": 31.6397,
+              "ranker": "light_c1",
+              "top3": [
+                "src/ontograph/retrieval/discovery.py",
+                "src/ontograph/retrieval/__init__.py",
+                "src/ontograph/retrieval/baseline.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "R3_diag",
+              "category": "diag",
+              "warm_p50_ms": 107.1741,
+              "ranker": "light_c1",
+              "top3": [
+                "src/ontograph/retrieval/diagnostics.py",
+                "scripts/benchmark_phase_e.py",
+                "src/ontograph/inputs/processor.py"
+              ],
+              "top1": true,
+              "ndcg10": 0.8772
+            },
+            {
+              "id": "R4_vague_lex",
+              "category": "vague",
+              "warm_p50_ms": 238.1701,
+              "ranker": "compact_gnn",
+              "top3": [
+                "scripts/benchmark_phase_e.py",
+                "src/ontograph/retrieval/lexical.py",
+                "src/ontograph/storage/fts.py"
+              ],
+              "top1": false,
+              "ndcg10": 0.6309
+            },
+            {
+              "id": "R5_vague_pr",
+              "category": "vague",
+              "warm_p50_ms": 270.52,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/ontograph/graph/lifted.py",
+                "scripts/benchmark_phase_e.py",
+                "scripts/benchmark_phase_d.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "R6_vague_uni",
+              "category": "vague",
+              "warm_p50_ms": 179.2098,
+              "ranker": "compact_gnn",
+              "top3": [
+                "scripts/benchmark_phase_e.py",
+                "src/ontograph/resolve/literals.py",
+                "src/ontograph/retrieval/lexical.py"
+              ],
+              "top1": false,
+              "ndcg10": 0.5
+            }
+          ]
+        },
+        "E4_full_phase_e_warm_disk": {
+          "variant": "E4_full_phase_e_warm_disk",
+          "cases": 6,
+          "cold_p50_ms": 122.5352,
+          "warm_p50_ms": 115.8179,
+          "warm_p95_ms": 290.6216,
+          "vague_cold_p50_ms": 216.1429,
+          "vague_warm_p50_ms": 217.1529,
+          "exact_warm_p50_ms": 24.69,
+          "exact_warm_p95_ms": 40.1475,
+          "exact_bytes": 4709,
+          "gnn_p50_ms": 64.3644,
+          "gnn_invocations": 3,
+          "cpu_time_ms": 14013.17,
+          "deadline_50ms_status": "DEADLINE_EXCEEDED",
+          "deadline_50ms_elapsed_ms": 72.73,
+          "deadline_50ms_overshoot_ms": 22.734,
+          "sem_cache_hits": 1487,
+          "sem_cache_misses": 261,
+          "card_cache_hits": 1478,
+          "card_cache_misses": 258,
+          "sem_disk_bytes": 135168,
+          "top1": 0.6667,
+          "hit3": 1.0,
+          "hit10": 1.0,
+          "mrr": 0.8056,
+          "ndcg10": 0.8347,
+          "torch_imported": false,
+          "peak_rss_kib": 589512,
+          "per_case": [
+            {
+              "id": "R1_exact",
+              "category": "exact",
+              "warm_p50_ms": 21.1069,
+              "ranker": "light_c1",
+              "top3": [
+                "src/ontograph/retrieval/diagnostics.py",
+                "src/ontograph/retrieval/__init__.py",
+                "scripts/benchmark_phase04b_diagnostics.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "R2_exact_path",
+              "category": "exact",
+              "warm_p50_ms": 29.5657,
+              "ranker": "light_c1",
+              "top3": [
+                "src/ontograph/retrieval/discovery.py",
+                "src/ontograph/retrieval/__init__.py",
+                "src/ontograph/retrieval/baseline.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "R3_diag",
+              "category": "diag",
+              "warm_p50_ms": 115.4263,
+              "ranker": "light_c1",
+              "top3": [
+                "src/ontograph/retrieval/diagnostics.py",
+                "scripts/benchmark_phase_e.py",
+                "src/ontograph/inputs/processor.py"
+              ],
+              "top1": true,
+              "ndcg10": 0.8772
+            },
+            {
+              "id": "R4_vague_lex",
+              "category": "vague",
+              "warm_p50_ms": 210.6655,
+              "ranker": "compact_gnn",
+              "top3": [
+                "scripts/benchmark_phase_e.py",
+                "src/ontograph/retrieval/lexical.py",
+                "src/ontograph/storage/fts.py"
+              ],
+              "top1": false,
+              "ndcg10": 0.6309
+            },
+            {
+              "id": "R5_vague_pr",
+              "category": "vague",
+              "warm_p50_ms": 228.6319,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/ontograph/graph/lifted.py",
+                "scripts/benchmark_phase_e.py",
+                "scripts/benchmark_phase_d.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "R6_vague_uni",
+              "category": "vague",
+              "warm_p50_ms": 194.7385,
+              "ranker": "compact_gnn",
+              "top3": [
+                "scripts/benchmark_phase_e.py",
+                "src/ontograph/resolve/literals.py",
+                "src/ontograph/retrieval/lexical.py"
+              ],
+              "top1": false,
+              "ndcg10": 0.5
+            }
+          ]
+        }
+      }
+    },
+    "real_website_ts": {
+      "index_time_s": 0.347,
+      "variants": {
+        "E0_phase_d_b288ee7": {
+          "variant": "E0_phase_d_b288ee7",
+          "cases": 3,
+          "cold_p50_ms": 73.3158,
+          "warm_p50_ms": 85.0932,
+          "warm_p95_ms": 140.2706,
+          "vague_cold_p50_ms": 73.3158,
+          "vague_warm_p50_ms": 138.284,
+          "exact_warm_p50_ms": 14.7665,
+          "exact_warm_p95_ms": 19.3654,
+          "exact_bytes": 2488,
+          "gnn_p50_ms": 35.0302,
+          "gnn_invocations": 2,
+          "cpu_time_ms": 4388.15,
+          "deadline_50ms_status": "OK",
+          "deadline_50ms_elapsed_ms": 405.2,
+          "deadline_50ms_overshoot_ms": 355.205,
+          "sem_cache_hits": 163,
+          "sem_cache_misses": 35,
+          "card_cache_hits": 0,
+          "card_cache_misses": 0,
+          "sem_disk_bytes": 0,
+          "top1": 1.0,
+          "hit3": 1.0,
+          "hit10": 1.0,
+          "mrr": 1.0,
+          "ndcg10": 1.0,
+          "torch_imported": false,
+          "peak_rss_kib": 162464,
+          "per_case": [
+            {
+              "id": "W1_path",
+              "category": "exact",
+              "warm_p50_ms": 16.8898,
+              "ranker": "light_c1",
+              "top3": [
+                "src/pages/setup.astro",
+                "src/pages/install.astro",
+                "src/pages/dashboard.astro"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "W2_vague",
+              "category": "vague",
+              "warm_p50_ms": 138.284,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/components/Installer.tsx",
+                "src/pages/setup.astro",
+                "src/pages/install.astro"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "W3_vague_search",
+              "category": "vague",
+              "warm_p50_ms": 85.0932,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/components/DocsSearch.tsx",
+                "src/components/xray/xrayTypes.ts",
+                "src/components/xray/OntologyExplorer.tsx"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            }
+          ]
+        },
+        "E1_deadlines_unbounded_sem": {
+          "variant": "E1_deadlines_unbounded_sem",
+          "cases": 3,
+          "cold_p50_ms": 39.9335,
+          "warm_p50_ms": 36.8213,
+          "warm_p95_ms": 48.3888,
+          "vague_cold_p50_ms": 39.9335,
+          "vague_warm_p50_ms": 37.0111,
+          "exact_warm_p50_ms": 18.0053,
+          "exact_warm_p95_ms": 33.6604,
+          "exact_bytes": 2488,
+          "gnn_p50_ms": 6.814,
+          "gnn_invocations": 2,
+          "cpu_time_ms": 1417.17,
+          "deadline_50ms_status": "OK",
+          "deadline_50ms_elapsed_ms": 49.12,
+          "deadline_50ms_overshoot_ms": 0.0,
+          "sem_cache_hits": 158,
+          "sem_cache_misses": 34,
+          "card_cache_hits": 154,
+          "card_cache_misses": 32,
+          "sem_disk_bytes": 28672,
+          "top1": 1.0,
+          "hit3": 1.0,
+          "hit10": 1.0,
+          "mrr": 1.0,
+          "ndcg10": 1.0,
+          "torch_imported": false,
+          "peak_rss_kib": 589512,
+          "per_case": [
+            {
+              "id": "W1_path",
+              "category": "exact",
+              "warm_p50_ms": 15.4794,
+              "ranker": "light_c1",
+              "top3": [
+                "src/pages/setup.astro",
+                "src/pages/install.astro",
+                "src/pages/dashboard.astro"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "W2_vague",
+              "category": "vague",
+              "warm_p50_ms": 45.1802,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/components/Installer.tsx",
+                "src/pages/setup.astro",
+                "src/pages/install.astro"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "W3_vague_search",
+              "category": "vague",
+              "warm_p50_ms": 36.8213,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/components/DocsSearch.tsx",
+                "src/components/xray/xrayTypes.ts",
+                "src/components/xray/OntologyExplorer.tsx"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            }
+          ]
+        },
+        "E2_bounded_sem_cold_cache": {
+          "variant": "E2_bounded_sem_cold_cache",
+          "cases": 3,
+          "cold_p50_ms": 54.3995,
+          "warm_p50_ms": 40.1531,
+          "warm_p95_ms": 41.6196,
+          "vague_cold_p50_ms": 54.3995,
+          "vague_warm_p50_ms": 40.2631,
+          "exact_warm_p50_ms": 19.1882,
+          "exact_warm_p95_ms": 31.0572,
+          "exact_bytes": 2488,
+          "gnn_p50_ms": 7.4362,
+          "gnn_invocations": 2,
+          "cpu_time_ms": 1473.41,
+          "deadline_50ms_status": "PARTIAL",
+          "deadline_50ms_elapsed_ms": 67.41,
+          "deadline_50ms_overshoot_ms": 17.409,
+          "sem_cache_hits": 140,
+          "sem_cache_misses": 34,
+          "card_cache_hits": 136,
+          "card_cache_misses": 32,
+          "sem_disk_bytes": 28672,
+          "top1": 1.0,
+          "hit3": 1.0,
+          "hit10": 1.0,
+          "mrr": 1.0,
+          "ndcg10": 1.0,
+          "torch_imported": false,
+          "peak_rss_kib": 589512,
+          "per_case": [
+            {
+              "id": "W1_path",
+              "category": "exact",
+              "warm_p50_ms": 15.0343,
+              "ranker": "light_c1",
+              "top3": [
+                "src/pages/setup.astro",
+                "src/pages/install.astro",
+                "src/pages/dashboard.astro"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "W2_vague",
+              "category": "vague",
+              "warm_p50_ms": 40.435,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/components/Installer.tsx",
+                "src/pages/setup.astro",
+                "src/pages/install.astro"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "W3_vague_search",
+              "category": "vague",
+              "warm_p50_ms": 40.1531,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/components/DocsSearch.tsx",
+                "src/components/xray/xrayTypes.ts",
+                "src/components/xray/OntologyExplorer.tsx"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            }
+          ]
+        },
+        "E4_full_phase_e_warm_disk": {
+          "variant": "E4_full_phase_e_warm_disk",
+          "cases": 3,
+          "cold_p50_ms": 39.4017,
+          "warm_p50_ms": 40.0207,
+          "warm_p95_ms": 42.0063,
+          "vague_cold_p50_ms": 39.4017,
+          "vague_warm_p50_ms": 41.261,
+          "exact_warm_p50_ms": 16.9662,
+          "exact_warm_p95_ms": 31.9304,
+          "exact_bytes": 2488,
+          "gnn_p50_ms": 7.1278,
+          "gnn_invocations": 2,
+          "cpu_time_ms": 1373.95,
+          "deadline_50ms_status": "PARTIAL",
+          "deadline_50ms_elapsed_ms": 49.76,
+          "deadline_50ms_overshoot_ms": 0.0,
+          "sem_cache_hits": 170,
+          "sem_cache_misses": 38,
+          "card_cache_hits": 166,
+          "card_cache_misses": 35,
+          "sem_disk_bytes": 28672,
+          "top1": 1.0,
+          "hit3": 1.0,
+          "hit10": 1.0,
+          "mrr": 1.0,
+          "ndcg10": 1.0,
+          "torch_imported": false,
+          "peak_rss_kib": 589512,
+          "per_case": [
+            {
+              "id": "W1_path",
+              "category": "exact",
+              "warm_p50_ms": 14.5428,
+              "ranker": "light_c1",
+              "top3": [
+                "src/pages/setup.astro",
+                "src/pages/install.astro",
+                "src/pages/dashboard.astro"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "W2_vague",
+              "category": "vague",
+              "warm_p50_ms": 41.3765,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/components/Installer.tsx",
+                "src/pages/setup.astro",
+                "src/pages/install.astro"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "W3_vague_search",
+              "category": "vague",
+              "warm_p50_ms": 40.0207,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/components/DocsSearch.tsx",
+                "src/components/xray/xrayTypes.ts",
+                "src/components/xray/OntologyExplorer.tsx"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            }
+          ]
+        }
+      }
+    },
+    "small_300": {
+      "index_time_s": 0.237,
+      "variants": {
+        "E0_phase_d_b288ee7": {
+          "variant": "E0_phase_d_b288ee7",
+          "cases": 6,
+          "cold_p50_ms": 34.6543,
+          "warm_p50_ms": 35.6826,
+          "warm_p95_ms": 66.5209,
+          "vague_cold_p50_ms": 63.5998,
+          "vague_warm_p50_ms": 63.509,
+          "exact_warm_p50_ms": 8.3639,
+          "exact_warm_p95_ms": 9.5111,
+          "exact_bytes": 514,
+          "gnn_p50_ms": 7.0722,
+          "gnn_invocations": 3,
+          "cpu_time_ms": 4540.38,
+          "deadline_50ms_status": "WEAK_EVIDENCE",
+          "deadline_50ms_elapsed_ms": 382.49,
+          "deadline_50ms_overshoot_ms": 332.488,
+          "sem_cache_hits": 3309,
+          "sem_cache_misses": 303,
+          "card_cache_hits": 0,
+          "card_cache_misses": 0,
+          "sem_disk_bytes": 0,
+          "top1": 0.8333,
+          "hit3": 0.8333,
+          "hit10": 1.0,
+          "mrr": 0.8611,
+          "ndcg10": 0.8697,
+          "torch_imported": false,
+          "peak_rss_kib": 162464,
+          "per_case": [
+            {
+              "id": "E01_exact_sym",
+              "category": "exact",
+              "warm_p50_ms": 6.4147,
+              "ranker": "light_c1",
+              "top3": [
+                "src/billing/invoice_tax.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E02_exact_path",
+              "category": "exact",
+              "warm_p50_ms": 20.1655,
+              "ranker": "light_c1",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/filler/g000/a_mod_00001.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E03_diag_trace",
+              "category": "diag",
+              "warm_p50_ms": 35.059,
+              "ranker": "light_c1",
+              "top3": [
+                "src/gateway/zzz_checkout.py",
+                "src/orders/reservation.py",
+                "src/auth/token_codec.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E04_vague_bug",
+              "category": "vague",
+              "warm_p50_ms": 65.732,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/billing/invoice_tax.py",
+                "src/util/telemetry.py",
+                "src/web/orderApi.ts"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E05_vague_cross",
+              "category": "vague",
+              "warm_p50_ms": 59.2467,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/orders/reservation.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E06_vague_zero",
+              "category": "vague",
+              "warm_p50_ms": 63.509,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/filler/g000/a_mod_00280.py",
+                "src/filler/g000/a_mod_00060.py",
+                "src/filler/g000/a_mod_00128.py"
+              ],
+              "top1": false,
+              "ndcg10": 0.2184
+            }
+          ]
+        },
+        "E1_deadlines_unbounded_sem": {
+          "variant": "E1_deadlines_unbounded_sem",
+          "cases": 6,
+          "cold_p50_ms": 34.6353,
+          "warm_p50_ms": 32.095,
+          "warm_p95_ms": 45.9097,
+          "vague_cold_p50_ms": 42.3397,
+          "vague_warm_p50_ms": 37.5932,
+          "exact_warm_p50_ms": 7.8835,
+          "exact_warm_p95_ms": 9.5266,
+          "exact_bytes": 514,
+          "gnn_p50_ms": 4.8039,
+          "gnn_invocations": 3,
+          "cpu_time_ms": 2924.22,
+          "deadline_50ms_status": "WEAK_EVIDENCE",
+          "deadline_50ms_elapsed_ms": 37.32,
+          "deadline_50ms_overshoot_ms": 0.0,
+          "sem_cache_hits": 3309,
+          "sem_cache_misses": 303,
+          "card_cache_hits": 3300,
+          "card_cache_misses": 300,
+          "sem_disk_bytes": 167936,
+          "top1": 0.8333,
+          "hit3": 0.8333,
+          "hit10": 1.0,
+          "mrr": 0.8611,
+          "ndcg10": 0.8697,
+          "torch_imported": false,
+          "peak_rss_kib": 589512,
+          "per_case": [
+            {
+              "id": "E01_exact_sym",
+              "category": "exact",
+              "warm_p50_ms": 2.199,
+              "ranker": "light_c1",
+              "top3": [
+                "src/billing/invoice_tax.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E02_exact_path",
+              "category": "exact",
+              "warm_p50_ms": 21.4314,
+              "ranker": "light_c1",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/filler/g000/a_mod_00001.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E03_diag_trace",
+              "category": "diag",
+              "warm_p50_ms": 31.8303,
+              "ranker": "light_c1",
+              "top3": [
+                "src/gateway/zzz_checkout.py",
+                "src/orders/reservation.py",
+                "src/auth/token_codec.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E04_vague_bug",
+              "category": "vague",
+              "warm_p50_ms": 36.0973,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/billing/invoice_tax.py",
+                "src/util/telemetry.py",
+                "src/web/orderApi.ts"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E05_vague_cross",
+              "category": "vague",
+              "warm_p50_ms": 35.7531,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/orders/reservation.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E06_vague_zero",
+              "category": "vague",
+              "warm_p50_ms": 43.7715,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/filler/g000/a_mod_00280.py",
+                "src/filler/g000/a_mod_00060.py",
+                "src/filler/g000/a_mod_00128.py"
+              ],
+              "top1": false,
+              "ndcg10": 0.2184
+            }
+          ]
+        },
+        "E2_bounded_sem_cold_cache": {
+          "variant": "E2_bounded_sem_cold_cache",
+          "cases": 6,
+          "cold_p50_ms": 28.6657,
+          "warm_p50_ms": 26.2444,
+          "warm_p95_ms": 92.6991,
+          "vague_cold_p50_ms": 61.2088,
+          "vague_warm_p50_ms": 59.1266,
+          "exact_warm_p50_ms": 9.5312,
+          "exact_warm_p95_ms": 10.7416,
+          "exact_bytes": 514,
+          "gnn_p50_ms": 9.0782,
+          "gnn_invocations": 3,
+          "cpu_time_ms": 3445.93,
+          "deadline_50ms_status": "WEAK_EVIDENCE",
+          "deadline_50ms_elapsed_ms": 46.85,
+          "deadline_50ms_overshoot_ms": 0.0,
+          "sem_cache_hits": 2121,
+          "sem_cache_misses": 195,
+          "card_cache_hits": 2112,
+          "card_cache_misses": 192,
+          "sem_disk_bytes": 106496,
+          "top1": 1.0,
+          "hit3": 1.0,
+          "hit10": 1.0,
+          "mrr": 1.0,
+          "ndcg10": 0.9355,
+          "torch_imported": false,
+          "peak_rss_kib": 589512,
+          "per_case": [
+            {
+              "id": "E01_exact_sym",
+              "category": "exact",
+              "warm_p50_ms": 3.3452,
+              "ranker": "light_c1",
+              "top3": [
+                "src/billing/invoice_tax.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E02_exact_path",
+              "category": "exact",
+              "warm_p50_ms": 17.6519,
+              "ranker": "light_c1",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/filler/g000/a_mod_00001.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E03_diag_trace",
+              "category": "diag",
+              "warm_p50_ms": 24.9464,
+              "ranker": "light_c1",
+              "top3": [
+                "src/gateway/zzz_checkout.py",
+                "src/orders/reservation.py",
+                "src/auth/token_codec.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E04_vague_bug",
+              "category": "vague",
+              "warm_p50_ms": 36.8297,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/billing/invoice_tax.py",
+                "src/util/telemetry.py",
+                "src/web/orderApi.ts"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E05_vague_cross",
+              "category": "vague",
+              "warm_p50_ms": 74.2552,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/util/telemetry.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E06_vague_zero",
+              "category": "vague",
+              "warm_p50_ms": 62.8719,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/orders/reservation.py",
+                "src/filler/g000/a_mod_00280.py",
+                "src/filler/g000/a_mod_00060.py"
+              ],
+              "top1": true,
+              "ndcg10": 0.6131
+            }
+          ]
+        },
+        "E4_full_phase_e_warm_disk": {
+          "variant": "E4_full_phase_e_warm_disk",
+          "cases": 6,
+          "cold_p50_ms": 20.9953,
+          "warm_p50_ms": 21.5556,
+          "warm_p95_ms": 26.4338,
+          "vague_cold_p50_ms": 21.7915,
+          "vague_warm_p50_ms": 22.1481,
+          "exact_warm_p50_ms": 7.8531,
+          "exact_warm_p95_ms": 9.0585,
+          "exact_bytes": 514,
+          "gnn_p50_ms": 3.8307,
+          "gnn_invocations": 3,
+          "cpu_time_ms": 1729.78,
+          "deadline_50ms_status": "WEAK_EVIDENCE",
+          "deadline_50ms_elapsed_ms": 99.03,
+          "deadline_50ms_overshoot_ms": 49.031,
+          "sem_cache_hits": 2313,
+          "sem_cache_misses": 196,
+          "card_cache_hits": 2304,
+          "card_cache_misses": 192,
+          "sem_disk_bytes": 106496,
+          "top1": 1.0,
+          "hit3": 1.0,
+          "hit10": 1.0,
+          "mrr": 1.0,
+          "ndcg10": 0.9355,
+          "torch_imported": false,
+          "peak_rss_kib": 589512,
+          "per_case": [
+            {
+              "id": "E01_exact_sym",
+              "category": "exact",
+              "warm_p50_ms": 2.0074,
+              "ranker": "light_c1",
+              "top3": [
+                "src/billing/invoice_tax.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E02_exact_path",
+              "category": "exact",
+              "warm_p50_ms": 16.2118,
+              "ranker": "light_c1",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/filler/g000/a_mod_00001.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E03_diag_trace",
+              "category": "diag",
+              "warm_p50_ms": 25.375,
+              "ranker": "light_c1",
+              "top3": [
+                "src/gateway/zzz_checkout.py",
+                "src/orders/reservation.py",
+                "src/auth/token_codec.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E04_vague_bug",
+              "category": "vague",
+              "warm_p50_ms": 21.5556,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/billing/invoice_tax.py",
+                "src/util/telemetry.py",
+                "src/web/orderApi.ts"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E05_vague_cross",
+              "category": "vague",
+              "warm_p50_ms": 22.1481,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/util/telemetry.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E06_vague_zero",
+              "category": "vague",
+              "warm_p50_ms": 23.7661,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/orders/reservation.py",
+                "src/filler/g000/a_mod_00280.py",
+                "src/filler/g000/a_mod_00060.py"
+              ],
+              "top1": true,
+              "ndcg10": 0.6131
+            }
+          ]
+        }
+      },
+      "indexed_files": 300
+    },
+    "medium_2000": {
+      "index_time_s": 1.675,
+      "variants": {
+        "E0_phase_d_b288ee7": {
+          "variant": "E0_phase_d_b288ee7",
+          "cases": 6,
+          "cold_p50_ms": 47.2353,
+          "warm_p50_ms": 54.4131,
+          "warm_p95_ms": 215.7071,
+          "vague_cold_p50_ms": 169.1496,
+          "vague_warm_p50_ms": 150.9145,
+          "exact_warm_p50_ms": 9.6501,
+          "exact_warm_p95_ms": 12.1118,
+          "exact_bytes": 514,
+          "gnn_p50_ms": 11.223,
+          "gnn_invocations": 3,
+          "cpu_time_ms": 12208.35,
+          "deadline_50ms_status": "WEAK_EVIDENCE",
+          "deadline_50ms_elapsed_ms": 1088.98,
+          "deadline_50ms_overshoot_ms": 1038.981,
+          "sem_cache_hits": 22009,
+          "sem_cache_misses": 2003,
+          "card_cache_hits": 0,
+          "card_cache_misses": 0,
+          "sem_disk_bytes": 0,
+          "top1": 0.8333,
+          "hit3": 0.8333,
+          "hit10": 1.0,
+          "mrr": 0.8611,
+          "ndcg10": 0.8697,
+          "torch_imported": false,
+          "peak_rss_kib": 163248,
+          "per_case": [
+            {
+              "id": "E01_exact_sym",
+              "category": "exact",
+              "warm_p50_ms": 8.0345,
+              "ranker": "light_c1",
+              "top3": [
+                "src/billing/invoice_tax.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E02_exact_path",
+              "category": "exact",
+              "warm_p50_ms": 26.4624,
+              "ranker": "light_c1",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/filler/g000/a_mod_00001.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E03_diag_trace",
+              "category": "diag",
+              "warm_p50_ms": 54.1621,
+              "ranker": "light_c1",
+              "top3": [
+                "src/gateway/zzz_checkout.py",
+                "src/orders/reservation.py",
+                "src/web/orderApi.ts"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E04_vague_bug",
+              "category": "vague",
+              "warm_p50_ms": 145.6725,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/billing/invoice_tax.py",
+                "src/filler/g002/a_mod_01107.py",
+                "src/filler/g000/a_mod_00491.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E05_vague_cross",
+              "category": "vague",
+              "warm_p50_ms": 150.9145,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/filler/g003/a_mod_01511.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E06_vague_zero",
+              "category": "vague",
+              "warm_p50_ms": 188.6954,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/filler/g003/a_mod_01576.py",
+                "src/filler/g002/a_mod_01486.py",
+                "src/filler/g002/a_mod_01060.py"
+              ],
+              "top1": false,
+              "ndcg10": 0.2184
+            }
+          ]
+        },
+        "E1_deadlines_unbounded_sem": {
+          "variant": "E1_deadlines_unbounded_sem",
+          "cases": 6,
+          "cold_p50_ms": 37.7394,
+          "warm_p50_ms": 40.3365,
+          "warm_p95_ms": 415.3623,
+          "vague_cold_p50_ms": 169.7008,
+          "vague_warm_p50_ms": 123.6071,
+          "exact_warm_p50_ms": 9.4794,
+          "exact_warm_p95_ms": 10.7126,
+          "exact_bytes": 514,
+          "gnn_p50_ms": 11.2884,
+          "gnn_invocations": 3,
+          "cpu_time_ms": 8484.67,
+          "deadline_50ms_status": "WEAK_EVIDENCE",
+          "deadline_50ms_elapsed_ms": 59.95,
+          "deadline_50ms_overshoot_ms": 9.95,
+          "sem_cache_hits": 21321,
+          "sem_cache_misses": 2691,
+          "card_cache_hits": 22000,
+          "card_cache_misses": 2000,
+          "sem_disk_bytes": 958464,
+          "top1": 0.8333,
+          "hit3": 0.8333,
+          "hit10": 1.0,
+          "mrr": 0.8611,
+          "ndcg10": 0.8697,
+          "torch_imported": false,
+          "peak_rss_kib": 589512,
+          "per_case": [
+            {
+              "id": "E01_exact_sym",
+              "category": "exact",
+              "warm_p50_ms": 3.0364,
+              "ranker": "light_c1",
+              "top3": [
+                "src/billing/invoice_tax.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E02_exact_path",
+              "category": "exact",
+              "warm_p50_ms": 21.3966,
+              "ranker": "light_c1",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/filler/g000/a_mod_00001.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E03_diag_trace",
+              "category": "diag",
+              "warm_p50_ms": 35.6865,
+              "ranker": "light_c1",
+              "top3": [
+                "src/gateway/zzz_checkout.py",
+                "src/orders/reservation.py",
+                "src/web/orderApi.ts"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E04_vague_bug",
+              "category": "vague",
+              "warm_p50_ms": 123.8324,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/billing/invoice_tax.py",
+                "src/filler/g002/a_mod_01107.py",
+                "src/filler/g000/a_mod_00491.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E05_vague_cross",
+              "category": "vague",
+              "warm_p50_ms": 124.3229,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/filler/g003/a_mod_01511.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E06_vague_zero",
+              "category": "vague",
+              "warm_p50_ms": 70.4126,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/filler/g003/a_mod_01576.py",
+                "src/filler/g002/a_mod_01486.py",
+                "src/filler/g002/a_mod_01060.py"
+              ],
+              "top1": false,
+              "ndcg10": 0.2184
+            }
+          ]
+        },
+        "E2_bounded_sem_cold_cache": {
+          "variant": "E2_bounded_sem_cold_cache",
+          "cases": 6,
+          "cold_p50_ms": 43.9625,
+          "warm_p50_ms": 38.5811,
+          "warm_p95_ms": 53.9451,
+          "vague_cold_p50_ms": 70.0087,
+          "vague_warm_p50_ms": 46.3332,
+          "exact_warm_p50_ms": 9.054,
+          "exact_warm_p95_ms": 13.4327,
+          "exact_bytes": 514,
+          "gnn_p50_ms": 6.8534,
+          "gnn_invocations": 3,
+          "cpu_time_ms": 3580.77,
+          "deadline_50ms_status": "PARTIAL",
+          "deadline_50ms_elapsed_ms": 74.91,
+          "deadline_50ms_overshoot_ms": 24.911,
+          "sem_cache_hits": 2110,
+          "sem_cache_misses": 206,
+          "card_cache_hits": 2101,
+          "card_cache_misses": 203,
+          "sem_disk_bytes": 110592,
+          "top1": 1.0,
+          "hit3": 1.0,
+          "hit10": 1.0,
+          "mrr": 1.0,
+          "ndcg10": 0.9355,
+          "torch_imported": false,
+          "peak_rss_kib": 589512,
+          "per_case": [
+            {
+              "id": "E01_exact_sym",
+              "category": "exact",
+              "warm_p50_ms": 5.1096,
+              "ranker": "light_c1",
+              "top3": [
+                "src/billing/invoice_tax.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E02_exact_path",
+              "category": "exact",
+              "warm_p50_ms": 24.3885,
+              "ranker": "light_c1",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/filler/g000/a_mod_00001.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E03_diag_trace",
+              "category": "diag",
+              "warm_p50_ms": 35.0982,
+              "ranker": "light_c1",
+              "top3": [
+                "src/gateway/zzz_checkout.py",
+                "src/orders/reservation.py",
+                "src/web/orderApi.ts"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E04_vague_bug",
+              "category": "vague",
+              "warm_p50_ms": 39.8205,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/billing/invoice_tax.py",
+                "src/util/telemetry.py",
+                "src/filler/g002/a_mod_01090.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E05_vague_cross",
+              "category": "vague",
+              "warm_p50_ms": 46.3332,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/util/telemetry.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E06_vague_zero",
+              "category": "vague",
+              "warm_p50_ms": 51.467,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/orders/reservation.py",
+                "src/filler/g002/a_mod_01060.py",
+                "src/filler/g003/a_mod_01500.py"
+              ],
+              "top1": true,
+              "ndcg10": 0.6131
+            }
+          ]
+        },
+        "E4_full_phase_e_warm_disk": {
+          "variant": "E4_full_phase_e_warm_disk",
+          "cases": 6,
+          "cold_p50_ms": 32.2383,
+          "warm_p50_ms": 33.2649,
+          "warm_p95_ms": 48.214,
+          "vague_cold_p50_ms": 62.2214,
+          "vague_warm_p50_ms": 44.8496,
+          "exact_warm_p50_ms": 8.9618,
+          "exact_warm_p95_ms": 13.7096,
+          "exact_bytes": 514,
+          "gnn_p50_ms": 7.0315,
+          "gnn_invocations": 3,
+          "cpu_time_ms": 3317.76,
+          "deadline_50ms_status": "PARTIAL",
+          "deadline_50ms_elapsed_ms": 73.83,
+          "deadline_50ms_overshoot_ms": 23.829,
+          "sem_cache_hits": 2302,
+          "sem_cache_misses": 207,
+          "card_cache_hits": 2293,
+          "card_cache_misses": 203,
+          "sem_disk_bytes": 110592,
+          "top1": 1.0,
+          "hit3": 1.0,
+          "hit10": 1.0,
+          "mrr": 1.0,
+          "ndcg10": 0.9355,
+          "torch_imported": false,
+          "peak_rss_kib": 589512,
+          "per_case": [
+            {
+              "id": "E01_exact_sym",
+              "category": "exact",
+              "warm_p50_ms": 3.5368,
+              "ranker": "light_c1",
+              "top3": [
+                "src/billing/invoice_tax.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E02_exact_path",
+              "category": "exact",
+              "warm_p50_ms": 22.3844,
+              "ranker": "light_c1",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/filler/g000/a_mod_00001.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E03_diag_trace",
+              "category": "diag",
+              "warm_p50_ms": 32.3499,
+              "ranker": "light_c1",
+              "top3": [
+                "src/gateway/zzz_checkout.py",
+                "src/orders/reservation.py",
+                "src/web/orderApi.ts"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E04_vague_bug",
+              "category": "vague",
+              "warm_p50_ms": 37.2805,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/billing/invoice_tax.py",
+                "src/util/telemetry.py",
+                "src/filler/g002/a_mod_01090.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E05_vague_cross",
+              "category": "vague",
+              "warm_p50_ms": 43.9691,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/util/telemetry.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E06_vague_zero",
+              "category": "vague",
+              "warm_p50_ms": 47.139,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/orders/reservation.py",
+                "src/filler/g002/a_mod_01060.py",
+                "src/filler/g003/a_mod_01500.py"
+              ],
+              "top1": true,
+              "ndcg10": 0.6131
+            }
+          ]
+        }
+      },
+      "indexed_files": 2000
+    },
+    "large_10000": {
+      "index_time_s": 5.446,
+      "variants": {
+        "E0_phase_d_b288ee7": {
+          "variant": "E0_phase_d_b288ee7",
+          "cases": 6,
+          "cold_p50_ms": 63.2308,
+          "warm_p50_ms": 65.5207,
+          "warm_p95_ms": 328.866,
+          "vague_cold_p50_ms": 307.5605,
+          "vague_warm_p50_ms": 243.0957,
+          "exact_warm_p50_ms": 8.3477,
+          "exact_warm_p95_ms": 12.3452,
+          "exact_bytes": 514,
+          "gnn_p50_ms": 6.8705,
+          "gnn_invocations": 3,
+          "cpu_time_ms": 12472.85,
+          "deadline_50ms_status": "WEAK_EVIDENCE",
+          "deadline_50ms_elapsed_ms": 1250.9,
+          "deadline_50ms_overshoot_ms": 1200.895,
+          "sem_cache_hits": 32006,
+          "sem_cache_misses": 4003,
+          "card_cache_hits": 0,
+          "card_cache_misses": 0,
+          "sem_disk_bytes": 0,
+          "top1": 0.8333,
+          "hit3": 0.8333,
+          "hit10": 1.0,
+          "mrr": 0.8611,
+          "ndcg10": 0.8697,
+          "torch_imported": false,
+          "peak_rss_kib": 221124,
+          "per_case": [
+            {
+              "id": "E01_exact_sym",
+              "category": "exact",
+              "warm_p50_ms": 8.3855,
+              "ranker": "light_c1",
+              "top3": [
+                "src/billing/invoice_tax.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E02_exact_path",
+              "category": "exact",
+              "warm_p50_ms": 34.5646,
+              "ranker": "light_c1",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/filler/g000/a_mod_00001.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E03_diag_trace",
+              "category": "diag",
+              "warm_p50_ms": 64.4097,
+              "ranker": "light_c1",
+              "top3": [
+                "src/gateway/zzz_checkout.py",
+                "src/orders/reservation.py",
+                "src/web/orderApi.ts"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E04_vague_bug",
+              "category": "vague",
+              "warm_p50_ms": 197.4855,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/billing/invoice_tax.py",
+                "src/filler/g007/a_mod_03889.py",
+                "src/filler/g018/a_mod_09180.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E05_vague_cross",
+              "category": "vague",
+              "warm_p50_ms": 209.582,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/filler/g003/a_mod_01511.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E06_vague_zero",
+              "category": "vague",
+              "warm_p50_ms": 243.0957,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/filler/g007/a_mod_03677.py",
+                "src/filler/g006/a_mod_03364.py",
+                "src/filler/g003/a_mod_01576.py"
+              ],
+              "top1": false,
+              "ndcg10": 0.2184
+            }
+          ]
+        },
+        "E1_deadlines_unbounded_sem": {
+          "variant": "E1_deadlines_unbounded_sem",
+          "cases": 6,
+          "cold_p50_ms": 53.3647,
+          "warm_p50_ms": 59.0474,
+          "warm_p95_ms": 558.7151,
+          "vague_cold_p50_ms": 143.451,
+          "vague_warm_p50_ms": 135.1981,
+          "exact_warm_p50_ms": 8.573,
+          "exact_warm_p95_ms": 16.0122,
+          "exact_bytes": 514,
+          "gnn_p50_ms": 6.2096,
+          "gnn_invocations": 3,
+          "cpu_time_ms": 8267.59,
+          "deadline_50ms_status": "PARTIAL",
+          "deadline_50ms_elapsed_ms": 145.9,
+          "deadline_50ms_overshoot_ms": 95.896,
+          "sem_cache_hits": 28294,
+          "sem_cache_misses": 7715,
+          "card_cache_hits": 32000,
+          "card_cache_misses": 4000,
+          "sem_disk_bytes": 1916928,
+          "top1": 0.8333,
+          "hit3": 0.8333,
+          "hit10": 1.0,
+          "mrr": 0.8611,
+          "ndcg10": 0.8697,
+          "torch_imported": false,
+          "peak_rss_kib": 589512,
+          "per_case": [
+            {
+              "id": "E01_exact_sym",
+              "category": "exact",
+              "warm_p50_ms": 2.1399,
+              "ranker": "light_c1",
+              "top3": [
+                "src/billing/invoice_tax.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E02_exact_path",
+              "category": "exact",
+              "warm_p50_ms": 27.7549,
+              "ranker": "light_c1",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/filler/g000/a_mod_00001.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E03_diag_trace",
+              "category": "diag",
+              "warm_p50_ms": 50.8775,
+              "ranker": "light_c1",
+              "top3": [
+                "src/gateway/zzz_checkout.py",
+                "src/orders/reservation.py",
+                "src/web/orderApi.ts"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E04_vague_bug",
+              "category": "vague",
+              "warm_p50_ms": 488.3581,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/billing/invoice_tax.py",
+                "src/filler/g007/a_mod_03889.py",
+                "src/filler/g018/a_mod_09180.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E05_vague_cross",
+              "category": "vague",
+              "warm_p50_ms": 133.9566,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/filler/g003/a_mod_01511.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E06_vague_zero",
+              "category": "vague",
+              "warm_p50_ms": 110.7457,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/filler/g007/a_mod_03677.py",
+                "src/filler/g006/a_mod_03364.py",
+                "src/filler/g003/a_mod_01576.py"
+              ],
+              "top1": false,
+              "ndcg10": 0.2184
+            }
+          ]
+        },
+        "E2_bounded_sem_cold_cache": {
+          "variant": "E2_bounded_sem_cold_cache",
+          "cases": 6,
+          "cold_p50_ms": 35.5934,
+          "warm_p50_ms": 27.3197,
+          "warm_p95_ms": 58.5994,
+          "vague_cold_p50_ms": 66.6767,
+          "vague_warm_p50_ms": 27.2992,
+          "exact_warm_p50_ms": 8.4325,
+          "exact_warm_p95_ms": 9.8578,
+          "exact_bytes": 514,
+          "gnn_p50_ms": 4.441,
+          "gnn_invocations": 3,
+          "cpu_time_ms": 2338.85,
+          "deadline_50ms_status": "PARTIAL",
+          "deadline_50ms_elapsed_ms": 69.63,
+          "deadline_50ms_overshoot_ms": 19.626,
+          "sem_cache_hits": 1525,
+          "sem_cache_misses": 212,
+          "card_cache_hits": 1519,
+          "card_cache_misses": 209,
+          "sem_disk_bytes": 114688,
+          "top1": 1.0,
+          "hit3": 1.0,
+          "hit10": 1.0,
+          "mrr": 1.0,
+          "ndcg10": 0.9355,
+          "torch_imported": false,
+          "peak_rss_kib": 589512,
+          "per_case": [
+            {
+              "id": "E01_exact_sym",
+              "category": "exact",
+              "warm_p50_ms": 2.8415,
+              "ranker": "light_c1",
+              "top3": [
+                "src/billing/invoice_tax.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E02_exact_path",
+              "category": "exact",
+              "warm_p50_ms": 33.0486,
+              "ranker": "light_c1",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/filler/g000/a_mod_00001.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E03_diag_trace",
+              "category": "diag",
+              "warm_p50_ms": 57.3859,
+              "ranker": "light_c1",
+              "top3": [
+                "src/gateway/zzz_checkout.py",
+                "src/orders/reservation.py",
+                "src/web/orderApi.ts"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E04_vague_bug",
+              "category": "vague",
+              "warm_p50_ms": 24.5405,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/billing/invoice_tax.py",
+                "src/util/telemetry.py",
+                "src/filler/g002/a_mod_01090.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E05_vague_cross",
+              "category": "vague",
+              "warm_p50_ms": 26.6556,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/util/telemetry.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E06_vague_zero",
+              "category": "vague",
+              "warm_p50_ms": 55.6972,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/orders/reservation.py",
+                "src/filler/g002/a_mod_01060.py",
+                "src/filler/g003/a_mod_01500.py"
+              ],
+              "top1": true,
+              "ndcg10": 0.6131
+            }
+          ]
+        },
+        "E4_full_phase_e_warm_disk": {
+          "variant": "E4_full_phase_e_warm_disk",
+          "cases": 6,
+          "cold_p50_ms": 29.8689,
+          "warm_p50_ms": 27.9795,
+          "warm_p95_ms": 73.8614,
+          "vague_cold_p50_ms": 42.7847,
+          "vague_warm_p50_ms": 27.3577,
+          "exact_warm_p50_ms": 8.6505,
+          "exact_warm_p95_ms": 10.93,
+          "exact_bytes": 514,
+          "gnn_p50_ms": 4.6167,
+          "gnn_invocations": 3,
+          "cpu_time_ms": 2107.75,
+          "deadline_50ms_status": "PARTIAL",
+          "deadline_50ms_elapsed_ms": 54.09,
+          "deadline_50ms_overshoot_ms": 4.094,
+          "sem_cache_hits": 1717,
+          "sem_cache_misses": 213,
+          "card_cache_hits": 1711,
+          "card_cache_misses": 209,
+          "sem_disk_bytes": 114688,
+          "top1": 1.0,
+          "hit3": 1.0,
+          "hit10": 1.0,
+          "mrr": 1.0,
+          "ndcg10": 0.9355,
+          "torch_imported": false,
+          "peak_rss_kib": 589512,
+          "per_case": [
+            {
+              "id": "E01_exact_sym",
+              "category": "exact",
+              "warm_p50_ms": 2.1079,
+              "ranker": "light_c1",
+              "top3": [
+                "src/billing/invoice_tax.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E02_exact_path",
+              "category": "exact",
+              "warm_p50_ms": 49.6692,
+              "ranker": "light_c1",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/filler/g000/a_mod_00001.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E03_diag_trace",
+              "category": "diag",
+              "warm_p50_ms": 69.5027,
+              "ranker": "light_c1",
+              "top3": [
+                "src/gateway/zzz_checkout.py",
+                "src/orders/reservation.py",
+                "src/web/orderApi.ts"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E04_vague_bug",
+              "category": "vague",
+              "warm_p50_ms": 26.0826,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/billing/invoice_tax.py",
+                "src/util/telemetry.py",
+                "src/filler/g002/a_mod_01090.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E05_vague_cross",
+              "category": "vague",
+              "warm_p50_ms": 26.5357,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/util/telemetry.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E06_vague_zero",
+              "category": "vague",
+              "warm_p50_ms": 42.6831,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/orders/reservation.py",
+                "src/filler/g002/a_mod_01060.py",
+                "src/filler/g003/a_mod_01500.py"
+              ],
+              "top1": true,
+              "ndcg10": 0.6131
+            }
+          ]
+        }
+      },
+      "indexed_files": 10000
+    },
+    "xlarge_50000": {
+      "index_time_s": 26.504,
+      "variants": {
+        "E0_phase_d_b288ee7": {
+          "variant": "E0_phase_d_b288ee7",
+          "cases": 6,
+          "cold_p50_ms": 167.0622,
+          "warm_p50_ms": 184.4876,
+          "warm_p95_ms": 495.1869,
+          "vague_cold_p50_ms": 382.1688,
+          "vague_warm_p50_ms": 378.8847,
+          "exact_warm_p50_ms": 9.1795,
+          "exact_warm_p95_ms": 10.6362,
+          "exact_bytes": 514,
+          "gnn_p50_ms": 11.6614,
+          "gnn_invocations": 3,
+          "cpu_time_ms": 15516.49,
+          "deadline_50ms_status": "WEAK_EVIDENCE",
+          "deadline_50ms_elapsed_ms": 2177.88,
+          "deadline_50ms_overshoot_ms": 2127.884,
+          "sem_cache_hits": 32008,
+          "sem_cache_misses": 4004,
+          "card_cache_hits": 0,
+          "card_cache_misses": 0,
+          "sem_disk_bytes": 0,
+          "top1": 0.8333,
+          "hit3": 0.8333,
+          "hit10": 1.0,
+          "mrr": 0.8611,
+          "ndcg10": 0.8564,
+          "torch_imported": false,
+          "peak_rss_kib": 532720,
+          "per_case": [
+            {
+              "id": "E01_exact_sym",
+              "category": "exact",
+              "warm_p50_ms": 25.9625,
+              "ranker": "light_c1",
+              "top3": [
+                "src/billing/invoice_tax.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E02_exact_path",
+              "category": "exact",
+              "warm_p50_ms": 103.3088,
+              "ranker": "light_c1",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/filler/g000/a_mod_00001.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E03_diag_trace",
+              "category": "diag",
+              "warm_p50_ms": 152.3882,
+              "ranker": "light_c1",
+              "top3": [
+                "src/gateway/zzz_checkout.py",
+                "src/web/orderApi.ts",
+                "src/orders/reservation.py"
+              ],
+              "top1": true,
+              "ndcg10": 0.9197
+            },
+            {
+              "id": "E04_vague_bug",
+              "category": "vague",
+              "warm_p50_ms": 408.5802,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/billing/invoice_tax.py",
+                "src/filler/g056/a_mod_28130.py",
+                "src/filler/g033/a_mod_16570.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E05_vague_cross",
+              "category": "vague",
+              "warm_p50_ms": 371.1561,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/filler/g034/a_mod_17230.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E06_vague_zero",
+              "category": "vague",
+              "warm_p50_ms": 372.244,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/filler/g044/a_mod_22000.py",
+                "src/filler/g062/a_mod_31280.py",
+                "src/filler/g088/a_mod_44220.py"
+              ],
+              "top1": false,
+              "ndcg10": 0.2184
+            }
+          ]
+        },
+        "E1_deadlines_unbounded_sem": {
+          "variant": "E1_deadlines_unbounded_sem",
+          "cases": 6,
+          "cold_p50_ms": 175.3305,
+          "warm_p50_ms": 131.4322,
+          "warm_p95_ms": 606.9884,
+          "vague_cold_p50_ms": 188.8443,
+          "vague_warm_p50_ms": 193.9645,
+          "exact_warm_p50_ms": 8.884,
+          "exact_warm_p95_ms": 11.1086,
+          "exact_bytes": 514,
+          "gnn_p50_ms": 8.1085,
+          "gnn_invocations": 3,
+          "cpu_time_ms": 10850.71,
+          "deadline_50ms_status": "DEADLINE_EXCEEDED",
+          "deadline_50ms_elapsed_ms": 98.43,
+          "deadline_50ms_overshoot_ms": 48.433,
+          "sem_cache_hits": 28021,
+          "sem_cache_misses": 7988,
+          "card_cache_hits": 31983,
+          "card_cache_misses": 4017,
+          "sem_disk_bytes": 1921024,
+          "top1": 0.8333,
+          "hit3": 0.8333,
+          "hit10": 1.0,
+          "mrr": 0.8611,
+          "ndcg10": 0.8697,
+          "torch_imported": false,
+          "peak_rss_kib": 589512,
+          "per_case": [
+            {
+              "id": "E01_exact_sym",
+              "category": "exact",
+              "warm_p50_ms": 3.0973,
+              "ranker": "light_c1",
+              "top3": [
+                "src/billing/invoice_tax.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E02_exact_path",
+              "category": "exact",
+              "warm_p50_ms": 70.2,
+              "ranker": "light_c1",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/filler/g000/a_mod_00001.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E03_diag_trace",
+              "category": "diag",
+              "warm_p50_ms": 104.9993,
+              "ranker": "light_c1",
+              "top3": [
+                "src/gateway/zzz_checkout.py",
+                "src/orders/reservation.py",
+                "src/web/orderApi.ts"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E04_vague_bug",
+              "category": "vague",
+              "warm_p50_ms": 500.487,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/billing/invoice_tax.py",
+                "src/filler/g056/a_mod_28130.py",
+                "src/filler/g033/a_mod_16570.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E05_vague_cross",
+              "category": "vague",
+              "warm_p50_ms": 160.7245,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/filler/g034/a_mod_17230.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E06_vague_zero",
+              "category": "vague",
+              "warm_p50_ms": 160.7385,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/filler/g044/a_mod_22000.py",
+                "src/filler/g062/a_mod_31280.py",
+                "src/filler/g088/a_mod_44220.py"
+              ],
+              "top1": false,
+              "ndcg10": 0.2184
+            }
+          ]
+        },
+        "E2_bounded_sem_cold_cache": {
+          "variant": "E2_bounded_sem_cold_cache",
+          "cases": 6,
+          "cold_p50_ms": 68.1137,
+          "warm_p50_ms": 61.5811,
+          "warm_p95_ms": 115.0014,
+          "vague_cold_p50_ms": 173.1057,
+          "vague_warm_p50_ms": 46.88,
+          "exact_warm_p50_ms": 8.6311,
+          "exact_warm_p95_ms": 10.6388,
+          "exact_bytes": 514,
+          "gnn_p50_ms": 6.804,
+          "gnn_invocations": 3,
+          "cpu_time_ms": 4141.05,
+          "deadline_50ms_status": "DEADLINE_EXCEEDED",
+          "deadline_50ms_elapsed_ms": 41.96,
+          "deadline_50ms_overshoot_ms": 0.0,
+          "sem_cache_hits": 1525,
+          "sem_cache_misses": 212,
+          "card_cache_hits": 1519,
+          "card_cache_misses": 209,
+          "sem_disk_bytes": 114688,
+          "top1": 1.0,
+          "hit3": 1.0,
+          "hit10": 1.0,
+          "mrr": 1.0,
+          "ndcg10": 0.9355,
+          "torch_imported": false,
+          "peak_rss_kib": 589512,
+          "per_case": [
+            {
+              "id": "E01_exact_sym",
+              "category": "exact",
+              "warm_p50_ms": 2.8802,
+              "ranker": "light_c1",
+              "top3": [
+                "src/billing/invoice_tax.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E02_exact_path",
+              "category": "exact",
+              "warm_p50_ms": 61.5811,
+              "ranker": "light_c1",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/filler/g000/a_mod_00001.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E03_diag_trace",
+              "category": "diag",
+              "warm_p50_ms": 103.9507,
+              "ranker": "light_c1",
+              "top3": [
+                "src/gateway/zzz_checkout.py",
+                "src/orders/reservation.py",
+                "src/web/orderApi.ts"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E04_vague_bug",
+              "category": "vague",
+              "warm_p50_ms": 45.8899,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/billing/invoice_tax.py",
+                "src/util/telemetry.py",
+                "src/filler/g020/a_mod_10240.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E05_vague_cross",
+              "category": "vague",
+              "warm_p50_ms": 32.9428,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/util/telemetry.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E06_vague_zero",
+              "category": "vague",
+              "warm_p50_ms": 106.6984,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/orders/reservation.py",
+                "src/filler/g020/a_mod_10360.py",
+                "src/filler/g020/a_mod_10060.py"
+              ],
+              "top1": true,
+              "ndcg10": 0.6131
+            }
+          ]
+        },
+        "E4_full_phase_e_warm_disk": {
+          "variant": "E4_full_phase_e_warm_disk",
+          "cases": 6,
+          "cold_p50_ms": 69.2657,
+          "warm_p50_ms": 48.4356,
+          "warm_p95_ms": 122.3997,
+          "vague_cold_p50_ms": 71.9152,
+          "vague_warm_p50_ms": 48.1706,
+          "exact_warm_p50_ms": 8.6507,
+          "exact_warm_p95_ms": 15.0696,
+          "exact_bytes": 514,
+          "gnn_p50_ms": 6.6296,
+          "gnn_invocations": 3,
+          "cpu_time_ms": 4150.97,
+          "deadline_50ms_status": "DEADLINE_EXCEEDED",
+          "deadline_50ms_elapsed_ms": 40.9,
+          "deadline_50ms_overshoot_ms": 0.0,
+          "sem_cache_hits": 1525,
+          "sem_cache_misses": 212,
+          "card_cache_hits": 1519,
+          "card_cache_misses": 209,
+          "sem_disk_bytes": 114688,
+          "top1": 1.0,
+          "hit3": 1.0,
+          "hit10": 1.0,
+          "mrr": 1.0,
+          "ndcg10": 0.9355,
+          "torch_imported": false,
+          "peak_rss_kib": 589512,
+          "per_case": [
+            {
+              "id": "E01_exact_sym",
+              "category": "exact",
+              "warm_p50_ms": 2.3252,
+              "ranker": "light_c1",
+              "top3": [
+                "src/billing/invoice_tax.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E02_exact_path",
+              "category": "exact",
+              "warm_p50_ms": 61.2613,
+              "ranker": "light_c1",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/filler/g000/a_mod_00001.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E03_diag_trace",
+              "category": "diag",
+              "warm_p50_ms": 117.6037,
+              "ranker": "light_c1",
+              "top3": [
+                "src/gateway/zzz_checkout.py",
+                "src/orders/reservation.py",
+                "src/web/orderApi.ts"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E04_vague_bug",
+              "category": "vague",
+              "warm_p50_ms": 43.4927,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/billing/invoice_tax.py",
+                "src/util/telemetry.py",
+                "src/filler/g020/a_mod_10240.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E05_vague_cross",
+              "category": "vague",
+              "warm_p50_ms": 48.1706,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/auth/token_codec.py",
+                "src/auth/session_guard.py",
+                "src/util/telemetry.py"
+              ],
+              "top1": true,
+              "ndcg10": 1.0
+            },
+            {
+              "id": "E06_vague_zero",
+              "category": "vague",
+              "warm_p50_ms": 110.1979,
+              "ranker": "compact_gnn",
+              "top3": [
+                "src/orders/reservation.py",
+                "src/filler/g020/a_mod_10360.py",
+                "src/filler/g020/a_mod_10060.py"
+              ],
+              "top1": true,
+              "ndcg10": 0.6131
+            }
+          ]
+        }
+      },
+      "indexed_files": 50000
+    }
+  },
+  "notes": [
+    "E0_phase_d_b288ee7 runs real git-archived Phase D commit b288ee7 in an isolated subprocess against the exact same indexed snapshots and query cases.",
+    "100K+ real local repository is not present on disk; real OntoGraph, website/ TS, and 300/2K/10K/50K synthetic multi-module repos were benchmarked.",
+    "Do not extrapolate full multi-turn coding-session token savings from single-call benchmarks (Phase J)."
+  ],
+  "concurrency_and_cpu": {
+    "microbatch_192_cards": {
+      "batch_16_p50_ms": 46.1435,
+      "batch_32_p50_ms": 26.0905,
+      "batch_64_p50_ms": 22.9803
+    },
+    "concurrency_8_queries": {
+      "conc_1": {
+        "wall_total_ms": 1963.52,
+        "p50_ms": 231.8556,
+        "p95_ms": 289.7679,
+        "qps": 4.07
+      },
+      "conc_4": {
+        "wall_total_ms": 1686.16,
+        "p50_ms": 686.9556,
+        "p95_ms": 1172.613,
+        "qps": 4.74
+      },
+      "conc_8": {
+        "wall_total_ms": 1573.83,
+        "p50_ms": 1242.1029,
+        "p95_ms": 1566.2131,
+        "qps": 5.08
+      }
+    },
+    "cpu_threads_sweep": {
+      "cpu_threads_1_p50_ms": 190.3628,
+      "cpu_threads_2_p50_ms": 199.4992,
+      "cpu_threads_4_p50_ms": 199.0678
+    },
+    "cancel_responsiveness_ms": 0.07,
+    "cancel_status": "CANCELLED"
+  },
+  "cache_lifecycle": {
+    "cold_process_and_cache_ms": 102.21,
+    "warm_process_warm_mem_ms": 38.65,
+    "fresh_engine_warm_disk_ms": 81.98,
+    "post_1file_edit_ms": 55.24,
+    "post_branch_switch_ms": 33.26
+  }
+}

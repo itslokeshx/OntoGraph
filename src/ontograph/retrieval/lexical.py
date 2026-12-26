@@ -558,7 +558,7 @@ class LexicalSearchOutput:
 
 
 def _is_pure_noise_number(token: str) -> bool:
-    if not token.isdigit():
+    if not (token.isascii() and token.isdigit()):
         return False
     val = int(token)
     return not (400 <= val <= 599)
@@ -953,11 +953,24 @@ def run_fts_bm25(
     relaxed_terms: tuple[str, ...] | None = None,
     include_tests: bool = True,
     include_docs: bool = True,
+    deadline_monotonic: float | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> LexicalSearchOutput:
     """Run parameterized weighted or plain BM25 search over the pinned snapshot."""
     import time
 
+    from ontograph.retrieval.policy import scoped_sqlite_interrupt
+
     t0 = time.perf_counter()
+    if (cancel_event is not None and cancel_event.is_set()) or (
+        deadline_monotonic is not None and time.monotonic() >= deadline_monotonic
+    ):
+        return LexicalSearchOutput(
+            hits=[],
+            query_terms=(),
+            fts_expr="",
+            query_duration_ms=(time.perf_counter() - t0) * 1000.0,
+        )
     files_n, docs_n, missing = _cached_fts_readiness(snap)
     terms = relaxed_terms if relaxed_terms is not None else tokenize_query_terms(query_text)
     fts_expr = build_literal_safe_fts_expr(terms, operator=operator)
@@ -975,44 +988,64 @@ def run_fts_bm25(
 
     w_p, w_i, w_l, w_b = weights
     fetch_cap = limit if (include_tests and include_docs) else min(max(limit * 3, 200), 2000)
-    if docs_n > 5000:
-        sql_cap = min(max(fetch_cap, 2048), 5000)
-        raw_fts_rows = list(
-            snap.conn.execute(
-                "SELECT rowid, bm25(fts_files, ?, ?, ?, ?) AS s FROM fts_files "
-                "WHERE fts_files MATCH ? ORDER BY s ASC, rowid ASC LIMIT ?",
-                (w_p, w_i, w_l, w_b, fts_expr, sql_cap),
-            ).fetchall()
-        )
-    else:
-        raw_fts_rows = list(
-            snap.conn.execute(
-                "SELECT rowid, bm25(fts_files, ?, ?, ?, ?) FROM fts_files WHERE fts_files MATCH ?",
-                (w_p, w_i, w_l, w_b, fts_expr),
-            ).fetchall()
-        )
-    if include_docs:
-        from ontograph.storage.fts import has_doc_fts_table
-
-        if has_doc_fts_table(snap.conn):
+    raw_fts_rows: list[Any] = []
+    try:
+        with scoped_sqlite_interrupt(
+            snap.conn, deadline_monotonic=deadline_monotonic, cancel_event=cancel_event
+        ):
             if docs_n > 5000:
-                sql_cap_d = min(max(fetch_cap, 2048), 5000)
-                doc_fts_rows = snap.conn.execute(
-                    "SELECT rowid, bm25(fts_doc_files, ?, ?, ?, ?) AS s FROM fts_doc_files "
-                    "WHERE fts_doc_files MATCH ? ORDER BY s ASC, rowid ASC LIMIT ?",
-                    (w_p, w_i, w_l, w_b, fts_expr, sql_cap_d),
-                ).fetchall()
+                sql_cap = min(max(fetch_cap, 2048), 5000)
+                raw_fts_rows = list(
+                    snap.conn.execute(
+                        "SELECT rowid, bm25(fts_files, ?, ?, ?, ?) AS s FROM fts_files "
+                        "WHERE fts_files MATCH ? ORDER BY s ASC, rowid ASC LIMIT ?",
+                        (w_p, w_i, w_l, w_b, fts_expr, sql_cap),
+                    ).fetchall()
+                )
             else:
-                doc_fts_rows = snap.conn.execute(
-                    "SELECT rowid, bm25(fts_doc_files, ?, ?, ?, ?) FROM fts_doc_files "
-                    "WHERE fts_doc_files MATCH ?",
-                    (w_p, w_i, w_l, w_b, fts_expr),
-                ).fetchall()
-            seen_r = {int(r[0]) for r in raw_fts_rows}
-            for dr in doc_fts_rows:
-                if int(dr[0]) not in seen_r:
-                    raw_fts_rows.append(dr)
-                    seen_r.add(int(dr[0]))
+                raw_fts_rows = list(
+                    snap.conn.execute(
+                        "SELECT rowid, bm25(fts_files, ?, ?, ?, ?) "
+                        "FROM fts_files WHERE fts_files MATCH ?",
+                        (w_p, w_i, w_l, w_b, fts_expr),
+                    ).fetchall()
+                )
+            if include_docs:
+                from ontograph.storage.fts import has_doc_fts_table
+
+                if has_doc_fts_table(snap.conn):
+                    if docs_n > 5000:
+                        sql_cap_d = min(max(fetch_cap, 2048), 5000)
+                        doc_fts_rows = snap.conn.execute(
+                            "SELECT rowid, bm25(fts_doc_files, ?, ?, ?, ?) AS s "
+                            "FROM fts_doc_files WHERE fts_doc_files MATCH ? "
+                            "ORDER BY s ASC, rowid ASC LIMIT ?",
+                            (w_p, w_i, w_l, w_b, fts_expr, sql_cap_d),
+                        ).fetchall()
+                    else:
+                        doc_fts_rows = snap.conn.execute(
+                            "SELECT rowid, bm25(fts_doc_files, ?, ?, ?, ?) "
+                            "FROM fts_doc_files WHERE fts_doc_files MATCH ?",
+                            (w_p, w_i, w_l, w_b, fts_expr),
+                        ).fetchall()
+                    seen_r = {int(r[0]) for r in raw_fts_rows}
+                    for dr in doc_fts_rows:
+                        if int(dr[0]) not in seen_r:
+                            raw_fts_rows.append(dr)
+                            seen_r.add(int(dr[0]))
+    except sqlite3.OperationalError as exc:
+        if "interrupt" in str(exc).lower():
+            return LexicalSearchOutput(
+                hits=[],
+                query_terms=terms,
+                fts_expr=fts_expr,
+                total_indexed_files=files_n,
+                total_fts_docs=docs_n,
+                missing_fts_count=missing,
+                matched_term_fraction=0.0,
+                query_duration_ms=(time.perf_counter() - t0) * 1000.0,
+            )
+        raise
     all_bm25_by_id: dict[int, float] = {int(r[0]): float(r[1]) for r in raw_fts_rows}
     if len(raw_fts_rows) <= fetch_cap:
         top_pairs = sorted(raw_fts_rows, key=lambda x: (float(x[1]), int(x[0])))
@@ -1687,11 +1720,25 @@ def run_fts_bm25_prefix_recovery(
     include_tests: bool = True,
     include_docs: bool = True,
     max_prefixes: int = 8,
+    deadline_monotonic: float | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> LexicalSearchOutput:
     """Bounded literal-safe FTS5 prefix recovery strictly for zero-candidate pools."""
     import time
 
+    from ontograph.retrieval.policy import scoped_sqlite_interrupt
+
     t0 = time.perf_counter()
+    if (cancel_event is not None and cancel_event.is_set()) or (
+        deadline_monotonic is not None and time.monotonic() >= deadline_monotonic
+    ):
+        return LexicalSearchOutput(
+            hits=[],
+            query_terms=(),
+            fts_expr="",
+            query_duration_ms=(time.perf_counter() - t0) * 1000.0,
+            exhausted=False,
+        )
     files_n, docs_n, missing = _cached_fts_readiness(snap)
     terms = tokenize_query_terms(query_text)
     prefixes = derive_recovery_prefixes(terms, max_prefixes=max_prefixes)
@@ -1722,30 +1769,50 @@ def run_fts_bm25_prefix_recovery(
         "LIMIT ?"
     )
     fetch_cap = min(max(limit, 50), 250)
-    rows = list(snap.conn.execute(sql, (w_p, w_i, w_l, w_b, fts_expr, fetch_cap)).fetchall())
-    if include_docs:
-        from ontograph.storage.fts import has_doc_fts_table
-
-        if has_doc_fts_table(snap.conn):
-            sql_doc = (
-                "SELECT f.file_id, f.path, f.language, f.sha256, f.parse_status, "
-                "bm25(fts_doc_files, ?, ?, ?, ?) AS bm25_score, "
-                "d.path, d.identifiers, d.literals, d.body "
-                "FROM fts_doc_files "
-                "JOIN files f ON f.file_id = fts_doc_files.rowid "
-                "JOIN fts_docs d ON d.file_id = f.file_id "
-                "WHERE fts_doc_files MATCH ? "
-                "ORDER BY bm25_score ASC, f.path ASC, f.file_id ASC "
-                "LIMIT ?"
+    try:
+        with scoped_sqlite_interrupt(
+            snap.conn, deadline_monotonic=deadline_monotonic, cancel_event=cancel_event
+        ):
+            rows = list(
+                snap.conn.execute(sql, (w_p, w_i, w_l, w_b, fts_expr, fetch_cap)).fetchall()
             )
-            seen_p = {int(r[0]) for r in rows}
-            for dr in snap.conn.execute(
-                sql_doc, (w_p, w_i, w_l, w_b, fts_expr, fetch_cap)
-            ).fetchall():
-                if int(dr[0]) not in seen_p:
-                    rows.append(dr)
-                    seen_p.add(int(dr[0]))
-            rows.sort(key=lambda r: (float(r[5]), str(r[1]), int(r[0])))
+            if include_docs:
+                from ontograph.storage.fts import has_doc_fts_table
+
+                if has_doc_fts_table(snap.conn):
+                    sql_doc = (
+                        "SELECT f.file_id, f.path, f.language, f.sha256, f.parse_status, "
+                        "bm25(fts_doc_files, ?, ?, ?, ?) AS bm25_score, "
+                        "d.path, d.identifiers, d.literals, d.body "
+                        "FROM fts_doc_files "
+                        "JOIN files f ON f.file_id = fts_doc_files.rowid "
+                        "JOIN fts_docs d ON d.file_id = f.file_id "
+                        "WHERE fts_doc_files MATCH ? "
+                        "ORDER BY bm25_score ASC, f.path ASC, f.file_id ASC "
+                        "LIMIT ?"
+                    )
+                    seen_p = {int(r[0]) for r in rows}
+                    for dr in snap.conn.execute(
+                        sql_doc, (w_p, w_i, w_l, w_b, fts_expr, fetch_cap)
+                    ).fetchall():
+                        if int(dr[0]) not in seen_p:
+                            rows.append(dr)
+                            seen_p.add(int(dr[0]))
+                    rows.sort(key=lambda r: (float(r[5]), str(r[1]), int(r[0])))
+    except sqlite3.OperationalError as exc:
+        if "interrupt" in str(exc).lower():
+            return LexicalSearchOutput(
+                hits=[],
+                query_terms=terms,
+                fts_expr=fts_expr,
+                total_indexed_files=files_n,
+                total_fts_docs=docs_n,
+                missing_fts_count=missing,
+                matched_term_fraction=0.0,
+                query_duration_ms=(time.perf_counter() - t0) * 1000.0,
+                exhausted=False,
+            )
+        raise
     filtered = []
     deferred_examples = []
     wants_example = any(t.lower() in _EXAMPLE_QUERY_TERMS for t in terms)

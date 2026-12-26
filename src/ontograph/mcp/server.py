@@ -368,6 +368,9 @@ async def _run_bounded(
                 cancel_ev = threading.Event()
 
                 def _run_with_deadline() -> CallToolResult:
+                    if cancel_ev.is_set():
+                        raise TimeoutError("request cancelled before worker start")
+                    state.worker_started()
                     h_mod = _handlers()
                     tok_dl = h_mod._REQUEST_DEADLINE_MONO.set(req_dl_mono)
                     tok_ce = h_mod._REQUEST_CANCEL_EVENT.set(cancel_ev)
@@ -376,9 +379,12 @@ async def _run_bounded(
                     finally:
                         h_mod._REQUEST_DEADLINE_MONO.reset(tok_dl)
                         h_mod._REQUEST_CANCEL_EVENT.reset(tok_ce)
+                        state.worker_finished()
 
                 try:
-                    result = await anyio.to_thread.run_sync(_run_with_deadline)
+                    result = await anyio.to_thread.run_sync(
+                        _run_with_deadline, limiter=state.get_thread_limiter()
+                    )
                 except BaseException:
                     cancel_ev.set()
                     raise
