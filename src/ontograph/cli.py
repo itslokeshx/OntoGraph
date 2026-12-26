@@ -230,8 +230,8 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         ]["bundle_available"]:
             troubleshooting.append(
                 "Compact GNN weights absent (no PyTorch needed for `.npz`); "
-                "provision locally with `ontograph setup-gnn --from <local_dir>`, "
-                "otherwise `auto` falls back to `lgb_tuned` or deterministic `light_c1`."
+                "reinstall `ontograph-mcp>=2.1.0` or provision locally with "
+                "`ontograph setup-gnn --from <local_dir>`."
             )
         elif not gnn_rt_ok:
             troubleshooting.append(
@@ -393,6 +393,33 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
                 f"Model bundles ({mroot}): lgb_tuned={bundle_health['lightgbm_tuned']['status']}, "
                 f"compact_gnn={bundle_health['compact_gnn']['status']}",
                 *[f"Hint: {t}" for t in troubleshooting],
+            ]
+        )
+    if getattr(args, "gnn", False):
+        from ontograph.inference.config import InferenceConfig as _GnnInfCfg
+        from ontograph.inference.selftest import run_gnn_self_test
+
+        mroot_gnn = getattr(args, "model_dir", None)
+        gnn_cfg = _GnnInfCfg(model_root=Path(mroot_gnn) if mroot_gnn else None)
+        gnn_report = run_gnn_self_test(config=gnn_cfg)
+        payload["gnn"] = gnn_report
+        payload["ok"] = bool(payload["ok"]) and bool(gnn_report["ok"])
+        human += "\n" + "\n".join(
+            [
+                f"GNN self-test: {gnn_report['state']} (ok={gnn_report['ok']})",
+                f"GNN model: {gnn_report['model_id'] or 'missing'} | "
+                f"arch={gnn_report['architecture']} | params={gnn_report['parameter_count']} | "
+                f"source={gnn_report['model_source']}",
+                f"GNN backend: {gnn_report['backend']} | "
+                f"torch_loaded={gnn_report['torch_loaded']} | "
+                f"load_ms={gnn_report['weights_load_ms']} | "
+                f"inference_ms={gnn_report['inference_ms']} | "
+                f"delta_vs_c1={gnn_report['delta_from_c1_max_abs']}",
+                *(
+                    [f"GNN error: {gnn_report['error']}"]
+                    if gnn_report.get("error")
+                    else []
+                ),
             ]
         )
     _emit(payload, as_json=args.json, human_text=human)
@@ -1828,6 +1855,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_doc = sub.add_parser("doctor", help="Check runtime, SQLite FTS5, and Tree-sitter ABIs")
     p_doc.add_argument("--mcp", action="store_true", help="Include MCP SDK and server readiness")
+    p_doc.add_argument(
+        "--gnn",
+        action="store_true",
+        help="Verify bundled/configured Compact Rel-GATv2 GNN and run deterministic self-test",
+    )
     p_doc.add_argument("--workspace", default=None, help="Optional workspace to inspect with --mcp")
     p_doc.add_argument("--model-dir", default=None, help="Optional model bundle root for --mcp")
     p_doc.add_argument(

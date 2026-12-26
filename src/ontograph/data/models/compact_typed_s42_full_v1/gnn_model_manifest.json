@@ -1,0 +1,38 @@
+{
+  "baseline_and_residual_policy": {
+    "anchor_safe_max_residual": 0.9,
+    "base_score": "2.0*is_direct_anchor + 1.0/(1.0 + 0.1*c1_rank)",
+    "formula": "base_score + eta * sigmoid(gate) * tanh(delta)",
+    "max_residual": 1.5,
+    "protect_direct_anchors": true
+  },
+  "best_epoch": 20,
+  "dataset_digest": "c48d1f6c8771c38b3717c037f9575b109b7522cbae59ad2210b5516e29a8ecb1",
+  "files": {
+    "gnn_config.json": "af2e327b9d5d6fa0cb09f5c4856905b669f491ae4a9a8e8ae1ab09972a47d3c3",
+    "gnn_feature_schema.json": "9d364e513f77a9709a21751257376fb64dcac40f734eee781fa392469c775bda",
+    "gnn_preprocessing.json": "3e0ce67d8c80374ee35388facebec55f3238bfe7782aef09948437f4daa90823",
+    "ontograph_compact.npz": "b9be7bbd6239f129db46933952f4eea0f999bd2e15068fd30f60eac83eb67640"
+  },
+  "hidden_dim": 64,
+  "input_feature_dim": 40,
+  "license_id": "OntoGraph-Model-Notice-v1",
+  "model_architecture": "RelGATv2Reranker",
+  "model_id": "compact_typed_s42_full_v1",
+  "model_variant": "compact",
+  "num_heads": 4,
+  "num_layers": 2,
+  "num_node_kinds": 6,
+  "num_relations": 18,
+  "ontology_schema_hash": "9e4fbd6ff8a04394a55fc75d82e427ba8aed631e9998970db72043affbed1ebc",
+  "packaging_profile": "production_numpy_npz",
+  "parameter_count": 126151,
+  "preprocessing_digest": "0021ca07d5310f670fe6320a3c2927a8f296d314eeea79324d46a48a72ab91a5",
+  "preprocessing_mode": "standardize",
+  "safetensors_exported": false,
+  "schema_digest": "1347d8e6ea62edae0af02394c5b8e55cfff2b26488c85db3ce6ce3fb95552bb2",
+  "seed": 42,
+  "source_frozen_manifest_sha256": "7b776c5718b3dc34fe898843c8716c7550a67e7d6b8806c8be429d3487842d0a",
+  "torch_version": "2.14.1+cu130",
+  "training_code_commit": "ddcfaf36e4d2451731d166d799b989f1b950115d"
+}

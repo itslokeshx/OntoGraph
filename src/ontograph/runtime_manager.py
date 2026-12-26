@@ -69,6 +69,19 @@ FROZEN_COMPACT_GNN_FILE_SHA256: dict[str, str] = {
         "8a6c53166795ef6085ba719bdce937e138578b6d3a63620ef050404a97d23ef4"
     ),
 }
+BUNDLED_COMPACT_GNN_FILE_SHA256: dict[str, str] = {
+    "LICENSE_MODEL": "22349c69750d95432ccb831fc5dddade98ff39ded63e7b2816c2c27fd42cb307",
+    "MODEL_CARD.md": "3bab9f1aef1730bb7355c41e1f80c70e38dc5e5b2bf61fac543cb8c259ad6186",
+    "NOTICE": "9983b1f610632b54c7443443a4cb81e5ce2aff3f34bca2a3a5f335f5add8f49c",
+    "gnn_config.json": "af2e327b9d5d6fa0cb09f5c4856905b669f491ae4a9a8e8ae1ab09972a47d3c3",
+    "gnn_feature_schema.json": "9d364e513f77a9709a21751257376fb64dcac40f734eee781fa392469c775bda",
+    "gnn_model_manifest.json": "66c4b8a34277176b8c403e1366994cc9572d74426ace4a4ad656f4ca2b0af132",
+    "gnn_preprocessing.json": "3e0ce67d8c80374ee35388facebec55f3238bfe7782aef09948437f4daa90823",
+    "ontograph_compact.npz": "b9be7bbd6239f129db46933952f4eea0f999bd2e15068fd30f60eac83eb67640",
+    "ontograph_compact_tensors.json": (
+        "8a6c53166795ef6085ba719bdce937e138578b6d3a63620ef050404a97d23ef4"
+    ),
+}
 GNN_ONLINE_REDISTRIBUTION_APPROVED: bool = False
 GNN_ONLINE_BLOCKER_REASON: str = (
     "Online GNN weight provisioning is blocked because upstream dataset redistribution rights "
@@ -122,6 +135,46 @@ def provisioning_lock(lock_dir: Path, lock_name: str = ".provision.lock") -> Ite
 
                 fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
         fh.close()
+
+
+def verify_bundled_compact_gnn_digests(
+    bundle_dir: Path,
+    *,
+    config: InferenceConfig | None = None,
+) -> dict[str, str]:
+    """Verify the minimal bundled Pure-NumPy Compact GNN against pinned SHA-256 digests."""
+    inf_cfg = config or InferenceConfig(compact_gnn_bundle_dir=bundle_dir)
+    canon = bundle_dir.resolve()
+    if not canon.is_dir():
+        raise ArtifactVerificationError(f"Bundled GNN directory missing: {bundle_dir}")
+    _check_no_symlinks_in_tree(canon)
+    verify_compact_gnn_bundle(canon, inf_cfg)
+    actual_names = sorted(p.name for p in canon.iterdir() if p.is_file())
+    expected_names = sorted(BUNDLED_COMPACT_GNN_FILE_SHA256)
+    if actual_names != expected_names:
+        raise ArtifactVerificationError(
+            f"Bundled GNN file set mismatch: got={actual_names}, expected={expected_names}"
+        )
+    actual: dict[str, str] = {}
+    for fname, exp_sha in sorted(BUNDLED_COMPACT_GNN_FILE_SHA256.items()):
+        fp = canon / fname
+        lst = os.lstat(fp)
+        if stat.S_ISLNK(lst.st_mode) or not stat.S_ISREG(lst.st_mode):
+            raise ArtifactVerificationError(f"Non-regular or symlinked bundled GNN file: {fname!r}")
+        if not fp.resolve().is_relative_to(canon):
+            raise ArtifactVerificationError(f"Bundled GNN file escapes bundle root: {fname!r}")
+        h = hashlib.sha256()
+        with fp.open("rb") as fh:
+            for chunk in iter(lambda: fh.read(65536), b""):
+                h.update(chunk)
+        got_sha = h.hexdigest()
+        if got_sha != exp_sha:
+            raise ArtifactVerificationError(
+                f"Bundled GNN SHA-256 mismatch for {fname!r}: "
+                f"expected {exp_sha[:12]}..., got {got_sha[:12]}..."
+            )
+        actual[fname] = got_sha
+    return actual
 
 
 def verify_compact_gnn_pinned_digests(
@@ -691,6 +744,7 @@ def setup_gnn_model(
 
 
 __all__ = [
+    "BUNDLED_COMPACT_GNN_FILE_SHA256",
     "FROZEN_COMPACT_GNN_FILE_SHA256",
     "GNN_ONLINE_BLOCKER_REASON",
     "GNN_ONLINE_REDISTRIBUTION_APPROVED",
@@ -708,6 +762,7 @@ __all__ = [
     "provision_local_model_bundle",
     "provisioning_lock",
     "setup_gnn_model",
+    "verify_bundled_compact_gnn_digests",
     "verify_compact_gnn_pinned_digests",
     "verify_pinned_requirements",
 ]

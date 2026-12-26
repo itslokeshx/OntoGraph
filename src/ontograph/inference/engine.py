@@ -82,6 +82,13 @@ class InferenceEngine:
         self._lgb = LightGBMRanker(self.config)
         self._gnn = CompactGNNRanker(self.config)
         self._active_ranker: str | None = None
+        self._gnn_invocation_count = 0
+        self._gnn_applied_count = 0
+        self._gnn_bypass_count = 0
+        self._last_gnn_outcome: str = "AVAILABLE"
+        self._last_gnn_bypass_reason: str | None = None
+        self._last_gnn_latency_ms: float = 0.0
+        self._last_degradation_reason: str | None = None
         self._local_graph_lock = threading.Lock()
         self._local_graph_cache: OrderedDict[tuple[int, str, str], Any] = OrderedDict()
         eff_graph_provider = (
@@ -130,6 +137,21 @@ class InferenceEngine:
         with self._lock:
             return self._active_ranker
 
+    def gnn_telemetry(self) -> dict[str, Any]:
+        with self._lock:
+            return {
+                "model_source": self._gnn.model_source,
+                "loaded": self._gnn.loaded,
+                "active_ranker": self._active_ranker,
+                "gnn_invocation_count": self._gnn_invocation_count,
+                "gnn_applied_count": self._gnn_applied_count,
+                "gnn_bypass_count": self._gnn_bypass_count,
+                "last_gnn_outcome": self._last_gnn_outcome,
+                "last_gnn_bypass_reason": self._last_gnn_bypass_reason,
+                "last_gnn_latency_ms": round(self._last_gnn_latency_ms, 4),
+                "last_degradation_reason": self._last_degradation_reason,
+            }
+
     def _gnn_resource_skip_reason(self, inputs: CandidateGraphInputs) -> str | None:
         if not self.config.allow_gnn:
             return "gnn_disabled_by_policy"
@@ -156,6 +178,13 @@ class InferenceEngine:
         )
         with self._lock:
             self._active_ranker = "light_c1"
+            if degraded:
+                self._last_gnn_outcome = "DEGRADED"
+                self._last_degradation_reason = fallback_reason
+            else:
+                self._gnn_bypass_count += 1
+                self._last_gnn_outcome = "BYPASSED"
+                self._last_gnn_bypass_reason = selection_reason
         elapsed_ms = (time.perf_counter() - ranking_t0) * 1000.0
         meta = RankingMetadata(
             requested_mode=requested_mode.value,
@@ -240,8 +269,15 @@ class InferenceEngine:
             gnn_cfg = self._gnn.gnn_config
             load_ms = 0.0 if was_loaded else self._gnn.load_ms
             self._active_ranker = "compact_gnn"
+            self._gnn_invocation_count += 1
+            self._gnn_applied_count += 1
+            self._last_gnn_outcome = "APPLIED"
+            self._last_gnn_bypass_reason = None
+            self._last_degradation_reason = None
         assert bundle is not None and gnn_cfg is not None
         elapsed_ms = (time.perf_counter() - ranking_t0) * 1000.0
+        with self._lock:
+            self._last_gnn_latency_ms = elapsed_ms
         meta = RankingMetadata(
             requested_mode=requested_mode.value,
             actual_ranker="compact_gnn",
