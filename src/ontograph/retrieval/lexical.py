@@ -25,7 +25,18 @@ PLAIN_BM25_WEIGHTS: tuple[float, float, float, float] = (1.0, 1.0, 1.0, 1.0)
 WEIGHTED_BM25_WEIGHTS: tuple[float, float, float, float] = (5.0, 4.0, 3.0, 1.0)
 
 _CAMEL_RE = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
-_TOKEN_EXTRACT_RE = re.compile(r"[^\s,;:(){}\[\]<>\"'`|!?=+*&^%$#@~\\]+")
+_ALNUM_BOUNDARY_RE = re.compile(r"(?<=[A-Za-z])(?=\d)|(?<=\d)(?=[A-Za-z])")
+_DIAG_CODE_TOKEN_RE = re.compile(
+    r"^(?:TS\d{3,6}|E\d{4,5}|ORA\d{4,5}|HTTP[45]\d{2}|[0-9]{2}[A-Z][0-9A-Z]{2})$",
+    re.IGNORECASE,
+)
+_DIAG_NUM_CTX_PREV: frozenset[str] = frozenset(
+    {"http", "status", "code", "sqlstate", "errno", "error", "exit", "signal", "ora"}
+)
+_GENERIC_CODE_TERMS: frozenset[str] = frozenset(
+    {"get", "set", "data", "request", "handler", "process", "error", "value", "item", "info"}
+)
+_TOKEN_EXTRACT_RE = re.compile(r"[^\s,;:(){}\[\]<>\"'`|!?=+*&^%$#@~]+")
 _IDENT_PART_RE = re.compile(r"[0-9A-Za-z_]+", re.UNICODE)
 _MAX_QUERY_TERMS = 32
 _MAX_TERM_LEN = 80
@@ -322,6 +333,34 @@ def _add_unique(out: list[str], seen: set[str], value: str) -> None:
         out.append(value)
 
 
+def split_code_identifier(token: str) -> tuple[str, ...]:
+    """Split a code identifier into normalized parts preserving acronyms & alnum transitions."""
+    if not token:
+        return ()
+    out: list[str] = []
+    seen: set[str] = set()
+    for seg in re.split(r"(?:::|->|[\\/:\-.]+)", token):
+        p = seg.strip("_")
+        if not p or len(p) > _MAX_TERM_LEN:
+            continue
+        for sub_raw in _CAMEL_RE.sub(" ", p).split():
+            for sub in sub_raw.split("_"):
+                sub_c = sub.strip()
+                if not sub_c:
+                    continue
+                low_s = sub_c.lower()
+                if low_s not in seen:
+                    seen.add(low_s)
+                    out.append(sub_c)
+                if not _DIAG_CODE_TOKEN_RE.match(sub_c):
+                    for apart in _ALNUM_BOUNDARY_RE.sub(" ", sub_c).split():
+                        alow = apart.lower()
+                        if len(alow) >= 2 and alow not in seen:
+                            seen.add(alow)
+                            out.append(apart)
+    return tuple(out)
+
+
 def expand_query_morph_variants(term: str) -> tuple[str, ...]:
     if not term or len(term) < 4 or not term.isascii() or not term.isalpha():
         return (term,) if term else ()
@@ -374,10 +413,24 @@ def expand_query_morph_variants(term: str) -> tuple[str, ...]:
             _add_unique(out, seen, base)
             if base[-1] not in "aeiouy":
                 _add_unique(out, seen, base + "e")
-    elif len(low) >= 7 and low.endswith(("tion", "sion")):
-        base = low[:-3]
-        if len(base) >= 4:
-            _add_unique(out, seen, base + "e")
+    elif len(low) >= 8 and low.endswith(("ization", "isation")):
+        _add_unique(out, seen, low[:-5] + "e")
+    elif len(low) >= 8 and low.endswith("ation"):
+        base5 = low[:-5]
+        if len(base5) >= 4 and base5[-1] in "rvzsnml":
+            _add_unique(out, seen, base5 + "e")
+        else:
+            _add_unique(out, seen, low[:-3] + "e")
+            if len(base5) >= 4 and base5[-1] not in "aeiou":
+                _add_unique(out, seen, base5)
+    elif len(low) >= 7 and low.endswith("tion"):
+        base3 = low[:-3]
+        if base3.endswith(("ct", "pt", "rt", "st", "nt")):
+            _add_unique(out, seen, base3)
+        elif len(base3) >= 4:
+            _add_unique(out, seen, base3 + "e")
+    elif len(low) >= 7 and low.endswith("ssion"):
+        _add_unique(out, seen, low[:-3])
     elif len(low) >= 7 and low.endswith(("ment", "ness", "able", "ible")):
         base = low[:-4]
         if len(base) >= 4:
@@ -578,19 +631,27 @@ def tokenize_query_terms(raw_text: str, *, include_stopwords: bool = False) -> t
     )
     out: list[str] = []
     seen: set[str] = set()
+    prev_low = ""
     for chunk in _TOKEN_EXTRACT_RE.findall(text_to_scan):
-        cleaned = chunk.strip("._-:/")
+        cleaned = chunk.strip("._-:/\\")
         if not cleaned:
             continue
-        # Split paths/URLs/dotted names BEFORE checking _MAX_TERM_LEN so long paths aren't dropped
-        for part in re.split(r"[/:\-.]+", cleaned):
+        # Split paths/URLs/dotted/namespaced identifiers before checking _MAX_TERM_LEN.
+        for part in re.split(r"(?:::|->|[\\/:\-.]+)", cleaned):
             p = part.strip("_")
             if not p or len(p) > _MAX_TERM_LEN:
                 continue
             low_p = p.lower()
+            is_diag_num = p.isdigit() and (
+                not _is_pure_noise_number(p)
+                or prev_low in _DIAG_NUM_CTX_PREV
+                or (len(p) == 5 and prev_low == "sqlstate")
+            )
             if is_multiline_log and (
-                low_p in _LOG_MULTILINE_BOILERPLATE or _is_pure_noise_number(low_p)
+                low_p in _LOG_MULTILINE_BOILERPLATE
+                or (p.isdigit() and not is_diag_num)
             ):
+                prev_low = low_p
                 continue
             if (
                 (include_stopwords or low_p not in _STOPWORDS)
@@ -599,22 +660,26 @@ def tokenize_query_terms(raw_text: str, *, include_stopwords: bool = False) -> t
             ):
                 seen.add(low_p)
                 out.append(p)
-            # Split camelCase / PascalCase / snake_case
-            for sub_raw in _CAMEL_RE.sub(" ", p).split():
-                for sub in sub_raw.split("_"):
-                    sub_c = sub.strip()
-                    low_s = sub_c.lower()
-                    if is_multiline_log and (
-                        low_s in _LOG_MULTILINE_BOILERPLATE or _is_pure_noise_number(low_s)
-                    ):
-                        continue
-                    if (
-                        len(low_s) >= 2
-                        and (include_stopwords or low_s not in _STOPWORDS)
-                        and low_s not in seen
-                    ):
-                        seen.add(low_s)
-                        out.append(sub_c)
+            # Split camelCase / PascalCase / snake_case / mixed alphanumeric transitions.
+            for sub_c in split_code_identifier(p):
+                low_s = sub_c.lower()
+                if is_multiline_log and (
+                    low_s in _LOG_MULTILINE_BOILERPLATE
+                    or (
+                        sub_c.isdigit()
+                        and _is_pure_noise_number(sub_c)
+                        and prev_low not in _DIAG_NUM_CTX_PREV
+                    )
+                ):
+                    continue
+                if (
+                    len(low_s) >= 2
+                    and (include_stopwords or low_s not in _STOPWORDS)
+                    and low_s not in seen
+                ):
+                    seen.add(low_s)
+                    out.append(sub_c)
+            prev_low = low_p
             if len(out) >= _MAX_QUERY_TERMS:
                 return tuple(out[:_MAX_QUERY_TERMS])
     return tuple(out[:_MAX_QUERY_TERMS])
@@ -666,24 +731,42 @@ def build_literal_safe_fts_expr(
     max_total_clauses = max_terms * 3
     total_quoted = 0
     for raw in terms:
-        clean = "".join(ch for ch in raw if ch.isalnum() or ch == "_")
-        if not clean or len(clean) > _MAX_TERM_LEN:
+        if not raw:
             continue
-        variants: list[str] = []
-        for cand in expand_query_morph_variants(clean)[:3]:
-            key = cand.lower()
-            if key in seen:
+        # Preserve Phase 5E single-literal collapsing on injection metacharacters while keeping
+        # clean multi-part diagnostics ("HTTP 502", "SQLSTATE[42P01]") as distinct quoted terms.
+        cleaned_raw = raw.replace("\x00", "")
+        if any(ch in cleaned_raw for ch in ('"', "'", ";", "=", "*", "^", "(", ")")):
+            collapsed = re.sub(r"[^\w]", "", cleaned_raw)
+            pieces = [collapsed] if collapsed else []
+        else:
+            pieces = re.findall(r"\w+", cleaned_raw)
+        for clean in pieces:
+            if not clean or len(clean) > _MAX_TERM_LEN:
                 continue
-            seen.add(key)
-            variants.append(f'"{cand}"')
-            total_quoted += 1
-            if total_quoted >= max_total_clauses:
+            low_clean = clean.lower()
+            morph_cands = (
+                (clean,)
+                if low_clean in _GENERIC_CODE_TERMS
+                else expand_query_morph_variants(clean)[:3]
+            )
+            variants: list[str] = []
+            for cand in morph_cands:
+                key = cand.lower()
+                if key in seen:
+                    continue
+                seen.add(key)
+                variants.append(f'"{cand}"')
+                total_quoted += 1
+                if total_quoted >= max_total_clauses:
+                    break
+            if variants:
+                if use_and and len(variants) > 1:
+                    clauses.append("(" + " OR ".join(variants) + ")")
+                else:
+                    clauses.extend(variants)
+            if len(clauses) >= max_total_clauses or total_quoted >= max_total_clauses:
                 break
-        if variants:
-            if use_and and len(variants) > 1:
-                clauses.append("(" + " OR ".join(variants) + ")")
-            else:
-                clauses.extend(variants)
         if len(clauses) >= max_total_clauses or total_quoted >= max_total_clauses:
             break
     return op.join(clauses)

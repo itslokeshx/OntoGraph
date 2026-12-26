@@ -319,6 +319,8 @@ class RetrievalService:
         include_reverse_edges: bool = False,
         deterministic_offline: bool = False,
         precompiled_diagnostics: CompiledDiagnostics | None = None,
+        task_hint: str | None = None,
+        graph_rrf_weight: float = 0.0,
     ) -> tuple[RetrievalResponse, dict[str, Any], dict[str, Any] | None]:
         """Run one immutable-snapshot retrieval request.
 
@@ -813,6 +815,7 @@ class RetrievalService:
             # Build P0 union IDs deterministically (structural exact -> lexical -> literal -> sem)
             p0_seed_ids: list[int] = []
             p0_seen: set[int] = set()
+            p0_seed_weights: dict[int, float] = {}
             evidence_sym_ids: list[int] = []
             literal_matches: list[Any] = []
             for em in exact_matches:
@@ -822,20 +825,30 @@ class RetrievalService:
                 if em.file_id not in p0_seen:
                     p0_seen.add(em.file_id)
                     p0_seed_ids.append(em.file_id)
+                p0_seed_weights[em.file_id] = max(p0_seed_weights.get(em.file_id, 0.0), 1.0)
                 if em.node_id is not None:
                     evidence_sym_ids.append(em.node_id)
             for lh in lex_hits:
                 if lh.file_id not in p0_seen:
                     p0_seen.add(lh.file_id)
                     p0_seed_ids.append(lh.file_id)
+                p0_seed_weights[lh.file_id] = max(
+                    p0_seed_weights.get(lh.file_id, 0.0),
+                    max(0.2, 0.85 * float(lh.norm_score)),
+                )
             for em in literal_matches:
                 if em.file_id not in p0_seen:
                     p0_seen.add(em.file_id)
                     p0_seed_ids.append(em.file_id)
+                p0_seed_weights[em.file_id] = max(p0_seed_weights.get(em.file_id, 0.0), 0.75)
             for sh in sem_hits:
                 if sh[0] not in p0_seen:
                     p0_seen.add(sh[0])
                     p0_seed_ids.append(sh[0])
+                p0_seed_weights[sh[0]] = max(
+                    p0_seed_weights.get(sh[0], 0.0),
+                    max(0.15, 0.65 * float(sh[5])),
+                )
 
             # Stage 4: Directed OGCSR v1 graph discovery (Channel C)
             t_s = time.perf_counter()
@@ -857,6 +870,8 @@ class RetrievalService:
                     p0_seed_ids,
                     existing_file_ids=p0_seen,
                     evidence_symbol_ids=evidence_sym_ids,
+                    seed_weights=p0_seed_weights,
+                    task_hint=task_hint,
                     max_new_files=budget.graph_k,
                     max_hops=2,
                     regime_hint=budget.regime.value,
@@ -989,6 +1004,46 @@ class RetrievalService:
                     snap.conn, snap.snapshot_id, workspace_id=ws_id
                 )
             )
+            graph_ppr_ranks: dict[int, int] | None = None
+            if (
+                graph_rrf_weight > 0.0
+                and graph_enabled
+                and len(pool) >= 2
+                and not (cancel_event and cancel_event.is_set())
+            ):
+                from ontograph.graph.lifted import (
+                    build_lifted_file_subgraph,
+                    compute_personalized_lifted_pagerank,
+                )
+
+                ppr_fids = list(pool.keys())[:96]
+                lg_ppr = build_lifted_file_subgraph(
+                    snap,
+                    ppr_fids,
+                    max_nodes_per_file=96,
+                    deadline_monotonic=(
+                        None if deterministic_offline else (time.monotonic() + 0.025)
+                    ),
+                )
+                if lg_ppr.edges:
+                    ppr_scores, _ppr_meta = compute_personalized_lifted_pagerank(
+                        lg_ppr,
+                        p0_seed_weights,
+                        alpha=0.65,
+                        reverse_weight=0.35,
+                        deadline_monotonic=(
+                            None if deterministic_offline else (time.monotonic() + 0.015)
+                        ),
+                    )
+                    if ppr_scores:
+                        ordered_ppr = sorted(
+                            ppr_scores.items(),
+                            key=lambda kv: (-kv[1], kv[0]),
+                        )
+                        graph_ppr_ranks = {
+                            fid_k: rk_i for rk_i, (fid_k, _sc) in enumerate(ordered_ppr, start=1)
+                        }
+
             ranked = rank_candidates(
                 pool,
                 profile=request.profile,
@@ -999,6 +1054,8 @@ class RetrievalService:
                 include_docs=request.include_docs or allow_aux,
                 query_path_tokens=q_path_toks,
                 path_segment_idf=path_idf,
+                graph_ppr_ranks=graph_ppr_ranks,
+                graph_rrf_weight=graph_rrf_weight,
             )
 
             # Build bounded 512-node / 8,192-edge projection (NEVER shrinks the ranked pool!)

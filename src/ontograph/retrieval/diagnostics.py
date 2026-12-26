@@ -84,8 +84,9 @@ _HTTP_LINE_RE = re.compile(
     r"\b(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+(/[A-Za-z0-9_./:{}\[\]-]{0,200})"
 )
 _ERR_CODE_RE = re.compile(
-    r"\b(E(?:[A-Z0-9_]*\d[A-Z0-9_]*|AI_[A-Z0-9_]{2,24})|TS\d{4,5}|ERR_[A-Z0-9_]{2,32}|"
-    r"HTTP\s?[45]\d{2}|[A-Z][A-Za-z0-9]{1,48}(?:Error|Exception|Warning|Fault))\b"
+    r"(\b(?:E(?:[A-Z0-9_]*\d[A-Z0-9_]*|AI_[A-Z0-9_]{2,24})|TS\d{3,6}|ERR_[A-Z0-9_]{2,32}|"
+    r"ORA-\d{4,5}|HTTP\s?[45]\d{2}|[A-Z][A-Za-z0-9]{1,48}(?:Error|Exception|Warning|Fault))\b|"
+    r"\bSQLSTATE(?:\[[0-9A-Z]{5}\]|\s*[=:]?\s*[0-9A-Z]{5}\b))"
 )
 _POSIX_ERRNO_RE = re.compile(
     r"\b(EACCES|EADDRINUSE|EADDRNOTAVAIL|EABORT|EAGAIN|EBADF|EBUSY|ECONNABORTED|"

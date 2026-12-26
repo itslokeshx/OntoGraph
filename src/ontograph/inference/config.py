@@ -60,6 +60,8 @@ class InferenceConfig:
     max_gnn_nodes: int | None = None
     max_gnn_edges: int | None = None
     enable_lifted_graph: bool = True
+    enable_lifted_ppr: bool = True
+    graph_rrf_weight: float = 0.0
     enable_v2_semantic: bool = True
     adaptive_routing: bool = True
 

@@ -798,6 +798,17 @@ class InferenceEngine:
             deadline_ms=rem_ms,
             limit=max(1, min(200, int(diagnostic_input.limit))),
         )
+        task_hint_str: str | None = None
+        if plan is not None:
+            ti_val = str(plan.task_intent.value)
+            if plan.route == ExecutionRoute.DIAGNOSTIC_LOCALIZATION:
+                task_hint_str = "diagnostic"
+            elif ti_val in ("refactoring", "change_impact"):
+                task_hint_str = "refactoring"
+            elif ti_val == "feature_implementation":
+                task_hint_str = "feature"
+            elif ti_val == "bug_localization":
+                task_hint_str = "bug"
         t_ret = time.perf_counter()
         resp, _packed, feat_bundle = self._retrieval.retrieve(
             req,
@@ -807,6 +818,8 @@ class InferenceEngine:
             include_reverse_edges=True,
             deterministic_offline=det_offline,
             precompiled_diagnostics=processed.compiled_diagnostics,
+            task_hint=task_hint_str,
+            graph_rrf_weight=self.config.graph_rrf_weight,
         )
         retrieval_ms = (time.perf_counter() - t_ret) * 1000.0
 
@@ -864,6 +877,8 @@ class InferenceEngine:
                     include_reverse_edges=True,
                     deterministic_offline=det_offline,
                     precompiled_diagnostics=processed.compiled_diagnostics,
+                    task_hint=task_hint_str,
+                    graph_rrf_weight=self.config.graph_rrf_weight,
                 )
                 retrieval_ms += (time.perf_counter() - t_ret2) * 1000.0
 
@@ -1001,7 +1016,7 @@ class InferenceEngine:
                         fused[idx_i] += sem_weight * s_span * float(sem_norm[idx_i])
                 scores = fused.astype(scores.dtype, copy=False)
 
-        # Phase 1.4: Bounded lifted multi-hop graph propagation (<=25 ms, top-80 candidates).
+        # Phase 1.4 / D.8: Bounded lifted multi-hop graph PPR propagation (<=25 ms, top-80 cands).
         lifted_allowed = plan is None or plan.allows(RetrievalStage.LIFTED_PROPAGATION)
         lifted_time_ok = (
             deadline_monotonic is None or (deadline_monotonic - time.monotonic()) >= 0.025
@@ -1018,12 +1033,14 @@ class InferenceEngine:
             try:
                 from ontograph.graph.lifted import (
                     build_lifted_file_subgraph,
+                    compute_personalized_lifted_pagerank,
                     propagate_lifted_scores,
                 )
                 from ontograph.snapshots import pin_snapshot
 
                 top_order = deterministic_rank_order(scores)
                 top_fids_l = [inputs.file_ids[int(i)] for i in top_order[:80].tolist()]
+                lifted_dl = time.monotonic() + 0.025
                 lifted_snap = pin_snapshot(
                     canon_ws,
                     cache_dir=Path(cache_dir) if cache_dir is not None else None,
@@ -1034,7 +1051,7 @@ class InferenceEngine:
                         lifted_snap,
                         top_fids_l,
                         max_nodes_per_file=128,
-                        deadline_monotonic=time.monotonic() + 0.025,
+                        deadline_monotonic=lifted_dl,
                     )
                 finally:
                     lifted_snap.close()
@@ -1047,15 +1064,55 @@ class InferenceEngine:
                         inputs.file_ids[int(i)]: max(0.0, float(s_arr[int(i)]) - s_min)
                         for i in top_order[:80].tolist()
                     }
-                    prop_map = propagate_lifted_scores(lifted_g, seed_map, steps=2, alpha=0.22)
+                    if self.config.enable_lifted_ppr:
+                        ppr_raw, ppr_meta = compute_personalized_lifted_pagerank(
+                            lifted_g,
+                            seed_map,
+                            alpha=0.65,
+                            reverse_weight=0.35,
+                            max_iter=60,
+                            tol=1e-5,
+                            deadline_monotonic=lifted_dl,
+                        )
+                        anchor_fids = {
+                            inputs.file_ids[int(j)]
+                            for j in range(len(inputs.file_ids))
+                            if bool(inputs.is_direct_anchor[j] > 0.5)
+                        }
+                        if ppr_meta.graph_transfer is not None and ppr_meta.graph_transfer.size:
+                            raw_flow = {
+                                lifted_g.file_ids[k]: float(ppr_meta.graph_transfer[k])
+                                for k in range(len(lifted_g.file_ids))
+                                if ppr_meta.graph_transfer[k] > 1e-12
+                                and lifted_g.file_ids[k] not in anchor_fids
+                            }
+                        else:
+                            raw_flow = {
+                                k: v for k, v in ppr_raw.items() if k not in anchor_fids
+                            }
+                        max_pr = max(raw_flow.values(), default=0.0)
+                        prop_map = (
+                            {k: v / max_pr for k, v in raw_flow.items()}
+                            if max_pr > 1e-12
+                            else {}
+                        )
+                    else:
+                        prop_map = propagate_lifted_scores(lifted_g, seed_map, steps=2, alpha=0.22)
                     if prop_map:
                         adj_l = s_arr.copy()
+                        anchor_mask = inputs.is_direct_anchor > 0.5
+                        min_anchor = (
+                            float(np.min(s_arr[anchor_mask])) if bool(np.any(anchor_mask)) else None
+                        )
                         for idx_i, fid_i in enumerate(inputs.file_ids):
-                            if bool(inputs.is_direct_anchor[idx_i] > 0.5):
+                            if bool(anchor_mask[idx_i]):
                                 continue
                             p_val = prop_map.get(fid_i, 0.0)
                             if p_val > 0.0:
-                                adj_l[idx_i] += 0.14 * s_span * p_val
+                                boosted = adj_l[idx_i] + 0.14 * s_span * p_val
+                                if min_anchor is not None and boosted >= min_anchor:
+                                    boosted = min_anchor - 1e-4
+                                adj_l[idx_i] = boosted
                         scores = adj_l.astype(scores.dtype, copy=False)
             except Exception:
                 pass

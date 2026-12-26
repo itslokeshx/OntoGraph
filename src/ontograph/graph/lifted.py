@@ -14,8 +14,9 @@ paths from the frozen OGCSR v1 / SQLite snapshot without mutating `ontology.py` 
 from __future__ import annotations
 
 import math
+import threading
 import time
-from collections import defaultdict
+from collections import OrderedDict, defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import IntEnum
@@ -24,6 +25,39 @@ from typing import Any
 import numpy as np
 
 from ontograph.graph.ontology import NodeKind, RelationFamily
+
+_STRUCT_CACHE_LOCK = threading.Lock()
+_STRUCT_HUBS_CACHE: OrderedDict[
+    tuple[Any, ...], list[tuple[int, str, str, str, str]]
+] = OrderedDict()
+_REPO_MAP_CACHE: OrderedDict[tuple[Any, ...], list[RepoMapEntry]] = OrderedDict()
+_STRUCT_CACHE_MAX = 16
+
+
+def _snap_cache_prefix(conn: Any, snap: Any | None = None) -> str:
+    if snap is not None:
+        cdir = getattr(snap, "cache_dir", None)
+        sid = str(getattr(snap, "snapshot_id", ""))
+        if cdir is not None and sid.startswith("gen:"):
+            return f"{cdir}|{sid}"
+        return ""
+    try:
+        row = conn.execute("PRAGMA database_list").fetchone()
+        db_path = str(row[2]) if row and len(row) >= 3 else ""
+        if not db_path:
+            return ""
+        gr = conn.execute("SELECT MAX(gen) FROM generations").fetchone()
+        g = int(gr[0]) if gr and gr[0] is not None else 0
+        return f"{db_path}|gen:{g}" if g > 0 else ""
+    except Exception:
+        return ""
+
+
+def clear_lifted_caches() -> None:
+    """Clear snapshot-scoped lifted structural caches (used in tests/ablation)."""
+    with _STRUCT_CACHE_LOCK:
+        _STRUCT_HUBS_CACHE.clear()
+        _REPO_MAP_CACHE.clear()
 
 _NON_CODE_ASSET_SUFFIXES: tuple[str, ...] = (
     ".json",
@@ -67,6 +101,14 @@ def select_top_structural_file_ids(
     )
 
     cap = max(1, int(limit))
+    ckey_pref = _snap_cache_prefix(conn)
+    ckey = (ckey_pref, cap, bool(include_tests), bool(include_docs), bool(skip_data_assets))
+    if ckey_pref:
+        with _STRUCT_CACHE_LOCK:
+            hit = _STRUCT_HUBS_CACHE.get(ckey)
+            if hit is not None:
+                _STRUCT_HUBS_CACHE.move_to_end(ckey)
+                return list(hit)
     # Compute structural importance in SQL: 2 * file-touching edges + symbol count.
     rows = conn.execute(
         """
@@ -118,6 +160,11 @@ def select_top_structural_file_ids(
             break
     if len(selected) < cap and fallback:
         selected.extend(fallback[: cap - len(selected)])
+    if ckey_pref:
+        with _STRUCT_CACHE_LOCK:
+            while len(_STRUCT_HUBS_CACHE) >= _STRUCT_CACHE_MAX:
+                _STRUCT_HUBS_CACHE.popitem(last=False)
+            _STRUCT_HUBS_CACHE[ckey] = list(selected)
     return selected
 
 
@@ -181,6 +228,111 @@ class RepoMapEntry:
     in_degree: int
     out_degree: int
     symbols: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class PageRankResult:
+    """Result of sparse power-iteration PageRank with explicit convergence & mass accounting."""
+
+    scores: np.ndarray  # float64 [N]
+    converged: bool
+    iterations: int
+    l1_delta: float
+    mass_sum: float
+    graph_transfer: np.ndarray | None = None  # float64 [N]: pure alpha * (P^T p) without restart
+
+
+def compute_sparse_pagerank(
+    num_nodes: int,
+    edge_src: Sequence[int] | np.ndarray,
+    edge_dst: Sequence[int] | np.ndarray,
+    edge_weights: Sequence[float] | np.ndarray,
+    *,
+    personalization: Sequence[float] | np.ndarray | None = None,
+    alpha: float = 0.85,
+    max_iter: int = 100,
+    tol: float = 1e-7,
+    allow_self_loops: bool = False,
+    deadline_monotonic: float | None = None,
+) -> PageRankResult:
+    """Sparse PageRank with exact dangling-node mass redistribution:
+
+    p_{t+1} = alpha * (P^T p_t + dangling_mass * v) + (1 - alpha) * v
+    """
+    n = int(num_nodes)
+    if n <= 0:
+        return PageRankResult(np.zeros(0, dtype=np.float64), True, 0, 0.0, 0.0)
+    a = min(0.99, max(0.0, float(alpha)))
+    if not math.isfinite(a):
+        a = 0.85
+
+    if personalization is not None:
+        v_raw = np.asarray(personalization, dtype=np.float64)
+        if v_raw.shape != (n,):
+            raise ValueError(f"personalization length {v_raw.shape} != num_nodes ({n})")
+        v_clean = np.where(np.isfinite(v_raw) & (v_raw > 0.0), v_raw, 0.0)
+        v_sum = float(np.sum(v_clean))
+        v = (v_clean / v_sum) if v_sum > 1e-15 else np.full(n, 1.0 / n, dtype=np.float64)
+    else:
+        v = np.full(n, 1.0 / n, dtype=np.float64)
+
+    if n == 1:
+        return PageRankResult(np.array([1.0], dtype=np.float64), True, 0, 0.0, 1.0)
+
+    # Deduplicate and sanitize directed edges into a sparse transition table (never N x N).
+    agg_w: dict[tuple[int, int], float] = {}
+    u_in = np.asarray(edge_src, dtype=np.int64)
+    v_in = np.asarray(edge_dst, dtype=np.int64)
+    w_in = np.asarray(edge_weights, dtype=np.float64)
+    if not (u_in.shape == v_in.shape == w_in.shape):
+        raise ValueError("edge_src, edge_dst, and edge_weights must have identical lengths")
+    for u_i, d_i, w_f in zip(u_in.tolist(), v_in.tolist(), w_in.tolist(), strict=True):
+        if u_i < 0 or u_i >= n or d_i < 0 or d_i >= n:
+            continue
+        if not allow_self_loops and u_i == d_i:
+            continue
+        if not math.isfinite(w_f) or w_f <= 0.0:
+            continue
+        key = (u_i, d_i)
+        agg_w[key] = agg_w.get(key, 0.0) + w_f
+
+    if not agg_w:
+        return PageRankResult(v.copy(), True, 0, 0.0, float(np.sum(v)))
+
+    u_arr = np.fromiter((k[0] for k in agg_w), dtype=np.int32, count=len(agg_w))
+    d_arr = np.fromiter((k[1] for k in agg_w), dtype=np.int32, count=len(agg_w))
+    w_arr = np.fromiter(agg_w.values(), dtype=np.float64, count=len(agg_w))
+    out_w = np.zeros(n, dtype=np.float64)
+    np.add.at(out_w, u_arr, w_arr)
+    trans_w = w_arr / np.maximum(out_w[u_arr], 1e-15)
+    dangling = out_w <= 0.0
+    has_dangling = bool(np.any(dangling))
+
+    pr = v.copy()
+    iters = 0
+    l1 = 0.0
+    converged = False
+    cap_iter = max(1, int(max_iter))
+    for it in range(1, cap_iter + 1):
+        if deadline_monotonic is not None and it > 1 and time.monotonic() >= deadline_monotonic:
+            break
+        iters = it
+        d_mass = float(np.sum(pr[dangling])) if has_dangling else 0.0
+        nxt = ((1.0 - a) + a * d_mass) * v
+        np.add.at(nxt, d_arr, a * pr[u_arr] * trans_w)
+        l1 = float(np.sum(np.abs(nxt - pr)))
+        pr = nxt
+        if l1 <= tol:
+            converged = True
+            break
+
+    mass = float(np.sum(pr))
+    if mass > 0.0 and abs(mass - 1.0) > 1e-12:
+        pr = pr / mass
+        mass = float(np.sum(pr))
+    g_flow = np.zeros(n, dtype=np.float64)
+    np.add.at(g_flow, d_arr, a * pr[u_arr] * trans_w)
+    return PageRankResult(pr, converged, iters, l1, mass, graph_transfer=g_flow)
 
 
 def _empty_lifted_graph(file_ids: Sequence[int]) -> LiftedFileGraph:
@@ -439,16 +591,103 @@ def build_lifted_file_subgraph(
     )
 
 
+def compute_personalized_lifted_pagerank(
+    lifted: LiftedFileGraph,
+    seed_weights: dict[int, float],
+    *,
+    alpha: float = 0.65,
+    reverse_weight: float = 0.35,
+    max_iter: int = 60,
+    tol: float = 1e-5,
+    deadline_monotonic: float | None = None,
+) -> tuple[dict[int, float], PageRankResult]:
+    """Run query-personalized sparse PageRank over canonical + dampened reverse lifted edges.
+
+    Distinguishes canonical directed edges from generated reverse edges so genuine reciprocal
+    dependencies are preserved without double-counting synthetic reverse edges, and dampens
+    transitions into ultra-high-in-degree generic hubs.
+    """
+    n = len(lifted.file_ids)
+    if n == 0 or not lifted.edges or not seed_weights:
+        empty = PageRankResult(np.zeros(n, dtype=np.float64), True, 0, 0.0, 0.0)
+        return {}, empty
+
+    v = np.zeros(n, dtype=np.float64)
+    for fid, sc in seed_weights.items():
+        idx = lifted.file_to_idx.get(int(fid))
+        if idx is not None and math.isfinite(sc) and sc > 0.0:
+            v[idx] = float(sc)
+    if float(np.sum(v)) <= 1e-15:
+        empty = PageRankResult(np.zeros(n, dtype=np.float64), True, 0, 0.0, 0.0)
+        return {}, empty
+
+    # Aggregate parallel canonical relations cleanly (diminishing returns on multi-rel pairs).
+    canon_pair: dict[tuple[int, int], float] = {}
+    canon_in_deg: dict[int, int] = defaultdict(int)
+    for le in lifted.edges:
+        u = lifted.file_to_idx.get(le.src_file_id)
+        d = lifted.file_to_idx.get(le.dst_file_id)
+        if u is None or d is None or u == d:
+            continue
+        w = max(0.02, float(le.weight))
+        prev = canon_pair.get((u, d))
+        if prev is None:
+            canon_in_deg[d] += 1
+            canon_pair[(u, d)] = w
+        else:
+            canon_pair[(u, d)] = max(prev, w) + 0.25 * min(prev, w)
+
+    # Hub control (D.9): dampen transitions flowing into high-in-degree utility hubs.
+    pair_w: dict[tuple[int, int], float] = {}
+    for (u, d), w in canon_pair.items():
+        hub_factor = 1.0 / math.sqrt(max(1.0, float(canon_in_deg.get(d, 1))))
+        pair_w[(u, d)] = w * hub_factor
+
+    rev_scale = max(0.0, min(1.0, float(reverse_weight)))
+    if rev_scale > 0.0:
+        for (u, d), w in canon_pair.items():
+            # Only synthesize reverse transition when (d, u) is not already a real canonical edge.
+            if (d, u) not in canon_pair:
+                hub_src = 1.0 / math.sqrt(max(1.0, float(canon_in_deg.get(d, 1))))
+                pair_w[(d, u)] = w * rev_scale * hub_src
+
+    u_list = [k[0] for k in pair_w]
+    d_list = [k[1] for k in pair_w]
+    w_list = list(pair_w.values())
+    res = compute_sparse_pagerank(
+        n,
+        u_list,
+        d_list,
+        w_list,
+        personalization=v,
+        alpha=alpha,
+        max_iter=max_iter,
+        tol=tol,
+        deadline_monotonic=deadline_monotonic,
+    )
+    scores = {
+        lifted.file_ids[i]: float(res.scores[i])
+        for i in range(n)
+        if res.scores[i] > 1e-9
+    }
+    return scores, res
+
+
 def propagate_lifted_scores(
     lifted: LiftedFileGraph,
     seed_scores: dict[int, float],
     *,
     steps: int = 2,
     alpha: float = 0.22,
+    reverse_weight: float = 0.55,
 ) -> dict[int, float]:
-    """Run bounded 2-hop personalized message passing over lifted FILE <-> FILE typed edges."""
+    """Run bounded non-backtracking message passing over lifted FILE <-> FILE typed edges.
+
+    Prevents synthetic generated reverse edges from bouncing a seed's own score back to itself
+    (while preserving real reciprocal canonical edges and true cycles).
+    """
     n = len(lifted.file_ids)
-    if n == 0 or lifted.edge_src.size == 0 or not seed_scores:
+    if n == 0 or not lifted.edges or not seed_scores:
         return {}
 
     s0 = np.zeros(n, dtype=np.float64)
@@ -462,18 +701,66 @@ def propagate_lifted_scores(
         return {}
     s_norm = s0 / max_s0
 
-    # Row-normalize incoming lifted edge weights per destination node to prevent hub runaway.
+    canon_pair: dict[tuple[int, int], float] = {}
+    for le in lifted.edges:
+        u = lifted.file_to_idx.get(le.src_file_id)
+        d = lifted.file_to_idx.get(le.dst_file_id)
+        if u is None or d is None or u == d:
+            continue
+        w = max(0.02, float(le.weight))
+        prev = canon_pair.get((u, d))
+        canon_pair[(u, d)] = w if prev is None else max(prev, w) + 0.25 * min(prev, w)
+
+    if not canon_pair:
+        return {}
+
+    e_src_l: list[int] = []
+    e_dst_l: list[int] = []
+    e_w_l: list[float] = []
+    synth_rev_pairs: list[tuple[int, int]] = []  # (orig_u, orig_v) where (v->u) is synthetic
+    rev_scale = max(0.0, min(1.0, float(reverse_weight)))
+    for (u, d), w in canon_pair.items():
+        e_src_l.append(u)
+        e_dst_l.append(d)
+        e_w_l.append(w)
+        if rev_scale > 0.0 and (d, u) not in canon_pair:
+            e_src_l.append(d)
+            e_dst_l.append(u)
+            e_w_l.append(w * rev_scale)
+            synth_rev_pairs.append((u, d))
+
+    src_arr = np.asarray(e_src_l, dtype=np.int32)
+    dst_arr = np.asarray(e_dst_l, dtype=np.int32)
+    w_arr = np.asarray(e_w_l, dtype=np.float64)
+
     in_sum = np.zeros(n, dtype=np.float64)
-    np.add.at(in_sum, lifted.edge_dst, lifted.edge_weight.astype(np.float64))
-    norm_w = lifted.edge_weight.astype(np.float64) / np.maximum(in_sum[lifted.edge_dst], 1e-6)
+    np.add.at(in_sum, dst_arr, w_arr)
+    norm_w = w_arr / np.maximum(in_sum[dst_arr], 1e-9)
+    edge_norm_map: dict[tuple[int, int], float] = {
+        (int(u), int(d)): float(nw)
+        for u, d, nw in zip(src_arr.tolist(), dst_arr.tolist(), norm_w.tolist(), strict=True)
+    }
 
     state = s_norm.copy()
-    for _ in range(max(1, min(4, steps))):
+    prev_state = np.zeros(n, dtype=np.float64)
+    n_steps = max(1, min(4, int(steps)))
+    for step_i in range(n_steps):
         msg = np.zeros(n, dtype=np.float64)
-        np.add.at(msg, lifted.edge_dst, state[lifted.edge_src] * norm_w)
+        np.add.at(msg, dst_arr, state[src_arr] * norm_w)
+        # Cancel immediate 2-hop synthetic reverse echo back to pure origin nodes.
+        if step_i >= 1 and synth_rev_pairs:
+            for orig_u, orig_v in synth_rev_pairs:
+                w_fwd = edge_norm_map.get((orig_u, orig_v), 0.0)
+                w_rev = edge_norm_map.get((orig_v, orig_u), 0.0)
+                echo_u = alpha * prev_state[orig_u] * w_fwd * w_rev
+                if echo_u > 0.0:
+                    msg[orig_u] = max(0.0, msg[orig_u] - echo_u)
+                echo_v = alpha * prev_state[orig_v] * w_rev * w_fwd
+                if echo_v > 0.0:
+                    msg[orig_v] = max(0.0, msg[orig_v] - echo_v)
+        prev_state = state
         state = (1.0 - alpha) * s_norm + alpha * msg
 
-    # Return strictly the incremental graph-propagated delta in [0, 1]
     prop = np.maximum(0.0, state - (1.0 - alpha) * s_norm)
     max_p = float(np.max(prop))
     if max_p <= 1e-12:
@@ -549,8 +836,24 @@ def rank_lifted_repo_map(
     *,
     max_files: int = 40,
     max_symbols_per_file: int = 6,
+    seed_weights: dict[int, float] | None = None,
+    deadline_monotonic: float | None = None,
 ) -> list[RepoMapEntry]:
-    """Compute a deterministic Aider-style PageRank RepoMap over degree-ranked structural hubs."""
+    """Compute a deterministic, mass-conserving PageRank RepoMap over structural hubs.
+
+    When `seed_weights` is None, computes global structural PageRank and caches per immutable
+    snapshot. When `seed_weights` is provided, computes query-personalized PageRank without
+    polluting the global snapshot cache.
+    """
+    ckey_pref = _snap_cache_prefix(snap.conn, snap)
+    rm_key = (ckey_pref, int(max_files), int(max_symbols_per_file))
+    if seed_weights is None and ckey_pref:
+        with _STRUCT_CACHE_LOCK:
+            cached = _REPO_MAP_CACHE.get(rm_key)
+            if cached is not None:
+                _REPO_MAP_CACHE.move_to_end(rm_key)
+                return list(cached)
+
     top_rows = select_top_structural_file_ids(
         snap.conn,
         limit=1000,
@@ -572,40 +875,62 @@ def rank_lifted_repo_map(
 
     fids = [r[0] for r in top_rows]
     meta_by_id = {r[0]: (r[1], r[2]) for r in top_rows}
-    lifted = build_lifted_file_subgraph(snap, fids, max_edges=16384)
+    if seed_weights:
+        missing_seeds = [int(fid) for fid in seed_weights if int(fid) not in meta_by_id][:64]
+        if missing_seeds:
+            ph_ms = ",".join("?" for _ in missing_seeds)
+            for mr in snap.conn.execute(
+                f"SELECT file_id, path, language FROM files WHERE file_id IN ({ph_ms})",
+                missing_seeds,
+            ).fetchall():
+                mfid = int(mr[0])
+                fids.append(mfid)
+                meta_by_id[mfid] = (str(mr[1]), str(mr[2]))
+
+    lifted = build_lifted_file_subgraph(
+        snap, fids, max_edges=16384, deadline_monotonic=deadline_monotonic
+    )
 
     n = len(fids)
     f2i = {fid: i for i, fid in enumerate(fids)}
-    pr = np.full(n, 1.0 / max(1, n), dtype=np.float64)
     in_deg: dict[int, int] = defaultdict(int)
     out_deg: dict[int, int] = defaultdict(int)
 
-    if lifted.edges:
-        out_w = np.zeros(n, dtype=np.float64)
-        e_u: list[int] = []
-        e_v: list[int] = []
-        e_w: list[float] = []
-        for le in lifted.edges:
-            u = f2i.get(le.src_file_id)
-            v = f2i.get(le.dst_file_id)
-            if u is None or v is None:
-                continue
-            out_deg[le.src_file_id] += 1
-            in_deg[le.dst_file_id] += 1
-            e_u.append(u)
-            e_v.append(v)
-            e_w.append(max(0.05, le.weight))
-            out_w[u] += max(0.05, le.weight)
-        if e_u:
-            u_arr = np.asarray(e_u, dtype=np.int32)
-            v_arr = np.asarray(e_v, dtype=np.int32)
-            w_arr = np.asarray(e_w, dtype=np.float64) / np.maximum(out_w[u_arr], 1e-9)
-            damping = 0.85
-            base_pr = (1.0 - damping) / n
-            for _ in range(12):
-                nxt = np.full(n, base_pr, dtype=np.float64)
-                np.add.at(nxt, v_arr, damping * pr[u_arr] * w_arr)
-                pr = nxt
+    # Deduplicate canonical (u, v) pairs with diminishing returns for multi-relation links.
+    pair_w: dict[tuple[int, int], float] = {}
+    for le in lifted.edges:
+        u = f2i.get(le.src_file_id)
+        v = f2i.get(le.dst_file_id)
+        if u is None or v is None or u == v:
+            continue
+        out_deg[le.src_file_id] += 1
+        in_deg[le.dst_file_id] += 1
+        w = max(0.05, float(le.weight))
+        prev = pair_w.get((u, v))
+        pair_w[(u, v)] = w if prev is None else max(prev, w) + 0.25 * min(prev, w)
+
+    pers_vec: np.ndarray | None = None
+    if seed_weights:
+        pers_vec = np.zeros(n, dtype=np.float64)
+        for fid, sc in seed_weights.items():
+            idx = f2i.get(int(fid))
+            if idx is not None and math.isfinite(sc) and sc > 0.0:
+                pers_vec[idx] = float(sc)
+        if float(np.sum(pers_vec)) <= 1e-15:
+            pers_vec = None
+
+    pr_res = compute_sparse_pagerank(
+        n,
+        [k[0] for k in pair_w],
+        [k[1] for k in pair_w],
+        list(pair_w.values()),
+        personalization=pers_vec,
+        alpha=0.85,
+        max_iter=100,
+        tol=1e-7,
+        deadline_monotonic=deadline_monotonic,
+    )
+    pr = pr_res.scores
 
     ranked_indices = sorted(
         range(n),
@@ -645,6 +970,11 @@ def rank_lifted_repo_map(
                 symbols=tuple(syms_by_file.get(fid, ())),
             )
         )
+    if seed_weights is None and ckey_pref:
+        with _STRUCT_CACHE_LOCK:
+            while len(_REPO_MAP_CACHE) >= _STRUCT_CACHE_MAX:
+                _REPO_MAP_CACHE.popitem(last=False)
+            _REPO_MAP_CACHE[rm_key] = list(entries)
     return entries
 
 
@@ -655,9 +985,13 @@ __all__ = [
     "LiftedEdge",
     "LiftedFileGraph",
     "LiftedRelation",
+    "PageRankResult",
     "RepoMapEntry",
     "build_lifted_file_subgraph",
+    "clear_lifted_caches",
     "compute_lifted_node_features",
+    "compute_personalized_lifted_pagerank",
+    "compute_sparse_pagerank",
     "propagate_lifted_scores",
     "rank_lifted_repo_map",
     "select_top_structural_file_ids",

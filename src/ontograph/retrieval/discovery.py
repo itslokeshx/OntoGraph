@@ -12,6 +12,7 @@ from ontograph.graph.ontology import (
     DIRECTIONAL_RELATION_NAMES,
     NodeKind,
     RelationFamily,
+    is_reverse_relation,
     relation_family_from_directional,
     reverse_relation_id,
 )
@@ -76,8 +77,28 @@ class DiscoveryOutput:
     stats: DiscoveryStats = field(default_factory=DiscoveryStats)
 
 
-def _priority_families(regime_hint: str, has_failing_test: bool, has_ui_hint: bool) -> set[int]:
+def _priority_families(
+    regime_hint: str,
+    has_failing_test: bool,
+    has_ui_hint: bool,
+    task_hint: str | None = None,
+) -> set[int]:
     """Return prioritized forward RelationFamily IDs (all trusted families remain eligible)."""
+    if task_hint in ("refactoring", "change_impact"):
+        return {
+            int(RelationFamily.CALLS),
+            int(RelationFamily.IMPORTS),
+            int(RelationFamily.INHERITS),
+            int(RelationFamily.TESTS),
+        }
+    if task_hint in ("feature", "feature_implementation"):
+        return {
+            int(RelationFamily.IMPORTS),
+            int(RelationFamily.INHERITS),
+            int(RelationFamily.CALLS),
+            int(RelationFamily.HTTP_LINK),
+            int(RelationFamily.UI_LINK),
+        }
     if has_failing_test:
         return {
             int(RelationFamily.TESTS),
@@ -92,7 +113,7 @@ def _priority_families(regime_hint: str, has_failing_test: bool, has_ui_hint: bo
             int(RelationFamily.CALLS),
             int(RelationFamily.IMPORTS),
         }
-    if regime_hint == "verified_path_or_trace":
+    if regime_hint == "verified_path_or_trace" or task_hint == "diagnostic":
         return {
             int(RelationFamily.CALLS),
             int(RelationFamily.HTTP_LINK),
@@ -110,11 +131,15 @@ def discover_graph_candidates(
     *,
     existing_file_ids: set[int],
     evidence_symbol_ids: Sequence[int] = (),
+    seed_weights: dict[int, float] | None = None,
+    task_hint: str | None = None,
     max_new_files: int = 64,
     max_hops: int = 2,
     per_node_fanout: int = MAX_FANOUT_PER_NODE,
     per_family_fanout: int = MAX_PER_FAMILY_FANOUT,
     max_scan_edges: int = MAX_SCAN_EDGES_DEFAULT,
+    max_visited_nodes: int = 1024,
+    hub_degree_cap: int = 64,
     regime_hint: str = "ordinary_nl",
     has_failing_test: bool = False,
     has_ui_hint: bool = False,
@@ -293,21 +318,49 @@ def discover_graph_candidates(
     out.stats.seed_nodes_used = len(seed_nodes)
     out.seed_node_ids = [nid for nid, _ in seed_nodes]
 
-    priority = _priority_families(regime_hint, has_failing_test, has_ui_hint)
+    priority = _priority_families(regime_hint, has_failing_test, has_ui_hint, task_hint=task_hint)
+    prefer_incoming = task_hint in ("refactoring", "change_impact")
+    norm_seed_w: dict[int, float] = {}
+    if seed_weights:
+        max_sw = max(
+            (float(v) for v in seed_weights.values() if math.isfinite(v) and v > 0.0),
+            default=0.0,
+        )
+        if max_sw > 1e-12:
+            norm_seed_w = {
+                int(k): max(0.15, min(1.0, float(v) / max_sw))
+                for k, v in seed_weights.items()
+                if math.isfinite(v) and v > 0.0
+            }
     visited_nodes: set[int] = {nid for nid, _ in seed_nodes}
-    frontier: list[tuple[int, int, float, tuple[str, ...]]] = [
-        (nid, orig_fid, 1.0, ()) for nid, orig_fid in seed_nodes
+    # (node_id, origin_file_id, score, edge_sequence, last_step=(prev_node, fam, was_rev) | None)
+    frontier: list[
+        tuple[int, int, float, tuple[str, ...], tuple[int, int, bool] | None]
+    ] = [
+        (nid, orig_fid, norm_seed_w.get(orig_fid, 1.0), (), None)
+        for nid, orig_fid in seed_nodes
     ]
     discovered_files: dict[int, DiscoveredFile] = {}
     out.visited_node_ids = [nid for nid, _ in seed_nodes]
 
-    def _collect_incident(cur_id: int) -> list[tuple[int, int, float, float]]:
-        """Collect (dst_node_id, directional_id, conf, dampened_weight), skipping self-loops."""
+    def _collect_incident(
+        cur_id: int, last_step: tuple[int, int, bool] | None
+    ) -> list[tuple[int, int, float, float]]:
+        """Collect (dst_node_id, directional_id, conf, dampened_weight), skipping self-loops
+        and immediate synthetic inverse-edge bounce-backs."""
         dense = reader.dense_index(cur_id)
         if dense is None:
             return []
         deg_u = reader.out_degree(dense) + reader.in_degree(dense)
         raw: list[tuple[int, int, float, float]] = []
+        seen_inc: set[tuple[int, int]] = set()
+        hcap = max(8, int(hub_degree_cap))
+
+        def _hub_damp(c_val: float, deg_v: int) -> float:
+            d_base = c_val / math.sqrt((1 + deg_u) * (1 + deg_v))
+            if deg_v > hcap:
+                d_base *= math.sqrt(hcap / float(deg_v))
+            return d_base
 
         # Outgoing CSR
         s_out = int(reader.indptr[dense])
@@ -326,10 +379,22 @@ def discover_graph_candidates(
                 out.stats.self_loops_skipped += 1
                 continue
             rel_id = int(reader.edge_type[pos])
+            fam = int(relation_family_from_directional(rel_id))
+            if (
+                last_step is not None
+                and dst_id == last_step[0]
+                and fam == last_step[1]
+                and last_step[2]
+            ):
+                # Block immediate reverse->forward bounce along the exact same canonical edge.
+                continue
+            inc_k = (dst_id, rel_id)
+            if inc_k in seen_inc:
+                continue
+            seen_inc.add(inc_k)
             c = float(reader.conf[pos])
             deg_v = reader.out_degree(dst_dense) + reader.in_degree(dst_dense)
-            damp = c / math.sqrt((1 + deg_u) * (1 + deg_v))
-            raw.append((dst_id, rel_id, c, damp))
+            raw.append((dst_id, rel_id, c, _hub_damp(c, deg_v)))
 
         # Incoming CSC
         if not out.stats.scan_cap_hit:
@@ -349,10 +414,25 @@ def discover_graph_candidates(
                     out.stats.self_loops_skipped += 1
                     continue
                 rev_id = int(reader.rev_edge_type[pos])
+                fam = int(relation_family_from_directional(rev_id))
+                if (
+                    last_step is not None
+                    and src_id == last_step[0]
+                    and fam == last_step[1]
+                    and not last_step[2]
+                ):
+                    # Block immediate forward->synthetic-reverse bounce on the exact same edge.
+                    continue
+                inc_k = (src_id, rev_id)
+                if inc_k in seen_inc:
+                    continue
+                seen_inc.add(inc_k)
                 c = float(reader.rev_conf[pos])
                 deg_v = reader.out_degree(src_dense) + reader.in_degree(src_dense)
-                damp = c / math.sqrt((1 + deg_u) * (1 + deg_v))
-                raw.append((src_id, rev_id, c, damp))
+                damp_v = _hub_damp(c, deg_v)
+                if prefer_incoming:
+                    damp_v *= 1.15
+                raw.append((src_id, rev_id, c, damp_v))
 
         # Deterministic ordering: priority family first, then dampened weight, confidence, rel, id
         raw.sort(
@@ -400,17 +480,23 @@ def discover_graph_candidates(
         if deadline_monotonic is not None and time.monotonic() >= deadline_monotonic:
             out.stats.deadline_hit = True
             break
-        if out.stats.scan_cap_hit or len(discovered_files) >= max_new_files:
+        if (
+            out.stats.scan_cap_hit
+            or len(discovered_files) >= max_new_files
+            or len(visited_nodes) >= max_visited_nodes
+        ):
             break
-        next_frontier: list[tuple[int, int, float, tuple[str, ...]]] = []
+        next_frontier: list[
+            tuple[int, int, float, tuple[str, ...], tuple[int, int, bool] | None]
+        ] = []
 
-        for cur_id, orig_fid, cur_score, seq in frontier:
+        for cur_id, orig_fid, cur_score, seq, last_step in frontier:
             if deadline_monotonic is not None and time.monotonic() >= deadline_monotonic:
                 out.stats.deadline_hit = True
                 break
-            if out.stats.scan_cap_hit:
+            if out.stats.scan_cap_hit or len(visited_nodes) >= max_visited_nodes:
                 break
-            neighbors = _collect_incident(cur_id)
+            neighbors = _collect_incident(cur_id, last_step)
             cand_fids = [
                 d_f
                 for dst_id, _rel_id, _conf, _damp in neighbors
@@ -461,11 +547,19 @@ def discover_graph_candidates(
                                     out.stats.discovered_by_family.get(rel_name, 0) + 1
                                 )
 
-                if dst_id not in visited_nodes:
+                if dst_id not in visited_nodes and len(visited_nodes) < max_visited_nodes:
                     visited_nodes.add(dst_id)
                     out.visited_node_ids.append(dst_id)
                     if hop < max_hops and len(next_frontier) < max_new_files * 6:
-                        next_frontier.append((dst_id, orig_fid, step_score, (*seq, rel_name)))
+                        next_frontier.append(
+                            (
+                                dst_id,
+                                orig_fid,
+                                step_score,
+                                (*seq, rel_name),
+                                (cur_id, fam, is_reverse_relation(rel_id)),
+                            )
+                        )
 
         next_frontier.sort(key=lambda t: (-t[2], t[0]))
         frontier = next_frontier
