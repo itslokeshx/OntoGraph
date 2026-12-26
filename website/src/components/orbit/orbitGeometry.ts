@@ -1,13 +1,4 @@
-import {
-  FOUR_PI,
-  LOGO_NODE_CENTERS,
-  SECRET_GRAPH_NODES,
-  TWO_PI,
-  evaluateOfficialLogoPoint,
-  evaluateSecretGraphPoint,
-  evaluateSheetFrame,
-  evaluateTubeFrame,
-} from "./orbitMath";
+import { FOUR_PI, TWO_PI, evaluateTubeFrame } from "./orbitMath";
 
 export type OrbitQuality = "high" | "medium" | "low";
 
@@ -20,9 +11,9 @@ export interface QualityProfile {
 }
 
 export const QUALITY_PROFILES: Record<OrbitQuality, QualityProfile> = {
-  high: { strands: 60, samplesPerLoop: 210, shellU: 144, shellV: 14, maxDpr: 2.0 },
-  medium: { strands: 48, samplesPerLoop: 176, shellU: 116, shellV: 12, maxDpr: 1.5 },
-  low: { strands: 34, samplesPerLoop: 132, shellU: 88, shellV: 10, maxDpr: 1.25 },
+  high: { strands: 64, samplesPerLoop: 210, shellU: 136, shellV: 20, maxDpr: 2.0 },
+  medium: { strands: 52, samplesPerLoop: 176, shellU: 112, shellV: 16, maxDpr: 1.5 },
+  low: { strands: 36, samplesPerLoop: 132, shellU: 84, shellV: 12, maxDpr: 1.25 },
 };
 
 export interface MeshData<I extends Uint16Array | Uint32Array> {
@@ -31,14 +22,8 @@ export interface MeshData<I extends Uint16Array | Uint32Array> {
   indexCount: number;
 }
 
-export interface BeaconData {
-  vertices: Float32Array;
-  count: number;
-}
-
 export const SHELL_STRIDE_FLOATS = 14;
-export const FILAMENT_STRIDE_FLOATS = 30;
-export const BEACON_STRIDE_FLOATS = 6;
+export const FILAMENT_STRIDE_FLOATS = 18;
 
 export function buildShellGeometry(profile: QualityProfile): MeshData<Uint16Array> {
   const segU = profile.shellU;
@@ -53,8 +38,9 @@ export function buildShellGeometry(profile: QualityProfile): MeshData<Uint16Arra
     const uNorm = iu / segU;
     const u = uNorm * TWO_PI;
     for (let iv = 0; iv <= segV; iv++) {
-      const vNorm = (iv / segV) * 2.0 - 1.0;
-      const f = evaluateSheetFrame(u, vNorm);
+      const vFrac = iv / segV;
+      const phi = vFrac * TWO_PI;
+      const f = evaluateTubeFrame(u, phi);
       vertices[ptr++] = f.pos[0];
       vertices[ptr++] = f.pos[1];
       vertices[ptr++] = f.pos[2];
@@ -62,7 +48,7 @@ export function buildShellGeometry(profile: QualityProfile): MeshData<Uint16Arra
       vertices[ptr++] = f.norm[1];
       vertices[ptr++] = f.norm[2];
       vertices[ptr++] = uNorm;
-      vertices[ptr++] = vNorm;
+      vertices[ptr++] = Math.cos(phi);
       vertices[ptr++] = f.off[0];
       vertices[ptr++] = f.off[1];
       vertices[ptr++] = f.off[2];
@@ -113,10 +99,7 @@ export function buildFilamentGeometry(profile: QualityProfile): MeshData<Uint32A
       const t = k / samples;
       const u = t * FOUR_PI;
       const f = evaluateTubeFrame(u, phi);
-      const graph = evaluateSecretGraphPoint(t, s, strandCount);
-      const logo = evaluateOfficialLogoPoint(t, strandFrac);
-
-      const flags = (graph.onPath ? 2.0 : 0.0) + (logo.isSignalNode ? 4.0 : 0.0) + (isPrimary ? 8.0 : 0.0);
+      const flags = isPrimary ? 8.0 : 0.0;
       const vCoord = rimCoord * (u > TWO_PI ? -1.0 : 1.0);
 
       for (let sideIdx = 0; sideIdx < 2; sideIdx++) {
@@ -136,18 +119,6 @@ export function buildFilamentGeometry(profile: QualityProfile): MeshData<Uint32A
         vertices[vPtr++] = f.radial[0];
         vertices[vPtr++] = f.radial[1];
         vertices[vPtr++] = f.radial[2];
-        vertices[vPtr++] = graph.pos[0];
-        vertices[vPtr++] = graph.pos[1];
-        vertices[vPtr++] = graph.pos[2];
-        vertices[vPtr++] = graph.tan[0];
-        vertices[vPtr++] = graph.tan[1];
-        vertices[vPtr++] = graph.tan[2];
-        vertices[vPtr++] = logo.pos[0];
-        vertices[vPtr++] = logo.pos[1];
-        vertices[vPtr++] = logo.pos[2];
-        vertices[vPtr++] = logo.tan[0];
-        vertices[vPtr++] = logo.tan[1];
-        vertices[vPtr++] = logo.tan[2];
         vertices[vPtr++] = t;
         vertices[vPtr++] = vCoord;
         vertices[vPtr++] = side * (20.0 + flags) + strandFrac * 0.001 * side;
@@ -166,30 +137,4 @@ export function buildFilamentGeometry(profile: QualityProfile): MeshData<Uint32A
   }
 
   return { vertices, indices, indexCount: indices.length };
-}
-
-export function buildBeaconGeometry(): BeaconData {
-  const total = SECRET_GRAPH_NODES.length + LOGO_NODE_CENTERS.length;
-  const vertices = new Float32Array(total * BEACON_STRIDE_FLOATS);
-  let ptr = 0;
-
-  for (const n of SECRET_GRAPH_NODES) {
-    vertices[ptr++] = n.pos[0];
-    vertices[ptr++] = n.pos[1];
-    vertices[ptr++] = n.pos[2];
-    vertices[ptr++] = n.isTarget ? 1.0 : 0.0;
-    vertices[ptr++] = n.onPath ? 1.0 : 0.0;
-    vertices[ptr++] = 1.0;
-  }
-
-  for (const ln of LOGO_NODE_CENTERS) {
-    vertices[ptr++] = ln.pos[0];
-    vertices[ptr++] = ln.pos[1];
-    vertices[ptr++] = ln.pos[2];
-    vertices[ptr++] = ln.isSignal ? 1.0 : 0.0;
-    vertices[ptr++] = 1.0;
-    vertices[ptr++] = 3.0;
-  }
-
-  return { vertices, count: total };
 }

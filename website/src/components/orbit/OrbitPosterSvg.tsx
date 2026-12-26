@@ -55,8 +55,8 @@ function buildPosterGeometry(): {
     strands.push({
       d,
       stroke: rim > 0.72 ? "#bfc8eb" : rim > 0.35 ? "#949ed6" : "#6175c2",
-      opacity: Number((0.16 + rim * 0.28).toFixed(2)),
-      width: Number((0.64 + rim * 0.26).toFixed(2)),
+      opacity: Number((0.2 + rim * 0.32).toFixed(2)),
+      width: Number((0.95 + rim * 0.38).toFixed(2)),
     });
   }
 

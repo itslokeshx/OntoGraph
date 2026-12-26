@@ -1,9 +1,7 @@
 import {
-  BEACON_STRIDE_FLOATS,
   FILAMENT_STRIDE_FLOATS,
   QUALITY_PROFILES,
   SHELL_STRIDE_FLOATS,
-  buildBeaconGeometry,
   buildFilamentGeometry,
   buildShellGeometry,
   type OrbitQuality,
@@ -12,10 +10,8 @@ import {
   FOUR_PI,
   PINCH_ANGLE,
   RESTING_QUAT,
-  SECRET_GRAPH_NODES,
   SIGNAL_PHI,
   TWO_PI,
-  evaluateLogoPulsePoint,
   evaluateOrbitCenter,
   evaluateTubeFrame,
   mat4FromQuatScaleTranslate,
@@ -26,12 +22,10 @@ import {
   quatIdentity,
   quatMultiply,
   quatNormalize,
-  quatSlerp,
+  type Quat,
   type Vec3,
 } from "./orbitMath";
 import {
-  BEACON_FRAG_GL2,
-  BEACON_VERT_GL2,
   FILAMENT_FRAG_GL2,
   FILAMENT_VERT_GL2,
   FLARE_FRAG_GL2,
@@ -39,8 +33,6 @@ import {
   SHELL_FRAG_GL2,
   SHELL_VERT_GL2,
 } from "./orbitShaders";
-
-type EasterMode = "none" | "graph" | "logo";
 
 interface PulseSlot {
   u0: number;
@@ -51,7 +43,6 @@ interface PulseSlot {
 export interface OrbitControllerCallbacks {
   onReady: (quality: OrbitQuality) => void;
   onFallback: () => void;
-  onModeChange?: (mode: EasterMode) => void;
 }
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -66,10 +57,6 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 function easeOutCubic(t: number): number {
   const c = clamp(t, 0, 1);
   return 1 - Math.pow(1 - c, 3);
-}
-
-function softLimit(v: number, limit: number): number {
-  return limit * Math.tanh(v / limit);
 }
 
 function wrapDist(a: number, b: number): number {
@@ -170,8 +157,6 @@ function selectInitialQuality(gl: WebGL2RenderingContext): OrbitQuality {
 const CAM_DIST = 4.65;
 const FOV_RAD = (34 * Math.PI) / 180;
 const INITIAL_SIGNAL_U = (((PINCH_ANGLE % TWO_PI) + TWO_PI) % TWO_PI) / FOUR_PI;
-const MAX_DRAG_YAW = 0.56;
-const MAX_DRAG_PITCH = 0.44;
 
 export class OrbitController {
   private canvas: HTMLCanvasElement;
@@ -189,7 +174,6 @@ export class OrbitController {
   private shellProg: WebGLProgram | null = null;
   private filamentProg: WebGLProgram | null = null;
   private flareProg: WebGLProgram | null = null;
-  private beaconProg: WebGLProgram | null = null;
 
   private shellVao: WebGLVertexArrayObject | null = null;
   private shellVbo: WebGLBuffer | null = null;
@@ -204,14 +188,9 @@ export class OrbitController {
   private flareVao: WebGLVertexArrayObject | null = null;
   private flareVbo: WebGLBuffer | null = null;
 
-  private beaconVao: WebGLVertexArrayObject | null = null;
-  private beaconVbo: WebGLBuffer | null = null;
-  private beaconCount = 0;
-
   private shellLoc: Record<string, WebGLUniformLocation | null> = {};
   private filLoc: Record<string, WebGLUniformLocation | null> = {};
   private flareLoc: Record<string, WebGLUniformLocation | null> = {};
-  private beaconLoc: Record<string, WebGLUniformLocation | null> = {};
 
   private cssW = 1200;
   private cssH = 800;
@@ -257,10 +236,9 @@ export class OrbitController {
   private centerHoverTarget = 0;
   private centerHoverCur = 0;
 
-  private dragYawRaw = 0;
-  private dragPitchRaw = 0;
-  private dragYawVel = 0;
-  private dragPitchVel = 0;
+  private dragQuat: Quat = quatIdentity();
+  private dragAngVelYaw = 0;
+  private dragAngVelPitch = 0;
   private dragStretchTargetX = 0;
   private dragStretchTargetY = 0;
   private dragStretchCurX = 0;
@@ -285,12 +263,6 @@ export class OrbitController {
   ];
   private pulseCursor = 0;
   private pulseUniformBuf = new Float32Array(12);
-
-  private easterMode: EasterMode = "none";
-  private easterElapsed = 0;
-  private easterStartScrollY = 0;
-  private clickCount = 0;
-  private clickResetTimer = 0;
 
   private lastMvp: Float32Array = new Float32Array(16);
   private slowFrameCount = 0;
@@ -359,7 +331,6 @@ export class OrbitController {
 
     this.statusHost.dataset.orbitReady = "1";
     this.statusHost.dataset.orbitQuality = this.quality;
-    this.statusHost.dataset.orbitMode = this.easterMode;
     this.callbacks.onReady(this.quality);
 
     if (!this.reducedMotion) {
@@ -380,10 +351,6 @@ export class OrbitController {
     if (this.disposed) return;
     this.disposed = true;
     this.stopLoop();
-    if (this.clickResetTimer) {
-      window.clearTimeout(this.clickResetTimer);
-      this.clickResetTimer = 0;
-    }
     this.unbindEvents();
     this.destroyGpuResources();
   }
@@ -392,9 +359,8 @@ export class OrbitController {
     this.shellProg = createProgram(gl, SHELL_VERT_GL2, SHELL_FRAG_GL2);
     this.filamentProg = createProgram(gl, FILAMENT_VERT_GL2, FILAMENT_FRAG_GL2);
     this.flareProg = createProgram(gl, FLARE_VERT_GL2, FLARE_FRAG_GL2);
-    this.beaconProg = createProgram(gl, BEACON_VERT_GL2, BEACON_FRAG_GL2);
 
-    if (!this.shellProg || !this.filamentProg || !this.flareProg || !this.beaconProg) {
+    if (!this.shellProg || !this.filamentProg || !this.flareProg) {
       return false;
     }
 
@@ -402,6 +368,7 @@ export class OrbitController {
       uModel: gl.getUniformLocation(this.shellProg, "uModel"),
       uProj: gl.getUniformLocation(this.shellProg, "uProj"),
       uViewport: gl.getUniformLocation(this.shellProg, "uViewport"),
+      uCenterPx: gl.getUniformLocation(this.shellProg, "uCenterPx"),
       uTime: gl.getUniformLocation(this.shellProg, "uTime"),
       uFlow: gl.getUniformLocation(this.shellProg, "uFlow"),
       uScrollOpen: gl.getUniformLocation(this.shellProg, "uScrollOpen"),
@@ -420,6 +387,7 @@ export class OrbitController {
       uModel: gl.getUniformLocation(this.filamentProg, "uModel"),
       uProj: gl.getUniformLocation(this.filamentProg, "uProj"),
       uViewport: gl.getUniformLocation(this.filamentProg, "uViewport"),
+      uCenterPx: gl.getUniformLocation(this.filamentProg, "uCenterPx"),
       uTime: gl.getUniformLocation(this.filamentProg, "uTime"),
       uFlow: gl.getUniformLocation(this.filamentProg, "uFlow"),
       uScrollOpen: gl.getUniformLocation(this.filamentProg, "uScrollOpen"),
@@ -428,10 +396,6 @@ export class OrbitController {
       uHoverDir: gl.getUniformLocation(this.filamentProg, "uHoverDir"),
       uDragStretch: gl.getUniformLocation(this.filamentProg, "uDragStretch"),
       uPulses: gl.getUniformLocation(this.filamentProg, "uPulses"),
-      uGraphMorph: gl.getUniformLocation(this.filamentProg, "uGraphMorph"),
-      uGraphHighlight: gl.getUniformLocation(this.filamentProg, "uGraphHighlight"),
-      uLogoMorph: gl.getUniformLocation(this.filamentProg, "uLogoMorph"),
-      uLogoWave: gl.getUniformLocation(this.filamentProg, "uLogoWave"),
       uCenterHover: gl.getUniformLocation(this.filamentProg, "uCenterHover"),
       uAppearFibers: gl.getUniformLocation(this.filamentProg, "uAppearFibers"),
       uAppearTwist: gl.getUniformLocation(this.filamentProg, "uAppearTwist"),
@@ -448,18 +412,10 @@ export class OrbitController {
       uProj: gl.getUniformLocation(this.flareProg, "uProj"),
       uWorldPos: gl.getUniformLocation(this.flareProg, "uWorldPos"),
       uWorldTan: gl.getUniformLocation(this.flareProg, "uWorldTan"),
+      uDragShift: gl.getUniformLocation(this.flareProg, "uDragShift"),
       uViewport: gl.getUniformLocation(this.flareProg, "uViewport"),
       uSizePx: gl.getUniformLocation(this.flareProg, "uSizePx"),
       uIntensity: gl.getUniformLocation(this.flareProg, "uIntensity"),
-    };
-
-    this.beaconLoc = {
-      uModel: gl.getUniformLocation(this.beaconProg, "uModel"),
-      uProj: gl.getUniformLocation(this.beaconProg, "uProj"),
-      uDpr: gl.getUniformLocation(this.beaconProg, "uDpr"),
-      uGraphReveal: gl.getUniformLocation(this.beaconProg, "uGraphReveal"),
-      uGraphHighlight: gl.getUniformLocation(this.beaconProg, "uGraphHighlight"),
-      uLogoMorph: gl.getUniformLocation(this.beaconProg, "uLogoMorph"),
     };
 
     return true;
@@ -507,7 +463,7 @@ export class OrbitController {
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, fil.indices, gl.STATIC_DRAW);
 
     const fStride = FILAMENT_STRIDE_FLOATS * 4;
-    for (let loc = 0; loc <= 9; loc++) {
+    for (let loc = 0; loc <= 5; loc++) {
       gl.enableVertexAttribArray(loc);
       gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, fStride, loc * 12);
     }
@@ -522,20 +478,6 @@ export class OrbitController {
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0);
 
-    const beacons = buildBeaconGeometry();
-    this.beaconVao = gl.createVertexArray();
-    this.beaconVbo = gl.createBuffer();
-    if (!this.beaconVao || !this.beaconVbo) return false;
-    gl.bindVertexArray(this.beaconVao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.beaconVbo);
-    gl.bufferData(gl.ARRAY_BUFFER, beacons.vertices, gl.STATIC_DRAW);
-    const bStride = BEACON_STRIDE_FLOATS * 4;
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, bStride, 0);
-    gl.enableVertexAttribArray(1);
-    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, bStride, 12);
-    this.beaconCount = beacons.count;
-
     gl.bindVertexArray(null);
     return true;
   }
@@ -549,8 +491,6 @@ export class OrbitController {
     if (this.filamentIbo) gl.deleteBuffer(this.filamentIbo);
     if (this.flareVao) gl.deleteVertexArray(this.flareVao);
     if (this.flareVbo) gl.deleteBuffer(this.flareVbo);
-    if (this.beaconVao) gl.deleteVertexArray(this.beaconVao);
-    if (this.beaconVbo) gl.deleteBuffer(this.beaconVbo);
     this.shellVao = null;
     this.shellVbo = null;
     this.shellIbo = null;
@@ -559,8 +499,6 @@ export class OrbitController {
     this.filamentIbo = null;
     this.flareVao = null;
     this.flareVbo = null;
-    this.beaconVao = null;
-    this.beaconVbo = null;
   }
 
   private destroyGpuResources(): void {
@@ -570,11 +508,9 @@ export class OrbitController {
     if (this.shellProg) gl.deleteProgram(this.shellProg);
     if (this.filamentProg) gl.deleteProgram(this.filamentProg);
     if (this.flareProg) gl.deleteProgram(this.flareProg);
-    if (this.beaconProg) gl.deleteProgram(this.beaconProg);
     this.shellProg = null;
     this.filamentProg = null;
     this.flareProg = null;
-    this.beaconProg = null;
   }
 
   private measureLayout = (): void => {
@@ -619,15 +555,9 @@ export class OrbitController {
   }
 
   private onScroll = (): void => {
-    const nextY = window.scrollY;
     this.scrollTarget = this.computeScrollTarget();
-
-    if (this.easterMode !== "none" && Math.abs(nextY - this.easterStartScrollY) > 75) {
-      this.setEasterMode("none");
-    }
-
     if (this.reducedMotion && !this.contextLost) {
-      this.scrollCur = this.scrollTarget * 0.1;
+      this.scrollCur = this.scrollTarget;
       this.renderFrame();
     }
   };
@@ -682,8 +612,8 @@ export class OrbitController {
     this.lastDragY = e.clientY;
     this.dragMoved = false;
     this.dragTouchLocked = e.pointerType !== "touch";
-    this.dragYawVel = 0;
-    this.dragPitchVel = 0;
+    this.dragAngVelYaw = 0;
+    this.dragAngVelPitch = 0;
 
     if (e.pointerType !== "touch") {
       try {
@@ -722,12 +652,16 @@ export class OrbitController {
       this.lastDragX = e.clientX;
       this.lastDragY = e.clientY;
 
-      this.dragYawRaw = clamp(this.dragYawRaw + dx * 0.0068, -1.6, 1.6);
-      this.dragPitchRaw = clamp(this.dragPitchRaw + dy * 0.0062, -1.4, 1.4);
-      this.dragYawVel = clamp(dx * 0.055, -2.6, 2.6);
-      this.dragPitchVel = clamp(dy * 0.055, -2.6, 2.6);
-      this.dragStretchTargetX = clamp(totalDx / 180, -0.75, 0.75);
-      this.dragStretchTargetY = clamp(-totalDy / 180, -0.75, 0.75);
+      const yawStep = dx * 0.0092;
+      const pitchStep = dy * 0.0092;
+      const qYaw = quatFromAxisAngle(0, 1, 0, yawStep);
+      const qPitch = quatFromAxisAngle(1, 0, 0, pitchStep);
+      this.dragQuat = quatNormalize(quatMultiply(quatMultiply(qYaw, qPitch), this.dragQuat));
+
+      this.dragAngVelYaw = clamp(yawStep * 48.0, -5.8, 5.8);
+      this.dragAngVelPitch = clamp(pitchStep * 48.0, -5.8, 5.8);
+      this.dragStretchTargetX = clamp(dx / 38, -0.55, 0.55);
+      this.dragStretchTargetY = clamp(-dy / 38, -0.55, 0.55);
     }
   };
 
@@ -737,7 +671,11 @@ export class OrbitController {
     this.endDrag(e.pointerId);
 
     if (wasClick) {
-      this.handleSculptureClick(e.clientX, e.clientY);
+      const u0 = this.findClosestLoopU(e.clientX, e.clientY);
+      this.triggerPulse(u0);
+      if (this.reducedMotion) {
+        this.renderFrame();
+      }
     }
   };
 
@@ -798,53 +736,6 @@ export class OrbitController {
     this.pulseCursor = (this.pulseCursor + 1) % this.pulses.length;
   }
 
-  private setEasterMode(mode: EasterMode): void {
-    this.easterMode = mode;
-    this.easterElapsed = 0;
-    this.easterStartScrollY = window.scrollY;
-    this.statusHost.dataset.orbitMode = mode;
-    this.callbacks.onModeChange?.(mode);
-  }
-
-  private handleSculptureClick(clientX: number, clientY: number): void {
-    const u0 = this.findClosestLoopU(clientX, clientY);
-    this.triggerPulse(u0);
-
-    if (this.reducedMotion) {
-      this.renderFrame();
-      return;
-    }
-
-    if (this.easterMode === "graph" && this.easterElapsed > 0.35 && this.clickCount === 0) {
-      this.setEasterMode("none");
-      return;
-    }
-
-    this.clickCount += 1;
-    if (this.clickResetTimer) {
-      window.clearTimeout(this.clickResetTimer);
-    }
-
-    if (this.clickCount === 2) {
-      this.setEasterMode("graph");
-    } else if (this.clickCount >= 3) {
-      this.clickCount = 0;
-      this.setEasterMode("logo");
-      return;
-    }
-
-    this.clickResetTimer = window.setTimeout(() => {
-      this.clickCount = 0;
-      this.clickResetTimer = 0;
-    }, 380);
-  }
-
-  private onKeyDown = (e: KeyboardEvent): void => {
-    if (e.key === "Escape" && this.easterMode !== "none") {
-      this.setEasterMode("none");
-    }
-  };
-
   private onVisibilityChange = (): void => {
     if (document.hidden) {
       this.stopLoop();
@@ -858,9 +749,8 @@ export class OrbitController {
     if (this.reducedMotion) {
       this.stopLoop();
       this.appearElapsed = 1.0;
-      this.easterMode = "none";
-      this.dragYawRaw = 0;
-      this.dragPitchRaw = 0;
+      this.dragAngVelYaw = 0;
+      this.dragAngVelPitch = 0;
       this.dragStretchCurX = 0;
       this.dragStretchCurY = 0;
       this.renderFrame();
@@ -901,7 +791,6 @@ export class OrbitController {
     window.addEventListener("resize", this.measureLayout, { passive: true });
     window.addEventListener("pointermove", this.onGlobalPointerMove, { passive: true });
     window.addEventListener("blur", this.onWindowBlur);
-    window.addEventListener("keydown", this.onKeyDown);
     document.addEventListener("mouseleave", this.onPointerLeaveWindow);
     document.addEventListener("visibilitychange", this.onVisibilityChange);
 
@@ -941,7 +830,6 @@ export class OrbitController {
     window.removeEventListener("resize", this.measureLayout);
     window.removeEventListener("pointermove", this.onGlobalPointerMove);
     window.removeEventListener("blur", this.onWindowBlur);
-    window.removeEventListener("keydown", this.onKeyDown);
     document.removeEventListener("mouseleave", this.onPointerLeaveWindow);
     document.removeEventListener("visibilitychange", this.onVisibilityChange);
 
@@ -1015,7 +903,7 @@ export class OrbitController {
     this.elapsed += dt;
     this.appearElapsed = Math.min(1.0, this.appearElapsed + dt);
 
-    const scrollAlpha = 1 - Math.exp(-12.0 * dt);
+    const scrollAlpha = 1 - Math.exp(-11.0 * dt);
     this.scrollCur += (this.scrollTarget - this.scrollCur) * scrollAlpha;
 
     const ptrOmega = this.ptrStrengthTarget > 0.01 ? 14.0 : 7.5;
@@ -1046,11 +934,24 @@ export class OrbitController {
     this.centerHoverCur += (this.centerHoverTarget - this.centerHoverCur) * (1 - Math.exp(-8.5 * dt));
 
     if (!this.dragging) {
-      [this.dragYawRaw, this.dragYawVel] = stepCriticallyDamped(this.dragYawRaw, this.dragYawVel, 0, 5.2, dt);
-      [this.dragPitchRaw, this.dragPitchVel] = stepCriticallyDamped(this.dragPitchRaw, this.dragPitchVel, 0, 5.2, dt);
+      if (Math.abs(this.dragAngVelYaw) > 0.001 || Math.abs(this.dragAngVelPitch) > 0.001) {
+        const qYaw = quatFromAxisAngle(0, 1, 0, this.dragAngVelYaw * dt);
+        const qPitch = quatFromAxisAngle(1, 0, 0, this.dragAngVelPitch * dt);
+        this.dragQuat = quatNormalize(quatMultiply(quatMultiply(qYaw, qPitch), this.dragQuat));
+        const damp = Math.exp(-3.4 * dt);
+        this.dragAngVelYaw *= damp;
+        this.dragAngVelPitch *= damp;
+      } else {
+        this.dragAngVelYaw = 0;
+        this.dragAngVelPitch = 0;
+      }
+    } else {
+      const targetDecay = Math.exp(-10.0 * dt);
+      this.dragStretchTargetX *= targetDecay;
+      this.dragStretchTargetY *= targetDecay;
     }
 
-    const stretchOmega = this.dragging ? 16.0 : 6.8;
+    const stretchOmega = this.dragging ? 15.0 : 7.5;
     [this.dragStretchCurX, this.dragStretchVelX] = stepCriticallyDamped(
       this.dragStretchCurX,
       this.dragStretchVelX,
@@ -1066,11 +967,8 @@ export class OrbitController {
       dt
     );
 
-    const scrollOpen = smoothstep(0.0, 0.48, this.scrollCur);
-    let signalSpeed = (1 / 8.8) * (1 + scrollOpen * 0.45 + this.centerHoverCur * 0.65);
-    if (this.easterMode === "logo" && this.easterElapsed < 0.24) {
-      signalSpeed = 0;
-    }
+    const scrollExit = smoothstep(0.06, 0.54, this.scrollCur);
+    const signalSpeed = (1 / 8.8) * (1 + scrollExit * 0.4 + this.centerHoverCur * 0.65);
     this.signalU = (this.signalU + signalSpeed * dt) % 1;
 
     for (let i = 0; i < this.pulses.length; i++) {
@@ -1081,115 +979,82 @@ export class OrbitController {
         p.active = false;
       }
     }
-
-    if (this.easterMode === "graph") {
-      this.easterElapsed += dt;
-      if (this.easterElapsed >= 2.25) {
-        this.setEasterMode("none");
-      }
-    } else if (this.easterMode === "logo") {
-      this.easterElapsed += dt;
-      if (this.easterElapsed >= 2.05) {
-        this.setEasterMode("none");
-      }
-    }
   }
 
   private renderFrame(): void {
     const gl = this.gl;
-    if (!gl || !this.shellProg || !this.filamentProg || !this.flareProg || !this.beaconProg) {
+    if (!gl || !this.shellProg || !this.filamentProg || !this.flareProg) {
       return;
     }
 
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
 
-    const s = this.reducedMotion ? 0 : this.scrollCur;
+    const s = this.scrollCur;
     this.statusHost.dataset.orbitScroll = s.toFixed(2);
 
-    const scrollOpen = smoothstep(0.0, 0.48, s);
+    const scrollOpacity = 1.0 - smoothstep(0.14, 0.54, s);
+    this.statusHost.dataset.orbitOpacity = scrollOpacity.toFixed(2);
+    if (scrollOpacity < 0.005) {
+      return;
+    }
+
+    const scrollExit = this.reducedMotion ? 0 : smoothstep(0.06, 0.54, s);
     const flowWeight = this.reducedMotion ? 0 : 1;
-
-    let graphMorph = 0;
-    let graphReveal = 0;
-    let graphHighlight = 0;
-    if (this.easterMode === "graph") {
-      const t = this.easterElapsed;
-      const enter = easeOutCubic(t / 0.34);
-      const exit = 1 - smoothstep(1.82, 2.25, t);
-      graphMorph = enter * exit;
-      graphReveal = smoothstep(0.18, 0.50, t) * exit;
-      graphHighlight = smoothstep(0.32, 0.66, t) * exit;
-    }
-
-    let logoMorph = 0;
-    let logoWave = 0;
-    let logoPulse = -1;
-    if (this.easterMode === "logo") {
-      const t = this.easterElapsed;
-      if (t < 0.28) {
-        logoWave = clamp(t / 0.26, 0.001, 0.999);
-      }
-      const enter = easeOutCubic((t - 0.14) / 0.42);
-      const exit = 1 - smoothstep(1.62, 2.05, t);
-      logoMorph = enter * exit;
-      if (t >= 0.58 && t <= 1.62) {
-        logoPulse = clamp((t - 0.58) / 0.96, 0, 1);
-      }
-    }
 
     const appearShell = this.reducedMotion ? 1 : easeOutCubic(this.appearElapsed / 0.16);
     const appearFibers = this.reducedMotion ? 1 : easeOutCubic((this.appearElapsed - 0.08) / 0.38);
     const appearTwist = this.reducedMotion ? 0 : 1 - easeOutCubic((this.appearElapsed - 0.14) / 0.5);
     const appearSignal = this.reducedMotion ? 1 : smoothstep(0.56, 0.78, this.appearElapsed);
 
-    const idleYaw = this.reducedMotion ? 0 : Math.sin((this.elapsed * TWO_PI) / 17.5) * 0.052;
-    const idlePitch = this.reducedMotion ? 0 : Math.cos((this.elapsed * TWO_PI) / 14.6) * 0.036;
+    const idleYaw = this.reducedMotion ? 0 : Math.sin((this.elapsed * TWO_PI) / 17.5) * 0.048;
+    const idlePitch = this.reducedMotion ? 0 : Math.cos((this.elapsed * TWO_PI) / 14.6) * 0.034;
     const idleFloatPx = this.reducedMotion ? 0 : Math.sin((this.elapsed * TWO_PI) / 8.4) * 3.8;
 
-    const ptrYaw = this.ptrCurX * 0.135;
-    const ptrPitch = this.ptrCurY * 0.095;
+    const ptrYaw = this.ptrCurX * 0.125;
+    const ptrPitch = this.ptrCurY * 0.09;
     const ptrShiftPxX = this.ptrCurX * 7.5;
     const ptrShiftPxY = this.ptrCurY * 5.5;
 
-    const scrollYaw = scrollOpen * 0.14;
-    const scrollPitch = -scrollOpen * 0.08 + this.centerHoverCur * 0.045;
+    const scrollYaw = scrollExit * 0.18;
+    const scrollPitch = -scrollExit * 0.24 + this.centerHoverCur * 0.045;
 
-    const dragYaw = softLimit(this.dragYawRaw, MAX_DRAG_YAW);
-    const dragPitch = softLimit(this.dragPitchRaw, MAX_DRAG_PITCH);
-
-    const morphMax = Math.max(graphMorph, logoMorph);
-    const activeYaw = softLimit(idleYaw + ptrYaw + scrollYaw + dragYaw, 0.62) * (1 - morphMax);
-    const activePitch = softLimit(idlePitch + ptrPitch + scrollPitch + dragPitch, 0.48) * (1 - morphMax);
-
-    const dynamicQuat = quatNormalize(
-      quatMultiply(quatFromAxisAngle(0, 1, 0, activeYaw), quatFromAxisAngle(1, 0, 0, activePitch))
+    const ambientQuat = quatNormalize(
+      quatMultiply(
+        quatFromAxisAngle(0, 1, 0, idleYaw + ptrYaw + scrollYaw),
+        quatFromAxisAngle(1, 0, 0, idlePitch + ptrPitch + scrollPitch)
+      )
     );
 
-    const restBlended = quatSlerp(quatIdentity(), RESTING_QUAT, 1 - morphMax * 0.88);
-    const finalQuat = quatNormalize(quatMultiply(dynamicQuat, restBlended));
+    const baseQuat = quatNormalize(quatMultiply(this.dragQuat, RESTING_QUAT));
+    const finalQuat = quatNormalize(quatMultiply(ambientQuat, baseQuat));
 
     const aspect = this.cssW / Math.max(1, this.cssH);
     const halfViewH = CAM_DIST * Math.tan(FOV_RAD * 0.5);
     const worldPerPx = (2 * halfViewH) / Math.max(1, this.cssH);
 
-    const scrollParallaxPx = s * 22.0;
+    const scrollLiftPx = -scrollExit * 36.0;
     const cx = this.anchorCx + ptrShiftPxX;
-    const cy = this.anchorCy + idleFloatPx + ptrShiftPxY + scrollParallaxPx;
+    const cy = this.anchorCy + idleFloatPx + ptrShiftPxY + scrollLiftPx;
+    const centerPxX = cx;
+    const centerPxY = this.cssH - cy;
 
     const tx = (cx - this.cssW * 0.5) * worldPerPx;
     const ty = (this.cssH * 0.5 - cy) * worldPerPx;
-    const scale = this.anchorSize * 0.342 * worldPerPx * (1 + appearTwist * 0.03);
+    const exitScale = 1.0 - scrollExit * 0.2;
+    const scale = this.anchorSize * 0.336 * worldPerPx * (1 + appearTwist * 0.03) * exitScale;
 
     const proj = mat4Perspective(FOV_RAD, aspect, 0.5, 24.0);
     const model = mat4FromQuatScaleTranslate(finalQuat, scale, scale, scale, tx, ty, -CAM_DIST);
     this.lastMvp = mat4Multiply(proj, model);
 
-    const shellOpacity = appearShell * (1 - smoothstep(0.0, 0.3, morphMax));
-    const signalAlpha = appearSignal * (1 - graphMorph) * (1 - logoMorph);
-    const ptrEff = this.ptrStrengthCur * (1 - morphMax);
-    const stretchX = this.dragStretchCurX * (1 - morphMax);
-    const stretchY = this.dragStretchCurY * (1 - morphMax);
+    const shellOpacity = appearShell * scrollOpacity;
+    const fiberOpacity = scrollOpacity;
+    const signalAlpha = appearSignal * scrollOpacity;
+    const ptrEff = this.ptrStrengthCur * scrollOpacity;
+    const stretchX = this.dragStretchCurX * scrollOpacity;
+    const stretchY = this.dragStretchCurY * scrollOpacity;
+    const scrollOpen = scrollExit * 0.65;
 
     for (let i = 0; i < 3; i++) {
       const p = this.pulses[i];
@@ -1219,6 +1084,7 @@ export class OrbitController {
       gl.uniformMatrix4fv(this.shellLoc.uModel, false, model);
       gl.uniformMatrix4fv(this.shellLoc.uProj, false, proj);
       gl.uniform2f(this.shellLoc.uViewport, this.cssW, this.cssH);
+      gl.uniform2f(this.shellLoc.uCenterPx, centerPxX, centerPxY);
       gl.uniform1f(this.shellLoc.uTime, this.elapsed);
       gl.uniform1f(this.shellLoc.uFlow, flowWeight);
       gl.uniform1f(this.shellLoc.uScrollOpen, scrollOpen);
@@ -1235,32 +1101,29 @@ export class OrbitController {
     };
 
     const drawFilamentPass = (pass: number) => {
-      if (appearFibers < 0.01) return;
+      if (appearFibers < 0.01 || fiberOpacity < 0.01) return;
       gl.useProgram(this.filamentProg);
       gl.bindVertexArray(this.filamentVao);
       gl.uniformMatrix4fv(this.filLoc.uModel, false, model);
       gl.uniformMatrix4fv(this.filLoc.uProj, false, proj);
       gl.uniform2f(this.filLoc.uViewport, this.cssW, this.cssH);
+      gl.uniform2f(this.filLoc.uCenterPx, centerPxX, centerPxY);
       gl.uniform1f(this.filLoc.uTime, this.elapsed);
-      gl.uniform1f(this.filLoc.uFlow, flowWeight * (1 - morphMax));
-      gl.uniform1f(this.filLoc.uScrollOpen, scrollOpen * (1 - morphMax));
+      gl.uniform1f(this.filLoc.uFlow, flowWeight);
+      gl.uniform1f(this.filLoc.uScrollOpen, scrollOpen);
       gl.uniform2f(this.filLoc.uPointerPx, this.ptrPxCurX, this.ptrPxCurY);
       gl.uniform1f(this.filLoc.uPointerStrength, ptrEff);
       gl.uniform2f(this.filLoc.uHoverDir, this.hoverDirCurX, this.hoverDirCurY);
       gl.uniform2f(this.filLoc.uDragStretch, stretchX, stretchY);
       gl.uniform4fv(this.filLoc.uPulses, this.pulseUniformBuf);
-      gl.uniform1f(this.filLoc.uGraphMorph, graphMorph);
-      gl.uniform1f(this.filLoc.uGraphHighlight, graphHighlight);
-      gl.uniform1f(this.filLoc.uLogoMorph, logoMorph);
-      gl.uniform1f(this.filLoc.uLogoWave, logoWave);
-      gl.uniform1f(this.filLoc.uCenterHover, this.centerHoverCur * (1 - morphMax));
+      gl.uniform1f(this.filLoc.uCenterHover, this.centerHoverCur * scrollOpacity);
       gl.uniform1f(this.filLoc.uAppearFibers, appearFibers);
       gl.uniform1f(this.filLoc.uAppearTwist, appearTwist);
       gl.uniform1f(this.filLoc.uSignalU, this.signalU);
       gl.uniform1f(this.filLoc.uSignalAlpha, signalAlpha);
       gl.uniform1f(this.filLoc.uLineScale, this.cssW < 640 ? 0.92 : 1.0);
       gl.uniform1f(this.filLoc.uCenterZ, -CAM_DIST);
-      gl.uniform1f(this.filLoc.uOpacity, 1.0);
+      gl.uniform1f(this.filLoc.uOpacity, fiberOpacity);
       gl.uniform1f(this.filLoc.uDepthPass, pass);
       gl.drawElements(gl.TRIANGLES, this.filamentIndexCount, gl.UNSIGNED_INT, 0);
     };
@@ -1272,33 +1135,9 @@ export class OrbitController {
 
     gl.blendFunc(gl.ONE, gl.ONE);
 
-    if (graphReveal > 0.01 || logoMorph > 0.4) {
-      gl.useProgram(this.beaconProg);
-      gl.bindVertexArray(this.beaconVao);
-      gl.uniformMatrix4fv(this.beaconLoc.uModel, false, model);
-      gl.uniformMatrix4fv(this.beaconLoc.uProj, false, proj);
-      gl.uniform1f(this.beaconLoc.uDpr, this.dpr);
-      gl.uniform1f(this.beaconLoc.uGraphReveal, graphReveal);
-      gl.uniform1f(this.beaconLoc.uGraphHighlight, graphHighlight);
-      gl.uniform1f(this.beaconLoc.uLogoMorph, logoMorph);
-      gl.drawArrays(gl.POINTS, 0, this.beaconCount);
-    }
-
-    let flarePos: Vec3;
-    let flareTan: Vec3;
-    let flareIntensity = 0;
-    let flareSize = Math.max(24, Math.min(38, this.anchorSize * 0.088));
-
-    if (logoPulse >= 0) {
-      flarePos = evaluateLogoPulsePoint(logoPulse);
-      const nextP = evaluateLogoPulsePoint(Math.min(1, logoPulse + 0.02));
-      flareTan = [nextP[0] - flarePos[0], nextP[1] - flarePos[1], 0.01];
-      flareIntensity = 0.82;
-    } else if (graphHighlight > 0.05) {
-      flarePos = SECRET_GRAPH_NODES[12].pos;
-      flareTan = [1, 0, 0];
-      flareIntensity = graphHighlight * 0.78;
-    } else {
+    const flareIntensity = signalAlpha * 0.82;
+    if (flareIntensity > 0.01) {
+      const flareSize = Math.max(24, Math.min(38, this.anchorSize * 0.088)) * exitScale;
       const uSig = this.signalU * FOUR_PI;
       const sf = evaluateTubeFrame(uSig, SIGNAL_PHI);
       const cPt: Vec3 = [sf.pos[0] - sf.off[0], sf.pos[1] - sf.off[1], sf.pos[2] - sf.off[2]];
@@ -1306,14 +1145,16 @@ export class OrbitController {
       const cPxX = (cProj[0] * 0.5 + 0.5) * this.cssW;
       const cPxY = (cProj[1] * 0.5 + 0.5) * this.cssH;
       const dPtr = Math.hypot(cPxX - this.ptrPxCurX, cPxY - this.ptrPxCurY);
-      const gHover = Math.exp(-Math.pow(dPtr / 128.0, 2.0)) * ptrEff;
+      const gHover = Math.exp(-Math.pow(dPtr / 132.0, 2.0)) * ptrEff;
       const phase = SIGNAL_PHI / Math.PI;
-      const hWave = Math.sin(dPtr * 0.042 - this.elapsed * 3.8 + phase * 0.9) * Math.exp(-dPtr / 185.0) * ptrEff;
+      const hWave = Math.sin(dPtr * 0.042 - this.elapsed * 3.8 + phase * 0.9) * Math.exp(-dPtr / 190.0) * ptrEff;
 
-      const rLen = Math.hypot(cPt[0], cPt[1]) || 1;
-      const r2x = cPt[0] / rLen;
-      const r2y = cPt[1] / rLen;
-      const align = r2x * this.hoverDirCurX + r2y * this.hoverDirCurY;
+      const sdx = cPxX - centerPxX;
+      const sdy = cPxY - centerPxY;
+      const sLen = Math.hypot(sdx, sdy) || 1;
+      const sDirX = sdx / sLen;
+      const sDirY = sdy / sLen;
+      const align = sDirX * this.hoverDirCurX + sDirY * this.hoverDirCurY;
       const opp = smoothstep(-0.1, -0.92, align) * ptrEff;
       const flank = (1 - Math.abs(align)) * ptrEff;
 
@@ -1332,7 +1173,7 @@ export class OrbitController {
         clickDisp += env * osc * env0;
       }
 
-      const scrollWaveBoost = 1 + scrollOpen * 0.45;
+      const scrollWaveBoost = 1 + scrollOpen * 0.4;
       const breathe =
         1 +
         flowWeight *
@@ -1346,38 +1187,35 @@ export class OrbitController {
         gHover * 0.165 -
         opp * 0.072 +
         flank * 0.032 +
-        clickDisp * 0.064;
+        clickDisp * 0.068;
 
       const localSpread =
         breathe *
-        (1 + scrollOpen * 0.24) *
-        (1 + gHover * 0.48 - opp * 0.16 + clickDisp * 0.22);
+        (1 + scrollOpen * 0.18) *
+        (1 + gHover * 0.46 - opp * 0.16 + clickDisp * 0.24);
 
       const surfWave =
         flowWeight * 0.018 * Math.cos(uSig * 2.0 - this.elapsed * 0.64 - phase * 1.35) +
         hWave * 0.026 +
-        clickDisp * 0.018;
+        clickDisp * 0.02;
 
-      const stretchProj = r2x * stretchX + r2y * stretchY;
-      const stretchScale = 0.048 + 0.065 * Math.abs(stretchProj);
-      const xyScale = 1 + scrollOpen * 0.055 + ptrEff * 0.032;
-
-      flarePos = [
-        (cPt[0] + sf.off[0] * localSpread + sf.radial[0] * radialShift + sf.norm[0] * surfWave + stretchX * stretchScale) * xyScale,
-        (cPt[1] + sf.off[1] * localSpread + sf.radial[1] * radialShift + sf.norm[1] * surfWave + stretchY * stretchScale) * xyScale,
-        cPt[2] + sf.off[2] * localSpread + sf.radial[2] * radialShift + sf.norm[2] * surfWave,
+      const pScale = 1 + ptrEff * 0.03;
+      const flarePos: Vec3 = [
+        (cPt[0] + sf.off[0] * localSpread + sf.radial[0] * radialShift + sf.norm[0] * surfWave) * pScale,
+        (cPt[1] + sf.off[1] * localSpread + sf.radial[1] * radialShift + sf.norm[1] * surfWave) * pScale,
+        (cPt[2] + sf.off[2] * localSpread + sf.radial[2] * radialShift + sf.norm[2] * surfWave) * pScale,
       ];
-      flareTan = sf.tan;
-      flareIntensity = signalAlpha * 0.82;
-    }
 
-    if (flareIntensity > 0.01) {
+      const stretchProj = sDirX * stretchX + sDirY * stretchY;
+      const dragShiftScale = 0.042 + 0.055 * Math.abs(stretchProj);
+
       gl.useProgram(this.flareProg);
       gl.bindVertexArray(this.flareVao);
       gl.uniformMatrix4fv(this.flareLoc.uModel, false, model);
       gl.uniformMatrix4fv(this.flareLoc.uProj, false, proj);
       gl.uniform3f(this.flareLoc.uWorldPos, flarePos[0], flarePos[1], flarePos[2]);
-      gl.uniform3f(this.flareLoc.uWorldTan, flareTan[0], flareTan[1], flareTan[2]);
+      gl.uniform3f(this.flareLoc.uWorldTan, sf.tan[0], sf.tan[1], sf.tan[2]);
+      gl.uniform2f(this.flareLoc.uDragShift, stretchX * dragShiftScale, stretchY * dragShiftScale);
       gl.uniform2f(this.flareLoc.uViewport, this.cssW, this.cssH);
       gl.uniform1f(this.flareLoc.uSizePx, flareSize);
       gl.uniform1f(this.flareLoc.uIntensity, flareIntensity);

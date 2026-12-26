@@ -66,7 +66,7 @@ export default function OrbitSculpture() {
             ref={hitRef}
             className="og-orbit-hit"
             role="img"
-            aria-label="Interactive three-dimensional OntoGraph Orbit filament sculpture. Click to emit a golden signal wave, drag to rotate, double-click for dependency graph, or triple-click for logo."
+            aria-label="Interactive three-dimensional OntoGraph Orbit filament sculpture. Click to emit a golden signal wave, or drag to rotate 360 degrees."
           >
             <OrbitPosterSvg visible={!webglReady || fallback} />
           </div>
