@@ -167,7 +167,7 @@ h2 {
 }
 
 .og-muted-line {
-  color: #ccd9ef;
+  color: #c5cff0;
 }
 
 .og-btn {
@@ -207,7 +207,7 @@ h2 {
 .og-btn:focus-visible .og-arrow,
 .og-inline-link:hover .og-arrow,
 .og-inline-link:focus-visible .og-arrow {
-  transform: translateX(2.5px);
+  transform: translateX(3.5px);
 }
 
 .og-inline-link {
@@ -320,9 +320,14 @@ h2 {
 }
 
 .og-btn-primary:hover:not(:disabled) {
-  background-color: #eaf0f8;
-  border-color: #eaf0f8;
-  opacity: 0.92;
+  background-color: #eef3fb;
+  border-color: #eef3fb;
+  transform: translateY(-1.5px);
+}
+
+.og-btn-primary:active:not(:disabled) {
+  transform: translateY(0);
+  opacity: 0.9;
 }
 
 .og-btn-secondary {

@@ -1,5 +1,6 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import OrbitSculpture from "../components/orbit/OrbitSculpture";
 import WhyOntoGraph from "../components/WhyOntoGraph";
 import FrontierBenchmarks from "../components/FrontierBenchmarks";
 import HomeFlowStrip from "../components/HomeFlowStrip";
@@ -12,58 +13,31 @@ import HomeInstallCard from "../components/HomeInstallCard";
   dimBackdrop={false}
 >
   <section
-    data-og-spec="hero · 0 kB Three.js · local WebGL backdrop"
-    style="
-      position: relative;
-      min-height: min(94svh, 860px);
-      display: flex;
-      align-items: center;
-      padding-top: calc(var(--header-h) + clamp(2rem, 5vw, 3.5rem));
-      padding-bottom: clamp(3rem, 7vw, 5rem);
-    "
+    class="og-hero-section"
+    data-orbit-hero="1"
+    data-og-spec="hero · Orbit WebGL2 · 0 external deps"
   >
-    <div
-      aria-hidden="true"
-      style="
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-        background: radial-gradient(62% 72% at 24% 52%, rgba(4, 6, 13, 0.56) 0%, rgba(4, 6, 13, 0.14) 68%, rgba(4, 6, 13, 0) 100%);
-      "
-    />
-    <div class="og-container" style="position: relative; z-index: 1;">
-      <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.4rem; max-width: 760px;">
-        <h1
-          class="og-hero-reveal"
-          style="font-size: var(--text-hero); line-height: 1.03; margin: 0; letter-spacing: -0.04em; max-width: 15.5ch;"
-        >
+    <div class="og-container og-hero-grid">
+      <div class="og-hero-copy">
+        <h1 class="og-hero-reveal og-hero-title">
           Show your agent<br />
           <span class="og-muted-line">where the bug lives.</span>
         </h1>
 
-        <p
-          class="og-hero-reveal-d1"
-          style="margin: 0; font-size: var(--text-lead); color: var(--text-secondary); max-width: 44ch; line-height: 1.58; text-shadow: 0 1px 10px rgba(4, 6, 13, 0.72);"
-        >
+        <p class="og-hero-reveal-d1 og-hero-lead">
           Local code intelligence for AI coding agents. Find relevant code, trace dependencies, and spend fewer tokens.
         </p>
 
-        <div
-          class="og-hero-reveal-d2"
-          style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 0.9rem; padding-top: 0.3rem;"
-        >
-          <a href="#setup" class="og-btn og-btn-primary">
+        <div class="og-hero-reveal-d2 og-hero-cta-row">
+          <a id="hero-primary-cta" href="#setup" class="og-btn og-btn-primary og-hero-cta">
             <span>Get started</span>
-            <span class="og-arrow" aria-hidden="true">→</span>
-          </a>
-          <a href="#benchmarks" class="og-btn og-btn-secondary">View benchmarks</a>
-          <a href="/how-it-works" class="og-inline-link" style="margin-left: 0.25rem;">
-            <span>How it works</span>
             <span class="og-arrow" aria-hidden="true">→</span>
           </a>
         </div>
       </div>
     </div>
+
+    <OrbitSculpture client:load />
   </section>
 
   <section id="why" class="og-section" data-og-spec="why · 4 structural invariants · 1,605 B catalog">
@@ -107,4 +81,87 @@ import HomeInstallCard from "../components/HomeInstallCard";
       <HomeInstallCard client:visible />
     </div>
   </section>
+
+  <style>
+    .og-hero-section {
+      position: relative;
+      min-height: min(94svh, 880px);
+      display: flex;
+      align-items: center;
+      padding-top: calc(var(--header-h) + clamp(1.2rem, 3vw, 2.5rem));
+      padding-bottom: clamp(2.5rem, 6vw, 4.5rem);
+      overflow-x: clip;
+    }
+    .og-hero-grid {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: minmax(0, 55%) minmax(0, 45%);
+      align-items: center;
+      pointer-events: none;
+    }
+    .og-hero-copy {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.5rem;
+      max-width: 660px;
+      pointer-events: auto;
+    }
+    .og-hero-title {
+      font-size: clamp(3.35rem, 5.15vw, 5.15rem);
+      line-height: 1.05;
+      letter-spacing: -0.044em;
+      font-weight: 500;
+      margin: 0;
+    }
+    .og-hero-lead {
+      margin: 0;
+      font-size: clamp(1rem, 1.15vw, 1.1rem);
+      color: rgba(226, 234, 248, 0.88);
+      max-width: 480px;
+      line-height: 1.56;
+      text-shadow: 0 1px 10px rgba(4, 6, 13, 0.65);
+    }
+    .og-hero-cta-row {
+      display: flex;
+      align-items: center;
+      padding-top: 0.35rem;
+    }
+    .og-hero-cta {
+      min-height: 48px;
+      padding-inline: 1.7rem;
+      gap: 0.65rem;
+      font-size: 0.92rem;
+    }
+    @media (max-width: 1180px) {
+      .og-hero-title {
+        font-size: clamp(2.85rem, 4.9vw, 4.15rem);
+      }
+    }
+    @media (max-width: 899px) {
+      .og-hero-section {
+        min-height: auto;
+        flex-direction: column;
+        align-items: stretch;
+        padding-top: calc(var(--header-h) + clamp(2rem, 6vw, 3rem));
+        padding-bottom: clamp(2.25rem, 6vw, 3.5rem);
+      }
+      .og-hero-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .og-hero-copy {
+        gap: 1.15rem;
+        max-width: 100%;
+      }
+      .og-hero-title {
+        font-size: clamp(2.2rem, 9.2vw, 3.35rem);
+        line-height: 1.06;
+        letter-spacing: -0.04em;
+      }
+      .og-hero-lead {
+        font-size: 0.98rem;
+        max-width: 44ch;
+      }
+    }
+  </style>
 </BaseLayout>

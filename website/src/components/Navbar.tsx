@@ -11,6 +11,8 @@ const NAV_LINKS: Array<{ href: string; label: string; secondary?: boolean }> = [
 
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
+  const [heroCtaVisible, setHeroCtaVisible] = useState(true);
+  const [hasHeroCta, setHasHeroCta] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [xrayOn, setXrayOn] = useState(false);
   const [pathname, setPathname] = useState("/");
@@ -34,16 +36,45 @@ export default function Navbar() {
   }, []);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 16);
+    let io: IntersectionObserver | null = null;
+
+    const observeHeroCta = () => {
+      if (io) {
+        io.disconnect();
+        io = null;
+      }
+      const cta = document.getElementById("hero-primary-cta");
+      if (!cta) {
+        setHasHeroCta(false);
+        setHeroCtaVisible(false);
+        return;
+      }
+      setHasHeroCta(true);
+      const rect = cta.getBoundingClientRect();
+      setHeroCtaVisible(rect.bottom > 64 && rect.top < window.innerHeight);
+
+      io = new IntersectionObserver(
+        (entries) => {
+          const visible = entries.some((entry) => entry.isIntersecting);
+          setHeroCtaVisible(visible);
+        },
+        { threshold: 0.1, rootMargin: "-64px 0px 0px 0px" }
+      );
+      io.observe(cta);
+    };
+
+    const onScroll = () => setScrolled(window.scrollY > 28);
     const syncPath = () => {
       setPathname(window.location.pathname || "/");
       setMenuOpen(false);
       onScroll();
+      observeHeroCta();
     };
     syncPath();
     window.addEventListener("scroll", onScroll, { passive: true });
     document.addEventListener("astro:page-load", syncPath);
     return () => {
+      if (io) io.disconnect();
       window.removeEventListener("scroll", onScroll);
       document.removeEventListener("astro:page-load", syncPath);
     };
@@ -117,6 +148,8 @@ export default function Navbar() {
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 
+  const showHeaderCta = !hasHeroCta || !heroCtaVisible;
+
   return (
     <>
       <header
@@ -127,24 +160,15 @@ export default function Navbar() {
           right: 0,
           zIndex: 50,
           height: "var(--header-h)",
-          backgroundColor: scrolled || menuOpen ? "var(--header-glass)" : "transparent",
-          backdropFilter: scrolled || menuOpen ? "blur(24px)" : "none",
-          WebkitBackdropFilter: scrolled || menuOpen ? "blur(24px)" : "none",
+          backgroundColor: scrolled || menuOpen ? "rgba(4, 6, 14, 0.78)" : "transparent",
+          backdropFilter: scrolled || menuOpen ? "blur(12px)" : "none",
+          WebkitBackdropFilter: scrolled || menuOpen ? "blur(12px)" : "none",
           borderBottom: scrolled || menuOpen ? "1px solid var(--border)" : "1px solid transparent",
           transition:
             "background-color var(--dur-standard) var(--ease-standard), border-color var(--dur-standard) var(--ease-standard)",
         }}
       >
-        <div
-          className="og-container"
-          style={{
-            height: "100%",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "1rem",
-          }}
-        >
+        <div className="og-container og-nav-bar">
           <a
             href="/"
             aria-label="OntoGraph home"
@@ -160,6 +184,7 @@ export default function Navbar() {
               fontSize: "0.98rem",
               letterSpacing: "-0.025em",
               minHeight: "40px",
+              justifySelf: "start",
             }}
           >
             <svg
@@ -207,7 +232,7 @@ export default function Navbar() {
           <nav
             aria-label="Primary"
             className="hidden md:flex"
-            style={{ alignItems: "center", gap: "1.65rem" }}
+            style={{ alignItems: "center", gap: "1.65rem", justifySelf: "center" }}
           >
             {NAV_LINKS.map((item) => {
               const active = isActive(item.href);
@@ -234,6 +259,7 @@ export default function Navbar() {
                     paddingLeft: item.secondary ? "0.95rem" : "0",
                     borderLeft: item.secondary ? "1px solid var(--border)" : "none",
                     transition: "color var(--dur-feedback) var(--ease-standard)",
+                    whiteSpace: "nowrap",
                   }}
                   onMouseEnter={(e) => {
                     e.currentTarget.style.color = "var(--text)";
@@ -261,20 +287,33 @@ export default function Navbar() {
             })}
           </nav>
 
-          <div className="hidden md:flex" style={{ alignItems: "center", gap: "0.55rem" }}>
+          <div
+            className="hidden md:flex"
+            style={{ alignItems: "center", gap: "0.5rem", justifySelf: "end" }}
+          >
             <a
               href="https://github.com/itslokeshx/OntoGraph"
               target="_blank"
               rel="noreferrer"
               className="og-btn og-btn-github og-btn-sm"
-              style={{ gap: "0.42rem" }}
+              style={{ gap: "0.42rem", whiteSpace: "nowrap" }}
             >
               <Star size={14} aria-hidden="true" style={{ color: "#dce8ff", fill: "rgba(220, 232, 255, 0.22)" }} />
               <span>Star on GitHub</span>
             </a>
-            <a href="/setup" className="og-btn og-btn-primary og-btn-sm">
-              Get started
-            </a>
+            <div
+              className={showHeaderCta ? "og-nav-cta-slot is-visible" : "og-nav-cta-slot"}
+              aria-hidden={!showHeaderCta}
+            >
+              <a
+                href="/setup"
+                tabIndex={showHeaderCta ? 0 : -1}
+                className="og-btn og-btn-primary og-btn-sm"
+                style={{ whiteSpace: "nowrap" }}
+              >
+                Get started
+              </a>
+            </div>
           </div>
 
           <button
@@ -294,6 +333,7 @@ export default function Navbar() {
               alignItems: "center",
               justifyContent: "center",
               cursor: "pointer",
+              justifySelf: "end",
             }}
           >
             {menuOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
@@ -304,9 +344,9 @@ export default function Navbar() {
           <div
             className="md:hidden"
             style={{
-              backgroundColor: "var(--header-glass)",
-              backdropFilter: "blur(24px)",
-              WebkitBackdropFilter: "blur(24px)",
+              backgroundColor: "rgba(4, 6, 14, 0.94)",
+              backdropFilter: "blur(16px)",
+              WebkitBackdropFilter: "blur(16px)",
               borderBottom: "1px solid var(--border)",
               padding: "0.75rem 1.1rem 1.25rem",
             }}
@@ -422,6 +462,36 @@ export default function Navbar() {
       )}
 
       <style>{`
+        .og-nav-bar {
+          height: 100%;
+          display: grid;
+          grid-template-columns: 1fr auto 1fr;
+          align-items: center;
+          gap: 1rem;
+        }
+        .og-nav-cta-slot {
+          display: inline-flex;
+          overflow: hidden;
+          max-width: 0;
+          opacity: 0;
+          transform: translateX(6px);
+          pointer-events: none;
+          transition:
+            max-width 200ms cubic-bezier(0.22, 1, 0.36, 1),
+            opacity 160ms cubic-bezier(0.22, 1, 0.36, 1),
+            transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .og-nav-cta-slot.is-visible {
+          max-width: 132px;
+          opacity: 1;
+          transform: translateX(0);
+          pointer-events: auto;
+        }
+        @media (max-width: 767px) {
+          .og-nav-bar {
+            grid-template-columns: 1fr auto;
+          }
+        }
         @keyframes ogMarkTrace {
           0% {
             stroke-dashoffset: 22;
