@@ -229,8 +229,9 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
             "compact_gnn"
         ]["bundle_available"]:
             troubleshooting.append(
-                "Compact GNN bundle not found locally (no PyTorch needed for `.npz`); "
-                "`auto` falls back to `lgb_tuned` or deterministic `light_c1`."
+                "Compact GNN weights absent (no PyTorch needed for `.npz`); "
+                "provision locally with `ontograph setup-gnn --from <local_dir>`, "
+                "otherwise `auto` falls back to `lgb_tuned` or deterministic `light_c1`."
             )
         elif not gnn_rt_ok:
             troubleshooting.append(
@@ -284,11 +285,61 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
                 else "light_c1"
             )
         )
+        req_bug_mode = str(getattr(args, "bug_mode", "auto") or "auto")
+        override_unavail = False
+        override_reason: str | None = None
+        selected_ranker = auto_ranker
+        if gnn_backend == "torch" and not torch_pkg:
+            override_unavail = True
+            override_reason = "ONTOGRAPH_GNN_BACKEND=torch requested but torch is not installed"
+        if req_bug_mode == "graph":
+            if bundle_health["compact_gnn"]["bundle_verified"] and gnn_rt_ok:
+                selected_ranker = "compact_gnn"
+            else:
+                override_unavail = True
+                selected_ranker = "light_c1"
+                override_reason = (
+                    "requested --bug-mode graph unavailable "
+                    f"(weights_verified={bundle_health['compact_gnn']['bundle_verified']}, "
+                    f"runtime_ok={gnn_rt_ok})"
+                )
+        elif req_bug_mode == "fast":
+            if bundle_health["lightgbm_tuned"]["bundle_verified"] and lgb_pkg:
+                selected_ranker = "lgb_tuned"
+            else:
+                override_unavail = True
+                selected_ranker = "light_c1"
+                override_reason = (
+                    "requested --bug-mode fast unavailable "
+                    f"(weights_verified={bundle_health['lightgbm_tuned']['bundle_verified']}, "
+                    f"lightgbm={lgb_pkg})"
+                )
+        elif req_bug_mode == "light":
+            selected_ranker = "light_c1"
+
+        gnn_avail = bool(bundle_health["compact_gnn"]["bundle_available"])
+        gnn_ver = bool(bundle_health["compact_gnn"]["bundle_verified"])
+        ranker_diagnostics: dict[str, Any] = {
+            "requested_mode": req_bug_mode,
+            "weights_absent": not gnn_avail,
+            "weights_available": gnn_avail,
+            "weights_verified": gnn_ver,
+            "ranker_selected": selected_ranker,
+            "ranker_lazily_loaded": False,
+            "requested_override_unavailable": override_unavail,
+            "requested_override_reason": override_reason,
+            "normal_c1_fallback": (
+                req_bug_mode == "auto" and selected_ranker == "light_c1" and not override_unavail
+            ),
+            "torch_loaded": "torch" in sys.modules,
+        }
         mcp_info: dict[str, Any] = {
             "installed": mcp_ver is not None,
             "sdk_version": mcp_ver,
             "latest_protocol_version": proto_ver,
             "transports": ["stdio", "streamable-http"],
+            "default_wire_format": "markdown",
+            "default_tool_profile": "compact",
             "tools": [
                 "get_codebase_context",
                 "get_task_context",
@@ -302,6 +353,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
             "default_bug_mode": "auto",
             "active_ranker": None,
             "auto_selected_ranker": auto_ranker,
+            "ranker_diagnostics": ranker_diagnostics,
             "compact_gnn_numpy_torch_free": True,
             "optional_ml": {
                 "lightgbm": lgb_pkg,
@@ -326,9 +378,14 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
             [
                 f"MCP SDK: {mcp_ver or 'NOT INSTALLED (run install script or uv sync --extra mcp)'}"
                 f" | latest_protocol={proto_ver or 'n/a'}",
-                "MCP transports: stdio (default), streamable-http (loopback default)",
-                f"MCP tools: {len(mcp_info['tools'])} read-only | "
-                f"auto_ranker={auto_ranker} | gnn_backend={gnn_backend} "
+                "MCP transports: stdio (default), streamable-http (loopback default) | "
+                "defaults: compact + markdown",
+                f"MCP tools: {len(mcp_info['tools'])} full / 3 compact | "
+                f"selected={selected_ranker} (lazily_loaded=False) | "
+                f"weights={'verified' if gnn_ver else ('unverified' if gnn_avail else 'absent')} | "
+                f"normal_c1_fallback={ranker_diagnostics['normal_c1_fallback']} | "
+                f"override_unavailable={override_unavail}",
+                f"Backends: gnn={gnn_backend} "
                 f"(torch-free={'yes' if gnn_backend == 'numpy' else 'no'}) | "
                 f"semantic={sem_backend} | "
                 f"optional: lgb={lgb_pkg}, torch={torch_pkg}, "
@@ -1709,13 +1766,25 @@ def _cmd_lifecycle(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="ontograph", description="OntoGraph Phase 1 CLI")
+    from ontograph import __version__
+
+    parser = argparse.ArgumentParser(
+        prog="ontograph",
+        description="OntoGraph local-first code intelligence & MCP CLI",
+    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_doc = sub.add_parser("doctor", help="Check runtime, SQLite FTS5, and Tree-sitter ABIs")
     p_doc.add_argument("--mcp", action="store_true", help="Include MCP SDK and server readiness")
     p_doc.add_argument("--workspace", default=None, help="Optional workspace to inspect with --mcp")
     p_doc.add_argument("--model-dir", default=None, help="Optional model bundle root for --mcp")
+    p_doc.add_argument(
+        "--bug-mode",
+        choices=("auto", "fast", "graph", "light"),
+        default="auto",
+        help="Optional bug-localization mode to diagnose with --mcp",
+    )
     p_doc.add_argument("--cache-dir", default=None)
     p_doc.add_argument("--json", action="store_true")
     p_doc.set_defaults(func=_cmd_doctor)
@@ -2064,8 +2133,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_srv.add_argument("--allowed-host", action="append", default=None)
     p_srv.add_argument("--allowed-origin", action="append", default=None)
     p_srv.add_argument("--output-mode", choices=("auto", "structured", "text"), default="auto")
-    p_srv.add_argument("--wire-format", choices=("json", "markdown"), default="json")
-    p_srv.add_argument("--tool-profile", choices=("full", "compact"), default="full")
+    p_srv.add_argument("--wire-format", choices=("json", "markdown"), default="markdown")
+    p_srv.add_argument("--tool-profile", choices=("full", "compact"), default="compact")
     p_srv.add_argument("--budget", default="balanced")
     p_srv.add_argument("--bug-mode", choices=("auto", "fast", "graph", "light"), default="auto")
     p_srv.add_argument("--model-dir", default=None)
@@ -2109,8 +2178,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_cfg.add_argument("--server-name", default="ontograph")
     p_cfg.add_argument("--bug-mode", choices=("auto", "fast", "graph", "light"), default="auto")
     p_cfg.add_argument("--budget", default="balanced")
-    p_cfg.add_argument("--wire-format", choices=("json", "markdown"), default=None)
-    p_cfg.add_argument("--tool-profile", choices=("full", "compact"), default=None)
+    p_cfg.add_argument("--wire-format", choices=("json", "markdown"), default="markdown")
+    p_cfg.add_argument("--tool-profile", choices=("full", "compact"), default="compact")
     p_cfg.add_argument("--show-rules", action="store_true")
     p_cfg.add_argument("--auth-header-env", default=None)
     p_cfg.add_argument(
@@ -2209,6 +2278,27 @@ def build_parser() -> argparse.ArgumentParser:
     p_tray.add_argument("--remove-autostart", action="store_true")
     p_tray.set_defaults(func=_cmd_tray)
 
+    p_gnn = sub.add_parser(
+        "setup-gnn",
+        help="Validate and provision local Pure-NumPy Compact GNN weights (zero PyTorch)",
+    )
+    p_gnn.add_argument(
+        "--from",
+        dest="source",
+        default=None,
+        help="Verified local compact_typed_s42_full_v1 bundle directory",
+    )
+    p_gnn.add_argument("--models-root", default=None, help="Override destination models directory")
+    p_gnn.add_argument(
+        "--online",
+        action="store_true",
+        help="Request online download (blocked while upstream dataset rights remain unapproved)",
+    )
+    p_gnn.add_argument("--dry-run", action="store_true")
+    p_gnn.add_argument("--verify-only", action="store_true")
+    p_gnn.add_argument("--json", action="store_true")
+    p_gnn.set_defaults(func=_cmd_setup_gnn)
+
     p_sem = sub.add_parser(
         "setup-semantic",
         help="Opt-in download & verify local MIT/Apache quantized CPU ONNX semantic encoder",
@@ -2217,6 +2307,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--model",
         choices=("bge-small-en-v1.5", "all-MiniLM-L6-v2"),
         default="bge-small-en-v1.5",
+    )
+    p_sem.add_argument(
+        "--from",
+        dest="source",
+        default=None,
+        help="Optional local directory containing verified ONNX model + tokenizer files",
     )
     p_sem.add_argument("--dir", default=None, help="Override destination model directory")
     p_sem.add_argument("--dry-run", action="store_true")
@@ -2261,11 +2357,36 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _cmd_setup_gnn(args: argparse.Namespace) -> int:
+    from ontograph.runtime_manager import setup_gnn_model
+
+    res = setup_gnn_model(
+        source_dir=str(args.source) if args.source else None,
+        models_root=Path(args.models_root) if args.models_root else None,
+        online=bool(args.online),
+        dry_run=bool(args.dry_run),
+        verify_only=bool(args.verify_only),
+    )
+    lines = [
+        f"Compact GNN provisioning: {'OK' if res.get('ok') else 'FAILED'}"
+        + (" [dry-run]" if res.get("dry_run") else ""),
+    ]
+    if res.get("target"):
+        lines.append(f"Target: {res['target']}")
+    if res.get("message"):
+        lines.append(str(res["message"]))
+    if res.get("error"):
+        lines.append(f"Error: {res['error']}")
+    _emit(res, as_json=bool(args.json), human_text="\n".join(lines))
+    return 0 if res.get("ok") else (2 if res.get("blocked") else 1)
+
+
 def _cmd_setup_semantic(args: argparse.Namespace) -> int:
     from ontograph.retrieval.semantic_onnx import install_semantic_model
 
     res = install_semantic_model(
         args.model,
+        source_dir=Path(args.source) if getattr(args, "source", None) else None,
         target_dir=Path(args.dir) if args.dir else None,
         dry_run=bool(args.dry_run),
         verify_only=bool(args.verify_only),

@@ -157,9 +157,9 @@ def _stdio_args(
     ]
     if output_mode:
         args.extend(["--output-mode", output_mode])
-    if wire_format and wire_format != "json":
+    if wire_format:
         args.extend(["--wire-format", wire_format])
-    if tool_profile and tool_profile != "full":
+    if tool_profile:
         args.extend(["--tool-profile", tool_profile])
     for root in allowed_roots:
         args.extend(["--allowed-root", str(root)])
@@ -210,8 +210,16 @@ def generate_client_config(
     )
     norm_roots = tuple(str(Path(os.path.realpath(Path(r).expanduser()))) for r in allowed_roots)
     use_roots = norm_roots if ws_arg == "auto" else ()
+    eff_wire_format: Literal["json", "markdown"] = (
+        wire_format if wire_format is not None else "markdown"
+    )
+    eff_tool_profile: Literal["full", "compact"] = (
+        tool_profile if tool_profile is not None else "compact"
+    )
     stdio_output_mode = (
-        "text" if (cid in ("antigravity", "gemini-cli") or wire_format == "markdown") else None
+        "text"
+        if (cid in ("antigravity", "gemini-cli") or eff_wire_format == "markdown")
+        else None
     )
     args = _stdio_args(
         ws_arg,
@@ -219,8 +227,8 @@ def generate_client_config(
         budget=budget,
         allowed_roots=use_roots,
         output_mode=stdio_output_mode,
-        wire_format=wire_format,
-        tool_profile=tool_profile,
+        wire_format=eff_wire_format,
+        tool_profile=eff_tool_profile,
     )
     notes: list[str] = [
         "Copy or merge this snippet safely — OntoGraph preserves unrelated IDE configs "

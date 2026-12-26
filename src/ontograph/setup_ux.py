@@ -123,13 +123,18 @@ def register_setup(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--tool-profile",
         choices=("full", "compact"),
-        default="full",
-        help="MCP tool surface: full (7 tools) or compact (3 tools, <1.6KB schema)",
+        default="compact",
+        help="MCP tool surface: compact (default, 3 tools, <=1.9KB schema) or full (7 tools)",
     )
     parser.add_argument(
         "--install-rules",
         action="store_true",
         help="Safely add/update the marked OntoGraph agent rules block for this IDE",
+    )
+    parser.add_argument(
+        "--no-rules",
+        action="store_true",
+        help="Skip IDE rules preview/installation completely",
     )
     parser.add_argument("--dry-run", action="store_true", help="Preview without modifying anything")
     parser.add_argument(
@@ -586,6 +591,7 @@ def verify_stdio_handshake(
     mode: str = "light",
     timeout_s: float = 20.0,
     tool_profile: Literal["full", "compact"] = "full",
+    wire_format: Literal["json", "markdown"] = "json",
 ) -> tuple[bool, dict[str, Any]]:
     """Run a temporary in-process STDIO MCP handshake (`tools/list` + status probe)."""
     t0 = time.perf_counter()
@@ -601,6 +607,8 @@ def verify_stdio_handshake(
         workspace=workspace_root,
         default_bug_mode=mode,
         tool_profile=tool_profile,
+        wire_format=wire_format,
+        output_mode="text" if wire_format == "markdown" else "auto",
     )
     srv, _state = build_mcp_server(cfg)
 
@@ -613,15 +621,23 @@ def verify_stdio_handshake(
             else:
                 status_res = await client.call_tool("get_index_status", {})
             sc = getattr(status_res, "structured_content", None) or {}
-            if not sc and status_res.content:
+            index_status: str | None = None
+            if isinstance(sc, dict) and sc.get("st"):
+                index_status = str(sc.get("st"))
+            elif status_res.content:
                 first_txt = getattr(status_res.content[0], "text", "")
                 if first_txt:
-                    with contextlib.suppress(json.JSONDecodeError):
-                        sc = json.loads(first_txt)
+                    try:
+                        parsed_sc = json.loads(first_txt)
+                        if isinstance(parsed_sc, dict) and parsed_sc.get("st"):
+                            index_status = str(parsed_sc.get("st"))
+                    except json.JSONDecodeError:
+                        if first_txt.startswith("# Status: OK"):
+                            index_status = "OK"
             return {
                 "tools_count": len(tool_names),
                 "tools": tool_names,
-                "index_status": sc.get("st") if isinstance(sc, dict) else None,
+                "index_status": index_status,
                 "is_error": bool(getattr(status_res, "is_error", False)),
             }
 
@@ -754,8 +770,14 @@ def run_setup(args: argparse.Namespace) -> int:
 
         mode = str(getattr(args, "mode", "auto"))
         wire_fmt = str(getattr(args, "wire_format", "markdown"))
-        tool_prof = str(getattr(args, "tool_profile", "full"))
-        install_rules = bool(getattr(args, "install_rules", False))
+        tool_prof = str(getattr(args, "tool_profile", "compact"))
+        no_rules = bool(getattr(args, "no_rules", False))
+        install_rules = bool(getattr(args, "install_rules", False)) and not no_rules
+        planned_rules = (
+            None
+            if no_rules
+            else generate_ide_rules(client, server_name=server_name)
+        )
         dynamic_ws = bool(getattr(args, "dynamic", False))
         allowed_roots = tuple(str(x) for x in (getattr(args, "allowed_root", None) or ()))
         config = generate_client_config(
@@ -779,16 +801,30 @@ def run_setup(args: argparse.Namespace) -> int:
                 "workspace": str(root),
                 "executable": str(exe),
                 "mode": mode,
+                "wire_format": wire_fmt,
+                "tool_profile": tool_prof,
                 "target": str(target) if target else display_target,
                 "config": config.content,
+                "rules_target": (
+                    str(root / planned_rules.target_path) if planned_rules is not None else None
+                ),
+                "rules_install_requested": install_rules,
                 "notes": env_notes,
             }
             _emit(payload, as_json=as_json)
             if not as_json:
                 print(f"  Workspace: {root}")
-                print(f"  Editor:    {client} (STDIO, mode={mode})")
+                print(
+                    f"  Editor:    {client} (STDIO, mode={mode}, "
+                    f"profile={tool_prof}, wire={wire_fmt})"
+                )
                 print(f"  Target:    {target or display_target}\n")
                 print(config.content)
+                if planned_rules is not None:
+                    print(
+                        f"\n  Planned IDE rules target: {root / planned_rules.target_path} "
+                        "(requires explicit consent or --install-rules; pass --no-rules to skip)"
+                    )
             return 0
 
         if not as_json:
@@ -898,7 +934,24 @@ def run_setup(args: argparse.Namespace) -> int:
             print(f"  ! No editor config written. Merge manually into {target or display_target}.")
 
         rules_res: ConfigUpdateResult | None = None
-        if install_rules and do_write:
+        do_install_rules = install_rules
+        if (
+            not do_install_rules
+            and not no_rules
+            and planned_rules is not None
+            and do_write
+            and not as_json
+            and not getattr(args, "yes", False)
+        ):
+            r_target = root / planned_rules.target_path
+            print(f"\n  Planned IDE rules block -> {r_target}")
+            do_install_rules = (
+                input(f"  Install/update OntoGraph IDE rules in {r_target}? [y/N] ")
+                .strip()
+                .lower()
+                == "y"
+            )
+        if do_install_rules and do_write:
             rules_res = apply_rules_update(
                 client=client, workspace_root=root, server_name=server_name
             )
@@ -916,6 +969,7 @@ def run_setup(args: argparse.Namespace) -> int:
                 root,
                 mode=mode,
                 tool_profile=tool_prof,  # type: ignore[arg-type]
+                wire_format=wire_fmt,  # type: ignore[arg-type]
             )
             if not as_json:
                 if hs_ok:

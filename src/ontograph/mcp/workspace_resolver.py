@@ -317,18 +317,26 @@ def resolve_workspace_candidate(
 
 
 class WorkspaceStateRegistry:
-    """Thread-safe bounded LRU mapping of canonical workspace root -> isolated `MCPAppState`."""
+    """Thread-safe bounded LRU mapping of canonical workspace root -> isolated `MCPAppState`.
+
+    Also maintains bounded session-scoped workspace bindings keyed by `(session_key, principal_id)`
+    so resources and tools never fall back to a process-global MRU workspace across clients.
+    """
 
     def __init__(
         self,
         template_config: MCPServerConfig,
         *,
         max_workspaces: int = 8,
+        max_sessions: int = 128,
     ) -> None:
         self._template = template_config
         self._max = max(1, int(max_workspaces))
+        self._max_sessions = max(8, int(max_sessions))
         self._lock = threading.Lock()
         self._states: OrderedDict[Path, MCPAppState] = OrderedDict()
+        self._session_bindings: OrderedDict[tuple[str, str], Path] = OrderedDict()
+        self._known_roots_by_id: OrderedDict[str, Path] = OrderedDict()
 
     def get_or_create(self, workspace_root: Path) -> MCPAppState:
         canon = Path(os.path.realpath(workspace_root))
@@ -347,7 +355,12 @@ class WorkspaceStateRegistry:
         if canon in self._template.allowed_roots and not _looks_like_project_root(canon):
             raise WorkspaceResolutionError("WORKSPACE_UNRESOLVED", "Open a project folder.")
         evicted: list[MCPAppState] = []
+        ws_id = workspace_id_for(canon)
         with self._lock:
+            self._known_roots_by_id[ws_id] = canon
+            self._known_roots_by_id.move_to_end(ws_id)
+            while len(self._known_roots_by_id) > max(self._max * 8, 64):
+                self._known_roots_by_id.popitem(last=False)
             existing = self._states.get(canon)
             if existing is not None:
                 self._states.move_to_end(canon)
@@ -355,7 +368,7 @@ class WorkspaceStateRegistry:
             cfg = MCPServerConfig(
                 workspace=canon,
                 cache_dir=(
-                    self._template.cache_dir / workspace_id_for(canon)
+                    self._template.cache_dir / ws_id
                     if self._template.cache_dir
                     else None
                 ),
@@ -415,16 +428,75 @@ class WorkspaceStateRegistry:
         with self._lock:
             return list(self._states.keys())
 
-    def most_recent_state(self) -> MCPAppState | None:
+    def bind_session(
+        self,
+        session_key: str,
+        workspace_root: Path,
+        *,
+        principal_id: str | None = None,
+    ) -> MCPAppState:
+        """Bind a verified session/principal pair to an authorized workspace root."""
+        state = self.get_or_create(workspace_root)
+        bkey = (session_key, principal_id or "")
         with self._lock:
-            if not self._states:
-                return None
-            return next(reversed(self._states.values()))
+            self._session_bindings[bkey] = state.authorizer.root
+            self._session_bindings.move_to_end(bkey)
+            while len(self._session_bindings) > self._max_sessions:
+                self._session_bindings.popitem(last=False)
+        return state
+
+    def get_bound_state(
+        self,
+        session_key: str,
+        *,
+        principal_id: str | None = None,
+    ) -> MCPAppState | None:
+        """Return the workspace bound to this exact `(session_key, principal_id)` pair."""
+        bkey = (session_key, principal_id or "")
+        with self._lock:
+            bound = self._session_bindings.get(bkey)
+            if bound is not None:
+                self._session_bindings.move_to_end(bkey)
+        if bound is None:
+            return None
+        return self.get_or_create(bound)
+
+    def unbind_session(
+        self,
+        session_key: str,
+        *,
+        principal_id: str | None = None,
+    ) -> None:
+        with self._lock:
+            self._session_bindings.pop((session_key, principal_id or ""), None)
+
+    def has_any_session_bindings(self) -> bool:
+        with self._lock:
+            return bool(self._session_bindings)
+
+    def get_by_workspace_id(self, workspace_id: str) -> MCPAppState | None:
+        """Resolve an authorized workspace by its explicit workspace_id."""
+        wid = workspace_id.strip()
+        if not wid or "\x00" in wid:
+            return None
+        root: Path | None = None
+        with self._lock:
+            for st in self._states.values():
+                if st.workspace_id == wid:
+                    root = st.authorizer.root
+                    break
+            else:
+                root = self._known_roots_by_id.get(wid)
+        if root is None:
+            return None
+        return self.get_or_create(root)
 
     def close_all(self) -> None:
         with self._lock:
             items = list(self._states.values())
             self._states.clear()
+            self._session_bindings.clear()
+            self._known_roots_by_id.clear()
         for st in items:
             st.close()
 

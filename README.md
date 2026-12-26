@@ -4,7 +4,7 @@ Local-first, CPU-only, read-only code intelligence and fault-localization MCP se
 
 Indexes repositories offline into SQLite/FTS5, a packed content-addressed source cache, and an `mmap` binary dependency graph (`OGCSR v1`), then ranks bug-localization candidates with a **Pure-NumPy Rel-GATv2 GNN** (`511.6 KB`, `10.5 ms` cold init) and returns compact, evidence-backed Markdown (`<= 9,800 B` inline).
 
-[Docs & Live Site](https://ontograph-beta.vercel.app/) · [Quickstart](https://ontograph-beta.vercel.app/docs/quickstart) · [Models & Dataset](https://ontograph-beta.vercel.app/docs/models) · [OntoGraph-20K (Hugging Face)](https://huggingface.co/datasets/itslokeshx/OntoGraph-20K) · `v1.0.0` · `Python 3.11+` · `MIT`
+[Docs & Live Site](https://ontograph-beta.vercel.app/) · [Quickstart](https://ontograph-beta.vercel.app/docs/quickstart) · [Models & Dataset](https://ontograph-beta.vercel.app/docs/models) · [OntoGraph-20K (Hugging Face)](https://huggingface.co/datasets/itslokeshx/OntoGraph-20K) · `v2.0.0` (`ontograph-mcp`) · `Python 3.11+` · `MIT`
 
 ## Quickstart (2-Step MCP Setup)
 
@@ -13,17 +13,19 @@ Requires Python `3.11+`, Git, and [`uv`](https://docs.astral.sh/uv/).
 **Step 1 — Install (via `uv`):**
 
 ```bash
-uv tool install "git+https://github.com/itslokeshx/OntoGraph.git[mcp,grammars]"
+uv tool install "git+https://github.com/itslokeshx/OntoGraph.git"
 ```
 
-> Bare PyPI `ontograph` is an unrelated package (`0.4.0`). v1 installs directly from GitHub via `uv` (or from an offline wheel via `uv tool install "dist/ontograph-1.0.0-py3-none-any.whl[mcp,grammars]"`; a distinct PyPI name such as `ontograph-mcp` is planned for public registry publishing).
+> Bare PyPI `ontograph` is an unrelated package (`0.4.0`). `ontograph-mcp` (`2.0.0`) includes MCP and Tree-sitter grammars in core dependencies and installs from GitHub via `uv` or from a local wheel via `uv tool install dist/ontograph_mcp-2.0.0-py3-none-any.whl` (public PyPI publication pending final owner approval).
 
 **Step 2 — Connect your MCP client & verify:**
 
 ```bash
-ontograph setup --client <client> --workspace /path/to/repo --tool-profile compact --wire-format markdown --install-rules
+ontograph setup --client <client> --workspace /path/to/repo --install-rules
 ontograph doctor --mcp --workspace /path/to/repo
 ```
+
+`ontograph serve` and `ontograph setup` default to `--tool-profile compact --wire-format markdown --bug-mode auto` (pass `--tool-profile full --wire-format json` for explicit legacy 7-tool JSON mode, or `--no-rules` to skip IDE rules).
 
 Supports 13 MCP clients (`claude-code`, `cursor`, `antigravity`, `vscode`, `windsurf`, `codex`, `opencode`, `gemini-cli`, `cline`, `roo-code`, `jetbrains`, `devin`, `generic`). See [`docs/mcp/README.md`](docs/mcp/README.md) and the [Setup guide](https://ontograph-beta.vercel.app/setup) for client configs and `--dynamic` multi-repo mode.
 
@@ -57,7 +59,7 @@ Default `--tool-profile compact` exposes 3 read-only tools (`1,754 B` `tools/lis
 
 - **Single training seed (`seed=42`):** Multi-seed (`>= 3` seeds) stability verification and retrained graph-ablation controls remain open.
 - **GNN vs LightGBM margin:** `compact_gnn` (`0.6116`) significantly outperforms `mlp_control` (`0.6013`), `graph_assisted_c1` (`0.5490`), and `weighted_bm25` (`0.5487`), while its `+0.0065` margin over `lgb_tuned` (`0.6051`, 95% CI `[-0.0001, +0.0129]`) is not statistically significant; homogenized untyped-GNN control was skipped in Phase 3E.
-- **Weight distribution & licensing:** Trained model weights stay outside the MIT-licensed wheel pending upstream dataset licensing review ([`docs/release/licensing_review.md`](docs/release/licensing_review.md)); provision locally via `ontograph runtime provision-model`.
+- **Weight distribution & licensing:** Trained model weights stay outside the MIT-licensed wheel pending upstream dataset licensing review ([`docs/release/licensing_review.md`](docs/release/licensing_review.md)); provision locally via `ontograph setup-gnn --from <local_dir>` (or `ontograph runtime provision-model`).
 - **Platform & language depth:** Primary verification is on Linux (`stdio` and loopback HTTP; macOS CI and native Windows NTFS symlink/TOCTOU parity remain pending). Deep AST analysis covers `Python` and `JS/JSX/TS/TSX`; `Go`, `Rust`, `Java/Kotlin`, and `C/C++` add structural import/call resolution via `[grammars]`.
 
 ## License

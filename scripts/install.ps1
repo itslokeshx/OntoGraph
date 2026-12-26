@@ -289,10 +289,8 @@ try {
 
   $ModelSrc = Join-Path $FromResolved "artifacts\models\compact_typed_s42_full_v1"
   if ($FromItem.PSIsContainer -and (Test-Path $ModelSrc)) {
-    $ModelDst = Join-Path $Prefix "models\compact_typed_s42_full_v1"
-    New-Item -ItemType Directory -Force -Path $ModelDst | Out-Null
-    Copy-Item -Force -Path (Join-Path $ModelSrc "*") -Destination $ModelDst
-    Write-Host "  [OK] Provisioned local Pure-NumPy Compact GNN weights into $ModelDst"
+    $ModelsRoot = Join-Path $Prefix "models"
+    Invoke-Checked $Wrapper @("setup-gnn", "--from", $ModelSrc, "--models-root", $ModelsRoot) "setup-gnn"
   }
 
   Write-InstallState "complete" "ok"

@@ -388,16 +388,26 @@ def test_phase_1_and_2_edit_ready_cli_compress_roi_dynamic_resources_and_cli(
     dyn_srv, dyn_state = build_mcp_server(ws_id_cfg)
 
     async def _run_dyn() -> None:
+        from mcp import types as mcp_types
+
         reg = getattr(dyn_state, "_workspace_registry", None)
         assert reg is not None
-        reg.get_or_create(repo)
-        async with Client(dyn_srv) as client:
+        ws_state = reg.get_or_create(repo)
+
+        async def _roots_cb(_ctx: object) -> mcp_types.ListRootsResult:
+            return mcp_types.ListRootsResult(roots=[mcp_types.Root(uri=repo.resolve().as_uri())])
+
+        async with Client(dyn_srv, list_roots_callback=_roots_cb, mode="legacy") as client:
             rm_dyn = await client.read_resource("ontograph://repo-map")
             assert "# Repository Map" in rm_dyn.contents[0].text
             arch_dyn = await client.read_resource("ontograph://architecture")
             assert "# Codebase Context" in arch_dyn.contents[0].text
             roi_dyn = await client.read_resource("ontograph://roi")
             assert "# OntoGraph ROI Telemetry" in roi_dyn.contents[0].text
+            rm_explicit = await client.read_resource(
+                f"ontograph://workspaces/{ws_state.workspace_id}/repo-map"
+            )
+            assert "# Repository Map" in rm_explicit.contents[0].text
 
     try:
         asyncio.run(_run_dyn())

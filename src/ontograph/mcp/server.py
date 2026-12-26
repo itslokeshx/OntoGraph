@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 from collections.abc import Callable
+from contextvars import ContextVar
 from typing import TYPE_CHECKING, Any
 
 import anyio
 import anyio.to_thread
 from mcp.server import CacheHint, MCPServer
 from mcp.server.mcpserver import Context
+from mcp.server.mcpserver.exceptions import ResourceError
 from mcp.types import CallToolResult, NotificationParams, ToolAnnotations
 
 from ontograph import __version__
@@ -172,19 +175,77 @@ def _effective_output_mode(
     return "auto"
 
 
+_CURRENT_REQ_CTX: ContextVar[Any] = ContextVar("ontograph_current_req_ctx", default=None)
+
+
+def _persistent_session_key(ctx_or_req_ctx: Any) -> str | None:
+    """Return a stable per-client session key (HTTP session header or persistent connection)."""
+    if ctx_or_req_ctx is None:
+        return None
+    try:
+        hdrs = getattr(ctx_or_req_ctx, "headers", None)
+        if hdrs is None:
+            req_obj = getattr(ctx_or_req_ctx, "request", None)
+            hdrs = getattr(req_obj, "headers", None)
+        if hdrs is not None and hasattr(hdrs, "get"):
+            sid = hdrs.get("mcp-session-id") or hdrs.get("Mcp-Session-Id")
+            if isinstance(sid, str) and sid.strip():
+                return f"http:{hashlib.sha256(sid.strip().encode('utf-8')).hexdigest()[:16]}"
+    except Exception:
+        pass
+    try:
+        sess = getattr(ctx_or_req_ctx, "session", None)
+        if sess is not None:
+            outbound = getattr(sess, "_request_outbound", None)
+            conn = getattr(sess, "_connection", None)
+            if (
+                conn is not None
+                and outbound is not None
+                and type(outbound).__name__ != "_NoServerRequestsDispatchContext"
+            ):
+                return f"conn:{id(conn)}"
+    except Exception:
+        pass
+    return None
+
+
+async def _collect_session_roots(ctx_or_req_ctx: Any) -> tuple[bool, list[str]]:
+    """Query MCP roots from the requesting session when declared and back-channel capable."""
+    roots_uris: list[str] = []
+    declared = False
+    if ctx_or_req_ctx is None:
+        return False, roots_uris
+    try:
+        sess = getattr(ctx_or_req_ctx, "session", None)
+        caps = getattr(ctx_or_req_ctx, "client_capabilities", None)
+        if caps is None and sess is not None:
+            cparams = getattr(sess, "client_params", None)
+            caps = getattr(cparams, "capabilities", None)
+        if sess is not None and caps is not None and getattr(caps, "roots", None) is not None:
+            from mcp.shared.exceptions import NoBackChannelError
+
+            declared = True
+            try:
+                with anyio.fail_after(2.0):
+                    lr = await sess.list_roots()
+                for rt in getattr(lr, "roots", ()) or ():
+                    uri = getattr(rt, "uri", None)
+                    if uri:
+                        roots_uris.append(str(uri))
+            except NoBackChannelError:
+                declared = False
+                roots_uris = []
+    except Exception:
+        roots_uris = []
+    return declared, roots_uris
+
+
 def _session_scope(ctx: Context[Any, Any] | None, state: MCPAppState | None = None) -> str:
     if ctx is None:
         return ""
-    try:
-        hdrs = getattr(ctx, "headers", None)
-        if isinstance(hdrs, dict):
-            sid = hdrs.get("mcp-session-id") or hdrs.get("Mcp-Session-Id")
-            if isinstance(sid, str) and sid.strip():
-                import hashlib
-
-                return f"http:{hashlib.sha256(sid.encode('utf-8')).hexdigest()[:16]}"
-    except Exception:
-        pass
+    pkey = _persistent_session_key(ctx)
+    if pkey is not None:
+        return pkey
     if state is not None and state.config.transport == "stdio":
         return f"stdio:{id(state)}"
     try:
@@ -298,27 +359,8 @@ async def _resolve_tool_state(
 ) -> tuple[MCPAppState | None, CallToolResult | None]:
     if registry is None:
         return base_state, None
-    roots_uris: list[str] = []
-    declared = False
-    if ctx is not None:
-        try:
-            caps = ctx.client_capabilities
-            if caps is not None and getattr(caps, "roots", None) is not None:
-                from mcp.shared.exceptions import NoBackChannelError
-
-                declared = True
-                try:
-                    with anyio.fail_after(2.0):
-                        lr = await ctx.session.list_roots()
-                    for rt in getattr(lr, "roots", ()) or ():
-                        uri = getattr(rt, "uri", None)
-                        if uri:
-                            roots_uris.append(str(uri))
-                except NoBackChannelError:
-                    declared = False
-                    roots_uris = []
-        except Exception:
-            roots_uris = []
+    declared, roots_uris = await _collect_session_roots(ctx)
+    from ontograph.mcp.auth import resolve_principal_and_authorize_workspace
     from ontograph.mcp.workspace_resolver import (
         WorkspaceResolutionError,
         resolve_workspace_candidate,
@@ -334,7 +376,20 @@ async def _resolve_tool_state(
             roots_uris=roots_uris,
             cache_dir_override=config.cache_dir,
         )
-        return await anyio.to_thread.run_sync(registry.get_or_create, resolved.root), None
+        state = await anyio.to_thread.run_sync(registry.get_or_create, resolved.root)
+        principal_id = resolve_principal_and_authorize_workspace(
+            workspace_id=state.workspace_id,
+            workspace_root=state.authorizer.root,
+            workspace_claim=config.workspace_claim,
+        )
+        skey = _persistent_session_key(ctx)
+        if skey is not None:
+            await anyio.to_thread.run_sync(
+                lambda: registry.bind_session(
+                    skey, state.authorizer.root, principal_id=principal_id
+                )
+            )
+        return state, None
     except WorkspaceResolutionError as exc:
         from ontograph.context_packing.packers import pack_status_or_error
         from ontograph.mcp.handlers import format_call_tool_result
@@ -1231,38 +1286,166 @@ def build_mcp_server(
                 report_status_progress=True,
             )
 
-    # Prompt-cache-stable, zero-tool-schema-cost MCP Resources (v2)
-    def _resource_state() -> MCPAppState | None:
-        if registry is None:
-            return app_state
-        recent = registry.most_recent_state()
-        if recent is not None:
-            return recent
-        try:
-            from ontograph.mcp.workspace_resolver import resolve_workspace_candidate
+    # Session-safe, principal-authorized MCP Resources (zero global MRU fallback)
+    async def _resolve_resource_state(
+        explicit_workspace_id: str | None = None,
+    ) -> MCPAppState:
+        from ontograph.errors import WorkspaceSecurityError
+        from ontograph.mcp.auth import resolve_principal_and_authorize_workspace
+        from ontograph.mcp.workspace_resolver import (
+            WorkspaceResolutionError,
+            resolve_workspace_candidate,
+        )
 
+        req_ctx = _CURRENT_REQ_CTX.get()
+        if registry is None:
+            if (
+                explicit_workspace_id is not None
+                and explicit_workspace_id != app_state.workspace_id
+            ):
+                raise ResourceError(
+                    "WORKSPACE_UNAUTHORIZED: Requested workspace_id does not match "
+                    "this server's configured workspace."
+                )
+            try:
+                resolve_principal_and_authorize_workspace(
+                    workspace_id=app_state.workspace_id,
+                    workspace_root=app_state.authorizer.root,
+                    workspace_claim=config.workspace_claim,
+                )
+            except WorkspaceSecurityError as exc:
+                raise ResourceError(f"WORKSPACE_UNAUTHORIZED: {exc}") from exc
+            return app_state
+
+        declared, roots_uris = await _collect_session_roots(req_ctx)
+        skey = _persistent_session_key(req_ctx)
+
+        if explicit_workspace_id is not None:
+            target = await anyio.to_thread.run_sync(
+                registry.get_by_workspace_id, explicit_workspace_id
+            )
+            if target is None:
+                raise ResourceError(
+                    f"WORKSPACE_UNRESOLVED: Unknown or unauthorized workspace_id "
+                    f"{explicit_workspace_id!r}."
+                )
+            if declared:
+                allowed_ids: set[str] = set()
+                for uri in roots_uris:
+                    try:
+                        cand = resolve_workspace_candidate(
+                            require_unique=True,
+                            explicit_workspace="auto",
+                            allowed_roots=config.allowed_roots,
+                            roots_uris=[uri],
+                            cache_dir_override=config.cache_dir,
+                        )
+                        from ontograph.config import workspace_id_for
+
+                        allowed_ids.add(workspace_id_for(cand.root))
+                    except Exception:
+                        continue
+                if target.workspace_id not in allowed_ids:
+                    raise ResourceError(
+                        "WORKSPACE_UNAUTHORIZED: Requested workspace_id is not in this "
+                        "session's authorized roots."
+                    )
+            try:
+                resolve_principal_and_authorize_workspace(
+                    workspace_id=target.workspace_id,
+                    workspace_root=target.authorizer.root,
+                    workspace_claim=config.workspace_claim,
+                )
+            except WorkspaceSecurityError as exc:
+                raise ResourceError(f"WORKSPACE_UNAUTHORIZED: {exc}") from exc
+            return target
+
+        if declared:
+            if not roots_uris:
+                raise ResourceError(
+                    "WORKSPACE_UNRESOLVED: Client declared no usable workspace roots."
+                )
+            try:
+                resolved = resolve_workspace_candidate(
+                    require_unique=True,
+                    explicit_workspace="auto",
+                    allowed_roots=config.allowed_roots,
+                    roots_uris=roots_uris,
+                    cache_dir_override=config.cache_dir,
+                )
+                resolved_state = await anyio.to_thread.run_sync(
+                    registry.get_or_create, resolved.root
+                )
+                principal_id = resolve_principal_and_authorize_workspace(
+                    workspace_id=resolved_state.workspace_id,
+                    workspace_root=resolved_state.authorizer.root,
+                    workspace_claim=config.workspace_claim,
+                )
+                if skey is not None:
+                    bound_root = resolved_state.authorizer.root
+                    await anyio.to_thread.run_sync(
+                        lambda: registry.bind_session(
+                            skey, bound_root, principal_id=principal_id
+                        )
+                    )
+                return resolved_state
+            except (WorkspaceResolutionError, WorkspaceSecurityError) as exc:
+                code = getattr(exc, "code", "WORKSPACE_UNAUTHORIZED")
+                raise ResourceError(f"{code}: {exc}") from exc
+
+        # Extract principal identity for session-bound lookup without trusting workspace yet.
+        from mcp.server.auth.middleware.auth_context import get_access_token
+
+        tok = get_access_token()
+        req_principal = (
+            f"{tok.client_id}:{tok.subject or 'anon'}" if tok is not None else None
+        )
+        if skey is not None:
+            bound = await anyio.to_thread.run_sync(
+                lambda: registry.get_bound_state(skey, principal_id=req_principal)
+            )
+            if bound is not None:
+                try:
+                    resolve_principal_and_authorize_workspace(
+                        workspace_id=bound.workspace_id,
+                        workspace_root=bound.authorizer.root,
+                        workspace_claim=config.workspace_claim,
+                    )
+                except WorkspaceSecurityError as exc:
+                    raise ResourceError(f"WORKSPACE_UNAUTHORIZED: {exc}") from exc
+                return bound
+
+        # Never guess from another client's workspace when sessions or multiple repos are active.
+        if registry.has_any_session_bindings() or len(registry.active_workspaces()) > 1:
+            raise ResourceError(
+                "AMBIGUOUS_WORKSPACE: Cannot guess workspace for an unbound resource read "
+                "while other workspaces/sessions are active. Declare MCP roots, call a tool "
+                "on this session first, or read ontograph://workspaces/{workspace_id}/..."
+            )
+
+        try:
             resolved = resolve_workspace_candidate(
-                require_unique=False,
+                require_unique=True,
                 explicit_workspace="auto",
                 allowed_roots=config.allowed_roots,
                 roots_uris=[],
                 cache_dir_override=config.cache_dir,
             )
-            return registry.get_or_create(resolved.root)
-        except Exception:
-            return None
+            target = await anyio.to_thread.run_sync(registry.get_or_create, resolved.root)
+            resolve_principal_and_authorize_workspace(
+                workspace_id=target.workspace_id,
+                workspace_root=target.authorizer.root,
+                workspace_claim=config.workspace_claim,
+            )
+            return target
+        except (WorkspaceResolutionError, WorkspaceSecurityError) as exc:
+            code = getattr(exc, "code", "WORKSPACE_UNRESOLVED")
+            raise ResourceError(
+                f"{code}: {exc} Use ontograph://workspaces/{{workspace_id}}/repo-map "
+                "or declare an authorized MCP root."
+            ) from exc
 
-    @mcp.resource(
-        "ontograph://repo-map",
-        name="repo-map",
-        description="Deterministic PageRank RepoMap over lifted code dependencies.",
-        mime_type="text/markdown",
-    )
-    async def resource_repo_map() -> str:
-        target_state = _resource_state()
-        if target_state is None:
-            return "# Repository Map (UNAVAILABLE)\nRun a tool call or set --workspace first."
-
+    async def _render_repo_map_for(target_state: MCPAppState) -> str:
         def _build() -> str:
             snap, _st = target_state.open_snapshot(check_live=False)
             try:
@@ -1274,17 +1457,7 @@ def build_mcp_server(
 
         return await anyio.to_thread.run_sync(_build)
 
-    @mcp.resource(
-        "ontograph://architecture",
-        name="architecture",
-        description="Deterministic codebase architecture summary.",
-        mime_type="text/markdown",
-    )
-    async def resource_architecture() -> str:
-        target_state = _resource_state()
-        if target_state is None:
-            return "# Codebase Context (UNAVAILABLE)\nRun a tool call or set --workspace first."
-
+    async def _render_arch_for(target_state: MCPAppState) -> str:
         def _build() -> str:
             from ontograph.context_packing.markdown_renderer import render_pack_markdown
             from ontograph.context_packing.packers import pack_codebase_context
@@ -1295,6 +1468,29 @@ def build_mcp_server(
 
         return await anyio.to_thread.run_sync(_build)
 
+    async def _render_roi_for(target_state: MCPAppState) -> str:
+        from ontograph.mcp.roi import format_roi_markdown
+
+        return format_roi_markdown(target_state.roi.snapshot())
+
+    @mcp.resource(
+        "ontograph://repo-map",
+        name="repo-map",
+        description="Deterministic PageRank RepoMap over lifted code dependencies.",
+        mime_type="text/markdown",
+    )
+    async def resource_repo_map() -> str:
+        return await _render_repo_map_for(await _resolve_resource_state())
+
+    @mcp.resource(
+        "ontograph://architecture",
+        name="architecture",
+        description="Deterministic codebase architecture summary.",
+        mime_type="text/markdown",
+    )
+    async def resource_architecture() -> str:
+        return await _render_arch_for(await _resolve_resource_state())
+
     @mcp.resource(
         "ontograph://roi",
         name="roi",
@@ -1302,12 +1498,40 @@ def build_mcp_server(
         mime_type="text/markdown",
     )
     async def resource_roi() -> str:
-        target_state = _resource_state()
-        if target_state is None:
-            return "# OntoGraph ROI Telemetry (UNAVAILABLE)\nNo active workspace resolved."
-        from ontograph.mcp.roi import format_roi_markdown
+        return await _render_roi_for(await _resolve_resource_state())
 
-        return format_roi_markdown(target_state.roi.snapshot())
+    @mcp.resource(
+        "ontograph://workspaces/{workspace_id}/repo-map",
+        name="workspace-repo-map",
+        description="Workspace-scoped PageRank RepoMap by authorized workspace_id.",
+        mime_type="text/markdown",
+    )
+    async def resource_ws_repo_map(workspace_id: str) -> str:
+        return await _render_repo_map_for(
+            await _resolve_resource_state(explicit_workspace_id=workspace_id)
+        )
+
+    @mcp.resource(
+        "ontograph://workspaces/{workspace_id}/architecture",
+        name="workspace-architecture",
+        description="Workspace-scoped codebase architecture summary by authorized workspace_id.",
+        mime_type="text/markdown",
+    )
+    async def resource_ws_architecture(workspace_id: str) -> str:
+        return await _render_arch_for(
+            await _resolve_resource_state(explicit_workspace_id=workspace_id)
+        )
+
+    @mcp.resource(
+        "ontograph://workspaces/{workspace_id}/roi",
+        name="workspace-roi",
+        description="Workspace-scoped ROI telemetry by authorized workspace_id.",
+        mime_type="text/markdown",
+    )
+    async def resource_ws_roi(workspace_id: str) -> str:
+        return await _render_roi_for(
+            await _resolve_resource_state(explicit_workspace_id=workspace_id)
+        )
 
     allowed_args_by_tool: dict[str, frozenset[str]] = {}
     for tool_name in active_tool_descs:
@@ -1331,33 +1555,38 @@ def build_mcp_server(
 
     class _RejectUnknownArgsMiddleware:
         async def __call__(self, req_ctx: Any, call_next: Any) -> Any:
-            if req_ctx.method == "tools/call" and isinstance(req_ctx.params, dict):
-                tname = str(req_ctx.params.get("name", ""))
-                raw_args = req_ctx.params.get("arguments")
-                allowed = allowed_args_by_tool.get(tname)
-                if allowed is not None and isinstance(raw_args, dict):
-                    extra = sorted(set(raw_args.keys()) - allowed)
-                    if extra:
-                        app_state.metrics.record_error()
-                        pol = app_state.budget_policy(None)
-                        doc, raw, _ = _errors().pack_error_response(
-                            ValueError(
-                                f"Unknown argument {extra[0] if extra[0].isidentifier() else '?'}"
-                                f". {active_tool_descs[tname]}"
-                            ),
-                            pol,
-                        )
-                        return _handlers().format_call_tool_result(
-                            doc,
-                            raw,
-                            output_mode=app_state.config.output_mode,
-                            protocol_version=str(req_ctx.protocol_version)
-                            if req_ctx.protocol_version
-                            else None,
-                            is_error=True,
-                            wire_format=app_state.config.wire_format,
-                        )
-            return await call_next(req_ctx)
+            ctx_tok = _CURRENT_REQ_CTX.set(req_ctx)
+            try:
+                if req_ctx.method == "tools/call" and isinstance(req_ctx.params, dict):
+                    tname = str(req_ctx.params.get("name", ""))
+                    raw_args = req_ctx.params.get("arguments")
+                    allowed = allowed_args_by_tool.get(tname)
+                    if allowed is not None and isinstance(raw_args, dict):
+                        extra = sorted(set(raw_args.keys()) - allowed)
+                        if extra:
+                            app_state.metrics.record_error()
+                            pol = app_state.budget_policy(None)
+                            doc, raw, _ = _errors().pack_error_response(
+                                ValueError(
+                                    f"Unknown argument "
+                                    f"{extra[0] if extra[0].isidentifier() else '?'}"
+                                    f". {active_tool_descs[tname]}"
+                                ),
+                                pol,
+                            )
+                            return _handlers().format_call_tool_result(
+                                doc,
+                                raw,
+                                output_mode=app_state.config.output_mode,
+                                protocol_version=str(req_ctx.protocol_version)
+                                if req_ctx.protocol_version
+                                else None,
+                                is_error=True,
+                                wire_format=app_state.config.wire_format,
+                            )
+                return await call_next(req_ctx)
+            finally:
+                _CURRENT_REQ_CTX.reset(ctx_tok)
 
     mcp._lowlevel_server.middleware.append(_RejectUnknownArgsMiddleware())  # type: ignore[arg-type]
 

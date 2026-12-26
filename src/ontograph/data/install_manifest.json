@@ -1,17 +1,17 @@
 {
   "schema_version": "ontograph-install-v1",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "channel": "local_release",
   "pypi_published": false,
   "pypi_name_collision": {
     "name": "ontograph",
     "status": "taken_by_unrelated_project",
-    "owner_note": "PyPI package 'ontograph' (0.4.0) is unrelated; choose a distinct name before publishing.",
+    "owner_note": "PyPI package 'ontograph' (0.4.0) is unrelated; v2 uses 'ontograph-mcp' pending final PyPI release approval.",
     "candidates": ["ontograph-mcp", "ontograph-code", "ontograph-intel"]
   },
   "repo_url": "https://github.com/itslokeshx/OntoGraph",
   "git_install_ref": "git+https://github.com/itslokeshx/OntoGraph.git",
-  "wheel_filename": "ontograph-1.0.0-py3-none-any.whl",
+  "wheel_filename": "ontograph_mcp-2.0.0-py3-none-any.whl",
   "python_min": "3.11",
   "platforms": {
     "linux": {
@@ -24,10 +24,10 @@
         "uv (recommended) or pipx / pip"
       ],
       "install": {
-        "recommended": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git[mcp,grammars]\"\nontograph setup --workspace /path/to/your/project --tool-profile compact --wire-format markdown --install-rules",
-        "advanced": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git[mcp,grammars]\"\nontograph setup --workspace /path/to/your/project --tool-profile compact --wire-format markdown --install-rules --dynamic"
+        "recommended": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git\"\nontograph setup --workspace /path/to/your/project --install-rules",
+        "advanced": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git\"\nontograph setup --workspace /path/to/your/project --install-rules --dynamic"
       },
-      "uninstall": "uv tool uninstall ontograph\nrm -rf ~/.cache/ontograph"
+      "uninstall": "uv tool uninstall ontograph-mcp\nrm -rf ~/.cache/ontograph"
     },
     "macos": {
       "label": "macOS",
@@ -39,10 +39,10 @@
         "uv (recommended) or pipx / pip"
       ],
       "install": {
-        "recommended": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git[mcp,grammars]\"\nontograph setup --workspace /path/to/your/project --tool-profile compact --wire-format markdown --install-rules",
-        "advanced": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git[mcp,grammars]\"\nontograph setup --workspace /path/to/your/project --tool-profile compact --wire-format markdown --install-rules --dynamic"
+        "recommended": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git\"\nontograph setup --workspace /path/to/your/project --install-rules",
+        "advanced": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git\"\nontograph setup --workspace /path/to/your/project --install-rules --dynamic"
       },
-      "uninstall": "uv tool uninstall ontograph\nrm -rf ~/.cache/ontograph"
+      "uninstall": "uv tool uninstall ontograph-mcp\nrm -rf ~/.cache/ontograph"
     },
     "windows_wsl": {
       "label": "Windows / WSL",
@@ -54,10 +54,10 @@
         "uv (recommended) inside WSL"
       ],
       "install": {
-        "recommended": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git[mcp,grammars]\"\nontograph setup --workspace /path/to/your/project --tool-profile compact --wire-format markdown --install-rules",
-        "advanced": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git[mcp,grammars]\"\nontograph setup --workspace /path/to/your/project --tool-profile compact --wire-format markdown --install-rules --dynamic"
+        "recommended": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git\"\nontograph setup --workspace /path/to/your/project --install-rules",
+        "advanced": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git\"\nontograph setup --workspace /path/to/your/project --install-rules --dynamic"
       },
-      "uninstall": "uv tool uninstall ontograph\nrm -rf ~/.cache/ontograph"
+      "uninstall": "uv tool uninstall ontograph-mcp\nrm -rf ~/.cache/ontograph"
     }
   },
   "public_preview_target_command": "uv tool install \"<published-package-name>[mcp]\"\nontograph setup",

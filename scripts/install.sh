@@ -271,10 +271,7 @@ EOF
 fi
 
 if [[ -d "$SOURCE_SPEC" && -d "$SOURCE_SPEC/artifacts/models/compact_typed_s42_full_v1" ]]; then
-  MODEL_DST="$INSTALL_ROOT/models/compact_typed_s42_full_v1"
-  mkdir -p "$MODEL_DST"
-  cp -f "$SOURCE_SPEC/artifacts/models/compact_typed_s42_full_v1/"* "$MODEL_DST/"
-  echo "  ✓ Provisioned local Pure-NumPy Compact GNN weights into $MODEL_DST"
+  "$WRAPPER" setup-gnn --from "$SOURCE_SPEC/artifacts/models/compact_typed_s42_full_v1" --models-root "$INSTALL_ROOT/models"
 fi
 
 write_state "complete" "ok"
