@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     from ontograph.intelligence.contracts import CodebaseContext, RouteExecutionTrace
     from ontograph.intelligence.router import AdaptiveOptimizationController
     from ontograph.intelligence.service import CodebaseIntelligenceService
+    from ontograph.intelligence.session_ledger import SharedSessionLedger
     from ontograph.mcp.roi import WorkspaceROILedger
     from ontograph.snapshots import SnapshotHandle
 
@@ -82,6 +83,7 @@ class MCPAppState:
         self._adaptive_controller: AdaptiveOptimizationController | None = None
         self._lifecycle: WorkspaceLifecycleManager | None = None
         self._roi: WorkspaceROILedger | None = None
+        self._session_ledger: SharedSessionLedger | None = None
         self._lazy_lock = threading.RLock()
         self._route_traces_lock = threading.Lock()
         self._route_traces: deque[dict[str, Any]] = deque(maxlen=64)
@@ -249,6 +251,16 @@ class MCPAppState:
 
                     self._roi = WorkspaceROILedger(self.cache_dir)
         return self._roi
+
+    @property
+    def session_ledger(self) -> SharedSessionLedger:
+        if self._session_ledger is None:
+            with self._lazy_lock:
+                if self._session_ledger is None:
+                    from ontograph.intelligence.session_ledger import SharedSessionLedger
+
+                    self._session_ledger = SharedSessionLedger(self.cache_dir)
+        return self._session_ledger
 
     def start_prewarm(self) -> None:
         """Pre-warm read-only Snapshot + NumPy compact_gnn weights on a daemon thread."""

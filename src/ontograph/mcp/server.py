@@ -615,7 +615,12 @@ def build_mcp_server(
                     target_state,
                     ctx,
                     lambda: _handlers().handle_get_codebase_context(
-                        target_state, c_args, output_mode=out_mode, protocol_version=proto
+                        target_state,
+                        c_args,
+                        output_mode=out_mode,
+                        protocol_version=proto,
+                        session_scope=sscope,
+                        force=force,
                     ),
                     budget=budget,
                 )

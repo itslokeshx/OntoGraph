@@ -96,15 +96,16 @@ HOST_CAPABILITIES: dict[str, HostCapability] = {
         project_mcp_root_key="mcp.servers",
         global_mcp_root_key="mcp.servers",
         native_hook_supported=True,
-        native_hook_mechanism="plugin:ctx.tool.hook('execute.after')",
+        native_hook_mechanism="plugin:ctx.tool.hook('execute.after')+ctx.session.hook('context','compaction')",
         native_hook_project_path=".opencode/plugins/ontograph.js",
         native_hook_global_path="~/.config/opencode/plugins/ontograph.js",
         dynamic_workspace=True,
         session_identity=True,
         default_capability_state="model_delivery_verified",
         notes=(
-            "OpenCode v2.6.6 zero-dependency ES module plugin replaces shell tool content/output "
-            "before LLM delivery while preserving exitCode, wallTimeSeconds, and metadata."
+            "OpenCode v2.6.6 zero-dependency ES module plugin handles shell compression, "
+            "session-aware terminal deltas, conservative cross-surface read dedup, edit "
+            "invalidation, and compaction/context visibility hooks (experimental masking opt-in)."
         ),
     ),
     "claude-code": HostCapability(
@@ -353,8 +354,14 @@ _WRAPPED_CMDS = frozenset({"rtk", "context-mode"})
 _MACHINE_FLAGS = frozenset({"--porcelain", "--raw", "--no-compress", "--binary"})
 _SECRET_HINT_RE = re.compile(
     r"(?i)(?:-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----|eyJ[A-Za-z0-9_-]{8,}\.eyJ|"
-    r"\b(?:sk-|rk_(?:live|test)_|xox[bpars]-|glpat-|AIza|gh[pousr]_|AKIA[0-9A-Z]{12})|"
-    r"(?:authorization|proxy-authorization|set-cookie|cookie|x-(?:api-key|auth|session|access|refresh)-?token)\s*:|"
+    r"\b(?:sk-|sk_(?:live|test)_|rk_(?:live|test)_|xox[bpars]-|glpat-|AIza|"
+    r"(?:gh[pousr]|github_pat)_|(?:AKIA|ASIA)[0-9A-Z]{12,})|"
+    r"(?:authorization|proxy-authorization|set-cookie|cookie|"
+    r"x-(?:api-key|(?:auth|session|access|refresh)-?token)|"
+    r"(?:api|client|access|auth|refresh|session|jwt|secret|db|redis)[-_]"
+    r"(?:key|token|secret|pass(?:word|wd)?|pwd))\s*[:=]|"
+    r"\bbearer\s+[A-Za-z0-9._~+/=-]{6,}|"
+    r"[?&](?:token|api[-_]?key|access[-_]?token|secret|password|sig(?:nature)?|key)=|"
     r"://[^/\s:@]+:[^/\s@]+@|"
     r"\b[A-Z0-9_]*(?:API_?KEY|TOKEN|SECRET|PASS(?:WORD|WD)?|CREDENTIAL|PWD)\b[^=\n]{0,36}[=:])"
 )
@@ -552,19 +559,17 @@ def process_adapter_tool_result(
     for pos in range(0, raw_len, READ_CHUNK_BYTES):
         comp.feed(raw_bytes[pos : pos + READ_CHUNK_BYTES], stream="stdout")
     pre = comp.finish(exit_code=exit_code)
+    body_b, grps, trunc_st = comp.build_recovery_payload()
 
     rec_h: str | None = None
     rec_unavail_note = ""
     cdir, ws_id, safe_cwd = _resolve_safe_cache_dir(workspace_dir)
+    safe_sid = session_id if re.fullmatch(r"[A-Za-z0-9_.:-]{4,128}", session_id or "") else ""
     if not pre.binary_detected and pre.omitted_bytes > 0:
         if cdir is not None and ws_id is not None:
             import secrets as _sec
 
-            body_b, grps, trunc_st = comp.build_recovery_payload()
             cand_h = f"trun_{_sec.token_urlsafe(16)}"
-            safe_sid = (
-                session_id if re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", session_id or "") else ""
-            )
             rec_hint = f"{cand_h} --session {safe_sid}" if safe_sid else cand_h
             final = comp.finish(exit_code=exit_code, recovery_handle=rec_hint)
             try:
@@ -595,11 +600,69 @@ def process_adapter_tool_result(
         final = pre
 
     out_md = final.markdown
+    delta_info: dict[str, Any] = {}
+    if cdir is not None and ws_id is not None and not final.binary_detected:
+        with contextlib.suppress(Exception):
+            from ontograph.intelligence.session_ledger import (
+                SharedSessionLedger,
+                resolve_session_identity,
+            )
+
+            s_ident = resolve_session_identity(
+                workspace_id=ws_id,
+                host_app=client,
+                host_session_id=safe_sid,
+                trusted_source=bool(safe_sid),
+            )
+            ledger = SharedSessionLedger(cdir)
+            if s_ident.can_share_cross_surface:
+                delta_info = ledger.record_and_diff_terminal_run(
+                    s_ident,
+                    argv=dec.argv or (tool_name,),
+                    exit_code=int(exit_code or 0),
+                    fmt=final.fmt,
+                    groups=grps,
+                    summary_line=comp.first_summary_line(),
+                    recovery_handle=rec_h,
+                )
+                d_md = str(delta_info.get("delta_markdown") or "")
+                if d_md:
+                    rec_idx = out_md.rfind("\nRecovery: `ontograph recover ")
+                    if rec_idx >= 0:
+                        head_p, foot_p = out_md[:rec_idx], out_md[rec_idx:]
+                        cap_body = max(128, eff_cap - len(foot_p.encode("utf-8", "replace")) - 4)
+                        out_md = _clamp_utf8_md(
+                            _clamp_utf8_md(head_p + "\n" + d_md, cap_body) + foot_p, eff_cap
+                        )
+                    else:
+                        out_md = _clamp_utf8_md(out_md + "\n" + d_md, eff_cap)
+
     if rec_unavail_note:
         out_md = _clamp_utf8_md(out_md + rec_unavail_note, eff_cap)
 
     out_len = len(out_md.encode("utf-8", "replace"))
-    if cdir is not None:
+    if cdir is not None and ws_id is not None:
+        with contextlib.suppress(Exception):
+            from ontograph.intelligence.session_ledger import (
+                SharedSessionLedger,
+                resolve_session_identity,
+            )
+
+            m_ident = resolve_session_identity(
+                workspace_id=ws_id,
+                host_app=client,
+                host_session_id=safe_sid,
+                trusted_source=bool(safe_sid),
+            )
+            SharedSessionLedger(cdir).record_metrics(
+                m_ident,
+                retrieved_bytes=raw_len,
+                serialized_bytes=out_len,
+                model_visible_bytes=out_len,
+                compression_in_bytes=raw_len,
+                compression_out_bytes=out_len,
+                command_executions=1,
+            )
         with contextlib.suppress(Exception):
             from ontograph.mcp.roi import WorkspaceROILedger
 
@@ -626,6 +689,7 @@ def process_adapter_tool_result(
         "omitted_groups": final.omitted_groups,
         "reduction_pct": round((1.0 - out_len / max(1, raw_len)) * 100.0, 2),
         "recovery_handle": rec_h,
+        "session_delta": delta_info if delta_info.get("has_previous") else None,
         "output": out_md,
         "metadata": final.metadata,
         "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
@@ -648,6 +712,138 @@ def _extract_response_text(resp: Any) -> tuple[str, int | None]:
     return "", None
 
 
+def _handle_session_event(client: str, payload: dict[str, Any]) -> dict[str, Any]:
+    """Process Phase I cross-surface session events (`mcp_observe`, `native_read`, etc.)."""
+    from ontograph.intelligence.session_ledger import (
+        SharedSessionLedger,
+        current_git_head,
+        extract_verified_mcp_spans,
+        plan_observation_masking,
+        resolve_session_identity,
+    )
+
+    ev = str(payload.get("event") or "").strip().lower()
+    ws_raw = str(payload.get("workspace") or "") or None
+    cdir, ws_id, safe_ws = _resolve_safe_cache_dir(ws_raw)
+    if cdir is None or ws_id is None or not safe_ws:
+        return {"ok": True, "modified": False, "reason": "workspace_unavailable"}
+    ws_root = Path(safe_ws)
+    raw_sid = str(payload.get("session_id") or "")
+    ident = resolve_session_identity(
+        workspace_id=ws_id,
+        host_app=client,
+        host_session_id=raw_sid,
+        trusted_source=bool(raw_sid),
+    )
+    ledger = SharedSessionLedger(cdir)
+
+    if ev == "compaction":
+        if not ident.can_share_cross_surface:
+            return {"ok": True, "modified": False, "reason": "untrusted_session"}
+        new_ep = ledger.advance_epoch(ident, reason="compaction")
+        return {"ok": True, "modified": False, "epoch": new_ep}
+
+    if ev == "file_mutated":
+        raw_p = str(payload.get("path") or "")
+        try:
+            p_obj = Path(raw_p)
+            rel_p = (
+                Path(os.path.realpath(p_obj)).relative_to(ws_root).as_posix()
+                if p_obj.is_absolute()
+                else raw_p.replace("\\", "/").lstrip("/")
+            )
+        except Exception:
+            rel_p = ""
+        n_inv = (
+            ledger.invalidate_path(
+                ws_id,
+                rel_p,
+                identity=ident if ident.can_share_cross_surface else None,
+                mark_recently_edited=True,
+            )
+            if rel_p
+            else 0
+        )
+        return {"ok": True, "modified": False, "invalidated": n_inv, "path": rel_p}
+
+    if ev == "mcp_observe":
+        if not ident.can_share_cross_surface:
+            return {"ok": True, "modified": False, "recorded": 0, "paths": []}
+        txt = str(payload.get("output") or "")
+        call_id = str(payload.get("call_id") or "")
+        spans = extract_verified_mcp_spans(txt, ws_root)
+        g_head = current_git_head(ws_root)
+        rec_paths: list[str] = []
+        for sp in spans:
+            ledger.record_source_delivery(
+                ident,
+                rel_path=str(sp["rel_path"]),
+                content_sha256=str(sp["sha256"]),
+                snapshot_gen=0,
+                line_start=int(sp["line_start"]),
+                line_end=int(sp["line_end"]),
+                lines=sp["lines"],
+                repr_kind=sp["repr_kind"],
+                complete=bool(sp["complete"]),
+                redacted=bool(sp["redacted"]),
+                delivery_state="delivered_to_host",
+                surface="mcp",
+                host_call_id=call_id,
+                git_head=g_head,
+            )
+            if sp["complete"] and sp["rel_path"] not in rec_paths:
+                rec_paths.append(str(sp["rel_path"]))
+        raw_b = len(txt.encode("utf-8", "replace"))
+        ledger.record_metrics(
+            ident,
+            retrieved_bytes=raw_b,
+            serialized_bytes=raw_b,
+            model_visible_bytes=raw_b,
+            source_deliveries=len(rec_paths),
+        )
+        return {"ok": True, "modified": False, "recorded": len(spans), "paths": rec_paths}
+
+    if ev == "native_read":
+        res = ledger.evaluate_native_read(
+            ident,
+            workspace_root=ws_root,
+            rel_path=str(payload.get("path") or ""),
+            line_start=int(payload.get("line_start") or 1),
+            line_end=int(payload.get("line_end") or 1),
+            returned_text=str(payload.get("content") or ""),
+            explicit_full_read=bool(payload.get("explicit_full", False)),
+            host_call_id=str(payload.get("call_id") or ""),
+        )
+        return {"ok": True, **res}
+
+    if ev == "context_sync":
+        if not ident.can_share_cross_surface:
+            return {"ok": True, "modified": False}
+        retained = payload.get("retained_call_ids")
+        vis_res = ledger.sync_visible_call_ids(
+            ident,
+            [str(x) for x in retained] if isinstance(retained, list) else (),
+        )
+        exp_mask = bool(payload.get("experimental_masking", False))
+        obs_raw = payload.get("observations")
+        mask_plan = plan_observation_masking(
+            obs_raw if isinstance(obs_raw, list) else (),
+            enabled=exp_mask,
+        )
+        if mask_plan.get("saved_bytes", 0) > 0:
+            ledger.record_metrics(
+                ident, masking_saved_bytes=int(mask_plan["saved_bytes"])
+            )
+        return {
+            "ok": True,
+            "modified": bool(mask_plan.get("replacements")),
+            "visibility": vis_res,
+            "masking": mask_plan,
+        }
+
+    return {"ok": True, "modified": False, "reason": "unknown_event"}
+
+
 def handle_hook_stdin(
     client: str, raw_stdin: str, *, max_bytes: int = DEFAULT_MAX_BYTES
 ) -> dict[str, Any]:
@@ -663,6 +859,9 @@ def handle_hook_stdin(
         return {} if cid in ("claude-code", "devin") else {"ok": False, "modified": False}
 
     if cid == "opencode":
+        ev = str(payload.get("event") or "").strip().lower()
+        if ev in ("mcp_observe", "native_read", "file_mutated", "compaction", "context_sync"):
+            return _handle_session_event("opencode", payload)
         return process_adapter_tool_result(
             client="opencode",
             tool_name=str(payload.get("tool") or ""),
@@ -790,46 +989,122 @@ def render_opencode_plugin_js(
             "  async setup(ctx) {",
             "    const loc = (ctx && ctx.location) || {};",
             '    const wsDir = loc.directory || (loc.project && loc.project.canonical) || "";',
-            '    await ctx.tool.hook("execute.after", async (event) => {',
-            '      if (!event || event.status !== "completed" || !event.result) return;',
-            '      const tool = String(event.tool || "").toLowerCase();',
-            "      if (!TERM_TOOLS.has(tool)) return;",
-            '      const m = (event.result.metadata && typeof event.result.metadata === "object")',
-            "        ? event.result.metadata : {};",
-            "      if (m.ontograph_compressed || m.rtk_compressed || m.context_mode_compressed) {",
-            "        return;",
+            '    const EXP_MASK = process.env.ONTOGRAPH_EXPERIMENTAL_MASKING === "1";',
+            "    const sessions = new Map();",
+            "    const getSt = (sid) => {",
+            "      let st = sessions.get(sid);",
+            "      if (!st) {",
+            "        if (sessions.size >= 32) sessions.delete(sessions.keys().next().value);",
+            "        st = { files: new Set(), edited: new Set(), failedCmds: new Set(),",
+            '          pendingMcp: "", lastVisSig: "" };',
+            "        sessions.set(sid, st);",
             "      }",
-            '      const inp = (event.input && typeof event.input === "object")',
-            "        ? event.input : {};",
-            '      const cmd = typeof inp.command === "string" ? inp.command : "";',
-            '      if (SKIP_CMD_RE.test(cmd) || cmd.includes("ONTOGRAPH_RAW=1")) return;',
-            "      const c = event.result.content;",
-            "      const o = event.result.output;",
-            '      let raw = "";',
-            "      let partIdx = -1;",
+            "      return st;",
+            "    };",
+            '    const EDIT_TOOLS = new Set(["edit", "write", "patch"]);',
+            "    const extractText = (res) => {",
+            "      const c = res && res.content;",
+            '      let raw = "", partIdx = -1;',
             "      if (Array.isArray(c)) {",
             "        partIdx = c.findIndex(",
             '          (p) => p && p.type === "text" && typeof p.text === "string",',
             "        );",
             "        if (partIdx >= 0) raw = c[partIdx].text;",
-            '      } else if (typeof c === "string") {',
-            "        raw = c;",
-            "      }",
+            '      } else if (typeof c === "string") { raw = c; }',
+            "      const o = res && res.output;",
             '      if (!raw && o && typeof o === "object" && typeof o.output === "string") {',
             "        raw = o.output;",
             "      }",
+            "      return { raw, partIdx };",
+            "    };",
+            '    await ctx.tool.hook("execute.after", async (event) => {',
+            '      if (!event || event.status !== "completed" || !event.result) return;',
+            '      const tool = String(event.tool || "").toLowerCase();',
+            '      const sid = String(event.sessionID || "");',
+            '      const inp = (event.input && typeof event.input === "object")',
+            "        ? event.input : {};",
+            '      const m = (event.result.metadata && typeof event.result.metadata === "object")',
+            "        ? event.result.metadata : {};",
+            "      const st = sid ? getSt(sid) : null;",
+            "      if (EDIT_TOOLS.has(tool)) {",
+            '        const ep = String(inp.path || inp.filePath || "");',
+            "        if (ep && st) {",
+            "          st.edited.add(ep);",
+            "          await runHook({",
+            '            event: "file_mutated", path: ep, workspace: wsDir, session_id: sid,',
+            "          });",
+            "        }",
+            "        return;",
+            "      }",
+            '      if (tool.startsWith("ontograph_") || tool.startsWith("mcp__ontograph__")) {',
+            "        const { raw } = extractText(event.result);",
+            "        if (!raw || !st) return;",
+            "        if (event.codemode) { st.pendingMcp = raw; return; }",
+            "        const r = await runHook({",
+            '          event: "mcp_observe", output: raw, call_id: String(event.id || ""),',
+            "          workspace: wsDir, session_id: sid,",
+            "        });",
+            "        if (r && Array.isArray(r.paths)) r.paths.forEach((p) => st.files.add(p));",
+            "        return;",
+            "      }",
+            '      if (tool === "execute" && st && st.pendingMcp) {',
+            "        const rawMcp = st.pendingMcp;",
+            '        st.pendingMcp = "";',
+            "        const r = await runHook({",
+            '          event: "mcp_observe", output: rawMcp, call_id: String(event.id || ""),',
+            "          workspace: wsDir, session_id: sid,",
+            "        });",
+            "        if (r && Array.isArray(r.paths)) r.paths.forEach((p) => st.files.add(p));",
+            "        return;",
+            "      }",
+            '      if (tool === "read" && st && !m.ontograph_deduped) {',
+            "        const o = event.result.output;",
+            '        const fp = String(inp.path || inp.filePath || "");',
+            '        if (!fp || !o || typeof o !== "object" || o.type !== "text") return;',
+            '        if (typeof o.content !== "string") return;',
+            "        const explicitFull = inp.offset === undefined && inp.limit === undefined;",
+            '        const ls = typeof o.offset === "number" ? o.offset : 1;',
+            "        const linesArr = o.content.split(/\\r?\\n/);",
+            '        const le = (typeof o.next === "number" && o.next > ls)',
+            "          ? o.next - 1 : (ls + Math.max(0, linesArr.length - 1));",
+            '        const rBytes = Buffer.byteLength(o.content, "utf8");',
+            "        const isTracked = Array.from(st.files).some(",
+            '          (f) => fp === f || fp.endsWith("/" + f),',
+            "        );",
+            "        if (!isTracked && rBytes <= BYPASS_BYTES) return;",
+            "        const res = await runHook({",
+            '          event: "native_read", path: fp, line_start: ls, line_end: le,',
+            '          content: o.content, explicit_full: explicitFull,',
+            '          call_id: String(event.id || ""), workspace: wsDir, session_id: sid,',
+            "        });",
+            "        if (res && res.ok && res.path) st.files.add(res.path);",
+            '        if (res && res.ok && res.modified && typeof res.output === "string") {',
+            "          const { partIdx } = extractText(event.result);",
+            "          applyText(event, res.output, partIdx);",
+            "          event.result.output = { ...o, content: res.output };",
+            "          event.result.metadata = { ...m, ontograph_deduped: true };",
+            "        }",
+            "        return;",
+            "      }",
+            "      if (!TERM_TOOLS.has(tool)) return;",
+            "      if (m.ontograph_compressed || m.rtk_compressed || m.context_mode_compressed) {",
+            "        return;",
+            "      }",
+            '      const cmd = typeof inp.command === "string" ? inp.command : "";',
+            '      if (SKIP_CMD_RE.test(cmd) || cmd.includes("ONTOGRAPH_RAW=1")) return;',
+            "      const { raw, partIdx } = extractText(event.result);",
             "      if (!raw) return;",
             '      const rawBytes = Buffer.byteLength(raw, "utf8");',
             "      const hasSecret = SECRET_HINT_RE.test(raw);",
             "      if (rawBytes <= BYPASS_BYTES && !hasSecret) return;",
+            "      const o = event.result.output;",
             '      const exitCode = (o && typeof o === "object" && typeof o.exitCode === "number")',
             '        ? o.exitCode : (typeof m.exit === "number" ? m.exit : null);',
             '      const wd = (typeof inp.workdir === "string" && inp.workdir)',
             "        ? inp.workdir : wsDir;",
             "      const res = await runHook({",
             "        tool, command: cmd, output: raw, exit_code: exitCode,",
-            '        workspace: wd, session_id: String(event.sessionID || ""),',
-            "        metadata: m, max_bytes: MAX_BYTES,",
+            "        workspace: wd, session_id: sid, metadata: m, max_bytes: MAX_BYTES,",
             "      });",
             "      if (!res || res.ok !== true) {",
             "        if (hasSecret) {",
@@ -842,6 +1117,54 @@ def render_opencode_plugin_js(
             "      applyText(event, res.output, partIdx);",
             "      event.result.metadata = { ...m, ontograph_compressed: true };",
             "    });",
+            '    if (ctx.session && typeof ctx.session.hook === "function") {',
+            '      await ctx.session.hook("compaction", async (c) => {',
+            '        const sid = String((c && c.sessionID) || "");',
+            "        if (!sid) return;",
+            "        const st = getSt(sid);",
+            "        st.files.clear();",
+            '        st.lastVisSig = "";',
+            '        await runHook({ event: "compaction", workspace: wsDir, session_id: sid });',
+            "      });",
+            '      await ctx.session.hook("context", async (c) => {',
+            '        const sid = String((c && c.sessionID) || "");',
+            "        if (!sid || !Array.isArray(c.messages)) return;",
+            "        const st = getSt(sid);",
+            "        const trParts = [];",
+            "        for (const msg of c.messages) {",
+            '          if (msg && msg.role === "tool" && Array.isArray(msg.content)) {',
+            "            for (const p of msg.content) {",
+            '              if (p && p.type === "tool-result" && p.id) trParts.push(p);',
+            "            }",
+            "          }",
+            "        }",
+            "        const ids = trParts.map((p) => String(p.id));",
+            '        const sig = ids.join(",");',
+            "        const needVis = st.files.size > 0 && sig !== st.lastVisSig;",
+            "        const needMask = EXP_MASK && trParts.length >= 4;",
+            "        if (!needVis && !needMask) return;",
+            "        st.lastVisSig = sig;",
+            "        const obs = needMask ? trParts.map((p) => ({",
+            '          id: String(p.id), name: String(p.name || ""),',
+            '          text: (p.result && typeof p.result.value === "string")',
+            '            ? p.result.value : "",',
+            "        })) : [];",
+            "        const res = await runHook({",
+            '          event: "context_sync", workspace: wsDir, session_id: sid,',
+            "          retained_call_ids: ids, experimental_masking: EXP_MASK, observations: obs,",
+            "        });",
+            "        const reps = res && res.masking && res.masking.replacements;",
+            '        if (EXP_MASK && reps && typeof reps === "object") {',
+            "          for (const p of trParts) {",
+            "            const rep = reps[String(p.id)];",
+            '            if (typeof rep === "string" && p.result',
+            '                && typeof p.result === "object") {',
+            "              p.result = { ...p.result, value: rep };",
+            "            }",
+            "          }",
+            "        }",
+            "      });",
+            "    }",
             "  },",
             "};",
             "",

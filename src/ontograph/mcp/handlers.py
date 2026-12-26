@@ -559,12 +559,36 @@ def _filter_paths(state: MCPAppState, paths: list[str]) -> list[str]:
     return [state.authorizer.validate_relative_path(p, allow_missing=True) for p in paths]
 
 
+def _effective_session_scope(
+    state: MCPAppState, session_scope: str, workspace_id: str, principal_id: str | None
+) -> str:
+    """Bind MCP session scope to the current ledger compaction/visibility epoch (I.7)."""
+    if not session_scope or not workspace_id:
+        return session_scope
+    try:
+        from ontograph.intelligence.session_ledger import resolve_session_identity
+
+        ident = resolve_session_identity(
+            workspace_id=workspace_id,
+            host_app="mcp",
+            host_session_id=session_scope,
+            principal_id=principal_id,
+            trusted_source=True,
+        )
+        ep = state.session_ledger.get_epoch(ident)
+        return f"{session_scope}:e{ep}"
+    except Exception:
+        return session_scope
+
+
 def handle_get_codebase_context(
     state: MCPAppState,
     args: CodebaseContextArgs,
     *,
     output_mode: OutputMode | None = None,
     protocol_version: str | None = None,
+    session_scope: str = "",
+    force: bool = False,
 ) -> CallToolResult:
     t0 = time.perf_counter()
     pol = state.budget_policy(args.budget)
@@ -572,6 +596,57 @@ def handle_get_codebase_context(
     try:
         ctx = state.get_codebase_context_cached(check_live=args.check_live)
         principal = _authorize_caller(state, ctx.workspace_id)
+        if session_scope and not force and not args.check_live:
+            try:
+                from ontograph.intelligence.session_ledger import (
+                    current_git_head,
+                    resolve_session_identity,
+                )
+
+                s_ident = resolve_session_identity(
+                    workspace_id=ctx.workspace_id,
+                    host_app="mcp",
+                    host_session_id=session_scope,
+                    principal_id=principal,
+                    trusted_source=True,
+                )
+                g_head = current_git_head(state.authorizer.root)
+                if state.session_ledger.is_summary_fresh_in_session(
+                    s_ident,
+                    kind="architecture",
+                    snapshot_gen=ctx.generation,
+                    git_head=g_head,
+                    min_bytes=120,
+                ):
+                    short_doc: dict[str, Any] = {
+                        "v": "ontograph-pack-v1",
+                        "type": "codebase_context",
+                        "st": "OK",
+                        "ws": ctx.workspace_id,
+                        "snap": ctx.snapshot_id,
+                        "gen": ctx.generation,
+                        "already_sent": True,
+                        "hint": (
+                            "Architecture summary unchanged in this session "
+                            "(pass force=true to resend)."
+                        ),
+                    }
+                    short_doc, short_raw, _, _ = finalize_with_accounting(short_doc, pol)
+                    state.session_ledger.record_metrics(
+                        s_ident,
+                        serialized_bytes=len(short_raw),
+                        repeated_requests=1,
+                        dedup_events=1,
+                    )
+                    return format_call_tool_result(
+                        short_doc,
+                        short_raw,
+                        output_mode=mode,
+                        protocol_version=protocol_version,
+                        wire_format=state.config.wire_format,
+                    )
+            except Exception:
+                pass
         entries: list[tuple[str, str, str, dict[str, Any] | None]] = [
             ("file_detail", str(ep["path"]), f"entry:{ep['path']}", None)
             for ep in ctx.entry_points[:4]
@@ -596,7 +671,46 @@ def handle_get_codebase_context(
             snapshot_id=ctx.snapshot_id,
             principal_id=principal,
             family_id=fam_id,
+            session_scope=session_scope,
+            session_ledger=state.session_ledger,
+            workspace_root=state.authorizer.root,
+            snapshot_gen=ctx.generation,
         )
+        res_cc = format_call_tool_result(
+            doc,
+            raw,
+            output_mode=mode,
+            protocol_version=protocol_version,
+            wire_format=state.config.wire_format,
+        )
+        cc_wire_bytes = (
+            len(str(getattr(res_cc.content[0], "text", "")).encode("utf-8", "replace"))
+            if res_cc.content
+            else len(raw)
+        )
+        if session_scope:
+            try:
+                from ontograph.intelligence.session_ledger import (
+                    current_git_head,
+                    resolve_session_identity,
+                )
+
+                s_ident = resolve_session_identity(
+                    workspace_id=ctx.workspace_id,
+                    host_app="mcp",
+                    host_session_id=session_scope,
+                    principal_id=principal,
+                    trusted_source=True,
+                )
+                state.session_ledger.record_summary_delivery(
+                    s_ident,
+                    kind="architecture",
+                    snapshot_gen=ctx.generation,
+                    git_head=current_git_head(state.authorizer.root),
+                    bytes_count=cc_wire_bytes,
+                )
+            except Exception:
+                pass
         log_event(
             state.logger,
             logging.INFO,
@@ -605,13 +719,7 @@ def handle_get_codebase_context(
             bytes=len(raw),
             ms=round((time.perf_counter() - t0) * 1000.0, 2),
         )
-        return format_call_tool_result(
-            doc,
-            raw,
-            output_mode=mode,
-            protocol_version=protocol_version,
-            wire_format=state.config.wire_format,
-        )
+        return res_cc
     except Exception as exc:
         state.metrics.record_error()
         doc, raw, _ = pack_error_response(exc, pol)
@@ -719,6 +827,9 @@ def handle_get_task_context(
                 require_visible_source(state.authorizer.root, item.path)
         doc, raw, _ = pack_task_context(res, pol)
         doc, raw = _attach_continuation(doc, raw, cont, pol)
+        eff_tc_scope = _effective_session_scope(
+            state, session_scope, res.workspace_id, principal
+        )
         record_packed_delivery(
             state.expansions,
             doc,
@@ -730,7 +841,11 @@ def handle_get_task_context(
             mirror_default_scope=not bool(session_scope),
             path_sha={it.path: it.excerpt_sha256 for it in res.items if it.excerpt_sha256},
             eof_paths={it.path for it in res.items if it.excerpt_eof},
-            session_scope=session_scope,
+            session_scope=eff_tc_scope,
+            ledger_session_scope=session_scope,
+            session_ledger=state.session_ledger,
+            workspace_root=state.authorizer.root,
+            snapshot_gen=res.generation,
         )
         log_event(
             state.logger,
@@ -1557,12 +1672,31 @@ def _build_bug_evidence_bundle(
 
         dedup_repeat = False
         if plan_candidates and session_scope and not force and loc.snapshot_id:
+            from ontograph.intelligence.session_ledger import verify_file_freshness
+
+            eff_scope = _effective_session_scope(
+                state, session_scope, loc.workspace_id, principal_id
+            )
             orig_prim = next((c for c in plan_candidates if c.is_primary), plan_candidates[0])
             orig_prim_score = orig_prim.base_score
             prim_was_deduped = False
             fresh_cands: list[PlanCandidate] = []
             seen_dup_ptrs: set[str] = set()
+            live_sha_cache: dict[str, str | None] = {}
             for pc in plan_candidates:
+                if pc.path not in live_sha_cache:
+                    ok_l, l_sha, _ = verify_file_freshness(state.authorizer.root, pc.path)
+                    live_sha_cache[pc.path] = l_sha if ok_l else None
+                live_sha = live_sha_cache[pc.path]
+                if (
+                    live_sha is None
+                    or (pc.span.content_sha256 and live_sha != pc.span.content_sha256)
+                ):
+                    state.session_ledger.invalidate_path(
+                        loc.workspace_id, pc.path, mark_recently_edited=False
+                    )
+                    fresh_cands.append(pc)
+                    continue
                 prev_rng = state.expansions.is_symbol_delivered(
                     workspace_id=loc.workspace_id,
                     snapshot_id=loc.snapshot_id,
@@ -1572,7 +1706,7 @@ def _build_bug_evidence_bundle(
                     line_start=pc.span.line_start,
                     line_end=pc.span.line_end,
                     principal_id=principal_id,
-                    session_scope=session_scope,
+                    session_scope=eff_scope,
                 )
                 if prev_rng is not None:
                     if pc.is_primary:
@@ -2380,6 +2514,9 @@ def handle_locate_bug(
             sort_keys=True,
         )
         ctx_sig = _hl_ctx.sha256(ctx_payload.encode("utf-8")).hexdigest()[:16]
+        eff_loc_scope = _effective_session_scope(
+            state, session_scope, loc.workspace_id, principal
+        )
         if session_scope and loc.snapshot_id and not args.force:
             from ontograph.retrieval.lexical import tokenize_query_terms
 
@@ -2393,7 +2530,7 @@ def handle_locate_bug(
                 query_terms=q_terms_dedup,
                 budget_bytes=pack_pol.max_bytes,
                 principal_id=principal,
-                session_scope=session_scope,
+                session_scope=eff_loc_scope,
                 context_sig=ctx_sig,
             )
             if is_dup_q and (prev_paths or already_in_ctx):
@@ -2551,8 +2688,12 @@ def handle_locate_bug(
             mirror_default_scope=not bool(session_scope),
             path_sha=cand_sha,
             eof_paths=eof_paths,
-            session_scope=session_scope,
+            session_scope=eff_loc_scope,
+            ledger_session_scope=session_scope,
             delivered_symbols=delivered_syms,
+            session_ledger=state.session_ledger,
+            workspace_root=state.authorizer.root,
+            snapshot_gen=loc.generation,
         )
         if session_scope and loc.snapshot_id and q_terms_dedup:
             complete_delivered_paths = {
@@ -2567,7 +2708,7 @@ def handle_locate_bug(
                     budget_bytes=pack_pol.max_bytes,
                     delivered_paths=complete_delivered_paths,
                     principal_id=principal,
-                    session_scope=session_scope,
+                    session_scope=eff_loc_scope,
                     context_sig=ctx_sig,
                 )
         log_event(
@@ -2681,6 +2822,9 @@ def handle_find_symbol(
             check_live=args.check_live,
         )
         principal = _authorize_caller(state, res.workspace_id)
+        eff_sym_scope = _effective_session_scope(
+            state, session_scope, res.workspace_id, principal
+        )
         fam_id = state.expansions.new_family_id()
         match_excerpts: dict[int, EvidenceSpan] = {}
         match_methods: dict[int, list[dict[str, Any]]] = {}
@@ -2714,10 +2858,20 @@ def handle_find_symbol(
                                 m0_sha = str(sha_r[0])
                     finally:
                         snap_s_chk.close()
+                    from ontograph.intelligence.session_ledger import verify_file_freshness
+
+                    ok_m0_l, live_m0_sha, _ = verify_file_freshness(
+                        state.authorizer.root, m0.file_path
+                    )
+                    m0_live_fresh = bool(ok_m0_l and m0_sha and live_m0_sha == m0_sha)
+                    if not m0_live_fresh:
+                        state.session_ledger.invalidate_path(
+                            res.workspace_id, m0.file_path, mark_recently_edited=False
+                        )
                     if (
                         not args.force
                         and session_scope
-                        and m0_sha
+                        and m0_live_fresh
                         and state.expansions.is_symbol_delivered(
                             workspace_id=res.workspace_id,
                             snapshot_id=res.snapshot_id,
@@ -2727,7 +2881,7 @@ def handle_find_symbol(
                             line_start=m0.line_start,
                             line_end=m0.line_end,
                             principal_id=principal,
-                            session_scope=session_scope,
+                            session_scope=eff_sym_scope,
                         )
                         is not None
                     ):
@@ -2867,7 +3021,11 @@ def handle_find_symbol(
                 symbols=[
                     m.symbol_key for m in res.matches[: len(doc.get("matches", ()))] if m.symbol_key
                 ],
-                session_scope=session_scope,
+                session_scope=eff_sym_scope,
+                ledger_session_scope=session_scope,
+                session_ledger=state.session_ledger,
+                workspace_root=state.authorizer.root,
+                snapshot_gen=res.generation,
             )
         log_event(
             state.logger,
@@ -3018,12 +3176,15 @@ def handle_trace_dependencies(
                 else []
             )
             all_edges_sent = False
+            eff_td_scope = _effective_session_scope(
+                state, session_scope, tr.workspace_id, principal
+            )
             if session_scope and tr.snapshot_id and tr.edges:
                 seen_e = state.expansions.get_scope_edges(
                     workspace_id=tr.workspace_id,
                     snapshot_id=tr.snapshot_id,
                     principal_id=principal,
-                    session_scope=session_scope,
+                    session_scope=eff_td_scope,
                 )
                 if seen_e:
                     novel_edges = tuple(
@@ -3054,7 +3215,11 @@ def handle_trace_dependencies(
                     snapshot_id=tr.snapshot_id,
                     principal_id=principal,
                     family_id=fam_id,
-                    session_scope=session_scope,
+                    session_scope=eff_td_scope,
+                    ledger_session_scope=session_scope,
+                    session_ledger=state.session_ledger,
+                    workspace_root=state.authorizer.root,
+                    snapshot_gen=tr.generation,
                 )
 
         log_event(
@@ -3133,6 +3298,9 @@ def handle_expand_context(
             snap.close()
         fam_id = state.expansions.handle_family_id(args.handle)
         doc, raw, _ = pack_expansion_result(res, pol)
+        eff_exp_scope = _effective_session_scope(
+            state, session_scope, res.workspace_id, principal
+        )
         record_packed_delivery(
             state.expansions,
             doc,
@@ -3143,7 +3311,11 @@ def handle_expand_context(
             family_id=fam_id or None,
             is_expansion=True,
             sent_path_override=args.handle if isolate_handle else None,
-            session_scope=session_scope,
+            session_scope=eff_exp_scope,
+            ledger_session_scope=session_scope,
+            session_ledger=state.session_ledger,
+            workspace_root=state.authorizer.root,
+            snapshot_gen=res.generation,
         )
         is_err = res.status in ("INVALID_HANDLE", "STALE_HANDLE", "BUDGET_EXCEEDED")
         log_event(

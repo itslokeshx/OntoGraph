@@ -442,6 +442,7 @@ class StreamingTerminalCompressor:
             groups = [
                 {
                     "id": g.group_id,
+                    "fp": g.fingerprint,
                     "line": g.first_line,
                     "stream": g.stream,
                     "count": g.count,
@@ -451,6 +452,14 @@ class StreamingTerminalCompressor:
                 for g in self._groups.values()
             ]
             return body, groups, self._trunc_store
+
+    def first_summary_line(self) -> str:
+        with self._lock:
+            if self._summaries:
+                return self._summaries[-1][1]
+            if self._tail:
+                return self._tail[-1][2][:200]
+            return ""
 
     def _make_result(
         self,
@@ -874,6 +883,22 @@ class TerminalRecoveryStore:
                 new_rec = int(row[9]) + rec_b
                 conn.execute("UPDATE runs SET rec_b = ? WHERE handle = ?", (new_rec, handle))
                 conn.commit()
+                if session_id:
+                    with contextlib.suppress(Exception):
+                        from ontograph.intelligence.session_ledger import (
+                            SharedSessionLedger,
+                            resolve_session_identity,
+                        )
+
+                        r_ident = resolve_session_identity(
+                            workspace_id=workspace_id,
+                            host_app="cli",
+                            host_session_id=session_id,
+                            trusted_source=True,
+                        )
+                        SharedSessionLedger(self._dir).record_metrics(
+                            r_ident, recovery_bytes=rec_b
+                        )
                 raw_b, comp_b = int(row[7]), int(row[8])
                 cum_red = (
                     round((1.0 - (comp_b + new_rec) / max(1, raw_b)) * 100.0, 2) if raw_b else 0.0
@@ -1076,8 +1101,8 @@ def run_wrapped_command(
             and pre.raw_bytes > 0
             and (pre.omitted_bytes > 0 or pre.lines_out < pre.lines_in or pre.truncated_storage)
         )
+        body_b, grps, trunc_st = comp.build_recovery_payload()
         if needs_rec:
-            body_b, grps, trunc_st = comp.build_recovery_payload()
             cand_h = f"trun_{secrets.token_urlsafe(16)}"
             final = comp.finish(exit_code=exit_code, recovery_handle=cand_h)
             try:
@@ -1094,25 +1119,63 @@ def run_wrapped_command(
         else:
             final = pre
 
+        out_md = final.markdown
+        delta_info: dict[str, Any] = {}
+        if session_id and not final.binary_detected:
+            with contextlib.suppress(Exception):
+                from ontograph.intelligence.session_ledger import (
+                    SharedSessionLedger,
+                    resolve_session_identity,
+                )
+
+                s_ident = resolve_session_identity(
+                    workspace_id=ws_id,
+                    host_app="cli",
+                    host_session_id=session_id,
+                    trusted_source=True,
+                )
+                ledger = SharedSessionLedger(cdir)
+                delta_info = ledger.record_and_diff_terminal_run(
+                    s_ident,
+                    argv=cmd,
+                    exit_code=exit_code,
+                    fmt=final.fmt,
+                    groups=grps,
+                    summary_line=comp.first_summary_line(),
+                    recovery_handle=rec_h,
+                )
+                d_md = str(delta_info.get("delta_markdown") or "")
+                if d_md:
+                    out_md = _clamp_utf8_md(out_md + "\n" + d_md, max(256, int(max_bytes)))
+                ledger.record_metrics(
+                    s_ident,
+                    compression_in_bytes=final.raw_bytes,
+                    compression_out_bytes=len(out_md.encode("utf-8", "replace")),
+                    command_executions=1,
+                )
+
         comp_ms = round((time.perf_counter() - tc0) * 1000.0, 2)
         with contextlib.suppress(Exception):
             from ontograph.mcp.roi import WorkspaceROILedger
 
             WorkspaceROILedger(cdir).record(
-                bytes_delivered=final.compressed_bytes,
+                bytes_delivered=len(out_md.encode("utf-8", "replace")),
                 raw_source_bytes_avoided=0,
                 log_bytes_distilled=final.raw_bytes,
             )
-        out_io.write((final.markdown + "\n").encode("utf-8", "replace"))
+        out_io.write((out_md + "\n").encode("utf-8", "replace"))
         out_io.flush()
+        out_b = len(out_md.encode("utf-8", "replace"))
         return exit_code, {
             "ok": exit_code == 0, "exit_code": exit_code, "bypassed": False,
             "binary_detected": final.binary_detected, "fmt": final.fmt,
-            "raw_bytes": final.raw_bytes, "compressed_bytes": final.compressed_bytes,
-            "redacted_count": final.redacted_count, "omitted_bytes": final.omitted_bytes,
+            "raw_bytes": final.raw_bytes, "compressed_bytes": out_b,
+            "redacted_count": final.redacted_count,
+            "omitted_bytes": max(0, final.raw_bytes - out_b),
             "omitted_groups": final.omitted_groups, "reduction_pct": final.reduction_pct,
             "child_ms": child_ms, "compression_ms": comp_ms, "recovery_handle": rec_h,
-            "markdown": final.markdown, "metadata": final.metadata,
+            "session_delta": delta_info if delta_info.get("has_previous") else None,
+            "markdown": out_md, "metadata": final.metadata,
         }
     except Exception as exc:
         msg = f"ontograph run: compression failed ({exc}); child exited {exit_code}\n"

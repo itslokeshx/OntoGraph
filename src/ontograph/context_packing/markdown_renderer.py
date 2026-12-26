@@ -864,6 +864,14 @@ def _render_change_impact(doc: dict[str, Any]) -> str:
 
 def _render_codebase_context(doc: dict[str, Any]) -> str:
     out: list[str] = [f"# Codebase Context ({doc.get('st', 'OK')})"]
+    if doc.get("already_sent"):
+        out.append(
+            str(
+                doc.get("hint")
+                or "Architecture summary already delivered (pass force=true to resend)."
+            )
+        )
+        return "\n".join(out)
     if doc.get("langs"):
         out.append("Languages: " + ", ".join(f"{k}:{v}" for k, v in doc["langs"].items()))
     if doc.get("fw"):
