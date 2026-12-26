@@ -77,7 +77,7 @@ const STAGES: StageMeta[] = [
   },
 ];
 
-const STAGE_DURATION_MS = 3800;
+const STAGE_DURATION_MS = 5600;
 
 const PLANES: Array<{ name: PlaneName; y: number; h: number; color: string; desc: string }> = [
   { name: "Interface", y: 20, h: 96, color: "#7cc8ff", desc: "UI components & API clients" },
@@ -311,7 +311,6 @@ export default function HowItWorksUnified() {
   const reduced = useReducedMotion();
 
   const [stage, setStage] = useState<StageId>(0);
-  const [stageProgress, setStageProgress] = useState(0);
   const [selectedId, setSelectedId] = useState<string>(
     "sym:packages/core/src/services/paymentService.ts:chargeOrder:function"
   );
@@ -339,23 +338,10 @@ export default function HowItWorksUnified() {
 
   useEffect(() => {
     if (!playing || reduced) return;
-    let start = performance.now();
-    let raf = 0;
-
-    const tick = (now: number) => {
-      const elapsed = now - start;
-      if (elapsed >= STAGE_DURATION_MS) {
-        start = now;
-        setStageProgress(0);
-        setStage((cur) => ((cur + 1) % 5) as StageId);
-      } else {
-        setStageProgress(elapsed / STAGE_DURATION_MS);
-      }
-      raf = window.requestAnimationFrame(tick);
-    };
-
-    raf = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(raf);
+    const id = window.setTimeout(() => {
+      setStage((cur) => ((cur + 1) % 5) as StageId);
+    }, STAGE_DURATION_MS);
+    return () => window.clearTimeout(id);
   }, [playing, reduced, stage]);
 
   useEffect(() => {
@@ -373,7 +359,6 @@ export default function HowItWorksUnified() {
 
   const selectStageManual = useCallback((next: StageId) => {
     setPlaying(false);
-    setStageProgress(1);
     setStage(next);
   }, []);
 
@@ -402,11 +387,6 @@ export default function HowItWorksUnified() {
   const activeNodeSpec = canvasNodeMap.get(hoveredId ?? selectedId) ?? CANVAS_NODES[6];
   const activeTraceNode = traceNodeMap.get(activeNodeSpec.id);
   const activeStage = STAGES[stage];
-
-  const completionPct =
-    playing && !reduced
-      ? Math.min(100, Math.round(((stage + stageProgress) / STAGES.length) * 100))
-      : Math.round(((stage + 1) / STAGES.length) * 100);
 
   const neighborEdges = useMemo(() => {
     return CANVAS_EDGES.filter(
@@ -454,7 +434,6 @@ export default function HowItWorksUnified() {
 
   const resetView = () => {
     setStage(0);
-    setStageProgress(0);
     setPlaneFilter("All");
     setEnabledRelations(new Set<RelationName>(["UI_LINK", "CALLS", "HTTP_LINK", "ACCESSES_DATA", "TESTS"]));
     setSelectedId("sym:packages/core/src/services/paymentService.ts:chargeOrder:function");
@@ -543,26 +522,10 @@ export default function HowItWorksUnified() {
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
-          <span
-            className="font-mono"
-            aria-label={`Walkthrough progress ${completionPct} percent`}
-            style={{
-              fontSize: "0.73rem",
-              color: "var(--signal-text)",
-              minWidth: "36px",
-              textAlign: "right",
-            }}
-          >
-            {completionPct}%
-          </span>
-
           {!reduced && (
             <button
               type="button"
-              onClick={() => {
-                setPlaying((p) => !p);
-                setStageProgress(0);
-              }}
+              onClick={() => setPlaying((p) => !p)}
               aria-pressed={playing}
               className="og-tab-quiet"
               style={{
@@ -606,24 +569,33 @@ export default function HowItWorksUnified() {
 
       <div
         role="progressbar"
-        aria-valuenow={completionPct}
+        aria-valuenow={Math.round(((stage + 1) / STAGES.length) * 100)}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-label="Pipeline walkthrough completion"
+        aria-label="Pipeline walkthrough progress"
         style={{
-          height: "2.5px",
+          height: "2px",
           width: "100%",
           backgroundColor: "rgba(196, 220, 255, 0.1)",
           borderBottom: "1px solid var(--border)",
           overflow: "hidden",
         }}
       >
-        <div
+        <motion.div
+          key={playing && !reduced ? `run-${stage}` : "paused"}
+          initial={{ scaleX: playing && !reduced ? stage / STAGES.length : (stage + 1) / STAGES.length }}
+          animate={{ scaleX: (stage + 1) / STAGES.length }}
+          transition={
+            playing && !reduced
+              ? { duration: STAGE_DURATION_MS / 1000, ease: "linear" }
+              : { duration: reduced ? 0 : 0.45, ease: [0.22, 1, 0.36, 1] }
+          }
           style={{
             height: "100%",
-            width: `${completionPct}%`,
+            width: "100%",
+            transformOrigin: "left center",
             backgroundColor: "#64b8ff",
-            transition: playing && !reduced ? "none" : "width 240ms cubic-bezier(0.22, 1, 0.36, 1)",
+            willChange: "transform",
           }}
         />
       </div>

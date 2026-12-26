@@ -466,7 +466,7 @@ export default function CodebaseXRayCanvas({
     for (const pl of PLANE_ORDER) {
       const el = document.createElement("div");
       el.style.cssText =
-        "position:absolute;left:0;top:0;font-size:11px;font-weight:500;color:#8eb2ff;opacity:0.75;pointer-events:none;white-space:nowrap;letter-spacing:-0.01em;";
+        "position:absolute;left:0;top:0;font-size:9.5px;font-weight:500;color:#8eb2ff;opacity:0.72;pointer-events:none;white-space:nowrap;letter-spacing:0.02em;";
       el.textContent = pl;
       labelLayer.appendChild(el);
       planeLabelEls.set(pl, el);
@@ -477,7 +477,7 @@ export default function CodebaseXRayCanvas({
       const el = document.createElement("div");
       el.className = "font-mono";
       el.style.cssText =
-        "position:absolute;left:0;top:0;font-size:10.5px;line-height:1.2;padding:2px 7px;border-radius:6px;white-space:nowrap;pointer-events:none;background:rgba(5,6,10,0.88);border:1px solid rgba(237,239,245,0.14);color:#edeff5;opacity:0;transition:opacity 150ms cubic-bezier(0.22,1,0.36,1);";
+        "position:absolute;left:0;top:0;font-size:8.5px;line-height:1.15;padding:1px 4.5px;border-radius:4px;max-width:116px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;background:rgba(5,6,10,0.88);border:1px solid rgba(237,239,245,0.14);color:#edeff5;opacity:0;transition:opacity 150ms cubic-bezier(0.22,1,0.36,1);";
       el.textContent = n.label;
       labelLayer.appendChild(el);
       nodeLabelEls.set(n.id, el);
@@ -488,8 +488,8 @@ export default function CodebaseXRayCanvas({
       const el = document.createElement("div");
       el.className = "font-mono";
       el.style.cssText =
-        "position:absolute;left:0;top:0;font-size:11px;line-height:1.25;padding:3px 8px;border-radius:6px;white-space:nowrap;pointer-events:none;background:rgba(11,14,22,0.92);border:1px solid rgba(76,125,255,0.45);color:#edeff5;opacity:0;";
-      el.textContent = `${p.name} (${p.fileCount})`;
+        "position:absolute;left:0;top:0;font-size:8.5px;line-height:1.15;padding:1.5px 5px;border-radius:4px;white-space:nowrap;pointer-events:none;background:rgba(11,14,22,0.9);border:1px solid rgba(76,125,255,0.42);color:#cfe0ff;opacity:0;";
+      el.textContent = p.name;
       labelLayer.appendChild(el);
       pkgLabelEls.set(p.id, el);
     }
@@ -928,14 +928,14 @@ export default function CodebaseXRayCanvas({
         labelCands.sort((a, b) => b.prio - a.prio);
         const placed: Array<{ x: number; y: number; w: number; h: number }> = [];
         const shown = new Set<string>();
-        const maxLabels = cur.mode === "hero" ? 6 : 10;
+        const maxLabels = cur.mode === "hero" ? 6 : 8;
         for (const c of labelCands) {
           if (shown.size >= maxLabels) break;
           const el = nodeLabelEls.get(c.id);
           if (!el) continue;
-          const lw = (el.textContent?.length ?? 8) * 6.6 + 18;
-          const lh = 21;
-          const lx = Math.max(10, Math.min(width - lw - 10, c.x + 12));
+          const lw = Math.min(118, (el.textContent?.length ?? 8) * 5.2 + 12);
+          const lh = 15;
+          const lx = Math.max(10, Math.min(width - lw - 10, c.x + 10));
           let ly = Math.max(10, Math.min(height - lh - 10, c.y - lh / 2));
           let hit = false;
           for (const p of placed) {

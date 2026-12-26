@@ -39,7 +39,7 @@ const FLOW_STEPS = [
   },
 ];
 
-const STEP_DURATION_MS = 2800;
+const STEP_DURATION_MS = 4600;
 
 export default function HomeFlowStrip() {
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -47,34 +47,19 @@ export default function HomeFlowStrip() {
   const reduced = useReducedMotion();
 
   const [active, setActive] = useState(0);
-  const [stepProgress, setStepProgress] = useState(0);
   const [paused, setPaused] = useState(false);
 
+  const running = inView && !paused && !reduced;
+
   useEffect(() => {
-    if (!inView || paused || reduced) return;
-    let start = performance.now();
-    let raf = 0;
-
-    const tick = (now: number) => {
-      const elapsed = now - start;
-      if (elapsed >= STEP_DURATION_MS) {
-        start = now;
-        setStepProgress(0);
-        setActive((cur) => (cur + 1) % FLOW_STEPS.length);
-      } else {
-        setStepProgress(elapsed / STEP_DURATION_MS);
-      }
-      raf = window.requestAnimationFrame(tick);
-    };
-
-    raf = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(raf);
-  }, [inView, paused, reduced, active]);
+    if (!running) return;
+    const id = window.setTimeout(() => {
+      setActive((cur) => (cur + 1) % FLOW_STEPS.length);
+    }, STEP_DURATION_MS);
+    return () => window.clearTimeout(id);
+  }, [running, active]);
 
   const current = FLOW_STEPS[active];
-  const completionPct = reduced || paused
-    ? Math.round(((active + 1) / FLOW_STEPS.length) * 100)
-    : Math.min(100, Math.round(((active + stepProgress) / FLOW_STEPS.length) * 100));
 
   return (
     <div
@@ -114,30 +99,33 @@ export default function HomeFlowStrip() {
       </div>
 
       <div style={{ display: "grid", gap: "0.85rem", paddingTop: "0.9rem", borderTop: "1px solid var(--border)" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "0.7rem" }}>
-          <div
-            aria-hidden="true"
+        <div
+          aria-hidden="true"
+          style={{
+            position: "relative",
+            height: "2px",
+            borderRadius: "999px",
+            backgroundColor: "rgba(196, 220, 255, 0.12)",
+            overflow: "hidden",
+          }}
+        >
+          <motion.div
+            key={running ? `flow-${active}` : "flow-paused"}
+            initial={{ scaleX: running ? active / FLOW_STEPS.length : (active + 1) / FLOW_STEPS.length }}
+            animate={{ scaleX: (active + 1) / FLOW_STEPS.length }}
+            transition={
+              running
+                ? { duration: STEP_DURATION_MS / 1000, ease: "linear" }
+                : { duration: reduced ? 0 : 0.42, ease: [0.22, 1, 0.36, 1] }
+            }
             style={{
-              flex: 1,
-              position: "relative",
-              height: "3px",
-              borderRadius: "999px",
-              backgroundColor: "rgba(196, 220, 255, 0.12)",
-              overflow: "hidden",
+              width: "100%",
+              height: "100%",
+              transformOrigin: "left center",
+              backgroundColor: "#64b8ff",
+              willChange: "transform",
             }}
-          >
-            <div
-              style={{
-                width: `${completionPct}%`,
-                height: "100%",
-                backgroundColor: "#64b8ff",
-                transition: paused || reduced ? "width 240ms cubic-bezier(0.22, 1, 0.36, 1)" : "none",
-              }}
-            />
-          </div>
-          <span className="font-mono" style={{ fontSize: "0.72rem", color: "var(--signal-text)", minWidth: "36px", textAlign: "right" }}>
-            {completionPct}%
-          </span>
+          />
         </div>
 
         <div
@@ -157,18 +145,15 @@ export default function HomeFlowStrip() {
                 aria-pressed={on}
                 onMouseEnter={() => {
                   setPaused(true);
-                  setStepProgress(1);
                   setActive(idx);
                 }}
                 onFocus={() => {
                   setPaused(true);
-                  setStepProgress(1);
                   setActive(idx);
                 }}
                 onBlur={() => setPaused(false)}
                 onClick={() => {
                   setPaused(true);
-                  setStepProgress(1);
                   setActive(idx);
                 }}
                 initial={reduced ? false : { opacity: 0, y: 12 }}
