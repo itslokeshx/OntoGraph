@@ -1,0 +1,10 @@
+OntoGraph Bundled Model Weights Notice (`OntoGraph-Model-Notice-v1`)
+
+This directory contains derived numerical ranking parameters (`compact_typed_s42_full_v1`,
+126,151 float32 values) produced by training `RelGATv2Reranker` on `OntoGraph-20K v1.1`.
+The OntoGraph software source code is licensed separately under the MIT License (`LICENSE`).
+
+These weight files contain no raw repository source code, patches, issue text, or training
+records. Upstream training corpus attribution is documented in `NOTICE`. Historical dataset
+metadata recorded `license_commit_verified=False` on a subset of upstream rows; raw datasets
+remain excluded from this distribution.

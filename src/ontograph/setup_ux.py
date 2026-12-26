@@ -2008,7 +2008,11 @@ def _detect_active_ranker_summary() -> dict[str, Any]:
         gnn = rk.get("compact_gnn", {})
         lgb = rk.get("lgb_tuned", {})
         if gnn.get("bundle_verified") and gnn.get("runtime_installed"):
-            selected = "compact_gnn (Pure-NumPy Rel-GATv2)"
+            from ontograph.inference.config import InferenceConfig as _SetupInfCfg
+            from ontograph.inference.config import resolve_compact_gnn_bundle_source
+
+            _bdir, bsrc = resolve_compact_gnn_bundle_source(_SetupInfCfg())
+            selected = f"compact_gnn (Pure-NumPy Rel-GATv2, source={bsrc})"
         elif lgb.get("bundle_verified") and lgb.get("runtime_installed"):
             selected = "lgb_tuned"
         else:

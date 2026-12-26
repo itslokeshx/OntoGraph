@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.resources as importlib_resources
 import os
 import sys
 from dataclasses import dataclass
@@ -80,67 +81,122 @@ class InferenceConfig:
             raise ValueError(f"max_gnn_edges must be >= 0, got {self.max_gnn_edges}")
 
 
+def _trusted_user_models_roots() -> list[Path]:
+    roots: list[Path] = []
+    env_home = os.environ.get("ONTOGRAPH_HOME")
+    if env_home:
+        roots.append(Path(env_home).expanduser() / "models")
+    if sys.platform == "win32":
+        local_app = os.environ.get("LOCALAPPDATA")
+        if local_app:
+            roots.append(Path(local_app) / "ontograph" / "models")
+    xdg = os.environ.get("XDG_DATA_HOME")
+    roots.append(
+        (Path(xdg).expanduser() if xdg else (Path.home() / ".local" / "share"))
+        / "ontograph"
+        / "models"
+    )
+    return roots
+
+
+def _bundled_models_root() -> Path | None:
+    try:
+        res = importlib_resources.files("ontograph.data.models")
+        cand = Path(str(res))
+        if cand.is_dir():
+            return cand
+    except Exception:
+        return None
+    return None
+
+
+def _allow_cwd_models() -> bool:
+    return os.environ.get("ONTOGRAPH_ALLOW_CWD_MODELS", "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+    )
+
+
 def _find_default_models_root(explicit_root: Path | None) -> Path | None:
     if explicit_root is not None:
         return explicit_root
     env_root = os.environ.get("ONTOGRAPH_MODELS_DIR")
     if env_root:
         return Path(env_root).expanduser()
-    cwd_cand = Path.cwd() / DEFAULT_MODELS_SUBDIR
-    if cwd_cand.is_dir():
-        return cwd_cand
-    pkg_root = Path(__file__).resolve().parents[3] / DEFAULT_MODELS_SUBDIR
-    if pkg_root.is_dir():
-        return pkg_root
-    bundled_models = Path(__file__).resolve().parent.parent / "data" / "models"
-    if bundled_models.is_dir():
-        return bundled_models
-    env_home = os.environ.get("ONTOGRAPH_HOME")
-    if env_home:
-        home_models = Path(env_home).expanduser() / "models"
-        if home_models.is_dir():
-            return home_models
-    if sys.platform == "win32":
-        local_app = os.environ.get("LOCALAPPDATA")
-        if local_app:
-            win_models = Path(local_app) / "ontograph" / "models"
-            if win_models.is_dir():
-                return win_models
-    xdg = os.environ.get("XDG_DATA_HOME")
-    xdg_models = (
-        (Path(xdg).expanduser() if xdg else (Path.home() / ".local" / "share"))
-        / "ontograph"
-        / "models"
-    )
-    if xdg_models.is_dir():
-        return xdg_models
+    for root in _trusted_user_models_roots():
+        if root.is_dir():
+            return root
+    bundled = _bundled_models_root()
+    if bundled is not None:
+        return bundled
+    if _allow_cwd_models():
+        cwd_cand = Path.cwd() / DEFAULT_MODELS_SUBDIR
+        if cwd_cand.is_dir():
+            return cwd_cand
     return None
 
 
 def resolve_lightgbm_bundle_dir(config: InferenceConfig) -> Path | None:
-    """Resolve the tuned LightGBM bundle directory without hardcoded personal paths."""
+    """Resolve the tuned LightGBM bundle directory without untrusted cwd overrides."""
     if config.lightgbm_bundle_dir is not None:
         return config.lightgbm_bundle_dir
     env_dir = os.environ.get("ONTOGRAPH_LIGHTGBM_MODEL_DIR")
     if env_dir:
         return Path(env_dir).expanduser()
-    root = _find_default_models_root(config.model_root)
-    if root is not None:
-        return root / DEFAULT_LIGHTGBM_BUNDLE_REL
+    if config.model_root is not None:
+        return config.model_root / DEFAULT_LIGHTGBM_BUNDLE_REL
+    env_root = os.environ.get("ONTOGRAPH_MODELS_DIR")
+    if env_root:
+        return Path(env_root).expanduser() / DEFAULT_LIGHTGBM_BUNDLE_REL
+    for root in _trusted_user_models_roots():
+        cand = root / DEFAULT_LIGHTGBM_BUNDLE_REL
+        if cand.is_dir():
+            return cand
+    pkg_cand = Path(__file__).resolve().parents[3] / DEFAULT_MODELS_SUBDIR / (
+        DEFAULT_LIGHTGBM_BUNDLE_REL
+    )
+    if pkg_cand.is_dir():
+        return pkg_cand
+    if _allow_cwd_models():
+        cwd_cand = Path.cwd() / DEFAULT_MODELS_SUBDIR / DEFAULT_LIGHTGBM_BUNDLE_REL
+        if cwd_cand.is_dir():
+            return cwd_cand
     return None
+
+
+def resolve_compact_gnn_bundle_source(config: InferenceConfig) -> tuple[Path | None, str]:
+    """Resolve Compact Rel-GATv2 bundle path and provenance source label deterministically."""
+    if config.compact_gnn_bundle_dir is not None:
+        return config.compact_gnn_bundle_dir, "explicit_bundle_override"
+    env_dir = os.environ.get("ONTOGRAPH_COMPACT_GNN_MODEL_DIR")
+    if env_dir:
+        return Path(env_dir).expanduser(), "env_bundle_override"
+    if config.model_root is not None:
+        return config.model_root / DEFAULT_COMPACT_GNN_BUNDLE_REL, "explicit_model_root"
+    env_root = os.environ.get("ONTOGRAPH_MODELS_DIR")
+    if env_root:
+        return Path(env_root).expanduser() / DEFAULT_COMPACT_GNN_BUNDLE_REL, "env_model_root"
+    for root in _trusted_user_models_roots():
+        cand = root / DEFAULT_COMPACT_GNN_BUNDLE_REL
+        if cand.is_dir():
+            return cand, "trusted_user_models"
+    bundled = _bundled_models_root()
+    if bundled is not None:
+        cand = bundled / DEFAULT_COMPACT_GNN_BUNDLE_REL
+        if cand.is_dir():
+            return cand, "bundled_package"
+    if _allow_cwd_models():
+        cwd_cand = Path.cwd() / DEFAULT_MODELS_SUBDIR / DEFAULT_COMPACT_GNN_BUNDLE_REL
+        if cwd_cand.is_dir():
+            return cwd_cand, "cwd_dev_opt_in"
+    return None, "missing"
 
 
 def resolve_compact_gnn_bundle_dir(config: InferenceConfig) -> Path | None:
-    """Resolve the Compact Rel-GATv2 bundle directory without hardcoded personal paths."""
-    if config.compact_gnn_bundle_dir is not None:
-        return config.compact_gnn_bundle_dir
-    env_dir = os.environ.get("ONTOGRAPH_COMPACT_GNN_MODEL_DIR")
-    if env_dir:
-        return Path(env_dir).expanduser()
-    root = _find_default_models_root(config.model_root)
-    if root is not None:
-        return root / DEFAULT_COMPACT_GNN_BUNDLE_REL
-    return None
+    """Resolve the Compact Rel-GATv2 bundle directory without untrusted cwd overrides."""
+    bdir, _source = resolve_compact_gnn_bundle_source(config)
+    return bdir
 
 
 __all__ = [
@@ -162,5 +218,6 @@ __all__ = [
     "InferenceConfig",
     "RankingMode",
     "resolve_compact_gnn_bundle_dir",
+    "resolve_compact_gnn_bundle_source",
     "resolve_lightgbm_bundle_dir",
 ]

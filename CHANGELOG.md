@@ -2,7 +2,23 @@
 
 All notable changes to OntoGraph are documented in this file.
 
-## [2.0.0] - Pre-Release Candidate (`ontograph-mcp`)
+## [2.1.0] - 2026-12-27 (`ontograph-mcp`, Release Candidate)
+
+### Highlights
+- **Bundled Pure-NumPy `compact_gnn` Out of the Box (Two-Command GNN Experience):**
+  - Included the minimal NPZ-only `compact_typed_s42_full_v1` Rel-GATv2 bundle (`126,151` float32 params, `ontograph_compact.npz` + runtime config/schema/preprocessing/tensor-sidecar/manifest + `MODEL_CARD.md`, `LICENSE_MODEL`, `NOTICE`) under `src/ontograph/data/models/compact_typed_s42_full_v1/` via `scripts/sync_bundled_gnn.py`, with zero PyTorch dependency and zero extra setup command.
+  - Duplicate `.safetensors`, training logs, validation dumps, LightGBM, PyTorch, and raw datasets remain excluded from the wheel and sdist.
+- **Trusted Model Loading Precedence & Security Fix:**
+  - Replaced untrusted `Path.cwd()/artifacts/models` auto-discovery in `src/ontograph/inference/config.py` with deterministic `importlib.resources` resolution (`explicit override -> env override -> trusted user models -> pinned bundled package -> dev-only opt-in`), preventing any untrusted repository from silently hijacking model weights.
+  - Added independent pinned SHA-256 verification (`BUNDLED_COMPACT_GNN_FILE_SHA256`) for the bundled package model.
+- **GNN Diagnostics & Deterministic Self-Test:**
+  - Added `ontograph doctor --gnn [--json]` running a real zero-mock Pure-NumPy Rel-GATv2 self-test verifying `AVAILABLE/VERIFIED/LOADED/EXECUTED/APPLIED` states, pinned reference score parity, causal deviation from `light_c1`, and `torch_loaded=False`.
+  - Added thread-safe `InferenceEngine.gnn_telemetry()` counters with zero extra bytes added to compact MCP responses.
+- **Release Engineering & Parity Gates:**
+  - Updated `scripts/verify_release_install.py` (`<= 1.5 MiB` target / `<= 2 MiB` hard ceiling, pinned 9-file GNN archive check, rejects `.safetensors`/unpinned `.npz`, runs live vague bug localization asserting `compact_gnn` activation without `ONTOGRAPH_MODELS_DIR`).
+  - Added `scripts/verify_gnn_parity_and_eval.py`, `tests/phase09/test_v210_gnn_release.py`, and CI parity checks (`sync_bundled_gnn.py --check`, `ontograph doctor --gnn --json`).
+
+## [2.0.0] - 2026-12-26 (`ontograph-mcp`)
 
 ### Highlights
 - **Unified Package & Zero-Friction Onboarding (`ontograph-mcp`):**

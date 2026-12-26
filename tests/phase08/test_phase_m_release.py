@@ -217,7 +217,7 @@ def test_m3_version_identifies_distribution_and_legacy_config_detection(tmp_path
         check=False,
     )
     assert proc.returncode == 0
-    assert "2.0.0" in proc.stdout
+    assert "2.1.0" in proc.stdout
     assert "ontograph-mcp" in proc.stdout
 
     missing_exe = (
@@ -260,10 +260,10 @@ def test_m3_version_identifies_distribution_and_legacy_config_detection(tmp_path
 
 def test_m4_install_manifest_points_pre_pypi_ref_to_v2_and_documents_collision() -> None:
     manifest = load_install_manifest()
-    assert manifest["version"] == "2.0.0"
+    assert manifest["version"] == "2.1.0"
     assert manifest["pypi_published"] is True
     assert manifest["channel"] == "pypi"
-    assert "@v2.0.0" in manifest["git_install_ref"]
+    assert "@v2.1.0" in manifest["git_install_ref"]
     assert manifest["upgrade_command"] == "uv tool upgrade ontograph-mcp"
     for plat in manifest["platforms"].values():
         assert "uv tool install ontograph-mcp" in plat["install"]["recommended"]

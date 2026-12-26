@@ -5,7 +5,7 @@ import CopyButton from "../components/CopyButton";
 
 const statusCmd = "ontograph status";
 const repairCmd = "ontograph setup --repair";
-const wheelCmd = "uv tool install dist/ontograph_mcp-2.0.0-py3-none-any.whl";
+const wheelCmd = "uv tool install dist/ontograph_mcp-2.1.0-py3-none-any.whl";
 ---
 
 <BaseLayout
@@ -113,7 +113,7 @@ const wheelCmd = "uv tool install dist/ontograph_mcp-2.0.0-py3-none-any.whl";
       </div>
 
       <p style="margin: 0; font-size: 0.82rem; color: var(--text-muted);">
-        Note: Bare PyPI <code class="font-mono">ontograph</code> is an unrelated 0.4.0 package. Official package: <a href="https://pypi.org/project/ontograph-mcp/2.0.0/" style="color: var(--structure-text); text-decoration: underline;"><code class="font-mono">ontograph-mcp</code> 2.0.0</a>. Upgrade anytime with <code class="font-mono">uv tool upgrade ontograph-mcp</code>. Works cleanly without trained model weights using deterministic lexical + graph ranking; native Windows and macOS CI smoke passed (WSL2 recommended on Windows for full POSIX symlink parity).
+        Note: Bare PyPI <code class="font-mono">ontograph</code> is an unrelated 0.4.0 package. Official package: <a href="https://pypi.org/project/ontograph-mcp/" style="color: var(--structure-text); text-decoration: underline;"><code class="font-mono">ontograph-mcp</code></a> (v2.1.0 bundles Pure-NumPy <code class="font-mono">compact_gnn</code>, zero PyTorch). Upgrade anytime with <code class="font-mono">uv tool upgrade ontograph-mcp</code>. Native Windows and macOS CI smoke passed (WSL2 recommended on Windows for full POSIX symlink parity).
       </p>
     </div>
   </section>

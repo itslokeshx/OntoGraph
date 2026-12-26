@@ -41,7 +41,7 @@ const CHAPTERS: StoryChapter[] = [
     phase: "Follow the connections",
     heading: "See what connects.",
     body: "Static graph edges trace execution across frontend clicks, HTTP endpoints, controllers, core services, and data tables — exposing multi-hop relationships text search misses.",
-    detail: "Clean MIT package installs rank candidates deterministically with light_c1; optional verified Pure-NumPy Rel-GATv2 weights can rerank complex multi-hop candidates locally when provisioned.",
+    detail: "ontograph-mcp>=2.1.0 bundles verified minimal NPZ Pure-NumPy Rel-GATv2 weights to rerank complex multi-hop bug candidates locally with zero PyTorch, falling back cleanly to deterministic light_c1 when unavailable.",
     badge: "Cross-File Dependency Trace",
   },
   {

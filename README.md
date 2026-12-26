@@ -2,7 +2,7 @@
 
 Local-first, read-only, CPU-only code intelligence and terminal output optimization for AI coding agents — zero external LLM calls, zero PyTorch on the read path, zero repository writes.
 
-[Docs & Live Site](https://ontograph-beta.vercel.app/) · [PyPI (`ontograph-mcp`)](https://pypi.org/project/ontograph-mcp/2.0.0/) · [Install & Setup](https://ontograph-beta.vercel.app/setup) · [Benchmarks](https://ontograph-beta.vercel.app/benchmarks) · [Models & Dataset](https://ontograph-beta.vercel.app/docs/models) · `v2.0.0` · `Python 3.11+` · `MIT`
+[Docs & Live Site](https://ontograph-beta.vercel.app/) · [PyPI (`ontograph-mcp`)](https://pypi.org/project/ontograph-mcp/) · [Install & Setup](https://ontograph-beta.vercel.app/setup) · [Benchmarks](https://ontograph-beta.vercel.app/benchmarks) · [Models & Dataset](https://ontograph-beta.vercel.app/docs/models) · `v2.1.0` · `Python 3.11+` · `MIT`
 
 ## Quickstart (Two Commands)
 
@@ -15,7 +15,7 @@ uv tool install ontograph-mcp
 ontograph setup
 ```
 
-> **Package name note:** Always install **`ontograph-mcp`** (bare PyPI `ontograph` is an unrelated `0.4.0` package). Upgrade anytime with `uv tool upgrade ontograph-mcp`, and verify distribution identity with `ontograph --version` (`ontograph 2.0.0 (ontograph-mcp==2.0.0)`). Offline wheel fallback: `uv tool install dist/ontograph_mcp-2.0.0-py3-none-any.whl`.
+> **Package name note:** Always install **`ontograph-mcp`** (bare PyPI `ontograph` is an unrelated `0.4.0` package). Upgrade anytime with `uv tool upgrade ontograph-mcp`, and verify distribution identity with `ontograph --version` (`ontograph 2.1.0 (ontograph-mcp==2.1.0)`). Offline wheel fallback: `uv tool install dist/ontograph_mcp-2.1.0-py3-none-any.whl`.
 
 `ontograph setup` detects installed coding agents, asks where your coding projects live, configures code intelligence (and verified native output optimization where supported), verifies the local runtime, and prepares your project. Check live status anytime with `ontograph status`.
 
@@ -27,6 +27,7 @@ After setup, reopen your coding agent and code normally (e.g., *"Fix the checkou
 | --- | --- |
 | `ontograph setup` | Interactive setup for one or multiple coding agents and authorized project folders (`--repair`, `--disconnect`, `--rollback`, `--plain-text`, `--yes`) |
 | `ontograph status` | Shows install health, configured vs live-connected agents, truthful indexing stages, terminal optimization state, and next action |
+| `ontograph doctor --gnn` | Verifies bundled Pure-NumPy Rel-GATv2 (`compact_typed_s42_full_v1`) integrity and runs a deterministic self-test (`--json` supported) |
 | `ontograph doctor` | Detailed runtime diagnostics and local MCP handshake verification |
 
 Default `--tool-profile compact` exposes 3 read-only MCP tools (`1,605 B` `tools/list` result / `1,639 B` JSON-RPC envelope `<= 1,900 B`; `<= 9,800 B` inline Markdown): `locate_bug`, `inspect_symbol`, and `expand_context`. See [`docs/mcp/README.md`](docs/mcp/README.md) and [`docs/mcp/clients.md`](docs/mcp/clients.md) for all 13 supported clients and advanced flags.
@@ -64,7 +65,7 @@ uv tool uninstall ontograph-mcp
 
 ## Honest Limitations
 
-- **Default package works without trained weights:** Trained GNN/LightGBM weights stay outside the MIT-licensed wheel/sdist pending upstream dataset licensing review ([`docs/release/licensing_review.md`](docs/release/licensing_review.md)). Clean installs run full AST, dependency graph, BM25, PageRank, and deterministic `light_c1` ranking automatically; authorized local bundles can be provisioned with `ontograph setup-gnn --from <local_dir>`.
+- **Bundled Pure-NumPy `compact_gnn` (zero PyTorch):** `ontograph-mcp>=2.1.0` bundles the verified minimal NPZ `compact_typed_s42_full_v1` Rel-GATv2 model (`126,151` params, `511.6 KB` `.npz`) directly inside the package and activates it automatically for vague bug-localization queries, keeping exact lookups on fast deterministic paths with `light_c1` fallback if unavailable. Optional `lgb_tuned`, PyTorch, and raw datasets remain excluded ([`docs/release/licensing_review.md`](docs/release/licensing_review.md)).
 - **Platform & host hook verification:** Live end-to-end verification is primary on **Linux** (`x86_64` + live PyPI E2E). Native **Windows** (`windows-latest`, Python 3.11/3.12) and **macOS** (`macos-latest` arm64) CI smoke and isolated wheel/sdist E2E passed in [`publish.yml` run `52002927472`](https://github.com/itslokeshx/OntoGraph/actions/runs/52002927472); WSL2 is still recommended on Windows for full POSIX symlink/TOCTOU parity, and interactive Windows/macOS desktop IDE sessions are untested. Native post-tool terminal output replacement is live-verified on `OpenCode v2.6.6` (config-generated for `Claude Code` and `Devin`); other clients use MCP + `ontograph run` CLI fallback.
 - **Sample size & competitors:** Live LLM trials cover one free-tier model (`opencode/mimo-v2.6-flash-free`, `48` matched / `96` scheduled Phase J + `6` Phase K); external competitors were not benchmarked head-to-head.
 - **Very large monorepos (73K+ files):** Initial cold indexing on 73K files takes ~5.3 min and ~4 GiB RAM/disk on CPU (background indexing allows coding to continue while preparing).

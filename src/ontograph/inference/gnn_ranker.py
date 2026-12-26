@@ -17,7 +17,7 @@ from ontograph.inference.artifacts import (
 from ontograph.inference.config import (
     EXPECTED_COMPACT_GNN_PARAM_COUNT,
     InferenceConfig,
-    resolve_compact_gnn_bundle_dir,
+    resolve_compact_gnn_bundle_source,
 )
 from ontograph.inference.contracts import ArtifactVerificationError, CandidateGraphInputs
 from ontograph.inference.numpy_gnn import build_numpy_model
@@ -66,6 +66,11 @@ class CompactGNNRanker:
         self._gnn_cfg: GNNConfig | None = None
         self._model: Any = None
         self._load_ms: float = 0.0
+        self._model_source: str = "missing"
+
+    @property
+    def model_source(self) -> str:
+        return self._model_source
 
     @property
     def backend(self) -> str:
@@ -91,12 +96,17 @@ class CompactGNNRanker:
         """Verify bundle integrity and load the Compact Rel-GATv2 model (NumPy default)."""
         if self._model is not None and self._bundle is not None:
             return self._bundle
-        bdir = resolve_compact_gnn_bundle_dir(self._config)
+        bdir, source = resolve_compact_gnn_bundle_source(self._config)
+        self._model_source = source
         if bdir is None:
             raise ArtifactVerificationError(
                 "Compact GNN model bundle directory not configured or not found"
             )
         t0 = time.perf_counter()
+        if source == "bundled_package":
+            from ontograph.runtime_manager import verify_bundled_compact_gnn_digests
+
+            verify_bundled_compact_gnn_digests(bdir, config=self._config)
         bundle = verify_compact_gnn_bundle(bdir, self._config)
         weights_np = load_gnn_weights_numpy(bundle)
         gnn_cfg = GNNConfig.from_dict(bundle.model_config)

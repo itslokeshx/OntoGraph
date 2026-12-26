@@ -1,6 +1,6 @@
 # Installing & Configuring OntoGraph MCP Clients
 
-> **Note:** Bare PyPI `ontograph` is occupied by an unrelated package (`0.4.0`). OntoGraph V2 is published on PyPI as **`ontograph-mcp`** (`2.0.0`): [`pypi.org/project/ontograph-mcp/2.0.0/`](https://pypi.org/project/ontograph-mcp/2.0.0/).
+> **Note:** Bare PyPI `ontograph` is occupied by an unrelated package (`0.4.0`). OntoGraph V2 is published on PyPI as **`ontograph-mcp`**: [`pypi.org/project/ontograph-mcp/`](https://pypi.org/project/ontograph-mcp/).
 
 ## 1. Install & Guided Setup (Zero-PyTorch Default via `uv`)
 
@@ -12,11 +12,11 @@ ontograph setup
 Or install offline from a local wheel:
 
 ```bash
-uv tool install dist/ontograph_mcp-2.0.0-py3-none-any.whl
+uv tool install dist/ontograph_mcp-2.1.0-py3-none-any.whl
 ontograph setup
 ```
 
-Upgrade anytime with `uv tool upgrade ontograph-mcp`, and verify package identity with `ontograph --version` (`ontograph 2.0.0 (ontograph-mcp==2.0.0)`).
+Upgrade anytime with `uv tool upgrade ontograph-mcp`, and verify package identity with `ontograph --version` (`ontograph 2.1.0 (ontograph-mcp==2.1.0)`).
 
 > **Migrating from V1 (`error: Executable already exists: ontograph`):** If an earlier non-`uv` wrapper (e.g. V1 `scripts/install.sh` or `pip`/`pipx`) already exists at `~/.local/bin/ontograph`, `uv tool uninstall ontograph` reports not installed. Inspect the file first (`ls -la "$(command -v ontograph)"` and `head -n 5 "$(command -v ontograph)"`). Remove it only after confirming it belongs to an older OntoGraph installation, then re-run `uv tool install`. Never overwrite an unrelated executable blindly.
 
@@ -26,7 +26,7 @@ Check readiness and live editor connection status at any time:
 ontograph status
 ```
 
-Core installation includes `numpy`, `scipy`, `pathspec`, and Tree-sitter (`Python`, `JS/JSX`, `TS/TSX`), while `[grammars]` adds Universal Tags + structural imports/calls for `Go`, `Rust`, `Java/Kotlin`, `C/C++`, `C#`, `PHP`, `Ruby`, `Swift`, and `Dart`. Without an optional model bundle, OntoGraph runs `light_c1` deterministically on local CPU (zero PyTorch). **Pure-NumPy `compact_gnn`** requires zero PyTorch — only an explicitly provisioned verified local model bundle:
+Core installation includes `numpy`, `scipy`, `pathspec`, Tree-sitter (`Python`, `JS/JSX`, `TS/TSX`), Universal Tags grammars (`Go`, `Rust`, `Java/Kotlin`, `C/C++`, `C#`, `PHP`, `Ruby`, `Swift`, `Dart`), and the bundled minimal NPZ **Pure-NumPy `compact_gnn`** (`compact_typed_s42_full_v1`, zero PyTorch), falling back cleanly to deterministic `light_c1` if unavailable. Verify GNN inference anytime with `ontograph doctor --gnn`, or reprovision a local bundle explicitly with:
 
 ```bash
 ontograph runtime provision-model --kind compact_gnn --source /path/to/compact_typed_s42_full_v1

@@ -19,43 +19,108 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-MAX_WHEEL_BYTES = 750 * 1024
-FORBIDDEN_ARCHIVE_EXTS = (".pt", ".pth", ".ckpt", ".npz", ".safetensors", ".parquet", ".onnx")
+MAX_WHEEL_BYTES = 2 * 1024 * 1024
+TARGET_WHEEL_BYTES = int(1.5 * 1024 * 1024)
+ALWAYS_FORBIDDEN_ARCHIVE_EXTS = (".pt", ".pth", ".ckpt", ".parquet", ".onnx", ".safetensors")
+MODEL_ONLY_ARCHIVE_EXTS = (".npz",)
 FORBIDDEN_ARCHIVE_PARTS = ("artifacts/", "website/", "reports/", "corpus/", ".git/", "__pycache__/")
+BUNDLED_GNN_PREFIX = "ontograph/data/models/compact_typed_s42_full_v1/"
+PINNED_BUNDLED_GNN_SHA256: dict[str, str] = {
+    "LICENSE_MODEL": "22349c69750d95432ccb831fc5dddade98ff39ded63e7b2816c2c27fd42cb307",
+    "MODEL_CARD.md": "3bab9f1aef1730bb7355c41e1f80c70e38dc5e5b2bf61fac543cb8c259ad6186",
+    "NOTICE": "9983b1f610632b54c7443443a4cb81e5ce2aff3f34bca2a3a5f335f5add8f49c",
+    "gnn_config.json": "af2e327b9d5d6fa0cb09f5c4856905b669f491ae4a9a8e8ae1ab09972a47d3c3",
+    "gnn_feature_schema.json": "9d364e513f77a9709a21751257376fb64dcac40f734eee781fa392469c775bda",
+    "gnn_model_manifest.json": "66c4b8a34277176b8c403e1366994cc9572d74426ace4a4ad656f4ca2b0af132",
+    "gnn_preprocessing.json": "3e0ce67d8c80374ee35388facebec55f3238bfe7782aef09948437f4daa90823",
+    "ontograph_compact.npz": "b9be7bbd6239f129db46933952f4eea0f999bd2e15068fd30f60eac83eb67640",
+    "ontograph_compact_tensors.json": (
+        "8a6c53166795ef6085ba719bdce937e138578b6d3a63620ef050404a97d23ef4"
+    ),
+}
+
+
+def _normalize_bundled_gnn_rel(raw_name: str) -> str | None:
+    norm = raw_name.replace("\\", "/")
+    idx = norm.find(BUNDLED_GNN_PREFIX)
+    if idx < 0:
+        return None
+    if idx == 0 or norm[idx - 1] == "/":
+        return norm[idx + len(BUNDLED_GNN_PREFIX) :]
+    return None
 
 
 def check_archive_hygiene(dist_path: Path) -> dict[str, Any]:
     size = dist_path.stat().st_size
     sha256 = hashlib.sha256(dist_path.read_bytes()).hexdigest()
+    bundled_digests: dict[str, str] = {}
+    extra_bundled: list[str] = []
     if dist_path.suffix == ".whl":
         with zipfile.ZipFile(dist_path) as zf:
             names = zf.namelist()
-        if size > MAX_WHEEL_BYTES:
-            raise SystemExit(
-                f"Wheel {dist_path.name} is {size} B ({size / 1024:.2f} KiB), "
-                f"exceeding ceiling {MAX_WHEEL_BYTES} B (750 KiB)."
-            )
+            if size > MAX_WHEEL_BYTES:
+                raise SystemExit(
+                    f"Wheel {dist_path.name} is {size} B ({size / 1024:.2f} KiB), "
+                    f"exceeding ceiling {MAX_WHEEL_BYTES} B (2 MiB)."
+                )
+            for raw_name in names:
+                rel = _normalize_bundled_gnn_rel(raw_name)
+                if rel is None or not rel:
+                    continue
+                if rel in PINNED_BUNDLED_GNN_SHA256:
+                    bundled_digests[rel] = hashlib.sha256(zf.read(raw_name)).hexdigest()
+                elif not raw_name.endswith("/"):
+                    extra_bundled.append(rel)
     elif dist_path.name.endswith(".tar.gz"):
         with tarfile.open(dist_path, "r:gz") as tf:
-            names = [m.name for m in tf.getmembers() if m.isfile()]
+            members = [m for m in tf.getmembers() if m.isfile()]
+            names = [m.name for m in members]
+            for m in members:
+                rel = _normalize_bundled_gnn_rel(m.name)
+                if rel is None or not rel:
+                    continue
+                if rel in PINNED_BUNDLED_GNN_SHA256:
+                    fh = tf.extractfile(m)
+                    if fh is not None:
+                        bundled_digests[rel] = hashlib.sha256(fh.read()).hexdigest()
+                else:
+                    extra_bundled.append(rel)
     else:
         raise SystemExit(f"Unsupported distribution artifact: {dist_path}")
 
     violations: list[str] = []
     for raw_name in names:
         low = raw_name.replace("\\", "/").lower()
-        if any(low.endswith(ext) for ext in FORBIDDEN_ARCHIVE_EXTS):
+        rel = _normalize_bundled_gnn_rel(raw_name)
+        is_pinned_gnn = rel is not None and rel in PINNED_BUNDLED_GNN_SHA256
+        if any(low.endswith(ext) for ext in ALWAYS_FORBIDDEN_ARCHIVE_EXTS):
             violations.append(f"forbidden_ext:{raw_name}")
+        if any(low.endswith(ext) for ext in MODEL_ONLY_ARCHIVE_EXTS) and not is_pinned_gnn:
+            violations.append(f"unpinned_model_ext:{raw_name}")
         if any(part in low for part in FORBIDDEN_ARCHIVE_PARTS):
             violations.append(f"forbidden_path:{raw_name}")
+
+    missing_gnn = sorted(set(PINNED_BUNDLED_GNN_SHA256) - set(bundled_digests))
+    if missing_gnn:
+        violations.append(f"missing_bundled_gnn:{missing_gnn}")
+    if extra_bundled:
+        violations.append(f"unexpected_bundled_gnn_files:{sorted(extra_bundled)}")
+    for fname, expected in PINNED_BUNDLED_GNN_SHA256.items():
+        actual = bundled_digests.get(fname)
+        if actual is not None and actual != expected:
+            violations.append(f"gnn_sha256_mismatch:{fname}")
+
     if violations:
         raise SystemExit(f"Archive hygiene violations in {dist_path.name}: {violations[:10]}")
     return {
         "artifact": dist_path.name,
         "size_bytes": size,
         "size_kib": round(size / 1024.0, 2),
+        "within_1_5_mib_target": size <= TARGET_WHEEL_BYTES if dist_path.suffix == ".whl" else None,
         "sha256": sha256,
         "file_count": len(names),
+        "bundled_gnn_verified": True,
+        "bundled_gnn_file_count": len(bundled_digests),
     }
 
 
@@ -165,7 +230,7 @@ async def _verify_live_mcp_calls(exe: Path, ws: Path, env: dict[str, str]) -> di
             raise SystemExit(f"Compact tools/list exceeded 1,900 B: {wire_bytes}")
 
         loc = await client.call_tool(
-            "locate_bug", {"query": "negative subtotal checkout tax billing"}
+            "locate_bug", {"query": "unexpected tax miscalculation when subtotal fails check"}
         )
         loc_txt = getattr(loc.content[0], "text", "") if loc.content else ""
         loc_bytes = len(loc_txt.encode("utf-8"))
@@ -180,14 +245,15 @@ async def _verify_live_mcp_calls(exe: Path, ws: Path, env: dict[str, str]) -> di
 
         st = await client.call_tool("expand_context", {"handle": "status"})
         st_txt = getattr(st.content[0], "text", "") if st.content else ""
-        if getattr(st, "is_error", False) or "light_c1" not in st_txt:
-            raise SystemExit(f"expand_context(status) failed: {st_txt[:400]}")
+        if getattr(st, "is_error", False) or "compact_gnn" not in st_txt:
+            raise SystemExit(f"expand_context(status) did not report compact_gnn: {st_txt[:400]}")
 
         return {
             "tools": names,
             "tools_wire_bytes": wire_bytes,
             "locate_bytes": loc_bytes,
             "inspect_bytes": ins_bytes,
+            "active_ranker_compact_gnn": True,
         }
 
 
@@ -209,8 +275,7 @@ def run_isolated_e2e(dist_path: Path, *, check_archive: bool) -> dict[str, Any]:
         xdg_cfg = root / "xdg_cfg"
         xdg_cache = root / "xdg_cache"
         xdg_state = root / "xdg_state"
-        empty_models = root / "empty_models"
-        for d in (home, tool_dir, bin_dir, xdg_cfg, xdg_cache, xdg_state, empty_models):
+        for d in (home, tool_dir, bin_dir, xdg_cfg, xdg_cache, xdg_state):
             d.mkdir(parents=True, exist_ok=True)
 
         env = dict(os.environ)
@@ -220,6 +285,11 @@ def run_isolated_e2e(dist_path: Path, *, check_archive: bool) -> dict[str, Any]:
             "ONTOGRAPH_WORKSPACE",
             "CLAUDE_PROJECT_DIR",
             "ONTOGRAPH_SETUP_PROBE",
+            "ONTOGRAPH_MODELS_DIR",
+            "ONTOGRAPH_COMPACT_GNN_MODEL_DIR",
+            "ONTOGRAPH_LIGHTGBM_MODEL_DIR",
+            "ONTOGRAPH_HOME",
+            "ONTOGRAPH_ALLOW_CWD_MODELS",
         ):
             env.pop(drop, None)
         env["HOME"] = str(home)
@@ -237,7 +307,6 @@ def run_isolated_e2e(dist_path: Path, *, check_archive: bool) -> dict[str, Any]:
         env["XDG_STATE_HOME"] = str(xdg_state)
         env["ONTOGRAPH_CACHE_DIR"] = str(xdg_cache / "ontograph")
         env["ONTOGRAPH_STATE_DIR"] = str(xdg_state / "ontograph")
-        env["ONTOGRAPH_MODELS_DIR"] = str(empty_models)
         env["UV_TOOL_DIR"] = str(tool_dir)
         env["UV_TOOL_BIN_DIR"] = str(bin_dir)
         env["PATH"] = str(bin_dir) + os.pathsep + env.get("PATH", "")
@@ -253,9 +322,29 @@ def run_isolated_e2e(dist_path: Path, *, check_archive: bool) -> dict[str, Any]:
 
         # 2. Version identifies ontograph-mcp
         ver = _run([str(exe), "--version"], cwd=home, env=env).stdout.strip()
-        if "2.0.0" not in ver or "ontograph-mcp" not in ver:
+        if "2.1.0" not in ver or "ontograph-mcp" not in ver:
             raise SystemExit(f"Unexpected --version output: {ver!r}")
         summary["version"] = ver
+
+        # 2b. Verify bundled Pure-NumPy Compact GNN self-test with zero env overrides
+        gnn_doc_proc = _run([str(exe), "doctor", "--gnn", "--json"], cwd=home, env=env)
+        gnn_doc = json.loads(gnn_doc_proc.stdout).get("gnn", {})
+        if (
+            not gnn_doc.get("ok")
+            or gnn_doc.get("state") != "APPLIED"
+            or gnn_doc.get("model_source") != "bundled_package"
+            or gnn_doc.get("torch_loaded") is not False
+            or gnn_doc.get("parameter_count") != 126151
+        ):
+            raise SystemExit(f"Isolated GNN doctor self-test failed: {gnn_doc}")
+        summary["gnn_selftest"] = {
+            "state": gnn_doc["state"],
+            "model_source": gnn_doc["model_source"],
+            "model_id": gnn_doc["model_id"],
+            "parameter_count": gnn_doc["parameter_count"],
+            "torch_loaded": gnn_doc["torch_loaded"],
+            "max_abs_diff_vs_reference": gnn_doc["max_abs_diff_vs_reference"],
+        }
 
         # 3. Home-directory refusal + parent-folder dynamic authorization without child indexing
         projects_dir = home / "My Projects"
@@ -465,7 +554,7 @@ def main() -> int:
     parser.add_argument(
         "--check-archive",
         action="store_true",
-        help="Validate wheel size ceiling (<=750 KiB) and forbidden file exclusions",
+        help="Validate wheel size ceiling (<=2 MiB), pinned GNN bundle, and archive hygiene",
     )
     args = parser.parse_args()
     result = run_isolated_e2e(Path(args.dist), check_archive=bool(args.check_archive))
