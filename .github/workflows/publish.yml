@@ -34,10 +34,11 @@ jobs:
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
         with:
           python-version: "3.12"
-      - name: Verify lockfile, manifest parity, and CRLF
+      - name: Verify lockfile, manifest parity, bundled GNN, and CRLF
         run: |
           uv lock --check
           cmp -s src/ontograph/data/install_manifest.json website/src/data/install_manifest.json
+          uv run --no-project --python 3.12 python scripts/sync_bundled_gnn.py --check
           uv run --no-project --python 3.12 python -c 'b = open("scripts/install.ps1", "rb").read(); assert b"\r\n" in b and b"\n" not in b.replace(b"\r\n", b"")'
       - name: Sync locked dev + mcp dependencies
         run: uv sync --locked --extra dev --extra mcp
@@ -46,6 +47,7 @@ jobs:
           uv run --offline --locked --extra dev --extra mcp ruff check
           uv run --offline --locked --extra dev --extra mcp mypy
           uv run --offline --locked --extra dev --extra mcp pytest -q -rs
+          uv run --offline --locked --extra dev --extra mcp ontograph doctor --gnn --json > /dev/null
 
   build:
     name: Build & Verify Immutable Distributions

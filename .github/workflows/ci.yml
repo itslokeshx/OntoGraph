@@ -31,9 +31,10 @@ jobs:
         run: uv lock --check
       - name: Sync locked dependencies
         run: uv sync --locked --extra dev --extra mcp
-      - name: Check manifest parity and install.ps1 CRLF
+      - name: Check manifest parity, bundled GNN, and install.ps1 CRLF
         run: |
           cmp -s src/ontograph/data/install_manifest.json website/src/data/install_manifest.json
+          python3 scripts/sync_bundled_gnn.py --check
           python3 -c 'b = open("scripts/install.ps1", "rb").read(); assert b"\r\n" in b and b"\n" not in b.replace(b"\r\n", b"")'
       - name: Lint with Ruff
         run: uv run --offline --locked --extra dev --extra mcp ruff check
@@ -77,6 +78,7 @@ jobs:
           tests/phase04/test_setup_ux.py
           tests/phase08/test_phase_l_onboarding.py
           tests/phase08/test_phase_m_release.py
+          tests/phase09/test_v210_gnn_release.py
       - name: Build wheel and verify isolated end-to-end installation
         shell: bash
         run: |
