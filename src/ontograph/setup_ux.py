@@ -539,6 +539,16 @@ def _validate_workspace_path(raw_workspace: str) -> Path:
     return resolved
 
 
+def _resolve_home_rel(rel_path: str) -> tuple[Path, Path]:
+    """Expand `~/...` honoring `XDG_CONFIG_HOME` for `~/.config/...` on POSIX hosts."""
+    if sys.platform != "win32" and rel_path.startswith("~/.config/"):
+        xdg_cfg = os.environ.get("XDG_CONFIG_HOME", "").strip()
+        if xdg_cfg:
+            base = Path(xdg_cfg).expanduser()
+            return base / rel_path[len("~/.config/") :], base
+    return Path.home() / rel_path[2:], Path.home()
+
+
 def _resolve_target_path(
     client: str, root: Path, scope: str
 ) -> tuple[Path | None, str, str]:
@@ -566,7 +576,7 @@ def _resolve_target_path(
     if not isinstance(rel_or_global, str):
         return None, f"{client} config ({fmt})", root_key
     if rel_or_global.startswith("~/"):
-        target = Path.home() / rel_or_global[2:]
+        target, _ = _resolve_home_rel(rel_or_global)
     else:
         target = root / rel_or_global
     if target.suffix == ".json" and not target.exists():
@@ -595,7 +605,8 @@ def _resolve_adapter_target_path(
     if not raw_p:
         return None, cap.native_hook_mechanism, root
     if raw_p.startswith("~/"):
-        return Path.home() / raw_p[2:], raw_p, Path.home()
+        t_path, a_dir = _resolve_home_rel(raw_p)
+        return t_path, raw_p, a_dir
     return root / raw_p, raw_p, root
 
 
@@ -608,6 +619,7 @@ def apply_native_adapter_update(
     command: str = "",
     command_prefix_args: tuple[str, ...] = (),
     disconnect: bool = False,
+    repair: bool = False,
 ) -> ConfigUpdateResult:
     """Install, update, or remove only OntoGraph-managed native adapters safely."""
     cap = get_host_capability(client)
@@ -649,13 +661,32 @@ def apply_native_adapter_update(
         return ConfigUpdateResult(act, target, ad_bak, f"{act} OpenCode v2 adapter", rendered)
 
     # Claude Code / Devin PostToolUse hook JSON merge/remove.
-    updated, act_h, reason = merge_post_tool_hook_json(
-        existing_text,
-        client=client,
-        command=command,
-        command_prefix_args=command_prefix_args,
-        disconnect=disconnect,
-    )
+    try:
+        updated, act_h, reason = merge_post_tool_hook_json(
+            existing_text,
+            client=client,
+            command=command,
+            command_prefix_args=command_prefix_args,
+            disconnect=disconnect,
+        )
+    except (json.JSONDecodeError, ValueError):
+        if (
+            repair
+            and not disconnect
+            and existing_text is not None
+            and f"hook --client {client}" in existing_text
+        ):
+            updated, act_h, _ = merge_post_tool_hook_json(
+                None,
+                client=client,
+                command=command,
+                command_prefix_args=command_prefix_args,
+                disconnect=False,
+            )
+            act_h = "merged"
+            reason = "repaired corrupted OntoGraph-owned hook config (backup saved)"
+        else:
+            raise
     if act_h in ("unchanged", "not_found"):
         return ConfigUpdateResult(act_h, target, None, reason, updated)
     hook_bak: Path | None = _backup_outside_repo(target, workspace_root) if exists else None
@@ -924,6 +955,7 @@ def apply_config_update(
     server_name: str,
     snippet_text: str,
     disconnect: bool = False,
+    repair: bool = False,
 ) -> ConfigUpdateResult:
     """Safely create, merge, or remove only `server_name` without losing unrelated config."""
     if target is None:
@@ -949,18 +981,26 @@ def apply_config_update(
         _atomic_write_private(target, updated, anchor_dir=anchor_dir)
         return ConfigUpdateResult("removed", target, backup, reason, updated)
 
-    if fmt == "toml":
-        rendered, act_mt, reason = _merge_toml_text(
-            existing_text, snippet_text, server_name=server_name
-        )
-        act_final: Literal["created", "merged", "unchanged", "removed", "not_found", "manual"] = (
-            act_mt
-        )
-    else:
-        rendered, act_mj, reason = _merge_json_text(
-            existing_text, snippet_text, root_key=root_key, server_name=server_name
-        )
-        act_final = act_mj
+    try:
+        if fmt == "toml":
+            rendered, act_mt, reason = _merge_toml_text(
+                existing_text, snippet_text, server_name=server_name
+            )
+            act_final: Literal[
+                "created", "merged", "unchanged", "removed", "not_found", "manual"
+            ] = act_mt
+        else:
+            rendered, act_mj, reason = _merge_json_text(
+                existing_text, snippet_text, root_key=root_key, server_name=server_name
+            )
+            act_final = act_mj
+    except (json.JSONDecodeError, tomllib.TOMLDecodeError, ValueError):
+        if repair and existing_text is not None and server_name in existing_text:
+            rendered = snippet_text.rstrip() + "\n"
+            act_final = "merged"
+            reason = "repaired corrupted OntoGraph-owned config (backup saved)"
+        else:
+            raise
 
     if act_final in ("unchanged", "manual"):
         return ConfigUpdateResult(act_final, target, None, reason, rendered)
@@ -1534,7 +1574,7 @@ def run_setup(args: argparse.Namespace) -> int:
             for cid in clients:
                 target, display_target, _rk = _resolve_target_path(cid, root, scope)
                 anchor_dir = (
-                    Path.home()
+                    _resolve_home_rel(display_target)[1]
                     if (target is not None and display_target.startswith("~/"))
                     else root
                 )
@@ -1591,7 +1631,7 @@ def run_setup(args: argparse.Namespace) -> int:
             for cid in clients:
                 target, display_target, root_key = _resolve_target_path(cid, root, scope)
                 anchor_dir = (
-                    Path.home()
+                    _resolve_home_rel(display_target)[1]
                     if (target is not None and display_target.startswith("~/"))
                     else root
                 )
@@ -1696,7 +1736,7 @@ def run_setup(args: argparse.Namespace) -> int:
         for cid in clients:
             target, display_target, root_key = _resolve_target_path(cid, root, scope)
             anchor_dir = (
-                Path.home()
+                _resolve_home_rel(display_target)[1]
                 if (target is not None and display_target.startswith("~/"))
                 else root
             )
@@ -1913,6 +1953,7 @@ def run_setup(args: argparse.Namespace) -> int:
                 or bool(getattr(args, "repair", False))
                 or is_interactive
             )
+            do_repair = bool(getattr(args, "repair", False))
             try:
                 if do_write:
                     cfg_res = apply_config_update(
@@ -1923,6 +1964,7 @@ def run_setup(args: argparse.Namespace) -> int:
                         root_key=root_key,
                         server_name=server_name,
                         snippet_text=cfg_out.content,
+                        repair=do_repair,
                     )
                     if not as_json:
                         lbl = "✓" if cfg_res.action != "manual" else "!"
@@ -1943,6 +1985,7 @@ def run_setup(args: argparse.Namespace) -> int:
                             workspace_root=root,
                             command=cmd_bin,
                             command_prefix_args=cmd_prefix,
+                            repair=do_repair,
                         )
                         if not as_json:
                             print(

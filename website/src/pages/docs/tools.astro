@@ -13,9 +13,9 @@ import DocsLayout from "../../layouts/DocsLayout.astro";
     All tools are read-only, idempotent, non-destructive, and enforce strict argument validation (unknown args return <code>INVALID_INPUT</code>). Responses render as Token-Native Markdown (<code>--wire-format markdown</code>) clamped via <code>clamp_inline_markdown</code> to <code>&le; 9,800 B</code> inline to avoid client disk-spill turns, or JSON (<code>ontograph-pack-v1</code>).
   </p>
 
-  <h2>Compact profile (<code>--tool-profile compact</code>, <code>1,754 B</code> wire — recommended)</h2>
+  <h2>Compact profile (<code>--tool-profile compact</code>, <code>1,605 B</code> result — recommended)</h2>
   <p>
-    Strips redundant JSON Schema titles and nullable wrappers down to <strong><code>1,754 B</code></strong> on the wire (<code>1,613 B</code> compact JSON vs <code>4,380 B</code> compact / <code>4,753 B</code> wire for the full 7-tool profile):
+    Strips redundant JSON Schema titles and nullable wrappers down to <strong><code>1,605 B</code></strong> <code>tools/list</code> result (<code>1,639 B</code> JSON-RPC envelope &le; <code>1,900 B</code>, vs <code>4,753 B</code> wire for the full 7-tool profile):
   </p>
   <ul>
     <li><strong><code>locate_bug</code></strong> — 1-call fault localization &amp; query/log/stack-trace triage (default), plus task (<code>task_type="task"</code>) and architecture (<code>task_type="architecture"</code>) modes. Bundles primary code, AST-folded/compressed spans, 1-hop callees/callers, cross-file links, and a compact <code>## Impact</code> caller/test footer.</li>

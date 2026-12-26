@@ -10,7 +10,7 @@ from pathlib import Path
 from ontograph.config import SCHEMA_VERSION
 from ontograph.errors import SchemaMismatchError
 from ontograph.graph.ontology import ONTOLOGY_SCHEMA_HASH
-from ontograph.storage.schema import DDL_STATEMENTS
+from ontograph.storage.schema import BULK_SECONDARY_INDEXES, DDL_STATEMENTS
 
 
 def get_schema_version(conn: sqlite3.Connection) -> int:
@@ -125,6 +125,24 @@ def initialize_or_verify_schema(conn: sqlite3.Connection) -> None:
             if "CREATE VIRTUAL TABLE IF NOT EXISTS fts_doc_files" in stmt:
                 conn.execute(stmt)
                 break
+
+    # Crash-recovery: recreate secondary indexes if an interrupted cold build left any dropped.
+    existing_idx = {
+        str(r[0])
+        for r in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='index' AND name LIKE 'idx_%'"
+        ).fetchall()
+    }
+    missing_idx = [sql for name, sql in BULK_SECONDARY_INDEXES if name not in existing_idx]
+    if missing_idx:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            for sql in missing_idx:
+                conn.execute(sql)
+            conn.execute("COMMIT")
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
 
 
 def backup_and_reinitialize(db_path: Path) -> Path | None:

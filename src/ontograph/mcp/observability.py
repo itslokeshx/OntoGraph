@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import json
 import logging
+import os
 import sys
 import threading
 import time
@@ -14,6 +15,37 @@ from pathlib import Path
 from typing import Any
 
 from ontograph.inputs.security import redact_production_text
+
+_OBS_LOCK = threading.Lock()
+
+
+def append_local_obs_event(event: str, **fields: Any) -> None:
+    """Append one compact redacted local JSONL event ONLY when opt-in env var is set."""
+    raw_path = os.environ.get("ONTOGRAPH_LOCAL_OBS_LOG", "").strip()
+    if not raw_path:
+        return
+    try:
+        payload: dict[str, Any] = {
+            "ts": round(time.time(), 3),
+            "pid": os.getpid(),
+            "event": str(event)[:64],
+        }
+        for k, v in fields.items():
+            if isinstance(v, (int, float, bool)) or v is None:
+                payload[k] = v
+            else:
+                s_red, _, _ = redact_production_text(str(v))
+                payload[k] = s_red[:200]
+        line = json.dumps(payload, separators=(",", ":"), ensure_ascii=False) + "\n"
+        p = Path(raw_path).expanduser()
+        with _OBS_LOCK:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            with p.open("a", encoding="utf-8") as fh:
+                fh.write(line)
+            with contextlib.suppress(OSError):
+                os.chmod(p, 0o600)
+    except OSError:
+        pass
 
 
 class _RedactingJsonFormatter(logging.Formatter):
@@ -94,6 +126,12 @@ class ServerMetricsSnapshot:
     gnn_invocations_total: int = 0
     semantic_invocations_total: int = 0
     route_counts: dict[str, int] | None = None
+    initialize_calls: int = 0
+    tools_list_calls: int = 0
+    direct_mcp_calls: int = 0
+    resources_read_calls: int = 0
+    bytes_delivered_total: int = 0
+    tool_call_counts: dict[str, int] | None = None
 
 
 class ServerMetrics:
@@ -112,6 +150,12 @@ class ServerMetrics:
         self._gnn_invocations_total = 0
         self._semantic_invocations_total = 0
         self._route_counts: dict[str, int] = {}
+        self._initialize_calls = 0
+        self._tools_list_calls = 0
+        self._direct_mcp_calls = 0
+        self._resources_read_calls = 0
+        self._bytes_delivered_total = 0
+        self._tool_call_counts: dict[str, int] = {}
 
     def request_started(self) -> None:
         with self._lock:
@@ -138,6 +182,25 @@ class ServerMetrics:
     def record_degraded_fallback(self) -> None:
         with self._lock:
             self._degraded_fallbacks += 1
+
+    def record_initialize(self) -> None:
+        with self._lock:
+            self._initialize_calls += 1
+
+    def record_tools_list(self) -> None:
+        with self._lock:
+            self._tools_list_calls += 1
+
+    def record_resource_read(self) -> None:
+        with self._lock:
+            self._resources_read_calls += 1
+
+    def record_tool_call(self, tool_name: str, *, bytes_delivered: int = 0) -> None:
+        tname = str(tool_name or "unknown").strip()[:64] or "unknown"
+        with self._lock:
+            self._direct_mcp_calls += 1
+            self._tool_call_counts[tname] = self._tool_call_counts.get(tname, 0) + 1
+            self._bytes_delivered_total += max(0, int(bytes_delivered))
 
     def record_route(
         self,
@@ -169,12 +232,41 @@ class ServerMetrics:
                 gnn_invocations_total=self._gnn_invocations_total,
                 semantic_invocations_total=self._semantic_invocations_total,
                 route_counts=dict(self._route_counts),
+                initialize_calls=self._initialize_calls,
+                tools_list_calls=self._tools_list_calls,
+                direct_mcp_calls=self._direct_mcp_calls,
+                resources_read_calls=self._resources_read_calls,
+                bytes_delivered_total=self._bytes_delivered_total,
+                tool_call_counts=dict(self._tool_call_counts),
             )
+
+    def snapshot_dict(self) -> dict[str, Any]:
+        s = self.snapshot()
+        return {
+            "uptime_s": s.uptime_s,
+            "requests_total": s.requests_total,
+            "requests_active": s.requests_active,
+            "errors_total": s.errors_total,
+            "timeouts_total": s.timeouts_total,
+            "rate_limited_total": s.rate_limited_total,
+            "degraded_fallbacks": s.degraded_fallbacks,
+            "escalations_total": s.escalations_total,
+            "gnn_invocations_total": s.gnn_invocations_total,
+            "semantic_invocations_total": s.semantic_invocations_total,
+            "route_counts": dict(s.route_counts or {}),
+            "initialize_calls": s.initialize_calls,
+            "tools_list_calls": s.tools_list_calls,
+            "direct_mcp_calls": s.direct_mcp_calls,
+            "resources_read_calls": s.resources_read_calls,
+            "bytes_delivered_total": s.bytes_delivered_total,
+            "tool_call_counts": dict(s.tool_call_counts or {}),
+        }
 
 
 __all__ = [
     "ServerMetrics",
     "ServerMetricsSnapshot",
+    "append_local_obs_event",
     "configure_mcp_logger",
     "log_event",
     "redirect_stdout_to_stderr",

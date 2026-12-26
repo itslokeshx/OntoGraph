@@ -1,17 +1,17 @@
 # Installing & Configuring OntoGraph MCP Clients
 
-> **Note:** Bare PyPI `ontograph` is occupied by an unrelated package (`0.4.0`). v1 installs cleanly from GitHub via `uv` (or from an offline wheel).
+> **Note:** Bare PyPI `ontograph` is occupied by an unrelated package (`0.4.0`). `ontograph-mcp` (`2.0.0`) installs from GitHub via `uv` or from a local wheel (public PyPI release pending final owner approval).
 
 ## 1. Install (Zero-PyTorch Default via `uv`)
 
 ```bash
-uv tool install "git+https://github.com/itslokeshx/OntoGraph.git[mcp,grammars]"
+uv tool install "git+https://github.com/itslokeshx/OntoGraph.git"
 ```
 
 Or from a local wheel:
 
 ```bash
-uv tool install "dist/ontograph-1.0.0-py3-none-any.whl[mcp,grammars]"
+uv tool install dist/ontograph_mcp-2.0.0-py3-none-any.whl
 ```
 
 Core installation includes `numpy`, `scipy`, `pathspec`, and Tree-sitter (`Python`, `JS/JSX`, `TS/TSX`), while `[grammars]` adds Universal Tags + structural imports/calls for `Go`, `Rust`, `Java/Kotlin`, `C/C++`, `C#`, `PHP`, `Ruby`, `Swift`, and `Dart`. **Pure-NumPy `compact_gnn` requires zero PyTorch** — only a verified local model bundle:
@@ -37,7 +37,7 @@ ontograph setup \
   --install-rules
 ```
 
-- `--tool-profile compact`: Exposes 3 tools (`locate_bug`, batched `inspect_symbol`, `expand_context`) at **`1,754 B`** wire `tools/list` (`1,613 B` compact JSON vs `4,380 B` compact / `4,753 B` wire for `full`).
+- `--tool-profile compact`: Exposes 3 tools (`locate_bug`, batched `inspect_symbol`, `expand_context`) at **`1,605 B`** `tools/list` result (`1,639 B` JSON-RPC envelope `<= 1,900 B`, vs `4,753 B` wire for `full`).
 - `--wire-format markdown` (default in `ontograph setup`): Token-Native Markdown capped at `<= 9,800 B` inline to prevent client disk-spill extra turns.
 - `--install-rules`: Inserts/updates a marked universal OntoGraph rules block (`<!-- ontograph:rules:start/end -->`) in the client's native instruction file (`GEMINI.md`, `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/ontograph.mdc`, `.github/copilot-instructions.md`, `.windsurfrules`, `.clinerules`, `.roorules`).
 - `--dynamic` (with repeatable `--allowed-root /path/to/projects` for global `auto` configs): Avoids hardcoding workspace paths across repos (`${workspaceFolder}`, `${CLAUDE_PROJECT_DIR:-.}`, `.`, or `auto`).

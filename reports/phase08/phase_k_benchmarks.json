@@ -1,0 +1,353 @@
+{
+  "schema": "ontograph-phase-k-benchmarks-v1",
+  "timestamp_utc": "2026-12-26T14:27:12.028866+00:00",
+  "branch": "v2",
+  "baseline_commit": "19679c6",
+  "current_head": "19679c6",
+  "platform": {
+    "system": "Linux",
+    "release": "7.0.0-56-generic",
+    "machine": "x86_64",
+    "python": "3.12.3"
+  },
+  "posthog_73k_cold_index_comparison": {
+    "repo": "PostHog/posthog",
+    "commit": "91bf421c3992a75773e7b2a5194978f76b57fa22",
+    "discovered_entries": 77780,
+    "indexed_files": 72710,
+    "partial_files": 833,
+    "failed_files": 0,
+    "excluded_entries": 4237,
+    "symbols_count": 835698,
+    "raw_refs_count": 1207051,
+    "distinct_canonical_edges": 1942287,
+    "directional_graph_edges": 3884574,
+    "before_19679c6": {
+      "total_wall_s": 411.39,
+      "discovery_and_hash_s": 10.68,
+      "source_cas_s": 12.53,
+      "parse_and_extract_s": 105.12,
+      "resolve_non_calls_s": 26.58,
+      "resolve_calls_and_sql_s": 103.58,
+      "sqlite_stage_total_s": 231.21,
+      "graph_compile_s": 10.91,
+      "peak_rss_mib": 3931.4,
+      "index_db_mib": 4002.38
+    },
+    "after_phase_k": {
+      "total_wall_s": 320.94,
+      "stage_timings_total_s": 319.39,
+      "cpu_user_s": 226.06,
+      "cpu_sys_s": 14.8,
+      "discovery_and_hash_s": 11.64,
+      "source_cas_s": 8.94,
+      "parse_and_extract_s": 82.08,
+      "resolve_calls_and_sql_s": 69.86,
+      "sqlite_recreate_indexes_s": 22.41,
+      "sqlite_stage_total_s": 175.43,
+      "graph_compile_s": 9.4,
+      "peak_rss_mib": 3994.1,
+      "index_db_mib": 3951.76,
+      "wal_leftover_bytes": 0,
+      "quick_check": "ok",
+      "foreign_key_violations": 0,
+      "dbstat_top10_mib": {
+        "edges": 800.41,
+        "refs": 564.25,
+        "sqlite_autoindex_edges_1": 410.3,
+        "extraction_cache": 363.77,
+        "nodes": 282.93,
+        "fts_docs": 234.13,
+        "fts_files_data": 196.04,
+        "sqlite_autoindex_lookup_deps_1": 171.3,
+        "lookup_deps": 153.6,
+        "idx_edges_source_file": 130.68
+      }
+    },
+    "delta": {
+      "total_wall_s_delta": -90.45,
+      "total_wall_pct": -21.99,
+      "sqlite_stage_s_delta": -55.78,
+      "sqlite_stage_pct": -24.13,
+      "resolve_calls_s_delta": -33.72,
+      "resolve_calls_pct": -32.55,
+      "exact_graph_parity": true
+    }
+  },
+  "deterministic_regressions": {
+    "commerce_cold_index_ms": 103.57,
+    "commerce_indexed_files": 43,
+    "mcp": {
+      "tools_list_result_bytes": 1827,
+      "tools_count": 3,
+      "exact_lookup": {
+        "hit_target": true,
+        "p50_ms": 19.68,
+        "p95_ms": 67.07,
+        "output_bytes": 510
+      },
+      "vague_localization": {
+        "hit_pricing": true,
+        "hit_tax": true,
+        "p50_ms": 36.34,
+        "output_bytes": 2532,
+        "within_9800b": true
+      },
+      "diagnostic_localization": {
+        "hit_tax": true,
+        "latency_ms": 43.1,
+        "output_bytes": 2476,
+        "within_9800b": true
+      },
+      "dependency_tracing": {
+        "has_caller": true,
+        "latency_ms": 6.22,
+        "output_bytes": 270,
+        "within_9800b": true
+      },
+      "progressive_expansion": {
+        "status_ok": true,
+        "latency_ms": 15.57,
+        "output_bytes": 229
+      },
+      "server_metrics": {
+        "uptime_s": 0.6,
+        "requests_total": 11,
+        "requests_active": 0,
+        "errors_total": 0,
+        "timeouts_total": 0,
+        "rate_limited_total": 0,
+        "degraded_fallbacks": 0,
+        "escalations_total": 0,
+        "gnn_invocations_total": 3,
+        "semantic_invocations_total": 3,
+        "route_counts": {
+          "hybrid_retrieval": 3,
+          "diagnostic_localization": 1
+        },
+        "initialize_calls": 1,
+        "tools_list_calls": 1,
+        "direct_mcp_calls": 11,
+        "resources_read_calls": 0,
+        "bytes_delivered_total": 13211,
+        "tool_call_counts": {
+          "inspect_symbol": 6,
+          "locate_bug": 4,
+          "expand_context": 1
+        }
+      }
+    },
+    "terminal_compression": {
+      "modified": true,
+      "raw_bytes": 18394,
+      "output_bytes": 678,
+      "reduction_pct": 96.31,
+      "failure_retained": true,
+      "elapsed_ms": 65.48
+    },
+    "session_dedup": {
+      "modified": true,
+      "saved_bytes": 2314,
+      "elapsed_ms": 1.754,
+      "surface_counters": {
+        "direct_mcp_calls": 0,
+        "indirect_mcp_calls": 1,
+        "native_read_calls": 1,
+        "hook_calls": 2
+      }
+    },
+    "bulk_1050": {
+      "cold_ms": 1657.53,
+      "indexed_files": 1050,
+      "sqlite_recreate_indexes_ms": 11.16,
+      "index_db_mb": 4.67,
+      "integrity_valid": true,
+      "incremental_body_sync_ms": 84.4,
+      "incremental_body_gen": 2,
+      "incremental_struct_sync_ms": 176.47,
+      "incremental_struct_gen": 3
+    },
+    "peak_rss_mib": 790.5,
+    "torch_loaded": false
+  },
+  "limited_live_opencode_verification": {
+    "model": "opencode/mimo-v2.6-flash-free",
+    "trials": [
+      {
+        "task_id": "K-LIVE-1",
+        "kind": "nontrivial_bug",
+        "variant": "native",
+        "proc_rc": 0,
+        "rate_limited": false,
+        "solved": true,
+        "wall_s": 48.11,
+        "input_tokens": 5085,
+        "output_tokens": 864,
+        "cache_read_tokens": 63040,
+        "cache_write_tokens": 0,
+        "total_tokens": 68989,
+        "host_tools_used": [
+          "grep",
+          "shell",
+          "grep",
+          "read",
+          "read",
+          "read",
+          "edit",
+          "edit",
+          "shell",
+          "shell",
+          "shell"
+        ],
+        "server_mcp_tools_call_count": 0,
+        "server_mcp_tools_called": [],
+        "server_mcp_bytes_delivered": 0,
+        "hook_indirect_mcp_count": 0,
+        "hook_terminal_compressed_count": 0
+      },
+      {
+        "task_id": "K-LIVE-1",
+        "kind": "nontrivial_bug",
+        "variant": "v2_hybrid",
+        "proc_rc": 0,
+        "rate_limited": false,
+        "solved": true,
+        "wall_s": 101.37,
+        "input_tokens": 6372,
+        "output_tokens": 1285,
+        "cache_read_tokens": 71168,
+        "cache_write_tokens": 0,
+        "total_tokens": 78825,
+        "host_tools_used": [
+          "glob",
+          "execute",
+          "read",
+          "read",
+          "read",
+          "edit",
+          "edit",
+          "shell",
+          "shell",
+          "shell",
+          "shell"
+        ],
+        "server_mcp_tools_call_count": 1,
+        "server_mcp_tools_called": [
+          "locate_bug"
+        ],
+        "server_mcp_bytes_delivered": 2836,
+        "hook_indirect_mcp_count": 1,
+        "hook_terminal_compressed_count": 0
+      },
+      {
+        "task_id": "K-LIVE-2",
+        "kind": "nontrivial_trace",
+        "variant": "native",
+        "proc_rc": 0,
+        "rate_limited": false,
+        "solved": true,
+        "wall_s": 84.94,
+        "input_tokens": 6576,
+        "output_tokens": 1588,
+        "cache_read_tokens": 68480,
+        "cache_write_tokens": 0,
+        "total_tokens": 76644,
+        "host_tools_used": [
+          "glob",
+          "shell",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "grep",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read",
+          "grep"
+        ],
+        "server_mcp_tools_call_count": 0,
+        "server_mcp_tools_called": [],
+        "server_mcp_bytes_delivered": 0,
+        "hook_indirect_mcp_count": 0,
+        "hook_terminal_compressed_count": 0
+      },
+      {
+        "task_id": "K-LIVE-2",
+        "kind": "nontrivial_trace",
+        "variant": "v2_hybrid",
+        "proc_rc": 0,
+        "rate_limited": false,
+        "solved": true,
+        "wall_s": 47.11,
+        "input_tokens": 2902,
+        "output_tokens": 984,
+        "cache_read_tokens": 28736,
+        "cache_write_tokens": 0,
+        "total_tokens": 32622,
+        "host_tools_used": [
+          "execute",
+          "read",
+          "read",
+          "read",
+          "read",
+          "read"
+        ],
+        "server_mcp_tools_call_count": 1,
+        "server_mcp_tools_called": [
+          "locate_bug"
+        ],
+        "server_mcp_bytes_delivered": 2869,
+        "hook_indirect_mcp_count": 1,
+        "hook_terminal_compressed_count": 0
+      },
+      {
+        "task_id": "K-LIVE-3",
+        "kind": "trivial_single_file",
+        "variant": "native",
+        "proc_rc": 0,
+        "rate_limited": false,
+        "solved": true,
+        "wall_s": 5.93,
+        "input_tokens": 394,
+        "output_tokens": 24,
+        "cache_read_tokens": 11968,
+        "cache_write_tokens": 0,
+        "total_tokens": 12386,
+        "host_tools_used": [
+          "read"
+        ],
+        "server_mcp_tools_call_count": 0,
+        "server_mcp_tools_called": [],
+        "server_mcp_bytes_delivered": 0,
+        "hook_indirect_mcp_count": 0,
+        "hook_terminal_compressed_count": 0
+      },
+      {
+        "task_id": "K-LIVE-3",
+        "kind": "trivial_single_file",
+        "variant": "v2_hybrid",
+        "proc_rc": 0,
+        "rate_limited": false,
+        "solved": true,
+        "wall_s": 7.94,
+        "input_tokens": 905,
+        "output_tokens": 46,
+        "cache_read_tokens": 12672,
+        "cache_write_tokens": 0,
+        "total_tokens": 13623,
+        "host_tools_used": [
+          "read"
+        ],
+        "server_mcp_tools_call_count": 0,
+        "server_mcp_tools_called": [],
+        "server_mcp_bytes_delivered": 0,
+        "hook_indirect_mcp_count": 0,
+        "hook_terminal_compressed_count": 0
+      }
+    ]
+  }
+}

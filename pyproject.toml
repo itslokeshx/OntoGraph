@@ -43,8 +43,28 @@ dev = [
 ontograph = "ontograph.cli:main"
 ontograph-mcp = "ontograph.cli:main"
 
+[tool.hatch.build.targets.sdist]
+only-include = [
+    "src/ontograph",
+    "pyproject.toml",
+    "README.md",
+    "LICENSE",
+    "docs/release/licensing_review.md",
+    "docs/release/model_provenance.md",
+]
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/ontograph"]
+exclude = [
+    "src/ontograph/training/checkpoints.py",
+    "src/ontograph/training/dataset.py",
+    "src/ontograph/training/evaluation.py",
+    "src/ontograph/training/export.py",
+    "src/ontograph/training/lightgbm_ranker.py",
+    "src/ontograph/training/losses.py",
+    "src/ontograph/training/metrics.py",
+    "src/ontograph/training/trainer.py",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

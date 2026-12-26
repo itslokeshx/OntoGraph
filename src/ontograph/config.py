@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import os
 import sys
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -160,11 +161,40 @@ def default_cache_root() -> Path:
     return Path.home() / ".cache" / "ontograph"
 
 
+def default_state_root() -> Path:
+    """Return persistent user state root outside ephemeral cache and target repositories.
+
+    Configuration ownership records live here so ordinary cache cleanup never erases them.
+    """
+    override = os.environ.get("ONTOGRAPH_STATE_DIR")
+    if override:
+        return Path(override).expanduser()
+    xdg_state = os.environ.get("XDG_STATE_HOME")
+    if xdg_state:
+        return Path(xdg_state).expanduser() / "ontograph"
+    xdg_cfg = os.environ.get("XDG_CONFIG_HOME")
+    if xdg_cfg:
+        return Path(xdg_cfg).expanduser() / "ontograph"
+    cache_override = os.environ.get("ONTOGRAPH_CACHE_DIR")
+    if cache_override:
+        cp = Path(cache_override).expanduser()
+        return cp.parent / f"{cp.name}_state"
+    if sys.platform == "win32":
+        appdata = os.environ.get("APPDATA")
+        if appdata:
+            return Path(appdata) / "ontograph"
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "ontograph"
+    return Path.home() / ".local" / "state" / "ontograph"
+
+
 def workspace_id_for(canonical_root: Path) -> str:
     """Compute a deterministic workspace identifier from a canonical root path."""
     real = os.path.realpath(canonical_root)
     if sys.platform == "win32":
         real = os.path.normcase(real)
+    elif sys.platform == "darwin":
+        real = unicodedata.normalize("NFC", real).lower()
     digest = hashlib.sha256(real.encode("utf-8", "surrogateescape"))
     return digest.hexdigest()[:16]
 

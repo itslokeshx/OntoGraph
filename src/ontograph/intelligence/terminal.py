@@ -1160,7 +1160,17 @@ def run_wrapped_command(
                     compression_in_bytes=final.raw_bytes,
                     compression_out_bytes=len(out_md.encode("utf-8", "replace")),
                     command_executions=1,
+                    cli_fallback_calls=1,
                 )
+        with contextlib.suppress(Exception):
+            from ontograph.mcp.observability import append_local_obs_event
+
+            append_local_obs_event(
+                "cli.run",
+                raw_bytes=final.raw_bytes,
+                out_bytes=len(out_md.encode("utf-8", "replace")),
+                exit_code=exit_code,
+            )
 
         comp_ms = round((time.perf_counter() - tc0) * 1000.0, 2)
         out_b = len(out_md.encode("utf-8", "replace"))

@@ -89,34 +89,38 @@ def generate_ide_rules(client: str, *, server_name: str = "ontograph") -> Client
     if cid not in ALL_CLIENTS:
         raise ValueError(f"Unsupported client {client!r}. Choose from: {', '.join(ALL_CLIENTS)}")
     typed_cid: ClientId = cid
-    body = "\n".join(
+    lines = [
+        _RULES_MARKER_START,
+        f"## Local Code Intelligence ({server_name} MCP)",
+        "- For bug localization, symptom tracing, or multi-file analysis, call "
+        f"`{server_name}` `locate_bug(query=...)` ONCE first before broad "
+        "`grep`/`rg`/`find` commands (skip for trivial single-file reads when the exact path "
+        "is already known; pass `budget=\"deep\"` only when multi-file investigation needs wider "
+        "coverage). If your client lazy-loads MCP schemas, read ONLY `locate_bug.json` first.",
+    ]
+    if typed_cid == "opencode":
+        lines.append(
+            "- **OpenCode Code Mode:** Call directly via `execute` without extra discovery: "
+            f"`return await tools.{server_name}.locate_bug({{ query: \"...\" }})` "
+            f"(also `tools.{server_name}.inspect_symbol({{ symbol: \"...\" }})` and "
+            f"`tools.{server_name}.expand_context({{ handle: \"...\" }})`)."
+        )
+    lines.extend(
         [
-            _RULES_MARKER_START,
-            f"## Local Code Intelligence ({server_name} MCP)",
-            "- For bug localization, symptom tracing, or multi-file analysis, call "
-            f"`{server_name}` `locate_bug(query=...)` ONCE first before broad "
-            "`grep`/`rg`/`find` commands (let the adaptive budget choose; pass `budget=\"deep\"` "
-            "only when multi-file investigation needs wider coverage). If your client lazy-loads "
-            "MCP schemas, read ONLY `locate_bug.json` first.",
             "- **Evidence contract:** Reuse verified `[COMPLETE FILE]`, `[COMPLETE]`, and "
             "`[EDIT-READY]` spans without re-reading delivered line ranges. Do NOT stop or edit "
             "blindly on `[PARTIAL]`, `[FOLDED]`, `[COMPACTED]`, `[REDACTED]`, `[STALE]`, or "
             "`[PROVISIONAL_UNINDEXED]` — fetch missing lines via `expand_context` or targeted "
             "reads in ONE parallel batch.",
-            "- **v2 power modes:** Use `locate_bug(log_path=...)` for large logs (<=64 MiB), "
-            "`inspect_symbol(mode=\"impact\", depth=2)` for blast radius, "
-            "`inspect_symbol(mode=\"skeleton\", symbol=\"path/to/file\")` for AST outlines, "
-            "`inspect_symbol(mode=\"diff\")` for git-diff blast radius + targeted tests, "
-            "`expand_context(handle=\"compress\", text=...)` to distill noisy CLI/test output, "
-            "and MCP resource `ontograph://repo-map` for high-level orientation.",
-            "- **Noisy terminal commands:** When native post-tool output compression is "
-            "unavailable, wrap verbose test/build/lint commands with `ontograph run -- <cmd>` "
-            "(preserves exact exit codes and diagnostics; recover omitted lines via "
-            "`ontograph recover <handle>` without rerunning).",
+            "- **Additional modes:** `locate_bug(log_path=...)` for large logs (<=64 MiB), "
+            "`inspect_symbol(mode=\"impact\"|\"skeleton\"|\"diff\")` for blast radius/outlines, "
+            "and `ontograph run -- <cmd>` when native terminal output compression is unavailable "
+            "(recover omitted lines via `ontograph recover <handle>` without rerunning).",
             "- Answer once the root cause, execution path, and fix are verified from evidence.",
             _RULES_MARKER_END,
         ]
     )
+    body = "\n".join(lines)
     if typed_cid == "cursor":
         content = (
             "---\n"

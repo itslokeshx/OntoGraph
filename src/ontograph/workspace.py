@@ -8,6 +8,7 @@ import os
 import posixpath
 import stat
 import sys
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -27,7 +28,11 @@ def _is_reparse_or_symlink(lst: os.stat_result) -> bool:
 
 
 def _norm_cmp(path_str: str) -> str:
-    return os.path.normcase(path_str) if sys.platform == "win32" else path_str
+    if sys.platform == "win32":
+        return os.path.normcase(path_str)
+    if sys.platform == "darwin":
+        return unicodedata.normalize("NFC", path_str).lower()
+    return path_str
 
 
 @dataclass(frozen=True)

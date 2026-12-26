@@ -76,7 +76,7 @@ const verifyCmd = "ontograph doctor --mcp --workspace /path/to/your/project";
           <span class="og-muted-line">Measured across small, medium, and 75K repos.</span>
         </h2>
         <p>
-          Blind headless agent A/B evaluations on .git-stripped repositories comparing native search alone against OntoGraph compact Markdown MCP (1,754 B tools/list), matching baseline task correctness across tested runs. Also verified on 17,705-file langgenius/dify (115.6 s cold, 261–268 ms 1-file sync, -52.6% BPE payload tokens across 6 tasks).
+          In 48 matched live trials using OpenCode v2.6.6 and MiMo V2.6 Flash Free, OntoGraph V2 Hybrid used 27.65% fewer total tokens per solved task (-48.29% fresh input, -89.1% terminal output bytes, 12/12 vs 10/12 solved; -3.80% across all 96 scheduled trials including 37 provider rate limits). Historical blind headless agy A/B evaluations below also compare compact Markdown MCP (1,605 B tools/list result) across 697 to 73,771-file repos.
         </p>
       </div>
       <FrontierBenchmarks client:visible />

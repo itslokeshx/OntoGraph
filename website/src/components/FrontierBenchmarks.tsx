@@ -98,7 +98,7 @@ const MEDIUM_DATA: ScaleBenchmark = {
   filesLabel: "2,761 files",
   repo: "nestjs/nest",
   stack: "TypeScript",
-  split: "Unseen holdout",
+  split: "Train-overlap repo (Phase J.5)",
   commit: "bed55b4",
   runs: "6 / 6 runs OK",
   correctnessWith: "6/6 tested",
@@ -150,7 +150,7 @@ const MEDIUM_DATA: ScaleBenchmark = {
     },
   ],
   footnote:
-    "Unseen TypeScript monorepo (2,761 files, .git-stripped, n=1 × 2 tasks per arm). Guided arm shown; unguided arm also improved cumulative input by 15.7% and speed by 32.7%.",
+    "TypeScript monorepo (2,761 files, .git-stripped, n=1 × 2 tasks per arm; Phase J.5 audit found train-split overlap). Guided arm shown; unguided arm also reduced cumulative input by 15.7% and wall time by 32.7%.",
 };
 
 const HUGE_INLINE: ScaleBenchmark = {

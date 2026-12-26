@@ -598,8 +598,31 @@ class SharedSessionLedger:
                     "command_executions INTEGER NOT NULL DEFAULT 0,"
                     "dedup_events INTEGER NOT NULL DEFAULT 0,"
                     "ledger_overhead_ms REAL NOT NULL DEFAULT 0.0,"
+                    "direct_mcp_calls INTEGER NOT NULL DEFAULT 0,"
+                    "indirect_mcp_calls INTEGER NOT NULL DEFAULT 0,"
+                    "native_read_calls INTEGER NOT NULL DEFAULT 0,"
+                    "native_terminal_calls INTEGER NOT NULL DEFAULT 0,"
+                    "hook_calls INTEGER NOT NULL DEFAULT 0,"
+                    "cli_fallback_calls INTEGER NOT NULL DEFAULT 0,"
                     "updated_at REAL NOT NULL, expires_at REAL NOT NULL)"
                 )
+                existing_mcols = {
+                    str(r[1])
+                    for r in conn.execute("PRAGMA table_info(session_metrics)").fetchall()
+                }
+                for mcol in (
+                    "direct_mcp_calls",
+                    "indirect_mcp_calls",
+                    "native_read_calls",
+                    "native_terminal_calls",
+                    "hook_calls",
+                    "cli_fallback_calls",
+                ):
+                    if mcol not in existing_mcols:
+                        conn.execute(
+                            f"ALTER TABLE session_metrics ADD COLUMN {mcol} "
+                            "INTEGER NOT NULL DEFAULT 0"
+                        )
                 conn.commit()
                 return conn
             except sqlite3.DatabaseError:
@@ -1470,6 +1493,12 @@ class SharedSessionLedger:
         command_executions: int = 0,
         dedup_events: int = 0,
         ledger_overhead_ms: float = 0.0,
+        direct_mcp_calls: int = 0,
+        indirect_mcp_calls: int = 0,
+        native_read_calls: int = 0,
+        native_terminal_calls: int = 0,
+        hook_calls: int = 0,
+        cli_fallback_calls: int = 0,
     ) -> None:
         """Record observed-only session metrics without double counting (I.14)."""
         if not identity.workspace_id:
@@ -1500,6 +1529,12 @@ class SharedSessionLedger:
                     "command_executions = command_executions + ?, "
                     "dedup_events = dedup_events + ?, "
                     "ledger_overhead_ms = ledger_overhead_ms + ?, "
+                    "direct_mcp_calls = direct_mcp_calls + ?, "
+                    "indirect_mcp_calls = indirect_mcp_calls + ?, "
+                    "native_read_calls = native_read_calls + ?, "
+                    "native_terminal_calls = native_terminal_calls + ?, "
+                    "hook_calls = hook_calls + ?, "
+                    "cli_fallback_calls = cli_fallback_calls + ?, "
                     "updated_at = ?, expires_at = ? "
                     "WHERE scope_key = ? AND ws_id = ?",
                     (
@@ -1518,6 +1553,12 @@ class SharedSessionLedger:
                         max(0, int(command_executions)),
                         max(0, int(dedup_events)),
                         max(0.0, float(ledger_overhead_ms)),
+                        max(0, int(direct_mcp_calls)),
+                        max(0, int(indirect_mcp_calls)),
+                        max(0, int(native_read_calls)),
+                        max(0, int(native_terminal_calls)),
+                        max(0, int(hook_calls)),
+                        max(0, int(cli_fallback_calls)),
                         now,
                         now + self._ttl_s,
                         identity.scope_key,
@@ -1540,11 +1581,13 @@ class SharedSessionLedger:
                     "repeated_source_bytes, novel_source_bytes, compression_in_bytes, "
                     "compression_out_bytes, recovery_bytes, dedup_saved_bytes, "
                     "masking_saved_bytes, source_deliveries, repeated_requests, "
-                    "command_executions, dedup_events, ledger_overhead_ms, expires_at "
+                    "command_executions, dedup_events, ledger_overhead_ms, "
+                    "direct_mcp_calls, indirect_mcp_calls, native_read_calls, "
+                    "native_terminal_calls, hook_calls, cli_fallback_calls, expires_at "
                     "FROM session_metrics WHERE scope_key = ? AND ws_id = ?",
                     (identity.scope_key, identity.workspace_id),
                 ).fetchone()
-                if row is None or float(row[15]) <= now:
+                if row is None or float(row[21]) <= now:
                     return {
                         "retrieved_bytes": 0,
                         "serialized_bytes": 0,
@@ -1561,6 +1604,12 @@ class SharedSessionLedger:
                         "command_executions": 0,
                         "dedup_events": 0,
                         "ledger_overhead_ms": 0.0,
+                        "direct_mcp_calls": 0,
+                        "indirect_mcp_calls": 0,
+                        "native_read_calls": 0,
+                        "native_terminal_calls": 0,
+                        "hook_calls": 0,
+                        "cli_fallback_calls": 0,
                     }
                 return {
                     "retrieved_bytes": int(row[0]),
@@ -1578,6 +1627,12 @@ class SharedSessionLedger:
                     "command_executions": int(row[12]),
                     "dedup_events": int(row[13]),
                     "ledger_overhead_ms": round(float(row[14]), 3),
+                    "direct_mcp_calls": int(row[15]),
+                    "indirect_mcp_calls": int(row[16]),
+                    "native_read_calls": int(row[17]),
+                    "native_terminal_calls": int(row[18]),
+                    "hook_calls": int(row[19]),
+                    "cli_fallback_calls": int(row[20]),
                 }
             finally:
                 conn.close()

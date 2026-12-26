@@ -2234,10 +2234,16 @@ def sync_workspace(
                 if pol.parse_workers > 1
                 else min(6, _ram_worker_cap)
             )
+            _main_mod = sys.modules.get("__main__")
+            _main_file = getattr(_main_mod, "__file__", None)
+            _can_spawn_mp = bool(
+                isinstance(_main_file, str) and _main_file and os.path.isfile(_main_file)
+            )
             _use_proc_pool = (
                 len(parse_specs) >= (2048 if sys.platform == "win32" else 1024)
                 and max_workers > 1
                 and registry is DEFAULT_REGISTRY
+                and _can_spawn_mp
             )
             if _use_proc_pool:
                 chunk_size = 128
@@ -3050,6 +3056,17 @@ def sync_workspace(
                 and _fault_hook is None
                 and len(eligible_entries) >= 1000
             )
+            cold_bulk_mode = False
+            if cold_chunked:
+                from ontograph.storage.schema import BULK_SECONDARY_INDEXES
+
+                conn.execute("PRAGMA foreign_keys = OFF")
+                conn.execute("PRAGMA cache_size = -65536")
+                conn.execute("PRAGMA wal_autocheckpoint = 16000")
+                with write_transaction(conn):
+                    for idx_name, _ in BULK_SECONDARY_INDEXES:
+                        conn.execute(f"DROP INDEX IF EXISTS {idx_name}")
+                cold_bulk_mode = True
             bo_parse_status_changed = False
             wc: dict[str, int] = {
                 "files_scanned": inv.directories_scanned,
@@ -3418,7 +3435,7 @@ def sync_workspace(
                                 upsert_fts_document(conn, fid, path, id_txt, lit_txt, body_txt)
                                 wc["sql_fts_touched"] += 1
                         fts_chunk_since_commit += len(fts_slice)
-                        if cold_chunked and fts_chunk_since_commit >= 1000:
+                        if cold_chunked and fts_chunk_since_commit >= 4000:
                             conn.execute("COMMIT")
                             conn.execute("BEGIN IMMEDIATE")
                             fts_chunk_since_commit = 0
@@ -3695,9 +3712,14 @@ def sync_workspace(
                                     if rf.source_file in file_id_map
                                 ]
                                 if b_ref_rows:
+                                    _ref_sql = (
+                                        "INSERT OR IGNORE INTO refs(ref_key, owner_node_id, "
+                                        if cold_bulk_mode
+                                        else "INSERT OR REPLACE INTO refs(ref_key, owner_node_id, "
+                                    )
                                     conn.executemany(
-                                        "INSERT OR REPLACE INTO refs(ref_key, owner_node_id, "
-                                        "owner_key, source_file_id, source_file, raw_name, kind, "
+                                        _ref_sql
+                                        + "owner_key, source_file_id, source_file, raw_name, kind, "
                                         "byte_start, byte_end, line_start, line_end, "
                                         "receiver_expr, arity, resolution_status, target_node_id, "
                                         "target_key, confidence, provenance, evidence_json) "
@@ -3709,34 +3731,35 @@ def sync_workspace(
                                     wc["sql_refs_inserted"] += len(b_ref_rows)
 
                             if batch.edges:
-                                b_edge_rows = []
+                                b_edge_map: dict[str, tuple[Any, ...]] = {}
                                 for ed in batch.edges:
                                     s_id_c = node_key_to_id.get(ed.src_key)
                                     d_id_c = node_key_to_id.get(ed.dst_key)
                                     if s_id_c is None or d_id_c is None:
                                         continue
-                                    b_edge_rows.append(
-                                        (
-                                            ed.edge_key,
-                                            s_id_c,
-                                            d_id_c,
-                                            int(ed.family),
-                                            ed.subtype,
-                                            ed.confidence,
-                                            ed.provenance,
-                                            str(ed.resolution_tier),
-                                            int(ed.trusted),
-                                            ed.source_file,
-                                            ed.byte_start,
-                                            ed.byte_end,
-                                            ed.line_start,
-                                            ed.line_end,
-                                            ed.source_sha256,
-                                            next_gen,
-                                            encode_slim_json(
-                                                ed.metadata, nullable=edges_meta_null
-                                            ),
-                                        )
+                                    prev_row = b_edge_map.get(ed.edge_key)
+                                    if prev_row is not None and float(prev_row[5]) >= ed.confidence:
+                                        continue
+                                    b_edge_map[ed.edge_key] = (
+                                        ed.edge_key,
+                                        s_id_c,
+                                        d_id_c,
+                                        int(ed.family),
+                                        ed.subtype,
+                                        ed.confidence,
+                                        ed.provenance,
+                                        str(ed.resolution_tier),
+                                        int(ed.trusted),
+                                        ed.source_file,
+                                        ed.byte_start,
+                                        ed.byte_end,
+                                        ed.line_start,
+                                        ed.line_end,
+                                        ed.source_sha256,
+                                        next_gen,
+                                        encode_slim_json(
+                                            ed.metadata, nullable=edges_meta_null
+                                        ),
                                     )
                                     sf_c = ed.source_file
                                     if sf_c and ed.dst_key.startswith(("sym:", "file:")):
@@ -3747,7 +3770,8 @@ def sync_workspace(
                                             tp_c = gn_c.file_path if gn_c and gn_c.file_path else ""
                                         if tp_c and tp_c != sf_c:
                                             new_deps.setdefault(sf_c, set()).add(f"file:{tp_c}")
-                                if b_edge_rows:
+                                if b_edge_map:
+                                    b_edge_rows = list(b_edge_map.values())
                                     conn.executemany(
                                         "INSERT OR REPLACE INTO edges(edge_key, src_id, dst_id, "
                                         "family, subtype, confidence, provenance, "
@@ -3762,7 +3786,7 @@ def sync_workspace(
 
                             for src_f_c, cname_c in batch.bare_fallback_calls:
                                 new_deps.setdefault(src_f_c, set()).add(f"bare:{cname_c}")
-                            if cold_chunked and call_batch_idx % 2 == 0:
+                            if cold_chunked and call_batch_idx % 8 == 0:
                                 conn.execute("COMMIT")
                                 conn.execute("BEGIN IMMEDIATE")
                         call_ms = (time.perf_counter() - t0_calls) * 1000.0
@@ -3895,6 +3919,19 @@ def sync_workspace(
                     inv.contents.clear()
                     ctx_table = None
                     gc.collect()
+                    if cold_bulk_mode:
+                        from ontograph.storage.schema import BULK_SECONDARY_INDEXES
+
+                        t0_reidx = time.perf_counter()
+                        conn.execute("COMMIT")
+                        conn.execute("BEGIN IMMEDIATE")
+                        for _, idx_sql in BULK_SECONDARY_INDEXES:
+                            conn.execute(idx_sql)
+                        conn.execute("COMMIT")
+                        conn.execute("BEGIN IMMEDIATE")
+                        timings["sqlite_recreate_indexes"] = (
+                            (time.perf_counter() - t0_reidx) * 1000.0
+                        )
                 elif body_only_plan is not None:
                     # Body/comment-only fast path: skip resolution & OGCSR rebuild
                     wc["ogcsr_topology_changed"] = 0
@@ -4343,7 +4380,12 @@ def sync_workspace(
 
             timings["total"] = (time.perf_counter() - t_start) * 1000.0
             with contextlib.suppress(sqlite3.Error):
-                conn.execute("PRAGMA wal_checkpoint(PASSIVE)")
+                if cold_bulk_mode:
+                    conn.execute("PRAGMA foreign_keys = ON")
+                    conn.execute("PRAGMA wal_autocheckpoint = 1000")
+                    conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                else:
+                    conn.execute("PRAGMA wal_checkpoint(PASSIVE)")
             return _build_report_from_db(
                 conn=conn,
                 workspace_root=jail.root,
@@ -4379,6 +4421,8 @@ def sync_workspace(
         finally:
             if cas is not None:
                 cas.close()
+            with contextlib.suppress(sqlite3.Error):
+                conn.execute("PRAGMA foreign_keys = ON")
             conn.close()
 
 

@@ -15,10 +15,10 @@ import metrics from "../data/metrics.json";
   >
     <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.65rem; max-width: 64ch; min-width: 0;">
       <h1 style="font-size: var(--text-h2); line-height: 1.08; margin: 0;">
-        Measured v1 benchmarks
+        Measured benchmarks
       </h1>
       <p style="margin: 0; font-size: var(--text-lead); color: var(--text-muted);">
-        Calibrated held-out ranking metrics, blind headless agent A/B evaluations, and polyglot scale receipts with sample sizes and caveats stated directly.
+        Calibrated live V2 Hybrid trials, held-out ranking metrics, historical headless agent A/B evaluations, and polyglot scale receipts with sample sizes, throttling limits, and caveats stated directly.
       </p>
     </div>
 
@@ -37,10 +37,10 @@ import metrics from "../data/metrics.json";
 
       <div style="display: grid; gap: 0.45rem; align-content: start; min-width: 0;">
         <div class="font-mono" style="font-size: 1.5rem; font-weight: 500; color: var(--text);">
-          -37.0% / -45.7%
+          -27.65% TPST
         </div>
         <p style="margin: 0; font-size: 0.88rem; color: var(--text-secondary);">
-          Cumulative input reduction in live headless <code class="font-mono">agy</code> A/B runs on unseen NestJS (2,761 TS files) and PostHog Task 1 inline (73,771 files), matching baseline task correctness on tested runs.
+          In 48 matched live trials (OpenCode v2.6.6 + MiMo V2.6 Flash Free), V2 Hybrid used 27.65% fewer total tokens per solved task (-48.29% fresh input, 12/12 vs 10/12 solved; -3.80% across all 96 scheduled trials with 37 rate limits).
         </p>
       </div>
 
@@ -65,7 +65,7 @@ import metrics from "../data/metrics.json";
           Phase 9 Polyglot Scale &amp; Token Benchmark (<code class="font-mono">langgenius/dify</code>, 17,705 Py+TS/TSX files)
         </h2>
         <p style="margin: 0; font-size: 0.86rem; color: var(--text-muted);">
-          Measured locally on CPU with Pure-NumPy <code class="font-mono">compact_gnn</code>, streaming cold index, packed CAS, and <code class="font-mono">1,754 B</code> compact MCP wire schema.
+          Measured locally on CPU with Pure-NumPy <code class="font-mono">compact_gnn</code>, streaming cold index, packed CAS, and <code class="font-mono">1,605 B</code> compact MCP <code class="font-mono">tools/list</code> result (1,639 B envelope). Local payload bytes differ from provider-billed tokens.
         </p>
       </div>
 
@@ -161,8 +161,9 @@ import metrics from "../data/metrics.json";
       <ul style="margin: 0; padding-left: 1.25rem; color: var(--text-secondary); font-size: 0.88rem; display: grid; gap: 0.45rem;">
         <li>All five Phase 3 neural and GBDT models use a single random seed (seed = 42); multi-seed variance across 3 or more seeds remains open.</li>
         <li><code class="font-mono">compact_gnn</code> significantly beats <code class="font-mono">mlp_control</code> (+0.0103), <code class="font-mono">graph_assisted_c1</code> (+0.0626), and <code class="font-mono">weighted_bm25</code> (+0.0630), while its +0.0065 margin over <code class="font-mono">lgb_tuned</code> (95% CI [-0.0001, +0.0129]) is not statistically significant; homogenized untyped GNN training was skipped in Phase 3E.</li>
-        <li>Final unseen <code class="font-mono">bed55b4</code> live headless A/B checks on SQLAlchemy and NestJS use <code class="font-mono">n = 1</code> repeat per task (2 tasks per repo, 6/6 runs OK).</li>
-        <li>Deep Tree-sitter AST extraction covers Python, JavaScript, JSX, TypeScript, and TSX; Go, Rust, Java/Kotlin, and C/C++ add structural import/call resolution via <code class="font-mono">[grammars]</code>.</li>
+        <li>Final <code class="font-mono">bed55b4</code> live headless A/B checks on SQLAlchemy (unseen) and NestJS (later found to overlap the OntoGraph-20K training split in Phase J.5) use <code class="font-mono">n = 1</code> repeat per task (2 tasks per repo, 6/6 runs OK).</li>
+        <li>Phase J live comparisons reflect 48 matched trials (96 scheduled, 37 free-tier provider rate-limit exits) on one model (<code class="font-mono">opencode/mimo-v2.6-flash-free</code>); external competitors were not benchmarked head-to-head.</li>
+        <li>Primary live verification is Linux-only; native Windows 11 and macOS runners remain unverified. Deep Tree-sitter AST extraction covers Python, JavaScript, JSX, TypeScript, and TSX; Go, Rust, Java/Kotlin, and C/C++ add structural import/call resolution via bundled grammars.</li>
       </ul>
     </div>
   </section>

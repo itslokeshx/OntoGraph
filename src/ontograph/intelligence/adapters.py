@@ -13,7 +13,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
-from ontograph.config import default_cache_root, default_workspace_cache_dir, workspace_id_for
+from ontograph.config import (
+    default_cache_root,
+    default_state_root,
+    default_workspace_cache_dir,
+    workspace_id_for,
+)
 from ontograph.inputs.security import ProductionRedactor
 from ontograph.intelligence.terminal import (
     DEFAULT_MAX_BYTES,
@@ -662,6 +667,19 @@ def process_adapter_tool_result(
                 compression_in_bytes=raw_len,
                 compression_out_bytes=out_len,
                 command_executions=1,
+                native_terminal_calls=1,
+                hook_calls=1,
+            )
+        with contextlib.suppress(Exception):
+            from ontograph.mcp.observability import append_local_obs_event
+
+            append_local_obs_event(
+                "hook.terminal",
+                client=client,
+                tool=tool_name,
+                raw_bytes=raw_len,
+                out_bytes=out_len,
+                modified=True,
             )
         with contextlib.suppress(Exception):
             from ontograph.mcp.roi import WorkspaceROILedger
@@ -782,6 +800,8 @@ def _handle_session_event(client: str, payload: dict[str, Any]) -> dict[str, Any
             return {"ok": True, "modified": False, "recorded": 0, "paths": []}
         txt = str(payload.get("output") or "")
         call_id = str(payload.get("call_id") or "")
+        is_indirect = bool(payload.get("indirect", False))
+        obs_tool = str(payload.get("tool_name") or "")[:64]
         spans = extract_verified_mcp_spans(txt, ws_root)
         g_head = current_git_head(ws_root)
         rec_paths: list[str] = []
@@ -811,8 +831,28 @@ def _handle_session_event(client: str, payload: dict[str, Any]) -> dict[str, Any
             serialized_bytes=raw_b,
             model_visible_bytes=raw_b,
             source_deliveries=len(rec_paths),
+            direct_mcp_calls=0 if is_indirect else 1,
+            indirect_mcp_calls=1 if is_indirect else 0,
+            hook_calls=1,
         )
-        return {"ok": True, "modified": False, "recorded": len(spans), "paths": rec_paths}
+        with contextlib.suppress(Exception):
+            from ontograph.mcp.observability import append_local_obs_event
+
+            append_local_obs_event(
+                "hook.mcp_observe",
+                client=client,
+                tool=obs_tool,
+                indirect=is_indirect,
+                bytes=raw_b,
+                spans=len(spans),
+            )
+        return {
+            "ok": True,
+            "modified": False,
+            "recorded": len(spans),
+            "indirect": is_indirect,
+            "paths": rec_paths,
+        }
 
     if ev == "native_read":
         res = ledger.evaluate_native_read(
@@ -825,6 +865,16 @@ def _handle_session_event(client: str, payload: dict[str, Any]) -> dict[str, Any
             explicit_full_read=bool(payload.get("explicit_full", False)),
             host_call_id=str(payload.get("call_id") or ""),
         )
+        ledger.record_metrics(ident, native_read_calls=1, hook_calls=1)
+        with contextlib.suppress(Exception):
+            from ontograph.mcp.observability import append_local_obs_event
+
+            append_local_obs_event(
+                "hook.native_read",
+                client=client,
+                modified=bool(res.get("modified")),
+                raw_bytes=int(res.get("raw_bytes", 0)),
+            )
         if res.get("modified"):
             with contextlib.suppress(Exception):
                 from ontograph.mcp.roi import WorkspaceROILedger
@@ -1021,7 +1071,7 @@ def render_opencode_plugin_js(
             "      if (!st) {",
             "        if (sessions.size >= 32) sessions.delete(sessions.keys().next().value);",
             "        st = { files: new Set(), edited: new Set(), failedCmds: new Set(),",
-            '          pendingMcp: "", lastVisSig: "" };',
+            '          pendingMcp: "", pendingMcpTool: "", lastVisSig: "" };',
             "        sessions.set(sid, st);",
             "      }",
             "      return st;",
@@ -1064,20 +1114,24 @@ def render_opencode_plugin_js(
             '      if (tool.startsWith("ontograph_") || tool.startsWith("mcp__ontograph__")) {',
             "        const { raw } = extractText(event.result);",
             "        if (!raw || !st) return;",
-            "        if (event.codemode) { st.pendingMcp = raw; return; }",
+            "        if (event.codemode) {",
+            "          st.pendingMcp = raw; st.pendingMcpTool = tool; return;",
+            "        }",
             "        const r = await runHook({",
             '          event: "mcp_observe", output: raw, call_id: String(event.id || ""),',
-            "          workspace: wsDir, session_id: sid,",
+            "          indirect: false, tool_name: tool, workspace: wsDir, session_id: sid,",
             "        });",
             "        if (r && Array.isArray(r.paths)) r.paths.forEach((p) => st.files.add(p));",
             "        return;",
             "      }",
             '      if (tool === "execute" && st && st.pendingMcp) {',
             "        const rawMcp = st.pendingMcp;",
+            "        const mcpTool = st.pendingMcpTool;",
             '        st.pendingMcp = "";',
+            '        st.pendingMcpTool = "";',
             "        const r = await runHook({",
             '          event: "mcp_observe", output: rawMcp, call_id: String(event.id || ""),',
-            "          workspace: wsDir, session_id: sid,",
+            "          indirect: true, tool_name: mcpTool, workspace: wsDir, session_id: sid,",
             "        });",
             "        if (r && Array.isArray(r.paths)) r.paths.forEach((p) => st.files.add(p));",
             "        return;",
@@ -1300,24 +1354,35 @@ def detect_coexisting_adapters(client: str, workspace_root: Path) -> list[str]:
 
 
 class InstallOwnershipRegistry:
-    """Tracks OntoGraph-managed installation artifacts outside indexed repos (H.10)."""
+    """Tracks OntoGraph-managed installation artifacts outside indexed repos (H.10, K.9).
+
+    Stored under `default_state_root()` so ordinary cache cleanup never removes ownership data,
+    with transparent read fallback to legacy cache-root files created by earlier versions.
+    """
 
     def __init__(self, path: Path | None = None) -> None:
-        self._path = path if path is not None else (default_cache_root() / "install_ownership.json")
+        self._custom_path = path is not None
+        self._path = path if path is not None else (default_state_root() / "install_ownership.json")
 
     @property
     def path(self) -> Path:
         return self._path
 
     def load(self) -> dict[str, Any]:
-        if not self._path.is_file():
-            return {"schema_version": "ontograph-ownership-v1", "entries": {}}
-        try:
-            obj = json.loads(self._path.read_text(encoding="utf-8"))
-            if isinstance(obj, dict) and isinstance(obj.get("entries"), dict):
-                return obj
-        except (OSError, json.JSONDecodeError):
-            pass
+        candidates = [self._path]
+        if not self._custom_path:
+            legacy = default_cache_root() / "install_ownership.json"
+            if legacy != self._path:
+                candidates.append(legacy)
+        for cand in candidates:
+            if not cand.is_file():
+                continue
+            try:
+                obj = json.loads(cand.read_text(encoding="utf-8"))
+                if isinstance(obj, dict) and isinstance(obj.get("entries"), dict):
+                    return obj
+            except (OSError, json.JSONDecodeError):
+                pass
         return {"schema_version": "ontograph-ownership-v1", "entries": {}}
 
     def _save(self, data: dict[str, Any]) -> None:
