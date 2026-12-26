@@ -61,6 +61,7 @@ class InferenceConfig:
     max_gnn_edges: int | None = None
     enable_lifted_graph: bool = True
     enable_v2_semantic: bool = True
+    adaptive_routing: bool = True
 
     def validate(self) -> None:
         if self.cpu_threads < 1 or self.cpu_threads > 32:

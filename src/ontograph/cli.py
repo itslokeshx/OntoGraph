@@ -1130,6 +1130,11 @@ def _cmd_locate(args: argparse.Namespace) -> int:
     from ontograph.inference.config import InferenceConfig, RankingMode
     from ontograph.inference.engine import InferenceEngine
     from ontograph.inputs.contracts import DEFAULT_INLINE_LOG_MAX_BYTES, InputLimits
+    from ontograph.intelligence.contracts import RouteRequest
+    from ontograph.intelligence.router import (
+        AdaptiveOptimizationController,
+        is_adaptive_routing_enabled,
+    )
 
     if args.log and args.log_stdin:
         print("error: pass either --log or --log-stdin, not both", file=sys.stderr)
@@ -1148,6 +1153,9 @@ def _cmd_locate(args: argparse.Namespace) -> int:
         raw_stdin = sys.stdin.buffer.read(limits.max_inline_log_bytes + 1)
         inline_log = raw_stdin.decode("utf-8", errors="replace")
 
+    adaptive_on = is_adaptive_routing_enabled(
+        False if bool(getattr(args, "no_adaptive_routing", False)) else None
+    )
     mode = RankingMode(args.mode)
     cfg = InferenceConfig(
         default_mode=mode,
@@ -1156,7 +1164,25 @@ def _cmd_locate(args: argparse.Namespace) -> int:
         compact_gnn_bundle_dir=Path(args.gnn_dir) if args.gnn_dir else None,
         prefer_safetensors=bool(args.prefer_safetensors),
         cpu_threads=int(args.cpu_threads),
+        adaptive_routing=adaptive_on,
     )
+    ctrl = AdaptiveOptimizationController(enabled=adaptive_on)
+    route_plan = ctrl.decide(
+        RouteRequest(
+            query=args.query or "",
+            tool_name="cli_locate",
+            explicit_paths=tuple(args.path or ()),
+            explicit_symbols=tuple(args.symbol or ()),
+            explicit_routes=tuple(args.route or ()),
+            log=inline_log,
+            stack=args.stack or "",
+            log_path=args.log_path,
+            mode_override=(mode.value if mode != RankingMode.AUTO else None),
+            budget_override=args.budget,
+            deadline_ms=float(args.deadline_ms),
+        )
+    )
+    exec_state = ctrl.begin_execution(route_plan)
     engine = InferenceEngine(cfg, input_limits=limits)
     result = engine.locate(
         args.repo,
@@ -1175,6 +1201,8 @@ def _cmd_locate(args: argparse.Namespace) -> int:
         include_docs=bool(args.include_docs),
         deadline_ms=float(args.deadline_ms),
         limit=int(args.limit),
+        route_plan=route_plan,
+        exec_state=exec_state,
     )
     rm = result.ranking
     if args.budget is not None or args.budget_bytes is not None:
@@ -1287,9 +1315,13 @@ def _cmd_context(args: argparse.Namespace) -> int:
 
 def _cmd_task_context(args: argparse.Namespace) -> int:
     from ontograph.inputs.contracts import DiagnosticInput
+    from ontograph.intelligence.router import is_adaptive_routing_enabled
     from ontograph.intelligence.service import CodebaseIntelligenceService
 
-    svc = CodebaseIntelligenceService()
+    adaptive_on = is_adaptive_routing_enabled(
+        False if bool(getattr(args, "no_adaptive_routing", False)) else None
+    )
+    svc = CodebaseIntelligenceService(adaptive_routing=adaptive_on)
     d_inp = DiagnosticInput(
         query=args.query or "",
         log=args.log or "",
@@ -1449,6 +1481,7 @@ def _cmd_serve(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 2
+    from ontograph.intelligence.router import is_adaptive_routing_enabled
     from ontograph.mcp.config import MCPServerConfig
     from ontograph.mcp.server import run_stdio, run_streamable_http
 
@@ -1458,6 +1491,9 @@ def _cmd_serve(args: argparse.Namespace) -> int:
     raw_ws = str(args.workspace).strip()
     is_auto_ws = raw_ws.lower() == "auto"
     allowed_roots = tuple(Path(p) for p in (args.allowed_root or ()))
+    adaptive_on = is_adaptive_routing_enabled(
+        False if bool(getattr(args, "no_adaptive_routing", False)) else None
+    )
     cfg = MCPServerConfig(
         workspace=Path.cwd() if is_auto_ws else Path(raw_ws),
         cache_dir=Path(args.cache_dir) if args.cache_dir else None,
@@ -1499,6 +1535,7 @@ def _cmd_serve(args: argparse.Namespace) -> int:
         max_concurrent_index_jobs=int(getattr(args, "max_index_jobs", 1)),
         index_debounce_ms=float(getattr(args, "index_debounce_ms", 200.0)),
         index_max_queue_size=int(getattr(args, "index_max_queue_size", 2048)),
+        adaptive_routing=adaptive_on,
     )
     if cfg.transport == "stdio":
         run_stdio(cfg)
@@ -2040,6 +2077,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_loc.add_argument("--cache-dir", default=None)
     p_loc.add_argument("--budget", default=None, help="Phase 4D minimal|balanced|deep|<tokens>")
     p_loc.add_argument("--budget-bytes", type=int, default=None)
+    p_loc.add_argument(
+        "--no-adaptive-routing",
+        action="store_true",
+        help="Disable Phase C adaptive routing (ablation mode)",
+    )
     p_loc.add_argument("--json", action="store_true")
     p_loc.set_defaults(func=_cmd_locate)
 
@@ -2079,6 +2121,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_tc.add_argument("--cache-dir", default=None)
     p_tc.add_argument("--budget", default=None, help="Phase 4D minimal|balanced|deep|<tokens>")
     p_tc.add_argument("--budget-bytes", type=int, default=None)
+    p_tc.add_argument(
+        "--no-adaptive-routing",
+        action="store_true",
+        help="Disable Phase C adaptive routing (ablation mode)",
+    )
     p_tc.add_argument("--json", action="store_true")
     p_tc.set_defaults(func=_cmd_task_context)
 
@@ -2163,6 +2210,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_srv.add_argument("--max-index-jobs", type=int, default=1)
     p_srv.add_argument("--index-debounce-ms", type=float, default=200.0)
     p_srv.add_argument("--index-max-queue-size", type=int, default=2048)
+    p_srv.add_argument(
+        "--no-adaptive-routing",
+        action="store_true",
+        help="Disable Phase C adaptive routing (ablation mode)",
+    )
     p_srv.set_defaults(func=_cmd_serve)
 
     from ontograph.mcp.client_configs import ALL_CLIENTS

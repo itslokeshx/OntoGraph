@@ -14,7 +14,9 @@ from __future__ import annotations
 import json
 import logging
 import re
+import threading
 import time
+from contextvars import ContextVar
 from dataclasses import replace as dc_replace
 from pathlib import Path
 from typing import Any
@@ -84,6 +86,384 @@ _WEAK_CONFIG_NAMES: frozenset[str] = frozenset(
 _EXPLICIT_COMPOUND_ID_RE = re.compile(
     r"\b(?:[A-Z][a-z0-9]+[A-Z][A-Za-z0-9]*|[a-z][a-z0-9]*[A-Z][A-Za-z0-9]*|[a-z][a-z0-9]*(?:_[a-z0-9]+)+)\b"
 )
+
+_REQUEST_DEADLINE_MONO: ContextVar[float | None] = ContextVar(
+    "ontograph_req_deadline_mono", default=None
+)
+_REQUEST_CANCEL_EVENT: ContextVar[threading.Event | None] = ContextVar(
+    "ontograph_req_cancel_event", default=None
+)
+
+_EXACT_LOOKUP_FILLER_WORDS: frozenset[str] = frozenset(
+    {
+        "where", "is", "are", "the", "a", "an", "in", "of", "to", "for", "on", "at",
+        "find", "locate", "show", "me", "read", "open", "view", "print", "display",
+        "inspect", "check", "look", "go", "definition", "defined", "symbol", "function",
+        "class", "method", "file", "line", "lines", "exact", "source", "code", "body",
+        "signature", "parameters", "return", "type", "this", "our", "repo", "repository",
+        "codebase", "please", "could", "you", "help", "can", "so", "i", "its", "and",
+        "or", "from", "with", "which", "contains", "defines", "implements",
+    }
+)
+
+
+def _effective_request_deadline(
+    state: MCPAppState, explicit_deadline_mono: float | None = None
+) -> tuple[float, float]:
+    dl = (
+        explicit_deadline_mono
+        if explicit_deadline_mono is not None
+        else _REQUEST_DEADLINE_MONO.get()
+    )
+    if dl is None:
+        dl = time.monotonic() + float(state.config.request_timeout_s)
+    rem_ms = max(0.0, (dl - time.monotonic()) * 1000.0)
+    return dl, rem_ms
+
+
+def _effective_cancel_event(
+    explicit: threading.Event | None = None,
+) -> threading.Event | None:
+    return explicit if explicit is not None else _REQUEST_CANCEL_EVENT.get()
+
+
+def _make_deterministic_ranking_meta(
+    *,
+    requested_mode: str,
+    model_id: str,
+    selection_reason: str,
+    degraded: bool = False,
+    fallback_reason: str | None = None,
+) -> Any:
+    from ontograph.graph.ontology import ONTOLOGY_SCHEMA_HASH
+    from ontograph.inference.contracts import ModelHealth, RankingMetadata
+    from ontograph.retrieval.contracts import RANKING_POLICY_VERSION
+    from ontograph.retrieval.features import FEATURE_SCHEMA_DIGEST
+
+    return RankingMetadata(
+        requested_mode=requested_mode,
+        actual_ranker="light_c1",
+        model_id=model_id,
+        model_version=RANKING_POLICY_VERSION,
+        health_status=ModelHealth.DEGRADED if degraded else ModelHealth.READY,
+        degraded=degraded,
+        fallback_reason=fallback_reason,
+        protect_direct_anchors=True,
+        anchor_retention_enforced=True,
+        schema_digest=FEATURE_SCHEMA_DIGEST,
+        ontology_schema_hash=ONTOLOGY_SCHEMA_HASH,
+        dataset_digest=None,
+        ranking_ms=0.0,
+        weights_load_ms=0.0,
+        artifact_size_bytes=0,
+        selection_reason=selection_reason,
+    )
+
+
+def _has_extra_disambiguating_terms(query: str, anchor_texts: tuple[str, ...]) -> bool:
+    """Return True if query has meaningful non-anchor context beyond lookup phrasing."""
+    if not query.strip():
+        return False
+    anchor_lows = {a.strip().lower() for a in anchor_texts if a}
+    extra: list[str] = []
+    for raw_tok in re.findall(r"[^\s`'\"?!.,;:()\[\]{}]+", query):
+        tl = raw_tok.strip().lower()
+        if not tl or tl in _EXACT_LOOKUP_FILLER_WORDS or tl in anchor_lows:
+            continue
+        if any(tl in al or al in tl for al in anchor_lows if len(al) >= 3):
+            continue
+        if len(tl) >= 3 and not tl.isdigit():
+            extra.append(tl)
+    return len(extra) >= 2
+
+
+def _build_exact_structural_locate_result(
+    state: MCPAppState,
+    decision: Any,
+    exec_state: Any,
+    *,
+    req_mode: str,
+    args: LocateBugArgs,
+    session_scope: str,
+    t0: float,
+) -> tuple[Any | None, Any | None, list[str]]:
+    """Resolve unambiguous exact path/line/symbol anchors without BM25, semantic, or GNN.
+
+    Returns `(LocateResult | None, EscalationReason | None, extra_notes)`.
+    """
+    from ontograph.inference.contracts import LocateResult, RankedCandidate
+    from ontograph.intelligence.contracts import EscalationReason, RetrievalStage
+    from ontograph.intelligence.router import resolve_exact_structural_candidates
+
+    t_ex = time.perf_counter()
+    snap, status = state.open_snapshot(check_live=False, session_scope=session_scope)
+    try:
+        ex_res = resolve_exact_structural_candidates(
+            snap, decision, authorizer=state.authorizer, check_live=False
+        )
+        ws_id = str(status["workspace_id"])
+        snap_id = snap.snapshot_id
+        gen = snap.generation
+    finally:
+        snap.close()
+
+    exec_state.cached_exact = ex_res
+    exec_state.mark_stage(
+        RetrievalStage.EXACT_RESOLUTION, (time.perf_counter() - t_ex) * 1000.0
+    )
+
+    extra_notes = list(ex_res.notes)
+    if ex_res.missing_on_disk_paths or ex_res.stale_paths:
+        return None, EscalationReason.STALE_INDEX_OR_FILE, extra_notes
+    if not ex_res.matches:
+        return None, EscalationReason.MISSING_FILE_OR_SYMBOL, extra_notes
+
+    # When an anchor is ambiguous and the caller supplied extra context/symptom words,
+    # escalate rather than arbitrarily picking one definition (C.3 & C.8).
+    if ex_res.ambiguous and _has_extra_disambiguating_terms(
+        args.query, ex_res.ambiguous_anchors
+    ):
+        return None, EscalationReason.AMBIGUOUS_SYMBOL, extra_notes
+
+    # Build LocateResult preserving ALL matched definitions (never picking arbitrarily).
+    cands: list[RankedCandidate] = []
+    seen_fids: set[int] = set()
+    for m in ex_res.matches:
+        if m.file_id in seen_fids:
+            continue
+        seen_fids.add(m.file_id)
+        rk = len(cands) + 1
+        cands.append(
+            RankedCandidate(
+                rank=rk,
+                file_id=m.file_id,
+                path=m.path,
+                score=1.0,
+                base_score=1.0,
+                c1_rank=rk,
+                is_direct_anchor=True,
+                anchor_retained_in_pool=True,
+                in_projected_graph=False,
+                channels=("exact",),
+                protection="direct_anchor",
+                parse_status=m.parse_status,
+                sha256=m.sha256,
+            )
+        )
+        if len(cands) >= max(1, min(25, int(args.limit))):
+            break
+
+    frames_summary = [
+        {"path": fp, "line": ln}
+        for fp, ln in ex_res.line_focus.items()
+        if ln and ln >= 1
+    ]
+    sel_reason = f"auto_selected_light_c1:{decision.reason_code}"
+    rmeta = _make_deterministic_ranking_meta(
+        requested_mode=req_mode,
+        model_id="deterministic_exact",
+        selection_reason=sel_reason,
+    )
+    state.record_active_ranker("light_c1")
+    elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 4)
+    loc = LocateResult(
+        snapshot_id=snap_id,
+        generation=gen,
+        workspace_id=ws_id,
+        retrieval_status="OK",
+        evidence_strength="strong" if not ex_res.ambiguous else "moderate",
+        regime="verified_path_or_trace",
+        degraded_reasons=tuple(extra_notes),
+        candidates=tuple(cands),
+        ranking=rmeta,
+        retrieval_ms=round((time.perf_counter() - t_ex) * 1000.0, 4),
+        total_ms=elapsed_ms,
+        projected_nodes=0,
+        projected_edges=0,
+        total_pool_size=len(cands),
+        query_compacted=False,
+        input_summary={
+            "input_mode": "explicit_evidence",
+            "status": "OK",
+            "is_bug_diagnostic": False,
+            "inline_log_utf8_bytes": 0,
+            "log_file_bytes": 0,
+            "extracted": {"frames": frames_summary},
+        },
+    )
+    return loc, None, extra_notes
+
+
+def _build_structural_context_locate_result(
+    state: MCPAppState,
+    decision: Any,
+    exec_state: Any,
+    *,
+    req_mode: str,
+    args: LocateBugArgs,
+    safe_paths: list[str],
+    principal: str | None,
+    session_scope: str,
+    deadline_mono: float,
+    cancel_event: threading.Event | None,
+    t0: float,
+) -> Any:
+    """Serve feature/architecture/refactor/dependency requests without invoking bug GNN (C.6)."""
+    from ontograph.inference.contracts import LocateResult, RankedCandidate
+    from ontograph.intelligence.contracts import RetrievalStage
+
+    rem_ms = max(10.0, (deadline_mono - time.monotonic()) * 1000.0)
+    d_inp = DiagnosticInput(
+        query=args.query or "repository architecture overview",
+        paths=tuple(safe_paths),
+        symbols=tuple(args.symbols),
+        routes=tuple(args.routes),
+        include_tests=args.include_tests,
+        include_docs=args.include_docs,
+        limit=args.limit,
+        deadline_ms=rem_ms,
+    )
+    t_sc = time.perf_counter()
+    tc_res = state.intelligence.get_task_context(
+        state.authorizer.root,
+        d_inp.query,
+        diagnostic_input=d_inp,
+        intent_override=(
+            decision.task_intent if decision.task_intent.value != "unknown" else None
+        ),
+        use_graph=decision.constraints.allow_graph,
+        use_bug_ranker=False,
+        include_excerpts=False,
+        force=args.force,
+        principal_id=principal,
+        limit=args.limit,
+        deadline_ms=rem_ms,
+        cache_dir=state.cache_dir,
+        check_live=False,
+        cancel_event=cancel_event,
+        allow_exact_shortcut=False,
+    )
+    sc_ms = (time.perf_counter() - t_sc) * 1000.0
+    if tc_res.retrieval_mode == "structural_map":
+        exec_state.mark_stage(RetrievalStage.STRUCTURAL_MAP, sc_ms)
+    else:
+        exec_state.mark_stage(RetrievalStage.LEXICAL_BM25, sc_ms)
+        if decision.constraints.allow_graph:
+            exec_state.mark_stage(RetrievalStage.DEPENDENCY_GRAPH, 0.0)
+
+    meta_by_path: dict[str, tuple[int, str, str]] = {}
+    if tc_res.items:
+        snap_m, _st_m = state.open_snapshot(check_live=False, session_scope=session_scope)
+        try:
+            want_p = [it.path for it in tc_res.items if it.path]
+            ph = ",".join("?" for _ in want_p)
+            for r in snap_m.conn.execute(
+                f"SELECT file_id, path, sha256, parse_status FROM files WHERE path IN ({ph})",
+                want_p,
+            ).fetchall():
+                meta_by_path[str(r[1])] = (int(r[0]), str(r[2] or ""), str(r[3] or "OK"))
+        finally:
+            snap_m.close()
+
+    cands: list[RankedCandidate] = []
+    for it in tc_res.items:
+        fid, fsha, fps = meta_by_path.get(it.path, (0, "", "OK"))
+        is_anc = any(r.startswith(("user_explicit_", "exact_")) for r in it.reasons)
+        cands.append(
+            RankedCandidate(
+                rank=it.rank,
+                file_id=fid,
+                path=it.path,
+                score=float(it.score),
+                base_score=float(it.score),
+                c1_rank=it.rank,
+                is_direct_anchor=is_anc,
+                anchor_retained_in_pool=is_anc,
+                in_projected_graph=bool(it.graph_evidence),
+                channels=("structural",),
+                protection="direct_anchor" if is_anc else "none",
+                parse_status=fps,
+                sha256=fsha,
+            )
+        )
+
+    rmeta = _make_deterministic_ranking_meta(
+        requested_mode=req_mode,
+        model_id="deterministic_structural",
+        selection_reason=f"auto_selected_light_c1:{decision.reason_code}",
+    )
+    state.record_active_ranker("light_c1")
+    return LocateResult(
+        snapshot_id=tc_res.snapshot_id,
+        generation=tc_res.generation,
+        workspace_id=tc_res.workspace_id,
+        retrieval_status=tc_res.status,
+        evidence_strength="strong" if cands else "none",
+        regime="structural_context",
+        degraded_reasons=tc_res.degraded_reasons,
+        candidates=tuple(cands),
+        ranking=rmeta,
+        retrieval_ms=round(sc_ms, 4),
+        total_ms=round((time.perf_counter() - t0) * 1000.0, 4),
+        projected_nodes=0,
+        projected_edges=0,
+        total_pool_size=len(cands),
+        query_compacted=False,
+        input_summary={
+            "input_mode": "natural_language",
+            "status": "OK",
+            "is_bug_diagnostic": False,
+            "inline_log_utf8_bytes": 0,
+            "log_file_bytes": 0,
+            "extracted": {"frames": []},
+        },
+    )
+
+
+def _build_passthrough_locate_result(
+    state: MCPAppState,
+    decision: Any,
+    *,
+    req_mode: str,
+    ready_meta: dict[str, Any],
+    t0: float,
+) -> tuple[Any, list[str]]:
+    """Fast zero-retrieval passthrough response for non-code or trivial requests (C.2)."""
+    from ontograph.inference.contracts import LocateResult
+
+    rmeta = _make_deterministic_ranking_meta(
+        requested_mode=req_mode,
+        model_id="native_passthrough",
+        selection_reason=f"auto_selected_light_c1:{decision.reason_code}",
+    )
+    state.record_active_ranker("light_c1")
+    note = decision.passthrough_message or "native_passthrough_no_retrieval_required"
+    loc = LocateResult(
+        snapshot_id=str(ready_meta.get("snapshot_id", "")),
+        generation=int(ready_meta.get("generation", 0) or 0),
+        workspace_id=str(ready_meta.get("workspace_id", state.workspace_id)),
+        retrieval_status="NO_MATCH",
+        evidence_strength="none",
+        regime="native_passthrough",
+        degraded_reasons=(note,),
+        candidates=(),
+        ranking=rmeta,
+        retrieval_ms=0.0,
+        total_ms=round((time.perf_counter() - t0) * 1000.0, 4),
+        projected_nodes=0,
+        projected_edges=0,
+        total_pool_size=0,
+        query_compacted=False,
+        input_summary={
+            "input_mode": "natural_language",
+            "status": "OK",
+            "is_bug_diagnostic": False,
+            "inline_log_utf8_bytes": 0,
+            "log_file_bytes": 0,
+            "extracted": {"frames": []},
+        },
+    )
+    return loc, [note]
 
 
 def _is_config_manifest_path(path: str) -> bool:
@@ -251,8 +631,32 @@ def handle_get_task_context(
     protocol_version: str | None = None,
     session_scope: str = "",
 ) -> CallToolResult:
+    from ontograph.intelligence.contracts import RouteRequest
+
     t0 = time.perf_counter()
-    pol = state.budget_policy(args.budget)
+    eff_cancel = _effective_cancel_event()
+    eff_dl_mono, rem_ms = _effective_request_deadline(state)
+    ctrl = state.adaptive_controller
+    decision = ctrl.decide(
+        RouteRequest(
+            query=args.query,
+            tool_name="get_task_context",
+            explicit_paths=tuple(args.paths),
+            explicit_symbols=tuple(args.symbols),
+            explicit_routes=tuple(args.routes),
+            intent_override=args.intent,
+            budget_override=args.budget,
+            default_budget=state.config.default_budget,
+            deadline_ms=max(1.0, rem_ms),
+            deadline_monotonic=eff_dl_mono,
+            use_graph=args.use_graph,
+        )
+    )
+    pol = ctrl.select_budget(
+        decision,
+        explicit_budget=args.budget,
+        configured_default=state.config.default_budget,
+    )
     mode = output_mode or state.config.output_mode
     try:
         principal = _authorize_caller(state, state.workspace_id)
@@ -263,7 +667,7 @@ def handle_get_task_context(
             symbols=tuple(args.symbols),
             routes=tuple(args.routes),
             limit=args.limit,
-            deadline_ms=state.config.request_timeout_s * 1000.0,
+            deadline_ms=max(1.0, rem_ms),
         )
         # Never force bug-trained ML models onto general task_context calls.
         res = state.intelligence.get_task_context(
@@ -277,9 +681,10 @@ def handle_get_task_context(
             force=args.force,
             principal_id=principal,
             limit=args.limit,
-            deadline_ms=state.config.request_timeout_s * 1000.0,
+            deadline_ms=max(1.0, rem_ms),
             cache_dir=state.cache_dir,
             check_live=args.check_live,
+            cancel_event=eff_cancel,
         )
         if res.workspace_id:
             _authorize_caller(state, res.workspace_id)
@@ -1540,9 +1945,49 @@ def handle_locate_bug(
     output_mode: OutputMode | None = None,
     protocol_version: str | None = None,
     session_scope: str = "",
+    task_type: str | None = None,
+    cancel_event: threading.Event | None = None,
+    deadline_monotonic: float | None = None,
 ) -> CallToolResult:
+    from ontograph.intelligence.contracts import (
+        ExecutionRoute,
+        RetrievalStage,
+        RouteRequest,
+        TaskIntent,
+    )
+
     t0 = time.perf_counter()
-    pol = state.budget_policy(args.budget)
+    eff_cancel = _effective_cancel_event(cancel_event)
+    has_req_dl = deadline_monotonic is not None or _REQUEST_DEADLINE_MONO.get() is not None
+    eff_dl_mono, rem_ms = _effective_request_deadline(state, deadline_monotonic)
+    req_mode = args.mode or state.config.default_bug_mode
+    ctrl = state.adaptive_controller
+    decision = ctrl.decide(
+        RouteRequest(
+            query=args.query,
+            tool_name="locate_bug",
+            task_type=task_type,
+            explicit_paths=tuple(args.paths),
+            explicit_symbols=tuple(args.symbols),
+            explicit_routes=tuple(args.routes),
+            log=args.log,
+            stack=args.stack,
+            log_path=args.log_path,
+            mode_override=args.mode if args.mode is not None else (
+                req_mode if req_mode in ("fast", "graph", "light") else None
+            ),
+            budget_override=args.budget,
+            default_budget=state.config.default_budget,
+            deadline_ms=max(1.0, rem_ms),
+            deadline_monotonic=eff_dl_mono,
+        )
+    )
+    exec_state = ctrl.begin_execution(decision, cancel_event=eff_cancel)
+    pol = ctrl.select_budget(
+        decision,
+        explicit_budget=args.budget,
+        configured_default=state.config.default_budget,
+    )
     mode = output_mode or state.config.output_mode
     try:
         principal = _authorize_caller(state, state.workspace_id)
@@ -1560,6 +2005,56 @@ def handle_locate_bug(
         if args.log_path:
             auth_log_path = state.authorizer.authorize_log_path(args.log_path)
 
+        if exec_state.is_cancelled():
+            doc_c, raw_c, _ = pack_status_or_error(
+                {"workspace_id": state.workspace_id},
+                pol,
+                status="CANCELLED",
+                hint="Request cancelled before execution.",
+            )
+            state.record_route_trace(
+                ctrl.build_trace(
+                    exec_state,
+                    candidate_count=0,
+                    final_ranker="none",
+                    serialized_bytes=len(raw_c),
+                    budget_selected=pol.profile,
+                )
+            )
+            return format_call_tool_result(
+                doc_c,
+                raw_c,
+                output_mode=mode,
+                protocol_version=protocol_version,
+                wire_format=state.config.wire_format,
+            )
+
+        if has_req_dl and time.monotonic() >= eff_dl_mono:
+            exec_state.deadline_exhausted = True
+            doc_d, raw_d, _ = pack_status_or_error(
+                {"workspace_id": state.workspace_id},
+                pol,
+                status="DEADLINE_EXCEEDED",
+                hint="Request deadline exhausted before retrieval.",
+            )
+            state.record_route_trace(
+                ctrl.build_trace(
+                    exec_state,
+                    candidate_count=0,
+                    final_ranker="none",
+                    serialized_bytes=len(raw_d),
+                    budget_selected=pol.profile,
+                    truncated=True,
+                )
+            )
+            return format_call_tool_result(
+                doc_d,
+                raw_d,
+                output_mode=mode,
+                protocol_version=protocol_version,
+                wire_format=state.config.wire_format,
+            )
+
         d_inp = DiagnosticInput(
             query=args.query,
             log=args.log,
@@ -1571,12 +2066,12 @@ def handle_locate_bug(
             include_tests=args.include_tests,
             include_docs=args.include_docs,
             limit=args.limit,
-            deadline_ms=state.config.request_timeout_s * 1000.0,
+            deadline_ms=max(1.0, (eff_dl_mono - time.monotonic()) * 1000.0),
         )
         from ontograph.api import get_index_ready_meta
 
         ready_meta = get_index_ready_meta(state.authorizer.root, cache_dir=state.cache_dir)
-        if not ready_meta.get("ready"):
+        if not ready_meta.get("ready") and decision.route != ExecutionRoute.NATIVE_PASSTHROUGH:
             lc = state.lifecycle.progress()
             if (
                 state.config.wire_format == "markdown"
@@ -1587,6 +2082,7 @@ def handle_locate_bug(
                     args.query,
                     tuple(args.symbols),
                     authorizer=state.authorizer,
+                    cancel_event=eff_cancel,
                     lifecycle_summary=lc,
                 )
                 if prov_md:
@@ -1620,16 +2116,82 @@ def handle_locate_bug(
                 protocol_version=protocol_version,
                 wire_format=state.config.wire_format,
             )
-        eng = state.get_bug_engine()
-        req_mode = args.mode or state.config.default_bug_mode
+
         pack_pol = pol
-        for attempt in range(2):
-            loc = eng.locate_input(
+        loc: Any = None
+        route_extra_notes: list[str] = []
+        graph_ev_mode: GraphEvidenceMode = "typed_bfs"
+
+        def _execute_route_once() -> tuple[Any, list[str], GraphEvidenceMode]:
+            cur_dec = exec_state.current_decision
+            local_notes: list[str] = []
+            local_gmode: GraphEvidenceMode = "typed_bfs"
+            if cur_dec.adaptive_enabled and cur_dec.route == ExecutionRoute.NATIVE_PASSTHROUGH:
+                loc_pt, pt_notes = _build_passthrough_locate_result(
+                    state, cur_dec, req_mode=req_mode, ready_meta=ready_meta, t0=t0
+                )
+                return loc_pt, pt_notes, "none"
+
+            if cur_dec.adaptive_enabled and cur_dec.route == ExecutionRoute.EXACT_STRUCTURAL:
+                loc_ex, esc_reason, ex_notes = _build_exact_structural_locate_result(
+                    state,
+                    cur_dec,
+                    exec_state,
+                    req_mode=req_mode,
+                    args=args,
+                    session_scope=session_scope,
+                    t0=t0,
+                )
+                local_notes.extend(ex_notes)
+                if loc_ex is not None:
+                    return loc_ex, local_notes, "none"
+                if esc_reason is not None:
+                    esc_dec = ctrl.escalate(
+                        exec_state,
+                        esc_reason,
+                        prefer_bug_hybrid=(
+                            cur_dec.task_intent != TaskIntent.ARCHITECTURE_UNDERSTANDING
+                        ),
+                    )
+                    if esc_dec is None:
+                        loc_fb, fb_notes = _build_passthrough_locate_result(
+                            state, cur_dec, req_mode=req_mode, ready_meta=ready_meta, t0=t0
+                        )
+                        return loc_fb, [*local_notes, *fb_notes], "none"
+                    cur_dec = esc_dec
+
+            if cur_dec.adaptive_enabled and cur_dec.route == ExecutionRoute.STRUCTURAL_CONTEXT:
+                loc_sc = _build_structural_context_locate_result(
+                    state,
+                    cur_dec,
+                    exec_state,
+                    req_mode=req_mode,
+                    args=args,
+                    safe_paths=safe_paths,
+                    principal=principal,
+                    session_scope=session_scope,
+                    deadline_mono=eff_dl_mono,
+                    cancel_event=eff_cancel,
+                    t0=t0,
+                )
+                return loc_sc, local_notes, "typed_bfs"
+
+            eng = state.get_bug_engine()
+            loc_eng = eng.locate_input(
                 state.authorizer.root,
                 d_inp,
                 mode=req_mode,
                 cache_dir=state.cache_dir,
+                route_plan=cur_dec,
+                exec_state=exec_state,
+                cancel_event=eff_cancel,
+                deadline_monotonic=(eff_dl_mono if has_req_dl else None),
             )
+            state.record_active_ranker(loc_eng.ranking.actual_ranker)
+            return loc_eng, local_notes, local_gmode
+
+        for attempt in range(2):
+            loc, route_extra_notes, graph_ev_mode = _execute_route_once()
             if loc.ranking.degraded:
                 state.metrics.record_degraded_fallback()
 
@@ -1657,15 +2219,21 @@ def handle_locate_bug(
                         if rt_s:
                             span_q_parts.append(str(rt_s))
                 span_query_text = "\n".join(p for p in span_q_parts if p)
+                rem_for_bundle = max(0.05, eff_dl_mono - time.monotonic())
+                t_pack = time.perf_counter()
+                bundle_syms = tuple(
+                    dict.fromkeys([*args.symbols, *decision.evidence.inline_symbols])
+                )
                 extra_spans, ctx_edges, rel_tests, ev_notes, eof_paths = _build_bug_evidence_bundle(
                     state,
                     loc,
                     pack_pol,
                     span_query_text,
-                    t0 + state.config.request_timeout_s,
+                    time.perf_counter() + rem_for_bundle,
                     scopes,
-                    tuple(args.symbols),
+                    bundle_syms,
                     outline_out=outline_entries,
+                    graph_mode=graph_ev_mode,
                     include_tests=args.include_tests,
                     include_docs=args.include_docs,
                     explicit_paths=tuple(safe_paths),
@@ -1675,10 +2243,42 @@ def handle_locate_bug(
                     impact_callers_out=impact_callers,
                     already_in_ctx_out=already_in_ctx,
                 )
+                for rn in route_extra_notes:
+                    if rn not in ev_notes:
+                        ev_notes.append(rn)
+                exec_state.mark_stage(
+                    RetrievalStage.EVIDENCE_PACKING,
+                    (time.perf_counter() - t_pack) * 1000.0,
+                )
                 break
             except SnapshotNotFoundError:
-                if attempt or time.perf_counter() - t0 >= state.config.request_timeout_s:
+                if attempt or time.monotonic() >= eff_dl_mono:
                     raise
+        if loc.retrieval_status in ("CANCELLED", "DEADLINE_EXCEEDED"):
+            doc_s, raw_s, _ = pack_status_or_error(
+                {"workspace_id": state.workspace_id},
+                pol,
+                status=loc.retrieval_status,
+                hint="Retry with sufficient deadline or without cancellation.",
+            )
+            state.record_route_trace(
+                ctrl.build_trace(
+                    exec_state,
+                    candidate_count=0,
+                    final_ranker=loc.ranking.actual_ranker,
+                    serialized_bytes=len(raw_s),
+                    fallback_reason=loc.ranking.fallback_reason,
+                    budget_selected=pack_pol.profile,
+                    truncated=True,
+                )
+            )
+            return format_call_tool_result(
+                doc_s,
+                raw_s,
+                output_mode=mode,
+                protocol_version=protocol_version,
+                wire_format=state.config.wire_format,
+            )
         if loc.retrieval_status == "INDEX_NOT_READY":
             doc, raw, _ = pack_status_or_error(
                 {}, pol, status="INDEX_NOT_READY", hint="Check index readiness and retry once."
@@ -1944,17 +2544,40 @@ def handle_locate_bug(
             if res_tool.content
             else len(raw)
         )
-        in_sum = loc.input_summary if isinstance(loc.input_summary, dict) else {}
-        log_in_b = int(in_sum.get("inline_log_utf8_bytes", 0) or 0) + int(
-            in_sum.get("log_file_bytes", 0) or 0
+        route_trace = ctrl.build_trace(
+            exec_state,
+            candidate_count=len(loc.candidates),
+            final_ranker=loc.ranking.actual_ranker,
+            serialized_bytes=deliv_b,
+            fallback_reason=loc.ranking.fallback_reason,
+            budget_selected=pack_pol.profile,
+            truncated=bool(doc.get("trunc")),
         )
-        # Conservative avoided-bytes estimate: ranked files examined + distilled log bytes
-        est_avoided_b = max(0, len(loc.candidates[:6]) * 4096 + log_in_b - deliv_b)
+        state.record_route_trace(route_trace)
+        log_event(
+            state.logger,
+            logging.INFO,
+            "adaptive.route",
+            route=route_trace.final_route.value,
+            initial=route_trace.initial_route.value,
+            reason=route_trace.reason_code,
+            adaptive=route_trace.adaptive_enabled,
+            escalations=len(route_trace.escalations),
+            cands=route_trace.candidate_count,
+            ranker=route_trace.final_ranker,
+            bytes=deliv_b,
+            budget=route_trace.budget_selected,
+        )
+        in_sum = loc.input_summary if isinstance(loc.input_summary, dict) else {}
+        inline_log_b = int(in_sum.get("inline_log_utf8_bytes", 0) or 0)
+        log_file_b = int(in_sum.get("log_file_bytes", 0) or 0)
+        # Never count inline logs already present in the prompt as avoided input tokens (C.7).
+        est_avoided_b = max(0, len(loc.candidates[:6]) * 4096 + log_file_b - deliv_b)
         state.roi.record(
             bytes_delivered=deliv_b,
             raw_source_bytes_avoided=est_avoided_b,
             dedup_hit=bool(already_in_ctx),
-            log_bytes_distilled=log_in_b,
+            log_bytes_distilled=inline_log_b + log_file_b,
         )
         return res_tool
     except Exception as exc:
@@ -2605,6 +3228,7 @@ def _available_inference_modes(state: MCPAppState) -> dict[str, Any]:
                 "reason": reason,
             }
 
+        active_ranker = state.last_active_ranker
         gnn_missing_lbl = "torch" if gnn_backend == "torch" else "numpy_or_scipy"
         rankers_out = {
             "light": {
@@ -2613,7 +3237,7 @@ def _available_inference_modes(state: MCPAppState) -> dict[str, Any]:
                 "bundle_verified": True,
                 "loaded": True,
                 "available": True,
-                "active": False,
+                "active": active_ranker == "light_c1",
                 "reason": None,
             },
             "fast": _check_ranker("fast", lgb_pkg, "lightgbm"),
@@ -2817,19 +3441,78 @@ def handle_compress_output(
     protocol_version: str | None = None,
     budget: str | int | None = None,
 ) -> CallToolResult:
-    pol = state.budget_policy(budget)
+    from ontograph.inputs.security import redact_production_text
+    from ontograph.intelligence.contracts import (
+        ExecutionRoute,
+        InputKind,
+        RetrievalStage,
+        RouteRequest,
+    )
+
+    ctrl = state.adaptive_controller
+    decision = ctrl.decide(
+        RouteRequest(
+            tool_name="compress_output",
+            command_output=text,
+            input_kind=InputKind.TERMINAL_OUTPUT,
+            budget_override=budget,
+            default_budget=state.config.default_budget,
+        )
+    )
+    exec_state = ctrl.begin_execution(decision)
+    pol = ctrl.select_budget(
+        decision,
+        explicit_budget=budget,
+        configured_default=state.config.default_budget,
+    )
     mode = output_mode or state.config.output_mode
     try:
         _authorize_caller(state, state.workspace_id)
-        from ontograph.intelligence.v2_tools import compress_cli_output
+        t_c = time.perf_counter()
+        raw_b = len(text.encode("utf-8", "replace"))
+        if decision.adaptive_enabled and decision.route == ExecutionRoute.NATIVE_PASSTHROUGH:
+            red_txt, _rc, _cats = redact_production_text(text)
+            md = red_txt.strip() if red_txt.strip() else "# Compressed Output (EMPTY)"
+            comp_b = len(md.encode("utf-8", "replace"))
+            stats = {
+                "raw_bytes": raw_b,
+                "compressed_bytes": comp_b,
+                "reduction_pct": 0,
+                "lines_in": len(text.splitlines()) if text else 0,
+                "lines_out": len(md.splitlines()),
+                "passthrough": 1,
+            }
+        else:
+            from ontograph.intelligence.v2_tools import compress_cli_output
 
-        md, stats = compress_cli_output(text, max_bytes=min(4096, pol.max_bytes))
-        raw_b = int(stats.get("raw_bytes", 0))
-        comp_b = int(stats.get("compressed_bytes", 0))
+            md, stats = compress_cli_output(text, max_bytes=min(4096, pol.max_bytes))
+            exec_state.mark_stage(
+                RetrievalStage.OUTPUT_COMPRESSION, (time.perf_counter() - t_c) * 1000.0
+            )
+            comp_b = int(stats.get("compressed_bytes", 0))
+        # Never count inline text already present in the prompt as avoided input tokens (C.7).
         state.roi.record(
             bytes_delivered=comp_b,
-            raw_source_bytes_avoided=max(0, raw_b - comp_b),
+            raw_source_bytes_avoided=0,
             log_bytes_distilled=raw_b,
+        )
+        trace = ctrl.build_trace(
+            exec_state,
+            candidate_count=0,
+            final_ranker="none",
+            serialized_bytes=comp_b,
+            budget_selected=pol.profile,
+        )
+        state.record_route_trace(trace)
+        log_event(
+            state.logger,
+            logging.INFO,
+            "adaptive.route",
+            route=trace.final_route.value,
+            initial=trace.initial_route.value,
+            reason=trace.reason_code,
+            adaptive=trace.adaptive_enabled,
+            bytes=comp_b,
         )
         if state.config.wire_format == "markdown":
             return CallToolResult(

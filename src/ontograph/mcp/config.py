@@ -142,6 +142,7 @@ class MCPServerConfig:
     index_debounce_ms: float = 200.0
     index_max_queue_size: int = 2048
     max_cache_bytes: int | None = None
+    adaptive_routing: bool = True
 
     def __post_init__(self) -> None:
         if self.dynamic_workspace and self.transport != "stdio":
@@ -184,6 +185,8 @@ class MCPServerConfig:
                 raise WorkspaceSecurityError("Invalid cache_dir")
             object.__setattr__(self, "cache_dir", Path(os.path.realpath(raw_c)))
 
+        if not isinstance(self.adaptive_routing, bool):
+            raise OntoGraphError("adaptive_routing must be a boolean")
         if self.transport not in ("stdio", "streamable-http"):
             raise OntoGraphError(f"Unsupported MCP transport: {self.transport!r}")
         if self.output_mode not in ("auto", "structured", "text"):

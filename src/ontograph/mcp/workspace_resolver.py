@@ -413,6 +413,7 @@ class WorkspaceStateRegistry:
                 index_debounce_ms=self._template.index_debounce_ms,
                 index_max_queue_size=self._template.index_max_queue_size,
                 max_cache_bytes=self._template.max_cache_bytes,
+                adaptive_routing=self._template.adaptive_routing,
                 dynamic_workspace=False,
                 allowed_roots=self._template.allowed_roots,
             )

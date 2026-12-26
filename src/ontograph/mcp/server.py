@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import threading
+import time
 from collections.abc import Callable
 from contextvars import ContextVar
 from typing import TYPE_CHECKING, Any
@@ -359,7 +361,27 @@ async def _run_bounded(
                                 break
                             await anyio.to_thread.run_sync(done.wait, min(0.20, left))
             async with sem:
-                result = await anyio.to_thread.run_sync(fn)
+                rem_after_wait = max(
+                    0.05, anyio.current_effective_deadline() - anyio.current_time()
+                )
+                req_dl_mono = time.monotonic() + rem_after_wait
+                cancel_ev = threading.Event()
+
+                def _run_with_deadline() -> CallToolResult:
+                    h_mod = _handlers()
+                    tok_dl = h_mod._REQUEST_DEADLINE_MONO.set(req_dl_mono)
+                    tok_ce = h_mod._REQUEST_CANCEL_EVENT.set(cancel_ev)
+                    try:
+                        return fn()
+                    finally:
+                        h_mod._REQUEST_DEADLINE_MONO.reset(tok_dl)
+                        h_mod._REQUEST_CANCEL_EVENT.reset(tok_ce)
+
+                try:
+                    result = await anyio.to_thread.run_sync(_run_with_deadline)
+                except BaseException:
+                    cancel_ev.set()
+                    raise
             if report_status_progress:
                 sc = getattr(result, "structured_content", None)
                 if not isinstance(sc, dict) and result.content:
@@ -548,7 +570,7 @@ def build_mcp_server(
             task_type: str = "bug",
             include_tests: bool = False,
             force: bool = False,
-            budget: BudgetArg | None = "deep",
+            budget: BudgetArg | None = None,
             ctx: Context[Any, Any] | None = None,
         ) -> CallToolResult:
             target_state, err = await _resolve_tool_state(config, app_state, registry, ctx, budget)
@@ -631,6 +653,7 @@ def build_mcp_server(
                     output_mode=out_mode,
                     protocol_version=proto,
                     session_scope=sscope,
+                    task_type=tt,
                 ),
                 budget=budget,
             )

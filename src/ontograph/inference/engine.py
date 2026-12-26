@@ -550,12 +550,24 @@ class InferenceEngine:
         *,
         mode: RankingMode | str | None = None,
         cache_dir: str | Path | None = None,
+        route_plan: Any | None = None,
+        exec_state: Any | None = None,
+        pre_processed: Any | None = None,
+        cancel_event: threading.Event | None = None,
+        deadline_monotonic: float | None = None,
+        deterministic_offline: bool | None = None,
     ) -> LocateResult:
         """Process untrusted input safely (Phase 4B), retrieve, and rank (Phase 4A).
 
         Never auto-authorizes `log_path.parent`; local log files are permitted strictly inside
         `workspace_root` or explicitly configured `diagnostic_input.authorized_log_roots`.
         """
+        from ontograph.intelligence.contracts import (
+            EscalationReason,
+            ExecutionRoute,
+            RetrievalStage,
+        )
+
         t_total = time.perf_counter()
         req_mode = (
             self.config.default_mode
@@ -578,6 +590,71 @@ class InferenceEngine:
                 edge_rel=np.zeros(0, dtype=np.int8),
                 edge_conf=np.zeros(0, dtype=np.float32),
             )
+
+        def _cancelled_result() -> LocateResult:
+            if exec_state is not None:
+                exec_state.cancelled = True
+            _, rmeta_c = self._run_light(
+                _empty_inputs("cancelled"),
+                requested_mode=req_mode,
+                degraded=False,
+                fallback_reason=None,
+                ranking_t0=time.perf_counter(),
+                selection_reason="cancelled_before_execution",
+            )
+            return LocateResult(
+                snapshot_id="",
+                generation=0,
+                workspace_id="",
+                retrieval_status="CANCELLED",
+                evidence_strength="none",
+                regime="ordinary_nl",
+                degraded_reasons=("request_cancelled",),
+                candidates=(),
+                ranking=rmeta_c,
+                retrieval_ms=0.0,
+                total_ms=round((time.perf_counter() - t_total) * 1000.0, 4),
+                projected_nodes=0,
+                projected_edges=0,
+                total_pool_size=0,
+                query_compacted=False,
+                input_summary=None,
+            )
+
+        def _deadline_result() -> LocateResult:
+            if exec_state is not None:
+                exec_state.deadline_exhausted = True
+            _, rmeta_d = self._run_light(
+                _empty_inputs("deadline_exceeded"),
+                requested_mode=req_mode,
+                degraded=True,
+                fallback_reason=None,
+                ranking_t0=time.perf_counter(),
+                selection_reason="deadline_exhausted_skipped_ml",
+            )
+            return LocateResult(
+                snapshot_id="",
+                generation=0,
+                workspace_id="",
+                retrieval_status="DEADLINE_EXCEEDED",
+                evidence_strength="none",
+                regime="ordinary_nl",
+                degraded_reasons=("deadline_exhausted",),
+                candidates=(),
+                ranking=rmeta_d,
+                retrieval_ms=0.0,
+                total_ms=round((time.perf_counter() - t_total) * 1000.0, 4),
+                projected_nodes=0,
+                projected_edges=0,
+                total_pool_size=0,
+                query_compacted=False,
+                input_summary=None,
+            )
+
+        if cancel_event is not None and cancel_event.is_set():
+            return _cancelled_result()
+        if deadline_monotonic is not None and time.monotonic() >= deadline_monotonic:
+            return _deadline_result()
 
         ws_raw = str(workspace_root)
         if not ws_raw or "://" in ws_raw or "\x00" in ws_raw:
@@ -624,12 +701,29 @@ class InferenceEngine:
                 input_summary=None,
             )
 
-        deadline_mono = time.monotonic() + (diagnostic_input.deadline_ms / 1000.0)
-        processed = self._input_processor.process(
-            diagnostic_input,
-            workspace_root=canon_ws,
-            deadline_monotonic=deadline_mono,
+        eff_deadline_mono = (
+            deadline_monotonic
+            if deadline_monotonic is not None
+            else (time.monotonic() + (diagnostic_input.deadline_ms / 1000.0))
         )
+        t_inp = time.perf_counter()
+        if pre_processed is not None:
+            processed = pre_processed
+        elif exec_state is not None and exec_state.cached_processed is not None:
+            processed = exec_state.cached_processed
+        else:
+            processed = self._input_processor.process(
+                diagnostic_input,
+                workspace_root=canon_ws,
+                deadline_monotonic=eff_deadline_mono,
+            )
+            if exec_state is not None:
+                exec_state.cached_processed = processed
+                exec_state.mark_stage(
+                    RetrievalStage.INPUT_PROCESSING, (time.perf_counter() - t_inp) * 1000.0
+                )
+                if processed.is_bug_diagnostic:
+                    exec_state.mark_stage(RetrievalStage.DIAGNOSTIC_DISTILLATION, 0.0)
         summary = processed.to_compact_summary()
         if processed.status == InputStatus.REJECTED:
             _, rmeta = self.rank(_empty_inputs("rejected_input"), mode=req_mode)
@@ -652,17 +746,39 @@ class InferenceEngine:
                 input_summary=summary,
             )
 
+        if cancel_event is not None and cancel_event.is_set():
+            return _cancelled_result()
+
         verified_log_path = processed.source_provenance.get("verified_log_path")
         # User assertions stay distinct; extracted evidence flows via precompiled_diagnostics
         # so the large diagnostic input is never compiled twice.
-        has_direct_frame_or_path = bool(
+        plan = route_plan
+        adaptive_on = bool(plan is not None and plan.adaptive_enabled)
+        has_direct_frame_or_anchor = bool(
             processed.user_assertions.explicit_paths
+            or (adaptive_on and processed.user_assertions.explicit_symbols)
             or any(not f.frame.third_party_hint for f in processed.frames)
         )
+        plan_allows_sem = plan is None or plan.allows(RetrievalStage.SEMANTIC_RETRIEVAL)
         use_v2_sem = bool(
             self.config.enable_v2_semantic
             and req_mode != RankingMode.LIGHT
-            and not has_direct_frame_or_path
+            and plan_allows_sem
+            and not has_direct_frame_or_anchor
+        )
+        rem_ms = (
+            max(1.0, (deadline_monotonic - time.monotonic()) * 1000.0)
+            if deadline_monotonic is not None
+            else diagnostic_input.deadline_ms
+        )
+        det_offline = (
+            deterministic_offline
+            if deterministic_offline is not None
+            else (deadline_monotonic is None)
+        )
+        plan_allows_graph = plan is None or plan.allows(RetrievalStage.DEPENDENCY_GRAPH)
+        ret_profile = (
+            RetrievalProfile.DEFAULT if plan_allows_graph else RetrievalProfile.LEXICAL
         )
         req = RetrievalRequest(
             workspace_root=str(canon_ws),
@@ -675,32 +791,102 @@ class InferenceEngine:
             log_path=str(verified_log_path) if verified_log_path else None,
             authorized_log_roots=diagnostic_input.authorized_log_roots,
             session_id=diagnostic_input.session_id,
-            profile=RetrievalProfile.DEFAULT,
+            profile=ret_profile,
             include_tests=diagnostic_input.include_tests,
             include_docs=diagnostic_input.include_docs,
             enable_semantic=use_v2_sem,
-            deadline_ms=diagnostic_input.deadline_ms,
+            deadline_ms=rem_ms,
             limit=max(1, min(200, int(diagnostic_input.limit))),
         )
         t_ret = time.perf_counter()
         resp, _packed, feat_bundle = self._retrieval.retrieve(
             req,
+            cancel_event=cancel_event,
             emit_projection=True,
             emit_features=True,
             include_reverse_edges=True,
-            deterministic_offline=True,
+            deterministic_offline=det_offline,
             precompiled_diagnostics=processed.compiled_diagnostics,
         )
         retrieval_ms = (time.perf_counter() - t_ret) * 1000.0
+
+        # Evidence-driven escalation when diagnostic anchors didn't resolve any repo file (C.4/C.8).
+        if (
+            adaptive_on
+            and plan is not None
+            and plan.route == ExecutionRoute.DIAGNOSTIC_LOCALIZATION
+            and exec_state is not None
+            and not use_v2_sem
+            and self.config.enable_v2_semantic
+            and req_mode != RankingMode.LIGHT
+            and (feat_bundle is None or resp.counts.enumerated_exact == 0)
+            and (cancel_event is None or not cancel_event.is_set())
+        ):
+            from ontograph.intelligence.router import AdaptiveOptimizationController
+
+            esc_dec = AdaptiveOptimizationController(enabled=True).escalate(
+                exec_state,
+                EscalationReason.DIAGNOSTIC_ANCHOR_INSUFFICIENT,
+                prefer_bug_hybrid=True,
+            )
+            if esc_dec is not None and esc_dec.allows(RetrievalStage.SEMANTIC_RETRIEVAL):
+                plan = esc_dec
+                use_v2_sem = True
+                rem_ms_esc = (
+                    max(1.0, (deadline_monotonic - time.monotonic()) * 1000.0)
+                    if deadline_monotonic is not None
+                    else diagnostic_input.deadline_ms
+                )
+                req_esc = RetrievalRequest(
+                    workspace_root=req.workspace_root,
+                    cache_dir=req.cache_dir,
+                    query_text=req.query_text,
+                    explicit_paths=req.explicit_paths,
+                    explicit_symbols=req.explicit_symbols,
+                    explicit_routes=req.explicit_routes,
+                    stack_text="",
+                    log_path=req.log_path,
+                    authorized_log_roots=req.authorized_log_roots,
+                    session_id=req.session_id,
+                    profile=ret_profile,
+                    include_tests=req.include_tests,
+                    include_docs=req.include_docs,
+                    enable_semantic=True,
+                    deadline_ms=rem_ms_esc,
+                    limit=req.limit,
+                )
+                t_ret2 = time.perf_counter()
+                resp, _packed, feat_bundle = self._retrieval.retrieve(
+                    req_esc,
+                    cancel_event=cancel_event,
+                    emit_projection=True,
+                    emit_features=True,
+                    include_reverse_edges=True,
+                    deterministic_offline=det_offline,
+                    precompiled_diagnostics=processed.compiled_diagnostics,
+                )
+                retrieval_ms += (time.perf_counter() - t_ret2) * 1000.0
+
+        if exec_state is not None:
+            exec_state.mark_stage(RetrievalStage.LEXICAL_BM25, retrieval_ms)
+            if plan_allows_graph:
+                exec_state.mark_stage(RetrievalStage.DEPENDENCY_GRAPH, 0.0)
+            if use_v2_sem:
+                exec_state.mark_stage(RetrievalStage.SEMANTIC_RETRIEVAL, 0.0)
 
         degraded_base = list(resp.degraded_reasons)
         for w in processed.warnings:
             if w not in degraded_base:
                 degraded_base.append(w)
 
+        if cancel_event is not None and cancel_event.is_set():
+            return _cancelled_result()
+
         if feat_bundle is None:
             _, rmeta = self.rank(_empty_inputs(resp.request_id), mode=req_mode)
             total_ms = (time.perf_counter() - t_total) * 1000.0
+            if exec_state is not None and resp.status.value == "DEADLINE_EXCEEDED":
+                exec_state.deadline_exhausted = True
             return LocateResult(
                 snapshot_id=resp.snapshot_id,
                 generation=resp.generation,
@@ -724,7 +910,48 @@ class InferenceEngine:
             query_id=resp.request_id,
             feature_bundle=feat_bundle,
         )
-        scores, rmeta = self.rank(inputs, mode=req_mode)
+        t_rk = time.perf_counter()
+        direct_anchor_cnt = int(np.sum(inputs.is_direct_anchor > 0.5))
+        skip_ml_for_single_diag = (
+            adaptive_on
+            and plan is not None
+            and plan.route == ExecutionRoute.DIAGNOSTIC_LOCALIZATION
+            and req_mode == RankingMode.AUTO
+            and direct_anchor_cnt == 1
+            and inputs.num_candidates >= 1
+            and bool(inputs.is_direct_anchor[0] > 0.5)
+        )
+        if adaptive_on and plan is not None and req_mode == RankingMode.AUTO and not plan.allows(
+            RetrievalStage.GNN_RANKING
+        ):
+            scores, rmeta = self._run_light(
+                inputs,
+                requested_mode=req_mode,
+                degraded=False,
+                fallback_reason=None,
+                ranking_t0=t_rk,
+                selection_reason=f"auto_selected_light_c1:{plan.reason_code}",
+            )
+        elif skip_ml_for_single_diag:
+            scores, rmeta = self._run_light(
+                inputs,
+                requested_mode=req_mode,
+                degraded=False,
+                fallback_reason=None,
+                ranking_t0=t_rk,
+                selection_reason="auto_selected_light_c1:diagnostic_single_verified_anchor",
+            )
+        else:
+            scores, rmeta = self.rank(inputs, mode=req_mode)
+
+        if exec_state is not None:
+            rk_ms = (time.perf_counter() - t_rk) * 1000.0
+            if rmeta.actual_ranker == "compact_gnn":
+                exec_state.mark_stage(RetrievalStage.GNN_RANKING, rk_ms)
+            elif rmeta.actual_ranker == "lgb_tuned":
+                exec_state.mark_stage(RetrievalStage.LIGHTGBM_RANKING, rk_ms)
+            else:
+                exec_state.mark_stage(RetrievalStage.DETERMINISTIC_RANKING, rk_ms)
         base_scores = (
             compute_c1_baseline_score(inputs.features)
             if inputs.num_candidates > 0
@@ -775,11 +1002,19 @@ class InferenceEngine:
                 scores = fused.astype(scores.dtype, copy=False)
 
         # Phase 1.4: Bounded lifted multi-hop graph propagation (<=25 ms, top-80 candidates).
+        lifted_allowed = plan is None or plan.allows(RetrievalStage.LIFTED_PROPAGATION)
+        lifted_time_ok = (
+            deadline_monotonic is None or (deadline_monotonic - time.monotonic()) >= 0.025
+        )
         if (
             self.config.enable_lifted_graph
+            and lifted_allowed
+            and lifted_time_ok
+            and (cancel_event is None or not cancel_event.is_set())
             and len(scores) > 1
             and req_mode != RankingMode.LIGHT
         ):
+            t_lift = time.perf_counter()
             try:
                 from ontograph.graph.lifted import (
                     build_lifted_file_subgraph,
@@ -792,6 +1027,7 @@ class InferenceEngine:
                 lifted_snap = pin_snapshot(
                     canon_ws,
                     cache_dir=Path(cache_dir) if cache_dir is not None else None,
+                    cached_graph_provider=self._retrieval._cached_graph_provider,
                 )
                 try:
                     lifted_g = build_lifted_file_subgraph(
@@ -823,6 +1059,10 @@ class InferenceEngine:
                         scores = adj_l.astype(scores.dtype, copy=False)
             except Exception:
                 pass
+            if exec_state is not None:
+                exec_state.mark_stage(
+                    RetrievalStage.LIFTED_PROPAGATION, (time.perf_counter() - t_lift) * 1000.0
+                )
         if len(scores) > 1 and req_mode != RankingMode.LIGHT:
             from ontograph.retrieval.lexical import (
                 extract_query_path_tokens,
@@ -954,6 +1194,11 @@ class InferenceEngine:
         include_docs: bool = False,
         deadline_ms: float = 1500.0,
         limit: int = 10,
+        route_plan: Any | None = None,
+        exec_state: Any | None = None,
+        cancel_event: threading.Event | None = None,
+        deadline_monotonic: float | None = None,
+        deterministic_offline: bool | None = None,
     ) -> LocateResult:
         """Backward-compatible live localization entrypoint routed through Phase 4B inputs."""
         inp = DiagnosticInput(
@@ -971,7 +1216,17 @@ class InferenceEngine:
             deadline_ms=deadline_ms,
             limit=limit,
         )
-        return self.locate_input(workspace_root, inp, mode=mode, cache_dir=cache_dir)
+        return self.locate_input(
+            workspace_root,
+            inp,
+            mode=mode,
+            cache_dir=cache_dir,
+            route_plan=route_plan,
+            exec_state=exec_state,
+            cancel_event=cancel_event,
+            deadline_monotonic=deadline_monotonic,
+            deterministic_offline=deterministic_offline,
+        )
 
 
 __all__ = ["InferenceEngine"]

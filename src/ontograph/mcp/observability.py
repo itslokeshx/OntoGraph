@@ -90,6 +90,10 @@ class ServerMetricsSnapshot:
     timeouts_total: int
     rate_limited_total: int
     degraded_fallbacks: int
+    escalations_total: int = 0
+    gnn_invocations_total: int = 0
+    semantic_invocations_total: int = 0
+    route_counts: dict[str, int] | None = None
 
 
 class ServerMetrics:
@@ -104,6 +108,10 @@ class ServerMetrics:
         self._timeouts_total = 0
         self._rate_limited_total = 0
         self._degraded_fallbacks = 0
+        self._escalations_total = 0
+        self._gnn_invocations_total = 0
+        self._semantic_invocations_total = 0
+        self._route_counts: dict[str, int] = {}
 
     def request_started(self) -> None:
         with self._lock:
@@ -131,6 +139,22 @@ class ServerMetrics:
         with self._lock:
             self._degraded_fallbacks += 1
 
+    def record_route(
+        self,
+        route_name: str,
+        *,
+        escalations: int = 0,
+        used_gnn: bool = False,
+        used_semantic: bool = False,
+    ) -> None:
+        with self._lock:
+            self._route_counts[route_name] = self._route_counts.get(route_name, 0) + 1
+            self._escalations_total += max(0, int(escalations))
+            if used_gnn:
+                self._gnn_invocations_total += 1
+            if used_semantic:
+                self._semantic_invocations_total += 1
+
     def snapshot(self) -> ServerMetricsSnapshot:
         with self._lock:
             return ServerMetricsSnapshot(
@@ -141,6 +165,10 @@ class ServerMetrics:
                 timeouts_total=self._timeouts_total,
                 rate_limited_total=self._rate_limited_total,
                 degraded_fallbacks=self._degraded_fallbacks,
+                escalations_total=self._escalations_total,
+                gnn_invocations_total=self._gnn_invocations_total,
+                semantic_invocations_total=self._semantic_invocations_total,
+                route_counts=dict(self._route_counts),
             )
 
 
