@@ -2,7 +2,7 @@
 
 All notable changes to OntoGraph are documented in this file.
 
-## [2.1.0] - 2026-12-27 (`ontograph-mcp`, Release Candidate)
+## [2.1.0] - 2026-12-27 (`ontograph-mcp`)
 
 ### Highlights
 - **Bundled Pure-NumPy `compact_gnn` Out of the Box (Two-Command GNN Experience):**

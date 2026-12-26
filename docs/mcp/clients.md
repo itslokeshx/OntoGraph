@@ -1,6 +1,6 @@
 # Installing & Configuring OntoGraph MCP Clients
 
-> **Note:** Bare PyPI `ontograph` is occupied by an unrelated package (`0.4.0`). OntoGraph V2 is published on PyPI as **`ontograph-mcp`**: [`pypi.org/project/ontograph-mcp/`](https://pypi.org/project/ontograph-mcp/).
+> **Note:** Bare PyPI `ontograph` is occupied by an unrelated package (`0.4.0`). OntoGraph V2.1.0 (with bundled Pure-NumPy `compact_gnn`) is published on PyPI as **`ontograph-mcp`**: [`pypi.org/project/ontograph-mcp/2.1.0/`](https://pypi.org/project/ontograph-mcp/2.1.0/).
 
 ## 1. Install & Guided Setup (Zero-PyTorch Default via `uv`)
 

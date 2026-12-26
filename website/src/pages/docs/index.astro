@@ -68,7 +68,7 @@ import manifest from "../../data/install_manifest.json";
       <tr>
         <td><code>--bug-mode</code> / <code>--mode</code></td>
         <td><code>auto</code> | <code>graph</code> | <code>fast</code> | <code>light</code></td>
-        <td><code>--bug-mode</code> on <code>serve</code> (<code>--mode</code> on <code>setup</code>) selects Pure-NumPy <code>compact_gnn</code> automatically when provisioned, falling back cleanly to <code>lgb_tuned</code> or zero-ML <code>light_c1</code>.</td>
+        <td><code>--bug-mode</code> on <code>serve</code> (<code>--mode</code> on <code>setup</code>) selects bundled Pure-NumPy <code>compact_gnn</code> automatically in <code>ontograph-mcp&gt;=2.1.0</code>, falling back cleanly to <code>lgb_tuned</code> or zero-ML <code>light_c1</code>.</td>
       </tr>
       <tr>
         <td><code>--install-rules</code></td>

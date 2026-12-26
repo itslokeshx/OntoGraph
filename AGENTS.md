@@ -75,6 +75,7 @@ Useful inspection commands:
 
 ```bash
 ontograph status
+ontograph doctor --gnn
 ontograph doctor --mcp --workspace /path/to/your/project
 ontograph index /path/to/your/project
 ```
