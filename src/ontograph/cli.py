@@ -1802,14 +1802,28 @@ def _cmd_lifecycle(args: argparse.Namespace) -> int:
     return 0
 
 
-def build_parser() -> argparse.ArgumentParser:
+def _version_string() -> str:
+    import importlib.metadata
+
     from ontograph import __version__
 
+    try:
+        meta = importlib.metadata.metadata("ontograph-mcp")
+        name = str(meta["Name"] or "")
+        ver = str(meta["Version"] or __version__)
+        if name.lower() == "ontograph-mcp":
+            return f"%(prog)s {__version__} ({name}=={ver})"
+    except Exception:
+        pass
+    return f"%(prog)s {__version__} (ontograph-mcp=={__version__}, source)"
+
+
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ontograph",
         description="OntoGraph local-first code intelligence & MCP CLI",
     )
-    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    parser.add_argument("--version", action="version", version=_version_string())
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_doc = sub.add_parser("doctor", help="Check runtime, SQLite FTS5, and Tree-sitter ABIs")

@@ -11,10 +11,10 @@ uv tool install ontograph-mcp
 ontograph setup
 ```
 
-Pre-PyPI install today from GitHub or a built local wheel:
+Pre-PyPI install today from the `v2` branch or a built local wheel:
 
 ```bash
-uv tool install "git+https://github.com/itslokeshx/OntoGraph.git"
+uv tool install "git+https://github.com/itslokeshx/OntoGraph.git@v2"
 ontograph setup
 ```
 
@@ -24,6 +24,10 @@ Or from a local wheel:
 uv tool install dist/ontograph_mcp-2.0.0-py3-none-any.whl
 ontograph setup
 ```
+
+Upgrade after PyPI release with `uv tool upgrade ontograph-mcp`, and verify package identity with `ontograph --version`.
+
+> **Migrating from V1 (`error: Executable already exists: ontograph`):** If an earlier non-`uv` wrapper (e.g. V1 `scripts/install.sh` or `pip`/`pipx`) already exists at `~/.local/bin/ontograph`, `uv tool uninstall ontograph` reports not installed. Inspect the file first (`ls -la "$(command -v ontograph)"` and `head -n 5 "$(command -v ontograph)"`). Remove it only after confirming it belongs to an older OntoGraph installation, then re-run `uv tool install`. Never overwrite an unrelated executable blindly.
 
 Check readiness and live editor connection status at any time:
 

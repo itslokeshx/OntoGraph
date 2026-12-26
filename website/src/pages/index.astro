@@ -81,7 +81,7 @@ import HomeInstallCard from "../components/HomeInstallCard";
   <style>
     .og-hero-section {
       position: relative;
-      min-height: min(94svh, 880px);
+      min-height: 100svh;
       display: flex;
       align-items: center;
       padding-top: calc(var(--header-h) + clamp(1.2rem, 3vw, 2.5rem));
@@ -99,7 +99,7 @@ import HomeInstallCard from "../components/HomeInstallCard";
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       gap: 1.45rem;
-      max-width: 760px;
+      max-width: 680px;
     }
     .og-hero-title {
       font-size: clamp(3.1rem, 4.85vw, 4.55rem);
@@ -134,9 +134,7 @@ import HomeInstallCard from "../components/HomeInstallCard";
     }
     @media (max-width: 899px) {
       .og-hero-section {
-        min-height: auto;
-        flex-direction: column;
-        align-items: stretch;
+        min-height: 100svh;
         padding-top: calc(var(--header-h) + clamp(2rem, 6vw, 3rem));
         padding-bottom: clamp(2.25rem, 6vw, 3.5rem);
       }

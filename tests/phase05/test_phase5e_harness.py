@@ -222,7 +222,7 @@ def test_ground_truth_and_rubric_leak_detection() -> None:
     assert parsed_r["leaked_names"] == ["phase05e_rubric.json"]
 
 
-def test_tasks_and_rubrics_separation_and_neutrality() -> None:
+def test_tasks_and_rubrics_separation_and_neutrality(tmp_path: Path) -> None:
     tasks = load_tasks(REPO_ROOT / "eval" / "phase05e_tasks.json")
     weights, rubrics = load_rubrics(REPO_ROOT / "eval" / "phase05e_rubric.json")
     assert len(tasks) == 15
@@ -250,9 +250,9 @@ def test_tasks_and_rubrics_separation_and_neutrality() -> None:
 
     rubric_path = REPO_ROOT / "eval" / "phase05e_rubric.json"
     assert check_rubric_outside_workspace(rubric_path, REPO_ROOT) is False
-    assert check_rubric_outside_workspace(
-        rubric_path, Path("/home/loki/Desktop/testing/ontograph_500k_suite/nexus-commerce")
-    ) is True
+    external_ws = tmp_path / "external_workspace"
+    external_ws.mkdir()
+    assert check_rubric_outside_workspace(rubric_path, external_ws) is True
 
 
 def test_config_env_snapshot_and_scoring() -> None:

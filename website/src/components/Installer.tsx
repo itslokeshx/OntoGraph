@@ -64,7 +64,7 @@ export default function Installer() {
 
   const installCommand = useMemo(() => {
     const firstLine = plat.install.recommended.split("\n")[0];
-    return firstLine || 'uv tool install "git+https://github.com/itslokeshx/OntoGraph.git"';
+    return firstLine || 'uv tool install "git+https://github.com/itslokeshx/OntoGraph.git@v2"';
   }, [plat]);
 
   const setupCommand = useMemo(() => {

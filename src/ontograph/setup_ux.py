@@ -541,14 +541,67 @@ def _count_workspace_files_bounded(root: Path, *, limit: int = 301) -> int:
     return count
 
 
+_PROJECT_ROOT_MARKERS: tuple[str, ...] = (
+    ".git",
+    "pyproject.toml",
+    "package.json",
+    "Cargo.toml",
+    "go.mod",
+    "pom.xml",
+    "build.gradle",
+    "build.gradle.kts",
+    "CMakeLists.txt",
+    "Makefile",
+    "setup.py",
+    "composer.json",
+    "Gemfile",
+    "mix.exs",
+    "pubspec.yaml",
+)
+
+
+def _looks_like_project_dir(path: Path) -> bool:
+    return any((path / marker).exists() for marker in _PROJECT_ROOT_MARKERS)
+
+
+def _is_parent_projects_dir(path: Path, *, max_scan: int = 50) -> bool:
+    """Return True when `path` is a parent container holding child project repositories."""
+    if _looks_like_project_dir(path):
+        return False
+    scanned = 0
+    try:
+        with os.scandir(path) as entries:
+            for entry in entries:
+                if entry.name.startswith("."):
+                    continue
+                if not entry.is_dir(follow_symlinks=False):
+                    continue
+                scanned += 1
+                if _looks_like_project_dir(Path(entry.path)):
+                    return True
+                if scanned >= max_scan:
+                    break
+    except OSError:
+        return False
+    return False
+
+
+def _clean_user_path(raw: str) -> str:
+    s = raw.strip()
+    if len(s) >= 2 and s[0] == s[-1] and s[0] in ('"', "'"):
+        return s[1:-1].strip()
+    return s
+
+
 def _validate_workspace_path(raw_workspace: str) -> Path:
     from ontograph.mcp.workspace_resolver import is_forbidden_workspace_root
 
-    if not raw_workspace or "\x00" in raw_workspace:
+    cleaned = _clean_user_path(raw_workspace)
+    if not cleaned or "\x00" in cleaned:
         raise WorkspaceSecurityError("Project path cannot be empty or contain NUL bytes.")
-    raw = Path(raw_workspace).expanduser()
+    raw = Path(cleaned).expanduser()
     if not raw.exists():
-        raise WorkspaceSecurityError(f"Project folder does not exist: {raw_workspace}")
+        raise WorkspaceSecurityError(f"Project folder does not exist: {cleaned}")
     resolved = Path(os.path.realpath(raw))
     if not resolved.is_dir():
         raise WorkspaceSecurityError(f"Project path is not a directory: {resolved}")
@@ -571,7 +624,7 @@ def _resolve_home_rel(rel_path: str) -> tuple[Path, Path]:
 
 
 def _resolve_target_path(
-    client: str, root: Path, scope: str
+    client: str, root: Path, scope: str, *, parent_only: bool = False
 ) -> tuple[Path | None, str, str]:
     """Return `(target_path_or_none, display_label, root_key)`."""
     meta = _client_meta(client)
@@ -587,6 +640,9 @@ def _resolve_target_path(
     rel_or_global: str | None = (
         meta.get("global_path") if chosen == "global" else meta.get("project_path")
     )
+    if parent_only and not meta.get("global_path"):
+        disp = str(meta.get("project_path") or f"{client} config ({fmt})")
+        return None, f"{disp} (project-scoped; run inside a specific repository)", root_key
     if not rel_or_global:
         # Fall back cleanly to whichever scope the editor actually supports.
         rel_or_global = meta.get("project_path") or meta.get("global_path")
@@ -608,7 +664,7 @@ def _resolve_target_path(
 
 
 def _resolve_adapter_target_path(
-    client: str, root: Path, scope: str
+    client: str, root: Path, scope: str, *, parent_only: bool = False
 ) -> tuple[Path | None, str, Path]:
     """Return `(adapter_target_or_none, display_label, anchor_dir)` for native host adapters."""
     cap = get_host_capability(client)
@@ -621,6 +677,8 @@ def _resolve_adapter_target_path(
         if chosen == "global"
         else cap.native_hook_project_path
     )
+    if parent_only and not cap.native_hook_global_path:
+        return None, cap.native_hook_mechanism, root
     if not raw_p:
         raw_p = cap.native_hook_project_path or cap.native_hook_global_path
     if not raw_p:
@@ -1158,6 +1216,7 @@ def verify_stdio_handshake(
     command_args: Sequence[str] | None = None,
     cwd: Path | None = None,
     allow_unindexed: bool = False,
+    parent_only: bool = False,
     in_process: bool = False,
 ) -> tuple[bool, dict[str, Any]]:
     """Verify a real STDIO MCP handshake (`initialize` + `tools/list` + status probe).
@@ -1171,7 +1230,7 @@ def verify_stdio_handshake(
     except ImportError:
         return False, {"error": "mcp_extra_missing", "message": "Install the [mcp] extra first."}
 
-    expected_ws_id = workspace_id_for(workspace_root.resolve())
+    expected_ws_id: str | None = None if parent_only else workspace_id_for(workspace_root.resolve())
     eff_cmd = command
     eff_args = list(command_args) if command_args is not None else []
     if not in_process and not eff_cmd:
@@ -1181,7 +1240,7 @@ def verify_stdio_handshake(
             "ontograph.cli",
             "serve",
             "--workspace",
-            str(workspace_root),
+            "auto" if parent_only else str(workspace_root),
             "--transport",
             "stdio",
             "--bug-mode",
@@ -1205,6 +1264,20 @@ def verify_stdio_handshake(
         wire_bytes = len(
             tools_res.model_dump_json(by_alias=True, exclude_none=True).encode("utf-8")
         )
+        if parent_only:
+            return {
+                "tools_count": len(tool_names),
+                "tools": tool_names,
+                "wire_bytes": wire_bytes,
+                "wire_format": wire_format,
+                "tool_profile": tool_profile,
+                "index_status": "ON_DEMAND",
+                "ranker_status": None,
+                "resolved_workspace_id": None,
+                "subprocess_verified": not in_process,
+                "command_launched": eff_cmd if not in_process else "in_process",
+                "is_error": False,
+            }
         if tool_profile == "compact":
             status_res = await client.call_tool("expand_context", {"handle": "status"})
         else:
@@ -1298,7 +1371,9 @@ def verify_stdio_handshake(
     detail["elapsed_ms"] = elapsed_ms
     expected_tools = 3 if tool_profile == "compact" else 7
     valid_statuses = (
-        ("OK", "NOT_READY", "NOT_INDEXED", "INDEXING") if allow_unindexed else ("OK",)
+        ("ON_DEMAND",)
+        if parent_only
+        else (("OK", "NOT_READY", "NOT_INDEXED", "INDEXING") if allow_unindexed else ("OK",))
     )
     wire_ok = True if tool_profile != "compact" else (int(detail.get("wire_bytes", 0)) <= 1_900)
     ok = (
@@ -1503,6 +1578,38 @@ def _prompt_clients(
     return _parse_client_list(picked)
 
 
+def _prompt_project_directory(
+    ui: _TermUI, *, max_attempts: int = 3
+) -> tuple[Path, bool, tuple[str, ...], str, bool]:
+    """Prompt for a valid project or projects folder when launched from a protected dir (M.2)."""
+    print("\n  Where are your coding projects?")
+    print("  OntoGraph never indexes your home, root, or system directory.")
+    print("  Enter a project folder or a parent projects folder (e.g. ~/Code).")
+    print("  Authorizing a parent folder does not index every repository inside it.\n")
+    last_exc: WorkspaceSecurityError | None = None
+    for attempt in range(max_attempts):
+        raw_p = input("  Project or projects folder path(s): ").strip()
+        parts = [p.strip() for p in raw_p.split(",") if p.strip()]
+        try:
+            if not parts:
+                raise WorkspaceSecurityError("No project directory path provided.")
+            validated = [_validate_workspace_path(p) for p in parts]
+        except WorkspaceSecurityError as exc:
+            last_exc = exc
+            if attempt + 1 < max_attempts:
+                print(f"  {ui.fail(ui.err)} {exc}")
+                continue
+            raise
+        if len(validated) == 1:
+            chosen = validated[0]
+            if _is_parent_projects_dir(chosen):
+                return chosen, True, (str(chosen),), "global", True
+            return chosen, False, (), "auto", False
+        return validated[0], True, tuple(str(p) for p in validated), "global", True
+    assert last_exc is not None
+    raise last_exc
+
+
 def _prompt_workspace_scope(
     root: Path,
 ) -> tuple[bool, tuple[str, ...], str]:
@@ -1619,7 +1726,9 @@ def _friendly_error_guidance(exc: BaseException) -> tuple[str, str]:
     if isinstance(exc, WorkspaceSecurityError):
         return (
             str(exc),
-            "Choose a specific coding project folder (not your home, root, or system directory).",
+            "Choose a specific coding project folder (or run with "
+            "`--workspace /path/to/your/project` or "
+            "`--dynamic --allowed-root /path/to/projects --scope global`).",
         )
     if isinstance(exc, PermissionError):
         return (
@@ -1688,55 +1797,66 @@ def build_status_report(
     """Answer all 7 L.14 user questions truthfully in both JSON and clean human text."""
     from ontograph.index.lifecycle import LifecycleConfig, WorkspaceLifecycleManager
     from ontograph.mcp.observability import load_live_host_connections
+    from ontograph.mcp.workspace_resolver import is_forbidden_workspace_root
 
     ui = _TermUI(plain_text=plain_text)
     pkg_ok, pkg_id = verify_package_identity()
     exe_path = resolve_ontograph_executable()
     on_path = bool(shutil.which("ontograph") or shutil.which("ontograph-mcp"))
 
-    mgr = WorkspaceLifecycleManager(
-        workspace,
-        cache_dir=cache_dir,
-        config=LifecycleConfig(auto_first_index=False, live_sync=False),
-    )
-    raw = mgr.status()
-    st_upper = str(raw.get("state", "NOT_INDEXED")).upper()
-    norm_map = {
-        "NOT_INDEXED": "not_indexed",
-        "DISCOVERING": "indexing",
-        "INDEXING": "indexing",
-        "FINALIZING": "indexing",
-        "PAUSED": "indexing",
-        "READY": "ready",
-        "UPDATING": "updating",
-        "STALE": "updating",
-        "FAILED": "failed",
-    }
-    norm_state = norm_map.get(st_upper, "not_indexed")
-    f_disc = int(raw.get("files_discovered", 0) or 0)
-    f_elig = int(raw.get("files_eligible", 0) or 0)
-    f_proc = int(raw.get("files_processed", 0) or 0)
-    f_idx = int(raw.get("files_indexed", 0) or 0)
-    denom = f_elig if f_elig > 0 else f_disc
-    # Never fabricate percentage unless a valid known denominator exists (L.10).
-    pct: float | None = (
-        100.0
-        if norm_state == "ready"
-        else (
-            round(min(99.9, (f_proc / denom) * 100.0), 1)
-            if (denom > 0 and st_upper not in ("DISCOVERING", "NOT_INDEXED"))
-            else None
+    forbidden_cwd = is_forbidden_workspace_root(workspace)
+    raw: dict[str, Any] = {}
+    if forbidden_cwd:
+        st_upper = "NO_PROJECT"
+        norm_state = "no_project"
+        f_disc = f_elig = f_proc = f_idx = denom = 0
+        pct: float | None = None
+        ws_id = ""
+        stages: list[dict[str, str]] = []
+    else:
+        mgr = WorkspaceLifecycleManager(
+            workspace,
+            cache_dir=cache_dir,
+            config=LifecycleConfig(auto_first_index=False, live_sync=False),
         )
-    )
-    ws_id = str(raw.get("workspace_id", "") or "")
-    stages = format_indexing_stages(
-        raw_state=st_upper,
-        files_discovered=f_disc,
-        files_eligible=f_elig,
-        files_processed=f_proc,
-        files_indexed=f_idx,
-        elapsed_ms=float(raw.get("elapsed_ms", 0.0) or 0.0),
-    )
+        raw = mgr.status()
+        st_upper = str(raw.get("state", "NOT_INDEXED")).upper()
+        norm_map = {
+            "NOT_INDEXED": "not_indexed",
+            "DISCOVERING": "indexing",
+            "INDEXING": "indexing",
+            "FINALIZING": "indexing",
+            "PAUSED": "indexing",
+            "READY": "ready",
+            "UPDATING": "updating",
+            "STALE": "updating",
+            "FAILED": "failed",
+        }
+        norm_state = norm_map.get(st_upper, "not_indexed")
+        f_disc = int(raw.get("files_discovered", 0) or 0)
+        f_elig = int(raw.get("files_eligible", 0) or 0)
+        f_proc = int(raw.get("files_processed", 0) or 0)
+        f_idx = int(raw.get("files_indexed", 0) or 0)
+        denom = f_elig if f_elig > 0 else f_disc
+        # Never fabricate percentage unless a valid known denominator exists (L.10).
+        pct = (
+            100.0
+            if norm_state == "ready"
+            else (
+                round(min(99.9, (f_proc / denom) * 100.0), 1)
+                if (denom > 0 and st_upper not in ("DISCOVERING", "NOT_INDEXED"))
+                else None
+            )
+        )
+        ws_id = str(raw.get("workspace_id", "") or "")
+        stages = format_indexing_stages(
+            raw_state=st_upper,
+            files_discovered=f_disc,
+            files_eligible=f_elig,
+            files_processed=f_proc,
+            files_indexed=f_idx,
+            elapsed_ms=float(raw.get("elapsed_ms", 0.0) or 0.0),
+        )
 
     ownership = InstallOwnershipRegistry().load().get("entries", {})
     live_conns = load_live_host_connections(workspace_id=ws_id or None)
@@ -1810,6 +1930,8 @@ def build_status_report(
             "Project preparation is running in the background; you can start coding "
             "(limited search while full graph builds)."
         )
+    elif norm_state == "no_project":
+        next_action = "Run `ontograph status` inside a coding project folder to inspect its index."
     elif norm_state == "not_indexed":
         next_action = "Open the project in your connected agent or run `ontograph setup`."
     else:
@@ -1820,7 +1942,7 @@ def build_status_report(
         "state": norm_state,
         "raw_state": st_upper,
         "connection_state": overall_state,
-        "repository": raw.get("repository", str(workspace)),
+        "repository": None if forbidden_cwd else raw.get("repository", str(workspace)),
         "workspace_id": ws_id,
         "generation": int(raw.get("generation", 0) or 0),
         "files_indexed": f_idx,
@@ -1860,7 +1982,10 @@ def build_status_report(
         lines.append(f"  Connected:    {conn_s}")
     else:
         lines.append("  Connected:    No active agent session detected")
-    lines.append(f"  Project:      {payload['repository']} ({norm_state})")
+    if forbidden_cwd:
+        lines.append("  Project:      none (run inside a coding project folder to inspect index)")
+    else:
+        lines.append(f"  Project:      {payload['repository']} ({norm_state})")
     for st_row in stages:
         lines.append(f"    {ui.dot} {st_row['label']:<30s} {st_row['status']}")
     if denom > 10_000 and norm_state == "indexing":
@@ -1931,10 +2056,40 @@ def run_setup(args: argparse.Namespace) -> int:
                     print(f"  {ui.err} {note}", file=sys.stderr)
             return 2
 
-        root = _validate_workspace_path(str(args.workspace))
+        raw_ws = str(getattr(args, "workspace", ".") or ".")
+        explicit_ws = raw_ws.strip() not in ("", ".")
+        scope = str(getattr(args, "scope", "auto"))
+        dynamic_ws = bool(getattr(args, "dynamic", False))
+        allowed_roots = tuple(
+            str(_validate_workspace_path(str(x)))
+            for x in (getattr(args, "allowed_root", None) or ())
+        )
+        is_interactive = not as_json and not getattr(args, "yes", False)
+        parent_only = False
+        launch_forbidden = False
+        if explicit_ws:
+            root = _validate_workspace_path(raw_ws)
+        else:
+            try:
+                root = _validate_workspace_path(raw_ws)
+            except WorkspaceSecurityError:
+                if dynamic_ws and allowed_roots:
+                    root = Path(allowed_roots[0])
+                    parent_only = True
+                    if scope == "auto":
+                        scope = "global"
+                elif (
+                    is_interactive
+                    and not getattr(args, "rollback", False)
+                    and not getattr(args, "disconnect", False)
+                ):
+                    launch_forbidden = True
+                    root = Path.home()
+                else:
+                    raise
+
         detected = detect_installed_clients()
         clients = _parse_client_list(getattr(args, "client", None))
-        is_interactive = not as_json and not getattr(args, "yes", False)
         cli_only_mode = False
         if not clients:
             if getattr(args, "all_detected", False):
@@ -1958,10 +2113,16 @@ def run_setup(args: argparse.Namespace) -> int:
                     cli_only_mode = True
 
         if cli_only_mode:
+            rank_info = _detect_active_ranker_summary()
+            if launch_forbidden or parent_only:
+                print(f"\n  {ui.good(ui.ok)} CLI-only mode ready (protected directory not indexed)")
+                print(f"  Ranker:   {rank_info['active_ranker']}")
+                print("  Index:    Run `ontograph index /path/to/your/project` inside a repo")
+                print("  Terminal: Wrap noisy commands with `ontograph run -- <cmd>`")
+                return 0
             idx_rc = cli_main(["index", str(root)])
             if idx_rc != 0:
                 return idx_rc
-            rank_info = _detect_active_ranker_summary()
             print(f"\n  {ui.good(ui.ok)} CLI-only setup ready for {root}")
             print(f"  Ranker:   {rank_info['active_ranker']}")
             print("  Terminal: Wrap noisy commands with `ontograph run -- <cmd>`")
@@ -1971,19 +2132,26 @@ def run_setup(args: argparse.Namespace) -> int:
         if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", server_name):
             raise ValueError(f"Invalid server name: {server_name!r}")
 
-        scope = str(getattr(args, "scope", "auto"))
-        dynamic_ws = bool(getattr(args, "dynamic", False))
-        allowed_roots = tuple(str(x) for x in (getattr(args, "allowed_root", None) or ()))
-        if (
+        if launch_forbidden:
+            root, dynamic_ws, allowed_roots, scope, parent_only = _prompt_project_directory(ui)
+        elif (
             is_interactive
             and not dynamic_ws
             and not allowed_roots
             and scope == "auto"
+            and not parent_only
             and not getattr(args, "disconnect", False)
             and not getattr(args, "rollback", False)
             and not getattr(args, "dry_run", False)
         ):
             dynamic_ws, allowed_roots, scope = _prompt_workspace_scope(root)
+            if allowed_roots:
+                from ontograph.mcp.workspace_resolver import is_within_allowed_roots
+
+                allowed_paths = tuple(Path(ar) for ar in allowed_roots)
+                if not is_within_allowed_roots(root, allowed_paths):
+                    root = allowed_paths[0]
+                    parent_only = len(allowed_paths) > 1 or _is_parent_projects_dir(root)
         for ar in allowed_roots:
             _validate_workspace_path(ar)
 
@@ -2153,19 +2321,23 @@ def run_setup(args: argparse.Namespace) -> int:
 
         planned_entries: list[dict[str, Any]] = []
         for cid in clients:
-            target, display_target, root_key = _resolve_target_path(cid, root, scope)
+            target, display_target, root_key = _resolve_target_path(
+                cid, root, scope, parent_only=parent_only
+            )
             anchor_dir = (
                 _resolve_home_rel(display_target)[1]
                 if (target is not None and display_target.startswith("~/"))
                 else root
             )
-            ad_target, ad_disp, ad_anchor = _resolve_adapter_target_path(cid, root, scope)
+            ad_target, ad_disp, ad_anchor = _resolve_adapter_target_path(
+                cid, root, scope, parent_only=parent_only
+            )
             cap = get_host_capability(cid)
             meta = _client_meta(cid)
             fmt = str(meta.get("format", "json"))
             eff_scope = (
                 "global"
-                if (target is not None and display_target.startswith("~/"))
+                if (parent_only or (target is not None and display_target.startswith("~/")))
                 else ("project" if scope == "auto" else scope)
             )
             cfg_out = generate_client_config(
@@ -2182,7 +2354,9 @@ def run_setup(args: argparse.Namespace) -> int:
                 tool_profile=tool_prof,  # type: ignore[arg-type]
             )
             planned_rules = (
-                None if no_rules else generate_ide_rules(cid, server_name=server_name)
+                None
+                if (no_rules or parent_only)
+                else generate_ide_rules(cid, server_name=server_name)
             )
             conflicts = detect_config_conflicts(cid, root, server_name)
             obsolete = detect_obsolete_config(
@@ -2279,12 +2453,18 @@ def run_setup(args: argparse.Namespace) -> int:
 
         if not as_json:
             print(f"\n  {ui.bold('Review setup')}")
-            print(f"  Project:    {root}")
-            if allowed_roots:
+            if parent_only:
                 print(
                     f"  Authorized: {', '.join(allowed_roots)} "
-                    "(projects inside are handled automatically)"
+                    "(projects inside are prepared on demand; child repos are not indexed now)"
                 )
+            else:
+                print(f"  Project:    {root}")
+                if allowed_roots:
+                    print(
+                        f"  Authorized: {', '.join(allowed_roots)} "
+                        "(projects inside are handled automatically)"
+                    )
             agent_labels = ", ".join(_client_label(c) for c in clients)
             print(f"  Agent(s):   {agent_labels}")
             for entry in planned_entries:
@@ -2305,62 +2485,69 @@ def run_setup(args: argparse.Namespace) -> int:
         if not as_json:
             print(f"\n  {ui.good(ui.ok)} Environment ready")
 
-        # 1. Adaptive indexing: inline for small/existing/repair/--wait-index;
-        # background for fresh large repositories (never scan sibling repos!).
-        already_ready = bool(get_index_ready_meta(root).get("ready"))
-        est_files = (
-            0 if (already_ready or wait_index) else _count_workspace_files_bounded(root, limit=301)
-        )
-        should_index_inline = (
-            already_ready
-            or wait_index
-            or bool(getattr(args, "repair", False))
-            or est_files <= 300
-        )
-        indexing_status = "READY"
-        if should_index_inline:
-            if not as_json and not already_ready:
-                print("\n  Preparing your project...")
-            if as_json:
-                with contextlib.redirect_stdout(io.StringIO()):
-                    idx_rc = cli_main(["index", str(root)])
-            else:
-                with contextlib.redirect_stdout(io.StringIO()):
-                    idx_rc = cli_main(["index", str(root)])
-            if idx_rc != 0:
-                _emit({"ok": False, "stage": "index", "exit_code": idx_rc}, as_json=as_json)
-                if not as_json:
-                    print(
-                        f"  {ui.fail(ui.err)} Project preparation failed. "
-                        "Run `ontograph doctor` for details.",
-                        file=sys.stderr,
-                    )
-                return idx_rc
+        # 1. Adaptive indexing: skip parent containers (on-demand per opened repo);
+        # inline for small/existing/repair/--wait-index; background for fresh large repos.
+        if parent_only:
+            indexing_status = "ON_DEMAND"
             if not as_json:
-                meta_after = get_index_ready_meta(root)
-                n_idx = int(meta_after.get("files_indexed", 0) or 0)
-                for row in format_indexing_stages(raw_state="READY", files_indexed=n_idx):
-                    print(f"    {ui.good(ui.ok)} {row['label']:<30s} {row['status']}")
-        else:
-            if as_json:
-                with contextlib.redirect_stdout(io.StringIO()):
-                    lc_rc = cli_main(["lifecycle", "start", "--workspace", str(root)])
-            else:
-                with contextlib.redirect_stdout(io.StringIO()):
-                    lc_rc = cli_main(["lifecycle", "start", "--workspace", str(root)])
-            indexing_status = "SCHEDULED" if lc_rc == 0 else "UNINDEXED"
-            if not as_json:
-                print("\n  Preparing your project in the background...")
-                for row in format_indexing_stages(raw_state="DISCOVERING"):
-                    print(f"    {ui.dot} {row['label']:<30s} {row['status']}")
                 print(
-                    "  You can start coding while preparation continues "
-                    "(check progress anytime with `ontograph status`)."
+                    f"  {ui.good(ui.ok)} Authorized folders ready "
+                    "(repositories inside will be prepared on demand)"
                 )
+        else:
+            already_ready = bool(get_index_ready_meta(root).get("ready"))
+            est_files = (
+                0
+                if (already_ready or wait_index)
+                else _count_workspace_files_bounded(root, limit=301)
+            )
+            should_index_inline = (
+                already_ready
+                or wait_index
+                or bool(getattr(args, "repair", False))
+                or est_files <= 300
+            )
+            indexing_status = "READY"
+            if should_index_inline:
+                if not as_json and not already_ready:
+                    print("\n  Preparing your project...")
+                with contextlib.redirect_stdout(io.StringIO()):
+                    idx_rc = cli_main(["index", str(root)])
+                if idx_rc != 0:
+                    _emit({"ok": False, "stage": "index", "exit_code": idx_rc}, as_json=as_json)
+                    if not as_json:
+                        print(
+                            f"  {ui.fail(ui.err)} Project preparation failed. "
+                            "Run `ontograph doctor` for details.",
+                            file=sys.stderr,
+                        )
+                    return idx_rc
+                if not as_json:
+                    meta_after = get_index_ready_meta(root)
+                    n_idx = int(meta_after.get("files_indexed", 0) or 0)
+                    for row in format_indexing_stages(raw_state="READY", files_indexed=n_idx):
+                        print(f"    {ui.good(ui.ok)} {row['label']:<30s} {row['status']}")
+            else:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    lc_rc = cli_main(["lifecycle", "start", "--workspace", str(root)])
+                indexing_status = "SCHEDULED" if lc_rc == 0 else "UNINDEXED"
+                if not as_json:
+                    print("\n  Preparing your project in the background...")
+                    for row in format_indexing_stages(raw_state="DISCOVERING"):
+                        print(f"    {ui.dot} {row['label']:<30s} {row['status']}")
+                    print(
+                        "  You can start coding while preparation continues "
+                        "(check progress anytime with `ontograph status`)."
+                    )
 
         # 2. Check runtime & optional dependencies via doctor (quiet for non-technical users)
+        doc_argv = (
+            ["doctor", "--mcp"]
+            if parent_only
+            else ["doctor", "--mcp", "--workspace", str(root)]
+        )
         with contextlib.redirect_stdout(io.StringIO()):
-            doc_rc = cli_main(["doctor", "--mcp", "--workspace", str(root)])
+            doc_rc = cli_main(doc_argv)
         if doc_rc != 0:
             _emit({"ok": False, "stage": "doctor", "exit_code": doc_rc}, as_json=as_json)
             if not as_json:
@@ -2535,6 +2722,7 @@ def run_setup(args: argparse.Namespace) -> int:
                 command_args=launch_args,
                 cwd=root,
                 allow_unindexed=(indexing_status != "READY"),
+                parent_only=parent_only,
             )
             if not as_json:
                 if hs_ok:
@@ -2573,7 +2761,7 @@ def run_setup(args: argparse.Namespace) -> int:
 
         from ontograph.mcp.observability import load_live_host_connections
 
-        ws_id_now = workspace_id_for(root)
+        ws_id_now: str | None = None if parent_only else workspace_id_for(root)
         live_conns = [
             c for c in load_live_host_connections(workspace_id=ws_id_now) if c.get("live")
         ]

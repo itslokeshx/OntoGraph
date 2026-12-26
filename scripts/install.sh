@@ -290,5 +290,5 @@ case ":$PATH:" in
 esac
 
 if [[ "$NO_SETUP_HINT" -eq 0 ]]; then
-  echo "  Next: run '$WRAPPER setup --client <ide> --workspace /path/to/project' (or add --dynamic)."
+  echo "  Next: run '$WRAPPER setup' to connect your coding agent(s) and select your projects folder."
 fi

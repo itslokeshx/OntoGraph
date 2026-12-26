@@ -10,7 +10,7 @@
     "candidates": ["ontograph-mcp", "ontograph-code", "ontograph-intel"]
   },
   "repo_url": "https://github.com/itslokeshx/OntoGraph",
-  "git_install_ref": "git+https://github.com/itslokeshx/OntoGraph.git",
+  "git_install_ref": "git+https://github.com/itslokeshx/OntoGraph.git@v2",
   "wheel_filename": "ontograph_mcp-2.0.0-py3-none-any.whl",
   "python_min": "3.11",
   "platforms": {
@@ -24,8 +24,8 @@
         "uv (recommended) or pipx / pip"
       ],
       "install": {
-        "recommended": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git\"\nontograph setup",
-        "advanced": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git\"\nontograph setup --workspace /path/to/your/project --yes"
+        "recommended": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git@v2\"\nontograph setup",
+        "advanced": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git@v2\"\nontograph setup --workspace /path/to/your/project --yes"
       },
       "uninstall": "ontograph setup --disconnect --client <client> --workspace /path/to/your/project\nuv tool uninstall ontograph-mcp"
     },
@@ -39,8 +39,8 @@
         "uv (recommended) or pipx / pip"
       ],
       "install": {
-        "recommended": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git\"\nontograph setup",
-        "advanced": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git\"\nontograph setup --workspace /path/to/your/project --yes"
+        "recommended": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git@v2\"\nontograph setup",
+        "advanced": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git@v2\"\nontograph setup --workspace /path/to/your/project --yes"
       },
       "uninstall": "ontograph setup --disconnect --client <client> --workspace /path/to/your/project\nuv tool uninstall ontograph-mcp"
     },
@@ -54,15 +54,20 @@
         "uv (recommended) inside WSL"
       ],
       "install": {
-        "recommended": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git\"\nontograph setup",
-        "advanced": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git\"\nontograph setup --workspace /path/to/your/project --yes"
+        "recommended": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git@v2\"\nontograph setup",
+        "advanced": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git@v2\"\nontograph setup --workspace /path/to/your/project --yes"
       },
       "uninstall": "ontograph setup --disconnect --client <client> --workspace /path/to/your/project\nuv tool uninstall ontograph-mcp"
     }
   },
   "public_preview_target_command": "uv tool install ontograph-mcp\nontograph setup",
+  "upgrade_command": "uv tool upgrade ontograph-mcp",
   "verify_command": "ontograph status",
   "troubleshooting": [
+    {
+      "symptom": "error: Executable already exists: ontograph",
+      "fix": "An older non-uv wrapper (such as a V1 scripts/install.sh wrapper or pip/pipx install) already owns ~/.local/bin/ontograph, so uv tool uninstall ontograph reports not installed. Inspect it first with ls -la \"$(command -v ontograph)\" and head -n 5 \"$(command -v ontograph)\". If it points to an old OntoGraph venv (for example ~/.local/share/ontograph/venv), remove that old wrapper before re-running uv tool install; never blindly overwrite an unrelated executable."
+    },
     {
       "symptom": "command not found: ontograph",
       "fix": "Ensure ~/.local/bin (Linux/macOS) or %LOCALAPPDATA%\\ontograph\\bin (Windows) is on your PATH, or pass --command /full/path/to/ontograph."

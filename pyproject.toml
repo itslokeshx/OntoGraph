@@ -10,6 +10,18 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
+keywords = ["mcp", "code-intelligence", "static-analysis", "tree-sitter", "bug-localization", "gnn"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Quality Assurance",
+]
 dependencies = [
     "numpy>=1.26",
     "scipy>=1.13",
@@ -38,6 +50,12 @@ dev = [
     "ruff>=0.6",
     "mypy>=1.11",
 ]
+
+[project.urls]
+Homepage = "https://ontograph-beta.vercel.app/"
+Repository = "https://github.com/itslokeshx/OntoGraph"
+Documentation = "https://ontograph-beta.vercel.app/docs"
+Issues = "https://github.com/itslokeshx/OntoGraph/issues"
 
 [project.scripts]
 ontograph = "ontograph.cli:main"

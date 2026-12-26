@@ -17,6 +17,105 @@ from ontograph.errors import WorkspaceSecurityError
 _WIN_REPARSE_POINT_ATTR = 0x0400
 
 
+_FORBIDDEN_SYSTEM_PREFIXES: tuple[str, ...] = (
+    "/etc",
+    "/usr",
+    "/bin",
+    "/sbin",
+    "/lib",
+    "/lib64",
+    "/proc",
+    "/sys",
+    "/dev",
+    "/boot",
+    "/root",
+    "/system",
+    "/library",
+    "/applications",
+    "/private/etc",
+    "/var/log",
+    "/var/lib",
+    "/var/run",
+    "/var/spool",
+)
+_FORBIDDEN_EXACT_SYSTEM_DIRS: frozenset[str] = frozenset({"/var", "/private/var"})
+_FORBIDDEN_HOME_SUBDIRS: tuple[str, ...] = (
+    ".ssh",
+    ".aws",
+    ".gnupg",
+    ".kube",
+    ".docker",
+    ".config",
+    ".cache",
+    ".local/state",
+    ".local/share",
+    "Library",
+)
+
+
+def is_filesystem_root(path: Path) -> bool:
+    anchor = Path(path.anchor) if path.anchor else Path("/")
+    return path == anchor
+
+
+def is_forbidden_workspace_root(path: Path) -> bool:
+    """Reject filesystem/drive roots, home dir, system dirs, and credential/config dirs."""
+    if is_filesystem_root(path):
+        return True
+    raw_low = str(path).replace("\\", "/").rstrip("/").lower()
+    if len(raw_low) >= 2 and raw_low[1] == ":":
+        raw_rest = raw_low[2:].lstrip("/")
+        if not raw_rest or raw_rest in (
+            "windows",
+            "program files",
+            "program files (x86)",
+            "programdata",
+        ) or any(
+            raw_rest.startswith(p + "/")
+            for p in ("windows", "program files", "program files (x86)", "programdata")
+        ):
+            return True
+    canon_str = os.path.realpath(path)
+    norm_posix = canon_str.replace("\\", "/").rstrip("/")
+    low = norm_posix.lower()
+    if low in _FORBIDDEN_EXACT_SYSTEM_DIRS:
+        return True
+    if any(low == pref or low.startswith(pref + "/") for pref in _FORBIDDEN_SYSTEM_PREFIXES):
+        return True
+    if len(low) >= 2 and low[1] == ":":
+        rest = low[2:].lstrip("/")
+        if not rest:
+            return True
+        if rest in ("windows", "program files", "program files (x86)", "programdata") or any(
+            rest.startswith(p + "/")
+            for p in ("windows", "program files", "program files (x86)", "programdata")
+        ):
+            return True
+    try:
+        home = Path(os.path.realpath(Path.home()))
+    except Exception:
+        return False
+    if Path(canon_str) == home:
+        return True
+    home_norm = str(home).replace("\\", "/").rstrip("/")
+    for sub in _FORBIDDEN_HOME_SUBDIRS:
+        bad_dir = f"{home_norm}/{sub}"
+        if sys.platform == "win32":
+            if low == bad_dir.lower() or low.startswith(bad_dir.lower() + "/"):
+                return True
+        elif norm_posix == bad_dir or norm_posix.startswith(bad_dir + "/"):
+            return True
+    for env_k in ("APPDATA", "LOCALAPPDATA", "ProgramData", "SystemRoot"):
+        ev = os.environ.get(env_k, "").strip()
+        if not ev:
+            continue
+        with contextlib.suppress(OSError):
+            ev_norm = os.path.realpath(ev).replace("\\", "/").rstrip("/").lower()
+            if ev_norm and (low == ev_norm or low.startswith(ev_norm + "/")):
+                return True
+    return False
+
+
 def _is_reparse_or_symlink(lst: os.stat_result) -> bool:
     if stat.S_ISLNK(lst.st_mode):
         return True

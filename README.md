@@ -15,12 +15,13 @@ uv tool install ontograph-mcp
 ontograph setup
 ```
 
-> **Pre-PyPI availability:** `ontograph-mcp` (`2.0.0`) is awaiting final public PyPI publication (bare PyPI `ontograph` is an unrelated `0.4.0` package). Until published on PyPI, install directly via `uv` without cloning:
+> **Pre-PyPI availability:** `ontograph-mcp` (`2.0.0`) is awaiting final public PyPI publication (bare PyPI `ontograph` is an unrelated `0.4.0` package). Until published on PyPI, install directly from the `v2` release branch via `uv` without cloning:
 > ```bash
-> uv tool install "git+https://github.com/itslokeshx/OntoGraph.git"
+> uv tool install "git+https://github.com/itslokeshx/OntoGraph.git@v2"
 > ontograph setup
 > ```
 > Or from a local wheel: `uv tool install dist/ontograph_mcp-2.0.0-py3-none-any.whl`.
+> Upgrade after PyPI release: `uv tool upgrade ontograph-mcp`. Verify the installed package anytime with `ontograph --version` (identifies `ontograph-mcp==2.0.0`).
 
 `ontograph setup` detects installed coding agents, asks where your coding projects live, configures code intelligence (and verified native output optimization where supported), verifies the local runtime, and prepares your project. Check live status anytime with `ontograph status`.
 
@@ -47,7 +48,10 @@ Default `--tool-profile compact` exposes 3 read-only MCP tools (`1,605 B` `tools
 | **Held-out GNN fault localization** (`n = 1,892`, `912` repo families, single seed `42`) | Optional `compact_gnn` `0.6116` `nDCG@10` · `0.6345` `MRR` · `0.8916` `Hit@10` (`+0.0630` over BM25; `+0.0103` over MLP; `511.6 KB` Pure-NumPy CPU, `10.5 ms` cold) |
 | **Scale & cold indexing** (`PostHog/posthog`, `73,771` files, Linux CPU) | `320.94 s` cold index (`72,710` indexed, `835,698` symbols, `1,942,287` canonical edges, `3,994 MiB` peak RSS, `3.95 GiB` DB, `quick_check=ok`); `1,050`-file repo indexes in `1.66 s` (`84.4 ms` body sync). |
 
-## Uninstall & Disconnect
+## Upgrade, Migration & Uninstall
+
+- **Upgrade (after PyPI release):** `uv tool upgrade ontograph-mcp` (or reinstall from a new wheel). Existing editor configs and compatible workspace indexes are preserved.
+- **Migrating from a legacy V1 install (`error: Executable already exists: ontograph`):** If a previous non-`uv` install (such as V1 `scripts/install.sh`, `pip`, or `pipx`) left `~/.local/bin/ontograph` outside `uv` ownership, `uv tool uninstall ontograph` will report that `ontograph` is not installed. Inspect the existing file first (`ls -la "$(command -v ontograph)"` and `head -n 5 "$(command -v ontograph)"`); if it points to an old OntoGraph virtualenv (e.g. `~/.local/share/ontograph/venv`), remove that legacy wrapper before running `uv tool install` — never blindly overwrite an unrelated executable.
 
 Disconnect removes only OntoGraph-owned configs, adapters, and marked rules blocks while preserving unrelated editor settings and source repositories:
 
@@ -62,7 +66,7 @@ uv tool uninstall ontograph-mcp
 
 - **Architecture & clients:** [`docs/TECHNICAL_OVERVIEW.md`](docs/TECHNICAL_OVERVIEW.md) · [`docs/mcp/README.md`](docs/mcp/README.md) · [`docs/mcp/clients.md`](docs/mcp/clients.md)
 - **GNN dataset & training:** [`docs/DATASET_AND_TRAINING.md`](docs/DATASET_AND_TRAINING.md) · [`OntoGraph-20K` on Hugging Face](https://huggingface.co/datasets/itslokeshx/OntoGraph-20K) · [`reports/phase03/`](reports/phase03/)
-- **Evaluation & readiness reports:** [`phase_j_acceptance.md`](reports/phase08/phase_j_acceptance.md) · [`phase_k_acceptance.md`](reports/phase08/phase_k_acceptance.md) · [`phase_l_acceptance.md`](reports/phase08/phase_l_acceptance.md) · [`final_release_checklist.md`](reports/phase08/final_release_checklist.md)
+- **Evaluation & readiness reports:** [`phase_j_acceptance.md`](reports/phase08/phase_j_acceptance.md) · [`phase_k_acceptance.md`](reports/phase08/phase_k_acceptance.md) · [`phase_l_acceptance.md`](reports/phase08/phase_l_acceptance.md) · [`phase_m_acceptance.md`](reports/phase08/phase_m_acceptance.md) · [`final_release_checklist.md`](reports/phase08/final_release_checklist.md) · [`CHANGELOG.md`](CHANGELOG.md)
 
 ## Honest Limitations
 

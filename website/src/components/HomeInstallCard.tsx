@@ -25,7 +25,7 @@ export default function HomeInstallCard() {
       .split("\n")
       .map((s) => s.trim())
       .filter(Boolean);
-    const c1 = lines[0] ?? 'uv tool install "git+https://github.com/itslokeshx/OntoGraph.git"';
+    const c1 = lines[0] ?? 'uv tool install "git+https://github.com/itslokeshx/OntoGraph.git@v2"';
     const c2 = lines[1] ?? "ontograph setup";
     return { step1: c1, step2: c2, both: `${c1}\n${c2}` };
   }, [plat]);

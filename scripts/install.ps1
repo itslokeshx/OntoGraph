@@ -321,5 +321,5 @@ if (-not ($pathEntries -contains $normBin)) {
 }
 
 if (-not $NoSetupHint) {
-  Write-Host "  Next: run '$Wrapper setup --client <ide> --workspace C:\path\to\project' (or add --dynamic)."
+  Write-Host "  Next: run '$Wrapper setup' to connect your coding agent(s) and select your projects folder."
 }

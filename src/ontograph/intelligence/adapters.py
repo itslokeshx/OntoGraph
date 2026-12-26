@@ -29,17 +29,15 @@ from ontograph.intelligence.terminal import (
     _clamp_utf8_md,
     _is_binary,
 )
-from ontograph.workspace import WorkspaceJail, ensure_private_dir
+from ontograph.workspace import (
+    WorkspaceJail,
+    ensure_private_dir,
+    is_forbidden_workspace_root,
+)
 
 
 def _is_forbidden_root(path: Path) -> bool:
-    anchor = Path(path.anchor) if path.anchor else Path("/")
-    if path == anchor:
-        return True
-    try:
-        return path == Path(os.path.realpath(Path.home()))
-    except Exception:
-        return False
+    return is_forbidden_workspace_root(path)
 
 CapabilityState = Literal[
     "unsupported",

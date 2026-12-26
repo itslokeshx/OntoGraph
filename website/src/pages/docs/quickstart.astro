@@ -22,8 +22,11 @@ ontograph setup</code></pre>
   <p>
     <strong>Pre-PyPI release:</strong> bare PyPI <code>ontograph</code> is an unrelated <code>0.4.0</code> package. Before public PyPI publication, install directly from GitHub (no cloning required) or a local wheel:
   </p>
-  <pre><code>uv tool install "git+https://github.com/itslokeshx/OntoGraph.git"
+  <pre><code>uv tool install "git+https://github.com/itslokeshx/OntoGraph.git@v2"
 ontograph setup</code></pre>
+  <p>
+    After PyPI publication, update anytime with <code>uv tool upgrade ontograph-mcp</code> and verify package identity with <code>ontograph --version</code>.
+  </p>
 
   <h2>2. Connect your coding agents &amp; select projects</h2>
   <p>
