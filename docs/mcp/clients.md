@@ -1,31 +1,22 @@
 # Installing & Configuring OntoGraph MCP Clients
 
-> **Note:** Bare PyPI `ontograph` is occupied by an unrelated package (`0.4.0`). `ontograph-mcp` (`2.0.0`) installs from GitHub via `uv` or from a local wheel (public PyPI release pending final owner approval).
+> **Note:** Bare PyPI `ontograph` is occupied by an unrelated package (`0.4.0`). OntoGraph V2 is published on PyPI as **`ontograph-mcp`** (`2.0.0`): [`pypi.org/project/ontograph-mcp/2.0.0/`](https://pypi.org/project/ontograph-mcp/2.0.0/).
 
 ## 1. Install & Guided Setup (Zero-PyTorch Default via `uv`)
-
-Public PyPI target (once `ontograph-mcp` is published):
 
 ```bash
 uv tool install ontograph-mcp
 ontograph setup
 ```
 
-Pre-PyPI install today from the `v2` branch or a built local wheel:
-
-```bash
-uv tool install "git+https://github.com/itslokeshx/OntoGraph.git@v2"
-ontograph setup
-```
-
-Or from a local wheel:
+Or install offline from a local wheel:
 
 ```bash
 uv tool install dist/ontograph_mcp-2.0.0-py3-none-any.whl
 ontograph setup
 ```
 
-Upgrade after PyPI release with `uv tool upgrade ontograph-mcp`, and verify package identity with `ontograph --version`.
+Upgrade anytime with `uv tool upgrade ontograph-mcp`, and verify package identity with `ontograph --version` (`ontograph 2.0.0 (ontograph-mcp==2.0.0)`).
 
 > **Migrating from V1 (`error: Executable already exists: ontograph`):** If an earlier non-`uv` wrapper (e.g. V1 `scripts/install.sh` or `pip`/`pipx`) already exists at `~/.local/bin/ontograph`, `uv tool uninstall ontograph` reports not installed. Inspect the file first (`ls -la "$(command -v ontograph)"` and `head -n 5 "$(command -v ontograph)"`). Remove it only after confirming it belongs to an older OntoGraph installation, then re-run `uv tool install`. Never overwrite an unrelated executable blindly.
 
@@ -101,6 +92,6 @@ Cloud agents cannot reach `127.0.0.1` on your laptop. Run `ontograph serve --tra
 
 ## 6. Platform Notes
 
-- **Linux:** Primary verified platform (`stdio`, loopback HTTP, `ctypes` `inotify` watcher).
-- **macOS:** Expected compatible via POSIX paths and directory-Merkle fallback; CI execution pending.
-- **Windows / WSL:** Use WSL2 on the Linux filesystem. Native Windows NTFS reparse-point/TOCTOU parity is unverified.
+- **Linux:** Primary verified platform (`stdio`, loopback HTTP, `ctypes` `inotify` watcher, live PyPI E2E).
+- **macOS:** Native `macos-latest` arm64 CI smoke and isolated wheel/sdist E2E verified in `publish.yml`; interactive desktop IDE sessions untested.
+- **Windows / WSL:** Native `windows-latest` Python 3.11/3.12 CI smoke and isolated wheel/sdist E2E verified in `publish.yml`. WSL2 on the Linux filesystem is still recommended for full POSIX symlink/TOCTOU parity.

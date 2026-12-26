@@ -25,12 +25,10 @@ export default function HomeInstallCard() {
       .split("\n")
       .map((s) => s.trim())
       .filter(Boolean);
-    const c1 = lines[0] ?? 'uv tool install "git+https://github.com/itslokeshx/OntoGraph.git@v2"';
+    const c1 = lines[0] ?? "uv tool install ontograph-mcp";
     const c2 = lines[1] ?? "ontograph setup";
     return { step1: c1, step2: c2, both: `${c1}\n${c2}` };
   }, [plat]);
-
-  const targetLines = manifest.public_preview_target_command.split("\n");
 
   return (
     <div
@@ -173,11 +171,18 @@ export default function HomeInstallCard() {
           </strong>{" "}
           {plat.prerequisites.join(" · ")}. {plat.note}
         </p>
-        {!manifest.pypi_published && (
+        {manifest.pypi_published && (
           <p style={{ margin: 0, color: "var(--text-dim)" }}>
-            Pre-PyPI preview: after approved PyPI publication, Step 1 simplifies to{" "}
+            Available on PyPI as{" "}
+            <a
+              href={`https://pypi.org/project/ontograph-mcp/${manifest.version}/`}
+              style={{ color: "var(--structure-text)", textDecoration: "underline" }}
+            >
+              ontograph-mcp {manifest.version}
+            </a>
+            . Upgrade anytime with{" "}
             <code className="font-mono" style={{ color: "var(--structure-text)" }}>
-              {targetLines[0]}
+              {manifest.upgrade_command}
             </code>
             .
           </p>

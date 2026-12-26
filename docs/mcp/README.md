@@ -24,6 +24,6 @@ All clients connect to **one universal OntoGraph MCP server** (`ontograph serve`
 - **Live headless A/B verified:** Executed end-to-end automated blind A/B runs with token/latency/correctness receipts ([`phase07_final_report.md`](../../reports/phase07_universal/phase07_final_report.md)).
 - **Protocol-tested:** Exercised end-to-end with `mcp==2.4.0` clients over STDIO and loopback Streamable HTTP in `tests/phase04/test_mcp_server.py`.
 - **Documentation-verified:** Config schema checked against official docs; not yet smoke-tested inside the vendor's binary/GUI.
-- **Native Windows:** Config generation handles paths cleanly; NTFS symlink/reparse-point parity remains unverified until Windows CI executes.
+- **Native Windows / macOS:** Native `windows-latest` and `macos-latest` CI smoke plus isolated wheel/sdist E2E passed in `publish.yml` (`52002927472`); WSL2 is still recommended on Windows for full POSIX symlink/TOCTOU parity, and interactive Windows/macOS desktop IDE sessions are untested.
 
 See [`clients.md`](clients.md) for setup instructions and `--install-rules` targets.

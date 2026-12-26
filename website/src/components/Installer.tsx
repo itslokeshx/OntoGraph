@@ -64,7 +64,7 @@ export default function Installer() {
 
   const installCommand = useMemo(() => {
     const firstLine = plat.install.recommended.split("\n")[0];
-    return firstLine || 'uv tool install "git+https://github.com/itslokeshx/OntoGraph.git@v2"';
+    return firstLine || "uv tool install ontograph-mcp";
   }, [plat]);
 
   const setupCommand = useMemo(() => {
@@ -241,7 +241,7 @@ export default function Installer() {
                 Install OntoGraph once (v{manifest.version})
               </span>
               <span style={{ fontSize: "0.8rem", color: "var(--text-dim)" }}>
-                Pre-PyPI source install via uv (becomes <code className="font-mono">uv tool install ontograph-mcp</code> after PyPI publish)
+                Official PyPI package (bare <code className="font-mono">ontograph</code> is unrelated)
               </span>
             </div>
             <CopyButton text={installCommand} label="Copy Step 1" />

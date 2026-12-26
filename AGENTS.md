@@ -63,11 +63,11 @@ uv sync --locked --extra dev --extra mcp
 User installation (note: bare PyPI `ontograph` is an unrelated `0.4.0` package; V2 distribution is `ontograph-mcp`):
 
 ```bash
-uv tool install "git+https://github.com/itslokeshx/OntoGraph.git@v2"
+uv tool install ontograph-mcp
 ontograph setup
 ```
 
-After PyPI publication: `uv tool install ontograph-mcp` and `uv tool upgrade ontograph-mcp`.
+Upgrade with `uv tool upgrade ontograph-mcp`. Verify distribution identity with `ontograph --version`.
 
 For multi-repo automatic switching, select your parent projects folder during `ontograph setup` (or pass `--dynamic --allowed-root /path/to/projects --scope global`).
 

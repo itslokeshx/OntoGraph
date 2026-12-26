@@ -34,7 +34,8 @@ def _copy_fixture(tmp_path: Path, name: str) -> Path:
 def test_install_manifest_covers_all_clients_and_is_honest() -> None:
     manifest = load_install_manifest()
     assert manifest["schema_version"] == "ontograph-install-v1"
-    assert manifest["pypi_published"] is False
+    assert manifest["pypi_published"] is True
+    assert manifest["channel"] == "pypi"
     assert manifest["pypi_name_collision"]["name"] == "ontograph"
     client_ids = {row["id"] for row in manifest["clients"]}
     assert client_ids == set(ALL_CLIENTS)

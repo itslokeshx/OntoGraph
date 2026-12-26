@@ -1,61 +1,58 @@
 {
   "schema_version": "ontograph-install-v1",
   "version": "2.0.0",
-  "channel": "local_release",
-  "pypi_published": false,
+  "channel": "pypi",
+  "pypi_published": true,
   "pypi_name_collision": {
     "name": "ontograph",
     "status": "taken_by_unrelated_project",
-    "owner_note": "PyPI package 'ontograph' (0.4.0) is unrelated; v2 uses 'ontograph-mcp' pending final PyPI release approval.",
+    "owner_note": "PyPI package 'ontograph' (0.4.0) is unrelated; install OntoGraph V2 as 'ontograph-mcp' from PyPI.",
     "candidates": ["ontograph-mcp", "ontograph-code", "ontograph-intel"]
   },
   "repo_url": "https://github.com/itslokeshx/OntoGraph",
-  "git_install_ref": "git+https://github.com/itslokeshx/OntoGraph.git@v2",
+  "git_install_ref": "git+https://github.com/itslokeshx/OntoGraph.git@v2.0.0",
   "wheel_filename": "ontograph_mcp-2.0.0-py3-none-any.whl",
   "python_min": "3.11",
   "platforms": {
     "linux": {
       "label": "Linux",
       "support": "VERIFIED",
-      "note": "Primary tested platform (Ubuntu/Linux Mint x86_64, Python 3.12.3).",
+      "note": "Primary verified platform (local x86_64 + GitHub Actions ubuntu-latest Python 3.11/3.12 + live PyPI E2E).",
       "prerequisites": [
         "Python 3.11 or newer",
-        "Git",
         "uv (recommended) or pipx / pip"
       ],
       "install": {
-        "recommended": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git@v2\"\nontograph setup",
-        "advanced": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git@v2\"\nontograph setup --workspace /path/to/your/project --yes"
+        "recommended": "uv tool install ontograph-mcp\nontograph setup",
+        "advanced": "uv tool install ontograph-mcp\nontograph setup --workspace /path/to/your/project --yes"
       },
       "uninstall": "ontograph setup --disconnect --client <client> --workspace /path/to/your/project\nuv tool uninstall ontograph-mcp"
     },
     "macos": {
       "label": "macOS",
-      "support": "UNVERIFIED",
-      "note": "POSIX paths and O_NOFOLLOW are expected to work; macOS CI runner execution is still pending.",
+      "support": "PARTIALLY VERIFIED",
+      "note": "Native macos-latest arm64 CI smoke and isolated wheel/sdist E2E passed in publish.yml; interactive desktop IDE sessions are not locally tested.",
       "prerequisites": [
         "Python 3.11 or newer (Homebrew or python.org)",
-        "Git (Xcode Command Line Tools)",
         "uv (recommended) or pipx / pip"
       ],
       "install": {
-        "recommended": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git@v2\"\nontograph setup",
-        "advanced": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git@v2\"\nontograph setup --workspace /path/to/your/project --yes"
+        "recommended": "uv tool install ontograph-mcp\nontograph setup",
+        "advanced": "uv tool install ontograph-mcp\nontograph setup --workspace /path/to/your/project --yes"
       },
       "uninstall": "ontograph setup --disconnect --client <client> --workspace /path/to/your/project\nuv tool uninstall ontograph-mcp"
     },
     "windows_wsl": {
       "label": "Windows / WSL",
       "support": "PARTIALLY VERIFIED",
-      "note": "Recommended: run OntoGraph inside WSL2 (Ubuntu) on the Linux filesystem. Native Windows fcntl/O_BINARY fixes are in main, but NTFS reparse-point/TOCTOU parity is not yet verified on Windows CI.",
+      "note": "Native windows-latest Python 3.11/3.12 CI smoke and isolated wheel/sdist E2E passed in publish.yml. WSL2 (Ubuntu) is still recommended for full POSIX symlink/TOCTOU parity.",
       "prerequisites": [
-        "WSL2 with Ubuntu (recommended) or Python 3.11+",
-        "Git inside WSL",
-        "uv (recommended) inside WSL"
+        "Python 3.11+ (or WSL2 with Ubuntu)",
+        "uv (recommended)"
       ],
       "install": {
-        "recommended": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git@v2\"\nontograph setup",
-        "advanced": "uv tool install \"git+https://github.com/itslokeshx/OntoGraph.git@v2\"\nontograph setup --workspace /path/to/your/project --yes"
+        "recommended": "uv tool install ontograph-mcp\nontograph setup",
+        "advanced": "uv tool install ontograph-mcp\nontograph setup --workspace /path/to/your/project --yes"
       },
       "uninstall": "ontograph setup --disconnect --client <client> --workspace /path/to/your/project\nuv tool uninstall ontograph-mcp"
     }
