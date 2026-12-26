@@ -28,7 +28,6 @@ export default function OntologyExplorer({ variant = "full" }: OntologyExplorerP
   const [mounted, setMounted] = useState(false);
   const [viewMode, setViewMode] = useState<"3d" | "2d">("2d");
   const [webglFailed, setWebglFailed] = useState(false);
-  const [packageOnly, setPackageOnly] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [activePackageId, setActivePackageId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -46,7 +45,6 @@ export default function OntologyExplorer({ variant = "full" }: OntologyExplorerP
     const params = new URLSearchParams(window.location.search);
     const focus = params.get("focus");
     if (focus && layout.positions.has(focus)) {
-      setPackageOnly(false);
       setSelectedId(focus);
     }
   }, [layout]);
@@ -70,10 +68,6 @@ export default function OntologyExplorer({ variant = "full" }: OntologyExplorerP
   }, [layout, searchQuery]);
 
   const { visibleIds, activeEdgeIds } = useMemo(() => {
-    if (packageOnly) {
-      return { visibleIds: new Set<string>(), activeEdgeIds: new Set<string>() };
-    }
-
     if (selectedId && layout.positions.has(selectedId)) {
       const nb = computeNeighborhood(layout, selectedId, allowedRelations, MAX_VISIBLE_NODES);
       return { visibleIds: nb.visibleIds, activeEdgeIds: nb.activeEdgeIds };
@@ -96,19 +90,21 @@ export default function OntologyExplorer({ variant = "full" }: OntologyExplorerP
       }
     }
 
-    const bugSet = new Set<string>(trace.retrieval.bug_path_nodes.slice(0, MAX_VISIBLE_NODES));
-    const bugEdges = new Set<string>();
+    const combinedIds = new Set<string>(
+      layout.entityNodes.slice(0, MAX_VISIBLE_NODES).map((n) => n.id)
+    );
+    const combinedEdges = new Set<string>();
     for (const e of layout.semanticEdges) {
       if (!allowedRelations.has(e.relation)) continue;
-      if (bugSet.has(e.src) && bugSet.has(e.dst)) bugEdges.add(e.id);
+      if (combinedIds.has(e.src) && combinedIds.has(e.dst)) combinedEdges.add(e.id);
     }
-    return { visibleIds: bugSet, activeEdgeIds: bugEdges };
-  }, [packageOnly, selectedId, activePackageId, layout, allowedRelations, trace]);
+    return { visibleIds: combinedIds, activeEdgeIds: combinedEdges };
+  }, [selectedId, activePackageId, layout, allowedRelations]);
 
-  const navigableNodes = useMemo(() => {
-    if (packageOnly) return layout.entityNodes.slice(0, MAX_VISIBLE_NODES);
-    return layout.entityNodes.filter((n) => visibleIds.size === 0 || visibleIds.has(n.id));
-  }, [layout, visibleIds, packageOnly]);
+  const navigableNodes = useMemo(
+    () => layout.entityNodes.filter((n) => visibleIds.size === 0 || visibleIds.has(n.id)),
+    [layout, visibleIds]
+  );
 
   const selectedNode = useMemo(
     () => (selectedId ? layout.entityNodes.find((n) => n.id === selectedId) ?? null : null),
@@ -116,19 +112,16 @@ export default function OntologyExplorer({ variant = "full" }: OntologyExplorerP
   );
 
   const selectNode = useCallback((id: string) => {
-    setPackageOnly(false);
     setActivePackageId(null);
     setSelectedId(id);
   }, []);
 
   const selectPackage = useCallback(
     (pkgId: string) => {
-      setPackageOnly(false);
-      setActivePackageId(pkgId);
-      const pkg = layout.packageSummaries.find((p) => p.id === pkgId);
-      setSelectedId(pkg?.nodeIds[0] ?? null);
+      setActivePackageId((cur) => (cur === pkgId ? null : pkgId));
+      setSelectedId(null);
     },
-    [layout]
+    []
   );
 
   const toggleRelation = (rel: RelationName) => {
@@ -144,22 +137,11 @@ export default function OntologyExplorer({ variant = "full" }: OntologyExplorerP
   };
 
   const resetView = () => {
-    setPackageOnly(true);
     setActivePackageId(null);
     setSelectedId(null);
     setSearchQuery("");
     setAllowedRelations(new Set<RelationName>(ENABLED_RELATIONS));
     setCamCmd((c) => ({ reset: true, seq: c.seq + 1 }));
-  };
-
-  const showBugPath = () => {
-    setPackageOnly(false);
-    setActivePackageId(null);
-    const target =
-      trace.retrieval.bug_path_nodes.find((id) => id.includes("chargeOrder")) ??
-      trace.retrieval.bug_path_nodes[0] ??
-      null;
-    setSelectedId(target);
   };
 
   const handleStageKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -207,32 +189,7 @@ export default function OntologyExplorer({ variant = "full" }: OntologyExplorerP
           }}
         >
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem" }}>
-            <div className="og-seg" role="tablist" aria-label="Explorer scope">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={packageOnly}
-                className="og-seg-btn"
-                onClick={() => {
-                  setPackageOnly(true);
-                  setActivePackageId(null);
-                  setSelectedId(null);
-                }}
-              >
-                Packages
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={!packageOnly}
-                className="og-seg-btn"
-                onClick={showBugPath}
-              >
-                Bug path
-              </button>
-            </div>
-
-            <div style={{ position: "relative", minWidth: "190px", flex: "1 1 200px" }}>
+            <div style={{ position: "relative", minWidth: "220px", flex: "1 1 240px" }}>
               <label htmlFor={`og-search-${variant}`} className="sr-only">
                 Search symbols, routes, files, or data entities
               </label>
@@ -418,9 +375,7 @@ export default function OntologyExplorer({ variant = "full" }: OntologyExplorerP
           </div>
 
           <span className="font-mono" style={{ fontSize: "0.72rem", color: "var(--text-dim)" }}>
-            {packageOnly
-              ? `${layout.packageSummaries.length} packages`
-              : `${visibleIds.size} of ${layout.entityNodes.length} nodes (cap ${MAX_VISIBLE_NODES})`}
+            {layout.packageSummaries.length} packages · {visibleIds.size} of {layout.entityNodes.length} nodes
           </span>
         </div>
       </div>
@@ -452,7 +407,8 @@ export default function OntologyExplorer({ variant = "full" }: OntologyExplorerP
               activeEdgeIds={activeEdgeIds}
               signalIds={signalIds}
               selectedId={selectedId}
-              packageOnly={packageOnly}
+              activePackageId={activePackageId}
+              packageOnly={false}
               allowedRelations={allowedRelations}
               onSelectNode={selectNode}
               onSelectPackage={selectPackage}
@@ -467,7 +423,8 @@ export default function OntologyExplorer({ variant = "full" }: OntologyExplorerP
                   activeEdgeIds={activeEdgeIds}
                   signalIds={signalIds}
                   selectedId={selectedId}
-                  packageOnly={packageOnly}
+                  activePackageId={activePackageId}
+                  packageOnly={false}
                   allowedRelations={allowedRelations}
                   onSelectNode={selectNode}
                   onSelectPackage={selectPackage}
@@ -482,7 +439,7 @@ export default function OntologyExplorer({ variant = "full" }: OntologyExplorerP
                 activeEdgeIds={activeEdgeIds}
                 signalIds={signalIds}
                 selectedId={selectedId}
-                packageOnly={packageOnly}
+                packageOnly={false}
                 allowedRelations={allowedRelations}
                 cameraCommand={camCmd}
                 heightCss={stageHeight}

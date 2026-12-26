@@ -15,6 +15,7 @@ interface CodebaseXRay2DProps {
   activeEdgeIds: Set<string>;
   signalIds: Set<string>;
   selectedId: string | null;
+  activePackageId?: string | null;
   packageOnly: boolean;
   allowedRelations: Set<RelationName>;
   demoScene?: number;
@@ -29,6 +30,7 @@ export default function CodebaseXRay2D({
   activeEdgeIds,
   signalIds,
   selectedId,
+  activePackageId = null,
   packageOnly,
   allowedRelations,
   demoScene,
@@ -81,50 +83,43 @@ export default function CodebaseXRay2D({
         minHeight: "360px",
       }}
     >
-      {packageOnly ? (
-        <div style={{ display: "grid", gap: "0.75rem" }}>
-          <div style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
-            Packages in this snapshot — select one to expand its planes and relations
-          </div>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
-              gap: "0.75rem",
-            }}
-          >
-            {layout.packageSummaries.map((pkg) => {
-              const hasSignal = pkg.nodeIds.some((id) => signalIds.has(id));
-              return (
-                <button
-                  key={pkg.id}
-                  type="button"
-                  onClick={() => onSelectPackage(pkg.id)}
-                  style={{
-                    textAlign: "left",
-                    padding: "0.95rem 1rem",
-                    borderRadius: "var(--radius-md)",
-                    border: `1px solid ${hasSignal ? "var(--signal-line)" : "var(--structure-line)"}`,
-                    background: hasSignal ? "var(--signal-soft)" : "var(--structure-soft)",
-                    color: "var(--text)",
-                    cursor: "pointer",
-                    display: "grid",
-                    gap: "0.3rem",
-                  }}
-                >
-                  <span className="font-mono" style={{ fontSize: "0.86rem", fontWeight: 500 }}>
-                    {pkg.name}
-                  </span>
-                  <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
-                    {pkg.plane} plane, {pkg.fileCount} files, {pkg.symbolCount} symbols
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ) : (
-        PLANE_ORDER.map((plane) => {
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.45rem" }}>
+        <span className="font-mono" style={{ fontSize: "0.7rem", color: "var(--text-dim)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+          Packages
+        </span>
+        {layout.packageSummaries.map((pkg) => {
+          const hasSignal = pkg.nodeIds.some((id) => signalIds.has(id));
+          const selectedPkg = activePackageId === pkg.id;
+          return (
+            <button
+              key={pkg.id}
+              type="button"
+              aria-pressed={selectedPkg}
+              onClick={() => onSelectPackage(pkg.id)}
+              className="font-mono"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "0.35rem",
+                padding: "0.24rem 0.6rem",
+                borderRadius: "var(--radius-sm)",
+                border: `1px solid ${selectedPkg ? "#64b8ff" : hasSignal ? "var(--signal-line)" : "var(--border)"}`,
+                background: selectedPkg ? "rgba(100, 184, 255, 0.16)" : hasSignal ? "var(--signal-soft)" : "var(--surface-sunk)",
+                color: selectedPkg || hasSignal ? "var(--text)" : "var(--text-secondary)",
+                fontSize: "0.74rem",
+                cursor: "pointer",
+              }}
+            >
+              <span>{pkg.name}</span>
+              <span style={{ fontSize: "0.66rem", color: "var(--text-dim)" }}>
+                {pkg.fileCount}f
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {PLANE_ORDER.map((plane) => {
           const nodes = byPlane[plane];
           const tiles = layout.fileTiles.filter(
             (t) =>
@@ -262,8 +257,7 @@ export default function CodebaseXRay2D({
               )}
             </div>
           );
-        })
-      )}
+        })}
 
       {!packageOnly && activeEdges.length > 0 && (
         <div

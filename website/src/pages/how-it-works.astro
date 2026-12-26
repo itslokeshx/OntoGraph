@@ -1,11 +1,11 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
-import PipelineFlow3D from "../components/xray/PipelineFlow3D";
+import HowItWorksUnified from "../components/xray/HowItWorksUnified";
 
 const PHASE3_MODELS = [
   {
     name: "compact_gnn",
-    tag: "Default · Pure-NumPy CPU",
+    tag: "Pure-NumPy CPU",
     ndcg: 0.6116,
     mrr: 0.6345,
     hit1: 0.4963,
@@ -27,7 +27,7 @@ const PHASE3_MODELS = [
   },
   {
     name: "mlp_control",
-    tag: "No-graph neural control",
+    tag: "No-graph control",
     ndcg: 0.6013,
     mrr: 0.6262,
     hit1: 0.4873,
@@ -38,7 +38,7 @@ const PHASE3_MODELS = [
   },
   {
     name: "graph_assisted_c1",
-    tag: "Zero-ML fallback",
+    tag: "MIT default",
     ndcg: 0.549,
     mrr: 0.5717,
     hit1: 0.4218,
@@ -62,140 +62,127 @@ const PHASE3_MODELS = [
 ---
 
 <BaseLayout
-  title="How It Works — OntoGraph Architecture & Academic Results"
-  description="Interactive 3D pipeline flow from SQLite/OGCSR indexing and Pure-NumPy Rel-GATv2 ranking to zero-spill Markdown delivery, plus frozen Phase 3 academic benchmarks."
+  title="How It Works — OntoGraph Pipeline, Connected Files & 4 Ontology Planes"
+  description="Unified interactive walkthrough of OntoGraph's 5-stage local pipeline, cross-file dependency trace, four ontology planes, and frozen Phase 3 evaluation."
   dimBackdrop={true}
 >
   <section
     class="og-container og-page-top"
-    style="padding-bottom: clamp(3.5rem, 7vw, 5.5rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(2.5rem, 5vw, 4rem);"
+    style="padding-bottom: clamp(3rem, 6vw, 4.75rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(2rem, 4vw, 3rem);"
   >
-    <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.65rem; max-width: 66ch; min-width: 0;">
-      <h1 style="font-size: var(--text-h2); line-height: 1.08; margin: 0;">
-        How OntoGraph works.<br />
-        <span class="og-muted-line">Five local stages from raw repo to exact lines.</span>
-      </h1>
-      <p style="margin: 0; font-size: var(--text-lead); color: var(--text-secondary);">
-        A dedicated technical deep dive for engineers and researchers. Inspect the smooth 3D execution pipeline and the frozen held-out Phase 3 evaluation underneath.
-      </p>
-    </div>
-
-    <PipelineFlow3D client:load />
-
-    <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem;">
-      <div style="display: grid; gap: 0.45rem; max-width: 66ch;">
-        <h2 style="font-size: var(--text-h2); line-height: 1.1; margin: 0;">
-          Frozen Phase 3 academic evaluation.
-        </h2>
-        <p style="margin: 0; font-size: 0.96rem; color: var(--text-muted);">
-          Evaluated on 1,892 held-out bug-localization cases across 912 repository-family clusters (<code class="font-mono">reports/phase03/test_final_evaluation.md</code>, single seed 42).
-        </p>
+    <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; min-width: 0;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap;">
+        <div style="display: grid; gap: 0.45rem; max-width: 60ch; min-width: 0;">
+          <h1 style="font-size: var(--text-h2); line-height: 1.08; margin: 0;">
+            How OntoGraph works.<br />
+            <span class="og-muted-line">One local graph from raw repo to exact lines.</span>
+          </h1>
+          <p style="margin: 0; font-size: var(--text-lead); color: var(--text-secondary);">
+            Step through all five stages, filter all four ontology planes, and inspect live cross-file edges in one lightweight view.
+          </p>
+        </div>
+        <a href="/setup" class="og-btn og-btn-primary og-btn-sm">
+          <span>Get started</span>
+          <span class="og-arrow" aria-hidden="true">→</span>
+        </a>
       </div>
 
-      <div
-        class="og-glass"
-        style="padding: clamp(1.35rem, 3vw, 2.1rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.75rem;"
-      >
-        <div style="position: relative; padding-top: 0.5rem;">
-          <div
-            aria-hidden="true"
-            style="position: absolute; left: 0; right: 0; top: 2rem; height: 200px; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none;"
-          >
-            <div style="border-top: 1px solid rgba(196, 220, 255, 0.08);" />
-            <div style="border-top: 1px solid rgba(196, 220, 255, 0.08);" />
-            <div style="border-top: 1px solid rgba(196, 220, 255, 0.08);" />
-            <div style="border-top: 1px solid rgba(196, 220, 255, 0.24);" />
-          </div>
-
-          <div style="position: relative; z-index: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 1rem; align-items: end;">
-            {PHASE3_MODELS.map((m) => {
-              const barPx = Math.max(24, Math.round(((m.ndcg - 0.5) / 0.13) * 180));
-              return (
-                <div style="display: grid; gap: 0.55rem; justify-items: center; min-width: 0;">
-                  <div style="height: 200px; width: 100%; max-width: 78px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0.35rem;">
-                    <span class="font-mono" style={`font-size: 0.78rem; font-weight: ${m.highlight ? 600 : 400}; color: ${m.highlight ? "var(--signal-text)" : "var(--text-muted)"};`}>
-                      {m.ndcg.toFixed(4)}
-                    </span>
-                    <div
-                      style={`width: 100%; height: ${barPx}px; border-radius: 4px 4px 0 0; background-color: ${m.highlight ? "#64b8ff" : "#364156"}; ${m.highlight ? "" : "border: 1px solid rgba(196, 220, 255, 0.16); border-bottom: none;"}`}
-                    />
-                  </div>
-                  <div style="text-align: center; display: grid; gap: 0.12rem;">
-                    <span class="font-mono" style={`font-size: 0.78rem; font-weight: ${m.highlight ? 600 : 400}; color: ${m.highlight ? "var(--text)" : "var(--text-secondary)"};`}>
-                      {m.name}
-                    </span>
-                    <span style="font-size: 0.7rem; color: var(--text-dim);">{m.tag}</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        <div class="og-table-wrap">
-          <table class="og-table">
-            <thead>
-              <tr>
-                <th>Model</th>
-                <th class="num">nDCG@10</th>
-                <th class="num">MRR</th>
-                <th class="num">Hit@1</th>
-                <th class="num">Hit@3</th>
-                <th class="num">Hit@10</th>
-                <th class="num">Weights</th>
-              </tr>
-            </thead>
-            <tbody>
-              {PHASE3_MODELS.map((m) => (
-                <tr>
-                  <td>
-                    <span class="font-mono" style={`color: ${m.highlight ? "var(--text)" : "var(--text-secondary)"}; font-weight: ${m.highlight ? 600 : 400};`}>
-                      {m.name}
-                    </span>
-                  </td>
-                  <td class="num font-mono">{m.ndcg.toFixed(4)}</td>
-                  <td class="num font-mono">{m.mrr.toFixed(4)}</td>
-                  <td class="num font-mono">{m.hit1.toFixed(4)}</td>
-                  <td class="num font-mono">{m.hit3.toFixed(4)}</td>
-                  <td class="num font-mono">{m.hit10.toFixed(4)}</td>
-                  <td class="num font-mono">{m.size}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <p style="margin: 0; font-size: 0.8rem; color: var(--text-muted); line-height: 1.6;">
-          Paired repo-family-clustered bootstrap 95% CIs (2,000 resamples): <code class="font-mono">compact_gnn − weighted_bm25 = +0.0630 [+0.0550, +0.0707]</code> (sig +), <code class="font-mono">compact_gnn − mlp_control = +0.0103 [+0.0046, +0.0159]</code> (sig +), <code class="font-mono">compact_gnn − lgb_tuned = +0.0065 [-0.0001, +0.0129]</code> (matched hard-band <code class="font-mono">+0.0068 [+0.0003, +0.0130]</code>). Scope limits: single seed 42; homogenized untyped GNN control was skipped in frozen Phase 3.
-        </p>
-      </div>
+      <HowItWorksUnified client:load />
     </div>
 
     <div
       class="og-glass"
-      style="padding: clamp(1.35rem, 3vw, 2rem); display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.5rem;"
+      style="padding: clamp(1.15rem, 2.5vw, 1.75rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem;"
     >
-      <div style="display: grid; gap: 0.45rem; align-content: start;">
-        <h3 style="margin: 0; font-size: 1.02rem; font-weight: 500;">Immutable OGCSR v1 graph</h3>
-        <p style="margin: 0; font-size: 0.88rem; color: var(--text-muted); line-height: 1.6;">
-          Stores typed nodes (<code class="font-mono">PACKAGE</code>, <code class="font-mono">FILE</code>, <code class="font-mono">SYMBOL</code>, <code class="font-mono">ROUTE</code>, <code class="font-mono">DATA_ENTITY</code>, <code class="font-mono">UNRESOLVED</code>) and static edges in a compact binary CSR layout cached across turns.
-        </p>
-      </div>
-      <div style="display: grid; gap: 0.45rem; align-content: start;">
-        <h3 style="margin: 0; font-size: 1.02rem; font-weight: 500;">Pure-NumPy inference</h3>
-        <p style="margin: 0; font-size: 0.88rem; color: var(--text-muted); line-height: 1.6;">
-          Executes the exact <code class="font-mono">Rel-GATv2</code> weights from <code class="font-mono">ontograph_compact.npz</code> in float32 NumPy/SciPy (max diff <code class="font-mono">2.44e-6</code> vs PyTorch) with <code class="font-mono">torch_imported = False</code>.
-        </p>
-      </div>
-      <div style="display: grid; gap: 0.55rem; align-content: start;">
-        <h3 style="margin: 0; font-size: 1.02rem; font-weight: 500;">Inspect all 4 planes</h3>
-        <p style="margin: 0; font-size: 0.88rem; color: var(--text-muted); line-height: 1.6;">
-          Want to inspect individual Interface, Route, Code, and Data plane nodes from the recorded trace?
-        </p>
-        <div>
-          <a href="/explorer" class="og-link" style="font-size: 0.88rem;">Open 4-plane graph explorer →</a>
+      <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap;">
+        <div style="display: grid; gap: 0.2rem; min-width: 0;">
+          <h2 style="font-size: 1.15rem; line-height: 1.2; margin: 0; letter-spacing: -0.02em;">
+            Frozen Phase 3 academic evaluation
+          </h2>
+          <p style="margin: 0; font-size: 0.82rem; color: var(--text-muted); overflow-wrap: anywhere;">
+            1,892 held-out bug-localization cases · 912 repo-family clusters · seed 42 · zero-based nDCG@10 (0.00–1.00)
+          </p>
         </div>
+        <a href="/docs/models" class="og-inline-link" style="font-size: 0.8rem;">
+          <span>Model details</span>
+          <span class="og-arrow" aria-hidden="true">↗</span>
+        </a>
       </div>
+
+      <div
+        style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0.85rem; align-items: end;"
+      >
+        {PHASE3_MODELS.map((m) => {
+          const barPx = Math.max(12, Math.round(m.ndcg * 124));
+          return (
+            <div style="display: grid; gap: 0.4rem; justify-items: center; min-width: 0;">
+              <div style="height: 146px; width: 100%; max-width: 72px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0.24rem; border-bottom: 1px solid rgba(196, 220, 255, 0.2);">
+                <span class="font-mono" style={`font-size: 0.74rem; font-weight: ${m.highlight ? 600 : 400}; color: ${m.highlight ? "var(--signal-text)" : "var(--text-muted)"};`}>
+                  {m.ndcg.toFixed(4)}
+                </span>
+                <div
+                  style={`width: 100%; height: ${barPx}px; border-radius: 4px 4px 0 0; background-color: ${m.highlight ? "#64b8ff" : "#364156"}; ${m.highlight ? "" : "border: 1px solid rgba(196, 220, 255, 0.16); border-bottom: none;"}`}
+                />
+              </div>
+              <div style="text-align: center; display: grid; gap: 0.08rem; min-width: 0;">
+                <span class="font-mono" style={`font-size: 0.74rem; font-weight: ${m.highlight ? 600 : 400}; color: ${m.highlight ? "var(--text)" : "var(--text-secondary)"}; overflow-wrap: anywhere;`}>
+                  {m.name}
+                </span>
+                <span style="font-size: 0.68rem; color: var(--text-dim);">{m.tag}</span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <details style="border-top: 1px solid var(--border); padding-top: 0.85rem;">
+        <summary
+          class="font-mono"
+          style="cursor: pointer; font-size: 0.76rem; color: var(--text-secondary); list-style: none; display: inline-flex; align-items: center; gap: 0.4rem;"
+        >
+          <span>Show full metrics table & bootstrap 95% CIs</span>
+          <span aria-hidden="true" style="color: var(--signal-text);">+</span>
+        </summary>
+
+        <div style="display: grid; gap: 0.9rem; padding-top: 0.9rem;">
+          <div class="og-table-wrap">
+            <table class="og-table">
+              <thead>
+                <tr>
+                  <th>Model</th>
+                  <th class="num">nDCG@10</th>
+                  <th class="num">MRR</th>
+                  <th class="num">Hit@1</th>
+                  <th class="num">Hit@3</th>
+                  <th class="num">Hit@10</th>
+                  <th class="num">Weights</th>
+                </tr>
+              </thead>
+              <tbody>
+                {PHASE3_MODELS.map((m) => (
+                  <tr>
+                    <td>
+                      <span class="font-mono" style={`color: ${m.highlight ? "var(--text)" : "var(--text-secondary)"}; font-weight: ${m.highlight ? 600 : 400};`}>
+                        {m.name}
+                      </span>
+                    </td>
+                    <td class="num font-mono">{m.ndcg.toFixed(4)}</td>
+                    <td class="num font-mono">{m.mrr.toFixed(4)}</td>
+                    <td class="num font-mono">{m.hit1.toFixed(4)}</td>
+                    <td class="num font-mono">{m.hit3.toFixed(4)}</td>
+                    <td class="num font-mono">{m.hit10.toFixed(4)}</td>
+                    <td class="num font-mono">{m.size}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <p style="margin: 0; font-size: 0.76rem; color: var(--text-muted); line-height: 1.58;">
+            Paired repo-family-clustered bootstrap 95% CIs (2,000 resamples): <code class="font-mono">compact_gnn − weighted_bm25 = +0.0630 [+0.0550, +0.0707]</code> (sig +), <code class="font-mono">compact_gnn − mlp_control = +0.0103 [+0.0046, +0.0159]</code> (sig +), <code class="font-mono">compact_gnn − lgb_tuned = +0.0065 [-0.0001, +0.0129]</code> (not statistically significant). Public MIT wheel defaults to <code class="font-mono">light_c1</code> without bundled weights.
+          </p>
+        </div>
+      </details>
     </div>
   </section>
 </BaseLayout>

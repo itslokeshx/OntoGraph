@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import { Activity, RotateCcw } from "lucide-react";
 import rawTrace from "../../data/demo-trace.json";
 import type { DemoTrace } from "./xrayTypes";
 
@@ -32,6 +33,22 @@ interface ScenarioItem {
   focus: string;
   activeIds: string[];
   summary: string;
+}
+
+interface ChapterPreset {
+  focus: string;
+  activeIds: string[];
+  rotX: number;
+  rotY: number;
+  pulseChain: string[];
+}
+
+export interface FileConstellationStageProps {
+  chapterIndex?: number;
+  embedded?: boolean;
+  compactStatic?: boolean;
+  onManualInteract?: () => void;
+  resetSignal?: number;
 }
 
 const FILE_SPECS: Array<{
@@ -172,6 +189,44 @@ const SCENARIOS: ScenarioItem[] = [
   },
 ];
 
+const CHAPTER_PRESETS: ChapterPreset[] = [
+  {
+    focus: "route",
+    activeIds: ["checkout", "client", "route", "controller", "service", "guard", "gateway", "orders", "test", "mailer"],
+    rotX: 0.14,
+    rotY: -0.2,
+    pulseChain: ["checkout", "client", "route", "controller", "service", "orders"],
+  },
+  {
+    focus: "client",
+    activeIds: ["checkout", "client", "service"],
+    rotX: 0.1,
+    rotY: -0.34,
+    pulseChain: ["checkout", "client", "route"],
+  },
+  {
+    focus: "service",
+    activeIds: ["checkout", "client", "route", "controller", "service", "guard", "orders"],
+    rotX: 0.14,
+    rotY: 0.06,
+    pulseChain: ["checkout", "client", "route", "controller", "service", "guard", "orders"],
+  },
+  {
+    focus: "service",
+    activeIds: ["client", "checkout", "service", "guard"],
+    rotX: 0.08,
+    rotY: 0.22,
+    pulseChain: ["client", "route", "controller", "service", "guard"],
+  },
+  {
+    focus: "client",
+    activeIds: ["client", "checkout", "service", "orders"],
+    rotX: 0.1,
+    rotY: -0.1,
+    pulseChain: ["checkout", "client", "route", "controller", "service", "orders"],
+  },
+];
+
 const KIND_HEX: Record<KindKey, number> = {
   ui: 0xf7faff,
   route: 0x9eb8de,
@@ -198,8 +253,15 @@ function makeSoftGlow(hex: string): THREE.CanvasTexture {
   return t;
 }
 
-export default function FileConstellationStage() {
+export default function FileConstellationStage({
+  chapterIndex,
+  embedded = false,
+  compactStatic = false,
+  onManualInteract,
+  resetSignal = 0,
+}: FileConstellationStageProps = {}) {
   const trace = rawTrace as unknown as DemoTrace;
+  const isChapterControlled = typeof chapterIndex === "number";
 
   const files = useMemo<ConstellationFile[]>(() => {
     const scoreByPath = new Map<string, number>();
@@ -234,17 +296,39 @@ export default function FileConstellationStage() {
 
   const [selectedId, setSelectedId] = useState<string>("service");
   const [scenarioId, setScenarioId] = useState<string | null>("bug");
+  const [manualLock, setManualLock] = useState(false);
   const [webglOk, setWebglOk] = useState(true);
+  const [pulseCount, setPulseCount] = useState(0);
 
   const selectedRef = useRef(selectedId);
   selectedRef.current = selectedId;
   const hoverRef = useRef<string | null>(null);
   const rotRef = useRef({ x: 0.14, y: -0.22 });
   const dragRef = useRef({ active: false, x: 0, y: 0, moved: false });
-  const unfoldRef = useRef(1);
+  const pulseStartRef = useRef<number | null>(null);
+
+  const chapterPreset = isChapterControlled
+    ? CHAPTER_PRESETS[Math.max(0, Math.min(CHAPTER_PRESETS.length - 1, chapterIndex))]
+    : null;
+
+  useEffect(() => {
+    if (resetSignal > 0) {
+      setManualLock(false);
+    }
+  }, [resetSignal]);
+
+  useEffect(() => {
+    if (chapterPreset && !manualLock) {
+      setSelectedId(chapterPreset.focus);
+      rotRef.current = { x: chapterPreset.rotX, y: chapterPreset.rotY };
+    }
+  }, [chapterIndex, chapterPreset, manualLock]);
 
   const activeSet = useMemo(() => {
-    if (scenarioId) {
+    if (chapterPreset && !manualLock) {
+      return new Set(chapterPreset.activeIds);
+    }
+    if (!isChapterControlled && scenarioId) {
       const sc = SCENARIOS.find((s) => s.id === scenarioId);
       if (sc) return new Set(sc.activeIds);
     }
@@ -256,12 +340,33 @@ export default function FileConstellationStage() {
       }
     }
     return s;
-  }, [selectedId, scenarioId]);
+  }, [chapterPreset, manualLock, isChapterControlled, selectedId, scenarioId]);
 
   const activeSetRef = useRef(activeSet);
   activeSetRef.current = activeSet;
 
+  const pulseChainRef = useRef<string[]>(CHAPTER_PRESETS[2].pulseChain);
+  pulseChainRef.current = chapterPreset
+    ? chapterPreset.pulseChain
+    : SCENARIOS[0].activeIds;
+
+  const triggerSignalPulse = () => {
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+    pulseStartRef.current = performance.now();
+    setPulseCount((c) => c + 1);
+  };
+
+  const handleManualPick = (id: string) => {
+    setManualLock(true);
+    setScenarioId(null);
+    setSelectedId(id);
+    onManualInteract?.();
+  };
+
   useEffect(() => {
+    if (compactStatic) return;
     const stage = stageRef.current;
     const reticle = reticleRef.current;
     const labelLayer = labelLayerRef.current;
@@ -400,7 +505,17 @@ export default function FileConstellationStage() {
 
     const edges: EdgeVis[] = [];
     const sparkGeo = new THREE.SphereGeometry(0.036, 10, 10);
-    disposables.push(sparkGeo);
+    const pulseWaveGeo = new THREE.SphereGeometry(0.068, 12, 12);
+    const pulseWaveMat = new THREE.MeshBasicMaterial({
+      color: 0xbfe4ff,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const pulseWaveMesh = new THREE.Mesh(pulseWaveGeo, pulseWaveMat);
+    rig.add(pulseWaveMesh);
+    disposables.push(sparkGeo, pulseWaveGeo, pulseWaveMat);
 
     FILE_LINKS.forEach((link, i) => {
       const va = new THREE.Vector3(...fileById.get(link.from)!.pos);
@@ -437,7 +552,7 @@ export default function FileConstellationStage() {
       const el = document.createElement("div");
       el.className = "font-mono";
       el.style.cssText =
-        "position:absolute;left:0;top:0;font-size:11px;line-height:1.25;padding:3px 8px;border-radius:999px;white-space:nowrap;pointer-events:none;background:rgba(3,3,5,0.84);border:1px solid rgba(247,248,250,0.12);color:#f7f8fa;opacity:0;transition:opacity 140ms cubic-bezier(0.22,1,0.36,1);";
+        "position:absolute;left:0;top:0;font-size:11px;line-height:1.25;padding:3px 8px;border-radius:6px;white-space:nowrap;pointer-events:none;background:rgba(4,6,13,0.88);border:1px solid rgba(210,230,255,0.14);color:#f7f8fa;opacity:0;transition:opacity 140ms cubic-bezier(0.22,1,0.36,1);";
       el.textContent = f.name;
       labelLayer.appendChild(el);
       labelEls.set(f.id, el);
@@ -446,10 +561,27 @@ export default function FileConstellationStage() {
     renderer.domElement.style.display = "block";
     renderer.domElement.style.width = "100%";
     renderer.domElement.style.height = "100%";
+    stage.innerHTML = "";
     stage.appendChild(renderer.domElement);
+
+    let contextLost = false;
+    const onLost = (e: Event) => {
+      e.preventDefault();
+      contextLost = true;
+      stopLoop();
+      setWebglOk(false);
+    };
+    const onRestored = () => {
+      contextLost = false;
+      setWebglOk(true);
+      startLoop();
+    };
+    renderer.domElement.addEventListener("webglcontextlost", onLost, false);
+    renderer.domElement.addEventListener("webglcontextrestored", onRestored, false);
 
     let width = 640;
     let height = 440;
+    let resizeRaf = 0;
     const resize = () => {
       const r = stage.getBoundingClientRect();
       width = Math.max(280, Math.floor(r.width));
@@ -459,6 +591,14 @@ export default function FileConstellationStage() {
       camera.aspect = width / height;
       camera.position.z = width < 520 ? 9.4 : 7.5;
       camera.updateProjectionMatrix();
+    };
+
+    const scheduleResize = () => {
+      if (resizeRaf) window.cancelAnimationFrame(resizeRaf);
+      resizeRaf = window.requestAnimationFrame(() => {
+        resizeRaf = 0;
+        resize();
+      });
     };
 
     const raycaster = new THREE.Raycaster();
@@ -473,9 +613,13 @@ export default function FileConstellationStage() {
       if (dragRef.current.active) {
         const dx = e.clientX - dragRef.current.x;
         const dy = e.clientY - dragRef.current.y;
-        if (Math.abs(dx) + Math.abs(dy) > 2) dragRef.current.moved = true;
+        if (Math.abs(dx) + Math.abs(dy) > 2) {
+          dragRef.current.moved = true;
+          setManualLock(true);
+          onManualInteract?.();
+        }
         rotRef.current.y += dx * 0.0075;
-        rotRef.current.x = Math.max(-0.7, Math.min(0.7, rotRef.current.x + dy * 0.006));
+        rotRef.current.x = Math.max(-0.65, Math.min(0.65, rotRef.current.x + dy * 0.006));
         dragRef.current.x = e.clientX;
         dragRef.current.y = e.clientY;
         stage.style.cursor = "grabbing";
@@ -505,11 +649,14 @@ export default function FileConstellationStage() {
         raycaster.setFromCamera(ptr, camera);
         const hits = raycaster.intersectObjects(hitTargets);
         if (hits.length) {
-          setScenarioId(null);
-          setSelectedId(String(hits[0].object.userData.id));
+          handleManualPick(String(hits[0].object.userData.id));
         }
       }
       stage.style.cursor = hoverRef.current ? "pointer" : "grab";
+    };
+
+    const onDblClick = () => {
+      triggerSignalPulse();
     };
 
     const onLeave = () => {
@@ -517,177 +664,245 @@ export default function FileConstellationStage() {
       dragRef.current.active = false;
     };
 
-    const onScroll = () => {
-      const rect = stage.getBoundingClientRect();
-      const vh = window.innerHeight || 800;
-      const progress = Math.max(0, Math.min(1, (vh - rect.top) / (vh * 0.65)));
-      unfoldRef.current = reduced ? 1 : 0.72 + progress * 0.28;
+    let visible = true;
+    let raf = 0;
+    let running = false;
+    const t0 = performance.now();
+
+    const stopLoop = () => {
+      if (running) {
+        window.cancelAnimationFrame(raf);
+        raf = 0;
+        running = false;
+      }
     };
 
-    let visible = true;
+    const renderFrame = (now: number) => {
+      const dt = Math.max(0, (now - t0) * 0.001);
+      rig.rotation.x += (rotRef.current.x - rig.rotation.x) * 0.08;
+      rig.rotation.y += (rotRef.current.y - rig.rotation.y) * 0.08;
+
+      const focusId = hoverRef.current ?? selectedRef.current;
+      const litSet = hoverRef.current
+        ? (() => {
+            const s = new Set<string>([hoverRef.current!]);
+            for (const l of FILE_LINKS) {
+              if (l.from === hoverRef.current || l.to === hoverRef.current) {
+                s.add(l.from);
+                s.add(l.to);
+              }
+            }
+            return s;
+          })()
+        : activeSetRef.current;
+
+      const pulseDur = 1050;
+      const pulseElapsed =
+        !reduced && pulseStartRef.current !== null ? now - pulseStartRef.current : -1;
+      const pulseActive = pulseElapsed >= 0 && pulseElapsed <= pulseDur;
+      if (pulseStartRef.current !== null && pulseElapsed > pulseDur) {
+        pulseStartRef.current = null;
+      }
+
+      const chain = pulseChainRef.current;
+      const pulseSegCount = Math.max(1, chain.length - 1);
+      const pulseT = pulseActive ? pulseElapsed / pulseDur : -1;
+      const pulseSegFloat = pulseT * pulseSegCount;
+      const pulseSegIdx = Math.min(pulseSegCount - 1, Math.floor(Math.max(0, pulseSegFloat)));
+      const pulseLocalU = Math.max(0.01, Math.min(0.99, pulseSegFloat - pulseSegIdx));
+      const pulseFromId = pulseActive ? chain[pulseSegIdx] : null;
+      const pulseToId = pulseActive ? chain[pulseSegIdx + 1] : null;
+      let wavePositioned = false;
+
+      for (const ev of edges) {
+        const on = hoverRef.current
+          ? ev.link.from === focusId || ev.link.to === focusId
+          : litSet.has(ev.link.from) && litSet.has(ev.link.to);
+        const isPulseEdge =
+          pulseActive &&
+          ((ev.link.from === pulseFromId && ev.link.to === pulseToId) ||
+            (ev.link.to === pulseFromId && ev.link.from === pulseToId));
+
+        if (isPulseEdge) {
+          ev.tubeMat.opacity = 1.0;
+          ev.tubeMat.color.setHex(0xbfe4ff);
+          const uDir = ev.link.from === pulseFromId ? pulseLocalU : 1 - pulseLocalU;
+          ev.curve.getPointAt(Math.max(0.01, Math.min(0.99, uDir)), pTemp);
+          pulseWaveMesh.position.copy(pTemp);
+          pulseWaveMat.opacity = Math.sin(pulseT * Math.PI) * 0.98;
+          wavePositioned = true;
+        } else if (on) {
+          ev.tubeMat.opacity = 0.82;
+          ev.tubeMat.color.setHex(ev.link.hotKind === "frost" ? 0xaec8ea : 0x64b8ff);
+          if (!reduced) {
+            const rawU = (dt * 0.36 + ev.phase) % 1;
+            const u = Math.max(0.01, Math.min(0.99, rawU < 0 ? rawU + 1 : rawU));
+            ev.curve.getPointAt(u, pTemp);
+            ev.spark.position.copy(pTemp);
+            ev.sparkMat.opacity = 0.9;
+          } else {
+            ev.sparkMat.opacity = 0;
+          }
+        } else {
+          ev.tubeMat.opacity = 0.07;
+          ev.tubeMat.color.setHex(0x4a505d);
+          ev.sparkMat.opacity = 0;
+        }
+      }
+      if (!wavePositioned) {
+        pulseWaveMat.opacity = 0;
+      }
+
+      const cands: Array<{ id: string; text: string; x: number; y: number; hot: boolean; prio: number }> = [];
+      let reticleBox: { x: number; y: number; w: number; h: number } | null = null;
+
+      for (const f of files) {
+        const mesh = meshes.get(f.id)!;
+        const mat = mats.get(f.id)!;
+        const glow = glows.get(f.id)!;
+        const isFocus = f.id === focusId;
+        const isLit = litSet.has(f.id);
+        const pulseNodeBoost =
+          pulseActive && (f.id === pulseFromId || f.id === pulseToId) ? 0.55 : 0;
+
+        if (f.kind === "route" && !reduced) mesh.rotation.y = dt * 0.48;
+        mat.opacity = isLit ? 1.0 : 0.14;
+        mat.emissiveIntensity = (isFocus ? 0.95 : isLit ? 0.42 : 0.04) + pulseNodeBoost;
+        const sc = (isFocus ? 1.38 : isLit ? 1.06 : 0.78) + pulseNodeBoost * 0.28;
+        mesh.scale.lerp(tempV.set(sc, sc, sc), 0.14);
+
+        const sm = glow.material as THREE.SpriteMaterial;
+        sm.opacity = Math.min(1, (isFocus ? 0.88 : isLit ? 0.26 : 0.02) + pulseNodeBoost * 0.7);
+        const gs = (isFocus ? 1.12 : 0.66) + pulseNodeBoost * 0.5;
+        glow.scale.set(gs, gs, 1);
+
+        mesh.getWorldPosition(tempV);
+        tempV.project(camera);
+        const sx = (tempV.x * 0.5 + 0.5) * width;
+        const sy = (-tempV.y * 0.5 + 0.5) * height;
+
+        if (isFocus && tempV.z < 1) {
+          reticle.style.opacity = "1";
+          reticle.style.transform = `translate3d(${(sx - 28).toFixed(1)}px, ${(sy - 28).toFixed(1)}px, 0)`;
+          const tag = reticle.querySelector("[data-score]") as HTMLElement | null;
+          if (tag) tag.textContent = f.score;
+          reticleBox = { x: sx - 34, y: sy - 46, w: 68, h: 78 };
+        }
+
+        if (isLit && tempV.z < 1) {
+          cands.push({ id: f.id, text: f.name, x: sx, y: sy, hot: isFocus, prio: isFocus ? 10 : 4 });
+        }
+      }
+
+      cands.sort((a, b) => b.prio - a.prio);
+      const placed: Array<{ x: number; y: number; w: number; h: number }> = [];
+      if (reticleBox) placed.push(reticleBox);
+      const shown = new Set<string>();
+
+      for (const c of cands) {
+        const lw = c.text.length * 6.8 + 20;
+        const lh = 22;
+        const offsetX = c.hot ? 38 : 18;
+        const lx =
+          c.x > width * 0.58
+            ? Math.max(12, c.x - lw - offsetX)
+            : Math.max(12, Math.min(width - lw - 12, c.x + offsetX));
+        let ly = Math.max(14, Math.min(height - lh - 14, c.y - lh / 2));
+        let blocked = false;
+        for (const p of placed) {
+          if (!(lx + lw + 6 < p.x || lx > p.x + p.w + 6 || ly + lh + 4 < p.y || ly > p.y + p.h + 4)) {
+            ly = p.y + p.h + 6;
+            if (ly + lh > height - 10) {
+              ly = Math.max(12, p.y - lh - 6);
+            }
+            if (ly < 10 || ly + lh > height - 10) blocked = true;
+          }
+        }
+        if (blocked && !c.hot) continue;
+        placed.push({ x: lx, y: ly, w: lw, h: lh });
+        shown.add(c.id);
+        const el = labelEls.get(c.id)!;
+        el.style.transform = `translate3d(${lx.toFixed(1)}px, ${ly.toFixed(1)}px, 0)`;
+        el.style.opacity = "1";
+        el.style.borderColor = c.hot ? "rgba(100,184,255,0.78)" : "rgba(210,230,255,0.16)";
+        el.style.color = c.hot ? "#f7f8fa" : "#c5cad4";
+      }
+      for (const [id, el] of labelEls.entries()) {
+        if (!shown.has(id)) el.style.opacity = "0";
+      }
+
+      renderer.render(scene, camera);
+    };
+
+    const tick = (now: number) => {
+      if (!visible || document.hidden || contextLost) {
+        running = false;
+        raf = 0;
+        return;
+      }
+      renderFrame(now);
+      raf = window.requestAnimationFrame(tick);
+    };
+
+    const startLoop = () => {
+      if (running || !visible || document.hidden || contextLost) return;
+      running = true;
+      raf = window.requestAnimationFrame(tick);
+    };
+
     const io = new IntersectionObserver(
       (entries) => {
         visible = entries.some((e) => e.isIntersecting);
+        if (visible) startLoop();
+        else stopLoop();
       },
       { threshold: 0.04 }
     );
     io.observe(stage);
 
-    const ro = new ResizeObserver(resize);
+    const onVisibility = () => {
+      if (document.hidden) stopLoop();
+      else startLoop();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    const ro = new ResizeObserver(scheduleResize);
     ro.observe(stage);
 
     stage.addEventListener("pointermove", onMove);
     stage.addEventListener("pointerdown", onDown);
     stage.addEventListener("pointerup", onUp);
+    stage.addEventListener("dblclick", onDblClick);
     stage.addEventListener("pointerleave", onLeave);
-    window.addEventListener("scroll", onScroll, { passive: true });
 
     resize();
-    onScroll();
-
-    let raf = 0;
-    const t0 = performance.now();
-
-    const render = (now: number) => {
-      if (visible && !document.hidden) {
-        const dt = Math.max(0, (now - t0) * 0.001);
-        const unfold = unfoldRef.current;
-        rig.scale.lerp(tempV.set(unfold, unfold, unfold), 0.1);
-        rig.rotation.x += (rotRef.current.x - rig.rotation.x) * 0.08;
-        rig.rotation.y += (rotRef.current.y - rig.rotation.y) * 0.08;
-
-        const focusId = hoverRef.current ?? selectedRef.current;
-        const litSet = hoverRef.current
-          ? (() => {
-              const s = new Set<string>([hoverRef.current!]);
-              for (const l of FILE_LINKS) {
-                if (l.from === hoverRef.current || l.to === hoverRef.current) {
-                  s.add(l.from);
-                  s.add(l.to);
-                }
-              }
-              return s;
-            })()
-          : activeSetRef.current;
-
-        for (const ev of edges) {
-          const on = hoverRef.current
-            ? ev.link.from === focusId || ev.link.to === focusId
-            : litSet.has(ev.link.from) && litSet.has(ev.link.to);
-          if (on) {
-            ev.tubeMat.opacity = 0.86;
-            ev.tubeMat.color.setHex(ev.link.hotKind === "frost" ? 0xaec8ea : 0x64b8ff);
-            if (!reduced) {
-              const rawU = (dt * 0.4 + ev.phase) % 1;
-              const u = Math.max(0.01, Math.min(0.99, rawU < 0 ? rawU + 1 : rawU));
-              ev.curve.getPointAt(u, pTemp);
-              ev.spark.position.copy(pTemp);
-              ev.sparkMat.opacity = 0.96;
-            } else {
-              ev.sparkMat.opacity = 0;
-            }
-          } else {
-            ev.tubeMat.opacity = 0.07;
-            ev.tubeMat.color.setHex(0x4a505d);
-            ev.sparkMat.opacity = 0;
-          }
-        }
-
-        const cands: Array<{ id: string; text: string; x: number; y: number; hot: boolean; prio: number }> = [];
-        for (const f of files) {
-          const mesh = meshes.get(f.id)!;
-          const mat = mats.get(f.id)!;
-          const glow = glows.get(f.id)!;
-          const isFocus = f.id === focusId;
-          const isLit = litSet.has(f.id);
-
-          if (f.kind === "route" && !reduced) mesh.rotation.y = dt * 0.5;
-          mat.opacity = isLit ? 1.0 : 0.16;
-          mat.emissiveIntensity = isFocus ? 0.95 : isLit ? 0.42 : 0.04;
-          const sc = isFocus ? 1.38 : isLit ? 1.06 : 0.78;
-          mesh.scale.lerp(tempV.set(sc, sc, sc), 0.14);
-
-          const sm = glow.material as THREE.SpriteMaterial;
-          sm.opacity = isFocus ? 0.92 : isLit ? 0.28 : 0.02;
-          const gs = isFocus ? 1.15 : 0.68;
-          glow.scale.set(gs, gs, 1);
-
-          mesh.getWorldPosition(tempV);
-          tempV.project(camera);
-          const sx = (tempV.x * 0.5 + 0.5) * width;
-          const sy = (-tempV.y * 0.5 + 0.5) * height;
-
-          if (isFocus && tempV.z < 1) {
-            reticle.style.opacity = "1";
-            reticle.style.transform = `translate3d(${(sx - 32).toFixed(1)}px, ${(sy - 32).toFixed(1)}px, 0)`;
-            const tag = reticle.querySelector("[data-score]") as HTMLElement | null;
-            if (tag) tag.textContent = f.score;
-          }
-
-          if (isLit && tempV.z < 1) {
-            cands.push({ id: f.id, text: f.name, x: sx, y: sy, hot: isFocus, prio: isFocus ? 10 : 4 });
-          }
-        }
-
-        cands.sort((a, b) => b.prio - a.prio);
-        const placed: Array<{ x: number; y: number; w: number; h: number }> = [];
-        const shown = new Set<string>();
-        for (const c of cands) {
-          const lw = c.text.length * 6.8 + 20;
-          const lh = 22;
-          const lx =
-            c.x > width * 0.62
-              ? Math.max(12, c.x - lw - 16)
-              : Math.max(12, Math.min(width - lw - 12, c.x + 16));
-          let ly = Math.max(14, Math.min(height - lh - 14, c.y - lh / 2));
-          let blocked = false;
-          for (const p of placed) {
-            if (!(lx + lw + 6 < p.x || lx > p.x + p.w + 6 || ly + lh + 4 < p.y || ly > p.y + p.h + 4)) {
-              ly = p.y + p.h + 6;
-              if (ly + lh > height - 10) blocked = true;
-            }
-          }
-          if (blocked && !c.hot) continue;
-          placed.push({ x: lx, y: ly, w: lw, h: lh });
-          shown.add(c.id);
-          const el = labelEls.get(c.id)!;
-          el.style.transform = `translate3d(${lx.toFixed(1)}px, ${ly.toFixed(1)}px, 0)`;
-          el.style.opacity = "1";
-          el.style.borderColor = c.hot ? "rgba(100,184,255,0.78)" : "rgba(210,230,255,0.16)";
-          el.style.color = c.hot ? "#f7f8fa" : "#c5cad4";
-        }
-        for (const [id, el] of labelEls.entries()) {
-          if (!shown.has(id)) el.style.opacity = "0";
-        }
-
-        renderer.render(scene, camera);
-      }
-      raf = window.requestAnimationFrame(render);
-    };
-
     try {
-      render(performance.now());
+      renderFrame(performance.now());
     } catch {
       setWebglOk(false);
       return;
     }
-    raf = window.requestAnimationFrame(render);
+    startLoop();
 
     return () => {
-      window.cancelAnimationFrame(raf);
+      stopLoop();
+      if (resizeRaf) window.cancelAnimationFrame(resizeRaf);
       mq.removeEventListener("change", onMq);
-      window.removeEventListener("scroll", onScroll);
+      document.removeEventListener("visibilitychange", onVisibility);
+      renderer.domElement.removeEventListener("webglcontextlost", onLost);
+      renderer.domElement.removeEventListener("webglcontextrestored", onRestored);
       ro.disconnect();
       io.disconnect();
       stage.removeEventListener("pointermove", onMove);
       stage.removeEventListener("pointerdown", onDown);
       stage.removeEventListener("pointerup", onUp);
+      stage.removeEventListener("dblclick", onDblClick);
       stage.removeEventListener("pointerleave", onLeave);
       for (const d of disposables) d.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === stage) stage.removeChild(renderer.domElement);
     };
-  }, [files]);
+  }, [files, compactStatic]);
 
   const selectedFile = useMemo(
     () => files.find((f) => f.id === selectedId) ?? files[4],
@@ -706,68 +921,72 @@ export default function FileConstellationStage() {
     });
   }, [files, selectedId]);
 
-  const activeScenario = SCENARIOS.find((s) => s.id === scenarioId) ?? null;
+  const activeScenario = !isChapterControlled
+    ? (SCENARIOS.find((s) => s.id === scenarioId) ?? null)
+    : null;
   const skippedPct = Math.round((1 - activeSet.size / files.length) * 100);
+  const showWebgl = !compactStatic && webglOk;
 
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "1.5rem" }}>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          gap: "1rem",
-          flexWrap: "wrap",
-        }}
-      >
-        <div className="og-seg" role="tablist" aria-label="Sample file queries">
-          {SCENARIOS.map((sc) => (
-            <button
-              key={sc.id}
-              type="button"
-              role="tab"
-              aria-selected={scenarioId === sc.id}
-              className="og-seg-btn"
-              onClick={() => {
-                setScenarioId(sc.id);
-                setSelectedId(sc.focus);
-              }}
-            >
-              {sc.label}
-            </button>
-          ))}
-        </div>
-
-        <a
-          href="/how-it-works"
-          className="og-btn og-btn-secondary og-btn-sm"
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "1rem" }}>
+      {!embedded && (
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: "1rem",
+            flexWrap: "wrap",
+          }}
         >
-          Deep dive: How it works
-        </a>
-      </div>
+          <div className="og-tabs-quiet" role="tablist" aria-label="Sample file queries">
+            {SCENARIOS.map((sc) => (
+              <button
+                key={sc.id}
+                type="button"
+                role="tab"
+                aria-selected={scenarioId === sc.id}
+                className="og-tab-quiet"
+                onClick={() => {
+                  setManualLock(false);
+                  setScenarioId(sc.id);
+                  setSelectedId(sc.focus);
+                }}
+              >
+                {sc.label}
+              </button>
+            ))}
+          </div>
+
+          <a href="/how-it-works" className="og-btn og-btn-secondary og-btn-sm">
+            Deep dive: How it works
+          </a>
+        </div>
+      )}
 
       <div
         className="og-glass og-graph-split"
         style={{
           display: "grid",
-          gridTemplateColumns: "minmax(0, 1.28fr) minmax(0, 0.92fr)",
+          gridTemplateColumns: embedded ? "minmax(0, 1fr)" : "minmax(0, 1.28fr) minmax(0, 0.92fr)",
         }}
       >
         <div
           style={{
             position: "relative",
-            height: "clamp(360px, 42vw, 470px)",
-            background: "rgba(3, 3, 5, 0.72)",
-            borderRight: "1px solid var(--border)",
+            height: showWebgl ? (embedded ? "clamp(320px, 34vw, 410px)" : "clamp(360px, 42vw, 470px)") : "auto",
+            background: "rgba(3, 4, 8, 0.78)",
+            borderRight: embedded ? "none" : "1px solid var(--border)",
+            borderBottom: embedded ? "1px solid var(--border)" : "none",
             minWidth: 0,
           }}
         >
-          {webglOk ? (
+          {showWebgl ? (
             <>
               <div
                 ref={stageRef}
                 role="img"
-                aria-label="Interactive 3D file relationship graph. Drag to orbit and click any file to inspect its connected files."
+                aria-label="Interactive 3D file relationship graph. Drag to orbit, click any file to inspect its connected files, or trigger a signal pulse."
                 style={{ width: "100%", height: "100%", touchAction: "none", cursor: "grab" }}
               />
               <div
@@ -777,8 +996,8 @@ export default function FileConstellationStage() {
                   position: "absolute",
                   left: 0,
                   top: 0,
-                  width: "64px",
-                  height: "64px",
+                  width: "56px",
+                  height: "56px",
                   pointerEvents: "none",
                   opacity: 0,
                   border: "1px solid var(--reticle)",
@@ -790,7 +1009,7 @@ export default function FileConstellationStage() {
                   className="font-mono"
                   style={{
                     position: "absolute",
-                    top: "-18px",
+                    top: "-17px",
                     right: 0,
                     fontSize: "10px",
                     color: "var(--text-muted)",
@@ -802,83 +1021,128 @@ export default function FileConstellationStage() {
                 aria-hidden="true"
                 style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "hidden" }}
               />
+              <div
+                style={{
+                  position: "absolute",
+                  left: "0.85rem",
+                  right: "0.85rem",
+                  bottom: "0.75rem",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: "0.5rem",
+                  flexWrap: "wrap",
+                  pointerEvents: "none",
+                }}
+              >
+                <span className="font-mono" style={{ fontSize: "0.7rem", color: "var(--text-dim)" }}>
+                  Drag to orbit · click file to inspect · double-click for signal pulse
+                </span>
+                <div style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", pointerEvents: "auto" }}>
+                  {manualLock && isChapterControlled && (
+                    <button
+                      type="button"
+                      onClick={() => setManualLock(false)}
+                      className="og-btn og-btn-secondary og-btn-sm"
+                      style={{ minHeight: "28px", paddingInline: "0.6rem", fontSize: "0.72rem", gap: "0.3rem" }}
+                    >
+                      <RotateCcw size={12} aria-hidden="true" />
+                      <span>Follow story</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={triggerSignalPulse}
+                    aria-label="Send cobalt signal pulse along active dependency path"
+                    data-pulse-count={pulseCount}
+                    className="og-btn og-btn-secondary og-btn-sm"
+                    style={{ minHeight: "28px", paddingInline: "0.65rem", fontSize: "0.72rem", gap: "0.32rem" }}
+                  >
+                    <Activity size={12} aria-hidden="true" style={{ color: "var(--signal)" }} />
+                    <span>Signal pulse</span>
+                  </button>
+                </div>
+              </div>
             </>
           ) : (
-            <div style={{ padding: "1.5rem", display: "grid", gap: "0.5rem" }}>
-              {files.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => {
-                    setScenarioId(null);
-                    setSelectedId(f.id);
-                  }}
-                  className="font-mono"
-                  style={{
-                    textAlign: "left",
-                    padding: "0.45rem 0.65rem",
-                    borderRadius: "var(--radius-sm)",
-                    border: `1px solid ${f.id === selectedId ? "var(--signal-line)" : "var(--border)"}`,
-                    background: f.id === selectedId ? "var(--signal-soft)" : "transparent",
-                    color: "var(--text)",
-                    fontSize: "0.78rem",
-                    cursor: "pointer",
-                  }}
-                >
-                  {f.name}
-                </button>
-              ))}
+            <div style={{ padding: "1.1rem", display: "grid", gap: "0.5rem" }}>
+              <span className="font-mono" style={{ fontSize: "0.72rem", color: "var(--text-dim)" }}>
+                Interactive module map ({activeSet.size} of {files.length} active)
+              </span>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem" }}>
+                {files.map((f) => {
+                  const active = f.id === selectedId;
+                  const lit = activeSet.has(f.id);
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => handleManualPick(f.id)}
+                      className="font-mono"
+                      style={{
+                        textAlign: "left",
+                        padding: "0.38rem 0.62rem",
+                        borderRadius: "var(--radius-sm)",
+                        border: `1px solid ${active ? "var(--signal-line)" : lit ? "var(--border-strong)" : "var(--border)"}`,
+                        background: active ? "var(--signal-soft)" : "var(--surface-sunk)",
+                        color: active ? "var(--text)" : lit ? "var(--text-secondary)" : "var(--text-dim)",
+                        fontSize: "0.75rem",
+                        cursor: "pointer",
+                      }}
+                    >
+                      {f.name}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>
 
         <div
           style={{
-            padding: "1.6rem 1.75rem",
+            padding: embedded ? "1.15rem 1.3rem" : "1.5rem 1.65rem",
             display: "flex",
             flexDirection: "column",
             justifyContent: "space-between",
-            gap: "1.2rem",
+            gap: "0.95rem",
             minWidth: 0,
-            background: "rgba(6, 7, 11, 0.84)",
+            background: "rgba(6, 8, 14, 0.88)",
           }}
         >
-          <div style={{ display: "grid", gap: "1rem", minWidth: 0 }}>
-            <div style={{ display: "grid", gap: "0.28rem", minWidth: 0 }}>
+          <div style={{ display: "grid", gap: "0.8rem", minWidth: 0 }}>
+            <div style={{ display: "grid", gap: "0.22rem", minWidth: 0 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "0.5rem" }}>
-                <h3 className="font-mono" style={{ margin: 0, fontSize: "1rem", fontWeight: 500 }}>
+                <h3 className="font-mono" style={{ margin: 0, fontSize: "0.96rem", fontWeight: 500 }}>
                   {selectedFile.name}
                 </h3>
                 <span className="og-chip">{selectedFile.kind}</span>
               </div>
-              <span className="font-mono" style={{ fontSize: "0.74rem", color: "var(--text-dim)", wordBreak: "break-all" }}>
+              <span className="font-mono" style={{ fontSize: "0.72rem", color: "var(--text-dim)", wordBreak: "break-all" }}>
                 {selectedFile.path}
               </span>
-              <p style={{ margin: "0.2rem 0 0", fontSize: "0.88rem", color: "var(--text-secondary)" }}>
+              <p style={{ margin: "0.15rem 0 0", fontSize: "0.84rem", color: "var(--text-secondary)" }}>
                 {selectedFile.role}
               </p>
             </div>
 
-            <div style={{ borderTop: "1px solid var(--border)", paddingTop: "0.9rem", display: "grid", gap: "0.45rem" }}>
-              <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
+            <div style={{ borderTop: "1px solid var(--border)", paddingTop: "0.75rem", display: "grid", gap: "0.35rem" }}>
+              <span style={{ fontSize: "0.74rem", color: "var(--text-muted)" }}>
                 Connected files ({directLinks.length})
               </span>
-              <div style={{ display: "grid", gap: "0.2rem" }}>
+              <div style={{ display: "grid", gap: "0.15rem" }}>
                 {directLinks.map(({ other, relation, outgoing }) => (
                   <button
                     key={`${other.id}-${relation}`}
                     type="button"
-                    onClick={() => {
-                      setScenarioId(null);
-                      setSelectedId(other.id);
-                    }}
+                    onClick={() => handleManualPick(other.id)}
                     style={{
                       display: "flex",
                       justifyContent: "space-between",
                       alignItems: "center",
                       gap: "0.75rem",
                       width: "100%",
-                      padding: "0.44rem 0.6rem",
+                      padding: "0.38rem 0.55rem",
                       borderRadius: "var(--radius-sm)",
                       background: "transparent",
                       border: "1px solid transparent",
@@ -894,13 +1158,13 @@ export default function FileConstellationStage() {
                       e.currentTarget.style.backgroundColor = "transparent";
                     }}
                   >
-                    <span className="font-mono" style={{ fontSize: "0.78rem", overflow: "hidden", textOverflow: "ellipsis" }}>
+                    <span className="font-mono" style={{ fontSize: "0.76rem", overflow: "hidden", textOverflow: "ellipsis" }}>
                       {other.name}
                     </span>
                     <span
                       className="font-mono"
                       style={{
-                        fontSize: "0.72rem",
+                        fontSize: "0.7rem",
                         color: outgoing ? "var(--signal-text)" : "var(--structure-text)",
                         flexShrink: 0,
                       }}
@@ -913,14 +1177,14 @@ export default function FileConstellationStage() {
             </div>
 
             {selectedFile.excerpt && (
-              <div style={{ borderTop: "1px solid var(--border)", paddingTop: "0.85rem", display: "grid", gap: "0.35rem", minWidth: 0 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.76rem", color: "var(--text-muted)" }}>
+              <div style={{ borderTop: "1px solid var(--border)", paddingTop: "0.75rem", display: "grid", gap: "0.3rem", minWidth: 0 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.74rem", color: "var(--text-muted)" }}>
                   <span>Redacted excerpt</span>
                   {selectedFile.lines && <span className="font-mono">{selectedFile.lines}</span>}
                 </div>
                 <pre
                   className="og-code-excerpt"
-                  style={{ margin: 0, padding: "0.65rem 0.75rem", fontSize: "0.72rem", maxHeight: "115px" }}
+                  style={{ margin: 0, padding: "0.58rem 0.7rem", fontSize: "0.71rem", maxHeight: "104px" }}
                 >
                   <code>{selectedFile.excerpt}</code>
                 </pre>
@@ -928,18 +1192,16 @@ export default function FileConstellationStage() {
             )}
           </div>
 
-          <div style={{ borderTop: "1px solid var(--border)", paddingTop: "0.85rem", display: "grid", gap: "0.3rem" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "0.75rem" }}>
-              <span className="font-mono" style={{ fontSize: "0.82rem", color: "var(--text)" }}>
-                {activeSet.size} of {files.length} files loaded
-              </span>
-              <span className="og-chip og-chip-signal">{skippedPct}% skipped</span>
-            </div>
-            <p style={{ margin: 0, fontSize: "0.8rem", color: "var(--text-muted)" }}>
-              {activeScenario
-                ? activeScenario.summary
-                : "Drag the graph to orbit or click any connected file to trace its static neighbors."}
-            </p>
+          <div style={{ borderTop: "1px solid var(--border)", paddingTop: "0.7rem", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+            <span className="font-mono" style={{ fontSize: "0.78rem", color: "var(--text-secondary)" }}>
+              {activeSet.size} of {files.length} representative files active
+            </span>
+            <span className="og-chip og-chip-signal font-mono">{skippedPct}% skipped in trace</span>
+            {activeScenario && (
+              <p style={{ margin: 0, width: "100%", fontSize: "0.78rem", color: "var(--text-muted)" }}>
+                {activeScenario.summary}
+              </p>
+            )}
           </div>
         </div>
       </div>

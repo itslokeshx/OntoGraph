@@ -1,28 +1,25 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import WhyOntoGraph from "../components/WhyOntoGraph";
-import FileConstellationStage from "../components/xray/FileConstellationStage";
 import FrontierBenchmarks from "../components/FrontierBenchmarks";
-import CopyButton from "../components/CopyButton";
-import manifest from "../data/install_manifest.json";
-
-const installCmd = manifest.platforms.linux.install.recommended;
-const verifyCmd = "ontograph status";
+import HomeFlowStrip from "../components/HomeFlowStrip";
+import HomeInstallCard from "../components/HomeInstallCard";
 ---
 
 <BaseLayout
-  title="OntoGraph — Local Codebase Intelligence MCP Server"
-  description="Stop burning tokens on blind repo scans. Pure-NumPy GNN ranking, SQLite/FTS5 graph index, and zero-spill Markdown context on local CPU."
+  title="OntoGraph — Local Code Intelligence for AI Coding Agents"
+  description="Local code intelligence for AI coding agents. Find relevant code, trace dependencies, and spend fewer tokens on CPU."
   dimBackdrop={false}
 >
   <section
+    data-og-spec="hero · 0 kB Three.js · local WebGL backdrop"
     style="
       position: relative;
-      min-height: 100svh;
+      min-height: min(94svh, 860px);
       display: flex;
       align-items: center;
-      padding-top: calc(var(--header-h) + clamp(2rem, 5vw, 4rem));
-      padding-bottom: clamp(3.5rem, 8vw, 6rem);
+      padding-top: calc(var(--header-h) + clamp(2rem, 5vw, 3.5rem));
+      padding-bottom: clamp(3rem, 7vw, 5rem);
     "
   >
     <div
@@ -31,29 +28,45 @@ const verifyCmd = "ontograph status";
         position: absolute;
         inset: 0;
         pointer-events: none;
-        background-color: rgba(4, 6, 13, 0.34);
+        background: radial-gradient(62% 72% at 24% 52%, rgba(4, 6, 13, 0.56) 0%, rgba(4, 6, 13, 0.14) 68%, rgba(4, 6, 13, 0) 100%);
       "
     />
     <div class="og-container" style="position: relative; z-index: 1;">
-      <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.55rem; max-width: 54ch;">
-        <h1 style="font-size: var(--text-hero); line-height: 1.02; margin: 0; letter-spacing: -0.04em;">
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.4rem; max-width: 760px;">
+        <h1
+          class="og-hero-reveal"
+          style="font-size: var(--text-hero); line-height: 1.03; margin: 0; letter-spacing: -0.04em; max-width: 15.5ch;"
+        >
           Show your agent<br />
           <span class="og-muted-line">where the bug lives.</span>
         </h1>
 
-        <p style="margin: 0; font-size: var(--text-lead); color: var(--text-secondary); max-width: 48ch;">
-          Local-first, CPU-only codebase intelligence MCP server — Pure-NumPy Rel-GATv2 GNN ranking (511.6 KB, 10.5 ms cold), SQLite/FTS5 + OGCSR v1 dependency graph, structural imports across Python, JS/TS, Go, Rust, Java/Kotlin, and C/C++, and &le; 9,800 B zero-spill Markdown.
+        <p
+          class="og-hero-reveal-d1"
+          style="margin: 0; font-size: var(--text-lead); color: var(--text-secondary); max-width: 44ch; line-height: 1.58; text-shadow: 0 1px 10px rgba(4, 6, 13, 0.72);"
+        >
+          Local code intelligence for AI coding agents. Find relevant code, trace dependencies, and spend fewer tokens.
         </p>
 
-        <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; padding-top: 0.35rem;">
-          <a href="#setup" class="og-btn og-btn-primary">Get started</a>
+        <div
+          class="og-hero-reveal-d2"
+          style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 0.9rem; padding-top: 0.3rem;"
+        >
+          <a href="#setup" class="og-btn og-btn-primary">
+            <span>Get started</span>
+            <span class="og-arrow" aria-hidden="true">→</span>
+          </a>
           <a href="#benchmarks" class="og-btn og-btn-secondary">View benchmarks</a>
+          <a href="/how-it-works" class="og-inline-link" style="margin-left: 0.25rem;">
+            <span>How it works</span>
+            <span class="og-arrow" aria-hidden="true">→</span>
+          </a>
         </div>
       </div>
     </div>
   </section>
 
-  <section id="why" class="og-section">
+  <section id="why" class="og-section" data-og-spec="why · 4 structural invariants · 1,605 B catalog">
     <div class="og-container">
       <div class="og-section-head">
         <h2>
@@ -61,96 +74,37 @@ const verifyCmd = "ontograph status";
           <span class="og-muted-line">Stop paying for redundant file reads.</span>
         </h2>
         <p>
-          Coding agents waste input tokens grepping blind and re-reading large files. OntoGraph compiles a local dependency graph on CPU and ships only the exact connected code.
+          Coding agents burn context grepping blind, reading whole files for small changes, and ingesting raw test logs. OntoGraph builds local structure on CPU so they start with exact evidence.
         </p>
       </div>
       <WhyOntoGraph client:visible />
     </div>
   </section>
 
-  <section id="benchmarks" class="og-section">
+  <section id="benchmarks" class="og-section" data-og-spec="benchmarks · V2 Hybrid · 48/96 paired trials">
     <div class="og-container">
-      <div class="og-section-head">
+      <div class="og-section-head" style="margin-bottom: clamp(1.35rem, 2.5vw, 1.9rem);">
         <h2>
           With vs. without OntoGraph.<br />
-          <span class="og-muted-line">Measured across small, medium, and 75K repos.</span>
+          <span class="og-muted-line">Live V2 Hybrid and repository-scale results.</span>
         </h2>
         <p>
-          In 48 matched live trials using OpenCode v2.6.6 and MiMo V2.6 Flash Free, OntoGraph V2 Hybrid used 27.65% fewer total tokens per solved task (-48.29% fresh input, -89.1% terminal output bytes, 12/12 vs 10/12 solved; -3.80% across all 96 scheduled trials including 37 provider rate limits). Phase K live checks also observed +14.3% tokens on a small 38-file bug fix and -57.4% on a multi-file trace. Historical blind headless agy A/B evaluations below also compare compact Markdown MCP (1,605 B tools/list result) across 697 to 73,771-file repos.
+          Side-by-side comparison of native agent runs against OntoGraph across live tasks and 697 to 73,771-file codebases.
         </p>
       </div>
       <FrontierBenchmarks client:visible />
     </div>
   </section>
 
-  <section id="connect" class="og-section">
+  <section id="how-it-works-preview" class="og-section" data-og-spec="pipeline · 5 local stages · 0 external LLMs">
     <div class="og-container">
-      <div class="og-section-head">
-        <h2>
-          How files are connected.<br />
-          <span class="og-muted-line">Imports, calls, routes, and data writes.</span>
-        </h2>
-        <p>
-          Drag to orbit or click any file. Static graph edges let your agent walk straight from a UI button or HTTP route to the faulty backend handler.
-        </p>
-      </div>
-      <FileConstellationStage client:visible />
+      <HomeFlowStrip client:visible />
     </div>
   </section>
 
-  <section id="setup" class="og-section">
+  <section id="setup" class="og-section" data-og-spec="setup · 2 CLI commands · manifest v2.0.0">
     <div class="og-container">
-      <div
-        class="og-glass"
-        style="
-          max-width: 820px;
-          margin-inline: auto;
-          padding: clamp(1.75rem, 4vw, 3rem);
-          display: grid;
-          grid-template-columns: minmax(0, 1fr);
-          gap: 1.45rem;
-        "
-      >
-        <div style="display: grid; gap: 0.5rem; text-align: center; justify-items: center;">
-          <h2 style="font-size: var(--text-h2); line-height: 1.08; margin: 0;">
-            Setup in under a minute.
-          </h2>
-          <p style="margin: 0; color: var(--text-secondary); font-size: var(--text-lead); max-width: 52ch;">
-            Install once with <code class="font-mono">uv</code>, then connect your MCP client with <code class="font-mono">ontograph setup</code>. Zero PyTorch on CPU.
-          </p>
-        </div>
-
-        <pre class="og-code-well" style="margin: 0; padding: 1.1rem 1.25rem;"><code>{installCmd}</code></pre>
-
-        <div
-          style="
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
-            gap: 0.75rem;
-            padding: 0.85rem 1rem;
-            border-radius: var(--radius-md);
-            background: var(--surface-sunk);
-            border: 1px solid var(--border);
-          "
-        >
-          <div style="display: grid; gap: 0.18rem; min-width: 0;">
-            <span style="font-size: 0.78rem; color: var(--text-muted);">Check configured agents, live host connection, and indexing status</span>
-            <code class="font-mono" style="font-size: 0.8rem; color: var(--structure-text);">{verifyCmd}</code>
-          </div>
-          <CopyButton client:visible text={verifyCmd} label="Copy verify" />
-        </div>
-
-        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.75rem;">
-          <CopyButton client:visible text={installCmd} label="Copy install & setup" />
-          <a href="/setup" class="og-btn og-btn-primary">Client tabs &amp; rules</a>
-        </div>
-
-        <p style="margin: 0; text-align: center; font-size: 0.82rem; color: var(--text-muted);">
-          After PyPI publication, install simplifies to <code class="font-mono" style="color: var(--structure-text);">uv tool install ontograph-mcp</code> + <code class="font-mono" style="color: var(--structure-text);">ontograph setup</code>. Reopen your coding agent and ask normal questions.
-        </p>
-      </div>
+      <HomeInstallCard client:visible />
     </div>
   </section>
 </BaseLayout>
