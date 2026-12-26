@@ -185,6 +185,7 @@ def generate_client_config(
     workspace: str | Path,
     *,
     command: str = "ontograph",
+    command_prefix_args: tuple[str, ...] = (),
     transport: Literal["stdio", "streamable-http"] = "stdio",
     url: str = "http://127.0.0.1:8765/mcp",
     server_name: str = "ontograph",
@@ -221,15 +222,18 @@ def generate_client_config(
         if (cid in ("antigravity", "gemini-cli") or eff_wire_format == "markdown")
         else None
     )
-    args = _stdio_args(
-        ws_arg,
-        mode=bug_mode,
-        budget=budget,
-        allowed_roots=use_roots,
-        output_mode=stdio_output_mode,
-        wire_format=eff_wire_format,
-        tool_profile=eff_tool_profile,
-    )
+    args = [
+        *command_prefix_args,
+        *_stdio_args(
+            ws_arg,
+            mode=bug_mode,
+            budget=budget,
+            allowed_roots=use_roots,
+            output_mode=stdio_output_mode,
+            wire_format=eff_wire_format,
+            tool_profile=eff_tool_profile,
+        ),
+    ]
     notes: list[str] = [
         "Copy or merge this snippet safely — OntoGraph preserves unrelated IDE configs "
         "and JSONC comments.",

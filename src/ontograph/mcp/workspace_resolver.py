@@ -392,6 +392,7 @@ class WorkspaceStateRegistry:
                 max_concurrent_requests=self._template.max_concurrent_requests,
                 rate_limit_per_minute=self._template.rate_limit_per_minute,
                 request_timeout_s=self._template.request_timeout_s,
+                initial_cold_wait_s=self._template.initial_cold_wait_s,
                 expansion_ttl_s=self._template.expansion_ttl_s,
                 max_expansion_handles=self._template.max_expansion_handles,
                 log_file=self._template.log_file,

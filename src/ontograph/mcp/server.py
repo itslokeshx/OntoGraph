@@ -257,6 +257,35 @@ def _session_scope(ctx: Context[Any, Any] | None, state: MCPAppState | None = No
     return "mcp"
 
 
+def _supports_progress_notifications(ctx: Context[Any, Any] | None) -> bool:
+    """Return True only when the current MCP request supplies a progress token/callback."""
+    if ctx is None:
+        return False
+    try:
+        has_rc = hasattr(ctx, "request_context")
+        has_sess = hasattr(ctx, "session")
+        if not has_rc and not has_sess:
+            return callable(getattr(ctx, "report_progress", None))
+        rc = getattr(ctx, "request_context", None)
+        meta = getattr(rc, "meta", None) if rc is not None else getattr(ctx, "meta", None)
+        if meta is not None and getattr(meta, "progressToken", None) is not None:
+            return True
+        sess = getattr(ctx, "session", None)
+        if sess is not None:
+            outbound = getattr(sess, "_request_outbound", None)
+            if outbound is not None:
+                import mcp.server.session as _mcp_sess
+
+                ptok_fn = getattr(_mcp_sess, "progress_token_of", None)
+                if callable(ptok_fn) and ptok_fn(outbound) is not None:
+                    return True
+                if getattr(outbound, "_progress_cb", None) is not None:
+                    return True
+    except Exception:
+        return False
+    return False
+
+
 async def _emit_lifecycle_progress(
     state: MCPAppState,
     ctx: Context[Any, Any] | None,
@@ -264,8 +293,9 @@ async def _emit_lifecycle_progress(
     last_key: tuple[str, str, int, int] | None = None,
     summary_override: dict[str, Any] | None = None,
 ) -> tuple[str, str, int, int] | None:
-    if ctx is None:
+    if not _supports_progress_notifications(ctx):
         return last_key
+    assert ctx is not None
     try:
         summary = summary_override if summary_override is not None else state.lifecycle.progress()
         cur_key = (
@@ -300,19 +330,34 @@ async def _run_bounded(
     try:
         with anyio.fail_after(state.config.request_timeout_s):
             done = state.lifecycle.initial_done
-            if wait_initial and not done.is_set() and not state.lifecycle.has_generation():
+            if (
+                wait_initial
+                and not done.is_set()
+                and not state.lifecycle.has_generation()
+                and state.config.initial_cold_wait_s > 0.0
+            ):
+                # Trigger background auto-index only when explicitly configured on the server.
+                if state.config.auto_index:
+                    state.lifecycle.ensure_started(force_reconcile=False)
                 remaining = anyio.current_effective_deadline() - anyio.current_time()
-                timeout = max(0.0, min(2.5, remaining - 0.05))
+                # Leave >=0.5s headroom before request deadline for provisional fallback/status.
+                headroom = 0.5 if remaining > 1.0 else 0.05
+                timeout = max(
+                    0.0,
+                    min(float(state.config.initial_cold_wait_s), remaining - headroom),
+                )
                 until = anyio.current_time() + timeout
                 last_key: tuple[str, str, int, int] | None = None
                 with anyio.move_on_after(timeout):
                     async with state.initial_wait_lock:
-                        while not done.is_set():
-                            last_key = await _emit_lifecycle_progress(state, ctx, last_key=last_key)
+                        while not done.is_set() and not state.lifecycle.has_generation():
+                            last_key = await _emit_lifecycle_progress(
+                                state, ctx, last_key=last_key
+                            )
                             left = max(0.0, until - anyio.current_time())
                             if left <= 0.0:
                                 break
-                            await anyio.to_thread.run_sync(done.wait, min(0.25, left))
+                            await anyio.to_thread.run_sync(done.wait, min(0.20, left))
             async with sem:
                 result = await anyio.to_thread.run_sync(fn)
             if report_status_progress:
@@ -1713,12 +1758,19 @@ def build_http_app(
 def run_stdio(config: MCPServerConfig) -> None:
     """Run STDIO MCP server cleanly with all operational logs isolated to stderr."""
     mcp, app_state = build_mcp_server(config)
+    registered_tools = (
+        len(COMPACT_TOOL_DESCRIPTIONS)
+        if config.tool_profile == "compact"
+        else len(TOOL_DESCRIPTIONS)
+    )
     log_event(
         app_state.logger,
         logging.INFO,
         "mcp.start",
         transport="stdio",
-        tools=len(TOOL_DESCRIPTIONS),
+        tools=registered_tools,
+        tool_profile=config.tool_profile,
+        wire_format=config.wire_format,
     )
     try:
         # mcp==2.4.0 stdio_server() natively claims fd 0/1 and diverts stray stdout/fd 1 to stderr.

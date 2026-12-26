@@ -1289,24 +1289,99 @@ def _build_bug_evidence_bundle(
     return extra_spans, ctx_edges, rel_tests, notes, eof_paths
 
 
+def _safe_read_provisional_file(
+    jail: Any,
+    abs_path: Path,
+    *,
+    max_file_bytes: int,
+    remaining_total_bytes: int,
+) -> tuple[bytes | None, bool]:
+    """Safely open & read a bounded regular workspace file using O_NOFOLLOW + jail containment.
+
+    Returns `(raw_bytes, skipped_due_to_budget)`.
+    """
+    import os
+    import stat
+
+    cap = min(max_file_bytes, remaining_total_bytes)
+    if cap <= 0:
+        return None, True
+    try:
+        lst = os.lstat(abs_path)
+    except OSError:
+        return None, False
+    if stat.S_ISLNK(lst.st_mode) or not stat.S_ISREG(lst.st_mode):
+        return None, False
+    if lst.st_size <= 0:
+        return None, False
+    if lst.st_size > cap:
+        return None, True
+    if not jail.contains_real_path(abs_path):
+        return None, False
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+        | getattr(os, "O_BINARY", 0)
+    )
+    try:
+        fd = os.open(abs_path, flags)
+    except OSError:
+        return None, False
+    try:
+        fst = os.fstat(fd)
+        if not stat.S_ISREG(fst.st_mode) or fst.st_size <= 0:
+            return None, False
+        if fst.st_size > cap:
+            return None, True
+        chunks: list[bytes] = []
+        total = 0
+        while total < cap:
+            chunk = os.read(fd, min(65536, cap - total))
+            if not chunk:
+                break
+            total += len(chunk)
+            chunks.append(chunk)
+        raw = b"".join(chunks)
+        # Skip binary content cleanly.
+        if b"\x00" in raw[:4096]:
+            return None, False
+        return raw, False
+    finally:
+        os.close(fd)
+
+
 def _quick_unindexed_lexical_fallback(
     root: Path,
     query: str,
     symbols: tuple[str, ...],
     *,
-    max_files: int = 1500,
-    deadline_s: float = 0.25,
+    authorizer: Any | None = None,
+    max_files: int = 800,
+    max_total_bytes: int = 8 * 1024 * 1024,
+    max_file_bytes: int = 128 * 1024,
+    deadline_s: float = 0.40,
+    cancel_event: Any | None = None,
+    lifecycle_summary: dict[str, Any] | None = None,
 ) -> str | None:
-    """Bounded read-only lexical scan returning provisional hits while full index builds."""
+    """Bounded, jail-enforced provisional lexical scan while the full index builds.
+
+    Enforces `WorkspaceJail`, `O_NOFOLLOW` symlink rejection on both files and directories,
+    `.gitignore`/`.ontographignore` exclusions, binary/secret filtering, file + total-byte caps,
+    cancellation, and wall-time deadline. Never pretends partial scans are exhaustive.
+    """
     import os
+    import stat
 
     from ontograph.config import IndexPolicy
     from ontograph.context_packing.markdown_renderer import (
         MAX_INLINE_MARKDOWN_BYTES,
         clamp_inline_markdown,
     )
+    from ontograph.index.inventory import _is_ignored, _load_dir_gitignore
     from ontograph.inputs.security import redact_production_text
     from ontograph.retrieval.lexical import tokenize_query_terms
+    from ontograph.workspace import WorkspaceJail
 
     raw_q = " ".join(p for p in (query, *symbols) if p).strip()
     terms = [t.lower() for t in tokenize_query_terms(raw_q)[:12] if len(t) >= 3]
@@ -1317,35 +1392,102 @@ def _quick_unindexed_lexical_fallback(
         ".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs",
         ".go", ".rs", ".java", ".kt", ".c", ".h", ".cpp", ".cc", ".hpp", ".cs", ".rb", ".php",
     }
-    deadline = time.perf_counter() + deadline_s
-    root_resolved = root.resolve()
+    jail = authorizer.jail if authorizer is not None else WorkspaceJail(root)
+    root_resolved = jail.root
+    deadline = time.perf_counter() + max(0.05, float(deadline_s))
     scored: list[tuple[int, str, list[str]]] = []
     scanned = 0
+    bytes_read = 0
+    truncated_scan = False
+    ignore_cache: dict[str, Any] = {}
+
+    def _ignore_stack_for(rel_dir: str) -> list[tuple[str, Any]]:
+        stack: list[tuple[str, Any]] = []
+        cur = root_resolved
+        parts = [p for p in rel_dir.split("/") if p] if rel_dir else []
+        for idx in range(len(parts) + 1):
+            pref = "/".join(parts[:idx])
+            if pref not in ignore_cache:
+                ignore_cache[pref] = _load_dir_gitignore(cur) if policy.respect_gitignore else None
+            spec = ignore_cache[pref]
+            if spec is not None:
+                stack.append((pref, spec))
+            if idx < len(parts):
+                cur = cur / parts[idx]
+        return stack
+
     for dirpath, dirnames, filenames in os.walk(root_resolved, followlinks=False):
-        if time.perf_counter() >= deadline or scanned >= max_files:
+        if (
+            (cancel_event is not None and cancel_event.is_set())
+            or time.perf_counter() >= deadline
+            or scanned >= max_files
+            or bytes_read >= max_total_bytes
+        ):
+            truncated_scan = True
             break
-        dirnames[:] = [d for d in sorted(dirnames) if d not in policy.excluded_dirs and d != ".git"]
+        dp = Path(dirpath)
+        try:
+            rel_dir = "" if dp == root_resolved else dp.relative_to(root_resolved).as_posix()
+        except ValueError:
+            dirnames[:] = []
+            continue
+        ig_stack = _ignore_stack_for(rel_dir)
+
+        kept_dirs: list[str] = []
+        for d in sorted(dirnames):
+            if d == ".git" or d in policy.excluded_dirs:
+                continue
+            if policy.exclude_build_dirs and d in policy.build_dirs:
+                continue
+            if not policy.include_hidden and d.startswith("."):
+                continue
+            cand_dir = dp / d
+            try:
+                if stat.S_ISLNK(os.lstat(cand_dir).st_mode):
+                    continue
+            except OSError:
+                continue
+            if not jail.contains_real_path(cand_dir):
+                continue
+            sub_rel = f"{rel_dir}/{d}" if rel_dir else d
+            if ig_stack and _is_ignored(sub_rel, True, ig_stack):
+                continue
+            kept_dirs.append(d)
+        dirnames[:] = kept_dirs
+
         for fn in sorted(filenames):
-            if time.perf_counter() >= deadline or scanned >= max_files:
+            if (
+                (cancel_event is not None and cancel_event.is_set())
+                or time.perf_counter() >= deadline
+                or scanned >= max_files
+                or bytes_read >= max_total_bytes
+            ):
+                truncated_scan = True
                 break
+            if not policy.include_hidden and fn.startswith("."):
+                continue
             suf = Path(fn).suffix.lower()
             if suf not in code_exts:
                 continue
-            abs_p = Path(dirpath) / fn
-            try:
-                rel = abs_p.relative_to(root_resolved).as_posix()
-            except ValueError:
-                continue
+            abs_p = dp / fn
+            rel = f"{rel_dir}/{fn}" if rel_dir else fn
             if is_secret_relative_path(rel):
                 continue
-            try:
-                st = abs_p.stat()
-                if st.st_size <= 0 or st.st_size > 256 * 1024:
-                    continue
-                txt = abs_p.read_bytes().decode("utf-8", errors="ignore")
-            except OSError:
+            if ig_stack and _is_ignored(rel, False, ig_stack):
+                continue
+            raw_bytes, skipped_budget = _safe_read_provisional_file(
+                jail,
+                abs_p,
+                max_file_bytes=max_file_bytes,
+                remaining_total_bytes=max_total_bytes - bytes_read,
+            )
+            if skipped_budget:
+                truncated_scan = True
+            if raw_bytes is None:
                 continue
             scanned += 1
+            bytes_read += len(raw_bytes)
+            txt = raw_bytes.decode("utf-8", errors="replace")
             low = txt.lower()
             rel_low = rel.lower()
             score = 0
@@ -1368,12 +1510,19 @@ def _quick_unindexed_lexical_fallback(
     if not scored:
         return None
     scored.sort(key=lambda item: (-item[0], item[1]))
+    lc_st = str((lifecycle_summary or {}).get("st", "INDEXING"))
+    lc_proc = int((lifecycle_summary or {}).get("proc", 0) or 0)
+    lc_disc = int((lifecycle_summary or {}).get("disc", 0) or 0)
+    prog_note = f", indexed={lc_proc}/{lc_disc}" if lc_disc > 0 else ""
+    exhaust_note = "partial bounded scan (not exhaustive)" if truncated_scan else "bounded scan"
     out = [
-        "# Bug Localization (PROVISIONAL_UNINDEXED, fast_scan)",
-        "> Full graph index is still building in the background; showing provisional lexical hits.",
+        f"# Bug Localization (PROVISIONAL_UNINDEXED, state={lc_st}{prog_note})",
+        f"> [PROVISIONAL_UNINDEXED] Full graph index is not ready yet; showing unverified "
+        f"lexical hits from a {exhaust_note} ({scanned} files, {bytes_read // 1024} KiB). "
+        "Next action: retry once indexing reaches READY (check expand_context(handle='status')).",
     ]
     for rk, (_sc, rel, hits) in enumerate(scored[:5], start=1):
-        out.append(f"\n## #{rk} {rel} [PROVISIONAL]")
+        out.append(f"\n## #{rk} {rel} [PROVISIONAL_UNINDEXED]")
         if hits:
             red_h, _, _ = redact_production_text("\n".join(hits))
             out.append(f"```\n{red_h}\n```")
@@ -1428,6 +1577,7 @@ def handle_locate_bug(
 
         ready_meta = get_index_ready_meta(state.authorizer.root, cache_dir=state.cache_dir)
         if not ready_meta.get("ready"):
+            lc = state.lifecycle.progress()
             if (
                 state.config.wire_format == "markdown"
                 and (args.query.strip() or args.symbols)
@@ -1436,6 +1586,8 @@ def handle_locate_bug(
                     state.authorizer.root,
                     args.query,
                     tuple(args.symbols),
+                    authorizer=state.authorizer,
+                    lifecycle_summary=lc,
                 )
                 if prov_md:
                     return CallToolResult(
@@ -1443,7 +1595,6 @@ def handle_locate_bug(
                         structured_content=None,
                         is_error=False,
                     )
-            lc = state.lifecycle.progress()
             building = (
                 not state.lifecycle.initial_done.is_set() and not state.lifecycle.has_generation()
             )
