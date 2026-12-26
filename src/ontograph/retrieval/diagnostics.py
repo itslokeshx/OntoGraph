@@ -119,6 +119,7 @@ def is_benign_secret_or_type(prefix_or_sep: str, val: str) -> bool:
         return True
     return (
         ":" in prefix_or_sep
+        and "=" not in prefix_or_sep
         and "'" not in prefix_or_sep
         and '"' not in prefix_or_sep
         and (core in _TYPE_ANNOTATION_TOKENS or core.startswith(_TYPE_GENERIC_PREFIXES))

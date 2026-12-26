@@ -46,6 +46,7 @@ def verify_edit_ready_span(
     redacted: bool = False,
     compacted: bool = False,
     freshness: str | None = "verified",
+    expected_text: str | None = None,
 ) -> bool:
     """Return True iff a span is verbatim, fresh, unredacted, complete, and line-exact."""
     if not text or not snapshot_id:
@@ -57,7 +58,13 @@ def verify_edit_ready_span(
     if not complete or folded or partial or redacted or compacted:
         return False
     norm = text.replace("\r\n", "\n").replace("\r", "\n")
+    if expected_text is not None:
+        exp_norm = expected_text.replace("\r\n", "\n").replace("\r", "\n")
+        if norm != exp_norm:
+            return False
     if norm.count("\n") + 1 != (line_end - line_start + 1):
+        return False
+    if any(ord(ch) < 32 and ch not in ("\n", "\t") for ch in norm):
         return False
     return not any(m in norm for m in _OMISSION_MARKERS)
 

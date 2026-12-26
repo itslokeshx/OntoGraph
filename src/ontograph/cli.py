@@ -2401,6 +2401,34 @@ def build_parser() -> argparse.ArgumentParser:
     p_comp.add_argument("--json", action="store_true")
     p_comp.set_defaults(func=_cmd_compress)
 
+    p_run = sub.add_parser(
+        "run",
+        help="Run a command (shell=False) with streaming output compression and recovery",
+    )
+    p_run.add_argument("--max-bytes", type=int, default=4096)
+    p_run.add_argument("--workspace", default=".")
+    p_run.add_argument("--cache-dir", default=None)
+    p_run.add_argument("--raw", action="store_true", help="Direct raw passthrough (no compression)")
+    p_run.add_argument("--force-compress", action="store_true")
+    p_run.add_argument("--session", default="")
+    p_run.add_argument("--json", action="store_true")
+    p_run.add_argument("cmd", nargs=argparse.REMAINDER)
+    p_run.set_defaults(func=_cmd_run)
+
+    p_rec = sub.add_parser(
+        "recover", help="Recover redacted omitted output from a previous `ontograph run` handle"
+    )
+    p_rec.add_argument("handle")
+    p_rec.add_argument("--workspace", default=".")
+    p_rec.add_argument("--cache-dir", default=None)
+    p_rec.add_argument("--session", default="")
+    p_rec.add_argument("--lines", default=None, help="Line range START:END (1-based)")
+    p_rec.add_argument("--search", default=None, help="Search term in stored redacted output")
+    p_rec.add_argument("--group", type=int, default=None, help="Omitted diagnostic group ID")
+    p_rec.add_argument("--max-bytes", type=int, default=4096)
+    p_rec.add_argument("--json", action="store_true")
+    p_rec.set_defaults(func=_cmd_recover)
+
     p_roi = sub.add_parser("roi", help="Show cumulative local token and estimated cost savings")
     p_roi.add_argument("--workspace", default=".")
     p_roi.add_argument("--cache-dir", default=None)
@@ -2515,15 +2543,98 @@ def _cmd_skeleton(args: argparse.Namespace) -> int:
 
 
 def _cmd_compress(args: argparse.Namespace) -> int:
-    from ontograph.intelligence.v2_tools import compress_cli_output
+    from ontograph.intelligence.terminal import READ_CHUNK_BYTES, StreamingTerminalCompressor
 
+    comp = StreamingTerminalCompressor(
+        max_bytes=int(args.max_bytes), force_compress=True, capture_recovery=False
+    )
     if args.file:
-        raw_text = Path(args.file).read_text(encoding="utf-8", errors="replace")
+        with Path(args.file).open("rb") as fh:
+            while chunk := fh.read(READ_CHUNK_BYTES):
+                comp.feed(chunk, stream="stdout")
     else:
-        raw_text = sys.stdin.read()
-    md, stats = compress_cli_output(raw_text, max_bytes=int(args.max_bytes))
-    _emit({"ok": True, "stats": stats, "markdown": md}, as_json=bool(args.json), human_text=md)
+        src = getattr(sys.stdin, "buffer", None)
+        if src is not None:
+            while chunk := src.read(READ_CHUNK_BYTES):
+                comp.feed(chunk, stream="stdout")
+        else:
+            comp.feed_text(sys.stdin.read(), stream="stdout")
+    res = comp.finish()
+    stats = {
+        "raw_bytes": res.raw_bytes,
+        "compressed_bytes": res.compressed_bytes,
+        "reduction_pct": int(round(res.reduction_pct)),
+        "lines_in": res.lines_in,
+        "lines_out": res.lines_out,
+        "redacted_count": res.redacted_count,
+        "omitted_groups": res.omitted_groups,
+    }
+    _emit(
+        {"ok": True, "stats": stats, "markdown": res.markdown},
+        as_json=bool(args.json),
+        human_text=res.markdown,
+    )
     return 0
+
+
+def _cmd_run(args: argparse.Namespace) -> int:
+    import io
+
+    from ontograph.intelligence.terminal import run_wrapped_command
+
+    buf_out = io.BytesIO() if args.json else None
+    buf_err = io.BytesIO() if args.json else None
+    rc, meta = run_wrapped_command(
+        list(args.cmd),
+        workspace=args.workspace,
+        cache_dir=Path(args.cache_dir) if args.cache_dir else None,
+        max_bytes=int(args.max_bytes),
+        raw_passthrough=bool(args.raw),
+        force_compress=bool(args.force_compress),
+        session_id=str(args.session or ""),
+        stdout_io=buf_out,
+        stderr_io=buf_err,
+    )
+    if args.json:
+        if buf_out is not None and "markdown" not in meta:
+            meta["output"] = buf_out.getvalue().decode("utf-8", "replace")
+        if buf_err is not None and buf_err.tell() > 0:
+            meta["stderr"] = buf_err.getvalue().decode("utf-8", "replace")
+        print(json.dumps(meta, indent=2, default=str))
+    return rc
+
+
+def _cmd_recover(args: argparse.Namespace) -> int:
+    from ontograph.config import default_workspace_cache_dir, workspace_id_for
+    from ontograph.intelligence.terminal import TerminalRecoveryStore
+    from ontograph.workspace import WorkspaceJail
+
+    ws_root = WorkspaceJail(args.workspace).root
+    cdir = Path(args.cache_dir) if args.cache_dir else default_workspace_cache_dir(ws_root)
+    ls: int | None = None
+    le: int | None = None
+    if args.lines:
+        try:
+            parts = str(args.lines).split(":", 1)
+            ls = int(parts[0])
+            le = int(parts[1]) if len(parts) == 2 and parts[1] else ls + 79
+        except ValueError:
+            err = {"ok": False, "status": "INVALID_ARGS", "error": "invalid --lines START:END"}
+            _emit(err, as_json=bool(args.json), human_text="error: invalid --lines START:END")
+            return 2
+    res = TerminalRecoveryStore(cdir).recover(
+        args.handle,
+        workspace_id=workspace_id_for(ws_root),
+        session_id=str(args.session or ""),
+        line_start=ls,
+        line_end=le,
+        search=args.search,
+        group_index=args.group,
+        max_bytes=int(args.max_bytes),
+    )
+    human = str(res.get("markdown") or f"error: {res.get('status')} ({res.get('error')})")
+    _emit(res, as_json=bool(args.json), human_text=human)
+    return 0 if res.get("ok") else 1
 
 
 def _cmd_roi(args: argparse.Namespace) -> int:

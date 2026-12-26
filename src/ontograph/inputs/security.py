@@ -21,7 +21,8 @@ _ENV_SECRET_RE = re.compile(
     r"SESSION_?SECRET|JWT_?SECRET|CLIENT_?SECRET|SECRET_?KEY|PRIVATE_?KEY_?PASS|"
     r"DB_?PASS(?:WORD)?|PGPASSWORD|REDIS_?PASS(?:WORD)?|MYSQL_?PWD|"
     r"CREDENTIAL|PASSWORD|PASSWD|TOKEN|SECRET))"
-    r"(\s*[:=]\s*['\"]?)([^\s'\",;&]{4,256})"
+    r"((?:\s*:\s*[A-Za-z0-9_\[\]|.<>]{1,32})?\s*=\s*['\"]?|\s*:\s*['\"]?)"
+    r"([^\s'\",;&]{4,256})"
 )
 _SLACK_TOKEN_RE = re.compile(r"\bxox[bpars]-[A-Za-z0-9-]{16,128}\b")
 _GITLAB_TOKEN_RE = re.compile(r"\bglpat-[A-Za-z0-9_-]{16,128}\b")

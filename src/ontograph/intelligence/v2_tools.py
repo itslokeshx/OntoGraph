@@ -19,25 +19,10 @@ from ontograph.context_packing.markdown_renderer import (
 )
 from ontograph.graph.lifted import rank_lifted_repo_map
 from ontograph.graph.ontology import NodeKind, RelationFamily
-from ontograph.inputs.security import redact_production_text
-from ontograph.retrieval.diagnostics import _ANSI_RE, _normalize_template
 from ontograph.retrieval.lexical import is_test_path
 
 _SAFE_GIT_REF_RE = re.compile(r"^[A-Za-z0-9_./~^@{}:\-]{1,96}$")
 _HUNK_HDR_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
-_CLI_SIGNAL_RE = re.compile(
-    r"(?i)(?:^\s*(?:FAILED|FAIL|ERROR|FATAL|CRITICAL|E\s+|panic:|Traceback|Caused by:|at\s+\S+)|"
-    r"(?:^|[\s\[(|:])(?:ERROR|FATAL|CRITICAL|FAILED|FAIL)(?:[\s\]):|-]|$)|"
-    r"\b(?:error\s+TS\d+|TS\d{4}:|AssertionError|TypeError|ValueError|RuntimeError|"
-    r"SyntaxError|NullPointerException|Segmentation fault|Exception|Traceback|panic:|"
-    r"timeout|timed out|refused|denied|rejected|failed|failure|panicked at|exit code [1-9])\b|"
-    r'\.[cm]?[jt]sx?:\d+|File "[^"]+", line \d+|\.(?:py|go|rs|java|kt|cpp|c|h):\d+)'
-)
-_CLI_SUMMARY_RE = re.compile(
-    r"(?i)\b(?:\d+\s+(?:passed|failed|skipped|errors?|warnings?)|"
-    r"test result:|tests?:|suites?:|build (?:failed|succeeded)|compiled|finished in)\b"
-)
-_CLI_ALL_NUM_RE = re.compile(r"\b\d+\b")
 
 
 def build_file_skeleton(
@@ -314,9 +299,12 @@ def compress_cli_output(
     raw_text: str,
     *,
     max_bytes: int = 4096,
+    argv: Sequence[str] = (),
+    exit_code: int | None = None,
 ) -> tuple[str, dict[str, int]]:
-    """Distill noisy test/build/server stdout by ~90-98% while keeping failures & summaries."""
-    raw_bytes = len(raw_text.encode("utf-8", "replace"))
+    """Distill noisy test/build/server stdout using the unified Phase G streaming compressor."""
+    from ontograph.intelligence.terminal import StreamingTerminalCompressor
+
     if not raw_text.strip():
         return "# Compressed Output (EMPTY)", {
             "raw_bytes": 0,
@@ -324,84 +312,27 @@ def compress_cli_output(
             "reduction_pct": 0,
             "lines_in": 0,
             "lines_out": 0,
+            "redacted_count": 0,
+            "omitted_groups": 0,
         }
-
-    redacted, red_cnt, _ = redact_production_text(raw_text)
-    lines = [_ANSI_RE.sub("", ln).rstrip() for ln in redacted.splitlines()]
-    lines_in = len(lines)
-
-    tpl_counts: dict[str, int] = defaultdict(int)
-    tpls: list[str] = []
-    for ln in lines:
-        s = ln.strip()
-        tpl = _CLI_ALL_NUM_RE.sub("<N>", _normalize_template(s)) if s else ""
-        tpls.append(tpl)
-        if tpl:
-            tpl_counts[tpl] += 1
-
-    signal_lines: list[str] = []
-    summary_lines: list[str] = []
-    seen_sig_tpl: set[str] = set()
-    tail_start = max(0, lines_in - 8)
-
-    for idx, (ln, tpl) in enumerate(zip(lines, tpls, strict=True)):
-        s = ln.strip()
-        if not s:
-            continue
-        is_sig = bool(_CLI_SIGNAL_RE.search(s))
-        is_sum = bool(_CLI_SUMMARY_RE.search(s)) or idx >= tail_start
-        if is_sig:
-            if tpl in seen_sig_tpl and tpl_counts[tpl] > 2:
-                continue
-            seen_sig_tpl.add(tpl)
-            rep = f" (x{tpl_counts[tpl]})" if tpl_counts[tpl] > 1 else ""
-            signal_lines.append(f"L{idx + 1}: {s[:220]}{rep}")
-        elif is_sum and len(summary_lines) < 12:
-            if tpl and tpl_counts[tpl] >= 3 and not _CLI_SUMMARY_RE.search(s):
-                continue
-            summary_lines.append(f"L{idx + 1}: {s[:220]}")
-
-    repeated_noise = [
-        (cnt, tpl)
-        for tpl, cnt in sorted(tpl_counts.items(), key=lambda kv: (-kv[1], kv[0]))
-        if cnt >= 3 and not _CLI_SIGNAL_RE.search(tpl)
-    ][:5]
-
-    out: list[str] = [
-        f"# Compressed Output (raw={raw_bytes:,} B, lines={lines_in}, redactions={red_cnt})"
-    ]
-    if signal_lines:
-        out.append("\n## Errors, Failures & Diagnostics")
-        out.extend(f"- {s}" for s in signal_lines[:40])
-    if summary_lines:
-        out.append("\n## Summary / Tail")
-        out.extend(f"- {s}" for s in summary_lines[:10])
-    if repeated_noise:
-        out.append("\n## Collapsed Repeated Noise")
-        for cnt, tpl in repeated_noise:
-            out.append(f"- [x{cnt}] {tpl[:120]}")
-    if not signal_lines and not summary_lines:
-        # Preserve head + tail if completely generic output
-        sample = [ln.strip()[:200] for ln in lines if ln.strip()]
-        out.append("\n## Output Preview")
-        for s in sample[:8]:
-            out.append(f"- {s}")
-        if len(sample) > 12:
-            out.append(f"- ... ({len(sample) - 12} lines omitted)")
-            for s in sample[-4:]:
-                out.append(f"- {s}")
-
-    md = clamp_inline_markdown("\n".join(out), max_bytes)
-    comp_bytes = len(md.encode("utf-8", "replace"))
-    red_pct = int(round((1.0 - (comp_bytes / max(1, raw_bytes))) * 100.0)) if raw_bytes > 0 else 0
+    comp = StreamingTerminalCompressor(
+        argv=argv,
+        max_bytes=max_bytes,
+        force_compress=True,
+        capture_recovery=False,
+    )
+    comp.feed_text(raw_text, stream="stdout")
+    res = comp.finish(exit_code=exit_code)
     stats = {
-        "raw_bytes": raw_bytes,
-        "compressed_bytes": comp_bytes,
-        "reduction_pct": max(0, red_pct),
-        "lines_in": lines_in,
-        "lines_out": len(md.splitlines()),
+        "raw_bytes": res.raw_bytes,
+        "compressed_bytes": res.compressed_bytes,
+        "reduction_pct": int(round(res.reduction_pct)),
+        "lines_in": res.lines_in,
+        "lines_out": res.lines_out,
+        "redacted_count": res.redacted_count,
+        "omitted_groups": res.omitted_groups,
     }
-    return md, stats
+    return res.markdown, stats
 
 
 def render_repo_map_markdown(
