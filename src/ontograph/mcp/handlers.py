@@ -483,6 +483,7 @@ def format_call_tool_result(
     omit_tests: bool = False,
     edit_ready: bool | None = None,
     line_numbers: bool | None = None,
+    max_bytes: int | None = None,
 ) -> CallToolResult:
     """Wrap packed `ontograph-pack-v1` output cleanly without duplicating payload bytes."""
     use_structured: bool
@@ -511,6 +512,7 @@ def format_call_tool_result(
             omit_tests=omit_tests,
             edit_ready=eff_er,
             line_numbers=eff_ln,
+            max_bytes=max_bytes,
         )
         if wire_format == "markdown"
         else raw.decode("utf-8")
@@ -745,6 +747,7 @@ def handle_get_task_context(
             output_mode=mode,
             protocol_version=protocol_version,
             wire_format=state.config.wire_format,
+            max_bytes=pol.max_bytes,
         )
         deliv_tc = (
             len(str(getattr(res_tc.content[0], "text", "")).encode("utf-8", "replace"))
@@ -801,6 +804,7 @@ def _build_bug_evidence_bundle(
     force: bool = False,
     impact_callers_out: list[tuple[str, str, int]] | None = None,
     already_in_ctx_out: list[str] | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> tuple[
     dict[str, list[EvidenceSpan]],
     list[tuple[str, str, str, str, str, str]],
@@ -817,6 +821,8 @@ def _build_bug_evidence_bundle(
     notes: list[str] = []
     eof_paths: set[str] = set()
     if not loc.candidates or not loc.snapshot_id:
+        return extra_spans, ctx_edges, rel_tests, notes, eof_paths
+    if cancel_event is not None and cancel_event.is_set():
         return extra_spans, ctx_edges, rel_tests, notes, eof_paths
 
     q_terms = {t.lower() for t in tokenize_query_terms(query_text)}
@@ -1002,6 +1008,10 @@ def _build_bug_evidence_bundle(
         from ontograph.context_packing.excerpts import compact_verbose_docstrings
 
         for idx_c, choice in enumerate(choices[: (5 if md_deep else 4)]):
+            if cancel_event is not None and cancel_event.is_set():
+                break
+            if deadline is not None and time.perf_counter() >= deadline and idx_c > 0:
+                break
             is_prim = idx_c == 0
             if not is_prim and not want_bundle:
                 continue
@@ -1069,15 +1079,24 @@ def _build_bug_evidence_bundle(
                 ex_item = (ls_o, le_o, text_o, red_o, comp_o, whole_o)
             if ex_item[2]:
                 ls_o, le_o, text_o, red_o, comp_o, whole_o = ex_item
-                if md_deep:
-                    text_o = compact_verbose_docstrings(
+                did_comp_o = False
+                if md_deep and not folded_o and (
+                    not is_prim or len(text_o.encode("utf-8", "replace")) > 4_200
+                ):
+                    compacted_o = compact_verbose_docstrings(
                         text_o,
                         ls_o,
                         hash_comments=choice.path.endswith((".py", ".rb", ".sh")),
                     )
+                    if compacted_o != text_o:
+                        text_o = compacted_o
+                        did_comp_o = True
+                        comp_o = False
+                        whole_o = False
                 inc_o = (
                     (not comp_o)
                     and (not folded_o)
+                    and (not did_comp_o)
                     and (ls_o == le_o)
                     and (
                         choice.end > choice.start
@@ -1163,15 +1182,22 @@ def _build_bug_evidence_bundle(
                         max_lines=alt_max_lines,
                     )
                     if alt_txt:
-                        if md_deep:
-                            alt_txt = compact_verbose_docstrings(
+                        alt_did_comp = False
+                        if md_deep and not alt_f:
+                            alt_compacted = compact_verbose_docstrings(
                                 alt_txt,
                                 alt_ls,
                                 hash_comments=choice.path.endswith((".py", ".rb", ".sh")),
                             )
+                            if alt_compacted != alt_txt:
+                                alt_txt = alt_compacted
+                                alt_did_comp = True
+                                alt_c = False
+                                alt_w = False
                         alt_inc = (
                             (not alt_c)
                             and (not alt_f)
+                            and (not alt_did_comp)
                             and (alt_ls == alt_le)
                             and (alt.end > alt.start)
                         )
@@ -1321,12 +1347,16 @@ def _build_bug_evidence_bundle(
                     if (c_ls, c_le) in bundled_keys:
                         continue
                     c_txt = "\n".join(host_ch.lines[c_ls - 1 : c_le])
+                    c_comp = True
                     if md_deep:
-                        c_txt = compact_verbose_docstrings(
+                        c_compacted = compact_verbose_docstrings(
                             c_txt,
                             c_ls,
                             hash_comments=host_path.endswith((".py", ".rb", ".sh")),
                         )
+                        if c_compacted != c_txt:
+                            c_txt = c_compacted
+                            c_comp = False
                     if (
                         not c_txt.strip()
                         or len(c_txt.encode("utf-8", "replace")) > max_callee_bytes
@@ -1360,8 +1390,8 @@ def _build_bug_evidence_bundle(
                                 focus_line=c_ls,
                                 provenance="callee",
                                 text=c_txt,
-                                complete=True,
-                                partial=False,
+                                complete=c_comp,
+                                partial=not c_comp,
                                 redacted=False,
                             ),
                             concepts=frozenset(c_terms_b),
@@ -1377,16 +1407,21 @@ def _build_bug_evidence_bundle(
                     )
                     bundled_count += 1
 
-        if want_bundle and deep_budget and ctx_edges:
+        if want_bundle and ctx_edges and not (cancel_event is not None and cancel_event.is_set()):
             from ontograph.context_packing.excerpts import fold_oversized_function
             from ontograph.retrieval.lexical import is_test_path, is_vendor_or_example_path
 
             seed_set_p = set(top_paths[:2])
             existing_keys = {pc.key for pc in plan_candidates}
+            max_xfile = 2 if deep_budget else 1
             xfile_added = 0
             xfile_seen: set[tuple[str, str]] = set()
             for sq, sp, rname, dq, dp, _ev in ctx_edges:
-                if xfile_added >= 2:
+                if xfile_added >= max_xfile:
+                    break
+                if cancel_event is not None and cancel_event.is_set():
+                    break
+                if deadline is not None and time.perf_counter() >= deadline:
                     break
                 if rname not in (
                     "CALLS",
@@ -1456,7 +1491,7 @@ def _build_bug_evidence_bundle(
                     k_x = f"{nbr_path}:{n_qn}:{n_ls}"
                     if k_x in existing_keys:
                         continue
-                    x_cap = 2800 if md_deep else 2000
+                    x_cap = 2800 if md_deep else (2000 if deep_budget else 1400)
                     seg_txt = "\n".join(raw_lines[n_ls - 1 : n_le])
                     x_folded = False
                     x_complete = True
@@ -2241,6 +2276,7 @@ def handle_locate_bug(
                     force=args.force,
                     impact_callers_out=impact_callers,
                     already_in_ctx_out=already_in_ctx,
+                    cancel_event=eff_cancel,
                 )
                 for rn in route_extra_notes:
                     if rn not in ev_notes:
@@ -2368,6 +2404,10 @@ def handle_locate_bug(
                         ev_notes.append("repeat_query_already_delivered_spans_omitted")
         else:
             q_terms_dedup = set()
+        rm_fresh = str(ready_meta.get("freshness") or "verified")
+        rm_dirty = int(ready_meta.get("dirty_count", 0) or 0)
+        if rm_fresh == "verified" and any("stale" in n.lower() for n in ev_notes):
+            rm_fresh = "stale"
         doc, raw, _ = pack_bug_localization(
             loc,
             pack_pol,
@@ -2378,11 +2418,22 @@ def handle_locate_bug(
             outline_entries=outline_entries,
             impact_callers=impact_callers,
             already_in_context=already_in_ctx,
+            freshness=rm_fresh,
+            dirty_count=rm_dirty,
         )
         if state.config.wire_format == "markdown":
-            from ontograph.context_packing.markdown_renderer import cap_bug_markdown_doc
+            from ontograph.context_packing.markdown_renderer import (
+                MAX_INLINE_MARKDOWN_BYTES,
+                cap_bug_markdown_doc,
+            )
 
-            doc, _pre_md = cap_bug_markdown_doc(doc, omit_tests=not args.include_tests)
+            doc, _pre_md = cap_bug_markdown_doc(
+                doc,
+                omit_tests=not args.include_tests,
+                edit_ready=True,
+                line_numbers=True,
+                max_bytes=min(MAX_INLINE_MARKDOWN_BYTES, pack_pol.max_bytes),
+            )
         cand_sha = {c.path: c.sha256 for c in loc.candidates}
         delivered: dict[str, tuple[int, int]] = {}
         delivered_complete: dict[str, bool] = {}
@@ -2401,7 +2452,7 @@ def handle_locate_bug(
                 p_str = str(packed_paths[it["p"]])
                 delivered[p_str] = (int(it["ls"]), int(it["le"]))
                 delivered_complete[p_str] = bool(it.get("complete"))
-                if it.get("folded"):
+                if it.get("folded") or it.get("compacted"):
                     delivered_folded.add(p_str)
                 elif it.get("complete") or it.get("whole"):
                     prim_sp_list = extra_spans.get(p_str)
@@ -2414,6 +2465,7 @@ def handle_locate_bug(
                     if (
                         isinstance(sp_it, dict)
                         and not sp_it.get("folded")
+                        and not sp_it.get("compacted")
                         and sp_it.get("complete")
                         and sp_it.get("sym")
                         and isinstance(sp_it.get("ls"), int)
@@ -2537,6 +2589,7 @@ def handle_locate_bug(
             protocol_version=protocol_version,
             wire_format=state.config.wire_format,
             omit_tests=not args.include_tests,
+            max_bytes=pack_pol.max_bytes,
         )
         deliv_b = (
             len(str(getattr(res_tool.content[0], "text", "")).encode("utf-8", "replace"))
@@ -2831,6 +2884,7 @@ def handle_find_symbol(
             output_mode=mode,
             protocol_version=protocol_version,
             wire_format=state.config.wire_format,
+            max_bytes=pol.max_bytes,
         )
         deliv_fs = (
             len(str(getattr(res_fs.content[0], "text", "")).encode("utf-8", "replace"))
@@ -3018,6 +3072,7 @@ def handle_trace_dependencies(
             output_mode=mode,
             protocol_version=protocol_version,
             wire_format=state.config.wire_format,
+            max_bytes=pol.max_bytes,
         )
         deliv_td = (
             len(str(getattr(res_td.content[0], "text", "")).encode("utf-8", "replace"))
@@ -3107,6 +3162,7 @@ def handle_expand_context(
             protocol_version=protocol_version,
             is_error=is_err,
             wire_format=state.config.wire_format,
+            max_bytes=pol.max_bytes,
         )
         if not is_err:
             deliv_ex = (

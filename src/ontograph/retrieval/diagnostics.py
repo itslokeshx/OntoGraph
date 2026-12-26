@@ -60,6 +60,71 @@ BENIGN_SECRET_SENTINELS: frozenset[str] = frozenset(
         "stale",
     }
 )
+_TYPE_ANNOTATION_TOKENS: frozenset[str] = frozenset(
+    {
+        "str",
+        "string",
+        "bytes",
+        "byte",
+        "int",
+        "float",
+        "bool",
+        "boolean",
+        "number",
+        "any",
+        "unknown",
+        "never",
+        "object",
+        "dict",
+        "list",
+        "tuple",
+        "set",
+        "void",
+        "char",
+        "&str",
+        "usize",
+        "isize",
+        "i32",
+        "i64",
+        "u32",
+        "u64",
+        "f32",
+        "f64",
+    }
+)
+_TYPE_GENERIC_PREFIXES: tuple[str, ...] = (
+    "optional[",
+    "union[",
+    "annotated[",
+    "sequence[",
+    "mapping[",
+    "dict[",
+    "list[",
+    "tuple[",
+    "option<",
+    "result<",
+    "promise<",
+    "record<",
+    "readonly<",
+    "vec<",
+)
+
+
+def is_benign_secret_or_type(prefix_or_sep: str, val: str) -> bool:
+    """Return True for benign sentinel words or unquoted colon type annotations."""
+    if val.startswith("[REDACTED"):
+        return True
+    core = val.rstrip("),}];:").lower()
+    if core in BENIGN_SECRET_SENTINELS:
+        return True
+    return (
+        ":" in prefix_or_sep
+        and "'" not in prefix_or_sep
+        and '"' not in prefix_or_sep
+        and (core in _TYPE_ANNOTATION_TOKENS or core.startswith(_TYPE_GENERIC_PREFIXES))
+    )
+
+
 _DB_URL_RE = re.compile(r"([a-z][a-z0-9+.-]{1,16}://[^:\s/@]{1,64}:)([^@\s/]{1,128})(@)")
 _QUERY_SECRET_RE = re.compile(
     r"(?i)([?&](?:token|api_?key|access_?token|secret|password|sig|signature|key)=)([^&\s'\"]{2,256})"
@@ -261,8 +326,7 @@ class Redactor:
         if "key" in low or "token" in low or "secret" in low or "pass" in low:
 
             def _mask_header(m: re.Match[str]) -> str:
-                val = m.group(2)
-                if val.startswith("[REDACTED") or val.lower() in BENIGN_SECRET_SENTINELS:
+                if is_benign_secret_or_type(m.group(1), m.group(2)):
                     return m.group(0)
                 self.redaction_count += 1
                 return f"{m.group(1)}[REDACTED]"

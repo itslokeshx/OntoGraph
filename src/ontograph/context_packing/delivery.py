@@ -124,7 +124,8 @@ def record_packed_delivery(
             ):
                 ls_i, le_i = int(it["ls"]), int(it["le"])
                 delivered_primary[p_str] = (ls_i, le_i)
-                if not it.get("folded"):
+                exact_it = count_exact_lines(ex) == (le_i - ls_i + 1)
+                if not it.get("folded") and not it.get("compacted") and exact_it:
                     inc = bool(it.get("partial") and ls_i == le_i and not it.get("complete"))
                     _mark(
                         p_str,
@@ -135,7 +136,7 @@ def record_packed_delivery(
                         inc_line=inc,
                     )
             for sp in it.get("spans", ()):
-                if not isinstance(sp, dict) or sp.get("folded"):
+                if not isinstance(sp, dict) or sp.get("folded") or sp.get("compacted"):
                     continue
                 sp_ex = sp.get("ex")
                 if (
@@ -145,6 +146,8 @@ def record_packed_delivery(
                     and isinstance(sp.get("le"), int)
                 ):
                     s_ls, s_le = int(sp["ls"]), int(sp["le"])
+                    if count_exact_lines(sp_ex) != (s_le - s_ls + 1):
+                        continue
                     s_inc = bool(sp.get("partial") and s_ls == s_le and not sp.get("complete"))
                     _mark(p_str, s_ls, s_le, sp_ex, eof=False, inc_line=s_inc)
                     if session_scope and sp.get("complete") and sp.get("sym"):
@@ -281,26 +284,30 @@ def record_packed_delivery(
                 and 0 <= p_idx < len(packed_paths)
             ):
                 p_str = str(packed_paths[p_idx])
-                ln = m.get("l")
-                if isinstance(ln, list) and len(ln) == 2:
-                    ls_i, le_i = int(ln[0]), int(ln[1])
+                if isinstance(m.get("ls"), int) and isinstance(m.get("le"), int):
+                    ls_i, le_i = int(m["ls"]), int(m["le"])
                 else:
-                    ls_i = int(m.get("ls", 1))
-                    le_i = int(m.get("le", ls_i + max(0, count_exact_lines(ex) - 1)))
-                inc = bool(m.get("partial") and ls_i == le_i and not m.get("complete"))
-                _mark(p_str, ls_i, max(ls_i, le_i), ex, eof=False, inc_line=inc)
-                if session_scope and m.get("complete") and m.get("q"):
-                    store.record_delivered_symbol_span(
-                        workspace_id=workspace_id,
-                        snapshot_id=snapshot_id,
-                        path=p_str,
-                        qualname=str(m["q"]),
-                        line_start=ls_i,
-                        line_end=max(ls_i, le_i),
-                        content_sha256=sha_map.get(p_str, ""),
-                        principal_id=principal_id,
-                        session_scope=session_scope,
-                    )
+                    ln = m.get("l")
+                    if isinstance(ln, list) and len(ln) == 2 and m.get("complete"):
+                        ls_i, le_i = int(ln[0]), int(ln[1])
+                    else:
+                        ls_i = int(m.get("ls", 1))
+                        le_i = ls_i + max(0, count_exact_lines(ex) - 1)
+                if count_exact_lines(ex) == (le_i - ls_i + 1):
+                    inc = bool(m.get("partial") and ls_i == le_i and not m.get("complete"))
+                    _mark(p_str, ls_i, max(ls_i, le_i), ex, eof=False, inc_line=inc)
+                    if session_scope and m.get("complete") and not m.get("partial") and m.get("q"):
+                        store.record_delivered_symbol_span(
+                            workspace_id=workspace_id,
+                            snapshot_id=snapshot_id,
+                            path=p_str,
+                            qualname=str(m["q"]),
+                            line_start=ls_i,
+                            line_end=max(ls_i, le_i),
+                            content_sha256=sha_map.get(p_str, ""),
+                            principal_id=principal_id,
+                            session_scope=session_scope,
+                        )
 
     if session_scope and delivered_symbols:
         for d_path, d_qual, d_ls, d_le, d_sha in delivered_symbols:

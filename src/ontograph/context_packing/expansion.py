@@ -405,6 +405,47 @@ class BudgetedExpansionStore:
                     return True, r_h
             return False, ""
 
+    def _trim_uncovered_range(
+        self,
+        workspace_id: str,
+        snapshot_id: str,
+        path: str,
+        ls: int,
+        le: int,
+        principal_id: str | None = None,
+        content_sha256: str | None = None,
+        family_id: str | None = None,
+    ) -> tuple[int, int, bool]:
+        """Trim already-delivered leading/trailing lines; return (new_ls, new_le, trimmed)."""
+        now = time.monotonic()
+        sha12 = (content_sha256 or "")[:12]
+        key = (workspace_id, snapshot_id, principal_id or "", family_id or "", path)
+        with self._lock:
+            self._prune(now)
+            rec = self._sent.get(key)
+            if rec is None or rec[1] <= now:
+                return ls, le, False
+            n_ls, n_le = ls, le
+            changed = False
+            for _ in range(len(rec[0])):
+                step = False
+                for r_s, r_e, r_h, _r_eof in rec[0]:
+                    if sha12 and r_h and r_h != sha12:
+                        continue
+                    if r_s <= n_ls <= r_e < n_le:
+                        n_ls = r_e + 1
+                        changed = True
+                        step = True
+                    elif n_ls < r_s <= n_le <= r_e:
+                        n_le = r_s - 1
+                        changed = True
+                        step = True
+                if not step or n_ls > n_le:
+                    break
+            if n_ls > n_le:
+                return ls, le, False
+            return n_ls, n_le, changed
+
     def _was_sent(
         self,
         workspace_id: str,
@@ -906,6 +947,7 @@ class BudgetedExpansionStore:
             le = max(ls, min(ls + 79, req_le))
 
             covered, sent_sha = (False, "")
+            trimmed_overlap = False
             if not force:
                 covered, sent_sha = self._sent_sha_if_covered(
                     workspace_id,
@@ -917,6 +959,19 @@ class BudgetedExpansionStore:
                     file_sha,
                     family_id=fam_id,
                 )
+                if not covered:
+                    new_ls, new_le, trimmed_overlap = self._trim_uncovered_range(
+                        workspace_id,
+                        snapshot.snapshot_id,
+                        sent_path,
+                        ls,
+                        le,
+                        principal_id,
+                        file_sha,
+                        family_id=fam_id,
+                    )
+                    if trimmed_overlap:
+                        ls, le = new_ls, new_le
             if covered:
                 pay_dup: dict[str, Any] = {
                     "already_sent": True,
@@ -1052,6 +1107,7 @@ class BudgetedExpansionStore:
                 "lines": [ls, eff_le] if read_ok else [],
                 "excerpt": excerpt,
                 **({"eof": True} if eof_reached else {}),
+                **({"trimmed_overlap": True} if trimmed_overlap else {}),
                 **({"note": "range_past_eof"} if past_eof else {}),
                 **({"sha": file_sha[:12]} if file_sha else {}),
                 **({"symbols": syms} if syms else {}),

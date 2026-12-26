@@ -246,6 +246,23 @@ def clip_lines_preserving_boundaries(
     return out_ls, out_le, out_text, red_any, True, False
 
 
+def dedupe_evidence_spans(spans: list[EvidenceSpan]) -> list[EvidenceSpan]:
+    """Deterministically drop duplicate or overlapping spans on the same file."""
+    if len(spans) <= 1:
+        return list(spans)
+    kept: list[EvidenceSpan] = []
+    used_ranges: dict[str, list[tuple[int, int]]] = {}
+    for sp in spans:
+        if not sp.text or sp.line_start < 1 or sp.line_end < sp.line_start:
+            continue
+        ranges = used_ranges.setdefault(sp.path, [])
+        if any(not (sp.line_end < rs or sp.line_start > re_) for rs, re_ in ranges):
+            continue
+        ranges.append((sp.line_start, sp.line_end))
+        kept.append(sp)
+    return kept
+
+
 def merge_and_dedupe_spans(spans: list[ExcerptSpan]) -> list[ExcerptSpan]:
     if not spans:
         return []
@@ -1106,6 +1123,7 @@ __all__ = [
     "compact_verbose_docstrings",
     "compress_long_span",
     "count_exact_lines",
+    "dedupe_evidence_spans",
     "fold_oversized_function",
     "merge_and_dedupe_spans",
 ]

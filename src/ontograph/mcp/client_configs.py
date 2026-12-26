@@ -94,23 +94,22 @@ def generate_ide_rules(client: str, *, server_name: str = "ontograph") -> Client
             _RULES_MARKER_START,
             f"## Local Code Intelligence ({server_name} MCP)",
             "- For bug localization, symptom tracing, or multi-file analysis, call "
-            f"`{server_name}` `locate_bug(query=..., budget=\"deep\")` ONCE first before "
-            "broad `grep`/`rg`/`find` commands. (If your client lazy-loads MCP schemas, read "
-            "ONLY `locate_bug.json` first — do NOT pre-read all tool schemas upfront.)",
-            "- **Stopping rule:** Trust every `[COMPLETE FILE]` and `[COMPLETE]` block returned "
-            "— do NOT re-read delivered line ranges natively or re-query delivered symbols.",
-            "- **Single-batch gap fill:** If additional symbols or missing lines are still needed "
-            "after `locate_bug`, fetch ALL of them in ONE parallel batch (via batched "
-            "`inspect_symbol(symbols=[...])` or targeted line-ranged `read_file`), never loop "
-            "symbol-by-symbol, and do NOT read test files unless the user explicitly asks about "
-            "tests.",
+            f"`{server_name}` `locate_bug(query=...)` ONCE first before broad "
+            "`grep`/`rg`/`find` commands (let the adaptive budget choose; pass `budget=\"deep\"` "
+            "only when multi-file investigation needs wider coverage). If your client lazy-loads "
+            "MCP schemas, read ONLY `locate_bug.json` first.",
+            "- **Evidence contract:** Reuse verified `[COMPLETE FILE]`, `[COMPLETE]`, and "
+            "`[EDIT-READY]` spans without re-reading delivered line ranges. Do NOT stop or edit "
+            "blindly on `[PARTIAL]`, `[FOLDED]`, `[COMPACTED]`, `[REDACTED]`, `[STALE]`, or "
+            "`[PROVISIONAL_UNINDEXED]` — fetch missing lines via `expand_context` or targeted "
+            "reads in ONE parallel batch.",
             "- **v2 power modes:** Use `locate_bug(log_path=...)` for large logs (<=64 MiB), "
             "`inspect_symbol(mode=\"impact\", depth=2)` for blast radius, "
             "`inspect_symbol(mode=\"skeleton\", symbol=\"path/to/file\")` for AST outlines, "
             "`inspect_symbol(mode=\"diff\")` for git-diff blast radius + targeted tests, "
             "`expand_context(handle=\"compress\", text=...)` to distill noisy CLI/test output, "
             "and MCP resource `ontograph://repo-map` for high-level orientation.",
-            "- Answer immediately once the root cause, execution path, and fix are verified.",
+            "- Answer once the root cause, execution path, and fix are verified from evidence.",
             _RULES_MARKER_END,
         ]
     )

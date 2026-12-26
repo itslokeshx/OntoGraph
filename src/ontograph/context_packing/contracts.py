@@ -2,9 +2,64 @@
 
 from __future__ import annotations
 
+from enum import StrEnum
 from typing import Any
 
 CONTEXT_PACK_SCHEMA_VERSION = "ontograph-pack-v1"
+
+
+class EvidenceState(StrEnum):
+    """Explicit evidence sufficiency states (never inferred from length alone)."""
+
+    COMPLETE_FILE = "COMPLETE_FILE"
+    COMPLETE_SYMBOL = "COMPLETE_SYMBOL"
+    EDIT_READY = "EDIT_READY"
+    PARTIAL = "PARTIAL"
+    FOLDED = "FOLDED"
+    REDACTED = "REDACTED"
+    STALE = "STALE"
+    PROVISIONAL_UNINDEXED = "PROVISIONAL_UNINDEXED"
+
+
+_OMISSION_MARKERS: tuple[str, ...] = (
+    "... [docstring ",
+    "... [comment ",
+    "... [comments ",
+    "... [imports ",
+    "... [omitted ",
+    "... doc L",
+    "... folded L",
+    "[REDACTED]",
+    "[REDACTED_",
+)
+
+
+def verify_edit_ready_span(
+    text: str,
+    line_start: int,
+    line_end: int,
+    *,
+    snapshot_id: str | None = None,
+    complete: bool = False,
+    folded: bool = False,
+    partial: bool = False,
+    redacted: bool = False,
+    compacted: bool = False,
+    freshness: str | None = "verified",
+) -> bool:
+    """Return True iff a span is verbatim, fresh, unredacted, complete, and line-exact."""
+    if not text or not snapshot_id:
+        return False
+    if freshness and freshness != "verified":
+        return False
+    if line_start < 1 or line_end < line_start:
+        return False
+    if not complete or folded or partial or redacted or compacted:
+        return False
+    norm = text.replace("\r\n", "\n").replace("\r", "\n")
+    if norm.count("\n") + 1 != (line_end - line_start + 1):
+        return False
+    return not any(m in norm for m in _OMISSION_MARKERS)
 
 # Compact single-letter epistemic codes (zero calibrated-probability claims).
 EPISTEMIC_LEGEND: dict[str, str] = {
@@ -103,8 +158,10 @@ def base_envelope(
 __all__ = [
     "CONTEXT_PACK_SCHEMA_VERSION",
     "EPISTEMIC_LEGEND",
+    "EvidenceState",
     "PathTable",
     "base_envelope",
     "compact_ev",
     "drop_empty",
+    "verify_edit_ready_span",
 ]
