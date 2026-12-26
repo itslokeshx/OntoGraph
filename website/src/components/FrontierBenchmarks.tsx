@@ -3,7 +3,6 @@ import { motion, useInView, useReducedMotion } from "motion/react";
 
 type TabId = "live" | "small" | "medium" | "huge" | "all";
 type ScaleMetricId = "cumul" | "fresh" | "speed" | "native";
-type ViewMode = "chart" | "table";
 
 interface PairMetric {
   id: string;
@@ -270,14 +269,17 @@ const ALL_METRICS: Array<{ id: ScaleMetricId; label: string }> = [
   { id: "native", label: "Native calls" },
 ];
 
-export default function FrontierBenchmarks() {
+interface FrontierBenchmarksProps {
+  showFullLink?: boolean;
+}
+
+export default function FrontierBenchmarks({ showFullLink = true }: FrontierBenchmarksProps) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const inView = useInView(wrapRef, { once: true, amount: 0.16 });
   const reduced = useReducedMotion();
 
   const [tab, setTab] = useState<TabId>("live");
   const [allMetric, setAllMetric] = useState<ScaleMetricId>("cumul");
-  const [viewMode, setViewMode] = useState<ViewMode>("chart");
   const [activeId, setActiveId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -398,26 +400,12 @@ export default function FrontierBenchmarks() {
           })}
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: "0.7rem", flexWrap: "wrap" }}>
-          <div className="og-tabs-quiet" role="group" aria-label="Chart or table view">
-            {(["chart", "table"] as ViewMode[]).map((vm) => (
-              <button
-                key={vm}
-                type="button"
-                aria-pressed={viewMode === vm}
-                className="og-tab-quiet"
-                onClick={() => setViewMode(vm)}
-                style={{ textTransform: "capitalize" }}
-              >
-                {vm}
-              </button>
-            ))}
-          </div>
+        {showFullLink && (
           <a href="/benchmarks" className="og-inline-link" style={{ fontSize: "0.79rem" }}>
             <span>Full data</span>
             <span className="og-arrow" aria-hidden="true">↗</span>
           </a>
-        </div>
+        )}
       </div>
 
       <div
@@ -501,8 +489,7 @@ export default function FrontierBenchmarks() {
           </div>
         </div>
 
-        {viewMode === "chart" ? (
-          <div style={{ display: "grid", gap: "0.85rem", minWidth: 0 }}>
+        <div style={{ display: "grid", gap: "0.85rem", minWidth: 0 }}>
             <div style={{ position: "relative" }}>
               <div
                 aria-hidden="true"
@@ -742,39 +729,6 @@ export default function FrontierBenchmarks() {
               </div>
             )}
           </div>
-        ) : (
-          <div className="og-table-wrap">
-            <table className="og-table">
-              <thead>
-                <tr>
-                  <th>Metric</th>
-                  <th className="num">Without OntoGraph</th>
-                  <th className="num">With OntoGraph</th>
-                  <th className="num">Delta</th>
-                </tr>
-              </thead>
-              <tbody>
-                {view.items.map((m) => (
-                  <tr key={m.id}>
-                    <td>
-                      <span style={{ fontWeight: 500, color: "var(--text)" }}>{m.label}</span>
-                      {m.sublabel && (
-                        <span className="font-mono" style={{ marginLeft: "0.45rem", fontSize: "0.72rem", color: "var(--text-dim)" }}>
-                          {m.sublabel}
-                        </span>
-                      )}
-                    </td>
-                    <td className="num font-mono" style={{ color: "var(--text-muted)" }}>{m.withoutText}</td>
-                    <td className="num font-mono" style={{ color: "var(--text)", fontWeight: 500 }}>{m.withText}</td>
-                    <td className="num font-mono" style={{ color: m.improved ? "var(--signal-text)" : "var(--text-muted)" }}>
-                      {m.deltaText}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
 
         <p style={{ margin: 0, paddingTop: "0.8rem", borderTop: "1px solid var(--border)", fontSize: "0.76rem", color: "var(--text-muted)", lineHeight: 1.55 }}>
           {view.footnote}
