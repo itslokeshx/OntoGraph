@@ -14,6 +14,7 @@ paths from the frozen OGCSR v1 / SQLite snapshot without mutating `ontology.py` 
 from __future__ import annotations
 
 import math
+import time
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -23,6 +24,101 @@ from typing import Any
 import numpy as np
 
 from ontograph.graph.ontology import NodeKind, RelationFamily
+
+_NON_CODE_ASSET_SUFFIXES: tuple[str, ...] = (
+    ".json",
+    ".lock",
+    ".svg",
+    ".map",
+    ".yaml",
+    ".yml",
+    ".toml",
+    ".ini",
+    ".cfg",
+    ".csv",
+    ".tsv",
+    ".xml",
+    ".txt",
+    ".md",
+    ".rst",
+    ".html",
+    ".css",
+    ".scss",
+    ".less",
+)
+
+
+def select_top_structural_file_ids(
+    conn: Any,
+    *,
+    limit: int = 1000,
+    include_tests: bool = False,
+    include_docs: bool = False,
+    skip_data_assets: bool = True,
+) -> list[tuple[int, str, str, str, str]]:
+    """Select top source files ranked by graph edge degree + symbol count (NEVER alphabetical).
+
+    Returns `[(file_id, path, language, sha256, parse_status), ...]`.
+    """
+    from ontograph.retrieval.lexical import (
+        is_doc_path,
+        is_test_path,
+        is_vendor_or_example_path,
+    )
+
+    cap = max(1, int(limit))
+    # Compute structural importance in SQL: 2 * file-touching edges + symbol count.
+    rows = conn.execute(
+        """
+        WITH sym_cnt AS (
+            SELECT file_id, COUNT(*) AS sc
+            FROM nodes
+            WHERE file_id IS NOT NULL AND kind = ?
+            GROUP BY file_id
+        ),
+        edge_deg AS (
+            SELECT n.file_id AS fid, COUNT(*) AS dc
+            FROM edges e
+            JOIN nodes n ON n.node_id = e.src_id OR n.node_id = e.dst_id
+            WHERE n.file_id IS NOT NULL AND e.trusted = 1 AND e.family != ?
+            GROUP BY n.file_id
+        )
+        SELECT f.file_id, f.path, f.language, f.sha256, f.parse_status,
+               COALESCE(ed.dc, 0) * 2 + COALESCE(sc.sc, 0) AS imp
+        FROM files f
+        LEFT JOIN sym_cnt sc ON sc.file_id = f.file_id
+        LEFT JOIN edge_deg ed ON ed.fid = f.file_id
+        ORDER BY imp DESC, f.size DESC, f.file_id ASC
+        LIMIT ?
+        """,
+        (int(NodeKind.SYMBOL), int(RelationFamily.CONTAINS), cap * 3),
+    ).fetchall()
+
+    selected: list[tuple[int, str, str, str, str]] = []
+    fallback: list[tuple[int, str, str, str, str]] = []
+    for r in rows:
+        fid = int(r[0])
+        fp = str(r[1])
+        lang = str(r[2])
+        sha = str(r[3])
+        pstat = str(r[4])
+        low_p = fp.lower()
+        if not include_docs and is_doc_path(fp):
+            continue
+        if not include_tests and is_test_path(fp):
+            continue
+        if skip_data_assets and low_p.endswith(_NON_CODE_ASSET_SUFFIXES):
+            continue
+        if is_vendor_or_example_path(fp):
+            if len(fallback) < cap:
+                fallback.append((fid, fp, lang, sha, pstat))
+            continue
+        selected.append((fid, fp, lang, sha, pstat))
+        if len(selected) >= cap:
+            break
+    if len(selected) < cap and fallback:
+        selected.extend(fallback[: cap - len(selected)])
+    return selected
 
 
 class LiftedRelation(IntEnum):
@@ -107,6 +203,8 @@ def build_lifted_file_subgraph(
     candidate_file_ids: Sequence[int],
     *,
     max_edges: int = 8192,
+    max_nodes_per_file: int = 128,
+    deadline_monotonic: float | None = None,
 ) -> LiftedFileGraph:
     """Lift multi-hop symbol/route/data relations into direct weighted FILE <-> FILE edges."""
     ordered_fids = tuple(dict.fromkeys(int(fid) for fid in candidate_file_ids))
@@ -116,25 +214,32 @@ def build_lifted_file_subgraph(
     cand_set = set(ordered_fids)
     conn = snap.conn
 
-    # 1. Fetch all nodes belonging to candidate files (FILE + SYMBOL + ROUTE/DATA if owned).
+    # 1. Fetch bounded nodes belonging to candidate files (FILE + SYMBOL + ROUTE/DATA if owned).
     node_to_file: dict[int, int] = {}
     file_sym_counts: dict[int, int] = defaultdict(int)
+    file_node_counts: dict[int, int] = defaultdict(int)
     node_ids: list[int] = []
     for start in range(0, len(ordered_fids), 400):
+        if deadline_monotonic is not None and time.monotonic() >= deadline_monotonic:
+            break
         chunk = ordered_fids[start : start + 400]
         ph = ",".join("?" for _ in chunk)
         rows = conn.execute(
-            f"SELECT node_id, file_id, kind FROM nodes WHERE file_id IN ({ph})",
+            f"SELECT node_id, file_id, kind FROM nodes WHERE file_id IN ({ph}) "
+            f"ORDER BY file_id ASC, kind ASC, line_start ASC",
             chunk,
         ).fetchall()
         for r in rows:
             nid = int(r[0])
             fid = int(r[1])
             kind = int(r[2])
-            node_to_file[nid] = fid
-            node_ids.append(nid)
             if kind == int(NodeKind.SYMBOL):
                 file_sym_counts[fid] += 1
+            if kind != int(NodeKind.FILE) and file_node_counts[fid] >= max_nodes_per_file:
+                continue
+            file_node_counts[fid] += 1
+            node_to_file[nid] = fid
+            node_ids.append(nid)
 
     if not node_ids:
         return _empty_lifted_graph(ordered_fids)
@@ -183,6 +288,8 @@ def build_lifted_file_subgraph(
     # Query edges where src_id is in candidate nodes.
     seen_edge_keys: set[tuple[int, int, int]] = set()
     for start in range(0, len(node_ids), 400):
+        if deadline_monotonic is not None and time.monotonic() >= deadline_monotonic:
+            break
         n_chunk = node_ids[start : start + 400]
         ph = ",".join("?" for _ in n_chunk)
         rows = conn.execute(
@@ -220,6 +327,8 @@ def build_lifted_file_subgraph(
 
     # Also capture incoming HTTP_LINK / ACCESSES_DATA edges pointing from shared ROUTE/DATA nodes.
     for start in range(0, len(node_ids), 400):
+        if deadline_monotonic is not None and time.monotonic() >= deadline_monotonic:
+            break
         in_chunk = node_ids[start : start + 400]
         ph = ",".join("?" for _ in in_chunk)
         rows = conn.execute(
@@ -441,26 +550,29 @@ def rank_lifted_repo_map(
     max_files: int = 40,
     max_symbols_per_file: int = 6,
 ) -> list[RepoMapEntry]:
-    """Compute a deterministic Aider-style PageRank RepoMap over lifted file dependencies."""
-    from ontograph.retrieval.lexical import is_doc_path, is_test_path
-
-    rows = snap.conn.execute(
-        "SELECT file_id, path, language FROM files ORDER BY path ASC LIMIT 4000"
-    ).fetchall()
-    code_files: list[tuple[int, str, str]] = []
-    for r in rows:
-        fp = str(r[1])
-        if is_doc_path(fp) or is_test_path(fp):
-            continue
-        code_files.append((int(r[0]), fp, str(r[2])))
-    if not code_files:
-        code_files = [(int(r[0]), str(r[1]), str(r[2])) for r in rows[:max_files]]
-    if not code_files:
+    """Compute a deterministic Aider-style PageRank RepoMap over degree-ranked structural hubs."""
+    top_rows = select_top_structural_file_ids(
+        snap.conn,
+        limit=1000,
+        include_tests=False,
+        include_docs=False,
+        skip_data_assets=True,
+    )
+    if not top_rows:
+        fallback_rows = snap.conn.execute(
+            "SELECT file_id, path, language, sha256, parse_status "
+            "FROM files ORDER BY size DESC, file_id ASC LIMIT ?",
+            (max(max_files, 64),),
+        ).fetchall()
+        top_rows = [
+            (int(r[0]), str(r[1]), str(r[2]), str(r[3]), str(r[4])) for r in fallback_rows
+        ]
+    if not top_rows:
         return []
 
-    fids = [f[0] for f in code_files]
-    meta_by_id = {f[0]: (f[1], f[2]) for f in code_files}
-    lifted = build_lifted_file_subgraph(snap, fids[:1000], max_edges=16384)
+    fids = [r[0] for r in top_rows]
+    meta_by_id = {r[0]: (r[1], r[2]) for r in top_rows}
+    lifted = build_lifted_file_subgraph(snap, fids, max_edges=16384)
 
     n = len(fids)
     f2i = {fid: i for i, fid in enumerate(fids)}
@@ -548,4 +660,5 @@ __all__ = [
     "compute_lifted_node_features",
     "propagate_lifted_scores",
     "rank_lifted_repo_map",
+    "select_top_structural_file_ids",
 ]

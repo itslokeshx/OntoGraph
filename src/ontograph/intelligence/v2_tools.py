@@ -26,16 +26,18 @@ from ontograph.retrieval.lexical import is_test_path
 _SAFE_GIT_REF_RE = re.compile(r"^[A-Za-z0-9_./~^@{}:\-]{1,96}$")
 _HUNK_HDR_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 _CLI_SIGNAL_RE = re.compile(
-    r"(?i)(?:^\s*(?:FAILED|FAIL|ERROR|FATAL|E\s+|panic:|Traceback|Caused by:|at\s+\S+)|"
-    r"\b(?:error\s+TS\d+|AssertionError|TypeError|ValueError|RuntimeError|SyntaxError|"
-    r"NullPointerException|Segmentation fault|timeout|timed out|refused|denied|rejected|"
-    r"exception|failed|failure|panicked at|exit code [1-9])\b|"
-    r"\.[cm]?[jt]sx?:\d+|File \"[^\"]+\", line \d+|\.(?:py|go|rs|java|kt|cpp|c|h):\d+)"
+    r"(?i)(?:^\s*(?:FAILED|FAIL|ERROR|FATAL|CRITICAL|E\s+|panic:|Traceback|Caused by:|at\s+\S+)|"
+    r"(?:^|[\s\[(|:])(?:ERROR|FATAL|CRITICAL|FAILED|FAIL)(?:[\s\]):|-]|$)|"
+    r"\b(?:error\s+TS\d+|TS\d{4}:|AssertionError|TypeError|ValueError|RuntimeError|"
+    r"SyntaxError|NullPointerException|Segmentation fault|Exception|Traceback|panic:|"
+    r"timeout|timed out|refused|denied|rejected|failed|failure|panicked at|exit code [1-9])\b|"
+    r'\.[cm]?[jt]sx?:\d+|File "[^"]+", line \d+|\.(?:py|go|rs|java|kt|cpp|c|h):\d+)'
 )
 _CLI_SUMMARY_RE = re.compile(
     r"(?i)\b(?:\d+\s+(?:passed|failed|skipped|errors?|warnings?)|"
     r"test result:|tests?:|suites?:|build (?:failed|succeeded)|compiled|finished in)\b"
 )
+_CLI_ALL_NUM_RE = re.compile(r"\b\d+\b")
 
 
 def build_file_skeleton(
@@ -332,7 +334,7 @@ def compress_cli_output(
     tpls: list[str] = []
     for ln in lines:
         s = ln.strip()
-        tpl = _normalize_template(s) if s else ""
+        tpl = _CLI_ALL_NUM_RE.sub("<N>", _normalize_template(s)) if s else ""
         tpls.append(tpl)
         if tpl:
             tpl_counts[tpl] += 1
@@ -355,6 +357,8 @@ def compress_cli_output(
             rep = f" (x{tpl_counts[tpl]})" if tpl_counts[tpl] > 1 else ""
             signal_lines.append(f"L{idx + 1}: {s[:220]}{rep}")
         elif is_sum and len(summary_lines) < 12:
+            if tpl and tpl_counts[tpl] >= 3 and not _CLI_SUMMARY_RE.search(s):
+                continue
             summary_lines.append(f"L{idx + 1}: {s[:220]}")
 
     repeated_noise = [

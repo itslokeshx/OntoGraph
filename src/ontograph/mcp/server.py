@@ -1232,8 +1232,25 @@ def build_mcp_server(
             )
 
     # Prompt-cache-stable, zero-tool-schema-cost MCP Resources (v2)
-    def _resource_state() -> MCPAppState:
-        return app_state
+    def _resource_state() -> MCPAppState | None:
+        if registry is None:
+            return app_state
+        recent = registry.most_recent_state()
+        if recent is not None:
+            return recent
+        try:
+            from ontograph.mcp.workspace_resolver import resolve_workspace_candidate
+
+            resolved = resolve_workspace_candidate(
+                require_unique=False,
+                explicit_workspace="auto",
+                allowed_roots=config.allowed_roots,
+                roots_uris=[],
+                cache_dir_override=config.cache_dir,
+            )
+            return registry.get_or_create(resolved.root)
+        except Exception:
+            return None
 
     @mcp.resource(
         "ontograph://repo-map",
@@ -1243,6 +1260,8 @@ def build_mcp_server(
     )
     async def resource_repo_map() -> str:
         target_state = _resource_state()
+        if target_state is None:
+            return "# Repository Map (UNAVAILABLE)\nRun a tool call or set --workspace first."
 
         def _build() -> str:
             snap, _st = target_state.open_snapshot(check_live=False)
@@ -1263,6 +1282,8 @@ def build_mcp_server(
     )
     async def resource_architecture() -> str:
         target_state = _resource_state()
+        if target_state is None:
+            return "# Codebase Context (UNAVAILABLE)\nRun a tool call or set --workspace first."
 
         def _build() -> str:
             from ontograph.context_packing.markdown_renderer import render_pack_markdown
@@ -1282,6 +1303,8 @@ def build_mcp_server(
     )
     async def resource_roi() -> str:
         target_state = _resource_state()
+        if target_state is None:
+            return "# OntoGraph ROI Telemetry (UNAVAILABLE)\nNo active workspace resolved."
         from ontograph.mcp.roi import format_roi_markdown
 
         return format_roi_markdown(target_state.roi.snapshot())

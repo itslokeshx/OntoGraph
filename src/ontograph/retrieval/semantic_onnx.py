@@ -10,14 +10,17 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import json
 import os
 import re
 import time
+import urllib.request
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
+from ontograph.config import default_cache_root
 from ontograph.retrieval.semantic import (
     EncoderAdapter,
     EncoderSpec,
@@ -26,6 +29,47 @@ from ontograph.retrieval.semantic import (
 
 _WORD_RE = re.compile(r"[A-Za-z0-9_]+|[^\sA-Za-z0-9_]")
 
+SEMANTIC_MODEL_CATALOG: dict[str, dict[str, Any]] = {
+    "bge-small-en-v1.5": {
+        "repo_id": "Xenova/bge-small-en-v1.5",
+        "dir_name": "bge-small-en-v1.5-int8",
+        "license": "MIT",
+        "dim": 384,
+        "approx_mb": 33,
+        "files": {
+            "model_quantized.onnx": (
+                "https://huggingface.co/Xenova/bge-small-en-v1.5/resolve/main/"
+                "onnx/model_quantized.onnx"
+            ),
+            "tokenizer.json": (
+                "https://huggingface.co/Xenova/bge-small-en-v1.5/resolve/main/tokenizer.json"
+            ),
+            "vocab.txt": (
+                "https://huggingface.co/Xenova/bge-small-en-v1.5/resolve/main/vocab.txt"
+            ),
+        },
+    },
+    "all-MiniLM-L6-v2": {
+        "repo_id": "Xenova/all-MiniLM-L6-v2",
+        "dir_name": "all-MiniLM-L6-v2-int8",
+        "license": "Apache-2.0",
+        "dim": 384,
+        "approx_mb": 23,
+        "files": {
+            "model_quantized.onnx": (
+                "https://huggingface.co/Xenova/all-MiniLM-L6-v2/resolve/main/"
+                "onnx/model_quantized.onnx"
+            ),
+            "tokenizer.json": (
+                "https://huggingface.co/Xenova/all-MiniLM-L6-v2/resolve/main/tokenizer.json"
+            ),
+            "vocab.txt": (
+                "https://huggingface.co/Xenova/all-MiniLM-L6-v2/resolve/main/vocab.txt"
+            ),
+        },
+    },
+}
+
 
 def _default_onnx_model_dir() -> Path | None:
     env_dir = os.environ.get("ONTOGRAPH_SEMANTIC_MODEL_DIR")
@@ -33,12 +77,134 @@ def _default_onnx_model_dir() -> Path | None:
         p = Path(env_dir).expanduser()
         if p.is_dir():
             return p
+    cache_models = default_cache_root() / "models"
+    for key in ("bge-small-en-v1.5", "all-MiniLM-L6-v2"):
+        cand = cache_models / str(SEMANTIC_MODEL_CATALOG[key]["dir_name"])
+        if cand.is_dir() and _find_onnx_file(cand) is not None:
+            return cand
     xdg = os.environ.get("XDG_DATA_HOME")
     base = Path(xdg).expanduser() if xdg else (Path.home() / ".local" / "share")
-    cand = base / "ontograph" / "semantic"
-    if cand.is_dir():
-        return cand
+    legacy = base / "ontograph" / "semantic"
+    if legacy.is_dir() and _find_onnx_file(legacy) is not None:
+        return legacy
     return None
+
+
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        while True:
+            chunk = fh.read(1 << 16)
+            if not chunk:
+                break
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def install_semantic_model(
+    model_name: str = "bge-small-en-v1.5",
+    *,
+    target_dir: Path | None = None,
+    dry_run: bool = False,
+    verify_only: bool = False,
+) -> dict[str, Any]:
+    """Explicit opt-in installer for a local MIT/Apache quantized CPU ONNX encoder.
+
+    Never called automatically during indexing or MCP serving.
+    """
+    if model_name not in SEMANTIC_MODEL_CATALOG:
+        allowed = ", ".join(sorted(SEMANTIC_MODEL_CATALOG))
+        raise ValueError(f"Unsupported semantic model {model_name!r}; choose from: {allowed}")
+    spec = SEMANTIC_MODEL_CATALOG[model_name]
+    dest = (
+        target_dir.expanduser()
+        if target_dir is not None
+        else (default_cache_root() / "models" / str(spec["dir_name"]))
+    )
+    ort_installed = importlib.util.find_spec("onnxruntime") is not None
+    tok_installed = importlib.util.find_spec("tokenizers") is not None
+    files_map: dict[str, str] = dict(spec["files"])
+    manifest_path = dest / "manifest.json"
+
+    if verify_only:
+        missing = [fname for fname in files_map if not (dest / fname).is_file()]
+        verified = False
+        checksums: dict[str, str] = {}
+        if not missing:
+            checksums = {fname: _sha256_file(dest / fname) for fname in files_map}
+            if manifest_path.is_file():
+                saved = json.loads(manifest_path.read_text(encoding="utf-8"))
+                saved_sha = saved.get("sha256", {}) if isinstance(saved, dict) else {}
+                verified = all(saved_sha.get(k) == v for k, v in checksums.items())
+            else:
+                verified = True
+        return {
+            "ok": not missing and verified,
+            "model": model_name,
+            "license": spec["license"],
+            "target_dir": str(dest),
+            "verify_only": True,
+            "missing_files": missing,
+            "checksums_verified": verified,
+            "onnxruntime_installed": ort_installed,
+            "tokenizers_installed": tok_installed,
+            "sha256": checksums,
+        }
+
+    if dry_run:
+        return {
+            "ok": True,
+            "dry_run": True,
+            "model": model_name,
+            "repo_id": spec["repo_id"],
+            "license": spec["license"],
+            "dim": spec["dim"],
+            "approx_mb": spec["approx_mb"],
+            "target_dir": str(dest),
+            "files": sorted(files_map.keys()),
+            "onnxruntime_installed": ort_installed,
+            "tokenizers_installed": tok_installed,
+        }
+
+    dest.mkdir(parents=True, exist_ok=True)
+    checksums = {}
+    sizes: dict[str, int] = {}
+    for fname, url in files_map.items():
+        if not url.startswith("https://"):
+            raise ValueError(f"Refusing non-HTTPS semantic model URL: {url}")
+        out_path = dest / fname
+        tmp_path = dest / f".{fname}.tmp"
+        req = urllib.request.Request(url, headers={"User-Agent": "ontograph-mcp/2.0"})
+        with urllib.request.urlopen(req, timeout=120) as resp, tmp_path.open("wb") as fh:
+            while True:
+                buf = resp.read(1 << 16)
+                if not buf:
+                    break
+                fh.write(buf)
+        tmp_path.replace(out_path)
+        checksums[fname] = _sha256_file(out_path)
+        sizes[fname] = int(out_path.stat().st_size)
+
+    manifest_doc = {
+        "model": model_name,
+        "repo_id": spec["repo_id"],
+        "license": spec["license"],
+        "dim": spec["dim"],
+        "installed_at": time.time(),
+        "sizes": sizes,
+        "sha256": checksums,
+    }
+    manifest_path.write_text(json.dumps(manifest_doc, indent=2, sort_keys=True), encoding="utf-8")
+    return {
+        "ok": True,
+        "model": model_name,
+        "license": spec["license"],
+        "target_dir": str(dest),
+        "sizes": sizes,
+        "sha256": checksums,
+        "onnxruntime_installed": ort_installed,
+        "tokenizers_installed": tok_installed,
+    }
 
 
 def _find_onnx_file(model_dir: Path) -> Path | None:
@@ -258,6 +424,8 @@ def resolve_local_semantic_adapter(
 
 
 __all__ = [
+    "SEMANTIC_MODEL_CATALOG",
     "OnnxLocalEncoderAdapter",
+    "install_semantic_model",
     "resolve_local_semantic_adapter",
 ]

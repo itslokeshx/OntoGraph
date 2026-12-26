@@ -643,42 +643,56 @@ class _DiagnosticAccumulator:
 
         # 8b. Case-insensitive plain error messages & JSON structured error logs
         stripped_s = sanitized.strip()
-        is_routine = bool(_ROUTINE_LOG_PREFIX_RE.match(stripped_s))
-        has_err_sig = bool(_LOG_ERR_SIGNAL_RE.search(stripped_s))
-        if has_err_sig and (
-            not is_routine
-            or "500" in stripped_s
-            or "502" in stripped_s
-            or "503" in stripped_s
-            or "504" in stripped_s
-        ):
-            msg_norm = " ".join(stripped_s.split())[:200]
-            msg_key = _normalize_template(msg_norm).lower()
-            if msg_key not in self._seen_err_msgs and len(self.result.error_messages) < 32:
-                self._seen_err_msgs.add(msg_key)
-                self.result.error_messages.append(msg_norm)
-        if "{" in stripped_s and '"' in stripped_s:
-            json_err_lvl = bool(_JSON_ERR_LEVEL_RE.search(stripped_s)) or has_err_sig
-            for jk, jv in _JSON_LOG_FIELD_RE.findall(stripped_s):
-                if "[REDACTED" in jv:
-                    continue
-                jkl = jk.lower()
-                if jkl in ("path", "route") and jv.startswith("/"):
-                    pair = ("HTTP", jv[:160])
-                    if pair not in self._seen_routes and len(self._seen_routes) < 128:
-                        self._seen_routes.add(pair)
-                        self.result.http_routes.append(pair)
-                elif jkl in ("error", "err") or (
-                    json_err_lvl and jkl in ("message", "msg", "reason", "detail")
-                ):
-                    jclean = " ".join(jv.split())[:160]
-                    jkey = jclean.lower()
-                    if jkey not in self._seen_err_msgs and len(self.result.error_messages) < 32:
-                        self._seen_err_msgs.add(jkey)
-                        self.result.error_messages.append(jclean)
-                    if jclean not in self._seen_lits and len(self._seen_lits) < 64:
-                        self._seen_lits.add(jclean)
-                        self.result.literals.append(jclean)
+        has_json_obj = "{" in stripped_s and '"' in stripped_s
+        if stripped_s and (len(self.result.error_messages) < 32 or has_json_obj):
+            fast_routine = stripped_s.startswith(
+                ("INFO ", "DEBUG ", "TRACE ", "[INFO]", "[DEBUG]", "[TRACE]")
+            )
+            has_5xx = (
+                "500" in stripped_s
+                or "502" in stripped_s
+                or "503" in stripped_s
+                or "504" in stripped_s
+            )
+            has_err_sig = False
+            if not fast_routine or has_5xx or has_json_obj:
+                has_err_sig = bool(_LOG_ERR_SIGNAL_RE.search(stripped_s))
+                if has_err_sig:
+                    is_routine = fast_routine or bool(_ROUTINE_LOG_PREFIX_RE.match(stripped_s))
+                    if not is_routine or has_5xx:
+                        msg_norm = " ".join(stripped_s.split())[:200]
+                        msg_key = _normalize_template(msg_norm).lower()
+                        if (
+                            msg_key not in self._seen_err_msgs
+                            and len(self.result.error_messages) < 32
+                        ):
+                            self._seen_err_msgs.add(msg_key)
+                            self.result.error_messages.append(msg_norm)
+            if has_json_obj:
+                json_err_lvl = bool(_JSON_ERR_LEVEL_RE.search(stripped_s)) or has_err_sig
+                for jk, jv in _JSON_LOG_FIELD_RE.findall(stripped_s):
+                    if "[REDACTED" in jv:
+                        continue
+                    jkl = jk.lower()
+                    if jkl in ("path", "route") and jv.startswith("/"):
+                        pair = ("HTTP", jv[:160])
+                        if pair not in self._seen_routes and len(self._seen_routes) < 128:
+                            self._seen_routes.add(pair)
+                            self.result.http_routes.append(pair)
+                    elif jkl in ("error", "err") or (
+                        json_err_lvl and jkl in ("message", "msg", "reason", "detail")
+                    ):
+                        jclean = " ".join(jv.split())[:160]
+                        jkey = jclean.lower()
+                        if (
+                            jkey not in self._seen_err_msgs
+                            and len(self.result.error_messages) < 32
+                        ):
+                            self._seen_err_msgs.add(jkey)
+                            self.result.error_messages.append(jclean)
+                        if jclean not in self._seen_lits and len(self._seen_lits) < 64:
+                            self._seen_lits.add(jclean)
+                            self.result.literals.append(jclean)
 
         if len(self._seen_syms) < 256 and "." in sanitized:
             for qsym in _QUAL_SYM_RE.findall(sanitized):

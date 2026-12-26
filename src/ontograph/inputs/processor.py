@@ -374,58 +374,61 @@ class _EnrichedAccumulator:
                 )
 
         # 5. Primary error messages (case-insensitive; skip routine INFO/DEBUG chatter)
-        is_routine_log = bool(_ROUTINE_PREFIX_RE.match(stripped))
-        low_s = stripped.lower()
-        if not is_routine_log and (
-            "error" in low_s
-            or "exception" in low_s
-            or "panic" in low_s
-            or "fatal" in low_s
-            or "fault" in low_s
-            or "uncaught" in low_s
-            or "unhandled" in low_s
-            or "failed" in low_s
-            or "timeout" in low_s
-            or "timed out" in low_s
-            or "rejected" in low_s
-            or "refused" in low_s
-            or "denied" in low_s
-            or "expired" in low_s
-            or "deadlock" in low_s
-        ):
-            mp = _PRIMARY_ERR_LINE_RE.search(stripped)
-            if mp:
-                etype = mp.group(1).rstrip(":")
-                self.errors.record(
-                    kind="primary_error",
-                    message=stripped,
-                    error_type=etype,
-                    line_no=line_no,
-                    span=span,
-                    source=source,
-                )
-                if (
-                    etype.lower() not in ("error", "fatal", "panic")
-                    and etype not in self.base._seen_errs
-                    and len(self.base._seen_errs) < 128
-                ):
-                    em = _ERR_CODE_RE.search(etype)
-                    tok = em.group(1) if em else etype
-                    if tok not in self.base._seen_errs:
-                        self.base._seen_errs.add(tok)
-                        self.base.result.error_codes.append(tok)
-            else:
-                m_plain = _PLAIN_ERR_LINE_RE.search(stripped)
-                if m_plain:
-                    etype_p = (m_plain.group(1) or m_plain.group(2) or "ERROR").upper()
+        is_routine_log = stripped.startswith(
+            ("INFO ", "DEBUG ", "TRACE ", "[INFO]", "[DEBUG]", "[TRACE]")
+        )
+        if not is_routine_log:
+            low_s = stripped.lower()
+            if (
+                "error" in low_s
+                or "exception" in low_s
+                or "panic" in low_s
+                or "fatal" in low_s
+                or "fault" in low_s
+                or "uncaught" in low_s
+                or "unhandled" in low_s
+                or "failed" in low_s
+                or "timeout" in low_s
+                or "timed out" in low_s
+                or "rejected" in low_s
+                or "refused" in low_s
+                or "denied" in low_s
+                or "expired" in low_s
+                or "deadlock" in low_s
+            ) and not _ROUTINE_PREFIX_RE.match(stripped):
+                mp = _PRIMARY_ERR_LINE_RE.search(stripped)
+                if mp:
+                    etype = mp.group(1).rstrip(":")
                     self.errors.record(
                         kind="primary_error",
                         message=stripped,
-                        error_type=etype_p,
+                        error_type=etype,
                         line_no=line_no,
                         span=span,
                         source=source,
                     )
+                    if (
+                        etype.lower() not in ("error", "fatal", "panic")
+                        and etype not in self.base._seen_errs
+                        and len(self.base._seen_errs) < 128
+                    ):
+                        em = _ERR_CODE_RE.search(etype)
+                        tok = em.group(1) if em else etype
+                        if tok not in self.base._seen_errs:
+                            self.base._seen_errs.add(tok)
+                            self.base.result.error_codes.append(tok)
+                else:
+                    m_plain = _PLAIN_ERR_LINE_RE.search(stripped)
+                    if m_plain:
+                        etype_p = (m_plain.group(1) or m_plain.group(2) or "ERROR").upper()
+                        self.errors.record(
+                            kind="primary_error",
+                            message=stripped,
+                            error_type=etype_p,
+                            line_no=line_no,
+                            span=span,
+                            source=source,
+                        )
 
         # 6. HTTP (method, route, status_code)
         if " /" in stripped:

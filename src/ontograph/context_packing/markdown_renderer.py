@@ -175,10 +175,23 @@ def _drop_item_body(it: dict[str, Any]) -> None:
 
 
 def cap_bug_markdown_doc(
-    doc: dict[str, Any], *, omit_tests: bool = False
+    doc: dict[str, Any],
+    *,
+    omit_tests: bool = False,
+    edit_ready: bool = False,
+    line_numbers: bool = False,
 ) -> tuple[dict[str, Any], str]:
     """Trim bug_localization doc so rendered Markdown <= 9.8 KiB; return (actual_doc, text)."""
-    rendered = _render_bug_localization_raw(doc, omit_tests=omit_tests)
+
+    def _render(d: dict[str, Any]) -> str:
+        return _render_bug_localization_raw(
+            d,
+            omit_tests=omit_tests,
+            edit_ready=edit_ready,
+            line_numbers=line_numbers,
+        )
+
+    rendered = _render(doc)
     if len(rendered.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
         return doc, rendered
     trimmed = dict(doc)
@@ -188,18 +201,18 @@ def cap_bug_markdown_doc(
     # Pass 0: drop optional ## Impact footer first when tight
     if trimmed.get("impact"):
         trimmed.pop("impact", None)
-        cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
+        cand = _render(trimmed)
         if len(cand.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
             return trimmed, cand
 
     # Pass 1: drop verbose file skeleton if needed
     if trimmed.get("outline"):
         trimmed["outline"] = trimmed["outline"][:4]
-        cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
+        cand = _render(trimmed)
         if len(cand.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
             return trimmed, cand
         trimmed["outline"] = []
-        cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
+        cand = _render(trimmed)
         if len(cand.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
             return trimmed, cand
 
@@ -209,7 +222,7 @@ def cap_bug_markdown_doc(
         if it.get("primary") or not it.get("ex"):
             continue
         _drop_item_body(it)
-        cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
+        cand = _render(trimmed)
         if len(cand.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
             return trimmed, cand
 
@@ -221,12 +234,12 @@ def cap_bug_markdown_doc(
         while isinstance(spans, list) and spans:
             it["spans"] = list(spans[:-1])
             spans = it["spans"]
-            cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
+            cand = _render(trimmed)
             if len(cand.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
                 return trimmed, cand
         if it.get("ex"):
             _drop_item_body(it)
-            cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
+            cand = _render(trimmed)
             if len(cand.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
                 return trimmed, cand
 
@@ -241,7 +254,7 @@ def cap_bug_markdown_doc(
                 break
         if not popped:
             break
-        cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
+        cand = _render(trimmed)
         if len(cand.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
             return trimmed, cand
 
@@ -251,14 +264,25 @@ def cap_bug_markdown_doc(
             it.pop("complete", None)
             it.pop("whole", None)
             it["partial"] = True
-    cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
+    cand = _render(trimmed)
     cont_list = trimmed.get("cont")
     cont_hint = str(cont_list[0]) if isinstance(cont_list, list) and cont_list else None
     return trimmed, clamp_inline_markdown(cand, MAX_INLINE_MARKDOWN_BYTES, handle=cont_hint)
 
 
-def _render_bug_localization(doc: dict[str, Any], *, omit_tests: bool = False) -> str:
-    _trimmed, rendered = cap_bug_markdown_doc(doc, omit_tests=omit_tests)
+def _render_bug_localization(
+    doc: dict[str, Any],
+    *,
+    omit_tests: bool = False,
+    edit_ready: bool = False,
+    line_numbers: bool = False,
+) -> str:
+    _trimmed, rendered = cap_bug_markdown_doc(
+        doc,
+        omit_tests=omit_tests,
+        edit_ready=edit_ready,
+        line_numbers=line_numbers,
+    )
     return rendered
 
 
@@ -546,10 +570,15 @@ def _render_task_context(
     return "\n".join(out)
 
 
-def _render_symbol_lookup(doc: dict[str, Any]) -> str:
+def _render_symbol_lookup(
+    doc: dict[str, Any],
+    *,
+    edit_ready: bool = False,
+    line_numbers: bool = False,
+) -> str:
     paths = [str(p) for p in doc.get("paths", ())]
     out: list[str] = [f"# Symbol: {doc.get('q', '')} ({doc.get('st', 'OK')})"]
-    for m in doc.get("matches", ()):
+    for idx_m, m in enumerate(doc.get("matches", ())):
         if not isinstance(m, dict):
             continue
         p = _resolve_path(paths, m.get("p"))
@@ -574,10 +603,20 @@ def _render_symbol_lookup(doc: dict[str, Any]) -> str:
         hstr = f" ({', '.join(hdls)})" if hdls else ""
         ex = m.get("ex")
         if isinstance(ex, str) and ex:
-            fl = " [COMPLETE]" if m.get("complete") else " [PARTIAL]"
-            hdr = f"\n## {m.get('q')} ({m.get('k', '')}) {p}:{m.get('ls')}-{m.get('le')}{fl}{hstr}"
+            ls_m = int(m.get("ls") or 1)
+            flags_s: list[str] = ["COMPLETE" if m.get("complete") else "PARTIAL"]
+            is_er_sym = bool((edit_ready or doc.get("edit_ready")) and idx_m == 0)
+            if is_er_sym:
+                flags_s.append("EDIT-READY")
+            fl = f" [{', '.join(flags_s)}]"
+            rendered_sym = (
+                format_edit_ready_lines(ex, ls_m, include_hash=is_er_sym)
+                if line_numbers
+                else ex
+            )
+            hdr = f"\n## {m.get('q')} ({m.get('k', '')}) {p}:{ls_m}-{m.get('le')}{fl}{hstr}"
             out.append(hdr)
-            out.extend(_code_fence(ex, _lang_for_path(p)))
+            out.extend(_code_fence(rendered_sym, _lang_for_path(p)))
         elif m.get("methods"):
             out.append(f"\n## {m.get('q')} ({m.get('k', '')}) {p}{lrange}{hstr}")
             for mt in m["methods"]:
@@ -739,32 +778,33 @@ def render_pack_markdown(
     doc: dict[str, Any],
     *,
     omit_tests: bool = False,
-    edit_ready: bool = False,
-    line_numbers: bool = False,
+    edit_ready: bool | None = None,
+    line_numbers: bool | None = None,
 ) -> str:
     """Render any packed `ontograph-pack-v1` response dict into lean, token-native Markdown."""
     rtype = str(doc.get("type") or "")
     cont_list = doc.get("cont")
     cont_hint = str(cont_list[0]) if isinstance(cont_list, list) and cont_list else None
+    code_rtype = rtype in ("bug_localization", "task_context", "symbol_lookup")
+    eff_er = code_rtype if edit_ready is None else edit_ready
+    eff_ln = code_rtype if line_numbers is None else line_numbers
     if rtype == "bug_localization":
-        if edit_ready or line_numbers:
-            return clamp_inline_markdown(
-                _render_bug_localization_raw(
-                    doc,
-                    omit_tests=omit_tests,
-                    edit_ready=edit_ready,
-                    line_numbers=line_numbers,
-                ),
-                handle=cont_hint,
-            )
-        return _render_bug_localization(doc, omit_tests=omit_tests)
+        return _render_bug_localization(
+            doc,
+            omit_tests=omit_tests,
+            edit_ready=eff_er,
+            line_numbers=eff_ln,
+        )
     if rtype == "task_context":
         return clamp_inline_markdown(
-            _render_task_context(doc, edit_ready=edit_ready, line_numbers=line_numbers),
+            _render_task_context(doc, edit_ready=eff_er, line_numbers=eff_ln),
             handle=cont_hint,
         )
     if rtype == "symbol_lookup":
-        return clamp_inline_markdown(_render_symbol_lookup(doc), handle=cont_hint)
+        return clamp_inline_markdown(
+            _render_symbol_lookup(doc, edit_ready=eff_er, line_numbers=eff_ln),
+            handle=cont_hint,
+        )
     if rtype == "dependency_trace":
         return clamp_inline_markdown(_render_dependency_trace(doc), handle=cont_hint)
     if rtype == "change_impact":

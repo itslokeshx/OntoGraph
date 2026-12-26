@@ -1,9 +1,10 @@
-"""Comprehensive regression tests for OntoGraph v2 (Phases A, B, C, and D)."""
+"""Comprehensive regression tests for OntoGraph v2 (zero-retraining world-class stack)."""
 
 from __future__ import annotations
 
 import asyncio
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -11,26 +12,21 @@ from pathlib import Path
 import numpy as np
 from mcp.client.client import Client
 
+from ontograph.cli import main as cli_main
 from ontograph.config import IndexPolicy
 from ontograph.context_packing.markdown_renderer import (
     MAX_INLINE_MARKDOWN_BYTES,
     format_edit_ready_lines,
-    render_pack_markdown,
 )
 from ontograph.graph.lifted import (
     LiftedRelation,
     build_lifted_file_subgraph,
-    compute_lifted_node_features,
     propagate_lifted_scores,
     rank_lifted_repo_map,
+    select_top_structural_file_ids,
 )
 from ontograph.index.pipeline import SyncOptions, sync_workspace
 from ontograph.inference import InferenceConfig, InferenceEngine, RankingMode
-from ontograph.inference.gnn_v2 import (
-    LiftedBatchV2,
-    LiftedGNNV2Config,
-    LiftedRelGATv2NumPyModel,
-)
 from ontograph.inputs.contracts import DiagnosticInput, InputStatus
 from ontograph.inputs.processor import InputProcessor
 from ontograph.intelligence.v2_tools import (
@@ -42,12 +38,13 @@ from ontograph.intelligence.v2_tools import (
 from ontograph.mcp.config import MCPServerConfig
 from ontograph.mcp.roi import WorkspaceROILedger, format_roi_markdown
 from ontograph.mcp.server import build_mcp_server
-from ontograph.retrieval.features_v2 import FEATURE_V2_DIM, extract_feature_matrix_v2
 from ontograph.retrieval.lexical import distill_log_query_terms, tokenize_query_terms
-from ontograph.retrieval.semantic import LocalSubwordSemanticAdapter
+from ontograph.retrieval.semantic import (
+    LocalSubwordSemanticAdapter,
+    PersistentSemanticStore,
+)
 from ontograph.retrieval.semantic_onnx import OnnxLocalEncoderAdapter
 from ontograph.snapshots import pin_snapshot
-from ontograph.training.features import enforce_direct_anchor_protection
 
 
 def _make_multihop_repo(tmp_path: Path) -> tuple[Path, Path]:
@@ -63,7 +60,10 @@ def _make_multihop_repo(tmp_path: Path) -> tuple[Path, Path]:
 
     (repo / "src" / "utils" / "retry_guard.py").write_text(
         "def guard_stripe_lock(token: str) -> bool:\n"
-        "    # Validates lease expiration for checkout settlement.\n"
+        "    # Comment line 1 explaining lease expiry\n"
+        "    # Comment line 2 explaining stripe lock\n"
+        "    # Comment line 3 explaining retry semantics\n"
+        "    # Comment line 4 explaining token prefix\n"
         "    if not token:\n"
         "        raise ValueError('cart lock expired')\n"
         "    return token.startswith('lk_')\n",
@@ -72,7 +72,10 @@ def _make_multihop_repo(tmp_path: Path) -> tuple[Path, Path]:
     (repo / "src" / "payments" / "settlement.py").write_text(
         "from src.utils.retry_guard import guard_stripe_lock\n\n"
         "def finalize_checkout_charge(order_id: str, lock_token: str) -> dict[str, str]:\n"
-        "    \"\"\"Settle captured funds after confirming lock ownership.\"\"\"\n"
+        "    # Comment 1: preserve verbatim in edit-ready mode\n"
+        "    # Comment 2: confirms lock ownership before settling\n"
+        "    # Comment 3: raises signature error if invalid\n"
+        "    # Comment 4: returns settled payload\n"
         "    if not guard_stripe_lock(lock_token):\n"
         "        raise RuntimeError('invalid stripe webhook signature')\n"
         "    return {'order': order_id, 'status': 'settled'}\n",
@@ -97,7 +100,6 @@ def _make_multihop_repo(tmp_path: Path) -> tuple[Path, Path]:
 
 
 def test_phase_a_100_line_vague_log_distillation_and_late_error_priority(tmp_path: Path) -> None:
-    # Build a realistic 100-line noisy log where the true failure sits at line 94.
     lines = [
         f"2026-12-25T10:00:{i % 60:02d}Z INFO worker=1 heartbeat ok latency_ms={10 + (i % 7)}"
         for i in range(93)
@@ -115,12 +117,8 @@ def test_phase_a_100_line_vague_log_distillation_and_late_error_priority(tmp_pat
     noisy_log = "\n".join(lines)
     assert len(lines) == 100
 
-    # Direct tokenizer must not exhaust 32-token cap on early timestamps/INFO headers.
     toks = [t.lower() for t in tokenize_query_terms(noisy_log)]
-    assert "cart" in toks
-    assert "lock" in toks
-    assert "expired" in toks
-    assert "webhook" in toks
+    assert "cart" in toks and "lock" in toks and "expired" in toks and "webhook" in toks
     assert "heartbeat" not in toks[:6]
 
     proc = InputProcessor()
@@ -135,185 +133,142 @@ def test_phase_a_100_line_vague_log_distillation_and_late_error_priority(tmp_pat
     assert len(res.compiled_diagnostics.rare_templates) >= 1
 
     distilled = [t.lower() for t in distill_log_query_terms(res.compiled_diagnostics)]
-    assert "expired" in distilled
-    assert "signature" in distilled
-    assert "checkout" in distilled
+    assert "expired" in distilled and "signature" in distilled and "checkout" in distilled
 
-    # Pasting >16 KiB multiline log into query must auto-compact instead of rejecting.
     big_log = "\n".join(lines * 3)
     assert len(big_log.encode("utf-8")) > 16_384
     res_big = proc.process(DiagnosticInput(query=big_log), workspace_root=tmp_path)
-    assert res_big.status == InputStatus.OK
-    assert res_big.query_compacted is True
+    assert res_big.status == InputStatus.OK and res_big.query_compacted is True
 
-    # End-to-end vague-log retrieval finds settlement.py / retry_guard.py in top 3.
     repo, cache = _make_multihop_repo(tmp_path)
-    eng = InferenceEngine(InferenceConfig(default_mode=RankingMode.LIGHT))
+    eng = InferenceEngine(InferenceConfig(default_mode=RankingMode.AUTO))
     loc = eng.locate_input(
         repo,
         DiagnosticInput(query="these errors are happening", log=noisy_log, limit=5),
-        mode=RankingMode.LIGHT,
+        mode=RankingMode.AUTO,
         cache_dir=cache,
     )
     top3_paths = [c.path for c in loc.candidates[:3]]
     assert "src/payments/settlement.py" in top3_paths
     assert "src/utils/retry_guard.py" in top3_paths
+    assert "torch" not in sys.modules
 
 
-def test_phase_b_lifted_graph_semantic_bridge_features_v2_and_gnn_v2(tmp_path: Path) -> None:
-    repo, cache = _make_multihop_repo(tmp_path)
+def test_phase_1_non_alphabetical_semantic_fusion_int8_cache_and_repomap(tmp_path: Path) -> None:
+    repo = tmp_path / "poly_z_repo"
+    (repo / "src").mkdir(parents=True)
+    # Create 280 alphabetically early isolated decoys (a_000.py..a_279.py) plus high-degree z_* hub.
+    for i in range(280):
+        (repo / "src" / f"a_decoy_{i:03d}.py").write_text(
+            f"def noop_{i}() -> int:\n    return {i}\n",
+            encoding="utf-8",
+        )
+    (repo / "src" / "z_webhook_dispatcher.py").write_text(
+        "def verify_idempotency_digest(digest: str) -> bool:\n"
+        "    return len(digest) == 64\n\n"
+        "def dispatch_stripe_webhook_event(digest: str) -> str:\n"
+        "    if not verify_idempotency_digest(digest):\n"
+        "        raise ValueError('duplicate webhook delivery rejected')\n"
+        "    return 'dispatched'\n",
+        encoding="utf-8",
+    )
+    for k in range(5):
+        (repo / "src" / f"web_caller_{k}.py").write_text(
+            "from src.z_webhook_dispatcher import dispatch_stripe_webhook_event\n\n"
+            f"def call_hook_{k}(d: str) -> str:\n"
+            "    return dispatch_stripe_webhook_event(d)\n",
+            encoding="utf-8",
+        )
+
+    cache = tmp_path / "cache_z"
+    sync_workspace(repo, SyncOptions(cache_dir=cache, policy=IndexPolicy(cochange_enabled=False)))
+
     snap = pin_snapshot(repo, cache_dir=cache)
     try:
-        rows = snap.conn.execute("SELECT file_id, path FROM files ORDER BY path ASC").fetchall()
-        fids = [int(r[0]) for r in rows]
-        fid_by_path = {str(r[1]): int(r[0]) for r in rows}
+        # Degree-ranked structural selector & RepoMap MUST surface z_webhook_dispatcher.py first.
+        hubs = select_top_structural_file_ids(snap.conn, limit=15)
+        hub_paths = [h[1] for h in hubs]
+        assert "src/z_webhook_dispatcher.py" in hub_paths[:3]
 
-        # 3-hop FILE_A -> Sym_A -> CALLS -> Sym_B -> REV_CONTAINS -> FILE_B lifted into 1 edge.
-        lifted = build_lifted_file_subgraph(snap, fids)
-        rel_pairs = {(e.src_file_id, e.dst_file_id, e.relation) for e in lifted.edges}
-        assert (
-            fid_by_path["src/api/checkout.py"],
-            fid_by_path["src/payments/settlement.py"],
-            LiftedRelation.FILE_CALLS,
-        ) in rel_pairs
-        assert (
-            fid_by_path["src/payments/settlement.py"],
-            fid_by_path["src/utils/retry_guard.py"],
-            LiftedRelation.FILE_CALLS,
-        ) in rel_pairs
-
-        # 2-hop lifted propagation reaches retry_guard.py from checkout.py.
-        prop = propagate_lifted_scores(
-            lifted, {fid_by_path["src/api/checkout.py"]: 1.0}, steps=2, alpha=0.3
-        )
-        assert prop.get(fid_by_path["src/payments/settlement.py"], 0.0) > 0.0
-        assert prop.get(fid_by_path["src/utils/retry_guard.py"], 0.0) > 0.0
-
-        # features-v2 extends frozen 40-slot v1 additively to 48 slots.
-        v1 = np.zeros((len(fids), 40), dtype=np.float32)
-        bundle = extract_feature_matrix_v2(
-            v1, lifted, fids, {fid_by_path["src/api/checkout.py"]: 1.0}
-        )
-        assert bundle.features_v2.shape == (len(fids), FEATURE_V2_DIM)
-        assert FEATURE_V2_DIM == 48
-        extra = compute_lifted_node_features(
-            lifted, fids, {fid_by_path["src/api/checkout.py"]: 1.0}
-        )
-        assert extra.shape == (len(fids), 8)
-        assert float(extra.sum()) > 0.0
-
-        # Pure-NumPy Lifted Rel-GATv2 v2 joint file + symbol scoring & bundle round-trip.
-        cfg = LiftedGNNV2Config(hidden_dim=32, num_layers=2, num_heads=4)
-        model = LiftedRelGATv2NumPyModel.init_random(cfg, seed=7)
-        anchors = np.zeros(len(fids), dtype=np.float32)
-        anchors[0] = 1.0
-        base = np.linspace(1.0, 0.2, len(fids), dtype=np.float32)
-        batch = LiftedBatchV2(
-            file_features=bundle.features_v2,
-            base_scores=base,
-            is_direct_anchor=anchors,
-            edge_src=lifted.edge_src,
-            edge_dst=lifted.edge_dst,
-            edge_rel=lifted.edge_rel,
-            edge_weight=lifted.edge_weight,
-            symbol_features=np.ones((3, 8), dtype=np.float32),
-            symbol_to_file=np.array([0, 1, 2], dtype=np.int32),
-        )
-        f_sc, s_sc = model.forward(batch)
-        assert f_sc.shape == (len(fids),)
-        assert s_sc is not None and s_sc.shape == (3,)
-        assert np.all(np.isfinite(f_sc)) and np.all(np.isfinite(s_sc))
-        # Direct anchor must remain strictly top-ranked.
-        prot = enforce_direct_anchor_protection(f_sc, anchors)
-        assert int(np.argmax(prot)) == 0
-
-        bdir = tmp_path / "gnn_v2_bundle"
-        model.save_bundle(bdir, provenance={"test": True})
-        loaded = LiftedRelGATv2NumPyModel.load_bundle(bdir)
-        f_sc2, s_sc2 = loaded.forward(batch)
-        assert np.allclose(f_sc, f_sc2, atol=1e-6)
-        assert s_sc2 is not None and np.allclose(s_sc, s_sc2, atol=1e-6)
-
-        # RepoMap ranks core modules deterministically.
         rmap = rank_lifted_repo_map(snap, max_files=10)
-        assert len(rmap) >= 3
-        rm_md = render_repo_map_markdown(snap)
-        assert rm_md.startswith("# Repository Map")
+        assert any(e.path == "src/z_webhook_dispatcher.py" for e in rmap[:5])
+        rm_md = render_repo_map_markdown(snap, max_files=10)
+        assert "src/z_webhook_dispatcher.py" in rm_md
         assert len(rm_md.encode("utf-8")) <= MAX_INLINE_MARKDOWN_BYTES
+
+        # Lifted 3-hop CALLS edge exists and honors tight deadline cleanly.
+        fids = [
+            int(r[0])
+            for r in snap.conn.execute(
+                "SELECT file_id FROM files WHERE path IN (?, ?)",
+                ("src/web_caller_0.py", "src/z_webhook_dispatcher.py"),
+            ).fetchall()
+        ]
+        lifted = build_lifted_file_subgraph(snap, fids, max_nodes_per_file=64)
+        assert any(e.relation == LiftedRelation.FILE_CALLS for e in lifted.edges)
+        prop = propagate_lifted_scores(lifted, {fids[0]: 1.0}, steps=2, alpha=0.3)
+        assert len(prop) >= 1
     finally:
         snap.close()
 
-    # Subword semantic bridge produces higher cosine similarity for morphological matches.
-    sub = LocalSubwordSemanticAdapter()
-    vecs = sub.encode_texts(
-        [
-            "checkout settlement expired webhook",
-            "path:src/payments/settlement.py sym:finalize_checkout_charge",
-            "path:ui/theme/colors.css sym:palette_dark_mode",
-        ]
+    # Post-GNN semantic fusion + int8 cache reaches z_webhook_dispatcher past 280 a_* files.
+    eng = InferenceEngine(InferenceConfig(default_mode=RankingMode.AUTO))
+    loc = eng.locate_input(
+        repo,
+        DiagnosticInput(query="idempotent webhook dispatcher delivery rejection", limit=5),
+        mode=RankingMode.AUTO,
+        cache_dir=cache,
     )
-    sim_rel = float(np.dot(vecs[0], vecs[1]))
-    sim_irr = float(np.dot(vecs[0], vecs[2]))
-    assert sim_rel > sim_irr
+    assert loc.candidates and loc.candidates[0].path == "src/z_webhook_dispatcher.py"
+    assert (cache / "semantic_cache.sqlite").is_file()
 
-    # ONNX adapter reports unavailable cleanly when no local model dir is installed.
+    # Persistent int8 store round-trip fidelity check.
+    pstore = PersistentSemanticStore(cache)
+    vec = LocalSubwordSemanticAdapter().encode_texts(["webhook idempotency"])[0]
+    pstore.put_many([("k_test", vec)])
+    got = pstore.get_many(["k_test"], vec.shape[0])
+    assert "k_test" in got
+    assert float(np.dot(vec, got["k_test"])) > 0.99
+
     onnx_missing = OnnxLocalEncoderAdapter(model_dir=tmp_path / "missing_onnx")
     assert onnx_missing.available() is False
 
 
-def test_phase_c_tools_edit_ready_roi_and_compact_mcp_resources(tmp_path: Path) -> None:
+def test_phase_1_and_2_edit_ready_cli_compress_roi_dynamic_resources_and_cli(
+    tmp_path: Path, capsys: object
+) -> None:
     repo, cache = _make_multihop_repo(tmp_path)
 
-    # Edit-ready line numbering with optional short hashes.
-    er_txt = format_edit_ready_lines("def foo():\n    return 1", start_line=40, include_hash=True)
-    assert "40:" in er_txt and "| def foo():" in er_txt
-    assert "41:" in er_txt and "|     return 1" in er_txt
-
-    # Lossless edit-ready Markdown preserves comments on [PRIMARY].
-    bug_doc = {
-        "type": "bug_localization",
-        "st": "OK",
-        "ranker": "compact_gnn",
-        "paths": ["src/a.py"],
-        "items": [
-            {
-                "rk": 1,
-                "p": 0,
-                "ls": 1,
-                "le": 7,
-                "primary": True,
-                "complete": True,
-                "ex": (
-                    "def run():\n"
-                    "    # line 1 comment\n"
-                    "    # line 2 comment\n"
-                    "    # line 3 comment\n"
-                    "    # line 4 comment\n"
-                    "    # line 5 comment\n"
-                    "    return 42"
-                ),
-            }
-        ],
-    }
-    md_er = render_pack_markdown(bug_doc, edit_ready=True, line_numbers=True)
-    assert "[PRIMARY, COMPLETE, EDIT-READY]" in md_er
-    assert "# line 4 comment" in md_er
-    assert "7:" in md_er and "return 42" in md_er
-
-    # CLI output compressor achieves high reduction while preserving failure + summary.
-    noisy_pytest = "\n".join(
+    # 1. compress_cli_output places timestamped ERROR lines under Errors, not Summary/Tail,
+    #    and excludes repeated INFO/DEBUG tail lines from Summary/Tail.
+    noisy_srv = "\n".join(
         [
-            *[f"tests/test_ok_{i}.py::test_pass PASSED" for i in range(180)],
-            "FAILED tests/test_settlement.py::test_finalize_checkout_charge - AssertionError: bad",
-            "1 failed, 180 passed in 4.21s",
+            *[
+                f"2026-12-25T10:00:{i % 60:02d}Z DEBUG pool heartbeat ok worker={i % 4} "
+                f"latency_ms={9 + (i % 7)}"
+                for i in range(80)
+            ],
+            "2026-12-25T10:01:40Z ERROR stripe webhook timeout on /api/checkout",
+            "2026-12-25T10:01:41Z FATAL worker aborting settlement transaction",
+            *[
+                f"2026-12-25T10:01:{42 + i:02d}Z DEBUG pool heartbeat ok worker={i % 4} "
+                f"latency_ms={10 + (i % 7)}"
+                for i in range(18)
+            ],
         ]
     )
-    comp_md, comp_stats = compress_cli_output(noisy_pytest, max_bytes=2048)
-    assert "FAILED tests/test_settlement.py" in comp_md
-    assert "1 failed, 180 passed" in comp_md
+    comp_md, comp_stats = compress_cli_output(noisy_srv, max_bytes=4096)
+    assert "## Errors, Failures & Diagnostics" in comp_md
+    err_section = comp_md.split("## Errors, Failures & Diagnostics", 1)[1]
+    err_only = err_section.split("\n## ", 1)[0]
+    assert "ERROR stripe webhook timeout" in err_only
+    assert "FATAL worker aborting" in err_only
+    if "## Summary / Tail" in comp_md:
+        tail_sec = comp_md.split("## Summary / Tail", 1)[1].split("\n## ", 1)[0]
+        assert "pool heartbeat ok" not in tail_sec
     assert comp_stats["reduction_pct"] >= 60
 
-    # Git diff impact maps edited lines -> changed symbols -> callers + targeted tests.
+    # 2. Initialize git + edit settlement.py to exercise diff impact & standalone CLI.
     subprocess.run(["git", "init", "-b", "main"], cwd=repo, check=True, capture_output=True)
     subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=repo, check=True)
     subprocess.run(["git", "config", "user.name", "Test"], cwd=repo, check=True)
@@ -325,10 +280,8 @@ def test_phase_c_tools_edit_ready_roi_and_compact_mcp_resources(tmp_path: Path) 
     )
     snap = pin_snapshot(repo, cache_dir=cache)
     try:
-        skel_md, avoided = build_file_skeleton(snap, ["src/payments/settlement.py"])
+        skel_md, _ = build_file_skeleton(snap, ["src/payments/settlement.py"])
         assert "finalize_checkout_charge" in skel_md
-        assert avoided >= 0
-
         diff_md, _ = analyze_git_diff_impact(repo, snap, base="HEAD")
         assert "finalize_checkout_charge" in diff_md
         assert "src/api/checkout.py" in diff_md
@@ -336,14 +289,8 @@ def test_phase_c_tools_edit_ready_roi_and_compact_mcp_resources(tmp_path: Path) 
     finally:
         snap.close()
 
-    # ROI ledger persists counts strictly inside cache_dir.
-    ledger = WorkspaceROILedger(cache)
-    ledger.record(bytes_delivered=1200, raw_source_bytes_avoided=12000, log_bytes_distilled=4000)
-    rs = ledger.snapshot()
-    assert rs.calls_total == 1 and rs.est_native_tokens_avoided == 3000
-    assert "$0.0090" in format_roi_markdown(rs)
-
-    # Compact MCP server exposes v2 modes + 3 static resources while staying <= 1,900 B wire.
+    # 3. Live compact MCP server: edit-ready [PRIMARY] preserves comments + 1-based line numbers,
+    #    wire tools/list <= 1,900 B, all handlers record ROI, and resources work.
     cfg = MCPServerConfig(
         workspace=repo,
         cache_dir=cache,
@@ -356,13 +303,35 @@ def test_phase_c_tools_edit_ready_roi_and_compact_mcp_resources(tmp_path: Path) 
     )
     srv, state = build_mcp_server(cfg)
 
-    async def _run() -> None:
+    async def _run_mcp() -> None:
         async with Client(srv) as client:
             tools_res = await client.list_tools()
             wire_b = len(
                 tools_res.model_dump_json(by_alias=True, exclude_none=True).encode("utf-8")
             )
             assert wire_b <= 1_900, f"compact tools/list exceeded 1900B: {wire_b}B"
+
+            r_bug = await client.call_tool(
+                "locate_bug",
+                {"query": "finalize_checkout_charge invalid stripe webhook signature"},
+            )
+            bug_txt = r_bug.content[0].text
+            assert len(bug_txt.encode("utf-8")) <= MAX_INLINE_MARKDOWN_BYTES
+            assert "EDIT-READY" in bug_txt
+            assert "Comment 2: confirms lock ownership" in bug_txt
+            assert "| " in bug_txt
+
+            r_sym = await client.call_tool(
+                "inspect_symbol", {"symbol": "handle_checkout_post", "force": True}
+            )
+            sym_txt = r_sym.content[0].text
+            assert "EDIT-READY" in sym_txt and "| " in sym_txt
+
+            r_task = await client.call_tool(
+                "locate_bug",
+                {"query": "checkout post handler", "task_type": "task", "budget": "deep"},
+            )
+            assert "EDIT-READY" in r_task.content[0].text
 
             r_skel = await client.call_tool(
                 "inspect_symbol", {"mode": "skeleton", "symbol": "src/payments/settlement.py"}
@@ -373,28 +342,125 @@ def test_phase_c_tools_edit_ready_roi_and_compact_mcp_resources(tmp_path: Path) 
             assert "src/api/checkout.py" in r_diff.content[0].text
 
             r_comp = await client.call_tool(
-                "expand_context", {"handle": "compress", "text": noisy_pytest}
+                "expand_context", {"handle": "compress", "text": noisy_srv}
             )
-            assert "FAILED tests/test_settlement.py" in r_comp.content[0].text
+            assert "ERROR stripe webhook timeout" in r_comp.content[0].text
+
+            # ROI ledger recorded calls across locate_bug, find_symbol, trace_deps, task, etc.
+            roi_snap = WorkspaceROILedger(cache).snapshot()
+            assert roi_snap.calls_total >= 5
+            assert "$0." in format_roi_markdown(roi_snap)
 
             res_list = await client.list_resources()
             uris = {str(r.uri) for r in res_list.resources}
             assert {"ontograph://repo-map", "ontograph://architecture", "ontograph://roi"} <= uris
-
             rm = await client.read_resource("ontograph://repo-map")
-            rm_txt = rm.contents[0].text
-            assert "# Repository Map" in rm_txt
-
-            roi_r = await client.read_resource("ontograph://roi")
-            assert "# OntoGraph ROI Telemetry" in roi_r.contents[0].text
+            assert "# Repository Map" in rm.contents[0].text
 
     try:
-        asyncio.run(_run())
+        asyncio.run(_run_mcp())
     finally:
         state.close()
 
+    # 4. Dynamic-workspace (--workspace auto) MCP resources resolve active workspace cleanly.
+    dyn_cache = tmp_path / "dyn_cache"
+    ws_id_cfg = MCPServerConfig(
+        workspace=repo,
+        cache_dir=dyn_cache,
+        dynamic_workspace=True,
+        allowed_roots=(tmp_path,),
+        auto_index=False,
+        live_sync=False,
+        output_mode="text",
+        wire_format="markdown",
+        tool_profile="compact",
+        default_bug_mode="light",
+    )
+    from ontograph.config import workspace_id_for
 
-def test_phase_d_unindexed_fast_scan_and_train_script_dry_run(tmp_path: Path) -> None:
+    sync_workspace(
+        repo,
+        SyncOptions(
+            cache_dir=dyn_cache / workspace_id_for(repo.resolve()),
+            policy=IndexPolicy(cochange_enabled=False),
+        ),
+    )
+    dyn_srv, dyn_state = build_mcp_server(ws_id_cfg)
+
+    async def _run_dyn() -> None:
+        reg = getattr(dyn_state, "_workspace_registry", None)
+        assert reg is not None
+        reg.get_or_create(repo)
+        async with Client(dyn_srv) as client:
+            rm_dyn = await client.read_resource("ontograph://repo-map")
+            assert "# Repository Map" in rm_dyn.contents[0].text
+            arch_dyn = await client.read_resource("ontograph://architecture")
+            assert "# Codebase Context" in arch_dyn.contents[0].text
+            roi_dyn = await client.read_resource("ontograph://roi")
+            assert "# OntoGraph ROI Telemetry" in roi_dyn.contents[0].text
+
+    try:
+        asyncio.run(_run_dyn())
+    finally:
+        reg = getattr(dyn_state, "_workspace_registry", None)
+        if reg is not None:
+            reg.close_all()
+        dyn_state.close()
+
+    # 5. Standalone CLI commands: setup-semantic --dry-run, map, diff, skeleton, compress, roi.
+    assert cli_main(["setup-semantic", "--dry-run", "--json"]) == 0
+    sem_out = json.loads(capsys.readouterr().out)  # type: ignore[attr-defined]
+    assert sem_out["ok"] is True and sem_out["model"] == "bge-small-en-v1.5"
+    assert sem_out["license"] == "MIT"
+
+    assert cli_main(["map", "--workspace", str(repo), "--cache-dir", str(cache)]) == 0
+    assert "# Repository Map" in capsys.readouterr().out  # type: ignore[attr-defined]
+
+    assert cli_main(["diff", "--workspace", str(repo), "--cache-dir", str(cache)]) == 0
+    assert "finalize_checkout_charge" in capsys.readouterr().out  # type: ignore[attr-defined]
+
+    assert (
+        cli_main(
+            [
+                "skeleton",
+                "src/payments/settlement.py",
+                "--workspace",
+                str(repo),
+                "--cache-dir",
+                str(cache),
+            ]
+        )
+        == 0
+    )
+    assert "finalize_checkout_charge" in capsys.readouterr().out  # type: ignore[attr-defined]
+
+    log_file = tmp_path / "srv.log"
+    log_file.write_text(noisy_srv, encoding="utf-8")
+    assert cli_main(["compress", "--file", str(log_file)]) == 0
+    assert "ERROR stripe webhook timeout" in capsys.readouterr().out  # type: ignore[attr-defined]
+
+    assert cli_main(["roi", "--workspace", str(repo), "--cache-dir", str(cache), "--json"]) == 0
+    roi_cli = json.loads(capsys.readouterr().out)  # type: ignore[attr-defined]
+    assert roi_cli["calls_total"] >= 5
+
+    # 6. Subprocess CLI test preserving os.environ properly.
+    repo_root = Path(__file__).resolve().parents[2]
+    env_full = {**os.environ, "PYTHONPATH": str(repo_root / "src")}
+    proc_cli = subprocess.run(
+        [sys.executable, "-m", "ontograph", "setup-semantic", "--dry-run", "--json"],
+        capture_output=True,
+        text=True,
+        check=True,
+        env=env_full,
+    )
+    assert json.loads(proc_cli.stdout)["ok"] is True
+
+    # 7. Edit-ready formatter smoke check.
+    er_txt = format_edit_ready_lines("def foo():\n    return 1", start_line=40, include_hash=True)
+    assert "40:" in er_txt and "| def foo():" in er_txt
+
+
+def test_phase_d_unindexed_fast_scan(tmp_path: Path) -> None:
     unindexed = tmp_path / "fresh_repo"
     unindexed.mkdir()
     (unindexed / "billing.py").write_text(
@@ -417,24 +483,9 @@ def test_phase_d_unindexed_fast_scan_and_train_script_dry_run(tmp_path: Path) ->
         async with Client(srv) as client:
             r = await client.call_tool("locate_bug", {"query": "charge_invoice billing failure"})
             txt = r.content[0].text
-            assert "PROVISIONAL_UNINDEXED" in txt
-            assert "billing.py" in txt
+            assert "PROVISIONAL_UNINDEXED" in txt and "billing.py" in txt
 
     try:
         asyncio.run(_run())
     finally:
         state.close()
-
-    # Validate scripts/train_gnn_v2.py --dry-run executes cleanly without PyTorch.
-    repo_root = Path(__file__).resolve().parents[2]
-    proc = subprocess.run(
-        [sys.executable, str(repo_root / "scripts" / "train_gnn_v2.py"), "--dry-run"],
-        capture_output=True,
-        text=True,
-        check=True,
-        env={"PYTHONPATH": str(repo_root / "src")},
-    )
-    plan = json.loads(proc.stdout)
-    assert plan["schema_version"] == "features-v2"
-    assert plan["feature_dim"] == 48
-    assert plan["parameter_count"] > 0

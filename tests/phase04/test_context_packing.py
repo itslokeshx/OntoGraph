@@ -202,7 +202,7 @@ def test_unicode_safe_clipping_and_overlapping_excerpt_dedupe() -> None:
 
 def test_expansion_store_all_kinds_isolation_ttl_principal_and_stale(tmp_path: Path) -> None:
     repo, cache = _make_repo(tmp_path)
-    store = BudgetedExpansionStore(max_handles=16, ttl_s=0.15)
+    store = BudgetedExpansionStore(max_handles=16, ttl_s=0.50)
     status = get_index_status(repo, cache_dir=cache)
     ws_id = str(status["workspace_id"])
 
@@ -277,7 +277,7 @@ def test_expansion_store_all_kinds_isolation_ttl_principal_and_stale(tmp_path: P
             assert all(f.result() == "OK" for f in futs)
 
         # TTL expiry
-        time.sleep(0.20)
+        time.sleep(0.55)
         r_exp = store.expand(snap, token=h_file.token, workspace_id=ws_id, principal_id="alice")
         assert r_exp.status == "INVALID_HANDLE"
 

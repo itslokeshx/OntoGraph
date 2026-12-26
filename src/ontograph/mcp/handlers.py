@@ -101,6 +101,8 @@ def format_call_tool_result(
     is_error: bool = False,
     wire_format: WireFormat = "json",
     omit_tests: bool = False,
+    edit_ready: bool | None = None,
+    line_numbers: bool | None = None,
 ) -> CallToolResult:
     """Wrap packed `ontograph-pack-v1` output cleanly without duplicating payload bytes."""
     use_structured: bool
@@ -119,8 +121,17 @@ def format_call_tool_result(
             structured_content=doc,
             is_error=is_error,
         )
+    rtype = str(doc.get("type") or "")
+    default_er = rtype in ("bug_localization", "task_context", "symbol_lookup")
+    eff_er = default_er if edit_ready is None else bool(edit_ready)
+    eff_ln = default_er if line_numbers is None else bool(line_numbers)
     text_out = (
-        render_pack_markdown(doc, omit_tests=omit_tests)
+        render_pack_markdown(
+            doc,
+            omit_tests=omit_tests,
+            edit_ready=eff_er,
+            line_numbers=eff_ln,
+        )
         if wire_format == "markdown"
         else raw.decode("utf-8")
     )
@@ -323,13 +334,21 @@ def handle_get_task_context(
             bytes=len(raw),
             ms=round((time.perf_counter() - t0) * 1000.0, 2),
         )
-        return format_call_tool_result(
+        res_tc = format_call_tool_result(
             doc,
             raw,
             output_mode=mode,
             protocol_version=protocol_version,
             wire_format=state.config.wire_format,
         )
+        deliv_tc = (
+            len(str(getattr(res_tc.content[0], "text", "")).encode("utf-8", "replace"))
+            if res_tc.content
+            else len(raw)
+        )
+        est_avoid_tc = max(0, len(res.items[:6]) * 4096 - deliv_tc)
+        state.roi.record(bytes_delivered=deliv_tc, raw_source_bytes_avoided=est_avoid_tc)
+        return res_tc
     except Exception as exc:
         state.metrics.record_error()
         doc, raw, _ = pack_error_response(exc, pol)
@@ -2033,13 +2052,25 @@ def handle_find_symbol(
             bytes=len(raw),
             ms=round((time.perf_counter() - t0) * 1000.0, 2),
         )
-        return format_call_tool_result(
+        res_fs = format_call_tool_result(
             doc,
             raw,
             output_mode=mode,
             protocol_version=protocol_version,
             wire_format=state.config.wire_format,
         )
+        deliv_fs = (
+            len(str(getattr(res_fs.content[0], "text", "")).encode("utf-8", "replace"))
+            if res_fs.content
+            else len(raw)
+        )
+        est_avoid_fs = max(0, len(res.matches[:4]) * 4096 - deliv_fs)
+        state.roi.record(
+            bytes_delivered=deliv_fs,
+            raw_source_bytes_avoided=est_avoid_fs,
+            dedup_hit=bool(already_delivered_ids),
+        )
+        return res_fs
     except Exception as exc:
         state.metrics.record_error()
         doc, raw, _ = pack_error_response(exc, pol)
@@ -2208,13 +2239,25 @@ def handle_trace_dependencies(
             bytes=len(raw),
             ms=round((time.perf_counter() - t0) * 1000.0, 2),
         )
-        return format_call_tool_result(
+        res_td = format_call_tool_result(
             doc,
             raw,
             output_mode=mode,
             protocol_version=protocol_version,
             wire_format=state.config.wire_format,
         )
+        deliv_td = (
+            len(str(getattr(res_td.content[0], "text", "")).encode("utf-8", "replace"))
+            if res_td.content
+            else len(raw)
+        )
+        est_avoid_td = max(0, len(doc.get("paths", ())) * 3072 - deliv_td)
+        state.roi.record(
+            bytes_delivered=deliv_td,
+            raw_source_bytes_avoided=est_avoid_td,
+            dedup_hit=bool(doc.get("already_sent")),
+        )
+        return res_td
     except Exception as exc:
         state.metrics.record_error()
         doc, raw, _ = pack_error_response(exc, pol)
@@ -2284,7 +2327,7 @@ def handle_expand_context(
             bytes=len(raw),
             ms=round((time.perf_counter() - t0) * 1000.0, 2),
         )
-        return format_call_tool_result(
+        res_ex = format_call_tool_result(
             doc,
             raw,
             output_mode=mode,
@@ -2292,6 +2335,21 @@ def handle_expand_context(
             is_error=is_err,
             wire_format=state.config.wire_format,
         )
+        if not is_err:
+            deliv_ex = (
+                len(str(getattr(res_ex.content[0], "text", "")).encode("utf-8", "replace"))
+                if res_ex.content
+                else len(raw)
+            )
+            was_dedup = bool(
+                isinstance(doc.get("data"), dict) and doc["data"].get("already_sent")
+            )
+            state.roi.record(
+                bytes_delivered=deliv_ex,
+                raw_source_bytes_avoided=max(0, 4096 - deliv_ex) if was_dedup else 0,
+                dedup_hit=was_dedup,
+            )
+        return res_ex
     except Exception as exc:
         state.metrics.record_error()
         doc, raw, _ = pack_error_response(exc, pol)

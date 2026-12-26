@@ -2208,7 +2208,161 @@ def build_parser() -> argparse.ArgumentParser:
     p_tray.add_argument("--install-autostart", action="store_true")
     p_tray.add_argument("--remove-autostart", action="store_true")
     p_tray.set_defaults(func=_cmd_tray)
+
+    p_sem = sub.add_parser(
+        "setup-semantic",
+        help="Opt-in download & verify local MIT/Apache quantized CPU ONNX semantic encoder",
+    )
+    p_sem.add_argument(
+        "--model",
+        choices=("bge-small-en-v1.5", "all-MiniLM-L6-v2"),
+        default="bge-small-en-v1.5",
+    )
+    p_sem.add_argument("--dir", default=None, help="Override destination model directory")
+    p_sem.add_argument("--dry-run", action="store_true")
+    p_sem.add_argument("--verify-only", action="store_true")
+    p_sem.add_argument("--json", action="store_true")
+    p_sem.set_defaults(func=_cmd_setup_semantic)
+
+    p_map = sub.add_parser("map", help="Print graph-ranked repository map (PageRank hubs)")
+    p_map.add_argument("--workspace", default=".")
+    p_map.add_argument("--max-files", type=int, default=40)
+    p_map.add_argument("--cache-dir", default=None)
+    p_map.add_argument("--json", action="store_true")
+    p_map.set_defaults(func=_cmd_map)
+
+    p_diff = sub.add_parser("diff", help="Analyze git diff blast radius and minimal targeted tests")
+    p_diff.add_argument("--workspace", default=".")
+    p_diff.add_argument("--base", default="HEAD")
+    p_diff.add_argument("--cache-dir", default=None)
+    p_diff.add_argument("--json", action="store_true")
+    p_diff.set_defaults(func=_cmd_diff)
+
+    p_skel = sub.add_parser("skeleton", help="Print compact AST skeleton for one or more files")
+    p_skel.add_argument("files", nargs="+")
+    p_skel.add_argument("--workspace", default=".")
+    p_skel.add_argument("--cache-dir", default=None)
+    p_skel.add_argument("--json", action="store_true")
+    p_skel.set_defaults(func=_cmd_skeleton)
+
+    p_comp = sub.add_parser(
+        "compress", help="Compress noisy pytest/tsc/cargo/server stdout from --file or stdin"
+    )
+    p_comp.add_argument("--file", default=None)
+    p_comp.add_argument("--max-bytes", type=int, default=4096)
+    p_comp.add_argument("--json", action="store_true")
+    p_comp.set_defaults(func=_cmd_compress)
+
+    p_roi = sub.add_parser("roi", help="Show cumulative local token and estimated cost savings")
+    p_roi.add_argument("--workspace", default=".")
+    p_roi.add_argument("--cache-dir", default=None)
+    p_roi.add_argument("--json", action="store_true")
+    p_roi.set_defaults(func=_cmd_roi)
     return parser
+
+
+def _cmd_setup_semantic(args: argparse.Namespace) -> int:
+    from ontograph.retrieval.semantic_onnx import install_semantic_model
+
+    res = install_semantic_model(
+        args.model,
+        target_dir=Path(args.dir) if args.dir else None,
+        dry_run=bool(args.dry_run),
+        verify_only=bool(args.verify_only),
+    )
+    lines = [
+        f"Semantic ONNX model: {res.get('model')} ({res.get('license', '')})",
+        f"Target dir: {res.get('target_dir')}",
+        f"Status: {'OK' if res.get('ok') else 'INCOMPLETE'}"
+        + (" [dry-run]" if res.get("dry_run") else ""),
+        f"Runtime: onnxruntime={res.get('onnxruntime_installed')} "
+        f"tokenizers={res.get('tokenizers_installed')}",
+    ]
+    if not res.get("onnxruntime_installed"):
+        lines.append("Install runtime extra: `pip install 'ontograph-mcp[semantic]'`")
+    _emit(res, as_json=bool(args.json), human_text="\n".join(lines))
+    return 0 if res.get("ok") else 1
+
+
+def _cmd_map(args: argparse.Namespace) -> int:
+    from ontograph.intelligence.v2_tools import render_repo_map_markdown
+    from ontograph.snapshots import pin_snapshot
+
+    ws = Path(args.workspace)
+    cdir = Path(args.cache_dir) if args.cache_dir else None
+    snap = pin_snapshot(ws, cache_dir=cdir)
+    try:
+        md = render_repo_map_markdown(snap, max_files=int(args.max_files))
+    finally:
+        snap.close()
+    _emit(
+        {"ok": True, "workspace": str(ws), "markdown": md},
+        as_json=bool(args.json),
+        human_text=md,
+    )
+    return 0
+
+
+def _cmd_diff(args: argparse.Namespace) -> int:
+    from ontograph.intelligence.v2_tools import analyze_git_diff_impact
+    from ontograph.snapshots import pin_snapshot
+
+    ws = Path(args.workspace)
+    cdir = Path(args.cache_dir) if args.cache_dir else None
+    snap = pin_snapshot(ws, cache_dir=cdir)
+    try:
+        md, avoided = analyze_git_diff_impact(ws.resolve(), snap, base=str(args.base))
+    finally:
+        snap.close()
+    _emit(
+        {"ok": True, "base": str(args.base), "avoided_bytes": avoided, "markdown": md},
+        as_json=bool(args.json),
+        human_text=md,
+    )
+    return 0
+
+
+def _cmd_skeleton(args: argparse.Namespace) -> int:
+    from ontograph.intelligence.v2_tools import build_file_skeleton
+    from ontograph.snapshots import pin_snapshot
+
+    ws = Path(args.workspace)
+    cdir = Path(args.cache_dir) if args.cache_dir else None
+    snap = pin_snapshot(ws, cache_dir=cdir)
+    try:
+        md, avoided = build_file_skeleton(snap, list(args.files))
+    finally:
+        snap.close()
+    _emit(
+        {"ok": True, "files": list(args.files), "avoided_bytes": avoided, "markdown": md},
+        as_json=bool(args.json),
+        human_text=md,
+    )
+    return 0
+
+
+def _cmd_compress(args: argparse.Namespace) -> int:
+    from ontograph.intelligence.v2_tools import compress_cli_output
+
+    if args.file:
+        raw_text = Path(args.file).read_text(encoding="utf-8", errors="replace")
+    else:
+        raw_text = sys.stdin.read()
+    md, stats = compress_cli_output(raw_text, max_bytes=int(args.max_bytes))
+    _emit({"ok": True, "stats": stats, "markdown": md}, as_json=bool(args.json), human_text=md)
+    return 0
+
+
+def _cmd_roi(args: argparse.Namespace) -> int:
+    from ontograph.config import default_workspace_cache_dir
+    from ontograph.mcp.roi import WorkspaceROILedger, format_roi_markdown
+
+    ws = Path(args.workspace).resolve()
+    cdir = Path(args.cache_dir) if args.cache_dir else default_workspace_cache_dir(ws)
+    snap = WorkspaceROILedger(cdir).snapshot()
+    md = format_roi_markdown(snap)
+    _emit(snap.to_dict(), as_json=bool(args.json), human_text=md)
+    return 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:

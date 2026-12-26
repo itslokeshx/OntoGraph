@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import math
 import re
+import sqlite3
 import threading
 import time
 from collections import OrderedDict
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Protocol
 
 import numpy as np
@@ -264,15 +267,20 @@ def build_redacted_file_card(
     language: str,
     symbols: tuple[str, ...] = (),
     routes: tuple[str, ...] = (),
+    signatures: tuple[str, ...] = (),
     snippet: str = "",
 ) -> str:
-    """Build deterministic secret-redacted text card for optional semantic encoding."""
-    safe_snip = redact_text(snippet)[:600]
+    """Build deterministic secret-redacted compact file card (~40-60 tok, never full body)."""
+    safe_snip = redact_text(snippet)[:240]
     parts = [f"path:{path}", f"lang:{language}"]
     if symbols:
         parts.append("sym:" + " ".join(symbols[:24]))
     if routes:
-        parts.append("route:" + " ".join(routes[:12]))
+        parts.append("route:" + " ".join(routes[:10]))
+    if signatures:
+        sig_text = " ; ".join(redact_text(s)[:80] for s in signatures[:6] if s)
+        if sig_text:
+            parts.append("sig:" + sig_text[:280])
     if safe_snip:
         parts.append(safe_snip)
     return "\n".join(parts)
@@ -369,6 +377,101 @@ class SemanticVectorCache:
             return self._gen_index.get((workspace_id, generation, path))
 
 
+class PersistentSemanticStore:
+    """SQLite-backed int8-quantized vector cache strictly inside cache_dir (~1.1 MB / 3K files)."""
+
+    def __init__(self, cache_dir: Path) -> None:
+        self._db_path = cache_dir / "semantic_cache.sqlite"
+        self._lock = threading.Lock()
+        self._ready = False
+
+    def _connect(self) -> sqlite3.Connection:
+        self._db_path.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(str(self._db_path), timeout=1.5)
+        if not self._ready:
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA synchronous=NORMAL")
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS sem_vectors (
+                    cache_key TEXT PRIMARY KEY,
+                    dim INTEGER NOT NULL,
+                    scale REAL NOT NULL,
+                    vec_i8 BLOB NOT NULL
+                )
+                """
+            )
+            conn.commit()
+            self._ready = True
+        return conn
+
+    def get_many(self, keys: list[str], expected_dim: int) -> dict[str, np.ndarray]:
+        if not keys or expected_dim <= 0:
+            return {}
+        out: dict[str, np.ndarray] = {}
+        with self._lock, contextlib.suppress(Exception):
+            conn = self._connect()
+            try:
+                for start in range(0, len(keys), 400):
+                    chunk = keys[start : start + 400]
+                    ph = ",".join("?" for _ in chunk)
+                    rows = conn.execute(
+                        f"SELECT cache_key, dim, scale, vec_i8 FROM sem_vectors "
+                        f"WHERE cache_key IN ({ph})",
+                        chunk,
+                    ).fetchall()
+                    for ck, dim, scale, blob in rows:
+                        if int(dim) != expected_dim or not isinstance(blob, (bytes, bytearray)):
+                            continue
+                        arr_i8 = np.frombuffer(blob, dtype=np.int8)
+                        if arr_i8.shape[0] != expected_dim:
+                            continue
+                        out[str(ck)] = (arr_i8.astype(np.float32) * np.float32(scale))
+            finally:
+                conn.close()
+        return out
+
+    def put_many(self, items: list[tuple[str, np.ndarray]]) -> None:
+        if not items:
+            return
+        rows: list[tuple[str, int, float, bytes]] = []
+        for ck, vec in items:
+            arr = np.asarray(vec, dtype=np.float32).reshape(-1)
+            max_abs = float(np.max(np.abs(arr))) if arr.size else 0.0
+            scale = max_abs / 127.0 if max_abs > 1e-9 else 1.0
+            q_i8 = np.clip(np.rint(arr / np.float32(scale)), -127, 127).astype(np.int8)
+            rows.append((ck, int(arr.size), float(scale), q_i8.tobytes()))
+        with self._lock, contextlib.suppress(Exception):
+            conn = self._connect()
+            try:
+                conn.executemany(
+                    "INSERT OR REPLACE INTO sem_vectors (cache_key, dim, scale, vec_i8) "
+                    "VALUES (?, ?, ?, ?)",
+                    rows,
+                )
+                conn.commit()
+            finally:
+                conn.close()
+
+
+_DISK_STORE_LOCK = threading.Lock()
+_DISK_STORES: OrderedDict[str, PersistentSemanticStore] = OrderedDict()
+
+
+def _get_disk_store(cache_dir: Path) -> PersistentSemanticStore:
+    key = str(cache_dir)
+    with _DISK_STORE_LOCK:
+        st = _DISK_STORES.get(key)
+        if st is not None:
+            _DISK_STORES.move_to_end(key)
+            return st
+        st = PersistentSemanticStore(cache_dir)
+        _DISK_STORES[key] = st
+        while len(_DISK_STORES) > 16:
+            _DISK_STORES.popitem(last=False)
+        return st
+
+
 def run_optional_semantic_channel(
     *,
     adapter: EncoderAdapter,
@@ -379,6 +482,7 @@ def run_optional_semantic_channel(
     file_cards: list[tuple[int, str, str, str, str, str]],  # (fid, path, lang, sha, parse, card)
     max_extra: int = 128,
     deadline_monotonic: float | None = None,
+    disk_cache_dir: Path | None = None,
 ) -> tuple[list[tuple[int, str, str, str, str, float, int]], dict[str, Any]]:
     """Run optional semantic ranking strictly inside budget; returns empty cleanly if disabled."""
     stats: dict[str, Any] = {
@@ -404,10 +508,11 @@ def run_optional_semantic_channel(
             cache.put(workspace_id, adapter.spec, q_sha, q_vec)
             stats["encoded_count"] += 1
 
-        pending_idx: list[int] = []
-        pending_cards: list[str] = []
-        pending_shas: list[str] = []
-        card_vecs: list[np.ndarray | None] = [None] * len(file_cards)
+        n_cards = len(file_cards)
+        card_vecs: list[np.ndarray | None] = [None] * n_cards
+        miss_indices: list[int] = []
+        miss_shas: list[str] = []
+        miss_keys: list[str] = []
 
         for idx, (_fid, _path, _lang, _sha, _parse, card_text) in enumerate(file_cards):
             c_sha = hashlib.sha256(card_text.encode("utf-8", "replace")).hexdigest()
@@ -416,9 +521,41 @@ def run_optional_semantic_channel(
                 card_vecs[idx] = cached
                 stats["hits"] += 1
             else:
+                miss_indices.append(idx)
+                miss_shas.append(c_sha)
+                miss_keys.append(_cache_key(workspace_id, adapter.spec, c_sha))
+
+        disk_store: PersistentSemanticStore | None = (
+            _get_disk_store(disk_cache_dir) if disk_cache_dir is not None else None
+        )
+        disk_hits: dict[str, np.ndarray] = (
+            disk_store.get_many(miss_keys, adapter.spec.dim)
+            if (disk_store is not None and miss_keys)
+            else {}
+        )
+
+        pending_idx: list[int] = []
+        pending_cards: list[str] = []
+        pending_shas: list[str] = []
+        pending_keys: list[str] = []
+        for idx, c_sha, ck in zip(miss_indices, miss_shas, miss_keys, strict=True):
+            dv = disk_hits.get(ck)
+            if dv is not None:
+                card_vecs[idx] = dv
+                cache.put(
+                    workspace_id,
+                    adapter.spec,
+                    c_sha,
+                    dv,
+                    generation=generation,
+                    path=file_cards[idx][1],
+                )
+                stats["hits"] += 1
+            else:
                 pending_idx.append(idx)
-                pending_cards.append(card_text)
+                pending_cards.append(file_cards[idx][5])
                 pending_shas.append(c_sha)
+                pending_keys.append(ck)
                 stats["misses"] += 1
 
         if pending_cards:
@@ -427,7 +564,10 @@ def run_optional_semantic_channel(
                 stats["elapsed_ms"] = (time.perf_counter() - t0) * 1000.0
                 return [], stats
             mat = adapter.encode_texts(pending_cards, deadline_monotonic=deadline_monotonic)
-            for idx, c_sha, row in zip(pending_idx, pending_shas, mat, strict=True):
+            to_persist: list[tuple[str, np.ndarray]] = []
+            for idx, c_sha, ck, row in zip(
+                pending_idx, pending_shas, pending_keys, mat, strict=True
+            ):
                 vec = _validate_vector(row, adapter.spec)
                 card_vecs[idx] = vec
                 cache.put(
@@ -438,15 +578,27 @@ def run_optional_semantic_channel(
                     generation=generation,
                     path=file_cards[idx][1],
                 )
+                if disk_store is not None:
+                    to_persist.append((ck, vec))
+            if disk_store is not None and to_persist:
+                disk_store.put_many(to_persist)
             stats["encoded_count"] += len(pending_cards)
 
+        valid_indices = [i for i, v in enumerate(card_vecs) if v is not None]
+        if not valid_indices:
+            stats["status"] = "OK"
+            stats["elapsed_ms"] = (time.perf_counter() - t0) * 1000.0
+            return [], stats
+
+        valid_vecs = [card_vecs[i] for i in valid_indices if card_vecs[i] is not None]
+        card_mat = np.vstack(valid_vecs)
+        sims = (card_mat @ q_vec).astype(np.float64, copy=False)
         scored: list[tuple[float, int, str, str, str, str]] = []
-        for (fid, path, lang, sha, parse, _card), cvec in zip(file_cards, card_vecs, strict=True):
-            if cvec is None:
-                continue
-            sim = float(np.dot(q_vec, cvec))
+        for pos, idx in enumerate(valid_indices):
+            sim = float(sims[pos])
             if not math.isfinite(sim):
                 continue
+            fid, path, lang, sha, parse, _card = file_cards[idx]
             scored.append((sim, fid, path, lang, sha, parse))
 
         scored.sort(key=lambda t: (-t[0], t[2].encode("utf-8"), t[1]))

@@ -3,8 +3,8 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
-name = "ontograph"
-version = "1.0.0"
+name = "ontograph-mcp"
+version = "2.0.0"
 description = "Local-first, read-only, model-agnostic MCP code intelligence engine."
 readme = "README.md"
 license = "MIT"
@@ -18,15 +18,13 @@ dependencies = [
     "tree-sitter-javascript>=0.23",
     "tree-sitter-typescript>=0.23",
     "tree-sitter-python>=0.23",
+    "tree-sitter-language-pack>=1.0",
+    "mcp>=2.4.0,<3",
 ]
 
 [project.optional-dependencies]
-grammars = [
-    "tree-sitter-language-pack>=1.0",
-]
-mcp = [
-    "mcp==2.4.0",
-]
+grammars = []
+mcp = []
 watch = [
     "watchfiles>=0.24",
 ]
@@ -43,6 +41,7 @@ dev = [
 
 [project.scripts]
 ontograph = "ontograph.cli:main"
+ontograph-mcp = "ontograph.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/ontograph"]

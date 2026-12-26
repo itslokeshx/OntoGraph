@@ -636,51 +636,126 @@ class RetrievalService:
                 "status": "DISABLED",
                 "tier": "tier0_disabled",
             }
-            if (request.enable_semantic or request.profile == RetrievalProfile.EXPERIMENTAL) and (
-                self._encoder.available() and budget.semantic_allowed
-            ):
-                # Build rich redacted cards (symbols + routes + path) bounded to <=256 files,
-                # prioritizing lexical leaders then non-doc source files for vague recall.
-                from ontograph.graph.ontology import NodeKind as _SemNodeKind
-                from ontograph.retrieval.lexical import is_doc_path as _sem_is_doc
-                from ontograph.retrieval.lexical import is_test_path as _sem_is_test
+            sem_gate = (
+                request.enable_semantic
+                and budget.regime != QueryRegime.VERIFIED_PATH_OR_TRACE
+            ) or (
+                request.profile == RetrievalProfile.EXPERIMENTAL and budget.semantic_allowed
+            )
+            if sem_gate and self._encoder.available():
+                # Size-tiered, non-alphabetical semantic file-card selection:
+                #   <= 5,000 eligible files -> cover ALL eligible source files
+                #   >  5,000 eligible files -> top 4,000 by graph degree + symbol count
+                #                              U recent git-modified files U lexical hits
+                import subprocess as _sub_sem
 
-                sem_limit = max(128, MAX_SEMANTIC_EXTRA * 2)
+                from ontograph.graph.lifted import select_top_structural_file_ids
+                from ontograph.graph.ontology import NodeKind as _SemNodeKind
+                from ontograph.retrieval.lexical import (
+                    is_doc_path as _sem_is_doc,
+                )
+                from ontograph.retrieval.lexical import (
+                    is_test_path as _sem_is_test,
+                )
+                from ontograph.retrieval.lexical import (
+                    is_vendor_or_example_path as _sem_is_vendor,
+                )
+
+                _skip_sufs = (
+                    ".json", ".lock", ".svg", ".map", ".yaml", ".yml", ".toml",
+                    ".ini", ".cfg", ".csv", ".xml", ".txt", ".md", ".rst",
+                )
                 chosen_rows: list[tuple[int, str, str, str, str]] = []
                 seen_sem_fids: set[int] = set()
-                for lh in lex_hits[: min(64, sem_limit // 2)]:
-                    if lh.file_id not in seen_sem_fids:
-                        seen_sem_fids.add(lh.file_id)
-                        chosen_rows.append(
-                            (lh.file_id, lh.path, lh.language, lh.sha256, lh.parse_status)
-                        )
-                if len(chosen_rows) < sem_limit:
-                    cand_rows = snap.conn.execute(
-                        "SELECT file_id, path, language, sha256, parse_status "
-                        "FROM files ORDER BY path ASC LIMIT ?",
-                        (sem_limit * 2,),
+
+                def _add_sem_row(row_t: tuple[int, str, str, str, str]) -> None:
+                    if row_t[0] not in seen_sem_fids:
+                        seen_sem_fids.add(row_t[0])
+                        chosen_rows.append(row_t)
+
+                for lh in lex_hits[:128]:
+                    _add_sem_row(
+                        (lh.file_id, lh.path, lh.language, lh.sha256, lh.parse_status)
+                    )
+
+                total_files_n = int(
+                    snap.conn.execute("SELECT COUNT(*) FROM files").fetchone()[0] or 0
+                )
+                if total_files_n <= 5000:
+                    all_rows = snap.conn.execute(
+                        "SELECT file_id, path, language, sha256, parse_status FROM files"
                     ).fetchall()
-                    for cr in cand_rows:
+                    for cr in all_rows:
                         fid = int(cr[0])
+                        fpath = str(cr[1])
                         if fid in seen_sem_fids:
                             continue
-                        fpath = str(cr[1])
                         if not request.include_docs and _sem_is_doc(fpath):
                             continue
                         if not request.include_tests and _sem_is_test(fpath):
                             continue
-                        seen_sem_fids.add(fid)
-                        chosen_rows.append((fid, fpath, str(cr[2]), str(cr[3]), str(cr[4])))
-                        if len(chosen_rows) >= sem_limit:
-                            break
+                        if not request.include_docs and fpath.lower().endswith(_skip_sufs):
+                            continue
+                        if _sem_is_vendor(fpath):
+                            continue
+                        _add_sem_row((fid, fpath, str(cr[2]), str(cr[3]), str(cr[4])))
+                else:
+                    # Union recently git-modified files + top 4,000 structural hubs.
+                    recent_paths: list[str] = []
+                    with contextlib.suppress(Exception):
+                        gp = _sub_sem.run(
+                            [
+                                "git",
+                                "-C",
+                                str(snap.workspace_root),
+                                "log",
+                                "-n",
+                                "40",
+                                "--name-only",
+                                "--pretty=format:",
+                            ],
+                            capture_output=True,
+                            text=True,
+                            timeout=0.5,
+                            check=False,
+                        )
+                        if gp.returncode == 0:
+                            recent_paths = list(
+                                dict.fromkeys(
+                                    ln.strip() for ln in gp.stdout.splitlines() if ln.strip()
+                                )
+                            )[:256]
+                    if recent_paths:
+                        ph_r = ",".join("?" for _ in recent_paths)
+                        for cr in snap.conn.execute(
+                            f"SELECT file_id, path, language, sha256, parse_status "
+                            f"FROM files WHERE path IN ({ph_r})",
+                            recent_paths,
+                        ).fetchall():
+                            fpath = str(cr[1])
+                            if not request.include_docs and _sem_is_doc(fpath):
+                                continue
+                            if not request.include_tests and _sem_is_test(fpath):
+                                continue
+                            _add_sem_row((int(cr[0]), fpath, str(cr[2]), str(cr[3]), str(cr[4])))
+                    for row_hub in select_top_structural_file_ids(
+                        snap.conn,
+                        limit=4000,
+                        include_tests=request.include_tests,
+                        include_docs=request.include_docs,
+                        skip_data_assets=not request.include_docs,
+                    ):
+                        _add_sem_row(row_hub)
+
                 syms_by_fid: dict[int, list[str]] = {}
+                sigs_by_fid: dict[int, list[str]] = {}
                 routes_by_fid: dict[int, list[str]] = {}
                 chosen_fids = [r[0] for r in chosen_rows]
-                for st_i in range(0, len(chosen_fids), 300):
-                    ch_fids = chosen_fids[st_i : st_i + 300]
+                for st_i in range(0, len(chosen_fids), 400):
+                    ch_fids = chosen_fids[st_i : st_i + 400]
                     ph_s = ",".join("?" for _ in ch_fids)
                     for nr in snap.conn.execute(
-                        f"SELECT file_id, kind, qualname, short_name FROM nodes "
+                        f"SELECT file_id, kind, qualname, short_name, signature FROM nodes "
                         f"WHERE file_id IN ({ph_s}) AND kind IN (?, ?) "
                         f"ORDER BY file_id ASC, line_start ASC",
                         (
@@ -692,6 +767,7 @@ class RetrievalService:
                         nfid = int(nr[0])
                         nkind = int(nr[1])
                         nqn = str(nr[2] or nr[3] or "")
+                        nsig = str(nr[4] or "")
                         if not nqn:
                             continue
                         if nkind == int(_SemNodeKind.ROUTE):
@@ -702,6 +778,10 @@ class RetrievalService:
                             lst_s = syms_by_fid.setdefault(nfid, [])
                             if len(lst_s) < 20:
                                 lst_s.append(nqn)
+                            if nsig:
+                                lst_sg = sigs_by_fid.setdefault(nfid, [])
+                                if len(lst_sg) < 6:
+                                    lst_sg.append(nsig)
                 cards: list[tuple[int, str, str, str, str, str]] = []
                 for fid, fpath, flang, fsha, fparse in chosen_rows:
                     card_txt = build_redacted_file_card(
@@ -709,6 +789,7 @@ class RetrievalService:
                         language=flang,
                         symbols=tuple(syms_by_fid.get(fid, ())),
                         routes=tuple(routes_by_fid.get(fid, ())),
+                        signatures=tuple(sigs_by_fid.get(fid, ())),
                         snippet="",
                     )
                     cards.append((fid, fpath, flang, fsha, fparse, card_txt))
@@ -723,6 +804,7 @@ class RetrievalService:
                     deadline_monotonic=(
                         None if deterministic_offline else deadline.stage_deadline("semantic")
                     ),
+                    disk_cache_dir=getattr(snap, "cache_dir", None),
                 )
                 if sem_stats["status"] != "OK" and sem_stats["status"] != "DISABLED":
                     degraded.append(f"semantic_{sem_stats['status'].lower()}")

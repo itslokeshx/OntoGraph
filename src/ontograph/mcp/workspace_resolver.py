@@ -415,6 +415,12 @@ class WorkspaceStateRegistry:
         with self._lock:
             return list(self._states.keys())
 
+    def most_recent_state(self) -> MCPAppState | None:
+        with self._lock:
+            if not self._states:
+                return None
+            return next(reversed(self._states.values()))
+
     def close_all(self) -> None:
         with self._lock:
             items = list(self._states.values())

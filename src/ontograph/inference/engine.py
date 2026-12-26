@@ -731,7 +731,50 @@ class InferenceEngine:
             else np.zeros(0, dtype=np.float32)
         )
         pool_by_fid = {c.file_id: c for c in resp.full_pool}
-        # OGCSR v2 lifted multi-hop file graph propagation (bridges 3-hop CALLS & 4-hop HTTP/DATA)
+        # Phase 1.3: Bounded post-GNN semantic fusion (zero retraining, zero features.py diff).
+        if use_v2_sem and len(scores) > 1:
+            sem_vals = np.array(
+                [
+                    max(0.0, float(pool_by_fid[fid].semantic_score or 0.0))
+                    if fid in pool_by_fid and pool_by_fid[fid].semantic_score is not None
+                    else 0.0
+                    for fid in inputs.file_ids
+                ],
+                dtype=np.float64,
+            )
+            max_sem = float(np.max(sem_vals)) if sem_vals.size else 0.0
+            if max_sem > 1e-6:
+                min_sem = float(np.min(sem_vals))
+                sem_norm = (
+                    (sem_vals - min_sem) / (max_sem - min_sem)
+                    if (max_sem - min_sem) > 1e-6
+                    else (sem_vals / max_sem)
+                )
+                s_arr_f = np.asarray(scores, dtype=np.float64)
+                s_lo = float(np.min(s_arr_f))
+                s_hi = float(np.max(s_arr_f))
+                s_span = max(0.25, s_hi - s_lo)
+                bm25_hits = [
+                    c for c in resp.full_pool if c.bm25_rank is not None and c.bm25_rank <= 5
+                ]
+                is_weak_lex = (
+                    resp.regime == "vague_or_zero_overlap"
+                    or len(bm25_hits) == 0
+                    or (
+                        len(bm25_hits) >= 2
+                        and abs(bm25_hits[0].score - bm25_hits[1].score) < 0.05
+                    )
+                )
+                sem_weight = 0.42 if is_weak_lex else 0.16
+                fused = s_arr_f.copy()
+                for idx_i in range(len(fused)):
+                    if bool(inputs.is_direct_anchor[idx_i] > 0.5):
+                        continue
+                    if sem_norm[idx_i] > 0.0:
+                        fused[idx_i] += sem_weight * s_span * float(sem_norm[idx_i])
+                scores = fused.astype(scores.dtype, copy=False)
+
+        # Phase 1.4: Bounded lifted multi-hop graph propagation (<=25 ms, top-80 candidates).
         if (
             self.config.enable_lifted_graph
             and len(scores) > 1
@@ -744,12 +787,19 @@ class InferenceEngine:
                 )
                 from ontograph.snapshots import pin_snapshot
 
+                top_order = deterministic_rank_order(scores)
+                top_fids_l = [inputs.file_ids[int(i)] for i in top_order[:80].tolist()]
                 lifted_snap = pin_snapshot(
                     canon_ws,
                     cache_dir=Path(cache_dir) if cache_dir is not None else None,
                 )
                 try:
-                    lifted_g = build_lifted_file_subgraph(lifted_snap, inputs.file_ids[:128])
+                    lifted_g = build_lifted_file_subgraph(
+                        lifted_snap,
+                        top_fids_l,
+                        max_nodes_per_file=128,
+                        deadline_monotonic=time.monotonic() + 0.025,
+                    )
                 finally:
                     lifted_snap.close()
                 if lifted_g.edges:
@@ -758,8 +808,8 @@ class InferenceEngine:
                     s_max = float(np.max(s_arr))
                     s_span = max(0.25, s_max - s_min)
                     seed_map = {
-                        inputs.file_ids[i]: max(0.0, float(s_arr[i]) - s_min)
-                        for i in range(min(len(inputs.file_ids), 128))
+                        inputs.file_ids[int(i)]: max(0.0, float(s_arr[int(i)]) - s_min)
+                        for i in top_order[:80].tolist()
                     }
                     prop_map = propagate_lifted_scores(lifted_g, seed_map, steps=2, alpha=0.22)
                     if prop_map:
