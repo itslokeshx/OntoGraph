@@ -115,7 +115,11 @@ def test_m2_interactive_setup_from_home_parent_folder_does_not_index_children(
     rc = cli_main(["setup", "--plain-text", "--skip-handshake"])
     out = capsys.readouterr().out
     assert rc == 0, out
-    global_cfg = env["xdg_cfg"] / "opencode" / "opencode.json"
+    global_cfg = (
+        (env["home"] / ".config" / "opencode" / "opencode.json")
+        if sys.platform == "win32"
+        else (env["xdg_cfg"] / "opencode" / "opencode.json")
+    )
     assert global_cfg.is_file()
     cfg = json.loads(global_cfg.read_text(encoding="utf-8"))
     cmd_list = cfg["mcp"]["servers"]["ontograph"]["command"]
@@ -216,7 +220,11 @@ def test_m3_version_identifies_distribution_and_legacy_config_detection(tmp_path
     assert "2.0.0" in proc.stdout
     assert "ontograph-mcp" in proc.stdout
 
-    missing_exe = str(tmp_path / "nonexistent_legacy_venv" / "ontograph")
+    missing_exe = (
+        r"C:\nonexistent_ontograph_legacy\venv\ontograph.exe"
+        if sys.platform == "win32"
+        else "/nonexistent/legacy/venv/bin/ontograph"
+    )
     legacy_cfg = tmp_path / "opencode.json"
     legacy_cfg.write_text(
         json.dumps(
@@ -421,6 +429,7 @@ def test_m9_windows_localappdata_temp_and_zero_inode_inventory(
         d.mkdir(parents=True)
     monkeypatch.setenv("LOCALAPPDATA", str(local_app))
     monkeypatch.setenv("TEMP", str(temp_dir))
+    monkeypatch.setenv("TMP", str(temp_dir))
     assert is_forbidden_workspace_root(local_app) is True
     assert is_forbidden_workspace_root(programs_dir) is True
     assert is_forbidden_workspace_root(temp_repo) is False

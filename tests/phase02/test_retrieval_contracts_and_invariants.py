@@ -227,7 +227,7 @@ def test_corrupt_csr_lexical_fallback_stale_cursor_and_cancel_lease_release(tmp_
             "src/beta.py": "def billing_beta():\n    return 'ok'\n",
         },
     )
-    svc = RetrievalService(cursor_ttl_s=0.1)
+    svc = RetrievalService(cursor_ttl_s=5.0)
 
     # Normal retrieve gets cursor
     resp, _, _ = svc.retrieve(
@@ -254,9 +254,21 @@ def test_corrupt_csr_lexical_fallback_stale_cursor_and_cancel_lease_release(tmp_
     stale, _ = svc.page(cur, workspace_id=resp.workspace_id, session_id="sess1")
     assert stale.status == RetrievalStatus.STALE_SNAPSHOT
 
-    # Expired cursor rejected
-    time.sleep(0.15)
-    exp, _ = svc.page(cur)
+    # Expired cursor rejected (isolated short TTL so slow CI sync cannot race stale check)
+    svc_exp = RetrievalService(cursor_ttl_s=0.05)
+    resp_exp, _, _ = svc_exp.retrieve(
+        RetrievalRequest(
+            workspace_root=str(repo),
+            cache_dir=str(cache),
+            query_text="billing",
+            limit=1,
+            session_id="sess_exp",
+        )
+    )
+    cur_exp = resp_exp.pagination.cursor
+    assert cur_exp is not None
+    time.sleep(0.1)
+    exp, _ = svc_exp.page(cur_exp)
     assert exp.status == RetrievalStatus.INVALID_INPUT
 
     # Cancel event triggers DEADLINE_EXCEEDED and releases all lease files!

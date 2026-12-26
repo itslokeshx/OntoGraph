@@ -200,7 +200,8 @@ def run_isolated_e2e(dist_path: Path, *, check_archive: bool) -> dict[str, Any]:
     if check_archive:
         summary["archive"] = check_archive_hygiene(dist_path)
 
-    with tempfile.TemporaryDirectory(prefix="ontograph_release_e2e_") as td:
+    temp_base = os.environ.get("RUNNER_TEMP") if sys.platform == "win32" else None
+    with tempfile.TemporaryDirectory(prefix="ontograph_release_e2e_", dir=temp_base) as td:
         root = Path(td)
         home = root / "home"
         tool_dir = root / "uv_tools"
@@ -222,10 +223,15 @@ def run_isolated_e2e(dist_path: Path, *, check_archive: bool) -> dict[str, Any]:
         ):
             env.pop(drop, None)
         env["HOME"] = str(home)
+        env["PYTHONUTF8"] = "1"
+        env["PYTHONIOENCODING"] = "utf-8"
         if sys.platform == "win32":
             env["USERPROFILE"] = str(home)
             env["LOCALAPPDATA"] = str(xdg_cache)
             env["APPDATA"] = str(xdg_cfg)
+            env["TEMP"] = str(root / "tmp")
+            env["TMP"] = str(root / "tmp")
+            (root / "tmp").mkdir(exist_ok=True)
         env["XDG_CONFIG_HOME"] = str(xdg_cfg)
         env["XDG_CACHE_HOME"] = str(xdg_cache)
         env["XDG_STATE_HOME"] = str(xdg_state)
