@@ -3,13 +3,25 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
-name = "ontograph"
-version = "1.0.0"
+name = "ontograph-mcp"
+version = "2.0.0"
 description = "Local-first, read-only, model-agnostic MCP code intelligence engine."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
+keywords = ["mcp", "code-intelligence", "static-analysis", "tree-sitter", "bug-localization", "gnn"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Quality Assurance",
+]
 dependencies = [
     "numpy>=1.26",
     "scipy>=1.13",
@@ -18,14 +30,19 @@ dependencies = [
     "tree-sitter-javascript>=0.23",
     "tree-sitter-typescript>=0.23",
     "tree-sitter-python>=0.23",
+    "tree-sitter-language-pack>=1.0",
+    "mcp>=2.4.0,<3",
 ]
 
 [project.optional-dependencies]
-grammars = [
-    "tree-sitter-language-pack>=1.0",
+grammars = []
+mcp = []
+watch = [
+    "watchfiles>=0.24",
 ]
-mcp = [
-    "mcp==2.4.0",
+semantic = [
+    "onnxruntime>=1.19",
+    "tokenizers>=0.20",
 ]
 dev = [
     "pytest>=8.0",
@@ -34,11 +51,38 @@ dev = [
     "mypy>=1.11",
 ]
 
+[project.urls]
+Homepage = "https://ontograph-beta.vercel.app/"
+Repository = "https://github.com/itslokeshx/OntoGraph"
+Documentation = "https://ontograph-beta.vercel.app/docs"
+Issues = "https://github.com/itslokeshx/OntoGraph/issues"
+
 [project.scripts]
 ontograph = "ontograph.cli:main"
+ontograph-mcp = "ontograph.cli:main"
+
+[tool.hatch.build.targets.sdist]
+only-include = [
+    "src/ontograph",
+    "pyproject.toml",
+    "README.md",
+    "LICENSE",
+    "docs/release/licensing_review.md",
+    "docs/release/model_provenance.md",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/ontograph"]
+exclude = [
+    "src/ontograph/training/checkpoints.py",
+    "src/ontograph/training/dataset.py",
+    "src/ontograph/training/evaluation.py",
+    "src/ontograph/training/export.py",
+    "src/ontograph/training/lightgbm_ranker.py",
+    "src/ontograph/training/losses.py",
+    "src/ontograph/training/metrics.py",
+    "src/ontograph/training/trainer.py",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -71,5 +115,8 @@ module = [
     "torch.*",
     "safetensors.*",
     "yaml.*",
+    "watchfiles.*",
+    "onnxruntime.*",
+    "tokenizers.*",
 ]
 ignore_missing_imports = true

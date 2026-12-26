@@ -27,11 +27,14 @@ if TYPE_CHECKING:
     from ontograph.context_packing.contracts import (
         CONTEXT_PACK_SCHEMA_VERSION,
         EPISTEMIC_LEGEND,
+        EvidenceState,
+        verify_edit_ready_span,
     )
     from ontograph.context_packing.excerpts import (
         ExcerptSpan,
         clip_text_unicode_safe,
         compress_long_span,
+        dedupe_evidence_spans,
         merge_and_dedupe_spans,
     )
     from ontograph.context_packing.expansion import BudgetedExpansionStore
@@ -67,9 +70,12 @@ _LAZY_MAP: dict[str, tuple[str, str]] = {
         "CONTEXT_PACK_SCHEMA_VERSION",
     ),
     "EPISTEMIC_LEGEND": ("ontograph.context_packing.contracts", "EPISTEMIC_LEGEND"),
+    "EvidenceState": ("ontograph.context_packing.contracts", "EvidenceState"),
+    "verify_edit_ready_span": ("ontograph.context_packing.contracts", "verify_edit_ready_span"),
     "ExcerptSpan": ("ontograph.context_packing.excerpts", "ExcerptSpan"),
     "clip_text_unicode_safe": ("ontograph.context_packing.excerpts", "clip_text_unicode_safe"),
     "compress_long_span": ("ontograph.context_packing.excerpts", "compress_long_span"),
+    "dedupe_evidence_spans": ("ontograph.context_packing.excerpts", "dedupe_evidence_spans"),
     "merge_and_dedupe_spans": ("ontograph.context_packing.excerpts", "merge_and_dedupe_spans"),
     "BudgetedExpansionStore": ("ontograph.context_packing.expansion", "BudgetedExpansionStore"),
     "pack_bug_localization": ("ontograph.context_packing.packers", "pack_bug_localization"),
@@ -98,6 +104,7 @@ def __getattr__(name: str) -> Any:
 __all__ = [
     "CONTEXT_PACK_SCHEMA_VERSION",
     "EPISTEMIC_LEGEND",
+    "EvidenceState",
     "HARD_MAX_BYTES",
     "HARD_MAX_TOKENS",
     "MIN_BUDGET_TOKENS",
@@ -110,9 +117,11 @@ __all__ = [
     "TokenEstimator",
     "clip_text_unicode_safe",
     "compress_long_span",
+    "dedupe_evidence_spans",
     "estimate_tokens_conservative",
     "fits_budget",
     "merge_and_dedupe_spans",
+    "verify_edit_ready_span",
     "pack_bug_localization",
     "pack_change_impact",
     "pack_codebase_context",

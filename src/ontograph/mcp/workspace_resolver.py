@@ -15,6 +15,7 @@ from ontograph.config import workspace_id_for
 from ontograph.errors import OntoGraphError, WorkspaceSecurityError
 from ontograph.mcp.config import MCPServerConfig
 from ontograph.mcp.lifecycle import MCPAppState
+from ontograph.workspace import is_filesystem_root, is_forbidden_workspace_root
 
 ALLOWED_WORKSPACE_ENV_VARS: tuple[str, ...] = (
     "ONTOGRAPH_WORKSPACE",
@@ -57,35 +58,25 @@ def normalize_allowed_roots(raw_roots: Sequence[str | Path]) -> tuple[Path, ...]
         canon = Path(os.path.realpath(p))
         if not canon.is_dir():
             raise WorkspaceSecurityError(f"Authorized root is not a directory: {canon}")
-        if is_filesystem_root(canon):
-            raise WorkspaceSecurityError("Refusing filesystem root as --allowed-root.")
+        if is_forbidden_workspace_root(canon):
+            raise WorkspaceSecurityError(
+                f"Refusing system, home, or sensitive directory as --allowed-root: {canon}"
+            )
         if canon not in seen:
             seen.add(canon)
             out.append(canon)
     return tuple(out)
 
 
-def is_filesystem_root(path: Path) -> bool:
-    anchor = Path(path.anchor) if path.anchor else Path("/")
-    return path == anchor
-
-
-def is_forbidden_workspace_root(path: Path) -> bool:
-    if is_filesystem_root(path):
-        return True
-    try:
-        home = Path(os.path.realpath(Path.home()))
-    except Exception:
-        return False
-    return path == home
-
-
 def is_within_allowed_roots(path: Path, allowed_roots: tuple[Path, ...]) -> bool:
     if not allowed_roots:
         return True
-    p_cmp = os.path.normcase(str(path))
+    from ontograph.workspace import _norm_cmp, is_case_insensitive_path
+
     for root in allowed_roots:
-        r_cmp = os.path.normcase(str(root))
+        ci = is_case_insensitive_path(root)
+        p_cmp = _norm_cmp(str(path), case_insensitive=ci)
+        r_cmp = _norm_cmp(str(root), case_insensitive=ci)
         r_pref = r_cmp if r_cmp.endswith(os.sep) else r_cmp + os.sep
         if p_cmp == r_cmp or p_cmp.startswith(r_pref):
             return True
@@ -317,18 +308,26 @@ def resolve_workspace_candidate(
 
 
 class WorkspaceStateRegistry:
-    """Thread-safe bounded LRU mapping of canonical workspace root -> isolated `MCPAppState`."""
+    """Thread-safe bounded LRU mapping of canonical workspace root -> isolated `MCPAppState`.
+
+    Also maintains bounded session-scoped workspace bindings keyed by `(session_key, principal_id)`
+    so resources and tools never fall back to a process-global MRU workspace across clients.
+    """
 
     def __init__(
         self,
         template_config: MCPServerConfig,
         *,
         max_workspaces: int = 8,
+        max_sessions: int = 128,
     ) -> None:
         self._template = template_config
         self._max = max(1, int(max_workspaces))
+        self._max_sessions = max(8, int(max_sessions))
         self._lock = threading.Lock()
         self._states: OrderedDict[Path, MCPAppState] = OrderedDict()
+        self._session_bindings: OrderedDict[tuple[str, str], Path] = OrderedDict()
+        self._known_roots_by_id: OrderedDict[str, Path] = OrderedDict()
 
     def get_or_create(self, workspace_root: Path) -> MCPAppState:
         canon = Path(os.path.realpath(workspace_root))
@@ -347,7 +346,12 @@ class WorkspaceStateRegistry:
         if canon in self._template.allowed_roots and not _looks_like_project_root(canon):
             raise WorkspaceResolutionError("WORKSPACE_UNRESOLVED", "Open a project folder.")
         evicted: list[MCPAppState] = []
+        ws_id = workspace_id_for(canon)
         with self._lock:
+            self._known_roots_by_id[ws_id] = canon
+            self._known_roots_by_id.move_to_end(ws_id)
+            while len(self._known_roots_by_id) > max(self._max * 8, 64):
+                self._known_roots_by_id.popitem(last=False)
             existing = self._states.get(canon)
             if existing is not None:
                 self._states.move_to_end(canon)
@@ -355,7 +359,7 @@ class WorkspaceStateRegistry:
             cfg = MCPServerConfig(
                 workspace=canon,
                 cache_dir=(
-                    self._template.cache_dir / workspace_id_for(canon)
+                    self._template.cache_dir / ws_id
                     if self._template.cache_dir
                     else None
                 ),
@@ -379,6 +383,7 @@ class WorkspaceStateRegistry:
                 max_concurrent_requests=self._template.max_concurrent_requests,
                 rate_limit_per_minute=self._template.rate_limit_per_minute,
                 request_timeout_s=self._template.request_timeout_s,
+                initial_cold_wait_s=self._template.initial_cold_wait_s,
                 expansion_ttl_s=self._template.expansion_ttl_s,
                 max_expansion_handles=self._template.max_expansion_handles,
                 log_file=self._template.log_file,
@@ -399,6 +404,7 @@ class WorkspaceStateRegistry:
                 index_debounce_ms=self._template.index_debounce_ms,
                 index_max_queue_size=self._template.index_max_queue_size,
                 max_cache_bytes=self._template.max_cache_bytes,
+                adaptive_routing=self._template.adaptive_routing,
                 dynamic_workspace=False,
                 allowed_roots=self._template.allowed_roots,
             )
@@ -415,10 +421,75 @@ class WorkspaceStateRegistry:
         with self._lock:
             return list(self._states.keys())
 
+    def bind_session(
+        self,
+        session_key: str,
+        workspace_root: Path,
+        *,
+        principal_id: str | None = None,
+    ) -> MCPAppState:
+        """Bind a verified session/principal pair to an authorized workspace root."""
+        state = self.get_or_create(workspace_root)
+        bkey = (session_key, principal_id or "")
+        with self._lock:
+            self._session_bindings[bkey] = state.authorizer.root
+            self._session_bindings.move_to_end(bkey)
+            while len(self._session_bindings) > self._max_sessions:
+                self._session_bindings.popitem(last=False)
+        return state
+
+    def get_bound_state(
+        self,
+        session_key: str,
+        *,
+        principal_id: str | None = None,
+    ) -> MCPAppState | None:
+        """Return the workspace bound to this exact `(session_key, principal_id)` pair."""
+        bkey = (session_key, principal_id or "")
+        with self._lock:
+            bound = self._session_bindings.get(bkey)
+            if bound is not None:
+                self._session_bindings.move_to_end(bkey)
+        if bound is None:
+            return None
+        return self.get_or_create(bound)
+
+    def unbind_session(
+        self,
+        session_key: str,
+        *,
+        principal_id: str | None = None,
+    ) -> None:
+        with self._lock:
+            self._session_bindings.pop((session_key, principal_id or ""), None)
+
+    def has_any_session_bindings(self) -> bool:
+        with self._lock:
+            return bool(self._session_bindings)
+
+    def get_by_workspace_id(self, workspace_id: str) -> MCPAppState | None:
+        """Resolve an authorized workspace by its explicit workspace_id."""
+        wid = workspace_id.strip()
+        if not wid or "\x00" in wid:
+            return None
+        root: Path | None = None
+        with self._lock:
+            for st in self._states.values():
+                if st.workspace_id == wid:
+                    root = st.authorizer.root
+                    break
+            else:
+                root = self._known_roots_by_id.get(wid)
+        if root is None:
+            return None
+        return self.get_or_create(root)
+
     def close_all(self) -> None:
         with self._lock:
             items = list(self._states.values())
             self._states.clear()
+            self._session_bindings.clear()
+            self._known_roots_by_id.clear()
         for st in items:
             st.close()
 

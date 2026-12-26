@@ -4,9 +4,9 @@ import manifest from "../data/install_manifest.json";
 import CopyButton from "./CopyButton";
 
 type OsKey = "linux" | "macos" | "windows_wsl";
-type PrefKey = "recommended" | "advanced";
+type ModeKey = "recommended" | "advanced";
 
-const PRIMARY_CLIENTS = ["antigravity", "claude-code", "cursor", "vscode", "windsurf", "opencode"];
+const PRIMARY_CLIENTS = ["opencode", "claude-code", "antigravity", "vscode", "cursor", "codex"];
 
 const RULES_TARGET_MAP: Record<string, string> = {
   cursor: ".cursor/rules/ontograph.mdc",
@@ -22,12 +22,6 @@ const RULES_TARGET_MAP: Record<string, string> = {
   jetbrains: "AGENTS.md",
   devin: "AGENTS.md",
   generic: "AGENTS.md",
-};
-
-const DYNAMIC_WORKSPACE_DESC: Record<string, string> = {
-  vscode: "${workspaceFolder}",
-  cursor: "${workspaceFolder}",
-  "claude-code": "${CLAUDE_PROJECT_DIR:-.}",
 };
 
 function detectOs(): OsKey {
@@ -47,8 +41,8 @@ function quoteShellPath(raw: string): string {
 
 export default function Installer() {
   const [osKey, setOsKey] = useState<OsKey>(() => detectOs());
-  const [clientId, setClientId] = useState<string>("vscode");
-  const [pref, setPref] = useState<PrefKey>("recommended");
+  const [clientId, setClientId] = useState<string>("opencode");
+  const [mode, setMode] = useState<ModeKey>("recommended");
   const [globalScope, setGlobalScope] = useState(false);
   const [projectPath, setProjectPath] = useState("");
   const [showOther, setShowOther] = useState(false);
@@ -62,42 +56,35 @@ export default function Installer() {
   const primaryList = manifest.clients.filter((c) => PRIMARY_CLIENTS.includes(c.id));
   const otherList = manifest.clients.filter((c) => !PRIMARY_CLIENTS.includes(c.id));
 
-  const isDynamic = pref === "advanced";
+  const isScripted = mode === "advanced";
   const supportsGlobalToggle =
-    isDynamic && client.default_scope === "project" && Boolean(client.global_path);
+    isScripted && client.default_scope === "project" && Boolean(client.global_path);
   const effectiveGlobal = client.default_scope === "global" || (supportsGlobalToggle && globalScope);
   const resolvedProject = quoteShellPath(projectPath);
 
-  const usesUvRun = false;
+  const installCommand = useMemo(() => {
+    const firstLine = plat.install.recommended.split("\n")[0];
+    return firstLine || 'uv tool install "git+https://github.com/itslokeshx/OntoGraph.git@v2"';
+  }, [plat]);
 
-  const installLines = useMemo(() => {
-    const raw = plat.install[pref].split("\n");
-    const setupIdx = raw.findIndex(
-      (line) => line.startsWith("cd /path/to/your/project") || line.includes("ontograph setup")
-    );
-    return (setupIdx >= 0 ? raw.slice(0, setupIdx) : raw).join("\n");
-  }, [plat, pref]);
-
-  const setupFlags = useMemo(() => {
+  const setupCommand = useMemo(() => {
+    if (!isScripted) return "ontograph setup";
     const parts = ["ontograph setup"];
     if (client.id !== "generic") parts.push(`--client ${client.id}`);
     parts.push(`--workspace ${resolvedProject}`);
     if (supportsGlobalToggle && globalScope) parts.push("--scope global");
-    parts.push("--tool-profile compact", "--wire-format markdown", "--install-rules");
-    if (isDynamic) parts.push("--dynamic");
+    parts.push("--yes");
     return parts.join(" ");
-  }, [client.id, resolvedProject, supportsGlobalToggle, globalScope, isDynamic]);
+  }, [isScripted, client.id, resolvedProject, supportsGlobalToggle, globalScope]);
 
-  const setupCommand = setupFlags;
   const targetConfigPath = effectiveGlobal
     ? (client.global_path ?? client.project_path ?? "editor MCP settings")
     : (client.project_path ? `${resolvedProject}/${client.project_path}` : (client.global_path ?? "editor MCP settings"));
   const rulesPath = `${resolvedProject}/${RULES_TARGET_MAP[client.id] ?? "AGENTS.md"}`;
 
-  const dynamicArgLabel =
-    client.id === "opencode" && !effectiveGlobal
-      ? "."
-      : (DYNAMIC_WORKSPACE_DESC[client.id] ?? "auto");
+  const capabilitySummary = client.native_hook_supported
+    ? "Code search & context optimization + automatic terminal output compression"
+    : "Code search & context optimization (CLI terminal fallback available via ontograph run)";
 
   return (
     <div className="og-glass" style={{ overflow: "hidden", minWidth: 0 }}>
@@ -127,17 +114,17 @@ export default function Installer() {
           ))}
         </div>
 
-        <div className="og-seg" role="tablist" aria-label="Workspace mode">
-          {(["recommended", "advanced"] as PrefKey[]).map((k) => (
+        <div className="og-seg" role="tablist" aria-label="Setup mode">
+          {(["recommended", "advanced"] as ModeKey[]).map((k) => (
             <button
               key={k}
               type="button"
               role="tab"
-              aria-selected={pref === k}
+              aria-selected={mode === k}
               className="og-seg-btn"
-              onClick={() => setPref(k)}
+              onClick={() => setMode(k)}
             >
-              {k === "recommended" ? "Standard (1 repo)" : "Dynamic (multi-repo)"}
+              {k === "recommended" ? "Guided setup (recommended)" : "Scripted / CI"}
             </button>
           ))}
         </div>
@@ -146,7 +133,7 @@ export default function Installer() {
       <div style={{ padding: "1.4rem 1.25rem", display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "1.45rem" }}>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "1.1rem", alignItems: "end" }}>
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "0.6rem" }}>
-            <span style={{ fontSize: "0.84rem", color: "var(--text-muted)" }}>Choose your editor</span>
+            <span style={{ fontSize: "0.84rem", color: "var(--text-muted)" }}>Preview your coding agent</span>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem" }}>
               {primaryList.map((c) => {
                 const active = clientId === c.id;
@@ -205,31 +192,33 @@ export default function Installer() {
             )}
           </div>
 
-          <div style={{ display: "grid", gap: "0.45rem", minWidth: 0 }}>
-            <label htmlFor="og-project-path" style={{ fontSize: "0.84rem", color: "var(--text-muted)" }}>
-              Project folder to index <span style={{ color: "var(--text-dim)" }}>(optional)</span>
-            </label>
-            <input
-              id="og-project-path"
-              type="text"
-              value={projectPath}
-              onChange={(e) => setProjectPath(e.target.value)}
-              placeholder="/path/to/your/project"
-              spellCheck={false}
-              autoComplete="off"
-              className="font-mono"
-              style={{
-                width: "100%",
-                minHeight: "38px",
-                padding: "0.45rem 0.75rem",
-                borderRadius: "var(--radius-md)",
-                border: "1px solid var(--border-strong)",
-                background: "var(--surface-sunk)",
-                color: "var(--text)",
-                fontSize: "0.8rem",
-              }}
-            />
-          </div>
+          {isScripted && (
+            <div style={{ display: "grid", gap: "0.45rem", minWidth: 0 }}>
+              <label htmlFor="og-project-path" style={{ fontSize: "0.84rem", color: "var(--text-muted)" }}>
+                Project folder to authorize <span style={{ color: "var(--text-dim)" }}>(optional)</span>
+              </label>
+              <input
+                id="og-project-path"
+                type="text"
+                value={projectPath}
+                onChange={(e) => setProjectPath(e.target.value)}
+                placeholder="/path/to/your/project"
+                spellCheck={false}
+                autoComplete="off"
+                className="font-mono"
+                style={{
+                  width: "100%",
+                  minHeight: "38px",
+                  padding: "0.45rem 0.75rem",
+                  borderRadius: "var(--radius-md)",
+                  border: "1px solid var(--border-strong)",
+                  background: "var(--surface-sunk)",
+                  color: "var(--text)",
+                  fontSize: "0.8rem",
+                }}
+              />
+            </div>
+          )}
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "0.55rem" }}>
@@ -252,13 +241,13 @@ export default function Installer() {
                 Install OntoGraph once (v{manifest.version})
               </span>
               <span style={{ fontSize: "0.8rem", color: "var(--text-dim)" }}>
-                Run from any folder
+                Pre-PyPI source install via uv (becomes <code className="font-mono">uv tool install ontograph-mcp</code> after PyPI publish)
               </span>
             </div>
-            <CopyButton text={installLines} label="Copy Step 1" />
+            <CopyButton text={installCommand} label="Copy Step 1" />
           </div>
           <pre className="og-code-well" style={{ margin: 0, padding: "0.95rem 1.1rem" }}>
-            <code>{installLines}</code>
+            <code>{installCommand}</code>
           </pre>
         </div>
 
@@ -279,10 +268,12 @@ export default function Installer() {
                 Step 2
               </span>
               <span style={{ fontSize: "0.86rem", fontWeight: 500, color: "var(--text)" }}>
-                Index &amp; connect {client.name} to your project
+                {isScripted ? `Configure ${client.name} non-interactively` : "Run guided setup once"}
               </span>
               <span style={{ fontSize: "0.8rem", color: "var(--text-dim)" }}>
-                Point --workspace at the repository you want to index
+                {isScripted
+                  ? "Authorizes the folder, writes config & instructions, and verifies local runtime"
+                  : "Detects your coding agents, asks which project folder to authorize, and verifies setup"}
               </span>
             </div>
             <CopyButton text={setupCommand} label="Copy Step 2" />
@@ -310,7 +301,7 @@ export default function Installer() {
                 style={{ accentColor: "var(--signal)" }}
               />
               <span>
-                Write once to global {client.name} config (<code className="font-mono" style={{ fontSize: "0.76rem", color: "var(--structure-text)" }}>{client.global_path}</code>) so every folder you open works automatically
+                Write once to global {client.name} config (<code className="font-mono" style={{ fontSize: "0.76rem", color: "var(--structure-text)" }}>{client.global_path}</code>)
               </span>
             </label>
           )}
@@ -333,8 +324,8 @@ export default function Installer() {
             </p>
           </div>
           <div style={{ minWidth: 0 }}>
-            <p style={{ margin: "0 0 0.35rem", fontWeight: 500, color: "var(--text)" }}>Files written ({client.name})</p>
-            <p style={{ margin: "0 0 0.3rem", color: "var(--text-muted)" }}>{client.reload_hint}</p>
+            <p style={{ margin: "0 0 0.35rem", fontWeight: 500, color: "var(--text)" }}>What gets configured ({client.name})</p>
+            <p style={{ margin: "0 0 0.3rem", color: "var(--text-muted)" }}>{capabilitySummary}</p>
             <p className="font-mono" style={{ margin: "0 0 0.18rem", fontSize: "0.74rem", color: "var(--text-dim)", wordBreak: "break-all" }}>
               Config: {targetConfigPath}
             </p>
@@ -343,11 +334,9 @@ export default function Installer() {
             </p>
           </div>
           <div style={{ minWidth: 0 }}>
-            <p style={{ margin: "0 0 0.35rem", fontWeight: 500, color: "var(--text)" }}>How indexing runs</p>
+            <p style={{ margin: "0 0 0.35rem", fontWeight: 500, color: "var(--text)" }}>After setup</p>
             <p style={{ margin: 0, color: "var(--text-muted)" }}>
-              {isDynamic
-                ? `Writes --workspace ${dynamicArgLabel}. Step 2 indexes your first folder immediately; opening any other folder in ${client.name} auto-indexes it in the background under ~/.cache/ontograph/.`
-                : `Step 2 indexes ${resolvedProject} into ~/.cache/ontograph/<id> before verifying the STDIO handshake. Live file sync stays on automatically.`}
+              {client.reload_hint} Check readiness any time with <code className="font-mono">ontograph status</code>. Then use normal prompts — no special commands required.
             </p>
           </div>
         </div>

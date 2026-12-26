@@ -8,12 +8,129 @@ import os
 import posixpath
 import stat
 import sys
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
 from ontograph.errors import WorkspaceSecurityError
 
 _WIN_REPARSE_POINT_ATTR = 0x0400
+
+
+_FORBIDDEN_SYSTEM_PREFIXES: tuple[str, ...] = (
+    "/etc",
+    "/usr",
+    "/bin",
+    "/sbin",
+    "/lib",
+    "/lib64",
+    "/proc",
+    "/sys",
+    "/dev",
+    "/boot",
+    "/root",
+    "/system",
+    "/library",
+    "/applications",
+    "/private/etc",
+    "/var/log",
+    "/var/lib",
+    "/var/run",
+    "/var/spool",
+)
+_FORBIDDEN_EXACT_SYSTEM_DIRS: frozenset[str] = frozenset({"/var", "/private/var"})
+_FORBIDDEN_HOME_SUBDIRS: tuple[str, ...] = (
+    ".ssh",
+    ".aws",
+    ".gnupg",
+    ".kube",
+    ".docker",
+    ".config",
+    ".cache",
+    ".local/state",
+    ".local/share",
+    "Library",
+)
+
+
+def is_filesystem_root(path: Path) -> bool:
+    anchor = Path(path.anchor) if path.anchor else Path("/")
+    return path == anchor
+
+
+def is_forbidden_workspace_root(path: Path) -> bool:
+    """Reject filesystem/drive roots, home dir, system dirs, and credential/config dirs."""
+    if is_filesystem_root(path):
+        return True
+    raw_low = str(path).replace("\\", "/").rstrip("/").lower()
+    if len(raw_low) >= 2 and raw_low[1] == ":":
+        raw_rest = raw_low[2:].lstrip("/")
+        if not raw_rest or raw_rest in (
+            "windows",
+            "program files",
+            "program files (x86)",
+            "programdata",
+        ) or any(
+            raw_rest.startswith(p + "/")
+            for p in ("windows", "program files", "program files (x86)", "programdata")
+        ):
+            return True
+    canon_str = os.path.realpath(path)
+    norm_posix = canon_str.replace("\\", "/").rstrip("/")
+    low = norm_posix.lower()
+    if low in _FORBIDDEN_EXACT_SYSTEM_DIRS:
+        return True
+    if any(low == pref or low.startswith(pref + "/") for pref in _FORBIDDEN_SYSTEM_PREFIXES):
+        return True
+    if len(low) >= 2 and low[1] == ":":
+        rest = low[2:].lstrip("/")
+        if not rest:
+            return True
+        if rest in ("windows", "program files", "program files (x86)", "programdata") or any(
+            rest.startswith(p + "/")
+            for p in ("windows", "program files", "program files (x86)", "programdata")
+        ):
+            return True
+    try:
+        home = Path(os.path.realpath(Path.home()))
+    except Exception:
+        return False
+    if Path(canon_str) == home:
+        return True
+    home_norm = str(home).replace("\\", "/").rstrip("/")
+    for sub in _FORBIDDEN_HOME_SUBDIRS:
+        bad_dir = f"{home_norm}/{sub}"
+        if sys.platform == "win32":
+            if low == bad_dir.lower() or low.startswith(bad_dir.lower() + "/"):
+                return True
+        elif norm_posix == bad_dir or norm_posix.startswith(bad_dir + "/"):
+            return True
+    temp_prefixes: list[str] = []
+    for tmp_k in ("TEMP", "TMP"):
+        tv = os.environ.get(tmp_k, "").strip()
+        if tv:
+            with contextlib.suppress(OSError):
+                tn = os.path.realpath(tv).replace("\\", "/").rstrip("/").lower()
+                if tn and tn not in temp_prefixes:
+                    temp_prefixes.append(tn)
+    for env_k in ("APPDATA", "LOCALAPPDATA", "ProgramData", "SystemRoot"):
+        ev = os.environ.get(env_k, "").strip()
+        if not ev:
+            continue
+        with contextlib.suppress(OSError):
+            ev_norm = os.path.realpath(ev).replace("\\", "/").rstrip("/").lower()
+            if not ev_norm:
+                continue
+            if low == ev_norm:
+                return True
+            if low.startswith(ev_norm + "/"):
+                if env_k == "LOCALAPPDATA" and (
+                    any(low.startswith(tp + "/") for tp in temp_prefixes)
+                    or low.startswith(ev_norm + "/temp/")
+                ):
+                    continue
+                return True
+    return False
 
 
 def _is_reparse_or_symlink(lst: os.stat_result) -> bool:
@@ -26,8 +143,41 @@ def _is_reparse_or_symlink(lst: os.stat_result) -> bool:
     return False
 
 
-def _norm_cmp(path_str: str) -> str:
-    return os.path.normcase(path_str) if sys.platform == "win32" else path_str
+def is_case_insensitive_path(path: Path) -> bool:
+    """Detect actual filesystem case-insensitivity without assuming all macOS volumes fold case."""
+    if sys.platform == "win32":
+        return True
+    if sys.platform != "darwin":
+        return False
+    cur = path
+    with contextlib.suppress(OSError):
+        cur = Path(os.path.realpath(path))
+    for cand in (cur, *cur.parents):
+        name = cand.name
+        if not name or not any("A" <= ch <= "Z" or "a" <= ch <= "z" for ch in name):
+            continue
+        swapped = cand.with_name(name.swapcase())
+        if swapped == cand:
+            continue
+        try:
+            return bool(swapped.exists() and os.path.samefile(cand, swapped))
+        except OSError:
+            return False
+    return False
+
+
+def _norm_cmp(path_str: str, *, case_insensitive: bool | None = None) -> str:
+    if sys.platform == "win32":
+        return os.path.normcase(path_str)
+    if sys.platform == "darwin":
+        nfc = unicodedata.normalize("NFC", path_str)
+        fold = (
+            case_insensitive
+            if case_insensitive is not None
+            else is_case_insensitive_path(Path(path_str))
+        )
+        return nfc.lower() if fold else nfc
+    return path_str
 
 
 @dataclass(frozen=True)
@@ -70,16 +220,19 @@ class WorkspaceJail:
         if not resolved.is_dir():
             raise WorkspaceSecurityError(f"Workspace root is not a directory: {resolved}")
         self.root: Path = resolved
+        self._case_insensitive = is_case_insensitive_path(resolved)
         self._root_str = str(resolved)
         self._root_prefix = (
             self._root_str if self._root_str.endswith(os.sep) else self._root_str + os.sep
         )
-        self._root_cmp = _norm_cmp(self._root_str)
-        self._root_prefix_cmp = _norm_cmp(self._root_prefix)
+        self._root_cmp = _norm_cmp(self._root_str, case_insensitive=self._case_insensitive)
+        self._root_prefix_cmp = _norm_cmp(
+            self._root_prefix, case_insensitive=self._case_insensitive
+        )
 
     def contains_real_path(self, candidate: str | Path) -> bool:
         """Return True iff the canonicalized path is the workspace root or inside it."""
-        real = _norm_cmp(os.path.realpath(candidate))
+        real = _norm_cmp(os.path.realpath(candidate), case_insensitive=self._case_insensitive)
         return real == self._root_cmp or real.startswith(self._root_prefix_cmp)
 
     def resolve_inside(self, path: str | Path) -> Path:
@@ -103,7 +256,7 @@ class WorkspaceJail:
             real = os.path.realpath(path)
         except OSError:
             return False
-        real_cmp = _norm_cmp(real)
+        real_cmp = _norm_cmp(real, case_insensitive=self._case_insensitive)
         return (
             real_cmp == self._root_cmp or real_cmp.startswith(self._root_prefix_cmp)
         ) and os.path.exists(real)

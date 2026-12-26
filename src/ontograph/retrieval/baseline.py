@@ -245,6 +245,8 @@ def rank_candidates(
     include_docs: bool = True,
     query_path_tokens: set[str] | None = None,
     path_segment_idf: dict[str, float] | None = None,
+    graph_ppr_ranks: dict[int, int] | None = None,
+    graph_rrf_weight: float = 0.0,
 ) -> list[CandidateRecord]:
     """Deterministically rank the entire candidate pool (never restricts to projected graph).
 
@@ -301,7 +303,7 @@ def rank_candidates(
             order_score = st.bm25_norm if st.bm25_raw_score is not None else 0.0
             raw_score = float(st.bm25_raw_score) if st.bm25_raw_score is not None else 0.0
         elif effective_fusion == "rrf":
-            # Controlled weighted RRF (equal weights 1.0; graph weight strictly 0.0!)
+            # Controlled weighted RRF (deduplicated channels; optional bounded structural PPR list).
             rrf = 0.0
             if st.exact_rank is not None:
                 rrf += 1.0 / (RRF_K + st.exact_rank)
@@ -311,6 +313,10 @@ def rank_candidates(
                 rrf += 1.0 / (RRF_K + st.semantic_rank)
             if st.lazy_rank is not None:
                 rrf += 1.0 / (RRF_K + st.lazy_rank)
+            if graph_rrf_weight > 0.0 and graph_ppr_ranks is not None:
+                gp_rk = graph_ppr_ranks.get(st.file_id)
+                if gp_rk is not None and gp_rk >= 1:
+                    rrf += float(graph_rrf_weight) / (RRF_K + gp_rk)
             # Small deterministic fallback tie-value strictly below any lexical/exact/semantic hit
             # so graph-discovered files still sort stably among themselves.
             if rrf == 0.0 and st.bm25_raw_score is not None:

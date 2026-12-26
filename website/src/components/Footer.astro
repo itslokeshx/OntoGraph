@@ -1,26 +1,31 @@
 ---
+import manifest from "../data/install_manifest.json";
 ---
 
 <footer
   class="og-section"
   style="
-    padding-block: 4rem 0;
+    padding-block: 3.75rem 0;
     overflow: hidden;
     z-index: 1;
-    background-color: rgba(4, 6, 13, 0.92);
+    background-color: rgba(4, 6, 13, 0.94);
   "
 >
   <div class="og-container">
     <div
+      class="og-footer-cols"
       style="
         display: grid;
-        gap: 2.25rem;
-        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-        padding-bottom: 2.75rem;
+        gap: 2.25rem 2rem;
+        grid-template-columns: minmax(220px, 1.4fr) repeat(3, minmax(135px, 1fr));
+        padding-bottom: 2.25rem;
       "
     >
-      <div style="display: grid; gap: 0.65rem; align-content: start;">
-        <span style="display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 600; font-size: 1rem;">
+      <div style="display: grid; gap: 0.65rem; align-content: start; min-width: 0;">
+        <a
+          href="/"
+          style="display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 600; font-size: 1rem; letter-spacing: -0.025em; text-decoration: none; width: fit-content;"
+        >
           <svg width="20" height="20" viewBox="0 0 28 28" fill="none" aria-hidden="true">
             <path d="M21.4 9.2A9.2 9.2 0 1 0 22.8 16.3" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
             <path d="M9.6 17.6L13.8 10.2L18.8 16.4" stroke="var(--signal-text)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
@@ -29,47 +34,66 @@
             <circle cx="18.8" cy="16.4" r="2.2" fill="var(--signal)" />
             <circle cx="18.8" cy="16.4" r="0.85" fill="#ffffff" />
           </svg>
-          OntoGraph
-        </span>
-        <p style="font-size: 0.85rem; color: var(--text-muted); max-width: 28ch; margin: 0;">
-          Local-first, read-only codebase intelligence MCP server.
+          <span>OntoGraph</span>
+        </a>
+        <p style="font-size: 0.85rem; color: var(--text-muted); max-width: 28ch; margin: 0; line-height: 1.55;">
+          Local-first, read-only code intelligence for AI coding agents.
         </p>
-        <p style="font-size: 0.78rem; color: var(--text-dim); margin: 0;">
-          Version 1.0.0, MIT license
+        <p class="font-mono" style="font-size: 0.74rem; color: var(--text-dim); margin: 0.15rem 0 0;">
+          v{manifest.version} · MIT License
         </p>
       </div>
 
       <div>
-        <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0 0 0.75rem;">Pages</p>
-        <ul style="list-style: none; padding: 0; margin: 0; display: grid; gap: 0.48rem; font-size: 0.86rem;">
-          <li><a href="/" style="text-decoration: none; color: var(--text-secondary);">Home</a></li>
-          <li><a href="/setup" style="text-decoration: none; color: var(--text-secondary);">Setup</a></li>
-          <li><a href="/docs" style="text-decoration: none; color: var(--text-secondary);">Docs</a></li>
-          <li><a href="/how-it-works" style="text-decoration: none; color: var(--text-secondary);">How It Works</a></li>
+        <p class="font-mono" style="font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim); margin: 0 0 0.75rem;">
+          Product
+        </p>
+        <ul style="list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; font-size: 0.86rem;">
+          <li><a href="/" class="og-footer-link">Home</a></li>
+          <li><a href="/benchmarks" class="og-footer-link">Benchmarks</a></li>
+          <li><a href="/setup" class="og-footer-link">Setup</a></li>
+          <li><a href="/how-it-works" class="og-footer-link">How It Works</a></li>
         </ul>
       </div>
 
       <div>
-        <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0 0 0.75rem;">Reference</p>
-        <ul style="list-style: none; padding: 0; margin: 0; display: grid; gap: 0.48rem; font-size: 0.86rem;">
-          <li><a href="/docs/tools" style="text-decoration: none; color: var(--text-secondary);">MCP tools</a></li>
-          <li><a href="/docs/models" style="text-decoration: none; color: var(--text-secondary);">Ranking models</a></li>
-          <li><a href="/docs/editors" style="text-decoration: none; color: var(--text-secondary);">Supported editors</a></li>
-          <li><a href="/docs/troubleshooting" style="text-decoration: none; color: var(--text-secondary);">Troubleshooting</a></li>
+        <p class="font-mono" style="font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim); margin: 0 0 0.75rem;">
+          Documentation
+        </p>
+        <ul style="list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; font-size: 0.86rem;">
+          <li><a href="/docs/quickstart" class="og-footer-link">Quickstart</a></li>
+          <li><a href="/docs/tools" class="og-footer-link">MCP tools</a></li>
+          <li><a href="/docs/models" class="og-footer-link">Ranking models</a></li>
+          <li><a href="/docs/editors" class="og-footer-link">Supported editors</a></li>
         </ul>
       </div>
 
       <div>
-        <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0 0 0.75rem;">Source</p>
-        <ul style="list-style: none; padding: 0; margin: 0; display: grid; gap: 0.48rem; font-size: 0.86rem;">
-          <li><a href="https://github.com/itslokeshx/OntoGraph" target="_blank" rel="noreferrer" style="text-decoration: none; color: var(--text-secondary);">GitHub</a></li>
-          <li><a href="/explorer" style="text-decoration: none; color: var(--text-secondary);">4-plane graph explorer</a></li>
-          <li><a href="/docs/security" style="text-decoration: none; color: var(--text-secondary);">Security</a></li>
-          <li><a href="/benchmarks" style="text-decoration: none; color: var(--text-secondary);">Full benchmark tables</a></li>
+        <p class="font-mono" style="font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim); margin: 0 0 0.75rem;">
+          Resources
+        </p>
+        <ul style="list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; font-size: 0.86rem;">
+          <li><a href="https://github.com/itslokeshx/OntoGraph" target="_blank" rel="noreferrer" class="og-footer-link">GitHub</a></li>
+          <li><a href="/explorer" class="og-footer-link">4-plane explorer</a></li>
+          <li><a href="/docs/security" class="og-footer-link">Security</a></li>
+          <li><a href="/docs/troubleshooting" class="og-footer-link">Troubleshooting</a></li>
         </ul>
       </div>
     </div>
 
     <div aria-hidden="true" class="og-watermark">OntoGraph</div>
   </div>
+
+  <style>
+    @media (max-width: 820px) {
+      .og-footer-cols {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      }
+    }
+    @media (max-width: 520px) {
+      .og-footer-cols {
+        grid-template-columns: minmax(0, 1fr) !important;
+      }
+    }
+  </style>
 </footer>

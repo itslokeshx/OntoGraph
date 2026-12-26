@@ -13,6 +13,48 @@ _FTS5_CONTENT_CLAUSE = (
     else "content='fts_docs',\n        content_rowid='file_id',"
 )
 
+BULK_SECONDARY_INDEXES: tuple[tuple[str, str], ...] = (
+    ("idx_files_sha256", "CREATE INDEX IF NOT EXISTS idx_files_sha256 ON files(sha256)"),
+    (
+        "idx_inventory_status",
+        "CREATE INDEX IF NOT EXISTS idx_inventory_status ON inventory(status)",
+    ),
+    ("idx_nodes_file_id", "CREATE INDEX IF NOT EXISTS idx_nodes_file_id ON nodes(file_id)"),
+    ("idx_nodes_qualname", "CREATE INDEX IF NOT EXISTS idx_nodes_qualname ON nodes(qualname)"),
+    (
+        "idx_nodes_short_name",
+        "CREATE INDEX IF NOT EXISTS idx_nodes_short_name ON nodes(short_name)",
+    ),
+    ("idx_nodes_kind", "CREATE INDEX IF NOT EXISTS idx_nodes_kind ON nodes(kind, subtype)"),
+    (
+        "idx_refs_source_file",
+        "CREATE INDEX IF NOT EXISTS idx_refs_source_file ON refs(source_file_id)",
+    ),
+    ("idx_refs_owner", "CREATE INDEX IF NOT EXISTS idx_refs_owner ON refs(owner_node_id)"),
+    ("idx_refs_target", "CREATE INDEX IF NOT EXISTS idx_refs_target ON refs(target_node_id)"),
+    ("idx_refs_status", "CREATE INDEX IF NOT EXISTS idx_refs_status ON refs(resolution_status)"),
+    (
+        "idx_edges_src_family",
+        "CREATE INDEX IF NOT EXISTS idx_edges_src_family ON edges(src_id, family)",
+    ),
+    (
+        "idx_edges_dst_family",
+        "CREATE INDEX IF NOT EXISTS idx_edges_dst_family ON edges(dst_id, family)",
+    ),
+    (
+        "idx_edges_family_trusted",
+        "CREATE INDEX IF NOT EXISTS idx_edges_family_trusted ON edges(family, trusted)",
+    ),
+    (
+        "idx_edges_source_file",
+        "CREATE INDEX IF NOT EXISTS idx_edges_source_file ON edges(source_file)",
+    ),
+    (
+        "idx_lookup_deps_key",
+        "CREATE INDEX IF NOT EXISTS idx_lookup_deps_key ON lookup_deps(dep_key)",
+    ),
+)
+
 DDL_STATEMENTS: tuple[str, ...] = (
     """
     CREATE TABLE IF NOT EXISTS metadata (

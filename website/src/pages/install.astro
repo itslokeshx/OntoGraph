@@ -4,27 +4,27 @@ import Installer from "../components/Installer";
 ---
 
 <BaseLayout
-  title="Install OntoGraph — Setup & Platforms"
-  description="Install OntoGraph locally and connect your MCP coding editor."
+  title="Install OntoGraph — Two-Command Setup"
+  description="Install OntoGraph with uv tool install ontograph-mcp and connect your coding agents with ontograph setup."
   dimBackdrop={true}
 >
   <section
     class="og-container og-page-top"
     style="padding-bottom: clamp(3.5rem, 7vw, 5.5rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.75rem;"
   >
-    <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.55rem; max-width: 62ch; min-width: 0;">
+    <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.55rem; max-width: 64ch; min-width: 0;">
       <h1 style="font-size: var(--text-h2); line-height: 1.08; margin: 0;">Install OntoGraph</h1>
       <p style="margin: 0; font-size: var(--text-lead); color: var(--text-muted);">
-        Install once locally, then run <code class="font-mono">ontograph setup</code> in each authorized project.
+        1. Install &middot; 2. Connect coding agents &middot; 3. Select your projects &middot; 4. Start coding normally.
       </p>
     </div>
 
     <Installer client:load />
 
     <div class="og-glass og-prose" style="padding: clamp(1.25rem, 3vw, 1.75rem); max-width: none;">
-      <h2 style="margin-top: 0;">Public package status</h2>
+      <h2 style="margin-top: 0;">Package availability &amp; prerequisites</h2>
       <p>
-        The bare PyPI name <code class="font-mono">ontograph</code> is occupied by an unrelated <code class="font-mono">0.4.0</code> package. Until a public package name is published, install from the local source checkout or wheel above.
+        Requires <a href="https://docs.astral.sh/uv/getting-started/installation/" style="color: var(--signal-text); text-decoration: underline;">uv</a> (Python 3.11+). Once published to PyPI, install via <code class="font-mono">uv tool install ontograph-mcp</code> and run <code class="font-mono">ontograph setup</code>. The bare PyPI name <code class="font-mono">ontograph</code> is occupied by an unrelated <code class="font-mono">0.4.0</code> package; before PyPI release, install directly from GitHub or a local wheel via <code class="font-mono">uv</code> above without cloning.
       </p>
     </div>
   </section>

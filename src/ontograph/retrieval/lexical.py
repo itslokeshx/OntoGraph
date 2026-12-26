@@ -25,10 +25,71 @@ PLAIN_BM25_WEIGHTS: tuple[float, float, float, float] = (1.0, 1.0, 1.0, 1.0)
 WEIGHTED_BM25_WEIGHTS: tuple[float, float, float, float] = (5.0, 4.0, 3.0, 1.0)
 
 _CAMEL_RE = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
-_TOKEN_EXTRACT_RE = re.compile(r"[^\s,;:(){}\[\]<>\"'`|!?=+*&^%$#@~\\]+")
+_ALNUM_BOUNDARY_RE = re.compile(r"(?<=[A-Za-z])(?=\d)|(?<=\d)(?=[A-Za-z])")
+_DIAG_CODE_TOKEN_RE = re.compile(
+    r"^(?:TS\d{3,6}|E\d{4,5}|ORA\d{4,5}|HTTP[45]\d{2}|[0-9]{2}[A-Z][0-9A-Z]{2})$",
+    re.IGNORECASE,
+)
+_DIAG_NUM_CTX_PREV: frozenset[str] = frozenset(
+    {"http", "status", "code", "sqlstate", "errno", "error", "exit", "signal", "ora"}
+)
+_GENERIC_CODE_TERMS: frozenset[str] = frozenset(
+    {"get", "set", "data", "request", "handler", "process", "error", "value", "item", "info"}
+)
+_TOKEN_EXTRACT_RE = re.compile(r"[^\s,;:(){}\[\]<>\"'`|!?=+*&^%$#@~]+")
 _IDENT_PART_RE = re.compile(r"[0-9A-Za-z_]+", re.UNICODE)
 _MAX_QUERY_TERMS = 32
 _MAX_TERM_LEN = 80
+_LOG_NOISE_ISO_TS_RE = re.compile(r"\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?\b")
+_LOG_NOISE_TIME_RE = re.compile(r"\b\d{2}:\d{2}:\d{2}(?:[.,]\d{1,6})?\b")
+_LOG_NOISE_UUID_RE = re.compile(
+    r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"
+)
+_LOG_NOISE_HEX_RE = re.compile(r"\b0x[0-9a-fA-F]{4,}\b")
+_LOG_NOISE_IP_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?\b")
+_LOG_MULTILINE_BOILERPLATE: frozenset[str] = frozenset(
+    {
+        "info",
+        "debug",
+        "trace",
+        "warn",
+        "warning",
+        "utc",
+        "gmt",
+        "stdout",
+        "stderr",
+        "localhost",
+        "timestamp",
+        "level",
+        "logger",
+        "heartbeat",
+        "healthcheck",
+        "ok",
+        "pid",
+        "tid",
+        "ms",
+        "redacted",
+        "ts",
+        "uuid",
+    }
+)
+_LINE_ERR_PRIO_RE = re.compile(
+    r"(?i)\b(error|exception|fatal|panic|failed|failure|timeout|timed\s+out|"
+    r"refused|denied|rejected|expired|corrupt|invalid|missing|deadlock|"
+    r"caused\s+by|traceback|uncaught|unhandled|http\s*[45]\d{2}|"
+    r"status(?:_code)?\s*[=:]\s*[45]\d{2}|ts\d{4,5}|err_[a-z0-9_]+)\b"
+)
+_LINE_FRAME_PRIO_RE = re.compile(
+    r'(?:File "[^"]+", line \d+|^\s*at\s+\S+|\.[cm]?[jt]sx?:\d+|'
+    r"\.(?:py|go|rs|java|kt|rb|php|cpp|c|h):\d+)"
+)
+_LINE_ROUTE_PRIO_RE = re.compile(
+    r"\b(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+/[A-Za-z0-9_./:{}\[\]-]+"
+)
+_LINE_ROUTINE_RE = re.compile(
+    r"(?i)^\s*(?:\[?(?:info|debug|trace)\]?[\s:|>-]|"
+    r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?\s+\[?(?:info|debug|trace)\]?\b)"
+)
 _STOPWORDS: frozenset[str] = frozenset(
     {
         "the",
@@ -272,6 +333,34 @@ def _add_unique(out: list[str], seen: set[str], value: str) -> None:
         out.append(value)
 
 
+def split_code_identifier(token: str) -> tuple[str, ...]:
+    """Split a code identifier into normalized parts preserving acronyms & alnum transitions."""
+    if not token:
+        return ()
+    out: list[str] = []
+    seen: set[str] = set()
+    for seg in re.split(r"(?:::|->|[\\/:\-.]+)", token):
+        p = seg.strip("_")
+        if not p or len(p) > _MAX_TERM_LEN:
+            continue
+        for sub_raw in _CAMEL_RE.sub(" ", p).split():
+            for sub in sub_raw.split("_"):
+                sub_c = sub.strip()
+                if not sub_c:
+                    continue
+                low_s = sub_c.lower()
+                if low_s not in seen:
+                    seen.add(low_s)
+                    out.append(sub_c)
+                if not _DIAG_CODE_TOKEN_RE.match(sub_c):
+                    for apart in _ALNUM_BOUNDARY_RE.sub(" ", sub_c).split():
+                        alow = apart.lower()
+                        if len(alow) >= 2 and alow not in seen:
+                            seen.add(alow)
+                            out.append(apart)
+    return tuple(out)
+
+
 def expand_query_morph_variants(term: str) -> tuple[str, ...]:
     if not term or len(term) < 4 or not term.isascii() or not term.isalpha():
         return (term,) if term else ()
@@ -324,10 +413,24 @@ def expand_query_morph_variants(term: str) -> tuple[str, ...]:
             _add_unique(out, seen, base)
             if base[-1] not in "aeiouy":
                 _add_unique(out, seen, base + "e")
-    elif len(low) >= 7 and low.endswith(("tion", "sion")):
-        base = low[:-3]
-        if len(base) >= 4:
-            _add_unique(out, seen, base + "e")
+    elif len(low) >= 8 and low.endswith(("ization", "isation")):
+        _add_unique(out, seen, low[:-5] + "e")
+    elif len(low) >= 8 and low.endswith("ation"):
+        base5 = low[:-5]
+        if len(base5) >= 4 and base5[-1] in "rvzsnml":
+            _add_unique(out, seen, base5 + "e")
+        else:
+            _add_unique(out, seen, low[:-3] + "e")
+            if len(base5) >= 4 and base5[-1] not in "aeiou":
+                _add_unique(out, seen, base5)
+    elif len(low) >= 7 and low.endswith("tion"):
+        base3 = low[:-3]
+        if base3.endswith(("ct", "pt", "rt", "st", "nt")):
+            _add_unique(out, seen, base3)
+        elif len(base3) >= 4:
+            _add_unique(out, seen, base3 + "e")
+    elif len(low) >= 7 and low.endswith("ssion"):
+        _add_unique(out, seen, low[:-3])
     elif len(low) >= 7 and low.endswith(("ment", "ness", "able", "ible")):
         base = low[:-4]
         if len(base) >= 4:
@@ -454,44 +557,164 @@ class LexicalSearchOutput:
     all_bm25_by_id: dict[int, float] = field(default_factory=dict)
 
 
+def _is_pure_noise_number(token: str) -> bool:
+    if not (token.isascii() and token.isdigit()):
+        return False
+    val = int(token)
+    return not (400 <= val <= 599)
+
+
+def _strip_log_noise(text: str) -> str:
+    s = _LOG_NOISE_ISO_TS_RE.sub(" ", text)
+    s = _LOG_NOISE_TIME_RE.sub(" ", s)
+    s = _LOG_NOISE_UUID_RE.sub(" ", s)
+    s = _LOG_NOISE_HEX_RE.sub(" ", s)
+    s = _LOG_NOISE_IP_RE.sub(" ", s)
+    return s
+
+
+def _prioritize_multiline_lines(raw_text: str) -> list[str]:
+    """Reorder multi-line queries/logs so error, route, frame, and rare anomaly lines lead."""
+    raw_lines = [ln.strip() for ln in raw_text.splitlines() if ln.strip()]
+    if len(raw_lines) < 4:
+        return raw_lines
+    tpl_counts: dict[str, int] = {}
+    normed: list[str] = []
+    for ln in raw_lines:
+        t = re.sub(r"\d+", "<N>", _strip_log_noise(ln)).strip().lower()[:120]
+        normed.append(t)
+        tpl_counts[t] = tpl_counts.get(t, 0) + 1
+    scored: list[tuple[int, int, str]] = []
+    seen_tpl: set[str] = set()
+    for idx, (ln, tpl) in enumerate(zip(raw_lines, normed, strict=True)):
+        if tpl in seen_tpl and tpl_counts[tpl] >= 3:
+            continue
+        seen_tpl.add(tpl)
+        is_routine = bool(_LINE_ROUTINE_RE.match(ln))
+        has_err = bool(_LINE_ERR_PRIO_RE.search(ln))
+        has_frame = bool(_LINE_FRAME_PRIO_RE.search(ln))
+        has_route = bool(_LINE_ROUTE_PRIO_RE.search(ln))
+        has_quote = '"' in ln or "'" in ln
+        cnt = tpl_counts[tpl]
+        sc = 0
+        if has_err:
+            sc += 120
+        if has_frame:
+            sc += 100
+        if has_route:
+            sc += 80
+        if has_quote and not is_routine:
+            sc += 35
+        if idx < 2 and not is_routine and not _LOG_NOISE_ISO_TS_RE.match(ln):
+            sc += 65
+        if cnt <= 2 and not is_routine:
+            sc += 40
+        if is_routine and not has_err:
+            sc -= 90
+        if cnt >= 4 and not has_err:
+            sc -= 60
+        scored.append((-sc, idx, _strip_log_noise(ln)))
+    scored.sort(key=lambda item: (item[0], item[1]))
+    return [ln for _neg, _idx, ln in scored]
+
+
 def tokenize_query_terms(raw_text: str, *, include_stopwords: bool = False) -> tuple[str, ...]:
     """Deterministic Unicode + camelCase/snake_case/kebab-case/path/error-code tokenizer."""
     if not raw_text:
         return ()
+    non_empty_lines = [ln for ln in raw_text.splitlines() if ln.strip()]
+    is_multiline_log = len(non_empty_lines) >= 4
+    text_to_scan = (
+        "\n".join(_prioritize_multiline_lines(raw_text))
+        if is_multiline_log
+        else _LOG_NOISE_ISO_TS_RE.sub(" ", raw_text)
+    )
     out: list[str] = []
     seen: set[str] = set()
-    for chunk in _TOKEN_EXTRACT_RE.findall(raw_text):
-        cleaned = chunk.strip("._-:/")
+    prev_low = ""
+    for chunk in _TOKEN_EXTRACT_RE.findall(text_to_scan):
+        cleaned = chunk.strip("._-:/\\")
         if not cleaned:
             continue
-        # Split paths/URLs/dotted names BEFORE checking _MAX_TERM_LEN so long paths aren't dropped
-        for part in re.split(r"[/:\-.]+", cleaned):
+        # Split paths/URLs/dotted/namespaced identifiers before checking _MAX_TERM_LEN.
+        for part in re.split(r"(?:::|->|[\\/:\-.]+)", cleaned):
             p = part.strip("_")
             if not p or len(p) > _MAX_TERM_LEN:
                 continue
             low_p = p.lower()
+            is_diag_num = p.isdigit() and (
+                not _is_pure_noise_number(p)
+                or prev_low in _DIAG_NUM_CTX_PREV
+                or (len(p) == 5 and prev_low == "sqlstate")
+            )
+            if is_multiline_log and (
+                low_p in _LOG_MULTILINE_BOILERPLATE
+                or (p.isdigit() and not is_diag_num)
+            ):
+                prev_low = low_p
+                continue
             if (
                 (include_stopwords or low_p not in _STOPWORDS)
                 and low_p not in seen
-                and (len(low_p) >= 2 or low_p.isdigit())
+                and (len(low_p) >= 2 or (low_p.isdigit() and not is_multiline_log))
             ):
                 seen.add(low_p)
                 out.append(p)
-            # Split camelCase / PascalCase / snake_case
-            for sub_raw in _CAMEL_RE.sub(" ", p).split():
-                for sub in sub_raw.split("_"):
-                    sub_c = sub.strip()
-                    low_s = sub_c.lower()
-                    if (
-                        len(low_s) >= 2
-                        and (include_stopwords or low_s not in _STOPWORDS)
-                        and low_s not in seen
-                    ):
-                        seen.add(low_s)
-                        out.append(sub_c)
+            # Split camelCase / PascalCase / snake_case / mixed alphanumeric transitions.
+            for sub_c in split_code_identifier(p):
+                low_s = sub_c.lower()
+                if is_multiline_log and (
+                    low_s in _LOG_MULTILINE_BOILERPLATE
+                    or (
+                        sub_c.isdigit()
+                        and _is_pure_noise_number(sub_c)
+                        and prev_low not in _DIAG_NUM_CTX_PREV
+                    )
+                ):
+                    continue
+                if (
+                    len(low_s) >= 2
+                    and (include_stopwords or low_s not in _STOPWORDS)
+                    and low_s not in seen
+                ):
+                    seen.add(low_s)
+                    out.append(sub_c)
+            prev_low = low_p
             if len(out) >= _MAX_QUERY_TERMS:
                 return tuple(out[:_MAX_QUERY_TERMS])
     return tuple(out[:_MAX_QUERY_TERMS])
+
+
+def distill_log_query_terms(diag: Any, *, max_terms: int = 24) -> tuple[str, ...]:
+    """Extract high-signal FTS & span-selection terms from all distilled diagnostic channels."""
+    if diag is None or max_terms <= 0:
+        return ()
+    parts: list[str] = []
+    parts.extend(str(x) for x in (getattr(diag, "error_codes", ()) or ())[:8])
+    parts.extend(str(x) for x in (getattr(diag, "failing_tests", ()) or ())[:4])
+    parts.extend(str(x) for x in (getattr(diag, "exception_chain", ()) or ())[:6])
+    parts.extend(str(x) for x in (getattr(diag, "error_messages", ()) or ())[:10])
+    for item in (getattr(diag, "http_routes", ()) or ())[:8]:
+        if isinstance(item, (tuple, list)) and len(item) >= 2:
+            parts.append(str(item[1]))
+    parts.extend(str(x) for x in (getattr(diag, "literals", ()) or ())[:12])
+    parts.extend(str(x) for x in (getattr(diag, "rare_templates", ()) or ())[:8])
+    if not parts:
+        return ()
+    cleaned_blob = "\n".join(_strip_log_noise(p) for p in parts if p)
+    terms: list[str] = []
+    seen: set[str] = set()
+    for tok in tokenize_query_terms(cleaned_blob):
+        low = tok.lower()
+        if low in _LOG_MULTILINE_BOILERPLATE or _is_pure_noise_number(low):
+            continue
+        if low in seen:
+            continue
+        seen.add(low)
+        terms.append(tok)
+        if len(terms) >= max_terms:
+            break
+    return tuple(terms)
 
 
 def build_literal_safe_fts_expr(
@@ -508,24 +731,42 @@ def build_literal_safe_fts_expr(
     max_total_clauses = max_terms * 3
     total_quoted = 0
     for raw in terms:
-        clean = "".join(ch for ch in raw if ch.isalnum() or ch == "_")
-        if not clean or len(clean) > _MAX_TERM_LEN:
+        if not raw:
             continue
-        variants: list[str] = []
-        for cand in expand_query_morph_variants(clean)[:3]:
-            key = cand.lower()
-            if key in seen:
+        # Preserve Phase 5E single-literal collapsing on injection metacharacters while keeping
+        # clean multi-part diagnostics ("HTTP 502", "SQLSTATE[42P01]") as distinct quoted terms.
+        cleaned_raw = raw.replace("\x00", "")
+        if any(ch in cleaned_raw for ch in ('"', "'", ";", "=", "*", "^", "(", ")")):
+            collapsed = re.sub(r"[^\w]", "", cleaned_raw)
+            pieces = [collapsed] if collapsed else []
+        else:
+            pieces = re.findall(r"\w+", cleaned_raw)
+        for clean in pieces:
+            if not clean or len(clean) > _MAX_TERM_LEN:
                 continue
-            seen.add(key)
-            variants.append(f'"{cand}"')
-            total_quoted += 1
-            if total_quoted >= max_total_clauses:
+            low_clean = clean.lower()
+            morph_cands = (
+                (clean,)
+                if low_clean in _GENERIC_CODE_TERMS
+                else expand_query_morph_variants(clean)[:3]
+            )
+            variants: list[str] = []
+            for cand in morph_cands:
+                key = cand.lower()
+                if key in seen:
+                    continue
+                seen.add(key)
+                variants.append(f'"{cand}"')
+                total_quoted += 1
+                if total_quoted >= max_total_clauses:
+                    break
+            if variants:
+                if use_and and len(variants) > 1:
+                    clauses.append("(" + " OR ".join(variants) + ")")
+                else:
+                    clauses.extend(variants)
+            if len(clauses) >= max_total_clauses or total_quoted >= max_total_clauses:
                 break
-        if variants:
-            if use_and and len(variants) > 1:
-                clauses.append("(" + " OR ".join(variants) + ")")
-            else:
-                clauses.extend(variants)
         if len(clauses) >= max_total_clauses or total_quoted >= max_total_clauses:
             break
     return op.join(clauses)
@@ -712,11 +953,24 @@ def run_fts_bm25(
     relaxed_terms: tuple[str, ...] | None = None,
     include_tests: bool = True,
     include_docs: bool = True,
+    deadline_monotonic: float | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> LexicalSearchOutput:
     """Run parameterized weighted or plain BM25 search over the pinned snapshot."""
     import time
 
+    from ontograph.retrieval.policy import scoped_sqlite_interrupt
+
     t0 = time.perf_counter()
+    if (cancel_event is not None and cancel_event.is_set()) or (
+        deadline_monotonic is not None and time.monotonic() >= deadline_monotonic
+    ):
+        return LexicalSearchOutput(
+            hits=[],
+            query_terms=(),
+            fts_expr="",
+            query_duration_ms=(time.perf_counter() - t0) * 1000.0,
+        )
     files_n, docs_n, missing = _cached_fts_readiness(snap)
     terms = relaxed_terms if relaxed_terms is not None else tokenize_query_terms(query_text)
     fts_expr = build_literal_safe_fts_expr(terms, operator=operator)
@@ -734,44 +988,64 @@ def run_fts_bm25(
 
     w_p, w_i, w_l, w_b = weights
     fetch_cap = limit if (include_tests and include_docs) else min(max(limit * 3, 200), 2000)
-    if docs_n > 5000:
-        sql_cap = min(max(fetch_cap, 2048), 5000)
-        raw_fts_rows = list(
-            snap.conn.execute(
-                "SELECT rowid, bm25(fts_files, ?, ?, ?, ?) AS s FROM fts_files "
-                "WHERE fts_files MATCH ? ORDER BY s ASC, rowid ASC LIMIT ?",
-                (w_p, w_i, w_l, w_b, fts_expr, sql_cap),
-            ).fetchall()
-        )
-    else:
-        raw_fts_rows = list(
-            snap.conn.execute(
-                "SELECT rowid, bm25(fts_files, ?, ?, ?, ?) FROM fts_files WHERE fts_files MATCH ?",
-                (w_p, w_i, w_l, w_b, fts_expr),
-            ).fetchall()
-        )
-    if include_docs:
-        from ontograph.storage.fts import has_doc_fts_table
-
-        if has_doc_fts_table(snap.conn):
+    raw_fts_rows: list[Any] = []
+    try:
+        with scoped_sqlite_interrupt(
+            snap.conn, deadline_monotonic=deadline_monotonic, cancel_event=cancel_event
+        ):
             if docs_n > 5000:
-                sql_cap_d = min(max(fetch_cap, 2048), 5000)
-                doc_fts_rows = snap.conn.execute(
-                    "SELECT rowid, bm25(fts_doc_files, ?, ?, ?, ?) AS s FROM fts_doc_files "
-                    "WHERE fts_doc_files MATCH ? ORDER BY s ASC, rowid ASC LIMIT ?",
-                    (w_p, w_i, w_l, w_b, fts_expr, sql_cap_d),
-                ).fetchall()
+                sql_cap = min(max(fetch_cap, 2048), 5000)
+                raw_fts_rows = list(
+                    snap.conn.execute(
+                        "SELECT rowid, bm25(fts_files, ?, ?, ?, ?) AS s FROM fts_files "
+                        "WHERE fts_files MATCH ? ORDER BY s ASC, rowid ASC LIMIT ?",
+                        (w_p, w_i, w_l, w_b, fts_expr, sql_cap),
+                    ).fetchall()
+                )
             else:
-                doc_fts_rows = snap.conn.execute(
-                    "SELECT rowid, bm25(fts_doc_files, ?, ?, ?, ?) FROM fts_doc_files "
-                    "WHERE fts_doc_files MATCH ?",
-                    (w_p, w_i, w_l, w_b, fts_expr),
-                ).fetchall()
-            seen_r = {int(r[0]) for r in raw_fts_rows}
-            for dr in doc_fts_rows:
-                if int(dr[0]) not in seen_r:
-                    raw_fts_rows.append(dr)
-                    seen_r.add(int(dr[0]))
+                raw_fts_rows = list(
+                    snap.conn.execute(
+                        "SELECT rowid, bm25(fts_files, ?, ?, ?, ?) "
+                        "FROM fts_files WHERE fts_files MATCH ?",
+                        (w_p, w_i, w_l, w_b, fts_expr),
+                    ).fetchall()
+                )
+            if include_docs:
+                from ontograph.storage.fts import has_doc_fts_table
+
+                if has_doc_fts_table(snap.conn):
+                    if docs_n > 5000:
+                        sql_cap_d = min(max(fetch_cap, 2048), 5000)
+                        doc_fts_rows = snap.conn.execute(
+                            "SELECT rowid, bm25(fts_doc_files, ?, ?, ?, ?) AS s "
+                            "FROM fts_doc_files WHERE fts_doc_files MATCH ? "
+                            "ORDER BY s ASC, rowid ASC LIMIT ?",
+                            (w_p, w_i, w_l, w_b, fts_expr, sql_cap_d),
+                        ).fetchall()
+                    else:
+                        doc_fts_rows = snap.conn.execute(
+                            "SELECT rowid, bm25(fts_doc_files, ?, ?, ?, ?) "
+                            "FROM fts_doc_files WHERE fts_doc_files MATCH ?",
+                            (w_p, w_i, w_l, w_b, fts_expr),
+                        ).fetchall()
+                    seen_r = {int(r[0]) for r in raw_fts_rows}
+                    for dr in doc_fts_rows:
+                        if int(dr[0]) not in seen_r:
+                            raw_fts_rows.append(dr)
+                            seen_r.add(int(dr[0]))
+    except sqlite3.OperationalError as exc:
+        if "interrupt" in str(exc).lower():
+            return LexicalSearchOutput(
+                hits=[],
+                query_terms=terms,
+                fts_expr=fts_expr,
+                total_indexed_files=files_n,
+                total_fts_docs=docs_n,
+                missing_fts_count=missing,
+                matched_term_fraction=0.0,
+                query_duration_ms=(time.perf_counter() - t0) * 1000.0,
+            )
+        raise
     all_bm25_by_id: dict[int, float] = {int(r[0]): float(r[1]) for r in raw_fts_rows}
     if len(raw_fts_rows) <= fetch_cap:
         top_pairs = sorted(raw_fts_rows, key=lambda x: (float(x[1]), int(x[0])))
@@ -1446,11 +1720,25 @@ def run_fts_bm25_prefix_recovery(
     include_tests: bool = True,
     include_docs: bool = True,
     max_prefixes: int = 8,
+    deadline_monotonic: float | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> LexicalSearchOutput:
     """Bounded literal-safe FTS5 prefix recovery strictly for zero-candidate pools."""
     import time
 
+    from ontograph.retrieval.policy import scoped_sqlite_interrupt
+
     t0 = time.perf_counter()
+    if (cancel_event is not None and cancel_event.is_set()) or (
+        deadline_monotonic is not None and time.monotonic() >= deadline_monotonic
+    ):
+        return LexicalSearchOutput(
+            hits=[],
+            query_terms=(),
+            fts_expr="",
+            query_duration_ms=(time.perf_counter() - t0) * 1000.0,
+            exhausted=False,
+        )
     files_n, docs_n, missing = _cached_fts_readiness(snap)
     terms = tokenize_query_terms(query_text)
     prefixes = derive_recovery_prefixes(terms, max_prefixes=max_prefixes)
@@ -1481,30 +1769,50 @@ def run_fts_bm25_prefix_recovery(
         "LIMIT ?"
     )
     fetch_cap = min(max(limit, 50), 250)
-    rows = list(snap.conn.execute(sql, (w_p, w_i, w_l, w_b, fts_expr, fetch_cap)).fetchall())
-    if include_docs:
-        from ontograph.storage.fts import has_doc_fts_table
-
-        if has_doc_fts_table(snap.conn):
-            sql_doc = (
-                "SELECT f.file_id, f.path, f.language, f.sha256, f.parse_status, "
-                "bm25(fts_doc_files, ?, ?, ?, ?) AS bm25_score, "
-                "d.path, d.identifiers, d.literals, d.body "
-                "FROM fts_doc_files "
-                "JOIN files f ON f.file_id = fts_doc_files.rowid "
-                "JOIN fts_docs d ON d.file_id = f.file_id "
-                "WHERE fts_doc_files MATCH ? "
-                "ORDER BY bm25_score ASC, f.path ASC, f.file_id ASC "
-                "LIMIT ?"
+    try:
+        with scoped_sqlite_interrupt(
+            snap.conn, deadline_monotonic=deadline_monotonic, cancel_event=cancel_event
+        ):
+            rows = list(
+                snap.conn.execute(sql, (w_p, w_i, w_l, w_b, fts_expr, fetch_cap)).fetchall()
             )
-            seen_p = {int(r[0]) for r in rows}
-            for dr in snap.conn.execute(
-                sql_doc, (w_p, w_i, w_l, w_b, fts_expr, fetch_cap)
-            ).fetchall():
-                if int(dr[0]) not in seen_p:
-                    rows.append(dr)
-                    seen_p.add(int(dr[0]))
-            rows.sort(key=lambda r: (float(r[5]), str(r[1]), int(r[0])))
+            if include_docs:
+                from ontograph.storage.fts import has_doc_fts_table
+
+                if has_doc_fts_table(snap.conn):
+                    sql_doc = (
+                        "SELECT f.file_id, f.path, f.language, f.sha256, f.parse_status, "
+                        "bm25(fts_doc_files, ?, ?, ?, ?) AS bm25_score, "
+                        "d.path, d.identifiers, d.literals, d.body "
+                        "FROM fts_doc_files "
+                        "JOIN files f ON f.file_id = fts_doc_files.rowid "
+                        "JOIN fts_docs d ON d.file_id = f.file_id "
+                        "WHERE fts_doc_files MATCH ? "
+                        "ORDER BY bm25_score ASC, f.path ASC, f.file_id ASC "
+                        "LIMIT ?"
+                    )
+                    seen_p = {int(r[0]) for r in rows}
+                    for dr in snap.conn.execute(
+                        sql_doc, (w_p, w_i, w_l, w_b, fts_expr, fetch_cap)
+                    ).fetchall():
+                        if int(dr[0]) not in seen_p:
+                            rows.append(dr)
+                            seen_p.add(int(dr[0]))
+                    rows.sort(key=lambda r: (float(r[5]), str(r[1]), int(r[0])))
+    except sqlite3.OperationalError as exc:
+        if "interrupt" in str(exc).lower():
+            return LexicalSearchOutput(
+                hits=[],
+                query_terms=terms,
+                fts_expr=fts_expr,
+                total_indexed_files=files_n,
+                total_fts_docs=docs_n,
+                missing_fts_count=missing,
+                matched_term_fraction=0.0,
+                query_duration_ms=(time.perf_counter() - t0) * 1000.0,
+                exhausted=False,
+            )
+        raise
     filtered = []
     deferred_examples = []
     wants_example = any(t.lower() in _EXAMPLE_QUERY_TERMS for t in terms)

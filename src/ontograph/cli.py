@@ -134,6 +134,11 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         gnn_backend = resolve_gnn_backend()
         lgb_pkg = _iu.find_spec("lightgbm") is not None
         torch_pkg = _iu.find_spec("torch") is not None
+        watchfiles_pkg = _iu.find_spec("watchfiles") is not None
+        onnx_pkg = _iu.find_spec("onnxruntime") is not None
+        from ontograph.retrieval.semantic_onnx import OnnxLocalEncoderAdapter
+
+        sem_backend = "onnx" if OnnxLocalEncoderAdapter().available() else "subword_v2"
         numpy_scipy_ok = (
             _iu.find_spec("numpy") is not None and _iu.find_spec("scipy") is not None
         )
@@ -224,8 +229,9 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
             "compact_gnn"
         ]["bundle_available"]:
             troubleshooting.append(
-                "Compact GNN bundle not found locally (no PyTorch needed for `.npz`); "
-                "`auto` falls back to `lgb_tuned` or deterministic `light_c1`."
+                "Compact GNN weights absent (no PyTorch needed for `.npz`); "
+                "provision locally with `ontograph setup-gnn --from <local_dir>`, "
+                "otherwise `auto` falls back to `lgb_tuned` or deterministic `light_c1`."
             )
         elif not gnn_rt_ok:
             troubleshooting.append(
@@ -279,11 +285,61 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
                 else "light_c1"
             )
         )
+        req_bug_mode = str(getattr(args, "bug_mode", "auto") or "auto")
+        override_unavail = False
+        override_reason: str | None = None
+        selected_ranker = auto_ranker
+        if gnn_backend == "torch" and not torch_pkg:
+            override_unavail = True
+            override_reason = "ONTOGRAPH_GNN_BACKEND=torch requested but torch is not installed"
+        if req_bug_mode == "graph":
+            if bundle_health["compact_gnn"]["bundle_verified"] and gnn_rt_ok:
+                selected_ranker = "compact_gnn"
+            else:
+                override_unavail = True
+                selected_ranker = "light_c1"
+                override_reason = (
+                    "requested --bug-mode graph unavailable "
+                    f"(weights_verified={bundle_health['compact_gnn']['bundle_verified']}, "
+                    f"runtime_ok={gnn_rt_ok})"
+                )
+        elif req_bug_mode == "fast":
+            if bundle_health["lightgbm_tuned"]["bundle_verified"] and lgb_pkg:
+                selected_ranker = "lgb_tuned"
+            else:
+                override_unavail = True
+                selected_ranker = "light_c1"
+                override_reason = (
+                    "requested --bug-mode fast unavailable "
+                    f"(weights_verified={bundle_health['lightgbm_tuned']['bundle_verified']}, "
+                    f"lightgbm={lgb_pkg})"
+                )
+        elif req_bug_mode == "light":
+            selected_ranker = "light_c1"
+
+        gnn_avail = bool(bundle_health["compact_gnn"]["bundle_available"])
+        gnn_ver = bool(bundle_health["compact_gnn"]["bundle_verified"])
+        ranker_diagnostics: dict[str, Any] = {
+            "requested_mode": req_bug_mode,
+            "weights_absent": not gnn_avail,
+            "weights_available": gnn_avail,
+            "weights_verified": gnn_ver,
+            "ranker_selected": selected_ranker,
+            "ranker_lazily_loaded": False,
+            "requested_override_unavailable": override_unavail,
+            "requested_override_reason": override_reason,
+            "normal_c1_fallback": (
+                req_bug_mode == "auto" and selected_ranker == "light_c1" and not override_unavail
+            ),
+            "torch_loaded": "torch" in sys.modules,
+        }
         mcp_info: dict[str, Any] = {
             "installed": mcp_ver is not None,
             "sdk_version": mcp_ver,
             "latest_protocol_version": proto_ver,
             "transports": ["stdio", "streamable-http"],
+            "default_wire_format": "markdown",
+            "default_tool_profile": "compact",
             "tools": [
                 "get_codebase_context",
                 "get_task_context",
@@ -297,11 +353,15 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
             "default_bug_mode": "auto",
             "active_ranker": None,
             "auto_selected_ranker": auto_ranker,
+            "ranker_diagnostics": ranker_diagnostics,
             "compact_gnn_numpy_torch_free": True,
             "optional_ml": {
                 "lightgbm": lgb_pkg,
                 "torch": torch_pkg,
+                "onnxruntime": onnx_pkg,
+                "watchfiles": watchfiles_pkg,
             },
+            "semantic_backend": sem_backend,
             "rankers": ranker_status,
             "model_bundles": bundle_health,
             "workspace_status": {
@@ -318,11 +378,18 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
             [
                 f"MCP SDK: {mcp_ver or 'NOT INSTALLED (run install script or uv sync --extra mcp)'}"
                 f" | latest_protocol={proto_ver or 'n/a'}",
-                "MCP transports: stdio (default), streamable-http (loopback default)",
-                f"MCP tools: {len(mcp_info['tools'])} read-only | "
-                f"auto_ranker={auto_ranker} | gnn_backend={gnn_backend} "
+                "MCP transports: stdio (default), streamable-http (loopback default) | "
+                "defaults: compact + markdown",
+                f"MCP tools: {len(mcp_info['tools'])} full / 3 compact | "
+                f"selected={selected_ranker} (lazily_loaded=False) | "
+                f"weights={'verified' if gnn_ver else ('unverified' if gnn_avail else 'absent')} | "
+                f"normal_c1_fallback={ranker_diagnostics['normal_c1_fallback']} | "
+                f"override_unavailable={override_unavail}",
+                f"Backends: gnn={gnn_backend} "
                 f"(torch-free={'yes' if gnn_backend == 'numpy' else 'no'}) | "
-                f"optional ML: lgb={lgb_pkg}, torch={torch_pkg}",
+                f"semantic={sem_backend} | "
+                f"optional: lgb={lgb_pkg}, torch={torch_pkg}, "
+                f"onnx={onnx_pkg}, watchfiles={watchfiles_pkg}",
                 f"Model bundles ({mroot}): lgb_tuned={bundle_health['lightgbm_tuned']['status']}, "
                 f"compact_gnn={bundle_health['compact_gnn']['status']}",
                 *[f"Hint: {t}" for t in troubleshooting],
@@ -1063,6 +1130,11 @@ def _cmd_locate(args: argparse.Namespace) -> int:
     from ontograph.inference.config import InferenceConfig, RankingMode
     from ontograph.inference.engine import InferenceEngine
     from ontograph.inputs.contracts import DEFAULT_INLINE_LOG_MAX_BYTES, InputLimits
+    from ontograph.intelligence.contracts import RouteRequest
+    from ontograph.intelligence.router import (
+        AdaptiveOptimizationController,
+        is_adaptive_routing_enabled,
+    )
 
     if args.log and args.log_stdin:
         print("error: pass either --log or --log-stdin, not both", file=sys.stderr)
@@ -1081,6 +1153,9 @@ def _cmd_locate(args: argparse.Namespace) -> int:
         raw_stdin = sys.stdin.buffer.read(limits.max_inline_log_bytes + 1)
         inline_log = raw_stdin.decode("utf-8", errors="replace")
 
+    adaptive_on = is_adaptive_routing_enabled(
+        False if bool(getattr(args, "no_adaptive_routing", False)) else None
+    )
     mode = RankingMode(args.mode)
     cfg = InferenceConfig(
         default_mode=mode,
@@ -1089,7 +1164,25 @@ def _cmd_locate(args: argparse.Namespace) -> int:
         compact_gnn_bundle_dir=Path(args.gnn_dir) if args.gnn_dir else None,
         prefer_safetensors=bool(args.prefer_safetensors),
         cpu_threads=int(args.cpu_threads),
+        adaptive_routing=adaptive_on,
     )
+    ctrl = AdaptiveOptimizationController(enabled=adaptive_on)
+    route_plan = ctrl.decide(
+        RouteRequest(
+            query=args.query or "",
+            tool_name="cli_locate",
+            explicit_paths=tuple(args.path or ()),
+            explicit_symbols=tuple(args.symbol or ()),
+            explicit_routes=tuple(args.route or ()),
+            log=inline_log,
+            stack=args.stack or "",
+            log_path=args.log_path,
+            mode_override=(mode.value if mode != RankingMode.AUTO else None),
+            budget_override=args.budget,
+            deadline_ms=float(args.deadline_ms),
+        )
+    )
+    exec_state = ctrl.begin_execution(route_plan)
     engine = InferenceEngine(cfg, input_limits=limits)
     result = engine.locate(
         args.repo,
@@ -1108,6 +1201,8 @@ def _cmd_locate(args: argparse.Namespace) -> int:
         include_docs=bool(args.include_docs),
         deadline_ms=float(args.deadline_ms),
         limit=int(args.limit),
+        route_plan=route_plan,
+        exec_state=exec_state,
     )
     rm = result.ranking
     if args.budget is not None or args.budget_bytes is not None:
@@ -1220,9 +1315,13 @@ def _cmd_context(args: argparse.Namespace) -> int:
 
 def _cmd_task_context(args: argparse.Namespace) -> int:
     from ontograph.inputs.contracts import DiagnosticInput
+    from ontograph.intelligence.router import is_adaptive_routing_enabled
     from ontograph.intelligence.service import CodebaseIntelligenceService
 
-    svc = CodebaseIntelligenceService()
+    adaptive_on = is_adaptive_routing_enabled(
+        False if bool(getattr(args, "no_adaptive_routing", False)) else None
+    )
+    svc = CodebaseIntelligenceService(adaptive_routing=adaptive_on)
     d_inp = DiagnosticInput(
         query=args.query or "",
         log=args.log or "",
@@ -1382,6 +1481,7 @@ def _cmd_serve(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 2
+    from ontograph.intelligence.router import is_adaptive_routing_enabled
     from ontograph.mcp.config import MCPServerConfig
     from ontograph.mcp.server import run_stdio, run_streamable_http
 
@@ -1391,6 +1491,9 @@ def _cmd_serve(args: argparse.Namespace) -> int:
     raw_ws = str(args.workspace).strip()
     is_auto_ws = raw_ws.lower() == "auto"
     allowed_roots = tuple(Path(p) for p in (args.allowed_root or ()))
+    adaptive_on = is_adaptive_routing_enabled(
+        False if bool(getattr(args, "no_adaptive_routing", False)) else None
+    )
     cfg = MCPServerConfig(
         workspace=Path.cwd() if is_auto_ws else Path(raw_ws),
         cache_dir=Path(args.cache_dir) if args.cache_dir else None,
@@ -1432,6 +1535,7 @@ def _cmd_serve(args: argparse.Namespace) -> int:
         max_concurrent_index_jobs=int(getattr(args, "max_index_jobs", 1)),
         index_debounce_ms=float(getattr(args, "index_debounce_ms", 200.0)),
         index_max_queue_size=int(getattr(args, "index_max_queue_size", 2048)),
+        adaptive_routing=adaptive_on,
     )
     if cfg.transport == "stdio":
         run_stdio(cfg)
@@ -1698,14 +1802,40 @@ def _cmd_lifecycle(args: argparse.Namespace) -> int:
     return 0
 
 
+def _version_string() -> str:
+    import importlib.metadata
+
+    from ontograph import __version__
+
+    try:
+        meta = importlib.metadata.metadata("ontograph-mcp")
+        name = str(meta["Name"] or "")
+        ver = str(meta["Version"] or __version__)
+        if name.lower() == "ontograph-mcp":
+            return f"%(prog)s {__version__} ({name}=={ver})"
+    except Exception:
+        pass
+    return f"%(prog)s {__version__} (ontograph-mcp=={__version__}, source)"
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="ontograph", description="OntoGraph Phase 1 CLI")
+    parser = argparse.ArgumentParser(
+        prog="ontograph",
+        description="OntoGraph local-first code intelligence & MCP CLI",
+    )
+    parser.add_argument("--version", action="version", version=_version_string())
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_doc = sub.add_parser("doctor", help="Check runtime, SQLite FTS5, and Tree-sitter ABIs")
     p_doc.add_argument("--mcp", action="store_true", help="Include MCP SDK and server readiness")
     p_doc.add_argument("--workspace", default=None, help="Optional workspace to inspect with --mcp")
     p_doc.add_argument("--model-dir", default=None, help="Optional model bundle root for --mcp")
+    p_doc.add_argument(
+        "--bug-mode",
+        choices=("auto", "fast", "graph", "light"),
+        default="auto",
+        help="Optional bug-localization mode to diagnose with --mcp",
+    )
     p_doc.add_argument("--cache-dir", default=None)
     p_doc.add_argument("--json", action="store_true")
     p_doc.set_defaults(func=_cmd_doctor)
@@ -1961,6 +2091,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_loc.add_argument("--cache-dir", default=None)
     p_loc.add_argument("--budget", default=None, help="Phase 4D minimal|balanced|deep|<tokens>")
     p_loc.add_argument("--budget-bytes", type=int, default=None)
+    p_loc.add_argument(
+        "--no-adaptive-routing",
+        action="store_true",
+        help="Disable Phase C adaptive routing (ablation mode)",
+    )
     p_loc.add_argument("--json", action="store_true")
     p_loc.set_defaults(func=_cmd_locate)
 
@@ -2000,6 +2135,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_tc.add_argument("--cache-dir", default=None)
     p_tc.add_argument("--budget", default=None, help="Phase 4D minimal|balanced|deep|<tokens>")
     p_tc.add_argument("--budget-bytes", type=int, default=None)
+    p_tc.add_argument(
+        "--no-adaptive-routing",
+        action="store_true",
+        help="Disable Phase C adaptive routing (ablation mode)",
+    )
     p_tc.add_argument("--json", action="store_true")
     p_tc.set_defaults(func=_cmd_task_context)
 
@@ -2054,8 +2194,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_srv.add_argument("--allowed-host", action="append", default=None)
     p_srv.add_argument("--allowed-origin", action="append", default=None)
     p_srv.add_argument("--output-mode", choices=("auto", "structured", "text"), default="auto")
-    p_srv.add_argument("--wire-format", choices=("json", "markdown"), default="json")
-    p_srv.add_argument("--tool-profile", choices=("full", "compact"), default="full")
+    p_srv.add_argument("--wire-format", choices=("json", "markdown"), default="markdown")
+    p_srv.add_argument("--tool-profile", choices=("full", "compact"), default="compact")
     p_srv.add_argument("--budget", default="balanced")
     p_srv.add_argument("--bug-mode", choices=("auto", "fast", "graph", "light"), default="auto")
     p_srv.add_argument("--model-dir", default=None)
@@ -2084,6 +2224,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_srv.add_argument("--max-index-jobs", type=int, default=1)
     p_srv.add_argument("--index-debounce-ms", type=float, default=200.0)
     p_srv.add_argument("--index-max-queue-size", type=int, default=2048)
+    p_srv.add_argument(
+        "--no-adaptive-routing",
+        action="store_true",
+        help="Disable Phase C adaptive routing (ablation mode)",
+    )
     p_srv.set_defaults(func=_cmd_serve)
 
     from ontograph.mcp.client_configs import ALL_CLIENTS
@@ -2099,8 +2244,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_cfg.add_argument("--server-name", default="ontograph")
     p_cfg.add_argument("--bug-mode", choices=("auto", "fast", "graph", "light"), default="auto")
     p_cfg.add_argument("--budget", default="balanced")
-    p_cfg.add_argument("--wire-format", choices=("json", "markdown"), default=None)
-    p_cfg.add_argument("--tool-profile", choices=("full", "compact"), default=None)
+    p_cfg.add_argument("--wire-format", choices=("json", "markdown"), default="markdown")
+    p_cfg.add_argument("--tool-profile", choices=("full", "compact"), default="compact")
     p_cfg.add_argument("--show-rules", action="store_true")
     p_cfg.add_argument("--auth-header-env", default=None)
     p_cfg.add_argument(
@@ -2198,7 +2343,374 @@ def build_parser() -> argparse.ArgumentParser:
     p_tray.add_argument("--install-autostart", action="store_true")
     p_tray.add_argument("--remove-autostart", action="store_true")
     p_tray.set_defaults(func=_cmd_tray)
+
+    p_gnn = sub.add_parser(
+        "setup-gnn",
+        help="Validate and provision local Pure-NumPy Compact GNN weights (zero PyTorch)",
+    )
+    p_gnn.add_argument(
+        "--from",
+        dest="source",
+        default=None,
+        help="Verified local compact_typed_s42_full_v1 bundle directory",
+    )
+    p_gnn.add_argument("--models-root", default=None, help="Override destination models directory")
+    p_gnn.add_argument(
+        "--online",
+        action="store_true",
+        help="Request online download (blocked while upstream dataset rights remain unapproved)",
+    )
+    p_gnn.add_argument("--dry-run", action="store_true")
+    p_gnn.add_argument("--verify-only", action="store_true")
+    p_gnn.add_argument("--json", action="store_true")
+    p_gnn.set_defaults(func=_cmd_setup_gnn)
+
+    p_sem = sub.add_parser(
+        "setup-semantic",
+        help="Opt-in download & verify local MIT/Apache quantized CPU ONNX semantic encoder",
+    )
+    p_sem.add_argument(
+        "--model",
+        choices=("bge-small-en-v1.5", "all-MiniLM-L6-v2"),
+        default="bge-small-en-v1.5",
+    )
+    p_sem.add_argument(
+        "--from",
+        dest="source",
+        default=None,
+        help="Optional local directory containing verified ONNX model + tokenizer files",
+    )
+    p_sem.add_argument("--dir", default=None, help="Override destination model directory")
+    p_sem.add_argument("--dry-run", action="store_true")
+    p_sem.add_argument("--verify-only", action="store_true")
+    p_sem.add_argument("--json", action="store_true")
+    p_sem.set_defaults(func=_cmd_setup_semantic)
+
+    p_map = sub.add_parser("map", help="Print graph-ranked repository map (PageRank hubs)")
+    p_map.add_argument("--workspace", default=".")
+    p_map.add_argument("--max-files", type=int, default=40)
+    p_map.add_argument("--cache-dir", default=None)
+    p_map.add_argument("--json", action="store_true")
+    p_map.set_defaults(func=_cmd_map)
+
+    p_diff = sub.add_parser("diff", help="Analyze git diff blast radius and minimal targeted tests")
+    p_diff.add_argument("--workspace", default=".")
+    p_diff.add_argument("--base", default="HEAD")
+    p_diff.add_argument("--cache-dir", default=None)
+    p_diff.add_argument("--json", action="store_true")
+    p_diff.set_defaults(func=_cmd_diff)
+
+    p_skel = sub.add_parser("skeleton", help="Print compact AST skeleton for one or more files")
+    p_skel.add_argument("files", nargs="+")
+    p_skel.add_argument("--workspace", default=".")
+    p_skel.add_argument("--cache-dir", default=None)
+    p_skel.add_argument("--json", action="store_true")
+    p_skel.set_defaults(func=_cmd_skeleton)
+
+    p_comp = sub.add_parser(
+        "compress", help="Compress noisy pytest/tsc/cargo/server stdout from --file or stdin"
+    )
+    p_comp.add_argument("--file", default=None)
+    p_comp.add_argument("--max-bytes", type=int, default=4096)
+    p_comp.add_argument("--json", action="store_true")
+    p_comp.set_defaults(func=_cmd_compress)
+
+    p_run = sub.add_parser(
+        "run",
+        help="Run a command (shell=False) with streaming output compression and recovery",
+    )
+    p_run.add_argument("--max-bytes", type=int, default=4096)
+    p_run.add_argument("--workspace", default=".")
+    p_run.add_argument("--cache-dir", default=None)
+    p_run.add_argument("--raw", action="store_true", help="Direct raw passthrough (no compression)")
+    p_run.add_argument("--force-compress", action="store_true")
+    p_run.add_argument("--session", default="")
+    p_run.add_argument("--json", action="store_true")
+    p_run.add_argument("cmd", nargs=argparse.REMAINDER)
+    p_run.set_defaults(func=_cmd_run)
+
+    p_rec = sub.add_parser(
+        "recover", help="Recover redacted omitted output from a previous `ontograph run` handle"
+    )
+    p_rec.add_argument("handle")
+    p_rec.add_argument("--workspace", default=".")
+    p_rec.add_argument("--cache-dir", default=None)
+    p_rec.add_argument("--session", default="")
+    p_rec.add_argument("--lines", default=None, help="Line range START:END (1-based)")
+    p_rec.add_argument("--search", default=None, help="Search term in stored redacted output")
+    p_rec.add_argument("--group", type=int, default=None, help="Omitted diagnostic group ID")
+    p_rec.add_argument("--max-bytes", type=int, default=4096)
+    p_rec.add_argument("--json", action="store_true")
+    p_rec.set_defaults(func=_cmd_recover)
+
+    p_roi = sub.add_parser("roi", help="Show observed local telemetry and approximate token counts")
+    p_roi.add_argument("--workspace", default=".")
+    p_roi.add_argument("--cache-dir", default=None)
+    p_roi.add_argument("--json", action="store_true")
+    p_roi.set_defaults(func=_cmd_roi)
+
+    p_hook = sub.add_parser(
+        "hook", help="Process a coding-agent post-tool hook JSON payload from stdin"
+    )
+    p_hook.add_argument(
+        "--client",
+        choices=("opencode", "claude-code", "devin"),
+        required=True,
+        help="Host client hook protocol",
+    )
+    p_hook.add_argument("--max-bytes", type=int, default=4096)
+    p_hook.set_defaults(func=_cmd_hook)
+
+    p_st = sub.add_parser(
+        "status", help="Show setup, live connection, and workspace indexing status"
+    )
+    p_st.add_argument("--workspace", default=".")
+    p_st.add_argument("--cache-dir", default=None)
+    p_st.add_argument("--plain-text", action="store_true")
+    p_st.add_argument("--json", action="store_true")
+    p_st.set_defaults(func=_cmd_status)
     return parser
+
+
+def _cmd_setup_gnn(args: argparse.Namespace) -> int:
+    from ontograph.runtime_manager import setup_gnn_model
+
+    res = setup_gnn_model(
+        source_dir=str(args.source) if args.source else None,
+        models_root=Path(args.models_root) if args.models_root else None,
+        online=bool(args.online),
+        dry_run=bool(args.dry_run),
+        verify_only=bool(args.verify_only),
+    )
+    lines = [
+        f"Compact GNN provisioning: {'OK' if res.get('ok') else 'FAILED'}"
+        + (" [dry-run]" if res.get("dry_run") else ""),
+    ]
+    if res.get("target"):
+        lines.append(f"Target: {res['target']}")
+    if res.get("message"):
+        lines.append(str(res["message"]))
+    if res.get("error"):
+        lines.append(f"Error: {res['error']}")
+    _emit(res, as_json=bool(args.json), human_text="\n".join(lines))
+    return 0 if res.get("ok") else (2 if res.get("blocked") else 1)
+
+
+def _cmd_setup_semantic(args: argparse.Namespace) -> int:
+    from ontograph.retrieval.semantic_onnx import install_semantic_model
+
+    res = install_semantic_model(
+        args.model,
+        source_dir=Path(args.source) if getattr(args, "source", None) else None,
+        target_dir=Path(args.dir) if args.dir else None,
+        dry_run=bool(args.dry_run),
+        verify_only=bool(args.verify_only),
+    )
+    lines = [
+        f"Semantic ONNX model: {res.get('model')} ({res.get('license', '')})",
+        f"Target dir: {res.get('target_dir')}",
+        f"Status: {'OK' if res.get('ok') else 'INCOMPLETE'}"
+        + (" [dry-run]" if res.get("dry_run") else ""),
+        f"Runtime: onnxruntime={res.get('onnxruntime_installed')} "
+        f"tokenizers={res.get('tokenizers_installed')}",
+    ]
+    if not res.get("onnxruntime_installed"):
+        lines.append("Install runtime extra: `pip install 'ontograph-mcp[semantic]'`")
+    _emit(res, as_json=bool(args.json), human_text="\n".join(lines))
+    return 0 if res.get("ok") else 1
+
+
+def _cmd_map(args: argparse.Namespace) -> int:
+    from ontograph.intelligence.v2_tools import render_repo_map_markdown
+    from ontograph.snapshots import pin_snapshot
+
+    ws = Path(args.workspace)
+    cdir = Path(args.cache_dir) if args.cache_dir else None
+    snap = pin_snapshot(ws, cache_dir=cdir)
+    try:
+        md = render_repo_map_markdown(snap, max_files=int(args.max_files))
+    finally:
+        snap.close()
+    _emit(
+        {"ok": True, "workspace": str(ws), "markdown": md},
+        as_json=bool(args.json),
+        human_text=md,
+    )
+    return 0
+
+
+def _cmd_diff(args: argparse.Namespace) -> int:
+    from ontograph.intelligence.v2_tools import analyze_git_diff_impact
+    from ontograph.snapshots import pin_snapshot
+
+    ws = Path(args.workspace)
+    cdir = Path(args.cache_dir) if args.cache_dir else None
+    snap = pin_snapshot(ws, cache_dir=cdir)
+    try:
+        md, avoided = analyze_git_diff_impact(ws.resolve(), snap, base=str(args.base))
+    finally:
+        snap.close()
+    _emit(
+        {"ok": True, "base": str(args.base), "avoided_bytes": avoided, "markdown": md},
+        as_json=bool(args.json),
+        human_text=md,
+    )
+    return 0
+
+
+def _cmd_skeleton(args: argparse.Namespace) -> int:
+    from ontograph.intelligence.v2_tools import build_file_skeleton
+    from ontograph.snapshots import pin_snapshot
+
+    ws = Path(args.workspace)
+    cdir = Path(args.cache_dir) if args.cache_dir else None
+    snap = pin_snapshot(ws, cache_dir=cdir)
+    try:
+        md, avoided = build_file_skeleton(snap, list(args.files))
+    finally:
+        snap.close()
+    _emit(
+        {"ok": True, "files": list(args.files), "avoided_bytes": avoided, "markdown": md},
+        as_json=bool(args.json),
+        human_text=md,
+    )
+    return 0
+
+
+def _cmd_compress(args: argparse.Namespace) -> int:
+    from ontograph.intelligence.terminal import READ_CHUNK_BYTES, StreamingTerminalCompressor
+
+    comp = StreamingTerminalCompressor(
+        max_bytes=int(args.max_bytes), force_compress=True, capture_recovery=False
+    )
+    if args.file:
+        with Path(args.file).open("rb") as fh:
+            while chunk := fh.read(READ_CHUNK_BYTES):
+                comp.feed(chunk, stream="stdout")
+    else:
+        src = getattr(sys.stdin, "buffer", None)
+        if src is not None:
+            while chunk := src.read(READ_CHUNK_BYTES):
+                comp.feed(chunk, stream="stdout")
+        else:
+            comp.feed_text(sys.stdin.read(), stream="stdout")
+    res = comp.finish()
+    stats = {
+        "raw_bytes": res.raw_bytes,
+        "compressed_bytes": res.compressed_bytes,
+        "reduction_pct": int(round(res.reduction_pct)),
+        "lines_in": res.lines_in,
+        "lines_out": res.lines_out,
+        "redacted_count": res.redacted_count,
+        "omitted_groups": res.omitted_groups,
+    }
+    _emit(
+        {"ok": True, "stats": stats, "markdown": res.markdown},
+        as_json=bool(args.json),
+        human_text=res.markdown,
+    )
+    return 0
+
+
+def _cmd_run(args: argparse.Namespace) -> int:
+    import io
+
+    from ontograph.intelligence.terminal import run_wrapped_command
+
+    buf_out = io.BytesIO() if args.json else None
+    buf_err = io.BytesIO() if args.json else None
+    rc, meta = run_wrapped_command(
+        list(args.cmd),
+        workspace=args.workspace,
+        cache_dir=Path(args.cache_dir) if args.cache_dir else None,
+        max_bytes=int(args.max_bytes),
+        raw_passthrough=bool(args.raw),
+        force_compress=bool(args.force_compress),
+        session_id=str(args.session or ""),
+        stdout_io=buf_out,
+        stderr_io=buf_err,
+    )
+    if args.json:
+        if buf_out is not None and "markdown" not in meta:
+            meta["output"] = buf_out.getvalue().decode("utf-8", "replace")
+        if buf_err is not None and buf_err.tell() > 0:
+            meta["stderr"] = buf_err.getvalue().decode("utf-8", "replace")
+        print(json.dumps(meta, indent=2, default=str))
+    return rc
+
+
+def _cmd_recover(args: argparse.Namespace) -> int:
+    from ontograph.config import default_workspace_cache_dir, workspace_id_for
+    from ontograph.intelligence.terminal import TerminalRecoveryStore
+    from ontograph.workspace import WorkspaceJail
+
+    ws_root = WorkspaceJail(args.workspace).root
+    cdir = Path(args.cache_dir) if args.cache_dir else default_workspace_cache_dir(ws_root)
+    ls: int | None = None
+    le: int | None = None
+    if args.lines:
+        try:
+            parts = str(args.lines).split(":", 1)
+            ls = int(parts[0])
+            le = int(parts[1]) if len(parts) == 2 and parts[1] else ls + 79
+        except ValueError:
+            err = {"ok": False, "status": "INVALID_ARGS", "error": "invalid --lines START:END"}
+            _emit(err, as_json=bool(args.json), human_text="error: invalid --lines START:END")
+            return 2
+    res = TerminalRecoveryStore(cdir).recover(
+        args.handle,
+        workspace_id=workspace_id_for(ws_root),
+        session_id=str(args.session or ""),
+        line_start=ls,
+        line_end=le,
+        search=args.search,
+        group_index=args.group,
+        max_bytes=int(args.max_bytes),
+    )
+    human = str(res.get("markdown") or f"error: {res.get('status')} ({res.get('error')})")
+    _emit(res, as_json=bool(args.json), human_text=human)
+    return 0 if res.get("ok") else 1
+
+
+def _cmd_roi(args: argparse.Namespace) -> int:
+    from ontograph.config import default_workspace_cache_dir
+    from ontograph.mcp.roi import WorkspaceROILedger, format_roi_markdown
+
+    ws = Path(args.workspace).resolve()
+    cdir = Path(args.cache_dir) if args.cache_dir else default_workspace_cache_dir(ws)
+    snap = WorkspaceROILedger(cdir).snapshot()
+    md = format_roi_markdown(snap)
+    _emit(snap.to_dict(), as_json=bool(args.json), human_text=md)
+    return 0
+
+
+def _cmd_hook(args: argparse.Namespace) -> int:
+    from ontograph.intelligence.adapters import MAX_HOOK_STDIN_BYTES, handle_hook_stdin
+
+    src = getattr(sys.stdin, "buffer", None)
+    if src is not None:
+        raw_b = src.read(MAX_HOOK_STDIN_BYTES + 1)
+        if len(raw_b) > MAX_HOOK_STDIN_BYTES:
+            raw_b = raw_b[:MAX_HOOK_STDIN_BYTES]
+        raw_text = raw_b.decode("utf-8", errors="replace")
+    else:
+        raw_text = sys.stdin.read(MAX_HOOK_STDIN_BYTES)
+    out = handle_hook_stdin(str(args.client), raw_text, max_bytes=int(args.max_bytes))
+    sys.stdout.write(json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n")
+    sys.stdout.flush()
+    return 0
+
+
+def _cmd_status(args: argparse.Namespace) -> int:
+    from ontograph.setup_ux import build_status_report
+
+    ws = Path(args.workspace)
+    cdir = Path(args.cache_dir) if args.cache_dir else None
+    payload, human = build_status_report(
+        ws, cache_dir=cdir, plain_text=bool(getattr(args, "plain_text", False))
+    )
+    _emit(payload, as_json=bool(args.json), human_text=human)
+    return 0 if payload["ok"] else 1
 
 
 def main(argv: Sequence[str] | None = None) -> int:

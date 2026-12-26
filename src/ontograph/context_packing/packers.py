@@ -28,6 +28,8 @@ from ontograph.context_packing.contracts import (
 from ontograph.context_packing.excerpts import (
     EvidenceSpan,
     clip_lines_preserving_boundaries,
+    count_exact_lines,
+    dedupe_evidence_spans,
 )
 from ontograph.inference.contracts import LocateResult
 from ontograph.inputs.security import redact_production_text
@@ -241,11 +243,13 @@ def pack_task_context(
     ordered_items = sorted(res.items, key=_item_sort_key)
     all_cont = [h.token for h in res.expansion_handles]
 
-    # Try progressive shedding steps: full -> no excerpts -> fewer reasons/syms -> fewer items.
+    # Progressive Phase 7/v2 compiler shedding: rich primary/secondary code -> compact -> metadata.
     n_total = len(ordered_items)
     configs: list[tuple[int, int, int, int, int, bool, bool]] = []
+    ex_tiers = (3200, 2000, 1200, 600) if pol.max_bytes >= 6000 else (1800, 1000, 600)
     for k in (n_total, min(n_total, 10), min(n_total, 6), min(n_total, 4), min(n_total, 2), 1, 0):
-        configs.append((k, 600, 3, 2, 5, True, True))
+        for ex_b in ex_tiers:
+            configs.append((k, ex_b, 3, 2, 5, True, True))
         configs.append((k, 0, 2, 2, 4, True, True))
         configs.append((k, 0, 1, 1, 2, False, False))
 
@@ -258,7 +262,7 @@ def pack_task_context(
         pt = PathTable()
         packed_items: list[dict[str, Any]] = []
         used_cont: list[str] = []
-        for it in ordered_items[:k]:
+        for idx_i, it in enumerate(ordered_items[:k]):
             pid = pt.ref(it.path)
             entry: dict[str, Any] = {
                 "rk": it.rank,
@@ -279,17 +283,27 @@ def pack_task_context(
             if it.hub_dampened:
                 entry["hub"] = True
             if ex_bytes > 0 and it.source_excerpt:
+                item_ex_cap = ex_bytes if idx_i == 0 else max(480, int(ex_bytes * 0.65))
                 src_lines = it.source_excerpt.replace("\r\n", "\n").replace("\r", "\n").split("\n")
                 base_ls = max(1, int(getattr(it, "excerpt_line_start", 1) or 1))
                 c_ls, c_le, clipped, rc_ex, was_c, inc_ln = clip_lines_preserving_boundaries(
-                    src_lines, 1, len(src_lines), ex_bytes
+                    src_lines, 1, len(src_lines), item_ex_cap
                 )
                 if clipped:
-                    entry["ls"] = base_ls + c_ls - 1
-                    entry["le"] = base_ls + c_le - 1
+                    out_ls_tc = base_ls + c_ls - 1
+                    out_le_tc = base_ls + c_le - 1
+                    entry["ls"] = out_ls_tc
+                    entry["le"] = out_le_tc
                     entry["ex"] = clipped
-                    if was_c or inc_ln:
+                    if idx_i == 0:
+                        entry["primary"] = True
+                    exact_lines_tc = count_exact_lines(clipped) == (out_le_tc - out_ls_tc + 1)
+                    if was_c or inc_ln or not exact_lines_tc:
                         entry["partial"] = True
+                    else:
+                        if bool(getattr(it, "excerpt_eof", False)) and entry["ls"] == 1:
+                            entry["whole"] = True
+                        entry["complete"] = True
                     if rc_ex or it.excerpt_redacted:
                         entry["red"] = True
             if it.expansion_token:
@@ -392,6 +406,8 @@ def pack_bug_localization(
     outline_entries: list[tuple[str, str, int, int]] | None = None,
     impact_callers: list[tuple[str, str, int]] | None = None,
     already_in_context: list[str] | None = None,
+    freshness: str | None = None,
+    dirty_count: int = 0,
 ) -> tuple[dict[str, Any], bytes, int]:
     pol = _policy(budget)
     isum = res.input_summary or {}
@@ -406,8 +422,9 @@ def pack_bug_localization(
     span_map: dict[str, list[EvidenceSpan]] = {}
     if extra_spans:
         for sp_path, sp_list in extra_spans.items():
-            if sp_list:
-                span_map[sp_path] = list(sp_list)
+            deduped = dedupe_evidence_spans(list(sp_list)) if sp_list else []
+            if deduped:
+                span_map[sp_path] = deduped
     if extra_excerpts:
         for ex_path, ex_val in extra_excerpts.items():
             if ex_path not in span_map:
@@ -556,6 +573,8 @@ def pack_bug_localization(
                     item_d["ex"] = sp0.text
                     item_d["folded"] = True
                     item_d["partial"] = True
+                    if sp0.redacted:
+                        item_d["red"] = True
                     top_ex_red = top_ex_red or sp0.redacted
                     ex_added += 1
                     clipped_ex = sp0.text
@@ -579,20 +598,26 @@ def pack_bug_localization(
                         if c.path == primary:
                             item_d["primary"] = True
                         item_d["ex"] = clipped_ex
+                        exact_lines_0 = count_exact_lines(clipped_ex) == (out_le - out_ls + 1)
                         if (
                             sp0.complete
                             and not sp0.folded
                             and not was_clipped
                             and not inc_ln
                             and not sp0.incomplete_line
+                            and exact_lines_0
                         ):
                             item_d["complete"] = True
                             if sp0.whole_file:
                                 item_d["whole"] = True
                         else:
                             item_d["partial"] = True
+                            if not exact_lines_0 and not sp0.folded:
+                                item_d["compacted"] = True
                         if sp0.folded:
                             item_d["folded"] = True
+                        if sp0.redacted or rc_ex:
+                            item_d["red"] = True
                         top_ex_red = top_ex_red or sp0.redacted or rc_ex
                         ex_added += 1
                 if clipped_ex and len(file_spans) > 1:
@@ -632,27 +657,29 @@ def pack_bug_localization(
                             if not s_txt:
                                 spans_dropped = True
                                 continue
+                            sp_out_ls = sp.line_start if not s_clip else sp.line_start + s_ls - 1
+                            sp_out_le = sp.line_end if not s_clip else sp.line_start + s_le - 1
                             sp_rec: dict[str, Any] = {
-                                "ls": (
-                                    sp.line_start if not s_clip else sp.line_start + s_ls - 1
-                                ),
-                                "le": (
-                                    sp.line_end if not s_clip else sp.line_start + s_le - 1
-                                ),
+                                "ls": sp_out_ls,
+                                "le": sp_out_le,
                                 "ex": s_txt,
                             }
                             if sp.qualname:
                                 sp_rec["sym"] = sp.qualname
+                            sp_exact = count_exact_lines(s_txt) == (sp_out_le - sp_out_ls + 1)
                             if (
                                 sp.complete
                                 and not sp.folded
                                 and not s_clip
                                 and not s_inc
                                 and not sp.incomplete_line
+                                and sp_exact
                             ):
                                 sp_rec["complete"] = True
                             else:
                                 sp_rec["partial"] = True
+                                if not sp_exact and not sp.folded:
+                                    sp_rec["compacted"] = True
                             if sp.folded:
                                 sp_rec["folded"] = True
                             if sp.redacted or s_red:
@@ -730,6 +757,8 @@ def pack_bug_localization(
             workspace_id=res.workspace_id,
             snapshot_id=res.snapshot_id,
             generation=res.generation,
+            freshness=freshness,
+            dirty_count=dirty_count,
         )
         env["ranker"] = rm.actual_ranker
         env["mode"] = rm.requested_mode
@@ -770,8 +799,11 @@ def pack_bug_localization(
             env["already_in_ctx"] = already_ctx_raw[:6]
         if outline_out:
             env["outline"] = outline_out
-        if keep_lim and notes_raw:
-            env["lim"] = notes_raw[:3]
+        lim_out = list(notes_raw[:3]) if (keep_lim and notes_raw) else []
+        if span_map and ex_added == 0 and "insufficient_budget_excerpts_omitted" not in lim_out:
+            lim_out.append("insufficient_budget_excerpts_omitted")
+        if lim_out:
+            env["lim"] = lim_out[:4]
         env["items"] = cand_out
 
         drop = {
@@ -890,10 +922,19 @@ def pack_symbol_lookup(
                             sp_lines, 1, len(sp_lines), ex_cap
                         )
                         if c_txt:
-                            item["ls"] = sp.line_start + c_ls - 1
-                            item["le"] = sp.line_start + c_le - 1
+                            sym_out_ls = sp.line_start + c_ls - 1
+                            sym_out_le = sp.line_start + c_le - 1
+                            item["ls"] = sym_out_ls
+                            item["le"] = sym_out_le
                             item["ex"] = c_txt
-                            if sp.complete and not c_cut and not c_inc and not sp.incomplete_line:
+                            sym_exact = count_exact_lines(c_txt) == (sym_out_le - sym_out_ls + 1)
+                            if (
+                                sp.complete
+                                and not c_cut
+                                and not c_inc
+                                and not sp.incomplete_line
+                                and sym_exact
+                            ):
                                 item["complete"] = True
                             else:
                                 item["partial"] = True

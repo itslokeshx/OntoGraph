@@ -220,6 +220,7 @@ def plan_evidence_bundle(
         best_eff = -1.0
         best_u = 0.0
         best_cost = 0
+        best_tie: tuple[int, str, int, str] = (10**9, "", 10**9, "")
         for idx, cand in enumerate(remaining_pool):
             if cand.path not in covered_paths and len(covered_paths) >= max_files:
                 continue
@@ -282,11 +283,17 @@ def plan_evidence_bundle(
             if u <= 0.5:
                 continue
             eff = u / (max(cost, min_denom) ** 0.35)
-            if eff > best_eff or (eff == best_eff and u > best_u):
+            tie = (cand.file_rank, cand.path, cand.span.line_start, cand.span.qualname)
+            if (
+                eff > best_eff
+                or (eff == best_eff and u > best_u)
+                or (eff == best_eff and u == best_u and tie < best_tie)
+            ):
                 best_eff = eff
                 best_u = u
                 best_idx = idx
                 best_cost = cost
+                best_tie = tie
         if best_idx < 0:
             break
         chosen = remaining_pool.pop(best_idx)
@@ -309,6 +316,7 @@ def plan_evidence_bundle(
             best_idx = -1
             best_score = -1e9
             best_cost = 0
+            best_tie = (10**9, "", 10**9, "")
             for idx, cand in enumerate(remaining_pool):
                 if hc_active and cand.path != primary.path:
                     continue
@@ -348,10 +356,12 @@ def plan_evidence_bundle(
                     sc_fill += 4.0
                 elif cand.file_rank == 2:
                     sc_fill += 2.0
-                if sc_fill > best_score:
+                tie = (cand.file_rank, cand.path, cand.span.line_start, cand.span.qualname)
+                if sc_fill > best_score or (sc_fill == best_score and tie < best_tie):
                     best_score = sc_fill
                     best_idx = idx
                     best_cost = cost
+                    best_tie = tie
             if best_idx < 0:
                 break
             chosen = remaining_pool.pop(best_idx)

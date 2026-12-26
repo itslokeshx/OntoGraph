@@ -33,6 +33,7 @@ RelationArg = Literal[
 
 
 QUERY_MAX_UTF8_BYTES = 16 * 1024
+QUERY_MULTILINE_LOG_MAX_UTF8_BYTES = 256 * 1024
 STACK_MAX_UTF8_BYTES = 256 * 1024
 INLINE_LOG_HARD_MAX_UTF8_BYTES = 16 * 1024 * 1024
 
@@ -94,7 +95,7 @@ class TaskContextArgs(_StrictInput):
 
 
 class LocateBugArgs(_StrictInput):
-    query: str = Field(default="", max_length=16384)
+    query: str = Field(default="", max_length=QUERY_MULTILINE_LOG_MAX_UTF8_BYTES)
     log: str = Field(default="", max_length=INLINE_LOG_HARD_MAX_UTF8_BYTES)
     stack: str = Field(default="", max_length=STACK_MAX_UTF8_BYTES)
     log_path: str | None = Field(default=None, max_length=512)
@@ -111,7 +112,12 @@ class LocateBugArgs(_StrictInput):
     @field_validator("query")
     @classmethod
     def _chk_query_bytes(cls, v: str) -> str:
-        return _check_utf8_bytes(v, field="query", max_bytes=QUERY_MAX_UTF8_BYTES)
+        limit = (
+            QUERY_MULTILINE_LOG_MAX_UTF8_BYTES
+            if v.count("\n") >= 8
+            else QUERY_MAX_UTF8_BYTES
+        )
+        return _check_utf8_bytes(v, field="query", max_bytes=limit)
 
     @field_validator("stack")
     @classmethod

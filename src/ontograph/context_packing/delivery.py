@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from ontograph.context_packing.excerpts import count_exact_lines
@@ -39,7 +40,12 @@ def record_packed_delivery(
     sent_path_override: str | None = None,
     incomplete_line: bool = False,
     session_scope: str = "",
+    ledger_session_scope: str = "",
     delivered_symbols: list[tuple[str, str, int, int, str]] | None = None,
+    session_ledger: Any | None = None,
+    workspace_root: Path | None = None,
+    snapshot_gen: int = 0,
+    host_app: str = "mcp",
 ) -> dict[str, tuple[int, int]]:
     delivered_primary: dict[str, tuple[int, int]] = {}
     if not workspace_id or not snapshot_id:
@@ -124,7 +130,8 @@ def record_packed_delivery(
             ):
                 ls_i, le_i = int(it["ls"]), int(it["le"])
                 delivered_primary[p_str] = (ls_i, le_i)
-                if not it.get("folded"):
+                exact_it = count_exact_lines(ex) == (le_i - ls_i + 1)
+                if not it.get("folded") and not it.get("compacted") and exact_it:
                     inc = bool(it.get("partial") and ls_i == le_i and not it.get("complete"))
                     _mark(
                         p_str,
@@ -135,7 +142,7 @@ def record_packed_delivery(
                         inc_line=inc,
                     )
             for sp in it.get("spans", ()):
-                if not isinstance(sp, dict) or sp.get("folded"):
+                if not isinstance(sp, dict) or sp.get("folded") or sp.get("compacted"):
                     continue
                 sp_ex = sp.get("ex")
                 if (
@@ -145,6 +152,8 @@ def record_packed_delivery(
                     and isinstance(sp.get("le"), int)
                 ):
                     s_ls, s_le = int(sp["ls"]), int(sp["le"])
+                    if count_exact_lines(sp_ex) != (s_le - s_ls + 1):
+                        continue
                     s_inc = bool(sp.get("partial") and s_ls == s_le and not sp.get("complete"))
                     _mark(p_str, s_ls, s_le, sp_ex, eof=False, inc_line=s_inc)
                     if session_scope and sp.get("complete") and sp.get("sym"):
@@ -281,26 +290,30 @@ def record_packed_delivery(
                 and 0 <= p_idx < len(packed_paths)
             ):
                 p_str = str(packed_paths[p_idx])
-                ln = m.get("l")
-                if isinstance(ln, list) and len(ln) == 2:
-                    ls_i, le_i = int(ln[0]), int(ln[1])
+                if isinstance(m.get("ls"), int) and isinstance(m.get("le"), int):
+                    ls_i, le_i = int(m["ls"]), int(m["le"])
                 else:
-                    ls_i = int(m.get("ls", 1))
-                    le_i = int(m.get("le", ls_i + max(0, count_exact_lines(ex) - 1)))
-                inc = bool(m.get("partial") and ls_i == le_i and not m.get("complete"))
-                _mark(p_str, ls_i, max(ls_i, le_i), ex, eof=False, inc_line=inc)
-                if session_scope and m.get("complete") and m.get("q"):
-                    store.record_delivered_symbol_span(
-                        workspace_id=workspace_id,
-                        snapshot_id=snapshot_id,
-                        path=p_str,
-                        qualname=str(m["q"]),
-                        line_start=ls_i,
-                        line_end=max(ls_i, le_i),
-                        content_sha256=sha_map.get(p_str, ""),
-                        principal_id=principal_id,
-                        session_scope=session_scope,
-                    )
+                    ln = m.get("l")
+                    if isinstance(ln, list) and len(ln) == 2 and m.get("complete"):
+                        ls_i, le_i = int(ln[0]), int(ln[1])
+                    else:
+                        ls_i = int(m.get("ls", 1))
+                        le_i = ls_i + max(0, count_exact_lines(ex) - 1)
+                if count_exact_lines(ex) == (le_i - ls_i + 1):
+                    inc = bool(m.get("partial") and ls_i == le_i and not m.get("complete"))
+                    _mark(p_str, ls_i, max(ls_i, le_i), ex, eof=False, inc_line=inc)
+                    if session_scope and m.get("complete") and not m.get("partial") and m.get("q"):
+                        store.record_delivered_symbol_span(
+                            workspace_id=workspace_id,
+                            snapshot_id=snapshot_id,
+                            path=p_str,
+                            qualname=str(m["q"]),
+                            line_start=ls_i,
+                            line_end=max(ls_i, le_i),
+                            content_sha256=sha_map.get(p_str, ""),
+                            principal_id=principal_id,
+                            session_scope=session_scope,
+                        )
 
     if session_scope and delivered_symbols:
         for d_path, d_qual, d_ls, d_le, d_sha in delivered_symbols:
@@ -323,6 +336,108 @@ def record_packed_delivery(
         is_expansion=is_expansion,
         principal_id=principal_id,
     )
+    eff_ledger_sid = ledger_session_scope or session_scope
+    if session_ledger is not None and eff_ledger_sid:
+        try:
+            from ontograph.intelligence.session_ledger import (
+                current_git_head,
+                resolve_session_identity,
+            )
+
+            s_ident = resolve_session_identity(
+                workspace_id=workspace_id,
+                host_app=host_app,
+                host_session_id=eff_ledger_sid,
+                principal_id=principal_id,
+                trusted_source=True,
+            )
+            g_head = current_git_head(workspace_root) if workspace_root is not None else ""
+            if rtype == "bug_localization":
+                for it in doc.get("items", ()):
+                    if not isinstance(it, dict):
+                        continue
+                    p_idx = it.get("p")
+                    ex = it.get("ex")
+                    if (
+                        isinstance(ex, str)
+                        and ex
+                        and isinstance(p_idx, int)
+                        and 0 <= p_idx < len(packed_paths)
+                        and isinstance(it.get("ls"), int)
+                        and isinstance(it.get("le"), int)
+                    ):
+                        p_s = str(packed_paths[p_idx])
+                        is_red = bool(it.get("red") or "[REDACTED" in ex)
+                        is_f = bool(it.get("folded"))
+                        is_c = bool(it.get("compacted"))
+                        is_comp = bool(it.get("complete") or it.get("whole"))
+                        line_ok = count_exact_lines(ex) == (int(it["le"]) - int(it["ls"]) + 1)
+                        rk = (
+                            "redacted"
+                            if is_red
+                            else ("folded" if is_f else ("compacted" if is_c else (
+                                "complete_original"
+                                if (is_comp and not it.get("partial") and line_ok)
+                                else "partial"
+                            )))
+                        )
+                        session_ledger.record_source_delivery(
+                            s_ident,
+                            rel_path=p_s,
+                            content_sha256=sha_map.get(p_s, ""),
+                            snapshot_gen=snapshot_gen,
+                            line_start=int(it["ls"]),
+                            line_end=int(it["le"]),
+                            lines=ex.splitlines(),
+                            repr_kind=rk,
+                            complete=rk == "complete_original",
+                            redacted=is_red,
+                            delivery_state="serialized",
+                            surface="mcp",
+                            git_head=g_head,
+                        )
+            elif rtype == "expansion":
+                data = doc.get("data")
+                if (
+                    doc.get("st") == "OK"
+                    and doc.get("kind") in ("file_detail", "source_excerpt")
+                    and isinstance(data, dict)
+                    and not data.get("already_sent")
+                    and isinstance(data.get("excerpt"), str)
+                    and data["excerpt"]
+                    and isinstance(data.get("lines"), list)
+                    and len(data["lines"]) == 2
+                ):
+                    rel_p = str(data.get("path") or doc.get("key") or "")
+                    ex_t = str(data["excerpt"])
+                    is_red = "[REDACTED" in ex_t
+                    rk_e = "redacted" if is_red else (
+                        "partial" if (incomplete_line or doc.get("trunc")) else "complete_original"
+                    )
+                    if rel_p:
+                        session_ledger.record_source_delivery(
+                            s_ident,
+                            rel_path=rel_p,
+                            content_sha256=sha_map.get(rel_p, str(data.get("sha") or "")),
+                            snapshot_gen=snapshot_gen,
+                            line_start=int(data["lines"][0]),
+                            line_end=max(int(data["lines"][0]), int(data["lines"][1])),
+                            lines=ex_t.splitlines(),
+                            repr_kind=rk_e,
+                            complete=rk_e == "complete_original",
+                            redacted=is_red,
+                            delivery_state="serialized",
+                            surface="mcp",
+                            git_head=g_head,
+                        )
+            session_ledger.record_metrics(
+                s_ident,
+                retrieved_bytes=len(raw),
+                serialized_bytes=len(raw),
+                source_deliveries=len(delivered_primary),
+            )
+        except Exception:
+            pass
     return delivered_primary
 
 

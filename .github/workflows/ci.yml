@@ -5,28 +5,84 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   python:
-    name: Python (${{ matrix.python-version }})
+    name: Python Lint, Typecheck & Full Suite (${{ matrix.python-version }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         python-version: ["3.11", "3.12"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
         with:
           python-version: ${{ matrix.python-version }}
+      - name: Verify lockfile
+        run: uv lock --check
       - name: Sync locked dependencies
         run: uv sync --locked --extra dev --extra mcp
+      - name: Check manifest parity and install.ps1 CRLF
+        run: |
+          cmp -s src/ontograph/data/install_manifest.json website/src/data/install_manifest.json
+          python3 -c 'b = open("scripts/install.ps1", "rb").read(); assert b"\r\n" in b and b"\n" not in b.replace(b"\r\n", b"")'
       - name: Lint with Ruff
         run: uv run --offline --locked --extra dev --extra mcp ruff check
       - name: Type-check with mypy
         run: uv run --offline --locked --extra dev --extra mcp mypy
-      - name: Run test suite
-        run: uv run --offline --locked --extra dev --extra mcp pytest -q
+      - name: Run full test suite
+        run: uv run --offline --locked --extra dev --extra mcp pytest -q -rs
+      - name: Build release artifacts and verify archive hygiene
+        run: |
+          rm -rf dist-ci
+          uv build --no-sources --out-dir dist-ci
+          rm -f dist-ci/.gitignore
+          PYTHONPATH=. uv run --offline --locked --extra dev --extra mcp python -c '
+          from pathlib import Path
+          from scripts.verify_release_install import check_archive_hygiene
+          dists = sorted(p for p in Path("dist-ci").iterdir() if p.is_file() and (p.suffix == ".whl" or p.name.endswith(".tar.gz")))
+          assert len(dists) == 2, f"Expected wheel + sdist, got: {[p.name for p in dists]}"
+          for p in dists:
+              print(check_archive_hygiene(p))
+          '
+
+  cross-platform-smoke:
+    name: Cross-Platform Smoke (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Sync locked dependencies
+        run: uv sync --locked --extra dev --extra mcp
+      - name: Run focused cross-platform onboarding, MCP, and release tests
+        run: >-
+          uv run --offline --locked --extra dev --extra mcp pytest -q -rs
+          tests/phase04/test_mcp_server.py
+          tests/phase04/test_setup_ux.py
+          tests/phase08/test_phase_l_onboarding.py
+          tests/phase08/test_phase_m_release.py
+      - name: Build wheel and verify isolated end-to-end installation
+        shell: bash
+        run: |
+          uv build --no-sources --wheel --out-dir dist-smoke
+          WHEEL=$(ls dist-smoke/ontograph_mcp-*.whl | head -n 1)
+          uv run --offline --locked --extra dev --extra mcp python scripts/verify_release_install.py --dist "$WHEEL" --check-archive
 
   website:
     name: Website (Node 22)
@@ -35,8 +91,8 @@ jobs:
       run:
         working-directory: website
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
           cache: npm

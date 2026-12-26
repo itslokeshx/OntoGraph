@@ -296,24 +296,27 @@ def test_setup_cli_end_to_end_unicode_spaces_dry_run_repair_disconnect(
     ws = _copy_fixture(tmp_path, "café project app")
     ws2 = _copy_fixture(tmp_path, "second repo")
 
-    # Dry run creates no config.
+    # Dry run creates no config and shows V2 defaults + planned IDE rules target.
     rc = cli_main(["setup", "--client", "vscode", "--workspace", str(ws), "--dry-run", "--json"])
     assert rc == 0
     dry = json.loads(capsys.readouterr().out)
     assert dry["ok"] is True and dry["dry_run"] is True
+    assert dry["tool_profile"] == "compact" and dry["wire_format"] == "markdown"
+    assert dry["rules_target"] is not None and dry["rules_install_requested"] is False
     assert not (ws / ".vscode" / "mcp.json").exists()
 
-    # Non-interactive setup indexes, writes config, verifies real STDIO handshake (< 120s).
+    # Non-interactive setup indexes, writes V2 compact+markdown config, verifies STDIO handshake.
     assert cli_main(["setup", "--client", "vscode", "--workspace", str(ws), "--yes", "--json"]) == 0
     out = json.loads(capsys.readouterr().out)
     assert out["ok"] is True
     assert out["config_action"] == "created"
-    assert out["handshake"]["tools_count"] == 7
+    assert out["handshake"]["tools_count"] == 3
     assert out["handshake"]["index_status"] == "OK"
+    assert out["rules_action"] is None  # Never silently writes rules without explicit consent
     assert out["editor_connected"] is False
     assert out["elapsed_ms"] < 120_000.0
 
-    # Direct handshake helper check.
+    # Explicit legacy full+json mode remains supported.
     hs_ok, hs_info = verify_stdio_handshake(ws, mode="light")
     assert hs_ok is True and hs_info["tools_count"] == 7
 

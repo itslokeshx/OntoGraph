@@ -1,10 +1,40 @@
 from __future__ import annotations
 
+import hashlib
 from pathlib import PurePosixPath
 from typing import Any
 
-from ontograph.context_packing.excerpts import clip_text_unicode_safe, compact_verbose_docstrings
+from ontograph.context_packing.contracts import verify_edit_ready_span
+from ontograph.context_packing.excerpts import (
+    clip_text_unicode_safe,
+    compact_verbose_docstrings,
+    count_exact_lines,
+)
 from ontograph.retrieval.lexical import is_test_path
+
+
+def format_edit_ready_lines(
+    text: str,
+    start_line: int = 1,
+    *,
+    include_hash: bool = False,
+) -> str:
+    """Format verbatim lines with 1-based line numbers (and optional 3-char visual tag)."""
+    if not text:
+        return text
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    if not lines:
+        return text
+    width = len(str(start_line + len(lines) - 1))
+    out: list[str] = []
+    for offset, ln in enumerate(lines):
+        lno = start_line + offset
+        if include_hash:
+            h3 = hashlib.blake2b(ln.encode("utf-8", "replace"), digest_size=2).hexdigest()[:3]
+            out.append(f"{lno:>{width}}:{h3}| {ln}")
+        else:
+            out.append(f"{lno:>{width}}| {ln}")
+    return "\n".join(out)
 
 _EXT_LANG: dict[str, str] = {
     ".py": "python",
@@ -147,16 +177,62 @@ def clamp_inline_markdown(
 
 
 def _drop_item_body(it: dict[str, Any]) -> None:
-    for k_drop in ("ex", "spans", "complete", "whole", "ls", "le", "folded", "partial"):
+    for k_drop in (
+        "ex",
+        "spans",
+        "complete",
+        "whole",
+        "ls",
+        "le",
+        "folded",
+        "partial",
+        "compacted",
+        "red",
+    ):
         it.pop(k_drop, None)
 
 
+def _effective_md_cap(doc: dict[str, Any], max_bytes: int | None) -> int:
+    cap = MAX_INLINE_MARKDOWN_BYTES
+    if isinstance(max_bytes, int) and max_bytes > 0:
+        cap = min(cap, max_bytes)
+    else:
+        tok = doc.get("tok")
+        if isinstance(tok, dict) and isinstance(tok.get("cap"), int) and tok["cap"] > 0:
+            cap = min(cap, int(tok["cap"]))
+    return max(128, cap)
+
+
+def _mark_trimmed(trimmed: dict[str, Any], reason: str) -> None:
+    trimmed["trunc"] = True
+    lim = list(trimmed.get("lim", ())) if isinstance(trimmed.get("lim"), list) else []
+    tag = f"budget_trimmed:{reason}"
+    if tag not in lim:
+        lim.append(tag)
+        trimmed["lim"] = lim[:4]
+
+
 def cap_bug_markdown_doc(
-    doc: dict[str, Any], *, omit_tests: bool = False
+    doc: dict[str, Any],
+    *,
+    omit_tests: bool = False,
+    edit_ready: bool = False,
+    line_numbers: bool = False,
+    max_bytes: int | None = None,
 ) -> tuple[dict[str, Any], str]:
-    """Trim bug_localization doc so rendered Markdown <= 9.8 KiB; return (actual_doc, text)."""
-    rendered = _render_bug_localization_raw(doc, omit_tests=omit_tests)
-    if len(rendered.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
+    """Trim bug_localization doc so rendered Markdown <= cap; return (actual_doc, text)."""
+    eff_cap = _effective_md_cap(doc, max_bytes)
+
+    def _render(d: dict[str, Any]) -> str:
+        return _render_bug_localization_raw(
+            d,
+            omit_tests=omit_tests,
+            edit_ready=edit_ready,
+            line_numbers=line_numbers,
+        )
+
+    rendered = _render(doc)
+    if len(rendered.encode("utf-8", "replace")) <= eff_cap:
         return doc, rendered
     trimmed = dict(doc)
     items = [dict(it) for it in doc.get("items", ()) if isinstance(it, dict)]
@@ -165,19 +241,21 @@ def cap_bug_markdown_doc(
     # Pass 0: drop optional ## Impact footer first when tight
     if trimmed.get("impact"):
         trimmed.pop("impact", None)
-        cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
-        if len(cand.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
+        _mark_trimmed(trimmed, "impact")
+        cand = _render(trimmed)
+        if len(cand.encode("utf-8", "replace")) <= eff_cap:
             return trimmed, cand
 
     # Pass 1: drop verbose file skeleton if needed
     if trimmed.get("outline"):
         trimmed["outline"] = trimmed["outline"][:4]
-        cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
-        if len(cand.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
+        _mark_trimmed(trimmed, "outline")
+        cand = _render(trimmed)
+        if len(cand.encode("utf-8", "replace")) <= eff_cap:
             return trimmed, cand
         trimmed["outline"] = []
-        cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
-        if len(cand.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
+        cand = _render(trimmed)
+        if len(cand.encode("utf-8", "replace")) <= eff_cap:
             return trimmed, cand
 
     # Pass 2: drop lower-ranked non-primary file bodies (#3, #4, ...) first
@@ -186,8 +264,9 @@ def cap_bug_markdown_doc(
         if it.get("primary") or not it.get("ex"):
             continue
         _drop_item_body(it)
-        cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
-        if len(cand.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
+        _mark_trimmed(trimmed, "secondary_files")
+        cand = _render(trimmed)
+        if len(cand.encode("utf-8", "replace")) <= eff_cap:
             return trimmed, cand
 
     # Pass 2b: trim secondary spans then body of remaining non-primary files (e.g. #2)
@@ -198,13 +277,15 @@ def cap_bug_markdown_doc(
         while isinstance(spans, list) and spans:
             it["spans"] = list(spans[:-1])
             spans = it["spans"]
-            cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
-            if len(cand.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
+            _mark_trimmed(trimmed, "secondary_spans")
+            cand = _render(trimmed)
+            if len(cand.encode("utf-8", "replace")) <= eff_cap:
                 return trimmed, cand
         if it.get("ex"):
             _drop_item_body(it)
-            cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
-            if len(cand.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
+            _mark_trimmed(trimmed, "secondary_files")
+            cand = _render(trimmed)
+            if len(cand.encode("utf-8", "replace")) <= eff_cap:
                 return trimmed, cand
 
     # Pass 3: only now pop trailing secondary spans from primary (#1) file
@@ -218,24 +299,39 @@ def cap_bug_markdown_doc(
                 break
         if not popped:
             break
-        cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
-        if len(cand.encode("utf-8", "replace")) <= MAX_INLINE_MARKDOWN_BYTES:
+        _mark_trimmed(trimmed, "primary_subspans")
+        cand = _render(trimmed)
+        if len(cand.encode("utf-8", "replace")) <= eff_cap:
             return trimmed, cand
 
-    # Pass 4: clamp oversized primary excerpt safely to guarantee <= MAX_INLINE_MARKDOWN_BYTES
+    # Pass 4: clamp oversized primary excerpt safely to guarantee <= eff_cap
     for it in items:
         if it.get("ex"):
             it.pop("complete", None)
             it.pop("whole", None)
             it["partial"] = True
-    cand = _render_bug_localization_raw(trimmed, omit_tests=omit_tests)
+    _mark_trimmed(trimmed, "primary_clamped")
+    cand = _render(trimmed)
     cont_list = trimmed.get("cont")
     cont_hint = str(cont_list[0]) if isinstance(cont_list, list) and cont_list else None
-    return trimmed, clamp_inline_markdown(cand, MAX_INLINE_MARKDOWN_BYTES, handle=cont_hint)
+    return trimmed, clamp_inline_markdown(cand, eff_cap, handle=cont_hint)
 
 
-def _render_bug_localization(doc: dict[str, Any], *, omit_tests: bool = False) -> str:
-    _trimmed, rendered = cap_bug_markdown_doc(doc, omit_tests=omit_tests)
+def _render_bug_localization(
+    doc: dict[str, Any],
+    *,
+    omit_tests: bool = False,
+    edit_ready: bool = False,
+    line_numbers: bool = False,
+    max_bytes: int | None = None,
+) -> str:
+    _trimmed, rendered = cap_bug_markdown_doc(
+        doc,
+        omit_tests=omit_tests,
+        edit_ready=edit_ready,
+        line_numbers=line_numbers,
+        max_bytes=max_bytes,
+    )
     return rendered
 
 
@@ -281,24 +377,44 @@ def _render_impact_footer(
     return lines
 
 
-def _render_bug_localization_raw(doc: dict[str, Any], *, omit_tests: bool = False) -> str:
+def _render_bug_localization_raw(
+    doc: dict[str, Any],
+    *,
+    omit_tests: bool = False,
+    edit_ready: bool = False,
+    line_numbers: bool = False,
+) -> str:
     paths = [str(p) for p in doc.get("paths", ())]
     st = str(doc.get("st", "OK"))
     ranker = str(doc.get("ranker", ""))
+    fresh = str(doc.get("fresh") or "verified")
+    is_stale = fresh not in ("", "verified")
+    snap_id = str(doc.get("snap") or "")
     items = [it for it in doc.get("items", ()) if isinstance(it, dict)]
-    out: list[str] = [f"# Bug Localization ({st}, {ranker})"]
+    stale_hdr = f", STALE:{fresh}" if is_stale else ""
+    out: list[str] = [f"# Bug Localization ({st}, {ranker}{stale_hdr})"]
 
-    has_complete_file = any(
-        isinstance(it.get("ex"), str) and it.get("ex") and it.get("whole") for it in items
+    prim_it = next((it for it in items if it.get("primary") and it.get("ex")), None)
+    if prim_it is None:
+        prim_it = next((it for it in items if it.get("ex")), None)
+    prim_complete_verified = bool(
+        prim_it is not None
+        and not is_stale
+        and not prim_it.get("folded")
+        and not prim_it.get("compacted")
+        and not prim_it.get("partial")
+        and not prim_it.get("red")
+        and (prim_it.get("whole") or prim_it.get("complete"))
     )
-    has_complete_span = any(
-        isinstance(it.get("ex"), str) and it.get("ex") and it.get("complete") for it in items
-    )
-    if has_complete_file or has_complete_span:
+    if prim_complete_verified:
         out.append(
-            "> Complete code included below. Do NOT re-read delivered line ranges natively or "
-            "re-query delivered symbols; fetch any still-missing lines in ONE parallel batch, "
-            "then answer."
+            "> Complete code included below. Reuse delivered line ranges without re-reading; "
+            "fetch any still-missing lines in ONE parallel batch."
+        )
+    elif prim_it is not None:
+        out.append(
+            "> Partial, compacted, redacted, or stale evidence below; "
+            "verify or expand missing lines via expand_context before editing."
         )
 
     if doc.get("errs"):
@@ -329,32 +445,79 @@ def _render_bug_localization_raw(doc: dict[str, Any], *, omit_tests: bool = Fals
         rk = it.get("rk", "")
         ex = it.get("ex")
         if isinstance(ex, str) and ex:
-            ls, le = it.get("ls", 1), it.get("le", 1)
+            ls, le = int(it.get("ls") or 1), int(it.get("le") or 1)
+            it_red = bool(it.get("red") or "[REDACTED" in ex)
+            it_folded = bool(it.get("folded"))
+            it_compacted = bool(it.get("compacted"))
+            it_complete = bool(it.get("complete") or it.get("whole"))
+            it_partial = bool(it.get("partial")) or not it_complete
             flags: list[str] = []
             if it.get("primary"):
                 flags.append("PRIMARY")
-            if it.get("whole"):
+            if it.get("whole") and not it_folded and not it_compacted and not it_partial:
                 flags.append("COMPLETE FILE")
-            elif it.get("complete"):
+            elif it_complete and not it_folded and not it_compacted and not it_partial:
                 flags.append("COMPLETE")
-            elif it.get("folded"):
+            elif it_folded:
                 flags.append("FOLDED")
-            elif it.get("partial"):
+            elif it_compacted:
+                flags.append("COMPACTED")
+            elif it_partial:
                 flags.append("PARTIAL")
             lang = _lang_for_path(p)
             is_hash = lang in ("python", "ruby", "bash")
-            allow_compact = lang not in ("markdown", "json", "yaml", "toml", "text", "")
+            want_er_prim = bool(
+                (edit_ready or doc.get("edit_ready"))
+                and it.get("primary")
+                and len(ex.encode("utf-8", "replace")) <= 4_200
+            )
+            verified_er = want_er_prim and verify_edit_ready_span(
+                ex,
+                ls,
+                le,
+                snapshot_id=snap_id,
+                complete=it_complete,
+                folded=it_folded,
+                partial=it_partial,
+                redacted=it_red,
+                compacted=it_compacted,
+                freshness=fresh,
+            )
+            allow_compact = (
+                not verified_er
+                and not it_folded
+                and lang not in ("markdown", "json", "yaml", "toml", "text", "")
+            )
             rendered_ex = (
                 compact_verbose_docstrings(
-                    ex, int(ls), hash_comments=is_hash, min_block_lines=4
+                    ex, ls, hash_comments=is_hash, min_block_lines=4
                 )
                 if allow_compact
                 else ex
             )
-            if rendered_ex != ex and "COMPLETE FILE" in flags:
-                flags = [f for f in flags if f != "COMPLETE FILE"] + ["COMPACTED"]
-            elif rendered_ex != ex and "COMPLETE" in flags:
-                flags = [f for f in flags if f != "COMPLETE"] + ["COMPACTED"]
+            did_compact = rendered_ex != ex
+            if did_compact:
+                it_compacted = True
+                if "COMPLETE FILE" in flags:
+                    flags = [f for f in flags if f != "COMPLETE FILE"] + ["COMPACTED"]
+                elif "COMPLETE" in flags:
+                    flags = [f for f in flags if f != "COMPLETE"] + ["COMPACTED"]
+                elif "COMPACTED" not in flags:
+                    flags.append("COMPACTED")
+            if it_red:
+                flags.append("REDACTED")
+            if is_stale:
+                flags.append("STALE")
+            is_edit_ready_primary = verified_er and not did_compact
+            if is_edit_ready_primary:
+                flags.append("EDIT-READY")
+            exact_rendered = (
+                not it_folded
+                and not it_compacted
+                and count_exact_lines(rendered_ex) == (le - ls + 1)
+            )
+            if line_numbers and exact_rendered:
+                rendered_ex = format_edit_ready_lines(rendered_ex, ls, include_hash=False)
             ftag = f" [{', '.join(flags)}]" if flags else ""
             out.append(f"\n## #{rk} {p}:{ls}-{le}{ftag}")
             out.extend(_code_fence(rendered_ex, lang))
@@ -363,23 +526,45 @@ def _render_bug_localization_raw(doc: dict[str, Any], *, omit_tests: bool = Fals
                     continue
                 sym = f" {sp['sym']}" if sp.get("sym") else ""
                 sp_ls = int(sp.get("ls") or 1)
+                sp_le = int(sp.get("le") or sp_ls)
                 sp_raw = str(sp["ex"])
+                sp_folded = bool(sp.get("folded"))
+                sp_comp = bool(sp.get("compacted"))
+                sp_red = bool(sp.get("red") or "[REDACTED" in sp_raw)
+                sp_allow_c = (
+                    not sp_folded
+                    and lang not in ("markdown", "json", "yaml", "toml", "text", "")
+                )
                 sp_rendered = (
                     compact_verbose_docstrings(
                         sp_raw, sp_ls, hash_comments=is_hash, min_block_lines=4
                     )
-                    if allow_compact
+                    if sp_allow_c
                     else sp_raw
                 )
-                if sp.get("complete") and sp_rendered == sp_raw:
-                    sflag = " [COMPLETE]"
-                elif sp.get("complete"):
-                    sflag = " [COMPACTED]"
-                elif sp.get("folded"):
-                    sflag = " [FOLDED]"
+                sp_flags: list[str] = []
+                if sp.get("complete") and sp_rendered == sp_raw and not sp_folded and not sp_comp:
+                    sp_flags.append("COMPLETE")
+                elif sp_rendered != sp_raw or sp_comp:
+                    sp_flags.append("COMPACTED")
+                elif sp_folded:
+                    sp_flags.append("FOLDED")
                 else:
-                    sflag = " [PARTIAL]"
-                out.append(f"### {p}:{sp_ls}-{sp.get('le')}{sym}{sflag}")
+                    sp_flags.append("PARTIAL")
+                if sp_red:
+                    sp_flags.append("REDACTED")
+                if is_stale:
+                    sp_flags.append("STALE")
+                sflag = f" [{', '.join(sp_flags)}]"
+                if (
+                    line_numbers
+                    and not sp_folded
+                    and sp_rendered == sp_raw
+                    and not sp_comp
+                    and count_exact_lines(sp_rendered) == (sp_le - sp_ls + 1)
+                ):
+                    sp_rendered = format_edit_ready_lines(sp_rendered, sp_ls, include_hash=False)
+                out.append(f"### {p}:{sp_ls}-{sp_le}{sym}{sflag}")
                 out.extend(_code_fence(sp_rendered, lang))
         else:
             if not (omit_tests and is_test_path(p)):
@@ -445,21 +630,82 @@ def _render_bug_localization_raw(doc: dict[str, Any], *, omit_tests: bool = Fals
     return "\n".join(out)
 
 
-def _render_task_context(doc: dict[str, Any]) -> str:
+def _render_task_context(
+    doc: dict[str, Any], *, edit_ready: bool = False, line_numbers: bool = False
+) -> str:
     paths = [str(p) for p in doc.get("paths", ())]
-    out: list[str] = [f"# Task Context ({doc.get('st', 'OK')}, intent={doc.get('intent', '')})"]
-    for it in doc.get("items", ()):
-        if not isinstance(it, dict):
-            continue
+    items = [it for it in doc.get("items", ()) if isinstance(it, dict)]
+    fresh = str(doc.get("fresh") or "verified")
+    is_stale = fresh not in ("", "verified")
+    snap_id = str(doc.get("snap") or "")
+    stale_hdr = f", STALE:{fresh}" if is_stale else ""
+    out: list[str] = [
+        f"# Task Context ({doc.get('st', 'OK')}, intent={doc.get('intent', '')}{stale_hdr})"
+    ]
+    has_complete = (
+        not is_stale
+        and any(
+            isinstance(it.get("ex"), str)
+            and it.get("ex")
+            and not it.get("red")
+            and not it.get("partial")
+            and (it.get("whole") or it.get("complete"))
+            for it in items
+        )
+    )
+    if has_complete:
+        out.append(
+            "> Complete code included below. Reuse delivered line ranges without re-reading; "
+            "fetch any still-missing lines in ONE parallel batch."
+        )
+    for it in items:
         p = _resolve_path(paths, it.get("p"))
         syms = f" syms={','.join(str(s) for s in it['sym'])}" if it.get("sym") else ""
         exp = f" exp={it['exp']}" if it.get("exp") else ""
         ex = it.get("ex")
         if isinstance(ex, str) and ex:
-            ls, le = it.get("ls", 1), it.get("le", 1)
-            fl = " [PARTIAL]" if it.get("partial") else " [COMPLETE]"
+            ls, le = int(it.get("ls") or 1), int(it.get("le") or 1)
+            it_red = bool(it.get("red") or "[REDACTED" in ex)
+            it_comp = bool(it.get("complete") or it.get("whole"))
+            it_part = bool(it.get("partial")) or not it_comp
+            flags: list[str] = []
+            if it.get("primary"):
+                flags.append("PRIMARY")
+            if it.get("whole") and not it_part:
+                flags.append("COMPLETE FILE")
+            elif it_comp and not it_part:
+                flags.append("COMPLETE")
+            else:
+                flags.append("PARTIAL")
+            if it_red:
+                flags.append("REDACTED")
+            if is_stale:
+                flags.append("STALE")
+            is_er = bool(
+                (edit_ready or doc.get("edit_ready"))
+                and it.get("primary")
+                and verify_edit_ready_span(
+                    ex,
+                    ls,
+                    le,
+                    snapshot_id=snap_id,
+                    complete=it_comp,
+                    partial=it_part,
+                    redacted=it_red,
+                    freshness=fresh,
+                )
+            )
+            if is_er:
+                flags.append("EDIT-READY")
+            exact_tc = count_exact_lines(ex) == (le - ls + 1)
+            rendered = (
+                format_edit_ready_lines(ex, ls, include_hash=False)
+                if (line_numbers and exact_tc)
+                else ex
+            )
+            fl = f" [{', '.join(flags)}]"
             out.append(f"\n## #{it.get('rk')} {p}:{ls}-{le} ({it.get('rl', '')}){fl}{exp}")
-            out.extend(_code_fence(ex, _lang_for_path(p)))
+            out.extend(_code_fence(rendered, _lang_for_path(p)))
         else:
             out.append(f"- #{it.get('rk')} {p} ({it.get('rl', '')}){syms}{exp}")
     if doc.get("tests"):
@@ -476,10 +722,19 @@ def _render_task_context(doc: dict[str, Any]) -> str:
     return "\n".join(out)
 
 
-def _render_symbol_lookup(doc: dict[str, Any]) -> str:
+def _render_symbol_lookup(
+    doc: dict[str, Any],
+    *,
+    edit_ready: bool = False,
+    line_numbers: bool = False,
+) -> str:
     paths = [str(p) for p in doc.get("paths", ())]
-    out: list[str] = [f"# Symbol: {doc.get('q', '')} ({doc.get('st', 'OK')})"]
-    for m in doc.get("matches", ()):
+    fresh = str(doc.get("fresh") or "verified")
+    is_stale = fresh not in ("", "verified")
+    snap_id = str(doc.get("snap") or "")
+    stale_hdr = f", STALE:{fresh}" if is_stale else ""
+    out: list[str] = [f"# Symbol: {doc.get('q', '')} ({doc.get('st', 'OK')}{stale_hdr})"]
+    for idx_m, m in enumerate(doc.get("matches", ())):
         if not isinstance(m, dict):
             continue
         p = _resolve_path(paths, m.get("p"))
@@ -504,10 +759,42 @@ def _render_symbol_lookup(doc: dict[str, Any]) -> str:
         hstr = f" ({', '.join(hdls)})" if hdls else ""
         ex = m.get("ex")
         if isinstance(ex, str) and ex:
-            fl = " [COMPLETE]" if m.get("complete") else " [PARTIAL]"
-            hdr = f"\n## {m.get('q')} ({m.get('k', '')}) {p}:{m.get('ls')}-{m.get('le')}{fl}{hstr}"
+            ls_m = int(m.get("ls") or 1)
+            le_m = int(m.get("le") or ls_m)
+            m_red = bool(m.get("red") or "[REDACTED" in ex)
+            m_comp = bool(m.get("complete"))
+            m_part = bool(m.get("partial")) or not m_comp
+            flags_s: list[str] = ["COMPLETE" if (m_comp and not m_part) else "PARTIAL"]
+            if m_red:
+                flags_s.append("REDACTED")
+            if is_stale:
+                flags_s.append("STALE")
+            is_er_sym = bool(
+                (edit_ready or doc.get("edit_ready"))
+                and idx_m == 0
+                and verify_edit_ready_span(
+                    ex,
+                    ls_m,
+                    le_m,
+                    snapshot_id=snap_id,
+                    complete=m_comp,
+                    partial=m_part,
+                    redacted=m_red,
+                    freshness=fresh,
+                )
+            )
+            if is_er_sym:
+                flags_s.append("EDIT-READY")
+            fl = f" [{', '.join(flags_s)}]"
+            exact_sym = count_exact_lines(ex) == (le_m - ls_m + 1)
+            rendered_sym = (
+                format_edit_ready_lines(ex, ls_m, include_hash=False)
+                if (line_numbers and exact_sym)
+                else ex
+            )
+            hdr = f"\n## {m.get('q')} ({m.get('k', '')}) {p}:{ls_m}-{le_m}{fl}{hstr}"
             out.append(hdr)
-            out.extend(_code_fence(ex, _lang_for_path(p)))
+            out.extend(_code_fence(rendered_sym, _lang_for_path(p)))
         elif m.get("methods"):
             out.append(f"\n## {m.get('q')} ({m.get('k', '')}) {p}{lrange}{hstr}")
             for mt in m["methods"]:
@@ -532,7 +819,7 @@ def _render_dependency_trace(doc: dict[str, Any]) -> str:
     if doc.get("already_sent"):
         out.append(
             "All static edges for this target were already delivered earlier in this session. "
-            "Stop exploring and answer."
+            "Reuse delivered edges instead of re-tracing; inspect source if still needed."
         )
         if doc.get("cycles"):
             out.append("\n## Cycles")
@@ -577,6 +864,14 @@ def _render_change_impact(doc: dict[str, Any]) -> str:
 
 def _render_codebase_context(doc: dict[str, Any]) -> str:
     out: list[str] = [f"# Codebase Context ({doc.get('st', 'OK')})"]
+    if doc.get("already_sent"):
+        out.append(
+            str(
+                doc.get("hint")
+                or "Architecture summary already delivered (pass force=true to resend)."
+            )
+        )
+        return "\n".join(out)
     if doc.get("langs"):
         out.append("Languages: " + ", ".join(f"{k}:{v}" for k, v in doc["langs"].items()))
     if doc.get("fw"):
@@ -654,37 +949,73 @@ def _render_status_or_error(doc: dict[str, Any]) -> str:
             f"Session: calls={ses.get('calls', 0)} unique_B={ses.get('uniq_b', 0)} "
             f"dup_B={ses.get('dup_b', 0)}"
         )
+    if isinstance(doc.get("roi"), dict):
+        roi = doc["roi"]
+        obs = roi.get("observed_local") if isinstance(roi.get("observed_local"), dict) else roi
+        parts.append(
+            f"Telemetry: calls={obs.get('calls_total', 0)} "
+            f"delivered={int(obs.get('bytes_delivered', 0)):,}B "
+            f"removed={int(obs.get('bytes_removed', 0)):,}B "
+            f"dedup={obs.get('dedup_hits', 0)} "
+            f"provider_usage=unavailable"
+        )
     return "\n".join(parts)
 
 
-def render_pack_markdown(doc: dict[str, Any], *, omit_tests: bool = False) -> str:
+def render_pack_markdown(
+    doc: dict[str, Any],
+    *,
+    omit_tests: bool = False,
+    edit_ready: bool | None = None,
+    line_numbers: bool | None = None,
+    max_bytes: int | None = None,
+) -> str:
     """Render any packed `ontograph-pack-v1` response dict into lean, token-native Markdown."""
     rtype = str(doc.get("type") or "")
     cont_list = doc.get("cont")
     cont_hint = str(cont_list[0]) if isinstance(cont_list, list) and cont_list else None
+    code_rtype = rtype in ("bug_localization", "task_context", "symbol_lookup")
+    eff_er = code_rtype if edit_ready is None else edit_ready
+    eff_ln = code_rtype if line_numbers is None else line_numbers
+    eff_cap = _effective_md_cap(doc, max_bytes)
     if rtype == "bug_localization":
-        return _render_bug_localization(doc, omit_tests=omit_tests)
+        return _render_bug_localization(
+            doc,
+            omit_tests=omit_tests,
+            edit_ready=eff_er,
+            line_numbers=eff_ln,
+            max_bytes=eff_cap,
+        )
     if rtype == "task_context":
-        return clamp_inline_markdown(_render_task_context(doc), handle=cont_hint)
+        return clamp_inline_markdown(
+            _render_task_context(doc, edit_ready=eff_er, line_numbers=eff_ln),
+            eff_cap,
+            handle=cont_hint,
+        )
     if rtype == "symbol_lookup":
-        return clamp_inline_markdown(_render_symbol_lookup(doc), handle=cont_hint)
+        return clamp_inline_markdown(
+            _render_symbol_lookup(doc, edit_ready=eff_er, line_numbers=eff_ln),
+            eff_cap,
+            handle=cont_hint,
+        )
     if rtype == "dependency_trace":
-        return clamp_inline_markdown(_render_dependency_trace(doc), handle=cont_hint)
+        return clamp_inline_markdown(_render_dependency_trace(doc), eff_cap, handle=cont_hint)
     if rtype == "change_impact":
-        return clamp_inline_markdown(_render_change_impact(doc), handle=cont_hint)
+        return clamp_inline_markdown(_render_change_impact(doc), eff_cap, handle=cont_hint)
     if rtype == "codebase_context":
-        return clamp_inline_markdown(_render_codebase_context(doc), handle=cont_hint)
+        return clamp_inline_markdown(_render_codebase_context(doc), eff_cap, handle=cont_hint)
     if rtype == "expansion":
         exp_h = doc.get("h") or cont_hint
         return clamp_inline_markdown(
-            _render_expansion(doc), handle=str(exp_h) if exp_h else None
+            _render_expansion(doc), eff_cap, handle=str(exp_h) if exp_h else None
         )
-    return clamp_inline_markdown(_render_status_or_error(doc), handle=cont_hint)
+    return clamp_inline_markdown(_render_status_or_error(doc), eff_cap, handle=cont_hint)
 
 
 __all__ = [
     "MAX_INLINE_MARKDOWN_BYTES",
     "cap_bug_markdown_doc",
     "clamp_inline_markdown",
+    "format_edit_ready_lines",
     "render_pack_markdown",
 ]

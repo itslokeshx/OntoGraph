@@ -308,6 +308,8 @@ class ProcessedInput:
                     for r in self.runtime_ids[:8]
                 ],
                 "failing_tests": list(self.failing_tests[:8]),
+                "literals": list(self.literals[:12]),
+                "rare_templates": list(self.compiled_diagnostics.rare_templates[:8]),
                 "anchor_paths_count": len(self.extracted_paths),
                 "symbols_count": len(self.extracted_symbols),
             },

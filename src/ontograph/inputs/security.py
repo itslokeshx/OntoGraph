@@ -10,7 +10,7 @@ import sys
 from pathlib import Path, PurePosixPath
 
 from ontograph.errors import WorkspaceSecurityError
-from ontograph.retrieval.diagnostics import BENIGN_SECRET_SENTINELS, Redactor
+from ontograph.retrieval.diagnostics import Redactor, is_benign_secret_or_type
 
 # Bounded, backtracking-safe additive secret patterns layered over Phase 2 `Redactor`.
 _JWT_RE = re.compile(
@@ -21,7 +21,8 @@ _ENV_SECRET_RE = re.compile(
     r"SESSION_?SECRET|JWT_?SECRET|CLIENT_?SECRET|SECRET_?KEY|PRIVATE_?KEY_?PASS|"
     r"DB_?PASS(?:WORD)?|PGPASSWORD|REDIS_?PASS(?:WORD)?|MYSQL_?PWD|"
     r"CREDENTIAL|PASSWORD|PASSWD|TOKEN|SECRET))"
-    r"(\s*[:=]\s*['\"]?)([^\s'\",;&]{4,256})"
+    r"((?:\s*:\s*[A-Za-z0-9_\[\]|.<>]{1,32})?\s*=\s*['\"]?|\s*:\s*['\"]?)"
+    r"([^\s'\",;&]{4,256})"
 )
 _SLACK_TOKEN_RE = re.compile(r"\bxox[bpars]-[A-Za-z0-9-]{16,128}\b")
 _GITLAB_TOKEN_RE = re.compile(r"\bglpat-[A-Za-z0-9_-]{16,128}\b")
@@ -114,12 +115,12 @@ class ProductionRedactor:
             or "pwd" in low
         ):
             def _mask_env(m: re.Match[str]) -> str:
-                val = m.group(3)
-                if val.startswith("[REDACTED") or val.lower() in BENIGN_SECRET_SENTINELS:
+                sep = m.group(2)
+                if is_benign_secret_or_type(sep, m.group(3)):
                     return m.group(0)
                 self.extra_redaction_count += 1
                 self.categories.add("env_secret")
-                return f"{m.group(1)}{m.group(2)}[REDACTED]"
+                return f"{m.group(1)}{sep}[REDACTED]"
 
             out = _ENV_SECRET_RE.sub(_mask_env, out)
 

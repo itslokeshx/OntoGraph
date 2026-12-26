@@ -75,6 +75,7 @@ from ontograph.retrieval.policy import (
 from ontograph.retrieval.semantic import (
     DisabledAdapter,
     EncoderAdapter,
+    FileCardCache,
     SemanticVectorCache,
     build_redacted_file_card,
     run_optional_semantic_channel,
@@ -303,6 +304,7 @@ class RetrievalService:
     ) -> None:
         self._encoder: EncoderAdapter = encoder if encoder is not None else DisabledAdapter()
         self._sem_cache = SemanticVectorCache()
+        self._card_cache = FileCardCache()
         self._cursors = CursorStore(ttl_s=cursor_ttl_s)
         self._sessions = SessionEvidenceStore(default_ttl_s=session_ttl_s)
         self._cached_graph_provider = cached_graph_provider
@@ -312,6 +314,7 @@ class RetrievalService:
         request: RetrievalRequest,
         *,
         cancel_event: threading.Event | None = None,
+        deadline_monotonic: float | None = None,
         explicit_broaden: bool = False,
         broaden_cap: int | None = None,
         emit_projection: bool = False,
@@ -319,6 +322,10 @@ class RetrievalService:
         include_reverse_edges: bool = False,
         deterministic_offline: bool = False,
         precompiled_diagnostics: CompiledDiagnostics | None = None,
+        task_hint: str | None = None,
+        graph_rrf_weight: float = 0.0,
+        max_semantic_candidates: int = 192,
+        enable_bounded_semantic: bool = True,
     ) -> tuple[RetrievalResponse, dict[str, Any], dict[str, Any] | None]:
         """Run one immutable-snapshot retrieval request.
 
@@ -326,7 +333,10 @@ class RetrievalService:
         """
         req_id = uuid.uuid4().hex[:12]
         t_total = time.perf_counter()
-        deadline = StageDeadline(request.deadline_ms)
+        deadline = StageDeadline(
+            request.deadline_ms,
+            deadline_monotonic=None if deterministic_offline else deadline_monotonic,
+        )
         stage_ms: dict[str, float] = {}
 
         ok, err_msg = request.validate()
@@ -553,9 +563,21 @@ class RetrievalService:
                 RetrievalProfile.DIAGNOSTIC_OFF,
                 RetrievalProfile.PLAIN_BM25,
             ):
-                extra_terms = [*diag.error_codes[:6], *diag.failing_tests[:4]]
+                from ontograph.retrieval.lexical import distill_log_query_terms
+
+                extra_terms = list(distill_log_query_terms(diag, max_terms=24))
                 if extra_terms:
-                    query_for_fts = f"{query_for_fts} {' '.join(extra_terms)}"
+                    has_external_diag = bool(
+                        request.stack_text
+                        or request.log_path
+                        or diag.error_messages
+                        or diag.rare_templates
+                        or diag.http_routes
+                    )
+                    if has_external_diag:
+                        query_for_fts = f"{' '.join(extra_terms)} {query_for_fts}".strip()
+                    else:
+                        query_for_fts = f"{query_for_fts} {' '.join(extra_terms)}".strip()
 
             # Initial lexical query uses max regime ceiling (256 or broaden_cap) only after routing
             if request.profile == RetrievalProfile.EXACT_ONLY:
@@ -572,6 +594,10 @@ class RetrievalService:
                     or request.profile == RetrievalProfile.PLAIN_BM25,
                     include_docs=request.include_docs
                     or request.profile == RetrievalProfile.PLAIN_BM25,
+                    deadline_monotonic=(
+                        None if deterministic_offline else deadline.stage_deadline("lexical")
+                    ),
+                    cancel_event=cancel_event,
                 )
 
             top_gap = 0.0
@@ -598,13 +624,13 @@ class RetrievalService:
             stage_ms["lexical"] = (time.perf_counter() - t_s) * 1000.0
 
             if (cancel_event and cancel_event.is_set()) or (
-                not deterministic_offline and deadline.expired()
+                not deterministic_offline and deadline.work_expired()
             ):
                 resp = error_response(
                     request=request,
                     request_id=req_id,
                     status=RetrievalStatus.DEADLINE_EXCEEDED,
-                    reason="deadline_after_lexical",
+                    reason="cancelled_or_deadline_after_lexical",
                     next_action="Retry with higher deadline_ms or exact_only/lexical profile.",
                     workspace_id=ws_id,
                     generation=snap.generation,
@@ -616,51 +642,10 @@ class RetrievalService:
                 )
                 return replace(resp, serialized_bytes=nbytes), packed, None
 
-            # Stage 3: Optional Semantic Channel S (disabled by default; zero ML imports)
-            t_s = time.perf_counter()
-            sem_hits: list[tuple[int, str, str, str, str, float, int]] = []
-            sem_stats: dict[str, Any] = {
-                "enabled": False,
-                "status": "DISABLED",
-                "tier": "tier0_disabled",
-            }
-            if (request.enable_semantic or request.profile == RetrievalProfile.EXPERIMENTAL) and (
-                self._encoder.available() and budget.semantic_allowed
-            ):
-                # Build secret-redacted cards for current flat candidates (bounded work)
-                cand_rows = snap.conn.execute(
-                    "SELECT file_id, path, language, sha256, parse_status "
-                    "FROM files ORDER BY path ASC LIMIT ?",
-                    (max(64, MAX_SEMANTIC_EXTRA),),
-                ).fetchall()
-                cards: list[tuple[int, str, str, str, str, str]] = []
-                for cr in cand_rows:
-                    fid = int(cr[0])
-                    fpath = str(cr[1])
-                    flang = str(cr[2])
-                    fsha = str(cr[3])
-                    fparse = str(cr[4])
-                    card_txt = build_redacted_file_card(path=fpath, language=flang, snippet="")
-                    cards.append((fid, fpath, flang, fsha, fparse, card_txt))
-                sem_hits, sem_stats = run_optional_semantic_channel(
-                    adapter=self._encoder,
-                    cache=self._sem_cache,
-                    workspace_id=ws_id,
-                    generation=snap.generation,
-                    query_text=request.query_text,
-                    file_cards=cards,
-                    max_extra=MAX_SEMANTIC_EXTRA,
-                    deadline_monotonic=(
-                        None if deterministic_offline else deadline.stage_deadline("semantic")
-                    ),
-                )
-                if sem_stats["status"] != "OK" and sem_stats["status"] != "DISABLED":
-                    degraded.append(f"semantic_{sem_stats['status'].lower()}")
-            stage_ms["semantic"] = (time.perf_counter() - t_s) * 1000.0
-
-            # Build P0 union IDs deterministically (structural exact -> lexical -> literal -> sem)
+            # Build P0 structural+lexical seeds deterministically before graph discovery & semantic.
             p0_seed_ids: list[int] = []
             p0_seen: set[int] = set()
+            p0_seed_weights: dict[int, float] = {}
             evidence_sym_ids: list[int] = []
             literal_matches: list[Any] = []
             for em in exact_matches:
@@ -670,28 +655,32 @@ class RetrievalService:
                 if em.file_id not in p0_seen:
                     p0_seen.add(em.file_id)
                     p0_seed_ids.append(em.file_id)
+                p0_seed_weights[em.file_id] = max(p0_seed_weights.get(em.file_id, 0.0), 1.0)
                 if em.node_id is not None:
                     evidence_sym_ids.append(em.node_id)
             for lh in lex_hits:
                 if lh.file_id not in p0_seen:
                     p0_seen.add(lh.file_id)
                     p0_seed_ids.append(lh.file_id)
+                p0_seed_weights[lh.file_id] = max(
+                    p0_seed_weights.get(lh.file_id, 0.0),
+                    max(0.2, 0.85 * float(lh.norm_score)),
+                )
             for em in literal_matches:
                 if em.file_id not in p0_seen:
                     p0_seen.add(em.file_id)
                     p0_seed_ids.append(em.file_id)
-            for sh in sem_hits:
-                if sh[0] not in p0_seen:
-                    p0_seen.add(sh[0])
-                    p0_seed_ids.append(sh[0])
+                p0_seed_weights[em.file_id] = max(p0_seed_weights.get(em.file_id, 0.0), 0.75)
 
-            # Stage 4: Directed OGCSR v1 graph discovery (Channel C)
+            # Stage 3: Directed OGCSR v1 graph discovery (Channel C) — runs BEFORE selective sem
+            # so semantic reuses bounded lexical+anchor+graph pools instead of scanning all files.
             t_s = time.perf_counter()
             disc = DiscoveryOutput()
             graph_enabled = (
                 is_graph_discovery_enabled(request.profile, budget)
                 and snap.graph is not None
                 and not (cancel_event and cancel_event.is_set())
+                and (deterministic_offline or not deadline.work_expired())
             )
             if graph_enabled:
                 q_low = request.query_text.lower()
@@ -705,6 +694,8 @@ class RetrievalService:
                     p0_seed_ids,
                     existing_file_ids=p0_seen,
                     evidence_symbol_ids=evidence_sym_ids,
+                    seed_weights=p0_seed_weights,
+                    task_hint=task_hint,
                     max_new_files=budget.graph_k,
                     max_hops=2,
                     regime_hint=budget.regime.value,
@@ -715,6 +706,7 @@ class RetrievalService:
                         if deterministic_offline
                         else deadline.stage_deadline("graph_features")
                     ),
+                    cancel_event=cancel_event,
                 )
                 if disc.stats.deadline_hit:
                     degraded.append("graph_deadline_truncated")
@@ -724,7 +716,12 @@ class RetrievalService:
                 degraded.append("graph_skipped_corrupt")
 
             # Fetch whole-corpus BM25 scores for graph-discovered files outside top-K lexical
-            if disc.discovered and request.profile != RetrievalProfile.EXACT_ONLY:
+            if (
+                disc.discovered
+                and request.profile != RetrievalProfile.EXACT_ONLY
+                and not (cancel_event and cancel_event.is_set())
+                and (deterministic_offline or not deadline.work_expired())
+            ):
                 if lex_probe.all_bm25_by_id:
                     extra_bm25 = {
                         g.file_id: lex_probe.all_bm25_by_id[g.file_id]
@@ -742,6 +739,199 @@ class RetrievalService:
                 extra_bm25 = {}
             stage_ms["graph_discovery"] = (time.perf_counter() - t_s) * 1000.0
 
+            # Stage 4: Bounded Selective Optional Semantic Channel S (NEVER full-repo scan!)
+            t_s = time.perf_counter()
+            sem_hits: list[tuple[int, str, str, str, str, float, int]] = []
+            sem_stats: dict[str, Any] = {
+                "enabled": False,
+                "status": "DISABLED",
+                "tier": "tier0_disabled",
+                "candidates_evaluated": 0,
+            }
+            sem_gate = (
+                request.enable_semantic
+                and budget.regime != QueryRegime.VERIFIED_PATH_OR_TRACE
+            ) or (
+                request.profile == RetrievalProfile.EXPERIMENTAL and budget.semantic_allowed
+            )
+            if (
+                sem_gate
+                and self._encoder.available()
+                and not (cancel_event and cancel_event.is_set())
+                and (deterministic_offline or not deadline.work_expired())
+            ):
+                from ontograph.graph.lifted import select_top_structural_file_ids
+                from ontograph.graph.ontology import NodeKind as _SemNodeKind
+                from ontograph.retrieval.policy import scoped_sqlite_interrupt
+
+                base_cap = (
+                    max(64, int(max_semantic_candidates))
+                    if enable_bounded_semantic
+                    else 4000
+                )
+                sem_cap = (
+                    min(base_cap, 256)
+                    if (
+                        enable_bounded_semantic
+                        and (explicit_broaden or budget.regime == QueryRegime.VAGUE_OR_ZERO_OVERLAP)
+                    )
+                    else (min(base_cap, 192) if enable_bounded_semantic else base_cap)
+                )
+                chosen_rows: list[tuple[int, str, str, str, str]] = []
+                seen_sem_fids: set[int] = set()
+
+                def _add_sem_row(row_t: tuple[int, str, str, str, str]) -> bool:
+                    if len(chosen_rows) >= sem_cap:
+                        return False
+                    if row_t[0] not in seen_sem_fids:
+                        seen_sem_fids.add(row_t[0])
+                        chosen_rows.append(row_t)
+                    return len(chosen_rows) < sem_cap
+
+                # Hierarchy: 1) exact anchors -> 2) lexical hits -> 3) graph-discovered
+                for em in exact_matches:
+                    if not _add_sem_row(
+                        (em.file_id, em.path, em.language, em.sha256, em.parse_status)
+                    ):
+                        break
+                for lh in lex_hits:
+                    if not _add_sem_row(
+                        (lh.file_id, lh.path, lh.language, lh.sha256, lh.parse_status)
+                    ):
+                        break
+                for gd in disc.discovered:
+                    if not _add_sem_row(
+                        (gd.file_id, gd.path, gd.language, gd.sha256, gd.parse_status)
+                    ):
+                        break
+
+                # 4) Bounded structural metadata supplement strictly for vague/open pools
+                # (uses snapshot-cached top structural files; zero full-table scans or git spawns).
+                total_files_n = lex_probe.total_indexed_files or int(
+                    snap.conn.execute("SELECT COUNT(*) FROM files").fetchone()[0] or 0
+                )
+                if len(chosen_rows) < sem_cap and (
+                    not enable_bounded_semantic
+                    or budget.regime in (QueryRegime.ORDINARY_NL, QueryRegime.VAGUE_OR_ZERO_OVERLAP)
+                    or len(chosen_rows) < 24
+                ):
+                    struct_limit = min(sem_cap, max(64, sem_cap - len(chosen_rows) + 32))
+                    for row_hub in select_top_structural_file_ids(
+                        snap.conn,
+                        limit=struct_limit,
+                        include_tests=request.include_tests,
+                        include_docs=request.include_docs,
+                        skip_data_assets=not request.include_docs,
+                    ):
+                        if not _add_sem_row(row_hub):
+                            break
+
+                # Reuse versioned FileCardCache; fetch SQLite nodes strictly for missing cards.
+                sem_dl = None if deterministic_offline else deadline.stage_deadline("semantic")
+                cards_by_fid: dict[int, str] = {}
+                missing_card_rows: list[tuple[int, str, str, str, str]] = []
+                for row_c in chosen_rows:
+                    fid_c, fp_c, _fl_c, sha_c, _ps_c = row_c
+                    cached_card = self._card_cache.get(ws_id, fid_c, sha_c, fp_c)
+                    if cached_card is not None:
+                        cards_by_fid[fid_c] = cached_card
+                    else:
+                        missing_card_rows.append(row_c)
+
+                if missing_card_rows and not (cancel_event and cancel_event.is_set()):
+                    syms_by_fid: dict[int, list[str]] = {}
+                    sigs_by_fid: dict[int, list[str]] = {}
+                    routes_by_fid: dict[int, list[str]] = {}
+                    miss_fids = [r[0] for r in missing_card_rows]
+                    with contextlib.suppress(Exception), scoped_sqlite_interrupt(
+                        snap.conn, deadline_monotonic=sem_dl, cancel_event=cancel_event
+                    ):
+                        for st_i in range(0, len(miss_fids), 200):
+                            if cancel_event and cancel_event.is_set():
+                                break
+                            if sem_dl is not None and time.monotonic() >= sem_dl:
+                                break
+                            ch_fids = miss_fids[st_i : st_i + 200]
+                            ph_s = ",".join("?" for _ in ch_fids)
+                            for nr in snap.conn.execute(
+                                f"SELECT file_id, kind, qualname, short_name, signature "
+                                f"FROM nodes WHERE file_id IN ({ph_s}) AND +kind IN (?, ?) "
+                                f"ORDER BY file_id ASC, line_start ASC",
+                                (
+                                    *ch_fids,
+                                    int(_SemNodeKind.SYMBOL),
+                                    int(_SemNodeKind.ROUTE),
+                                ),
+                            ).fetchall():
+                                nfid = int(nr[0])
+                                nkind = int(nr[1])
+                                nqn = str(nr[2] or nr[3] or "")
+                                nsig = str(nr[4] or "")
+                                if not nqn:
+                                    continue
+                                if nkind == int(_SemNodeKind.ROUTE):
+                                    lst_r = routes_by_fid.setdefault(nfid, [])
+                                    if len(lst_r) < 10:
+                                        lst_r.append(nqn)
+                                else:
+                                    lst_s = syms_by_fid.setdefault(nfid, [])
+                                    if len(lst_s) < 20:
+                                        lst_s.append(nqn)
+                                    if nsig:
+                                        lst_sg = sigs_by_fid.setdefault(nfid, [])
+                                        if len(lst_sg) < 6:
+                                            lst_sg.append(nsig)
+                    for fid_c, fp_c, fl_c, sha_c, _ps_c in missing_card_rows:
+                        card_txt = build_redacted_file_card(
+                            path=fp_c,
+                            language=fl_c,
+                            symbols=tuple(syms_by_fid.get(fid_c, ())),
+                            routes=tuple(routes_by_fid.get(fid_c, ())),
+                            signatures=tuple(sigs_by_fid.get(fid_c, ())),
+                            snippet="",
+                        )
+                        cards_by_fid[fid_c] = card_txt
+                        self._card_cache.put(ws_id, fid_c, sha_c, fp_c, card_txt)
+
+                cards = [
+                    (fid, fp, fl, fsha, fps, cards_by_fid[fid])
+                    for fid, fp, fl, fsha, fps in chosen_rows
+                    if fid in cards_by_fid
+                ]
+                sem_hits, sem_stats = run_optional_semantic_channel(
+                    adapter=self._encoder,
+                    cache=self._sem_cache,
+                    workspace_id=ws_id,
+                    generation=snap.generation,
+                    query_text=query_for_fts or request.query_text,
+                    file_cards=cards,
+                    max_extra=MAX_SEMANTIC_EXTRA,
+                    deadline_monotonic=sem_dl,
+                    cancel_event=cancel_event,
+                    disk_cache_dir=getattr(snap, "cache_dir", None),
+                )
+                sem_stats["corpus_files"] = total_files_n
+                sem_stats["exhaustive"] = len(cards) >= total_files_n
+                sem_stats["card_cache_hits"] = len(chosen_rows) - len(missing_card_rows)
+                sem_stats["card_cache_misses"] = len(missing_card_rows)
+                if sem_stats["status"] not in ("OK", "DISABLED"):
+                    degraded.append(f"semantic_{sem_stats['status'].lower()}")
+                if (
+                    budget.regime == QueryRegime.VAGUE_OR_ZERO_OVERLAP
+                    and total_files_n > len(cards)
+                    and len(cards) > 0
+                ):
+                    degraded.append(f"semantic_subset:{len(cards)}/{total_files_n}")
+                for sh in sem_hits:
+                    if sh[0] not in p0_seen:
+                        p0_seen.add(sh[0])
+                        p0_seed_ids.append(sh[0])
+                    p0_seed_weights[sh[0]] = max(
+                        p0_seed_weights.get(sh[0], 0.0),
+                        max(0.15, 0.65 * float(sh[5])),
+                    )
+            stage_ms["semantic"] = (time.perf_counter() - t_s) * 1000.0
+
             # Stage 5: Optional single automatic recovery broaden pass (Channel D)
             t_s = time.perf_counter()
             recovery_hits = []
@@ -757,7 +947,7 @@ class RetrievalService:
                 budget=budget,
                 already_broadened=explicit_broaden,
                 remaining_ms=(
-                    float("inf") if deterministic_offline else deadline.remaining_ms()
+                    float("inf") if deterministic_offline else deadline.work_remaining_ms()
                 ),
                 pool_size=len(p0_seen) + len(disc.discovered),
                 matched_term_fraction=lex_probe.matched_term_fraction,
@@ -766,11 +956,17 @@ class RetrievalService:
                 exact_anchor_count=len(exact_matches),
                 fts_exhausted=lex_probe.exhausted,
             )
-            if do_auto and request.profile not in (
-                RetrievalProfile.EXACT_ONLY,
-                RetrievalProfile.LEXICAL,
-                RetrievalProfile.PLAIN_BM25,
+            if (
+                do_auto
+                and not (cancel_event and cancel_event.is_set())
+                and request.profile
+                not in (
+                    RetrievalProfile.EXACT_ONLY,
+                    RetrievalProfile.LEXICAL,
+                    RetrievalProfile.PLAIN_BM25,
+                )
             ):
+                rec_dl = None if deterministic_offline else deadline.work_deadline_monotonic
                 cur_pool_n = len(p0_seen) + len(disc.discovered)
                 if cur_pool_n < 10 or lex_probe.matched_term_fraction < 0.35:
                     rec_out = run_fts_bm25_prefix_recovery(
@@ -780,6 +976,8 @@ class RetrievalService:
                         weights=weights,
                         include_tests=request.include_tests,
                         include_docs=request.include_docs,
+                        deadline_monotonic=rec_dl,
+                        cancel_event=cancel_event,
                     )
                     if cur_pool_n == 0:
                         recovery_hits = rec_out.hits
@@ -795,6 +993,8 @@ class RetrievalService:
                             weights=weights,
                             include_tests=request.include_tests,
                             include_docs=request.include_docs,
+                            deadline_monotonic=rec_dl,
+                            cancel_event=cancel_event,
                         )
                         seen_w = {h.file_id for h in wide_out.hits}
                         recovery_hits = list(wide_out.hits) + [
@@ -809,6 +1009,8 @@ class RetrievalService:
                         weights=weights,
                         include_tests=request.include_tests,
                         include_docs=request.include_docs,
+                        deadline_monotonic=rec_dl,
+                        cancel_event=cancel_event,
                     )
                     recovery_hits = wide_out.hits
                     if broaden_reason:
@@ -837,6 +1039,54 @@ class RetrievalService:
                     snap.conn, snap.snapshot_id, workspace_id=ws_id
                 )
             )
+            graph_ppr_ranks: dict[int, int] | None = None
+            if (
+                graph_rrf_weight > 0.0
+                and graph_enabled
+                and len(pool) >= 2
+                and not (cancel_event and cancel_event.is_set())
+            ):
+                from ontograph.graph.lifted import (
+                    build_lifted_file_subgraph,
+                    compute_personalized_lifted_pagerank,
+                )
+
+                ppr_fids = list(pool.keys())[:96]
+                ppr_build_dl = (
+                    None
+                    if deterministic_offline
+                    else min(time.monotonic() + 0.025, deadline.work_deadline_monotonic)
+                )
+                lg_ppr = build_lifted_file_subgraph(
+                    snap,
+                    ppr_fids,
+                    max_nodes_per_file=96,
+                    deadline_monotonic=ppr_build_dl,
+                    cancel_event=cancel_event,
+                )
+                if lg_ppr.edges:
+                    ppr_run_dl = (
+                        None
+                        if deterministic_offline
+                        else min(time.monotonic() + 0.015, deadline.work_deadline_monotonic)
+                    )
+                    ppr_scores, _ppr_meta = compute_personalized_lifted_pagerank(
+                        lg_ppr,
+                        p0_seed_weights,
+                        alpha=0.65,
+                        reverse_weight=0.35,
+                        deadline_monotonic=ppr_run_dl,
+                        cancel_event=cancel_event,
+                    )
+                    if ppr_scores:
+                        ordered_ppr = sorted(
+                            ppr_scores.items(),
+                            key=lambda kv: (-kv[1], kv[0]),
+                        )
+                        graph_ppr_ranks = {
+                            fid_k: rk_i for rk_i, (fid_k, _sc) in enumerate(ordered_ppr, start=1)
+                        }
+
             ranked = rank_candidates(
                 pool,
                 profile=request.profile,
@@ -847,6 +1097,8 @@ class RetrievalService:
                 include_docs=request.include_docs or allow_aux,
                 query_path_tokens=q_path_toks,
                 path_segment_idf=path_idf,
+                graph_ppr_ranks=graph_ppr_ranks,
+                graph_rrf_weight=graph_rrf_weight,
             )
 
             # Build bounded 512-node / 8,192-edge projection (NEVER shrinks the ranked pool!)
@@ -916,13 +1168,18 @@ class RetrievalService:
                 include_docs=request.include_docs,
             )
             has_stack_frame = any(m.match_kind == "stack_frame" for m in exact_matches)
-            if (
-                has_stack_frame
-                and len(lex_probe.query_terms) >= 2
-                and lex_probe.matched_term_fraction == 0.0
-                and request.query_text.strip()
-            ):
-                degraded.append("diagnostic_anchor_query_mismatch")
+            if has_stack_frame and request.query_text.strip():
+                from ontograph.retrieval.lexical import tokenize_query_terms as _tok_u
+
+                user_q_terms = [t.lower() for t in _tok_u(request.query_text)]
+                matched_all = {
+                    mt.lower() for lh in lex_probe.hits for mt in lh.matched_terms
+                }
+                user_q_matched = any(ut in matched_all for ut in user_q_terms)
+                if len(user_q_terms) >= 2 and (
+                    lex_probe.matched_term_fraction == 0.0 or not user_q_matched
+                ):
+                    degraded.append("diagnostic_anchor_query_mismatch")
             degraded.extend(n for n in ev_notes if n not in degraded)
 
             if not ranked:

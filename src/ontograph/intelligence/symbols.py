@@ -75,16 +75,43 @@ def _node_meta_map(snapshot: SnapshotHandle, node_ids: list[int]) -> dict[int, d
     }
 
 
-def _file_lang_map(snapshot: SnapshotHandle, paths: list[str]) -> dict[str, str]:
+def _file_meta_map(
+    snapshot: SnapshotHandle, paths: list[str]
+) -> dict[str, tuple[str, str]]:
     uniq = sorted({p for p in paths if p})
     if not uniq:
         return {}
     placeholders = ",".join("?" for _ in uniq)
     rows = snapshot.conn.execute(
-        f"SELECT path, language FROM files WHERE path IN ({placeholders})",
+        f"SELECT path, language, parse_status FROM files WHERE path IN ({placeholders})",
         uniq,
     ).fetchall()
-    return {str(r["path"]): str(r["language"]) for r in rows}
+    return {str(r["path"]): (str(r["language"]), str(r["parse_status"])) for r in rows}
+
+
+def _symbol_behavioral_rank(
+    m: Any,
+    mk: str,
+    query_symbol: str,
+    requested_kind: str | None,
+) -> tuple[int, int, int, str, int]:
+    """Prefer exact matches and behavioral implementations over stubs unless contract-asked."""
+    mk_pri = {"exact_key": 0, "exact_qualname": 1, "exact_short": 2, "partial": 3}.get(mk, 4)
+    sub = str(m.subtype or "").lower()
+    span = max(0, int(m.line_end) - int(m.line_start))
+    wants_contract = bool(requested_kind) or query_symbol.endswith(
+        ("Error", "Exception", "Warning", "Fault", "Protocol", "Interface", "Type", "Schema")
+    )
+    if wants_contract or (
+        sub in ("function", "method", "async_function", "constructor") and span >= 2
+    ):
+        beh_pri = 0
+    elif sub in ("class", "struct", "interface", "enum", "type_alias"):
+        beh_pri = 1
+    else:
+        beh_pri = 2
+    case_pri = 0 if (m.short_name == query_symbol or m.qualname == query_symbol) else 1
+    return (mk_pri, case_pri, beh_pri, str(m.file_path or ""), int(m.line_start))
 
 
 def find_symbols_detailed(
@@ -153,6 +180,31 @@ def find_symbols_detailed(
         )
         params.extend([f"{_escape_like(q)}%", cap + 1])
         prows = snapshot.conn.execute(sql, params).fetchall()
+        if not prows and (any(c.isupper() for c in q[1:]) or "_" in q):
+            from ontograph.retrieval.lexical import split_code_identifier
+
+            parts = [p.lower() for p in split_code_identifier(q) if len(p) >= 2]
+            if len(parts) >= 2:
+                alt_pats = {
+                    f"%{_escape_like('_'.join(parts))}%",
+                    f"%{_escape_like(''.join(parts))}%",
+                }
+                for apat in sorted(alt_pats):
+                    sql_a = (
+                        "SELECT node_id, symbol_key, kind, subtype, qualname, short_name, "
+                        "file_path, signature, line_start, line_end, byte_start, byte_end "
+                        "FROM nodes WHERE (lower(qualname) LIKE ? ESCAPE '\\' "
+                        "OR lower(short_name) LIKE ? ESCAPE '\\') AND kind != ?"
+                    )
+                    p_a: list[Any] = [apat, apat, int(NodeKind.UNRESOLVED)]
+                    if kind is not None:
+                        sql_a += " AND subtype = ?"
+                        p_a.append(kind)
+                    sql_a += " ORDER BY file_path ASC, line_start ASC LIMIT ?"
+                    p_a.append(cap + 1)
+                    prows = snapshot.conn.execute(sql_a, p_a).fetchall()
+                    if prows:
+                        break
         truncated = len(prows) > cap
         prows = prows[:cap]
         if prows:
@@ -184,13 +236,16 @@ def find_symbols_detailed(
                     )
                 )
 
-    lang_map = _file_lang_map(
-        snapshot, [m.file_path for m, _mk in raw_rows if m.file_path]
-    )
+    raw_rows.sort(key=lambda item: _symbol_behavioral_rank(item[0], item[1], q, kind))
+    meta_map = _file_meta_map(snapshot, [m.file_path for m, _mk in raw_rows if m.file_path])
     ambiguous = truncated or len(raw_rows) > 1
     details: list[SymbolDetail] = []
+    partial_ast_files = 0
     for m, mk in raw_rows:
         sig_safe, _, _ = redact_production_text(m.signature[:240])
+        lang_v, pstat_v = meta_map.get(m.file_path or "", ("unknown", "UNKNOWN"))
+        if pstat_v not in ("PARSED", "UNKNOWN"):
+            partial_ast_files += 1
         details.append(
             SymbolDetail(
                 node_id=m.node_id,
@@ -200,7 +255,7 @@ def find_symbols_detailed(
                 qualname=m.qualname,
                 short_name=m.short_name,
                 file_path=m.file_path,
-                language=lang_map.get(m.file_path or "", "unknown"),
+                language=lang_v,
                 signature=sig_safe,
                 line_start=m.line_start,
                 line_end=m.line_end,
@@ -210,11 +265,13 @@ def find_symbols_detailed(
                 ambiguous=ambiguous,
                 evidence_kind=(
                     EvidenceConfidence.VERIFIED_FACT
-                    if mk != "partial"
+                    if (mk != "partial" and pstat_v == "PARSED")
                     else EvidenceConfidence.INFERRED_HEURISTIC
                 ),
             )
         )
+    if partial_ast_files > 0:
+        notes.append(f"partial_ast_coverage_files:{partial_ast_files}")
     if ambiguous:
         notes.append(f"ambiguous_symbol_matched_{len(details)}_definitions")
     if not details:

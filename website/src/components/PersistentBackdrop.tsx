@@ -180,10 +180,6 @@ export default function PersistentBackdrop() {
 
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     let reduced = mq.matches;
-    const onMq = () => {
-      reduced = mq.matches;
-    };
-    mq.addEventListener("change", onMq);
 
     const canvas = document.createElement("canvas");
     canvas.style.display = "block";
@@ -201,7 +197,6 @@ export default function PersistentBackdrop() {
 
     if (!gl) {
       setFallbackCss(true);
-      mq.removeEventListener("change", onMq);
       return;
     }
 
@@ -212,7 +207,6 @@ export default function PersistentBackdrop() {
       if (vs) gl.deleteShader(vs);
       if (fs) gl.deleteShader(fs);
       setFallbackCss(true);
-      mq.removeEventListener("change", onMq);
       return;
     }
 
@@ -224,7 +218,6 @@ export default function PersistentBackdrop() {
       gl.deleteShader(vs);
       gl.deleteShader(fs);
       setFallbackCss(true);
-      mq.removeEventListener("change", onMq);
       return;
     }
 
@@ -314,78 +307,144 @@ export default function PersistentBackdrop() {
       if (!Number.isFinite(scrollTarget)) scrollTarget = 0;
     };
 
+    let raf = 0;
+    let running = false;
+    let prevNow = performance.now();
+
+    const stopLoop = () => {
+      if (running) {
+        window.cancelAnimationFrame(raf);
+        raf = 0;
+        running = false;
+      }
+    };
+
+    const tick = (now: number) => {
+      if (document.hidden || contextLost || reduced) {
+        running = false;
+        raf = 0;
+        return;
+      }
+      const step = Math.min(0.05, Math.max(0.001, (now - prevNow) * 0.001));
+      prevNow = now;
+
+      if (gl.isContextLost()) {
+        contextLost = true;
+        running = false;
+        setFallbackCss(true);
+        return;
+      }
+      elapsed += step;
+
+      const scrollK = Math.min(1, step * 7.0);
+      const mouseK = Math.min(1, step * 4.5);
+      scrollCur += (scrollTarget - scrollCur) * scrollK;
+      velocity *= Math.pow(0.08, step);
+      dimCur += (dimTargetRef.current - dimCur) * Math.min(1, step * 6.0);
+      mouseCurX += (mouseTargetX - mouseCurX) * mouseK;
+      mouseCurY += (mouseTargetY - mouseCurY) * mouseK;
+
+      if (barRef.current) {
+        barRef.current.style.transform = `scaleX(${Math.max(0, Math.min(1, scrollCur)).toFixed(4)})`;
+      }
+
+      draw();
+      raf = window.requestAnimationFrame(tick);
+    };
+
+    const startLoop = () => {
+      if (running || document.hidden || contextLost || reduced) return;
+      running = true;
+      prevNow = performance.now();
+      raf = window.requestAnimationFrame(tick);
+    };
+
+    const onMq = () => {
+      reduced = mq.matches;
+      if (reduced) {
+        stopLoop();
+        scrollCur = scrollTarget;
+        velocity = 0;
+        mouseCurX = 0;
+        mouseCurY = 0;
+        dimCur = dimTargetRef.current;
+        if (barRef.current) {
+          barRef.current.style.transform = `scaleX(${Math.max(0, Math.min(1, scrollCur)).toFixed(4)})`;
+        }
+        if (!contextLost && !gl.isContextLost()) draw();
+      } else {
+        startLoop();
+      }
+    };
+    mq.addEventListener("change", onMq);
+
+    const onScrollWrapped = () => {
+      onScroll();
+      if (reduced && !contextLost && !gl.isContextLost()) {
+        scrollCur = scrollTarget;
+        if (barRef.current) {
+          barRef.current.style.transform = `scaleX(${Math.max(0, Math.min(1, scrollCur)).toFixed(4)})`;
+        }
+        draw();
+      }
+    };
+
+    const onResizeWrapped = () => {
+      resize();
+      if (!contextLost && !gl.isContextLost()) draw();
+    };
+
     const onRouteSync = () => {
       lastScrollY = window.scrollY;
       velocity = 0;
+      dimCur = dimTargetRef.current;
       resize();
       onScroll();
+      scrollCur = scrollTarget;
+      if (barRef.current) {
+        barRef.current.style.transform = `scaleX(${Math.max(0, Math.min(1, scrollCur)).toFixed(4)})`;
+      }
       if (!contextLost && !gl.isContextLost()) draw();
     };
 
     const onVisibility = () => {
-      if (!document.hidden && !contextLost) {
+      if (document.hidden) {
+        stopLoop();
+      } else if (!contextLost) {
         if (gl.isContextLost()) {
           setMountKey((k) => k + 1);
         } else {
           resize();
           draw();
+          startLoop();
         }
       }
     };
 
-    window.addEventListener("resize", resize, { passive: true });
+    window.addEventListener("resize", onResizeWrapped, { passive: true });
     window.addEventListener("pointermove", onMove, { passive: true });
-    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("scroll", onScrollWrapped, { passive: true });
     document.addEventListener("astro:page-load", onRouteSync);
     document.addEventListener("astro:after-swap", onRouteSync);
     document.addEventListener("visibilitychange", onVisibility);
 
     resize();
     onScroll();
+    scrollCur = scrollTarget;
+    if (barRef.current) {
+      barRef.current.style.transform = `scaleX(${Math.max(0, Math.min(1, scrollCur)).toFixed(4)})`;
+    }
     draw();
-
-    let raf = 0;
-    let prevNow = performance.now();
-
-    const tick = (now: number) => {
-      const step = Math.min(0.05, Math.max(0.001, (now - prevNow) * 0.001));
-      prevNow = now;
-
-      if (!document.hidden && !contextLost) {
-        if (gl.isContextLost()) {
-          contextLost = true;
-          setFallbackCss(true);
-          return;
-        }
-        if (!reduced) elapsed += step;
-
-        const scrollK = reduced ? 1 : Math.min(1, step * 7.0);
-        const mouseK = Math.min(1, step * 4.5);
-        scrollCur += (scrollTarget - scrollCur) * scrollK;
-        velocity *= reduced ? 0 : Math.pow(0.08, step);
-        dimCur += (dimTargetRef.current - dimCur) * Math.min(1, step * 6.0);
-        mouseCurX += ((reduced ? 0 : mouseTargetX) - mouseCurX) * mouseK;
-        mouseCurY += ((reduced ? 0 : mouseTargetY) - mouseCurY) * mouseK;
-
-        if (barRef.current) {
-          barRef.current.style.transform = `scaleX(${Math.max(0, Math.min(1, scrollCur)).toFixed(4)})`;
-        }
-
-        draw();
-      }
-      raf = window.requestAnimationFrame(tick);
-    };
-
-    raf = window.requestAnimationFrame(tick);
+    startLoop();
 
     return () => {
-      window.cancelAnimationFrame(raf);
+      stopLoop();
       mq.removeEventListener("change", onMq);
       canvas.removeEventListener("webglcontextlost", onContextLost);
       canvas.removeEventListener("webglcontextrestored", onContextRestored);
-      window.removeEventListener("resize", resize);
+      window.removeEventListener("resize", onResizeWrapped);
       window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("scroll", onScrollWrapped);
       document.removeEventListener("astro:page-load", onRouteSync);
       document.removeEventListener("astro:after-swap", onRouteSync);
       document.removeEventListener("visibilitychange", onVisibility);

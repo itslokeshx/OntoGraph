@@ -59,6 +59,13 @@ class InferenceConfig:
     allow_gnn: bool = True
     max_gnn_nodes: int | None = None
     max_gnn_edges: int | None = None
+    enable_lifted_graph: bool = True
+    enable_lifted_ppr: bool = True
+    graph_rrf_weight: float = 0.0
+    enable_v2_semantic: bool = True
+    enable_bounded_semantic: bool = True
+    max_semantic_candidates: int = 192
+    adaptive_routing: bool = True
 
     def validate(self) -> None:
         if self.cpu_threads < 1 or self.cpu_threads > 32:
@@ -85,6 +92,9 @@ def _find_default_models_root(explicit_root: Path | None) -> Path | None:
     pkg_root = Path(__file__).resolve().parents[3] / DEFAULT_MODELS_SUBDIR
     if pkg_root.is_dir():
         return pkg_root
+    bundled_models = Path(__file__).resolve().parent.parent / "data" / "models"
+    if bundled_models.is_dir():
+        return bundled_models
     env_home = os.environ.get("ONTOGRAPH_HOME")
     if env_home:
         home_models = Path(env_home).expanduser() / "models"

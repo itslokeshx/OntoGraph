@@ -89,25 +89,38 @@ def generate_ide_rules(client: str, *, server_name: str = "ontograph") -> Client
     if cid not in ALL_CLIENTS:
         raise ValueError(f"Unsupported client {client!r}. Choose from: {', '.join(ALL_CLIENTS)}")
     typed_cid: ClientId = cid
-    body = "\n".join(
+    lines = [
+        _RULES_MARKER_START,
+        f"## Local Code Intelligence ({server_name} MCP)",
+        "- For bug localization, symptom tracing, or multi-file analysis, call "
+        f"`{server_name}` `locate_bug(query=...)` ONCE first before broad "
+        "`grep`/`rg`/`find` commands (skip for trivial single-file reads when the exact path "
+        "is already known; pass `budget=\"deep\"` only when multi-file investigation needs wider "
+        "coverage). If your client lazy-loads MCP schemas, read ONLY `locate_bug.json` first.",
+    ]
+    if typed_cid == "opencode":
+        lines.append(
+            "- **OpenCode Code Mode:** Call directly via `execute` without extra discovery: "
+            f"`return await tools.{server_name}.locate_bug({{ query: \"...\" }})` "
+            f"(also `tools.{server_name}.inspect_symbol({{ symbol: \"...\" }})` and "
+            f"`tools.{server_name}.expand_context({{ handle: \"...\" }})`)."
+        )
+    lines.extend(
         [
-            _RULES_MARKER_START,
-            f"## Local Code Intelligence ({server_name} MCP)",
-            "- For bug localization, symptom tracing, or multi-file analysis, call "
-            f"`{server_name}` `locate_bug(query=..., budget=\"deep\")` ONCE first before "
-            "broad `grep`/`rg`/`find` commands. (If your client lazy-loads MCP schemas, read "
-            "ONLY `locate_bug.json` first — do NOT pre-read all tool schemas upfront.)",
-            "- **Stopping rule:** Trust every `[COMPLETE FILE]` and `[COMPLETE]` block returned "
-            "— do NOT re-read delivered line ranges natively or re-query delivered symbols.",
-            "- **Single-batch gap fill:** If additional symbols or missing lines are still needed "
-            "after `locate_bug`, fetch ALL of them in ONE parallel batch (via batched "
-            "`inspect_symbol(symbols=[...])` or targeted line-ranged `read_file`), never loop "
-            "symbol-by-symbol, and do NOT read test files unless the user explicitly asks about "
-            "tests.",
-            "- Answer immediately once the root cause, execution path, and fix are verified.",
+            "- **Evidence contract:** Reuse verified `[COMPLETE FILE]`, `[COMPLETE]`, and "
+            "`[EDIT-READY]` spans without re-reading delivered line ranges. Do NOT stop or edit "
+            "blindly on `[PARTIAL]`, `[FOLDED]`, `[COMPACTED]`, `[REDACTED]`, `[STALE]`, or "
+            "`[PROVISIONAL_UNINDEXED]` — fetch missing lines via `expand_context` or targeted "
+            "reads in ONE parallel batch.",
+            "- **Additional modes:** `locate_bug(log_path=...)` for large logs (<=64 MiB), "
+            "`inspect_symbol(mode=\"impact\"|\"skeleton\"|\"diff\")` for blast radius/outlines, "
+            "and `ontograph run -- <cmd>` when native terminal output compression is unavailable "
+            "(recover omitted lines via `ontograph recover <handle>` without rerunning).",
+            "- Answer once the root cause, execution path, and fix are verified from evidence.",
             _RULES_MARKER_END,
         ]
     )
+    body = "\n".join(lines)
     if typed_cid == "cursor":
         content = (
             "---\n"
@@ -151,9 +164,9 @@ def _stdio_args(
     ]
     if output_mode:
         args.extend(["--output-mode", output_mode])
-    if wire_format and wire_format != "json":
+    if wire_format:
         args.extend(["--wire-format", wire_format])
-    if tool_profile and tool_profile != "full":
+    if tool_profile:
         args.extend(["--tool-profile", tool_profile])
     for root in allowed_roots:
         args.extend(["--allowed-root", str(root)])
@@ -179,6 +192,7 @@ def generate_client_config(
     workspace: str | Path,
     *,
     command: str = "ontograph",
+    command_prefix_args: tuple[str, ...] = (),
     transport: Literal["stdio", "streamable-http"] = "stdio",
     url: str = "http://127.0.0.1:8765/mcp",
     server_name: str = "ontograph",
@@ -204,18 +218,29 @@ def generate_client_config(
     )
     norm_roots = tuple(str(Path(os.path.realpath(Path(r).expanduser()))) for r in allowed_roots)
     use_roots = norm_roots if ws_arg == "auto" else ()
+    eff_wire_format: Literal["json", "markdown"] = (
+        wire_format if wire_format is not None else "markdown"
+    )
+    eff_tool_profile: Literal["full", "compact"] = (
+        tool_profile if tool_profile is not None else "compact"
+    )
     stdio_output_mode = (
-        "text" if (cid in ("antigravity", "gemini-cli") or wire_format == "markdown") else None
+        "text"
+        if (cid in ("antigravity", "gemini-cli") or eff_wire_format == "markdown")
+        else None
     )
-    args = _stdio_args(
-        ws_arg,
-        mode=bug_mode,
-        budget=budget,
-        allowed_roots=use_roots,
-        output_mode=stdio_output_mode,
-        wire_format=wire_format,
-        tool_profile=tool_profile,
-    )
+    args = [
+        *command_prefix_args,
+        *_stdio_args(
+            ws_arg,
+            mode=bug_mode,
+            budget=budget,
+            allowed_roots=use_roots,
+            output_mode=stdio_output_mode,
+            wire_format=eff_wire_format,
+            tool_profile=eff_tool_profile,
+        ),
+    ]
     notes: list[str] = [
         "Copy or merge this snippet safely — OntoGraph preserves unrelated IDE configs "
         "and JSONC comments.",
@@ -263,16 +288,19 @@ def generate_client_config(
             srv: dict[str, object] = {"type": "http", "url": url}
             if headers:
                 srv["headers"] = headers
-            payload = {"servers": {server_name: srv}}
+            is_glob = scope == "global"
+            vs_rk = "mcpServers" if is_glob else "servers"
+            vs_tp = "~/.copilot/mcp-config.json" if is_glob else ".vscode/mcp.json"
+            payload = {vs_rk: {server_name: srv}}
             return ClientConfigOutput(
                 client="vscode",
-                target_path=".vscode/mcp.json",
+                target_path=vs_tp,
                 fmt="json",
                 content=json.dumps(payload, indent=2, ensure_ascii=False),
                 notes=(
                     *notes,
-                    "For portable GitHub Copilot config (~/.copilot/mcp-config.json or .mcp.json), "
-                    "use root key 'mcpServers' instead of 'servers'.",
+                    "Project `.vscode/mcp.json` uses root key 'servers'; portable global "
+                    "Copilot `~/.copilot/mcp-config.json` uses root key 'mcpServers'.",
                 ),
                 verification_status="documentation-verified",
             )
@@ -366,8 +394,11 @@ def generate_client_config(
         )
 
     if cid == "vscode":
+        is_glob = scope == "global"
+        vs_rk = "mcpServers" if is_glob else "servers"
+        vs_tp = "~/.copilot/mcp-config.json" if is_glob else ".vscode/mcp.json"
         payload = {
-            "servers": {
+            vs_rk: {
                 server_name: {
                     "type": "stdio",
                     "command": command,
@@ -377,13 +408,13 @@ def generate_client_config(
         }
         return ClientConfigOutput(
             client="vscode",
-            target_path=".vscode/mcp.json",
+            target_path=vs_tp,
             fmt="json",
             content=json.dumps(payload, indent=2, ensure_ascii=False),
             notes=(
                 *notes,
-                "For portable GitHub Copilot config (~/.copilot/mcp-config.json or .mcp.json), "
-                "use root key 'mcpServers' instead of 'servers'.",
+                "Project `.vscode/mcp.json` uses root key 'servers'; portable global "
+                "Copilot `~/.copilot/mcp-config.json` uses root key 'mcpServers'.",
             ),
             verification_status="documentation-verified",
         )

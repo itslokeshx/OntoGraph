@@ -40,17 +40,17 @@ const STAGES: PipelineStage[] = [
   {
     index: 1,
     code: "02",
-    title: "Pure-NumPy GNN",
-    subtitle: "Sparse 126,151-param Rel-GATv2 ranks candidates locally without PyTorch.",
+    title: "Ranking Engine",
+    subtitle: "Deterministic light_c1 by default; optional Pure-NumPy Rel-GATv2 when local weights are provisioned.",
     metric: "10.54 ms cold init · 63.36 MiB RSS · torch=False",
     colorHex: 0x94c8ff,
     accentCss: "var(--structure-text)",
     position: [-2.7, -0.05, 0.25],
     cameraFocus: [-2.5, 1.25, 4.3],
     details: [
-      "Exact float32 NumPy/SciPy forward pass (max parity diff 2.44e-6 vs PyTorch).",
+      "MIT wheel runs deterministic light_c1 locally without bundling external model weights.",
+      "Optional Pure-NumPy Rel-GATv2 matches PyTorch float32 outputs within 2.44e-6 (torch=False).",
       "40-slot frozen features-v1 combining lexical, anchor, and typed graph topology.",
-      "Zero-ML light_c1 and optional lgb_tuned fallbacks with explicit policy reporting.",
     ],
   },
   {
@@ -91,7 +91,7 @@ const STAGES: PipelineStage[] = [
     code: "05",
     title: "Coding Agent",
     subtitle: "Delivers verified code straight into your MCP host on Call 1.",
-    metric: "2,101 B 3-tool schema · 32/32 conformance",
+    metric: "1,605 B 3-tool result · 32/32 conformance",
     colorHex: 0x5b9eff,
     accentCss: "var(--structure-text)",
     position: [5.4, 0.15, 0.0],
@@ -470,6 +470,7 @@ export default function PipelineFlow3D() {
     canvas.addEventListener("webglcontextlost", onLost, false);
     canvas.addEventListener("webglcontextrestored", onRestored, false);
 
+    let resizeRaf = 0;
     const resize = () => {
       const r = host.getBoundingClientRect();
       const w = Math.max(280, Math.floor(r.width));
@@ -478,6 +479,13 @@ export default function PipelineFlow3D() {
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+    };
+    const scheduleResize = () => {
+      if (resizeRaf) window.cancelAnimationFrame(resizeRaf);
+      resizeRaf = window.requestAnimationFrame(() => {
+        resizeRaf = 0;
+        resize();
+      });
     };
 
     const raycaster = new THREE.Raycaster();
@@ -540,17 +548,19 @@ export default function PipelineFlow3D() {
     host.addEventListener("wheel", onWheel, { passive: false });
 
     let visible = true;
-    const io = new IntersectionObserver(
-      (entries) => {
-        visible = entries.some((e) => e.isIntersecting);
-      },
-      { threshold: 0.05 }
-    );
-    io.observe(host);
+    let raf = 0;
+    let running = false;
+    let prevNow = performance.now();
+    let elapsed = 0;
+    let uiSyncAccum = 0;
 
-    const ro = new ResizeObserver(resize);
-    ro.observe(host);
-    resize();
+    const stopLoop = () => {
+      if (running) {
+        window.cancelAnimationFrame(raf);
+        raf = 0;
+        running = false;
+      }
+    };
 
     const dummy = new THREE.Object3D();
     const pt = new THREE.Vector3();
@@ -558,105 +568,131 @@ export default function PipelineFlow3D() {
     const targetLookAt = new THREE.Vector3();
     const currentLookAt = new THREE.Vector3(0, 0, 0);
 
-    let raf = 0;
-    let prevNow = performance.now();
-    let elapsed = 0;
-    let uiSyncAccum = 0;
-
     const tick = (now: number) => {
+      if (!visible || document.hidden || contextLost) {
+        running = false;
+        raf = 0;
+        return;
+      }
       const step = Math.min(0.05, Math.max(0.001, (now - prevNow) * 0.001));
       prevNow = now;
+      if (!reduced) elapsed += step;
 
-      if (visible && !document.hidden && !contextLost) {
-        if (!reduced) elapsed += step;
-
-        if (playingRef.current && !reduced) {
-          progressRef.current = (progressRef.current + step * 0.062) % 1;
-          uiSyncAccum += step;
-          if (uiSyncAccum >= 0.07) {
-            uiSyncAccum = 0;
-            const p = progressRef.current;
-            setProgress(p);
-            const nextIdx = Math.min(STAGES.length - 1, Math.round(p * (STAGES.length - 1)));
-            if (nextIdx !== activeIdxRef.current) setActiveIdx(nextIdx);
-          }
+      if (playingRef.current && !reduced) {
+        progressRef.current = (progressRef.current + step * 0.062) % 1;
+        uiSyncAccum += step;
+        if (uiSyncAccum >= 0.07) {
+          uiSyncAccum = 0;
+          const p = progressRef.current;
+          setProgress(p);
+          const nextIdx = Math.min(STAGES.length - 1, Math.round(p * (STAGES.length - 1)));
+          if (nextIdx !== activeIdxRef.current) setActiveIdx(nextIdx);
         }
-
-        const p = progressRef.current;
-        const floatIdx = p * (STAGES.length - 1);
-        const i0 = Math.floor(floatIdx);
-        const i1 = Math.min(STAGES.length - 1, i0 + 1);
-        const frac = floatIdx - i0;
-        const smoothFrac = frac * frac * (3 - 2 * frac);
-        const s0 = STAGES[i0];
-        const s1 = STAGES[i1];
-
-        const zFactor = zoomRef.current;
-        if (camModeRef.current === "overview") {
-          targetCamPos.set(
-            orbitRef.current.yaw * 5.2 + Math.sin(elapsed * 0.25) * 0.35,
-            2.45 * zFactor - orbitRef.current.pitch * 2.6,
-            14.2 * zFactor
-          );
-          targetLookAt.set(0, -0.05, 0);
-        } else {
-          targetCamPos.set(
-            THREE.MathUtils.lerp(s0.cameraFocus[0], s1.cameraFocus[0], smoothFrac) + orbitRef.current.yaw * 3.0,
-            THREE.MathUtils.lerp(s0.cameraFocus[1], s1.cameraFocus[1], smoothFrac) * zFactor - orbitRef.current.pitch * 2.0,
-            THREE.MathUtils.lerp(s0.cameraFocus[2], s1.cameraFocus[2], smoothFrac) * 1.25 * zFactor
-          );
-          targetLookAt.set(
-            THREE.MathUtils.lerp(s0.position[0], s1.position[0], smoothFrac),
-            THREE.MathUtils.lerp(s0.position[1], s1.position[1], smoothFrac),
-            THREE.MathUtils.lerp(s0.position[2], s1.position[2], smoothFrac)
-          );
-        }
-
-        const damp = 1 - Math.exp(-step * 5.6);
-        camera.position.lerp(targetCamPos, damp);
-        currentLookAt.lerp(targetLookAt, damp);
-        camera.lookAt(currentLookAt);
-
-        spline.getPointAt(Math.max(0.01, Math.min(0.99, p)), pt);
-        coralLight.position.lerp(new THREE.Vector3(pt.x, pt.y + 1.15, pt.z + 2.1), damp);
-
-        for (let i = 0; i < modules.length; i++) {
-          const mod = modules[i];
-          const dist = Math.abs(floatIdx - i);
-          const hovered = hoverIdxRef.current === i;
-          const focus = Math.max(hovered ? 0.85 : 0, 1 - dist * 1.1);
-          const targetSc = 0.88 + focus * 0.32;
-          mod.root.scale.lerp(pt.set(targetSc, targetSc, targetSc), damp);
-          mod.spinner.rotation.y = (reduced ? 0.3 : elapsed * (0.42 + focus * 0.55)) + i * 0.55;
-          mod.spinner.position.y = Math.sin((reduced ? 0 : elapsed * 1.4) + i * 1.1) * (0.06 + focus * 0.05);
-          mod.baseMat.opacity = 0.22 + focus * 0.62;
-          for (const em of mod.emissives) em.emissiveIntensity = 0.28 + focus * 0.72;
-          for (const wm of mod.wires) wm.opacity = 0.28 + focus * 0.55;
-        }
-
-        for (let i = 0; i < pulseCount; i++) {
-          const u = ((i / pulseCount) + (reduced ? p : elapsed * 0.16)) % 1;
-          spline.getPointAt(u, pt);
-          const wave = Math.sin(u * Math.PI * 7 + elapsed * 3.4) * 0.065;
-          dummy.position.set(pt.x, pt.y + wave, pt.z + Math.cos(u * Math.PI * 5 + i) * 0.055);
-          const headBoost = Math.abs(u - p) < 0.07 ? 1.7 : 0.82;
-          dummy.scale.setScalar(headBoost);
-          dummy.updateMatrix();
-          pulses.setMatrixAt(i, dummy.matrix);
-        }
-        pulses.instanceMatrix.needsUpdate = true;
-
-        renderer.render(scene, camera);
       }
+
+      const p = progressRef.current;
+      const floatIdx = p * (STAGES.length - 1);
+      const i0 = Math.floor(floatIdx);
+      const i1 = Math.min(STAGES.length - 1, i0 + 1);
+      const frac = floatIdx - i0;
+      const smoothFrac = frac * frac * (3 - 2 * frac);
+      const s0 = STAGES[i0];
+      const s1 = STAGES[i1];
+
+      const zFactor = zoomRef.current;
+      if (camModeRef.current === "overview") {
+        targetCamPos.set(
+          orbitRef.current.yaw * 5.2 + Math.sin(elapsed * 0.25) * 0.35,
+          2.45 * zFactor - orbitRef.current.pitch * 2.6,
+          14.2 * zFactor
+        );
+        targetLookAt.set(0, -0.05, 0);
+      } else {
+        targetCamPos.set(
+          THREE.MathUtils.lerp(s0.cameraFocus[0], s1.cameraFocus[0], smoothFrac) + orbitRef.current.yaw * 3.0,
+          THREE.MathUtils.lerp(s0.cameraFocus[1], s1.cameraFocus[1], smoothFrac) * zFactor - orbitRef.current.pitch * 2.0,
+          THREE.MathUtils.lerp(s0.cameraFocus[2], s1.cameraFocus[2], smoothFrac) * 1.25 * zFactor
+        );
+        targetLookAt.set(
+          THREE.MathUtils.lerp(s0.position[0], s1.position[0], smoothFrac),
+          THREE.MathUtils.lerp(s0.position[1], s1.position[1], smoothFrac),
+          THREE.MathUtils.lerp(s0.position[2], s1.position[2], smoothFrac)
+        );
+      }
+
+      const damp = 1 - Math.exp(-step * 5.6);
+      camera.position.lerp(targetCamPos, damp);
+      currentLookAt.lerp(targetLookAt, damp);
+      camera.lookAt(currentLookAt);
+
+      spline.getPointAt(Math.max(0.01, Math.min(0.99, p)), pt);
+      coralLight.position.lerp(new THREE.Vector3(pt.x, pt.y + 1.15, pt.z + 2.1), damp);
+
+      for (let i = 0; i < modules.length; i++) {
+        const mod = modules[i];
+        const dist = Math.abs(floatIdx - i);
+        const hovered = hoverIdxRef.current === i;
+        const focus = Math.max(hovered ? 0.85 : 0, 1 - dist * 1.1);
+        const targetSc = 0.88 + focus * 0.32;
+        mod.root.scale.lerp(pt.set(targetSc, targetSc, targetSc), damp);
+        mod.spinner.rotation.y = (reduced ? 0.3 : elapsed * (0.42 + focus * 0.55)) + i * 0.55;
+        mod.spinner.position.y = Math.sin((reduced ? 0 : elapsed * 1.4) + i * 1.1) * (0.06 + focus * 0.05);
+        mod.baseMat.opacity = 0.22 + focus * 0.62;
+        for (const em of mod.emissives) em.emissiveIntensity = 0.28 + focus * 0.72;
+        for (const wm of mod.wires) wm.opacity = 0.28 + focus * 0.55;
+      }
+
+      for (let i = 0; i < pulseCount; i++) {
+        const u = ((i / pulseCount) + (reduced ? p : elapsed * 0.16)) % 1;
+        spline.getPointAt(u, pt);
+        const wave = Math.sin(u * Math.PI * 7 + elapsed * 3.4) * 0.065;
+        dummy.position.set(pt.x, pt.y + wave, pt.z + Math.cos(u * Math.PI * 5 + i) * 0.055);
+        const headBoost = Math.abs(u - p) < 0.07 ? 1.7 : 0.82;
+        dummy.scale.setScalar(headBoost);
+        dummy.updateMatrix();
+        pulses.setMatrixAt(i, dummy.matrix);
+      }
+      pulses.instanceMatrix.needsUpdate = true;
+
+      renderer.render(scene, camera);
       raf = window.requestAnimationFrame(tick);
     };
 
+    const startLoop = () => {
+      if (running || !visible || document.hidden || contextLost) return;
+      running = true;
+      prevNow = performance.now();
+      raf = window.requestAnimationFrame(tick);
+    };
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        visible = entries.some((e) => e.isIntersecting);
+        if (visible) startLoop();
+        else stopLoop();
+      },
+      { threshold: 0.05 }
+    );
+    io.observe(host);
+
+    const onVisibility = () => {
+      if (document.hidden) stopLoop();
+      else startLoop();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    const ro = new ResizeObserver(scheduleResize);
+    ro.observe(host);
+    resize();
+
     renderer.render(scene, camera);
-    raf = window.requestAnimationFrame(tick);
+    startLoop();
 
     return () => {
-      window.cancelAnimationFrame(raf);
+      stopLoop();
+      if (resizeRaf) window.cancelAnimationFrame(resizeRaf);
       mq.removeEventListener("change", onMq);
+      document.removeEventListener("visibilitychange", onVisibility);
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);
       host.removeEventListener("pointerdown", onDown);

@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import threading
 import time
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 
@@ -42,8 +43,12 @@ from ontograph.retrieval.contracts import (
     RetrievalRequest,
 )
 from ontograph.retrieval.features import FEATURE_SCHEMA_DIGEST
+from ontograph.retrieval.semantic_onnx import resolve_local_semantic_adapter
 from ontograph.retrieval.service import RetrievalService
-from ontograph.training.features import compute_c1_baseline_score
+from ontograph.training.features import (
+    compute_c1_baseline_score,
+    enforce_direct_anchor_protection,
+)
 from ontograph.workspace import WorkspaceJail
 
 
@@ -77,8 +82,48 @@ class InferenceEngine:
         self._lgb = LightGBMRanker(self.config)
         self._gnn = CompactGNNRanker(self.config)
         self._active_ranker: str | None = None
-        self._retrieval = RetrievalService(cached_graph_provider=cached_graph_provider)
+        self._local_graph_lock = threading.Lock()
+        self._local_graph_cache: OrderedDict[tuple[int, str, str], Any] = OrderedDict()
+        eff_graph_provider = (
+            cached_graph_provider
+            if cached_graph_provider is not None
+            else self._get_local_cached_graph
+        )
+        sem_adapter = (
+            resolve_local_semantic_adapter(cpu_threads=self.config.cpu_threads)
+            if self.config.enable_v2_semantic
+            else None
+        )
+        self._retrieval = RetrievalService(
+            encoder=sem_adapter,
+            cached_graph_provider=eff_graph_provider,
+        )
         self._input_processor = InputProcessor(limits=input_limits)
+
+    def _get_local_cached_graph(
+        self,
+        _cache_dir: Path,
+        generation: int,
+        manifest_sha: str,
+        graph_dir: Path,
+        validate_checksums: bool,
+    ) -> Any:
+        """Reuse immutable mmap GraphReader across stages when no external provider is set."""
+        from ontograph.graph.reader import GraphReader
+
+        key = (int(generation), str(manifest_sha), str(graph_dir))
+        with self._local_graph_lock:
+            cached = self._local_graph_cache.get(key)
+            if cached is not None and graph_dir.is_dir():
+                self._local_graph_cache.move_to_end(key)
+                return cached
+        reader = GraphReader(graph_dir, validate_checksums=validate_checksums)
+        with self._local_graph_lock:
+            self._local_graph_cache[key] = reader
+            self._local_graph_cache.move_to_end(key)
+            while len(self._local_graph_cache) > 2:
+                self._local_graph_cache.popitem(last=False)
+        return reader
 
     @property
     def active_ranker(self) -> str | None:
@@ -540,12 +585,24 @@ class InferenceEngine:
         *,
         mode: RankingMode | str | None = None,
         cache_dir: str | Path | None = None,
+        route_plan: Any | None = None,
+        exec_state: Any | None = None,
+        pre_processed: Any | None = None,
+        cancel_event: threading.Event | None = None,
+        deadline_monotonic: float | None = None,
+        deterministic_offline: bool | None = None,
     ) -> LocateResult:
         """Process untrusted input safely (Phase 4B), retrieve, and rank (Phase 4A).
 
         Never auto-authorizes `log_path.parent`; local log files are permitted strictly inside
         `workspace_root` or explicitly configured `diagnostic_input.authorized_log_roots`.
         """
+        from ontograph.intelligence.contracts import (
+            EscalationReason,
+            ExecutionRoute,
+            RetrievalStage,
+        )
+
         t_total = time.perf_counter()
         req_mode = (
             self.config.default_mode
@@ -568,6 +625,71 @@ class InferenceEngine:
                 edge_rel=np.zeros(0, dtype=np.int8),
                 edge_conf=np.zeros(0, dtype=np.float32),
             )
+
+        def _cancelled_result() -> LocateResult:
+            if exec_state is not None:
+                exec_state.cancelled = True
+            _, rmeta_c = self._run_light(
+                _empty_inputs("cancelled"),
+                requested_mode=req_mode,
+                degraded=False,
+                fallback_reason=None,
+                ranking_t0=time.perf_counter(),
+                selection_reason="cancelled_before_execution",
+            )
+            return LocateResult(
+                snapshot_id="",
+                generation=0,
+                workspace_id="",
+                retrieval_status="CANCELLED",
+                evidence_strength="none",
+                regime="ordinary_nl",
+                degraded_reasons=("request_cancelled",),
+                candidates=(),
+                ranking=rmeta_c,
+                retrieval_ms=0.0,
+                total_ms=round((time.perf_counter() - t_total) * 1000.0, 4),
+                projected_nodes=0,
+                projected_edges=0,
+                total_pool_size=0,
+                query_compacted=False,
+                input_summary=None,
+            )
+
+        def _deadline_result() -> LocateResult:
+            if exec_state is not None:
+                exec_state.deadline_exhausted = True
+            _, rmeta_d = self._run_light(
+                _empty_inputs("deadline_exceeded"),
+                requested_mode=req_mode,
+                degraded=True,
+                fallback_reason=None,
+                ranking_t0=time.perf_counter(),
+                selection_reason="deadline_exhausted_skipped_ml",
+            )
+            return LocateResult(
+                snapshot_id="",
+                generation=0,
+                workspace_id="",
+                retrieval_status="DEADLINE_EXCEEDED",
+                evidence_strength="none",
+                regime="ordinary_nl",
+                degraded_reasons=("deadline_exhausted",),
+                candidates=(),
+                ranking=rmeta_d,
+                retrieval_ms=0.0,
+                total_ms=round((time.perf_counter() - t_total) * 1000.0, 4),
+                projected_nodes=0,
+                projected_edges=0,
+                total_pool_size=0,
+                query_compacted=False,
+                input_summary=None,
+            )
+
+        if cancel_event is not None and cancel_event.is_set():
+            return _cancelled_result()
+        if deadline_monotonic is not None and time.monotonic() >= deadline_monotonic:
+            return _deadline_result()
 
         ws_raw = str(workspace_root)
         if not ws_raw or "://" in ws_raw or "\x00" in ws_raw:
@@ -614,12 +736,44 @@ class InferenceEngine:
                 input_summary=None,
             )
 
-        deadline_mono = time.monotonic() + (diagnostic_input.deadline_ms / 1000.0)
-        processed = self._input_processor.process(
-            diagnostic_input,
-            workspace_root=canon_ws,
-            deadline_monotonic=deadline_mono,
+        det_offline = bool(deterministic_offline)
+        eff_deadline_mono = (
+            None
+            if det_offline
+            else (
+                deadline_monotonic
+                if deadline_monotonic is not None
+                else (time.monotonic() + (diagnostic_input.deadline_ms / 1000.0))
+            )
         )
+        total_budget_s = (
+            max(0.001, eff_deadline_mono - time.monotonic())
+            if eff_deadline_mono is not None
+            else (diagnostic_input.deadline_ms / 1000.0)
+        )
+        work_deadline_mono = (
+            eff_deadline_mono - min(0.035, total_budget_s * 0.2)
+            if eff_deadline_mono is not None
+            else None
+        )
+        t_inp = time.perf_counter()
+        if pre_processed is not None:
+            processed = pre_processed
+        elif exec_state is not None and exec_state.cached_processed is not None:
+            processed = exec_state.cached_processed
+        else:
+            processed = self._input_processor.process(
+                diagnostic_input,
+                workspace_root=canon_ws,
+                deadline_monotonic=work_deadline_mono,
+            )
+            if exec_state is not None:
+                exec_state.cached_processed = processed
+                exec_state.mark_stage(
+                    RetrievalStage.INPUT_PROCESSING, (time.perf_counter() - t_inp) * 1000.0
+                )
+                if processed.is_bug_diagnostic:
+                    exec_state.mark_stage(RetrievalStage.DIAGNOSTIC_DISTILLATION, 0.0)
         summary = processed.to_compact_summary()
         if processed.status == InputStatus.REJECTED:
             _, rmeta = self.rank(_empty_inputs("rejected_input"), mode=req_mode)
@@ -642,9 +796,37 @@ class InferenceEngine:
                 input_summary=summary,
             )
 
+        if cancel_event is not None and cancel_event.is_set():
+            return _cancelled_result()
+        if eff_deadline_mono is not None and time.monotonic() >= eff_deadline_mono:
+            return _deadline_result()
+
         verified_log_path = processed.source_provenance.get("verified_log_path")
         # User assertions stay distinct; extracted evidence flows via precompiled_diagnostics
         # so the large diagnostic input is never compiled twice.
+        plan = route_plan
+        adaptive_on = bool(plan is not None and plan.adaptive_enabled)
+        has_direct_frame_or_anchor = bool(
+            processed.user_assertions.explicit_paths
+            or (adaptive_on and processed.user_assertions.explicit_symbols)
+            or any(not f.frame.third_party_hint for f in processed.frames)
+        )
+        plan_allows_sem = plan is None or plan.allows(RetrievalStage.SEMANTIC_RETRIEVAL)
+        use_v2_sem = bool(
+            self.config.enable_v2_semantic
+            and req_mode != RankingMode.LIGHT
+            and plan_allows_sem
+            and not has_direct_frame_or_anchor
+        )
+        rem_ms = (
+            max(1.0, (eff_deadline_mono - time.monotonic()) * 1000.0)
+            if eff_deadline_mono is not None
+            else diagnostic_input.deadline_ms
+        )
+        plan_allows_graph = plan is None or plan.allows(RetrievalStage.DEPENDENCY_GRAPH)
+        ret_profile = (
+            RetrievalProfile.DEFAULT if plan_allows_graph else RetrievalProfile.LEXICAL
+        )
         req = RetrievalRequest(
             workspace_root=str(canon_ws),
             cache_dir=str(cache_dir) if cache_dir is not None else None,
@@ -656,32 +838,124 @@ class InferenceEngine:
             log_path=str(verified_log_path) if verified_log_path else None,
             authorized_log_roots=diagnostic_input.authorized_log_roots,
             session_id=diagnostic_input.session_id,
-            profile=RetrievalProfile.DEFAULT,
+            profile=ret_profile,
             include_tests=diagnostic_input.include_tests,
             include_docs=diagnostic_input.include_docs,
-            enable_semantic=False,
-            deadline_ms=diagnostic_input.deadline_ms,
+            enable_semantic=use_v2_sem,
+            deadline_ms=rem_ms,
             limit=max(1, min(200, int(diagnostic_input.limit))),
         )
+        task_hint_str: str | None = None
+        if plan is not None:
+            ti_val = str(plan.task_intent.value)
+            if plan.route == ExecutionRoute.DIAGNOSTIC_LOCALIZATION:
+                task_hint_str = "diagnostic"
+            elif ti_val in ("refactoring", "change_impact"):
+                task_hint_str = "refactoring"
+            elif ti_val == "feature_implementation":
+                task_hint_str = "feature"
+            elif ti_val == "bug_localization":
+                task_hint_str = "bug"
         t_ret = time.perf_counter()
         resp, _packed, feat_bundle = self._retrieval.retrieve(
             req,
+            cancel_event=cancel_event,
+            deadline_monotonic=eff_deadline_mono,
             emit_projection=True,
             emit_features=True,
             include_reverse_edges=True,
-            deterministic_offline=True,
+            deterministic_offline=det_offline,
             precompiled_diagnostics=processed.compiled_diagnostics,
+            task_hint=task_hint_str,
+            graph_rrf_weight=self.config.graph_rrf_weight,
+            max_semantic_candidates=self.config.max_semantic_candidates,
+            enable_bounded_semantic=self.config.enable_bounded_semantic,
         )
         retrieval_ms = (time.perf_counter() - t_ret) * 1000.0
+
+        # Evidence-driven escalation when diagnostic anchors didn't resolve any repo file (C.4/C.8).
+        if (
+            adaptive_on
+            and plan is not None
+            and plan.route == ExecutionRoute.DIAGNOSTIC_LOCALIZATION
+            and exec_state is not None
+            and not use_v2_sem
+            and self.config.enable_v2_semantic
+            and req_mode != RankingMode.LIGHT
+            and (feat_bundle is None or resp.counts.enumerated_exact == 0)
+            and (cancel_event is None or not cancel_event.is_set())
+            and (work_deadline_mono is None or time.monotonic() < work_deadline_mono)
+        ):
+            from ontograph.intelligence.router import AdaptiveOptimizationController
+
+            esc_dec = AdaptiveOptimizationController(enabled=True).escalate(
+                exec_state,
+                EscalationReason.DIAGNOSTIC_ANCHOR_INSUFFICIENT,
+                prefer_bug_hybrid=True,
+            )
+            if esc_dec is not None and esc_dec.allows(RetrievalStage.SEMANTIC_RETRIEVAL):
+                plan = esc_dec
+                use_v2_sem = True
+                rem_ms_esc = (
+                    max(1.0, (eff_deadline_mono - time.monotonic()) * 1000.0)
+                    if eff_deadline_mono is not None
+                    else diagnostic_input.deadline_ms
+                )
+                req_esc = RetrievalRequest(
+                    workspace_root=req.workspace_root,
+                    cache_dir=req.cache_dir,
+                    query_text=req.query_text,
+                    explicit_paths=req.explicit_paths,
+                    explicit_symbols=req.explicit_symbols,
+                    explicit_routes=req.explicit_routes,
+                    stack_text="",
+                    log_path=req.log_path,
+                    authorized_log_roots=req.authorized_log_roots,
+                    session_id=req.session_id,
+                    profile=ret_profile,
+                    include_tests=req.include_tests,
+                    include_docs=req.include_docs,
+                    enable_semantic=True,
+                    deadline_ms=rem_ms_esc,
+                    limit=req.limit,
+                )
+                t_ret2 = time.perf_counter()
+                resp, _packed, feat_bundle = self._retrieval.retrieve(
+                    req_esc,
+                    cancel_event=cancel_event,
+                    deadline_monotonic=eff_deadline_mono,
+                    emit_projection=True,
+                    emit_features=True,
+                    include_reverse_edges=True,
+                    deterministic_offline=det_offline,
+                    precompiled_diagnostics=processed.compiled_diagnostics,
+                    task_hint=task_hint_str,
+                    graph_rrf_weight=self.config.graph_rrf_weight,
+                    max_semantic_candidates=self.config.max_semantic_candidates,
+                    enable_bounded_semantic=self.config.enable_bounded_semantic,
+                )
+                retrieval_ms += (time.perf_counter() - t_ret2) * 1000.0
+
+        if exec_state is not None:
+            exec_state.mark_stage(RetrievalStage.LEXICAL_BM25, retrieval_ms)
+            if plan_allows_graph:
+                exec_state.mark_stage(RetrievalStage.DEPENDENCY_GRAPH, 0.0)
+            if use_v2_sem:
+                exec_state.mark_stage(RetrievalStage.SEMANTIC_RETRIEVAL, 0.0)
 
         degraded_base = list(resp.degraded_reasons)
         for w in processed.warnings:
             if w not in degraded_base:
                 degraded_base.append(w)
 
+        if cancel_event is not None and cancel_event.is_set():
+            return _cancelled_result()
+
         if feat_bundle is None:
             _, rmeta = self.rank(_empty_inputs(resp.request_id), mode=req_mode)
             total_ms = (time.perf_counter() - t_total) * 1000.0
+            if exec_state is not None and resp.status.value == "DEADLINE_EXCEEDED":
+                exec_state.deadline_exhausted = True
             return LocateResult(
                 snapshot_id=resp.snapshot_id,
                 generation=resp.generation,
@@ -705,13 +979,227 @@ class InferenceEngine:
             query_id=resp.request_id,
             feature_bundle=feat_bundle,
         )
-        scores, rmeta = self.rank(inputs, mode=req_mode)
+        t_rk = time.perf_counter()
+        direct_anchor_cnt = int(np.sum(inputs.is_direct_anchor > 0.5))
+        skip_ml_for_single_diag = (
+            adaptive_on
+            and plan is not None
+            and plan.route == ExecutionRoute.DIAGNOSTIC_LOCALIZATION
+            and req_mode == RankingMode.AUTO
+            and direct_anchor_cnt == 1
+            and inputs.num_candidates >= 1
+            and bool(inputs.is_direct_anchor[0] > 0.5)
+        )
+        if adaptive_on and plan is not None and req_mode == RankingMode.AUTO and not plan.allows(
+            RetrievalStage.GNN_RANKING
+        ):
+            scores, rmeta = self._run_light(
+                inputs,
+                requested_mode=req_mode,
+                degraded=False,
+                fallback_reason=None,
+                ranking_t0=t_rk,
+                selection_reason=f"auto_selected_light_c1:{plan.reason_code}",
+            )
+        elif skip_ml_for_single_diag:
+            scores, rmeta = self._run_light(
+                inputs,
+                requested_mode=req_mode,
+                degraded=False,
+                fallback_reason=None,
+                ranking_t0=t_rk,
+                selection_reason="auto_selected_light_c1:diagnostic_single_verified_anchor",
+            )
+        elif (
+            work_deadline_mono is not None
+            and req_mode != RankingMode.LIGHT
+            and (work_deadline_mono - time.monotonic()) < 0.015
+        ):
+            if exec_state is not None:
+                exec_state.deadline_exhausted = True
+            fb_reason = (
+                "deadline_exceeded_graph_fallback"
+                if req_mode == RankingMode.GRAPH
+                else "deadline_budget_fallback_to_light"
+            )
+            scores, rmeta = self._run_light(
+                inputs,
+                requested_mode=req_mode,
+                degraded=True,
+                fallback_reason=fb_reason,
+                ranking_t0=t_rk,
+                selection_reason=fb_reason,
+            )
+        else:
+            scores, rmeta = self.rank(inputs, mode=req_mode)
+
+        if exec_state is not None:
+            rk_ms = (time.perf_counter() - t_rk) * 1000.0
+            if rmeta.actual_ranker == "compact_gnn":
+                exec_state.mark_stage(RetrievalStage.GNN_RANKING, rk_ms)
+            elif rmeta.actual_ranker == "lgb_tuned":
+                exec_state.mark_stage(RetrievalStage.LIGHTGBM_RANKING, rk_ms)
+            else:
+                exec_state.mark_stage(RetrievalStage.DETERMINISTIC_RANKING, rk_ms)
         base_scores = (
             compute_c1_baseline_score(inputs.features)
             if inputs.num_candidates > 0
             else np.zeros(0, dtype=np.float32)
         )
         pool_by_fid = {c.file_id: c for c in resp.full_pool}
+        # Phase 1.3: Bounded post-GNN semantic fusion (zero retraining, zero features.py diff).
+        if use_v2_sem and len(scores) > 1:
+            sem_vals = np.array(
+                [
+                    max(0.0, float(pool_by_fid[fid].semantic_score or 0.0))
+                    if fid in pool_by_fid and pool_by_fid[fid].semantic_score is not None
+                    else 0.0
+                    for fid in inputs.file_ids
+                ],
+                dtype=np.float64,
+            )
+            max_sem = float(np.max(sem_vals)) if sem_vals.size else 0.0
+            if max_sem > 1e-6:
+                min_sem = float(np.min(sem_vals))
+                sem_norm = (
+                    (sem_vals - min_sem) / (max_sem - min_sem)
+                    if (max_sem - min_sem) > 1e-6
+                    else (sem_vals / max_sem)
+                )
+                s_arr_f = np.asarray(scores, dtype=np.float64)
+                s_lo = float(np.min(s_arr_f))
+                s_hi = float(np.max(s_arr_f))
+                s_span = max(0.25, s_hi - s_lo)
+                bm25_hits = [
+                    c for c in resp.full_pool if c.bm25_rank is not None and c.bm25_rank <= 5
+                ]
+                is_weak_lex = (
+                    resp.regime == "vague_or_zero_overlap"
+                    or len(bm25_hits) == 0
+                    or (
+                        len(bm25_hits) >= 2
+                        and abs(bm25_hits[0].score - bm25_hits[1].score) < 0.05
+                    )
+                )
+                sem_weight = 0.42 if is_weak_lex else 0.16
+                fused = s_arr_f.copy()
+                for idx_i in range(len(fused)):
+                    if bool(inputs.is_direct_anchor[idx_i] > 0.5):
+                        continue
+                    if sem_norm[idx_i] > 0.0:
+                        fused[idx_i] += sem_weight * s_span * float(sem_norm[idx_i])
+                scores = fused.astype(scores.dtype, copy=False)
+
+        # Phase 1.4 / D.8 / E.3: Bounded lifted PPR strictly clamped to work_deadline_mono.
+        lifted_allowed = plan is None or plan.allows(RetrievalStage.LIFTED_PROPAGATION)
+        lifted_time_ok = (
+            work_deadline_mono is None or (work_deadline_mono - time.monotonic()) >= 0.008
+        )
+        if (
+            self.config.enable_lifted_graph
+            and lifted_allowed
+            and lifted_time_ok
+            and (cancel_event is None or not cancel_event.is_set())
+            and len(scores) > 1
+            and req_mode != RankingMode.LIGHT
+        ):
+            t_lift = time.perf_counter()
+            try:
+                from ontograph.graph.lifted import (
+                    build_lifted_file_subgraph,
+                    compute_personalized_lifted_pagerank,
+                    propagate_lifted_scores,
+                )
+                from ontograph.snapshots import pin_snapshot
+
+                top_order = deterministic_rank_order(scores)
+                top_fids_l = [inputs.file_ids[int(i)] for i in top_order[:80].tolist()]
+                lifted_dl = (
+                    min(time.monotonic() + 0.025, work_deadline_mono)
+                    if work_deadline_mono is not None
+                    else (time.monotonic() + 0.025)
+                )
+                lifted_snap = pin_snapshot(
+                    canon_ws,
+                    cache_dir=Path(cache_dir) if cache_dir is not None else None,
+                    cached_graph_provider=self._retrieval._cached_graph_provider,
+                )
+                try:
+                    lifted_g = build_lifted_file_subgraph(
+                        lifted_snap,
+                        top_fids_l,
+                        max_nodes_per_file=128,
+                        deadline_monotonic=lifted_dl,
+                        cancel_event=cancel_event,
+                    )
+                finally:
+                    lifted_snap.close()
+                if lifted_g.edges and (cancel_event is None or not cancel_event.is_set()):
+                    s_arr = np.asarray(scores, dtype=np.float64)
+                    s_min = float(np.min(s_arr))
+                    s_max = float(np.max(s_arr))
+                    s_span = max(0.25, s_max - s_min)
+                    seed_map = {
+                        inputs.file_ids[int(i)]: max(0.0, float(s_arr[int(i)]) - s_min)
+                        for i in top_order[:80].tolist()
+                    }
+                    if self.config.enable_lifted_ppr:
+                        ppr_raw, ppr_meta = compute_personalized_lifted_pagerank(
+                            lifted_g,
+                            seed_map,
+                            alpha=0.65,
+                            reverse_weight=0.35,
+                            max_iter=60,
+                            tol=1e-5,
+                            deadline_monotonic=lifted_dl,
+                            cancel_event=cancel_event,
+                        )
+                        anchor_fids = {
+                            inputs.file_ids[int(j)]
+                            for j in range(len(inputs.file_ids))
+                            if bool(inputs.is_direct_anchor[j] > 0.5)
+                        }
+                        if ppr_meta.graph_transfer is not None and ppr_meta.graph_transfer.size:
+                            raw_flow = {
+                                lifted_g.file_ids[k]: float(ppr_meta.graph_transfer[k])
+                                for k in range(len(lifted_g.file_ids))
+                                if ppr_meta.graph_transfer[k] > 1e-12
+                                and lifted_g.file_ids[k] not in anchor_fids
+                            }
+                        else:
+                            raw_flow = {
+                                k: v for k, v in ppr_raw.items() if k not in anchor_fids
+                            }
+                        max_pr = max(raw_flow.values(), default=0.0)
+                        prop_map = (
+                            {k: v / max_pr for k, v in raw_flow.items()}
+                            if max_pr > 1e-12
+                            else {}
+                        )
+                    else:
+                        prop_map = propagate_lifted_scores(lifted_g, seed_map, steps=2, alpha=0.22)
+                    if prop_map:
+                        adj_l = s_arr.copy()
+                        anchor_mask = inputs.is_direct_anchor > 0.5
+                        min_anchor = (
+                            float(np.min(s_arr[anchor_mask])) if bool(np.any(anchor_mask)) else None
+                        )
+                        for idx_i, fid_i in enumerate(inputs.file_ids):
+                            if bool(anchor_mask[idx_i]):
+                                continue
+                            p_val = prop_map.get(fid_i, 0.0)
+                            if p_val > 0.0:
+                                boosted = adj_l[idx_i] + 0.14 * s_span * p_val
+                                if min_anchor is not None and boosted >= min_anchor:
+                                    boosted = min_anchor - 1e-4
+                                adj_l[idx_i] = boosted
+                        scores = adj_l.astype(scores.dtype, copy=False)
+            except Exception:
+                pass
+            if exec_state is not None:
+                exec_state.mark_stage(
+                    RetrievalStage.LIFTED_PROPAGATION, (time.perf_counter() - t_lift) * 1000.0
+                )
         if len(scores) > 1 and req_mode != RankingMode.LIGHT:
             from ontograph.retrieval.lexical import (
                 extract_query_path_tokens,
@@ -741,6 +1229,11 @@ class InferenceEngine:
                         elif adj_scores[idx_i] > 0.0:
                             adj_scores[idx_i] *= 1.0 + path_bonus
                 scores = adj_scores.astype(scores.dtype, copy=False)
+        # Strictly enforce direct-anchor protection so residual rankers never drop exact anchors
+        if len(scores) > 1 and bool(np.any(inputs.is_direct_anchor > 0.5)):
+            scores = enforce_direct_anchor_protection(
+                scores, inputs.is_direct_anchor
+            ).astype(scores.dtype, copy=False)
         order = deterministic_rank_order(scores)
         if not diagnostic_input.include_docs and len(order) > 1:
             from ontograph.retrieval.lexical import (
@@ -838,6 +1331,11 @@ class InferenceEngine:
         include_docs: bool = False,
         deadline_ms: float = 1500.0,
         limit: int = 10,
+        route_plan: Any | None = None,
+        exec_state: Any | None = None,
+        cancel_event: threading.Event | None = None,
+        deadline_monotonic: float | None = None,
+        deterministic_offline: bool | None = None,
     ) -> LocateResult:
         """Backward-compatible live localization entrypoint routed through Phase 4B inputs."""
         inp = DiagnosticInput(
@@ -855,7 +1353,17 @@ class InferenceEngine:
             deadline_ms=deadline_ms,
             limit=limit,
         )
-        return self.locate_input(workspace_root, inp, mode=mode, cache_dir=cache_dir)
+        return self.locate_input(
+            workspace_root,
+            inp,
+            mode=mode,
+            cache_dir=cache_dir,
+            route_plan=route_plan,
+            exec_state=exec_state,
+            cancel_event=cancel_event,
+            deadline_monotonic=deadline_monotonic,
+            deterministic_offline=deterministic_offline,
+        )
 
 
 __all__ = ["InferenceEngine"]

@@ -1,13 +1,13 @@
 # OntoGraph MCP Compatibility Matrix
 
-All clients connect to **one universal OntoGraph MCP server** (`ontograph serve`) supporting both **`compact`** (3 tools, `1,754 B` wire `tools/list`) and **`full`** (7 tools, `4,753 B` wire `tools/list`) profiles plus Token-Native Markdown (`--wire-format markdown`, `<= 9,800 B` inline). Only the client config differs (`ontograph mcp-config --client <id> --workspace <path>`).
+All clients connect to **one universal OntoGraph MCP server** (`ontograph serve`) supporting both **`compact`** (3 tools, `1,605 B` `tools/list` result / `1,639 B` JSON-RPC envelope `<= 1,900 B`) and **`full`** (7 tools, `4,753 B` wire `tools/list`) profiles plus Token-Native Markdown (`--wire-format markdown`, `<= 9,800 B` inline). Only the client config differs (`ontograph mcp-config --client <id> --workspace <path>`).
 
 | Client | `mcp-config` ID | Default Config Path | Root Key / Format | Primary Transport | Verification Status |
 | --- | --- | --- | --- | --- | --- |
 | **Generic MCP SDK v2 (`2026-07-28`)** | `generic` | `mcp.json` | `mcpServers` (JSON) | `stdio`, `streamable-http` | **Protocol + Conformance-tested** (`mcp==2.4.0` + `@modelcontextprotocol/conformance@0.2.0`: `32/32` applicable checks) |
 | **Generic MCP Legacy (`2025-11-25`)** | `generic` | `mcp.json` | `mcpServers` (JSON) | `stdio`, `streamable-http` | **Protocol + Conformance-tested** (`tools-list` `3/3`, `dns-rebinding-protection` `2/2`; `output_mode="text"` tested) |
 | **Google Antigravity (`agy`)** | `antigravity` | `~/.gemini/config/mcp_config.json` | `mcpServers` (JSON, `"disabled": false`) | `stdio`, `streamable-http` | **Live headless A/B verified** (`agy` CLI + `gemini-helium-medium`, `compact` + `markdown` + `GEMINI.md` rules: Call-1 pickup across all tested unguided runs, matched baseline task correctness across `sqlalchemy`, `nestjs`, `PostHog`; interactive GUI untested) |
-| **OpenCode** | `opencode` | `opencode.json` | `mcp.servers.<name>` (`type: "local"` / `"remote"`) | `stdio`, `streamable-http` | **Live-connected (API + CLI)** (`opencode v2.6.6`: connected over `stdio` and `streamable-http`, reconnect `204`, `✓ ontograph connected`) |
+| **OpenCode** | `opencode` | `opencode.json` | `mcp.servers.<name>` (`type: "local"` / `"remote"`) | `stdio`, `streamable-http` | **Live-verified (MCP + plugin + real LLM)** (`opencode v2.6.6`: MCP Code Mode + native `execute.after` plugin verified end-to-end; 48 matched live trials in Phase J) |
 | **VS Code / GitHub Copilot** | `vscode` | `.vscode/mcp.json` *(portable: `~/.copilot/mcp-config.json`)* | `servers` / `mcpServers` | `stdio`, `streamable-http` | **Partially verified** (`1.151.1` installed; `--add-mcp` & `vscode:mcp/install` supported; GUI LLM turn untested) |
 | **OpenAI Codex** | `codex` | `~/.codex/config.toml` | `[mcp_servers.ontograph]` (TOML) | `stdio`, `streamable-http` | **Config-CLI verified** (`codex-cli 0.179.0`: exact TOML match, `enabled`; LLM turn untested) |
 | **Cursor** | `cursor` | `.cursor/mcp.json` or `~/.cursor/mcp.json` | `mcpServers` (JSON) | `stdio`, `streamable-http` | **Documentation-verified** *(not GUI-tested here)* |

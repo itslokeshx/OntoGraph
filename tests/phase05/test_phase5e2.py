@@ -142,6 +142,10 @@ def test_dynamic_stdio_first_call(tmp_path):
             str(parent),
             "--cache-dir",
             str(tmp_path / "cache"),
+            "--tool-profile",
+            "full",
+            "--wire-format",
+            "json",
             "--no-live-sync",
         ],
     )
@@ -185,6 +189,10 @@ def test_stdio_schema_recovery(fixture):
             str(repo),
             "--cache-dir",
             str(cache),
+            "--tool-profile",
+            "full",
+            "--wire-format",
+            "json",
             "--no-live-sync",
         ],
     )

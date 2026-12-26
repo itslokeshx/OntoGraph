@@ -365,10 +365,13 @@ def discover_inventory(
     root_pref_cmp = root_cmp if root_cmp.endswith(os.sep) else root_cmp + os.sep
     cache_inside_root = bool(cache_cmp and cache_cmp.startswith(root_pref_cmp))
 
-    seen_real_dirs: set[tuple[int, int]] = set()
+    seen_real_dirs: set[tuple[int, int] | str] = set()
     try:
         root_st = os.stat(jail.root)
-        seen_real_dirs.add((root_st.st_dev, root_st.st_ino))
+        if root_st.st_ino != 0:
+            seen_real_dirs.add((root_st.st_dev, root_st.st_ino))
+        else:
+            seen_real_dirs.add(os.path.normcase(real_root))
     except OSError:
         pass
 
@@ -596,7 +599,19 @@ def discover_inventory(
                         )
                         continue
 
-                dir_key = (lst.st_dev, lst.st_ino)
+                dir_key: tuple[int, int] | str
+                if lst.st_ino != 0:
+                    dir_key = (lst.st_dev, lst.st_ino)
+                else:
+                    try:
+                        full_st = os.stat(dirent.path)
+                        dir_key = (
+                            (full_st.st_dev, full_st.st_ino)
+                            if full_st.st_ino != 0
+                            else os.path.normcase(os.path.realpath(dirent.path))
+                        )
+                    except OSError:
+                        dir_key = os.path.normcase(os.path.realpath(dirent.path))
                 if dir_key in seen_real_dirs:
                     pruned_dirs.add(rel_path)
                     entries.append(

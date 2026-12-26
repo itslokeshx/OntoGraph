@@ -4,6 +4,7 @@
   [string]$Prefix = "",
   [string]$BinDir = "",
   [string]$From = "",
+  [switch]$WithGrammars,
   [switch]$DryRun,
   [switch]$VerifyOnly,
   [switch]$SkipDoctor,
@@ -80,13 +81,14 @@ if (-not (Test-Path $From)) {
 }
 $FromResolved = (Resolve-Path $From).Path.TrimEnd("\", "/")
 $FromItem = Get-Item $FromResolved
+$Extras = if ($WithGrammars) { "mcp,grammars" } else { "mcp" }
 if ($FromItem.PSIsContainer) {
   if (-not (Test-Path (Join-Path $FromResolved "pyproject.toml"))) {
     throw "-From directory does not contain pyproject.toml: $FromResolved"
   }
-  $InstallTarget = "${FromResolved}[mcp]"
+  $InstallTarget = "${FromResolved}[${Extras}]"
 } elseif ($FromResolved.ToLower().EndsWith(".whl")) {
-  $InstallTarget = "${FromResolved}[mcp]"
+  $InstallTarget = "${FromResolved}[${Extras}]"
 } else {
   throw "-From must be a local OntoGraph checkout directory or .whl file: $FromResolved"
 }
@@ -285,6 +287,12 @@ try {
     }
   }
 
+  $ModelSrc = Join-Path $FromResolved "artifacts\models\compact_typed_s42_full_v1"
+  if ($FromItem.PSIsContainer -and (Test-Path $ModelSrc)) {
+    $ModelsRoot = Join-Path $Prefix "models"
+    Invoke-Checked $Wrapper @("setup-gnn", "--from", $ModelSrc, "--models-root", $ModelsRoot) "setup-gnn"
+  }
+
   Write-InstallState "complete" "ok"
 } catch {
   if (Test-Path $StageDir) { Remove-Item -Recurse -Force $StageDir -ErrorAction SilentlyContinue }
@@ -313,5 +321,5 @@ if (-not ($pathEntries -contains $normBin)) {
 }
 
 if (-not $NoSetupHint) {
-  Write-Host "  Next: run '$Wrapper setup --client <ide> --workspace C:\path\to\project' (or add --dynamic)."
+  Write-Host "  Next: run '$Wrapper setup' to connect your coding agent(s) and select your projects folder."
 }

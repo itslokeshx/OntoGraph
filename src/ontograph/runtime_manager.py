@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import venv
+from collections.abc import Iterator
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -27,10 +28,12 @@ from ontograph.inference.artifacts import (
 from ontograph.inference.config import (
     DEFAULT_COMPACT_GNN_BUNDLE_REL,
     DEFAULT_LIGHTGBM_BUNDLE_REL,
+    DEFAULT_MAX_ARTIFACT_BYTES,
     InferenceConfig,
     resolve_compact_gnn_bundle_dir,
     resolve_lightgbm_bundle_dir,
 )
+from ontograph.inference.contracts import ArtifactVerificationError
 
 RuntimeTier = Literal["light", "lightgbm", "ml-cpu"]
 PYTORCH_CPU_INDEX_URL = "https://download.pytorch.org/whl/cpu"
@@ -42,6 +45,124 @@ PINNED_ML_CPU_SPECS: tuple[str, ...] = (
     "pyyaml==6.0.5",
 )
 _PIN_RE = re.compile(r"^[A-Za-z0-9_.-]+==[A-Za-z0-9_.+-]+$")
+_URL_SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]{1,15}:/")
+
+
+def _looks_like_remote_url(raw: str) -> bool:
+    return "://" in raw or bool(_URL_SCHEME_RE.match(raw.strip()))
+
+# Pinned expected SHA-256 digests from frozen `artifacts/models/compact_typed_s42_full_v1/`.
+FROZEN_COMPACT_GNN_FILE_SHA256: dict[str, str] = {
+    "gnn_config.json": "af2e327b9d5d6fa0cb09f5c4856905b669f491ae4a9a8e8ae1ab09972a47d3c3",
+    "gnn_feature_schema.json": "9d364e513f77a9709a21751257376fb64dcac40f734eee781fa392469c775bda",
+    "gnn_model_manifest.json": "7b776c5718b3dc34fe898843c8716c7550a67e7d6b8806c8be429d3487842d0a",
+    "gnn_preprocessing.json": "3e0ce67d8c80374ee35388facebec55f3238bfe7782aef09948437f4daa90823",
+    "gnn_training_history.json": "46cc2491ef876376eb7972e2d426cf95999682b63841e082a86e74fe5638eceb",
+    "gnn_validation_metrics.json": (
+        "bd9bb4a59809fd5e2d2507287167286fb1dce5e74785604efb1cb8a2479fa84b"
+    ),
+    "ontograph_compact.npz": "b9be7bbd6239f129db46933952f4eea0f999bd2e15068fd30f60eac83eb67640",
+    "ontograph_compact.safetensors": (
+        "5a575673d85283d09fd8826fd4c68da46546ae50e56e6438661c5ed9969ea5a8"
+    ),
+    "ontograph_compact_tensors.json": (
+        "8a6c53166795ef6085ba719bdce937e138578b6d3a63620ef050404a97d23ef4"
+    ),
+}
+GNN_ONLINE_REDISTRIBUTION_APPROVED: bool = False
+GNN_ONLINE_BLOCKER_REASON: str = (
+    "Online GNN weight provisioning is blocked because upstream dataset redistribution rights "
+    "remain unresolved (license_commit_verified=False; see docs/release/licensing_review.md). "
+    "Provision verified local weights with `ontograph setup-gnn --from <local_dir>`."
+)
+
+
+@contextlib.contextmanager
+def provisioning_lock(lock_dir: Path, lock_name: str = ".provision.lock") -> Iterator[None]:
+    """Cross-process exclusive lock serializing model installation and atomic activation."""
+    lock_dir.mkdir(parents=True, exist_ok=True)
+    with contextlib.suppress(OSError):
+        os.chmod(lock_dir, 0o700)
+    lock_path = lock_dir / lock_name
+    if lock_path.is_symlink():
+        raise WorkspaceSecurityError(f"Refusing symlinked lock path: {lock_path}")
+    fh = lock_path.open("a+b")
+    with contextlib.suppress(OSError):
+        os.chmod(lock_path, 0o600)
+    try:
+        if sys.platform == "win32":
+            import errno
+            import msvcrt
+            import time
+
+            os.lseek(fh.fileno(), 0, os.SEEK_SET)
+            while True:
+                try:
+                    msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+                    break
+                except OSError as exc:
+                    if exc.errno in (errno.EACCES, errno.EDEADLK):
+                        time.sleep(0.02)
+                        continue
+                    raise
+        else:
+            import fcntl
+
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+        yield
+    finally:
+        with contextlib.suppress(OSError):
+            if sys.platform == "win32":
+                import msvcrt
+
+                os.lseek(fh.fileno(), 0, os.SEEK_SET)
+                msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+        fh.close()
+
+
+def verify_compact_gnn_pinned_digests(
+    bundle_dir: Path,
+    *,
+    config: InferenceConfig | None = None,
+    max_file_bytes: int = DEFAULT_MAX_ARTIFACT_BYTES,
+) -> dict[str, str]:
+    """Verify Compact GNN bundle against both manifest rules and frozen expected SHA-256 hashes."""
+    _check_no_symlinks_in_tree(bundle_dir)
+    canon = bundle_dir.resolve(strict=True)
+    inf_cfg = config if config is not None else InferenceConfig(max_artifact_bytes=max_file_bytes)
+    verify_compact_gnn_bundle(canon, inf_cfg)
+    digests: dict[str, str] = {}
+    for fname, expected_sha in sorted(FROZEN_COMPACT_GNN_FILE_SHA256.items()):
+        if "/" in fname or "\\" in fname or fname in (".", ".."):
+            raise ArtifactVerificationError(f"Unsafe expected file name: {fname!r}")
+        fp = canon / fname
+        if not fp.exists():
+            raise ArtifactVerificationError(f"Frozen GNN bundle missing expected file: {fname!r}")
+        lst = os.lstat(fp)
+        if stat.S_ISLNK(lst.st_mode) or not stat.S_ISREG(lst.st_mode):
+            raise ArtifactVerificationError(f"Non-regular or symlinked GNN file: {fname!r}")
+        if not fp.resolve().is_relative_to(canon):
+            raise ArtifactVerificationError(f"GNN file escapes bundle root: {fname!r}")
+        if lst.st_size > max_file_bytes:
+            raise ArtifactVerificationError(
+                f"GNN file {fname!r} exceeds size ceiling ({lst.st_size} > {max_file_bytes})"
+            )
+        h = hashlib.sha256()
+        with fp.open("rb") as fh:
+            for chunk in iter(lambda: fh.read(65536), b""):
+                h.update(chunk)
+        actual = h.hexdigest()
+        if actual != expected_sha:
+            raise ArtifactVerificationError(
+                f"Pinned SHA-256 mismatch for {fname!r}: "
+                f"expected {expected_sha[:12]}..., got {actual[:12]}..."
+            )
+        digests[fname] = actual
+    return digests
 
 
 @dataclass(frozen=True)
@@ -394,34 +515,46 @@ def install_ml_runtime(
 
 
 def provision_local_model_bundle(
-    src_dir: Path,
+    src_dir: Path | str,
     *,
     kind: Literal["lightgbm", "compact_gnn"],
     models_root: Path | None = None,
     dry_run: bool = False,
+    strict_pinned: bool = True,
 ) -> dict[str, Any]:
     """Validate and copy a local verified model bundle into `<models_root>` safely.
 
-    Refuses symlinks, extra pickle files, oversized files, invalid SHA-256 manifests, and
-    remote URLs. Never downloads weights automatically.
+    Refuses symlinks, path traversal, extra pickle files, oversized files, invalid SHA-256
+    manifests, and remote URLs. Holds an exclusive lock during staging and atomic activation so
+    concurrent runs or interrupted installs never corrupt an existing valid installation.
     """
     raw_src = str(src_dir)
-    if "://" in raw_src or "\x00" in raw_src:
+    if _looks_like_remote_url(raw_src) or "\x00" in raw_src:
         raise WorkspaceSecurityError("Remote URLs are forbidden; pass a verified local directory.")
-    if not src_dir.exists() or not src_dir.is_dir():
-        raise WorkspaceSecurityError(f"Model bundle directory does not exist: {src_dir}")
-    _check_no_symlinks_in_tree(src_dir)
-    canon_src = src_dir.resolve(strict=True)
+    src_path = Path(src_dir)
+    if not src_path.exists() or not src_path.is_dir():
+        raise WorkspaceSecurityError(f"Model bundle directory does not exist: {src_path}")
+    _check_no_symlinks_in_tree(src_path)
+    canon_src = src_path.resolve(strict=True)
+    for member in canon_src.rglob("*"):
+        if not member.resolve().is_relative_to(canon_src):
+            raise WorkspaceSecurityError(f"Path traversal rejected inside bundle: {member}")
     inf_cfg = InferenceConfig()
     if kind == "lightgbm":
         verified: Any = verify_lightgbm_bundle(canon_src, inf_cfg)
         dest_rel = DEFAULT_LIGHTGBM_BUNDLE_REL
     else:
         verified = verify_compact_gnn_bundle(canon_src, inf_cfg)
+        if strict_pinned:
+            verify_compact_gnn_pinned_digests(canon_src, config=inf_cfg)
         dest_rel = DEFAULT_COMPACT_GNN_BUNDLE_REL
 
     target_root = (models_root or default_models_dir()).expanduser()
+    if target_root.exists() and os.path.islink(target_root):
+        raise WorkspaceSecurityError(f"Refusing symlinked models root: {target_root}")
     dest = target_root / dest_rel
+    if dest.exists() and os.path.islink(dest):
+        raise WorkspaceSecurityError(f"Refusing symlinked destination bundle: {dest}")
     if dry_run:
         return {
             "ok": True,
@@ -429,6 +562,7 @@ def provision_local_model_bundle(
             "kind": kind,
             "model_id": verified.model_id,
             "model_version": verified.model_version,
+            "pinned_digests_verified": kind == "compact_gnn" and strict_pinned,
             "source": str(canon_src),
             "target": str(dest),
         }
@@ -436,30 +570,35 @@ def provision_local_model_bundle(
     target_root.mkdir(parents=True, exist_ok=True)
     with contextlib.suppress(OSError):
         os.chmod(target_root, 0o700)
-    with tempfile.TemporaryDirectory(prefix=".ontograph-model-", dir=target_root) as td:
-        stage = Path(td) / dest_rel.name
-        shutil.copytree(canon_src, stage, symlinks=False)
-        if kind == "lightgbm":
-            verify_lightgbm_bundle(stage, inf_cfg)
-        else:
-            verify_compact_gnn_bundle(stage, inf_cfg)
-        for f in stage.rglob("*"):
-            if f.is_file():
-                with contextlib.suppress(OSError):
-                    os.chmod(f, 0o600)
-        old = target_root / f".{dest_rel.name}.prev"
-        if old.exists():
-            shutil.rmtree(old)
-        if dest.exists():
-            os.replace(dest, old)
-        try:
-            os.replace(stage, dest)
-        except Exception:
-            if old.exists() and not dest.exists():
-                os.replace(old, dest)
-            raise
-        if old.exists():
-            shutil.rmtree(old)
+    with provisioning_lock(target_root):
+        if dest.exists() and os.path.islink(dest):
+            raise WorkspaceSecurityError(f"Refusing symlinked destination bundle: {dest}")
+        with tempfile.TemporaryDirectory(prefix=".ontograph-model-", dir=target_root) as td:
+            stage = Path(td) / dest_rel.name
+            shutil.copytree(canon_src, stage, symlinks=False)
+            if kind == "lightgbm":
+                verify_lightgbm_bundle(stage, inf_cfg)
+            else:
+                verify_compact_gnn_bundle(stage, inf_cfg)
+                if strict_pinned:
+                    verify_compact_gnn_pinned_digests(stage, config=inf_cfg)
+            for f in stage.rglob("*"):
+                if f.is_file():
+                    with contextlib.suppress(OSError):
+                        os.chmod(f, 0o600)
+            old = target_root / f".{dest_rel.name}.prev"
+            if old.exists():
+                shutil.rmtree(old)
+            if dest.exists():
+                os.replace(dest, old)
+            try:
+                os.replace(stage, dest)
+            except Exception:
+                if old.exists() and not dest.exists():
+                    os.replace(old, dest)
+                raise
+            if old.exists():
+                shutil.rmtree(old)
 
     return {
         "ok": True,
@@ -467,12 +606,94 @@ def provision_local_model_bundle(
         "kind": kind,
         "model_id": verified.model_id,
         "model_version": verified.model_version,
+        "pinned_digests_verified": kind == "compact_gnn" and strict_pinned,
         "target": str(dest),
         "file_digests": _dir_sha256_tree(dest),
     }
 
 
+def setup_gnn_model(
+    *,
+    source_dir: Path | str | None = None,
+    models_root: Path | None = None,
+    online: bool = False,
+    dry_run: bool = False,
+    verify_only: bool = False,
+) -> dict[str, Any]:
+    """User-facing entry point for verified Pure-NumPy Compact GNN weight provisioning."""
+    if (
+        online or (source_dir is not None and _looks_like_remote_url(str(source_dir)))
+    ) and not GNN_ONLINE_REDISTRIBUTION_APPROVED:
+        return {
+            "ok": False,
+            "blocked": True,
+            "reason": "online_redistribution_blocked",
+            "message": GNN_ONLINE_BLOCKER_REASON,
+        }
+    target_root = (models_root or default_models_dir()).expanduser()
+    dest = target_root / DEFAULT_COMPACT_GNN_BUNDLE_REL
+    if verify_only:
+        if not dest.is_dir():
+            return {
+                "ok": False,
+                "verify_only": True,
+                "weights_absent": True,
+                "weights_available": False,
+                "weights_verified": False,
+                "target": str(dest),
+                "message": (
+                    f"Compact GNN weights not found at {dest}. "
+                    "Provision locally with `ontograph setup-gnn --from <local_dir>`."
+                ),
+            }
+        try:
+            digests = verify_compact_gnn_pinned_digests(dest)
+            return {
+                "ok": True,
+                "verify_only": True,
+                "weights_absent": False,
+                "weights_available": True,
+                "weights_verified": True,
+                "target": str(dest),
+                "file_digests": digests,
+                "torch_imported": "torch" in sys.modules,
+            }
+        except Exception as exc:
+            return {
+                "ok": False,
+                "verify_only": True,
+                "weights_absent": False,
+                "weights_available": True,
+                "weights_verified": False,
+                "target": str(dest),
+                "error": str(exc),
+                "torch_imported": "torch" in sys.modules,
+            }
+
+    if source_dir is None:
+        return {
+            "ok": False,
+            "blocked": not GNN_ONLINE_REDISTRIBUTION_APPROVED,
+            "reason": "local_source_required",
+            "message": GNN_ONLINE_BLOCKER_REASON,
+            "target": str(dest),
+        }
+
+    res = provision_local_model_bundle(
+        source_dir,
+        kind="compact_gnn",
+        models_root=models_root,
+        dry_run=dry_run,
+        strict_pinned=True,
+    )
+    res["torch_imported"] = "torch" in sys.modules
+    return res
+
+
 __all__ = [
+    "FROZEN_COMPACT_GNN_FILE_SHA256",
+    "GNN_ONLINE_BLOCKER_REASON",
+    "GNN_ONLINE_REDISTRIBUTION_APPROVED",
     "PINNED_LIGHTGBM_SPEC",
     "PINNED_ML_CPU_SPECS",
     "PYTORCH_CPU_INDEX_URL",
@@ -485,5 +706,8 @@ __all__ = [
     "inspect_runtime_status",
     "install_ml_runtime",
     "provision_local_model_bundle",
+    "provisioning_lock",
+    "setup_gnn_model",
+    "verify_compact_gnn_pinned_digests",
     "verify_pinned_requirements",
 ]

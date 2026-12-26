@@ -1,0 +1,286 @@
+{
+  "manifest_version": "phase-j-v1",
+  "frozen_before_stage4": true,
+  "ontograph_v1_commit": "f029286",
+  "ontograph_v2_base_commit": "fd5f5a3",
+  "provider_policy": {
+    "host": "opencode v2.6.6",
+    "model": "opencode/mimo-v2.6-flash-free",
+    "cost_tier": "free_zero_paid_credits",
+    "accounting_semantics": "cached_excluded_from_input",
+    "total_input_formula": "fresh_input + cache_read + cache_write",
+    "repetitions": 3,
+    "counterbalance_orders": [
+      ["J0", "J1", "J2", "J3"],
+      ["J3", "J2", "J1", "J0"],
+      ["J1", "J3", "J0", "J2"]
+    ],
+    "per_run_timeout_s": 150,
+    "discard_failed_runs": false,
+    "historical_masking_default": false
+  },
+  "variants": {
+    "J0": {
+      "name": "Native Baseline",
+      "description": "OpenCode v2.6.6 native tools only (read, grep, glob, edit, write, shell); no OntoGraph MCP or plugin."
+    },
+    "J1": {
+      "name": "OntoGraph V1",
+      "description": "Real historical OntoGraph v1.0.0 commit f029286 compact Markdown MCP server + V1 AGENTS.md rules; no V2 plugin."
+    },
+    "J2": {
+      "name": "OntoGraph V2 MCP Only",
+      "description": "OntoGraph v2.0.0 compact Markdown MCP server (adaptive routing, structural retrieval, frozen Rel-GATv2 GNN, evidence compiler) + V2 AGENTS.md rules; no automatic terminal/session plugin."
+    },
+    "J3": {
+      "name": "OntoGraph V2 Complete Hybrid",
+      "description": "OntoGraph v2.0.0 compact Markdown MCP + V2 AGENTS.md + OpenCode native plugin (execute.after terminal compression + native_read dedup + session.context/compaction); historical masking OFF."
+    }
+  },
+  "optional_competitors": {
+    "J4_RTK": "not_installed_locally_not_tested",
+    "J5_ContextMode": "not_installed_locally_not_tested",
+    "J6_CodeGraph": "not_installed_locally_not_tested",
+    "J7_jCodeMunch": "not_installed_locally_not_tested",
+    "J8_Serena": "not_installed_locally_not_tested"
+  },
+  "repositories": [
+    {
+      "id": "requests",
+      "canonical_repo": "psf/requests",
+      "url": "https://github.com/psf/requests.git",
+      "commit": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+      "language": "python",
+      "scale_bucket": "small",
+      "file_count": 128,
+      "classification": "unseen_generalization",
+      "corpus_v10_v11_overlap": false,
+      "rejected_cases_overlap": false,
+      "prior_dev_benchmark": false
+    },
+    {
+      "id": "date-fns",
+      "canonical_repo": "date-fns/date-fns",
+      "url": "https://github.com/date-fns/date-fns.git",
+      "commit": "a9739fb3e5384a810e90d7376446f6d84ecc5029",
+      "language": "typescript",
+      "scale_bucket": "medium",
+      "file_count": 2070,
+      "classification": "unseen_generalization",
+      "corpus_v10_v11_overlap": false,
+      "rejected_cases_overlap": false,
+      "prior_dev_benchmark": false
+    },
+    {
+      "id": "chi",
+      "canonical_repo": "go-chi/chi",
+      "url": "https://github.com/go-chi/chi.git",
+      "commit": "7a71d40988a63728d8a700c0667325ed29fd3933",
+      "language": "go",
+      "scale_bucket": "small",
+      "file_count": 113,
+      "classification": "unseen_generalization",
+      "corpus_v10_v11_overlap": false,
+      "rejected_cases_overlap": false,
+      "prior_dev_benchmark": false
+    },
+    {
+      "id": "petgraph",
+      "canonical_repo": "petgraph/petgraph",
+      "url": "https://github.com/petgraph/petgraph.git",
+      "commit": "926546ca7a02c4c9d4cc8608ca9fa708816f5db7",
+      "language": "rust",
+      "scale_bucket": "small",
+      "file_count": 57,
+      "classification": "unseen_generalization",
+      "corpus_v10_v11_overlap": false,
+      "rejected_cases_overlap": false,
+      "prior_dev_benchmark": false
+    },
+    {
+      "id": "gson",
+      "canonical_repo": "google/gson",
+      "url": "https://github.com/google/gson.git",
+      "commit": "e44a74aa314719656369f5f6773fe0d358f8a8cd",
+      "language": "java",
+      "scale_bucket": "small",
+      "file_count": 320,
+      "classification": "unseen_generalization",
+      "corpus_v10_v11_overlap": false,
+      "rejected_cases_overlap": false,
+      "prior_dev_benchmark": false
+    },
+    {
+      "id": "spdlog",
+      "canonical_repo": "gabime/spdlog",
+      "url": "https://github.com/gabime/spdlog.git",
+      "commit": "c8143c8df9ba3c3034be0e8f7b0a48409d1914d1",
+      "language": "cpp",
+      "scale_bucket": "small",
+      "file_count": 189,
+      "classification": "unseen_generalization",
+      "corpus_v10_v11_overlap": false,
+      "rejected_cases_overlap": false,
+      "prior_dev_benchmark": false
+    },
+    {
+      "id": "commerce-svc-fixture",
+      "canonical_repo": "local/phase-j-commerce-svc",
+      "url": "local-generated-deterministic",
+      "commit": "phase-j-fixture-v1",
+      "language": "python",
+      "scale_bucket": "small",
+      "file_count": 38,
+      "classification": "unseen_executable_fixture",
+      "corpus_v10_v11_overlap": false,
+      "rejected_cases_overlap": false,
+      "prior_dev_benchmark": false
+    },
+    {
+      "id": "sqlalchemy",
+      "canonical_repo": "sqlalchemy/sqlalchemy",
+      "url": "https://github.com/sqlalchemy/sqlalchemy.git",
+      "commit": "local-benchmark-checkout",
+      "language": "python",
+      "scale_bucket": "small",
+      "file_count": 697,
+      "classification": "prior_benchmark_clean_of_training",
+      "corpus_v10_v11_overlap": false,
+      "rejected_cases_overlap": false,
+      "prior_dev_benchmark": true
+    },
+    {
+      "id": "posthog",
+      "canonical_repo": "posthog/posthog",
+      "url": "https://github.com/posthog/posthog.git",
+      "commit": "local-benchmark-checkout",
+      "language": "fullstack",
+      "scale_bucket": "very_large",
+      "file_count": 73771,
+      "classification": "prior_benchmark_clean_of_training",
+      "corpus_v10_v11_overlap": false,
+      "rejected_cases_overlap": false,
+      "prior_dev_benchmark": true
+    },
+    {
+      "id": "nestjs",
+      "canonical_repo": "nestjs/nest",
+      "url": "https://github.com/nestjs/nest.git",
+      "commit": "local-benchmark-checkout",
+      "language": "typescript",
+      "scale_bucket": "medium",
+      "file_count": 2761,
+      "classification": "dev_regression_train_overlap",
+      "corpus_v10_v11_overlap": true,
+      "rejected_cases_overlap": true,
+      "prior_dev_benchmark": true
+    },
+    {
+      "id": "ontograph",
+      "canonical_repo": "itslokeshx/OntoGraph",
+      "url": "https://github.com/itslokeshx/OntoGraph.git",
+      "commit": "fd5f5a3",
+      "language": "python",
+      "scale_bucket": "small",
+      "file_count": 250,
+      "classification": "dev_regression",
+      "corpus_v10_v11_overlap": false,
+      "rejected_cases_overlap": false,
+      "prior_dev_benchmark": true
+    }
+  ],
+  "live_tasks": [
+    {
+      "task_id": "J-A1",
+      "category": "A_exact_lookup",
+      "repo_id": "chi",
+      "language": "go",
+      "prompt": "Locate the exact definition of `Mux.routeHTTP` in this Go repository. Report the exact file path, method name, and what happens when `rctx.methodNotAllowed` is true (including which helper/handler generates the HTTP 405 response).",
+      "scorer": "rubric_text",
+      "rubric": {
+        "required_paths": ["mux.go"],
+        "required_symbols": ["routeHTTP", "methodNotAllowed"],
+        "required_concepts_any": [["405", "StatusMethodNotAllowed"], ["MethodNotAllowedHandler", "methodNotAllowedHandler"]]
+      }
+    },
+    {
+      "task_id": "J-B1",
+      "category": "B_vague_bug_localization",
+      "repo_id": "date-fns",
+      "language": "typescript",
+      "prompt": "A user reports that dates around December 31 and January 1 unexpectedly jump to the previous or next year when computing ISO week-numbering years. Without being given any file or function name, find the exact core implementation file and exported function that computes the ISO week-numbering year, and state the exact January boundary date used to decide between year+1, year, and year-1.",
+      "scorer": "rubric_text",
+      "rubric": {
+        "required_paths": ["getISOWeekYear/index.ts"],
+        "required_symbols": ["getISOWeekYear"],
+        "required_concepts_any": [["startOfISOWeek"], ["4", "January 4", "Jan 4", "0, 4", "fourthOfJanuary"]]
+      }
+    },
+    {
+      "task_id": "J-C1",
+      "category": "C_diagnostic_localization",
+      "repo_id": "requests",
+      "language": "python",
+      "prompt": "Production logs show:\n2026-12-26 09:11:02 ERROR worker=4 requests.exceptions.TooManyRedirects: Exceeded 30 redirects.\n2026-12-26 09:11:02 WARN retry_loop exhausted for upstream /checkout/callback\nIdentify (1) the exact file defining `TooManyRedirects`, (2) the exact file and method that raises it, and (3) the attribute and default constant controlling the redirect limit.",
+      "scorer": "rubric_text",
+      "rubric": {
+        "required_paths": ["exceptions.py", "sessions.py"],
+        "required_symbols": ["TooManyRedirects", "resolve_redirects", "max_redirects"],
+        "required_concepts_any": [["DEFAULT_REDIRECT_LIMIT", "30"]]
+      }
+    },
+    {
+      "task_id": "J-D1",
+      "category": "D_multifile_feature",
+      "repo_id": "commerce-svc-fixture",
+      "language": "python",
+      "prompt": "Add support for an optional `max_discount_cents: int | None = None` cap to `apply_coupon_discount` in `services/pricing.py` and thread it through `process_order` in `services/checkout.py`. When `max_discount_cents` is provided and non-negative, cap the computed discount at `max_discount_cents`. Add unit tests in `tests/test_checkout.py` verifying both capped and uncapped orders, then run `pytest -vv` to confirm all tests pass.",
+      "scorer": "pytest_and_diff",
+      "verify_test_expr": "from services.pricing import apply_coupon_discount; from services.checkout import process_order; assert apply_coupon_discount(10000, 50, max_discount_cents=1500) == 1500; assert apply_coupon_discount(10000, 10, max_discount_cents=1500) == 1000; r = process_order([5000, 5000], coupon_pct=50, weight_g=500, max_discount_cents=1500); assert r['discount_cents'] == 1500"
+    },
+    {
+      "task_id": "J-E1",
+      "category": "E_refactoring",
+      "repo_id": "commerce-svc-fixture",
+      "language": "python",
+      "prompt": "Extend `compute_shipping_cents(weight_g: int, subtotal_cents: int, *, express: bool = False) -> int` in `services/shipping.py` so that when `express=True` it adds a 1200-cent surcharge (even when standard shipping would be free). Thread `express: bool = False` through `process_order` (`services/checkout.py`), `create_order_endpoint` (`api/orders.py`), and `schedule_fulfillment` (`jobs/fulfillment.py`), and run `pytest -vv` to ensure zero regressions.",
+      "scorer": "pytest_and_diff",
+      "verify_test_expr": "from services.shipping import compute_shipping_cents; from services.checkout import process_order; from api.orders import create_order_endpoint; from jobs.fulfillment import schedule_fulfillment; assert compute_shipping_cents(500, 8000, express=False) == 0; assert compute_shipping_cents(500, 8000, express=True) == 1200; assert create_order_endpoint([8000], express=True)['shipping_cents'] == 1200; assert schedule_fulfillment([8000], express=True)['shipping_cents'] == 1200"
+    },
+    {
+      "task_id": "J-F1",
+      "category": "F_terminal_heavy_debug",
+      "repo_id": "commerce-svc-fixture-buggy",
+      "language": "python",
+      "prompt": "The test suite is failing with multiple errors. Run `pytest -vv`, diagnose the root causes from the failures, fix the bugs in the source modules (do not weaken or delete tests), and re-run `pytest -vv` until every test passes.",
+      "scorer": "pytest_bugfix",
+      "verify_test_expr": "from services.tax import compute_tax_cents; from services.pricing import apply_coupon_discount; assert compute_tax_cents(10000, 750) == 750; assert apply_coupon_discount(10000, 20) == 2000; assert apply_coupon_discount(10000, 95) == 8000"
+    },
+    {
+      "task_id": "J-G1",
+      "category": "G_repo_understanding",
+      "repo_id": "gson",
+      "language": "java",
+      "prompt": "Explain the architecture of how `Gson.getAdapter(TypeToken<T>)` resolves and caches type adapters across `TypeAdapterFactory` instances, including how cyclic/reentrant dependencies are handled using `FutureTypeAdapter` and `threadLocalAdapterResults` before publishing to `typeTokenCache`. Cite exact file path(s) and class/method names.",
+      "scorer": "rubric_text",
+      "rubric": {
+        "required_paths": ["Gson.java"],
+        "required_symbols": ["getAdapter", "FutureTypeAdapter", "typeTokenCache"],
+        "required_concepts_any": [["threadLocalAdapterResults"], ["TypeAdapterFactory", "factories"]]
+      }
+    },
+    {
+      "task_id": "J-H1",
+      "category": "H_trivial_task",
+      "repo_id": "spdlog",
+      "language": "cpp",
+      "prompt": "Inspect `include/spdlog/version.h` and report the exact integer values of `SPDLOG_VER_MAJOR`, `SPDLOG_VER_MINOR`, and `SPDLOG_VER_PATCH`, plus the exact formula used by `SPDLOG_TO_VERSION`.",
+      "scorer": "rubric_text",
+      "rubric": {
+        "required_paths": ["include/spdlog/version.h"],
+        "required_symbols": ["SPDLOG_VER_MAJOR", "SPDLOG_VER_MINOR", "SPDLOG_VER_PATCH", "SPDLOG_TO_VERSION"],
+        "required_concepts_any": [["17"], ["10000"]]
+      }
+    }
+  ]
+}

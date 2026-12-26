@@ -25,8 +25,11 @@ if TYPE_CHECKING:
     from ontograph.graph.reader import GraphReader
     from ontograph.index.lifecycle import WorkspaceLifecycleManager
     from ontograph.inputs.processor import InputProcessor
-    from ontograph.intelligence.contracts import CodebaseContext
+    from ontograph.intelligence.contracts import CodebaseContext, RouteExecutionTrace
+    from ontograph.intelligence.router import AdaptiveOptimizationController
     from ontograph.intelligence.service import CodebaseIntelligenceService
+    from ontograph.intelligence.session_ledger import SharedSessionLedger
+    from ontograph.mcp.roi import WorkspaceROILedger
     from ontograph.snapshots import SnapshotHandle
 
 
@@ -77,8 +80,14 @@ class MCPAppState:
         self._input_processor: InputProcessor | None = None
         self._expansions: BudgetedExpansionStore | None = None
         self._intelligence: CodebaseIntelligenceService | None = None
+        self._adaptive_controller: AdaptiveOptimizationController | None = None
         self._lifecycle: WorkspaceLifecycleManager | None = None
+        self._roi: WorkspaceROILedger | None = None
+        self._session_ledger: SharedSessionLedger | None = None
         self._lazy_lock = threading.RLock()
+        self._route_traces_lock = threading.Lock()
+        self._route_traces: deque[dict[str, Any]] = deque(maxlen=64)
+        self._last_active_ranker: str | None = None
         self._graph_cache_lock = threading.Lock()
         self._cached_graph_key: tuple[int, str, str] | None = None
         self._cached_graph: GraphReader | None = None
@@ -93,6 +102,9 @@ class MCPAppState:
         self.rate_limiter = SlidingWindowRateLimiter(max_per_minute=config.rate_limit_per_minute)
         self.initial_wait_lock = anyio.Lock()
         self._concurrency: anyio.Semaphore | None = None
+        self._thread_limiter: anyio.CapacityLimiter | None = None
+        self._worker_lock = threading.Lock()
+        self._active_workers = 0
         self._bug_engine: Any = None
         self._bug_engine_lock = threading.Lock()
         self._prewarm_lock = threading.Lock()
@@ -151,6 +163,7 @@ class MCPAppState:
                         expansion_ttl_s=self.config.expansion_ttl_s,
                         max_expansion_handles=self.config.max_expansion_handles,
                         snapshot_opener=self._open_cached_snapshot,
+                        adaptive_routing=self.config.adaptive_routing,
                     )
         return self._intelligence
 
@@ -158,6 +171,47 @@ class MCPAppState:
     def intelligence(self, value: CodebaseIntelligenceService) -> None:
         with self._lazy_lock:
             self._intelligence = value
+
+    @property
+    def adaptive_controller(self) -> AdaptiveOptimizationController:
+        if self._adaptive_controller is None:
+            with self._lazy_lock:
+                if self._adaptive_controller is None:
+                    from ontograph.intelligence.router import AdaptiveOptimizationController
+
+                    self._adaptive_controller = AdaptiveOptimizationController(
+                        enabled=self.config.adaptive_routing
+                    )
+        return self._adaptive_controller
+
+    def record_active_ranker(self, ranker: str | None) -> None:
+        if ranker:
+            with self._bug_engine_lock:
+                self._last_active_ranker = ranker
+
+    @property
+    def last_active_ranker(self) -> str | None:
+        with self._bug_engine_lock:
+            if self._bug_engine is not None and self._bug_engine.active_ranker is not None:
+                return str(self._bug_engine.active_ranker)
+            return self._last_active_ranker
+
+    def record_route_trace(self, trace: RouteExecutionTrace) -> None:
+        safe = trace.to_safe_dict()
+        with self._route_traces_lock:
+            self._route_traces.append(safe)
+        self.metrics.record_route(
+            trace.final_route.value,
+            escalations=len(trace.escalations),
+            used_gnn=("gnn_ranking" in trace.stages_executed),
+            used_semantic=("semantic_retrieval" in trace.stages_executed),
+        )
+
+    def recent_route_diagnostics(self, limit: int = 16) -> list[dict[str, Any]]:
+        """Return bounded, non-sensitive local routing traces (zero prompts/source/secrets)."""
+        with self._route_traces_lock:
+            items = list(self._route_traces)
+        return items[-max(1, int(limit)) :]
 
     @property
     def lifecycle(self) -> WorkspaceLifecycleManager:
@@ -188,6 +242,26 @@ class MCPAppState:
         with self._lazy_lock:
             self._lifecycle = value
 
+    @property
+    def roi(self) -> WorkspaceROILedger:
+        if self._roi is None:
+            with self._lazy_lock:
+                if self._roi is None:
+                    from ontograph.mcp.roi import WorkspaceROILedger
+
+                    self._roi = WorkspaceROILedger(self.cache_dir)
+        return self._roi
+
+    @property
+    def session_ledger(self) -> SharedSessionLedger:
+        if self._session_ledger is None:
+            with self._lazy_lock:
+                if self._session_ledger is None:
+                    from ontograph.intelligence.session_ledger import SharedSessionLedger
+
+                    self._session_ledger = SharedSessionLedger(self.cache_dir)
+        return self._session_ledger
+
     def start_prewarm(self) -> None:
         """Pre-warm read-only Snapshot + NumPy compact_gnn weights on a daemon thread."""
         if self.config.dynamic_workspace or self._closed:
@@ -210,7 +284,10 @@ class MCPAppState:
             snap.close()
         if self._closed:
             return
-        if self.config.default_bug_mode in ("auto", "graph"):
+        # Under adaptive routing in `auto` mode, keep GNN lazily unloaded until needed.
+        if self.config.default_bug_mode == "graph" or (
+            not self.config.adaptive_routing and self.config.default_bug_mode == "auto"
+        ):
             with contextlib.suppress(Exception):
                 from ontograph.inference.gnn_ranker import resolve_gnn_backend
 
@@ -222,6 +299,26 @@ class MCPAppState:
         if self._concurrency is None:
             self._concurrency = anyio.Semaphore(self.config.max_concurrent_requests)
         return self._concurrency
+
+    def get_thread_limiter(self) -> anyio.CapacityLimiter:
+        if self._thread_limiter is None:
+            self._thread_limiter = anyio.CapacityLimiter(
+                max(1, int(self.config.max_concurrent_requests))
+            )
+        return self._thread_limiter
+
+    def worker_started(self) -> None:
+        with self._worker_lock:
+            self._active_workers += 1
+
+    def worker_finished(self) -> None:
+        with self._worker_lock:
+            self._active_workers = max(0, self._active_workers - 1)
+
+    @property
+    def active_workers(self) -> int:
+        with self._worker_lock:
+            return self._active_workers
 
     def budget_policy(self, requested: str | int | None) -> BudgetPolicy:
         target = requested if requested is not None else self.config.default_budget
@@ -388,6 +485,7 @@ class MCPAppState:
                 lightgbm_bundle_dir=self.config.lightgbm_dir,
                 compact_gnn_bundle_dir=self.config.gnn_dir,
                 cpu_threads=self.config.cpu_threads,
+                adaptive_routing=self.config.adaptive_routing,
             )
             self._bug_engine = InferenceEngine(
                 cfg, cached_graph_provider=self._get_cached_graph
@@ -441,6 +539,7 @@ class MCPAppState:
             "auth_enabled": self.config.has_auth,
             "default_budget": self.config.default_budget,
             "default_bug_mode": self.config.default_bug_mode,
+            "adaptive_routing": self.config.adaptive_routing,
             "torch_loaded": "torch" in sys.modules,
             "lightgbm_loaded": "lightgbm" in sys.modules,
             "requests_total": ms.requests_total,

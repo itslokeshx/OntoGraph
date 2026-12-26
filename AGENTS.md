@@ -42,26 +42,15 @@ OntoGraph is a **local-first, read-only, CPU-only MCP code intelligence engine**
 | `reports/` | Measured evaluation receipts (`phase03/` is frozen) |
 | `eval/`, `benchmarks/` | Evaluation harness and task manifests |
 
-## Using OntoGraph MCP Well (Guided Prompts)
+## Using OntoGraph V2
 
-For the largest token and latency savings on any codebase, **always guide the agent explicitly** — even when IDE rules are installed, agents may otherwise pre-read every tool schema or fall back to broad `grep`/`rg` loops.
+After running `ontograph setup`, use ordinary prompts (for example, *"Fix the checkout bug and run the relevant tests"*). The connected coding agent automatically chooses between OntoGraph's 3-tool compact MCP surface (`locate_bug`, `inspect_symbol`, `expand_context`) for multi-file analysis and native reads for trivial single-file lookups.
 
-Recommended prompt pattern:
-
-```text
-Use OntoGraph MCP: call locate_bug once first for this issue (do not pre-read all
-tool schemas or run broad grep/rg/find first). Trust every [COMPLETE] and
-[COMPLETE FILE] block without re-reading delivered ranges. If anything is still
-missing, fetch all gaps in one parallel batch (inspect_symbol or targeted line
-reads), skip test files unless asked, and answer as soon as the root cause,
-execution path, and exact fix are verified.
-```
-
-Rules when calling OntoGraph:
-- Call `locate_bug(query=..., budget="deep")` (or `"balanced"`) **first**.
+Guidelines when calling OntoGraph MCP tools directly:
+- Call `locate_bug(query=...)` **first** for multi-file bugs, error logs, or unfamiliar modules; skip it for trivial single-file reads.
 - If lazy-loading MCP schemas, read **only** `locate_bug.json` first.
-- Stop exploring as soon as the returned evidence explains the bug.
-- If a newly opened repo returns `INDEX_NOT_READY`, wait briefly and retry once the background index finishes (or pre-index with `ontograph index /path/to/repo`).
+- Trust verified `[COMPLETE]`, `[COMPLETE FILE]`, and `[EDIT-READY]` spans without re-reading delivered ranges; expand `[PARTIAL]` / `[FOLDED]` / `[COMPACTED]` spans via `expand_context`.
+- Stop exploring as soon as the returned evidence explains the root cause and fix.
 
 ## Environment & Key Commands
 
@@ -71,22 +60,23 @@ Python (requires Python `3.11+` and `uv`):
 uv sync --locked --extra dev --extra mcp
 ```
 
-Local installation (note: bare PyPI `ontograph` is an unrelated package):
+User installation (note: bare PyPI `ontograph` is an unrelated `0.4.0` package; V2 distribution is `ontograph-mcp`):
 
 ```bash
-./scripts/install.sh
-cd /path/to/your/project
-ontograph setup --client <editor> --tool-profile compact --wire-format markdown --install-rules
+uv tool install "git+https://github.com/itslokeshx/OntoGraph.git@v2"
+ontograph setup
 ```
 
-For multi-repo automatic switching, pass `--dynamic` (and `--scope global` for project-scoped editors like VS Code/Cursor/Claude Code/OpenCode if you want one global config).
+After PyPI publication: `uv tool install ontograph-mcp` and `uv tool upgrade ontograph-mcp`.
+
+For multi-repo automatic switching, select your parent projects folder during `ontograph setup` (or pass `--dynamic --allowed-root /path/to/projects --scope global`).
 
 Useful inspection commands:
 
 ```bash
-ontograph index /path/to/your/project
+ontograph status
 ontograph doctor --mcp --workspace /path/to/your/project
-ontograph ui --workspace /path/to/your/project
+ontograph index /path/to/your/project
 ```
 
 Website (`website/`):
@@ -119,7 +109,7 @@ Style & portability conventions:
 - Ruff: `line-length = 100`, `target-version = "py311"`, rules `E`, `F`, `I`, `UP`, `B`, `SIM`. Keep `scripts/` clean too — CI runs `ruff check` repo-wide.
 - Mypy: `strict = true` on `ontograph`.
 - Tests requiring the optional `[grammars]` extra (`tree-sitter-language-pack`) must guard with `if not is_universal_tags_available(): pytest.skip("optional [grammars] extra not installed")`.
-- Tests must never hardcode developer paths (like `/home/loki/...`); use `tmp_path` or `REPO_ROOT`.
+- Tests must never hardcode developer paths (like `/home/<user>/...`); use `tmp_path` or `REPO_ROOT`.
 
 ## Website UI Conventions (`website/`)
 

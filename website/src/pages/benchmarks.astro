@@ -6,55 +6,23 @@ import metrics from "../data/metrics.json";
 
 <BaseLayout
   title="Benchmarks — OntoGraph"
-  description="Held-out GNN fault-localization results, live headless agent A/B evaluations, and 18K-file polyglot scale measurements with explicit limits."
+  description="Calibrated live V2 Hybrid trials, held-out file ranking, historical agent A/B evaluations, and polyglot scale measurements with explicit limits."
   dimBackdrop={true}
 >
   <section
     class="og-container og-page-top"
-    style="padding-bottom: clamp(3.5rem, 7vw, 5.5rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem;"
+    style="padding-bottom: clamp(3.5rem, 7vw, 5.5rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.85rem;"
   >
-    <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.65rem; max-width: 64ch; min-width: 0;">
+    <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.55rem; max-width: 64ch; min-width: 0;">
       <h1 style="font-size: var(--text-h2); line-height: 1.08; margin: 0;">
-        Measured v1 benchmarks
+        Measured benchmarks
       </h1>
       <p style="margin: 0; font-size: var(--text-lead); color: var(--text-muted);">
-        Calibrated held-out ranking metrics, blind headless agent A/B evaluations, and polyglot scale receipts with sample sizes and caveats stated directly.
+        Live V2 Hybrid agent trials, historical repository-scale A/B evaluations, and frozen Phase 3 file-ranking receipts with sample sizes, rate-limit exits, and caveats stated directly.
       </p>
     </div>
 
-    <div
-      class="og-glass"
-      style="padding: clamp(1.25rem, 3vw, 2rem); display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.5rem;"
-    >
-      <div style="display: grid; gap: 0.45rem; align-content: start; min-width: 0;">
-        <div class="font-mono" style="font-size: 1.5rem; font-weight: 500; color: var(--text);">
-          0.6116 vs 0.5487
-        </div>
-        <p style="margin: 0; font-size: 0.88rem; color: var(--text-secondary);">
-          Held-out <code class="font-mono">nDCG@10</code> across 1,892 unseen cases (912 repo families, single seed 42): <code class="font-mono">compact_gnn</code> vs BM25 (<code class="font-mono">+0.0630</code>).
-        </p>
-      </div>
-
-      <div style="display: grid; gap: 0.45rem; align-content: start; min-width: 0;">
-        <div class="font-mono" style="font-size: 1.5rem; font-weight: 500; color: var(--text);">
-          -37.0% / -45.7%
-        </div>
-        <p style="margin: 0; font-size: 0.88rem; color: var(--text-secondary);">
-          Cumulative input reduction in live headless <code class="font-mono">agy</code> A/B runs on unseen NestJS (2,761 TS files) and PostHog Task 1 inline (73,771 files), matching baseline task correctness on tested runs.
-        </p>
-      </div>
-
-      <div style="display: grid; gap: 0.45rem; align-content: start; min-width: 0;">
-        <div class="font-mono" style="font-size: 1.5rem; font-weight: 500; color: var(--text);">
-          -52.6% BPE
-        </div>
-        <p style="margin: 0; font-size: 0.88rem; color: var(--text-secondary);">
-          Phase 9 payload token reduction across 6 tasks on 17,705-file <code class="font-mono">langgenius/dify</code> (7/7 responses &le; 9,800 B, 115.6 s cold, 261–268 ms 1-file sync).
-        </p>
-      </div>
-    </div>
-
-    <FrontierBenchmarks client:visible />
+    <FrontierBenchmarks client:load showFullLink={false} />
 
     <div
       class="og-glass"
@@ -62,10 +30,10 @@ import metrics from "../data/metrics.json";
     >
       <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem; min-width: 0;">
         <h2 style="margin: 0; font-size: var(--text-h3);">
-          Phase 9 Polyglot Scale &amp; Token Benchmark (<code class="font-mono">langgenius/dify</code>, 17,705 Py+TS/TSX files)
+          Large-Repository Indexing &amp; Payload Receipts
         </h2>
         <p style="margin: 0; font-size: 0.86rem; color: var(--text-muted);">
-          Measured locally on CPU with Pure-NumPy <code class="font-mono">compact_gnn</code>, streaming cold index, packed CAS, and <code class="font-mono">1,754 B</code> compact MCP wire schema.
+          Measured locally on CPU with streaming cold index, packed CAS, and <code class="font-mono">1,605 B</code> compact MCP <code class="font-mono">tools/list</code> result (1,639 B envelope). Local payload bytes differ from provider-billed tokens.
         </p>
       </div>
 
@@ -80,22 +48,22 @@ import metrics from "../data/metrics.json";
           </thead>
           <tbody>
             <tr>
-              <td>Cold index wall time</td>
+              <td>Dify 17,705-file cold index wall time</td>
               <td class="num font-mono">115.6 s</td>
-              <td style="color: var(--text-muted);">17,705 Python + TypeScript/TSX files, streaming chunks, zero PyTorch</td>
+              <td style="color: var(--text-muted);">Python + TypeScript/TSX streaming chunks, zero PyTorch</td>
             </tr>
             <tr>
-              <td>Cold index peak RSS</td>
+              <td>Dify cold index peak RSS</td>
               <td class="num font-mono">1,155 MiB</td>
               <td style="color: var(--text-muted);">Bounded streaming memory (down from 1,809 MiB pre-Phase 9)</td>
             </tr>
             <tr>
-              <td>1-file dirty incremental sync</td>
+              <td>Dify 1-file dirty incremental sync</td>
               <td class="num font-mono">261–268 ms</td>
               <td style="color: var(--text-muted);">Git dirty-path fast path with reused OGCSR payload</td>
             </tr>
             <tr>
-              <td>BPE payload tokens (6 tasks)</td>
+              <td>Dify BPE payload tokens (6 tasks)</td>
               <td class="num font-mono">-52.6%</td>
               <td style="color: var(--text-muted);">Adaptive confidence-gated packing + all-language span compression</td>
             </tr>
@@ -103,6 +71,11 @@ import metrics from "../data/metrics.json";
               <td>Inline ceiling compliance</td>
               <td class="num font-mono">7 / 7 (&le; 9,800 B)</td>
               <td style="color: var(--text-muted);">0 observed client disk-spill turns across tested queries</td>
+            </tr>
+            <tr>
+              <td>PostHog 73,771-file cold index (Phase K)</td>
+              <td class="num font-mono">320.94 s</td>
+              <td style="color: var(--text-muted);">3.99 GiB peak RSS (down from 411.39 s prior to bulk SQLite index deferral)</td>
             </tr>
           </tbody>
         </table>
@@ -160,9 +133,10 @@ import metrics from "../data/metrics.json";
       <h2 style="margin: 0; font-size: var(--text-h3);">Explicit scope limits</h2>
       <ul style="margin: 0; padding-left: 1.25rem; color: var(--text-secondary); font-size: 0.88rem; display: grid; gap: 0.45rem;">
         <li>All five Phase 3 neural and GBDT models use a single random seed (seed = 42); multi-seed variance across 3 or more seeds remains open.</li>
-        <li><code class="font-mono">compact_gnn</code> significantly beats <code class="font-mono">mlp_control</code> (+0.0103), <code class="font-mono">graph_assisted_c1</code> (+0.0626), and <code class="font-mono">weighted_bm25</code> (+0.0630), while its +0.0065 margin over <code class="font-mono">lgb_tuned</code> (95% CI [-0.0001, +0.0129]) is not statistically significant; homogenized untyped GNN training was skipped in Phase 3E.</li>
-        <li>Final unseen <code class="font-mono">bed55b4</code> live headless A/B checks on SQLAlchemy and NestJS use <code class="font-mono">n = 1</code> repeat per task (2 tasks per repo, 6/6 runs OK).</li>
-        <li>Deep Tree-sitter AST extraction covers Python, JavaScript, JSX, TypeScript, and TSX; Go, Rust, Java/Kotlin, and C/C++ add structural import/call resolution via <code class="font-mono">[grammars]</code>.</li>
+        <li><code class="font-mono">compact_gnn</code> significantly beats <code class="font-mono">mlp_control</code> (+0.0103), <code class="font-mono">graph_assisted_c1</code> (+0.0626), and <code class="font-mono">weighted_bm25</code> (+0.0630), while its +0.0065 margin over <code class="font-mono">lgb_tuned</code> (95% CI [-0.0001, +0.0129]) is not statistically significant; public MIT wheel defaults to deterministic <code class="font-mono">light_c1</code> without bundled weights.</li>
+        <li>Historical <code class="font-mono">bed55b4</code> live headless A/B checks on SQLAlchemy (unseen) and NestJS (later found to overlap the OntoGraph-20K training split in Phase J.5) use <code class="font-mono">n = 1</code> repeat per task (2 tasks per repo, 6/6 runs OK).</li>
+        <li>Phase J live comparisons reflect 48 matched trials (96 scheduled, 37 free-tier provider rate-limit exits) on one model (<code class="font-mono">opencode/mimo-v2.6-flash-free</code>); Phase K live checks also observed +14.3% tokens on a small 38-file bug fix and -57.4% on a multi-file trace. External competitors were not benchmarked head-to-head.</li>
+        <li>Primary live verification is Linux-only; native Windows 11 and macOS runners remain unverified. Deep Tree-sitter AST extraction covers Python, JavaScript, JSX, TypeScript, and TSX; Go, Rust, Java/Kotlin, and C/C++ add structural import/call resolution via bundled grammars.</li>
       </ul>
     </div>
   </section>

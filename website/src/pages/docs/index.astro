@@ -15,7 +15,7 @@ import manifest from "../../data/install_manifest.json";
 
   <h2>MCP tool profiles</h2>
   <p>
-    The recommended <code>compact</code> profile exposes 3 tools at <strong><code>1,754 B</code></strong> wire <code>tools/list</code> (<code>1,613 B</code> compact JSON vs <code>4,380 B</code> compact / <code>4,753 B</code> wire for <code>full</code>) while keeping all localization, symbol inspection, and expansion workflows.
+    The recommended <code>compact</code> profile exposes 3 tools at <strong><code>1,605 B</code></strong> <code>tools/list</code> result (<code>1,639 B</code> JSON-RPC envelope &le; <code>1,900 B</code>, vs <code>4,753 B</code> wire for <code>full</code>) while keeping all localization, symbol inspection, and expansion workflows.
   </p>
 
   <table>
@@ -29,7 +29,7 @@ import manifest from "../../data/install_manifest.json";
     <tbody>
       <tr>
         <td><code>--tool-profile compact</code> (recommended)</td>
-        <td><code>1,754 B</code></td>
+        <td><code>1,605 B</code> (<code>1,639 B</code> env)</td>
         <td><code>locate_bug</code> (bugs, tasks, architecture), batched <code>inspect_symbol</code> (up to 8 symbols), <code>expand_context</code> (handles &amp; <code>handle="status"</code>)</td>
       </tr>
       <tr>

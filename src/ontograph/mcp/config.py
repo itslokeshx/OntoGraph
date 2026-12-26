@@ -30,6 +30,7 @@ DEFAULT_RATE_LIMIT_PER_MIN = 120
 HARD_MAX_RATE_LIMIT_PER_MIN = 1200
 DEFAULT_REQUEST_TIMEOUT_S = 30.0
 HARD_MAX_REQUEST_TIMEOUT_S = 120.0
+DEFAULT_INITIAL_COLD_WAIT_S = 18.0
 DEFAULT_EXPANSION_TTL_S = 900.0
 DEFAULT_MAX_EXPANSION_HANDLES = 128
 
@@ -119,6 +120,7 @@ class MCPServerConfig:
     max_concurrent_requests: int = DEFAULT_MAX_CONCURRENT_REQUESTS
     rate_limit_per_minute: int = DEFAULT_RATE_LIMIT_PER_MIN
     request_timeout_s: float = DEFAULT_REQUEST_TIMEOUT_S
+    initial_cold_wait_s: float = DEFAULT_INITIAL_COLD_WAIT_S
     expansion_ttl_s: float = DEFAULT_EXPANSION_TTL_S
     max_expansion_handles: int = DEFAULT_MAX_EXPANSION_HANDLES
     log_file: Path | None = None
@@ -140,6 +142,7 @@ class MCPServerConfig:
     index_debounce_ms: float = 200.0
     index_max_queue_size: int = 2048
     max_cache_bytes: int | None = None
+    adaptive_routing: bool = True
 
     def __post_init__(self) -> None:
         if self.dynamic_workspace and self.transport != "stdio":
@@ -182,6 +185,8 @@ class MCPServerConfig:
                 raise WorkspaceSecurityError("Invalid cache_dir")
             object.__setattr__(self, "cache_dir", Path(os.path.realpath(raw_c)))
 
+        if not isinstance(self.adaptive_routing, bool):
+            raise OntoGraphError("adaptive_routing must be a boolean")
         if self.transport not in ("stdio", "streamable-http"):
             raise OntoGraphError(f"Unsupported MCP transport: {self.transport!r}")
         if self.output_mode not in ("auto", "structured", "text"):
@@ -210,6 +215,8 @@ class MCPServerConfig:
             raise OntoGraphError("rate_limit_per_minute outside safe bounds [1, 1200]")
         if not (0.5 <= float(self.request_timeout_s) <= HARD_MAX_REQUEST_TIMEOUT_S):
             raise OntoGraphError("request_timeout_s outside safe bounds [0.5, 120.0]")
+        if not (0.0 <= float(self.initial_cold_wait_s) <= HARD_MAX_REQUEST_TIMEOUT_S):
+            raise OntoGraphError("initial_cold_wait_s outside safe bounds [0.0, 120.0]")
         if not (1 <= int(self.cpu_threads) <= 16):
             raise OntoGraphError("cpu_threads outside safe bounds [1, 16]")
 

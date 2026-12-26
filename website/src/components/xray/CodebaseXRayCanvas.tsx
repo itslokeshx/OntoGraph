@@ -466,7 +466,7 @@ export default function CodebaseXRayCanvas({
     for (const pl of PLANE_ORDER) {
       const el = document.createElement("div");
       el.style.cssText =
-        "position:absolute;left:0;top:0;font-size:11px;font-weight:500;color:#8eb2ff;opacity:0.75;pointer-events:none;white-space:nowrap;letter-spacing:-0.01em;";
+        "position:absolute;left:0;top:0;font-size:9.5px;font-weight:500;color:#8eb2ff;opacity:0.72;pointer-events:none;white-space:nowrap;letter-spacing:0.02em;";
       el.textContent = pl;
       labelLayer.appendChild(el);
       planeLabelEls.set(pl, el);
@@ -477,7 +477,7 @@ export default function CodebaseXRayCanvas({
       const el = document.createElement("div");
       el.className = "font-mono";
       el.style.cssText =
-        "position:absolute;left:0;top:0;font-size:10.5px;line-height:1.2;padding:2px 7px;border-radius:6px;white-space:nowrap;pointer-events:none;background:rgba(5,6,10,0.88);border:1px solid rgba(237,239,245,0.14);color:#edeff5;opacity:0;transition:opacity 150ms cubic-bezier(0.22,1,0.36,1);";
+        "position:absolute;left:0;top:0;font-size:8.5px;line-height:1.15;padding:1px 4.5px;border-radius:4px;max-width:116px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;background:rgba(5,6,10,0.88);border:1px solid rgba(237,239,245,0.14);color:#edeff5;opacity:0;transition:opacity 150ms cubic-bezier(0.22,1,0.36,1);";
       el.textContent = n.label;
       labelLayer.appendChild(el);
       nodeLabelEls.set(n.id, el);
@@ -488,8 +488,8 @@ export default function CodebaseXRayCanvas({
       const el = document.createElement("div");
       el.className = "font-mono";
       el.style.cssText =
-        "position:absolute;left:0;top:0;font-size:11px;line-height:1.25;padding:3px 8px;border-radius:6px;white-space:nowrap;pointer-events:none;background:rgba(11,14,22,0.92);border:1px solid rgba(76,125,255,0.45);color:#edeff5;opacity:0;";
-      el.textContent = `${p.name} (${p.fileCount})`;
+        "position:absolute;left:0;top:0;font-size:8.5px;line-height:1.15;padding:1.5px 5px;border-radius:4px;white-space:nowrap;pointer-events:none;background:rgba(11,14,22,0.9);border:1px solid rgba(76,125,255,0.42);color:#cfe0ff;opacity:0;";
+      el.textContent = p.name;
       labelLayer.appendChild(el);
       pkgLabelEls.set(p.id, el);
     }
@@ -545,11 +545,13 @@ export default function CodebaseXRayCanvas({
       }
       ptr.set(nx, ny);
       raycaster.setFromCamera(ptr, camera);
-      const targets = propsRef.current.packageOnly ? pkgHitTargets : nodeHitTargets;
-      const hits = raycaster.intersectObjects(targets);
-      hoveredId = hits.length
-        ? String(hits[0].object.userData.nodeId || hits[0].object.userData.pkgId || "")
-        : null;
+      const nodeHits = propsRef.current.packageOnly ? [] : raycaster.intersectObjects(nodeHitTargets);
+      if (nodeHits.length) {
+        hoveredId = String(nodeHits[0].object.userData.nodeId || "");
+      } else {
+        const pkgHits = raycaster.intersectObjects(pkgHitTargets);
+        hoveredId = pkgHits.length ? String(pkgHits[0].object.userData.pkgId || "") : null;
+      }
       host.style.cursor = hoveredId
         ? "pointer"
         : propsRef.current.mode === "hero"
@@ -568,15 +570,13 @@ export default function CodebaseXRayCanvas({
           -(((e.clientY - r.top) / Math.max(1, r.height)) * 2 - 1)
         );
         raycaster.setFromCamera(ptr, camera);
-        if (propsRef.current.packageOnly) {
-          const hits = raycaster.intersectObjects(pkgHitTargets);
-          if (hits.length) {
-            propsRef.current.onSelectPackage?.(String(hits[0].object.userData.pkgId));
-          }
+        const nodeHits = propsRef.current.packageOnly ? [] : raycaster.intersectObjects(nodeHitTargets);
+        if (nodeHits.length) {
+          propsRef.current.onSelectNode?.(String(nodeHits[0].object.userData.nodeId));
         } else {
-          const hits = raycaster.intersectObjects(nodeHitTargets);
-          if (hits.length) {
-            propsRef.current.onSelectNode?.(String(hits[0].object.userData.nodeId));
+          const pkgHits = raycaster.intersectObjects(pkgHitTargets);
+          if (pkgHits.length) {
+            propsRef.current.onSelectPackage?.(String(pkgHits[0].object.userData.pkgId));
           }
         }
       }
@@ -606,7 +606,14 @@ export default function CodebaseXRayCanvas({
     );
     io.observe(host);
 
-    const ro = new ResizeObserver(resize);
+    let resizeRaf = 0;
+    const ro = new ResizeObserver(() => {
+      if (resizeRaf) return;
+      resizeRaf = window.requestAnimationFrame(() => {
+        resizeRaf = 0;
+        resize();
+      });
+    });
     ro.observe(host);
 
     host.addEventListener("pointerdown", onDown);
@@ -700,13 +707,14 @@ export default function CodebaseXRayCanvas({
         }
 
         for (const pv of pkgVisuals) {
-          pv.mesh.visible = cur.packageOnly;
+          const showUnifiedPkg = cur.mode === "explorer";
+          pv.mesh.visible = cur.packageOnly || showUnifiedPkg;
           const isHot = hoveredId === pv.pkg.id;
           const hasSig = pv.pkg.nodeIds.some((id) => cur.signalIds.has(id));
-          pv.mat.color.setHex(hasSig ? 0x3a1b15 : 0x131924);
-          pv.mat.opacity = isHot ? 0.85 : 0.62;
+          pv.mat.color.setHex(hasSig ? 0x162b4d : 0x101726);
+          pv.mat.opacity = cur.packageOnly ? (isHot ? 0.85 : 0.62) : (isHot ? 0.44 : 0.2);
           pv.borderMat.color.setHex(hasSig ? 0x64b8ff : 0x9eb8de);
-          pv.borderMat.opacity = isHot ? 1.0 : 0.7;
+          pv.borderMat.opacity = cur.packageOnly ? (isHot ? 1.0 : 0.7) : (isHot ? 0.86 : 0.42);
         }
 
         const focusNodeId = hoveredId && !cur.packageOnly ? hoveredId : cur.selectedId;
@@ -906,28 +914,28 @@ export default function CodebaseXRayCanvas({
 
         for (const p of layout.packageSummaries) {
           const el = pkgLabelEls.get(p.id)!;
-          if (!cur.packageOnly) {
+          if (!cur.packageOnly && cur.mode !== "explorer") {
             el.style.opacity = "0";
             continue;
           }
-          tmpVec.set(p.x, PLANE_Y[p.plane] + 0.25, p.z).project(camera);
+          tmpVec.set(p.x, PLANE_Y[p.plane] + 0.14, p.z + 0.56).project(camera);
           const sx = Math.max(10, Math.min(width - 130, (tmpVec.x * 0.5 + 0.5) * width - 48));
-          const sy = Math.max(10, Math.min(height - 26, (-tmpVec.y * 0.5 + 0.5) * height - 12));
+          const sy = Math.max(10, Math.min(height - 26, (-tmpVec.y * 0.5 + 0.5) * height - 10));
           el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`;
-          el.style.opacity = "1";
+          el.style.opacity = cur.packageOnly ? "1" : "0.74";
         }
 
         labelCands.sort((a, b) => b.prio - a.prio);
         const placed: Array<{ x: number; y: number; w: number; h: number }> = [];
         const shown = new Set<string>();
-        const maxLabels = cur.mode === "hero" ? 6 : 10;
+        const maxLabels = cur.mode === "hero" ? 6 : 8;
         for (const c of labelCands) {
           if (shown.size >= maxLabels) break;
           const el = nodeLabelEls.get(c.id);
           if (!el) continue;
-          const lw = (el.textContent?.length ?? 8) * 6.6 + 18;
-          const lh = 21;
-          const lx = Math.max(10, Math.min(width - lw - 10, c.x + 12));
+          const lw = Math.min(118, (el.textContent?.length ?? 8) * 5.2 + 12);
+          const lh = 15;
+          const lx = Math.max(10, Math.min(width - lw - 10, c.x + 10));
           let ly = Math.max(10, Math.min(height - lh - 10, c.y - lh / 2));
           let hit = false;
           for (const p of placed) {
@@ -962,6 +970,7 @@ export default function CodebaseXRayCanvas({
 
     return () => {
       window.cancelAnimationFrame(raf);
+      if (resizeRaf) window.cancelAnimationFrame(resizeRaf);
       mq.removeEventListener("change", onMq);
       ro.disconnect();
       io.disconnect();

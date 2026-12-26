@@ -46,25 +46,30 @@
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --text-hero: clamp(2.65rem, 5.4vw, 4.7rem);
-  --text-h2: clamp(1.85rem, 3.2vw, 2.85rem);
-  --text-h3: clamp(1.18rem, 1.7vw, 1.45rem);
-  --text-lead: clamp(1rem, 1.18vw, 1.15rem);
-  --text-body: 0.98rem;
+  --text-hero: clamp(2.65rem, 5.2vw, 4.55rem);
+  --text-h2: clamp(1.85rem, 3.1vw, 2.75rem);
+  --text-h3: clamp(1.15rem, 1.65vw, 1.4rem);
+  --text-lead: clamp(1rem, 1.15vw, 1.12rem);
+  --text-body: 0.97rem;
   --text-sm: 0.875rem;
   --text-xs: 0.78rem;
 
   --radius-sm: 4px;
   --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 14px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
   --radius-pill: 999px;
 
-  --container-max: 1200px;
+  --container-max: 1280px;
   --header-h: 72px;
 
-  --dur-feedback: 150ms;
+  --dur-feedback: 140ms;
+  --dur-standard: 220ms;
   --dur-panel: 300ms;
+  --dur-content: 350ms;
+  --dur-reveal: 500ms;
+  --dur-chart: 600ms;
   --dur-scene: 750ms;
+  --dur-graph: 950ms;
   --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
 }
