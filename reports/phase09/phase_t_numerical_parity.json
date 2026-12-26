@@ -1,0 +1,79 @@
+{
+  "schema": "ontograph-phase-t-numerical-parity-v1",
+  "frozen_vs_bundled": {
+    "frozen_ok": true,
+    "bundled_ok": true,
+    "frozen_scores": [
+      -0.5461651,
+      -0.5214776,
+      -0.6860741
+    ],
+    "bundled_scores": [
+      -0.5461651,
+      -0.5214776,
+      -0.6860741
+    ],
+    "max_abs_error": 0.0,
+    "mean_abs_error": 0.0,
+    "max_rel_error": 0.0,
+    "exact_match": true,
+    "torch_loaded": false
+  },
+  "causal_execution_proof": {
+    "c1_order": [
+      0,
+      1,
+      2
+    ],
+    "gnn_order": [
+      1,
+      0,
+      2
+    ],
+    "perturbed_order": [
+      0,
+      2,
+      1
+    ],
+    "gnn_changed_order_vs_c1": true,
+    "perturbed_changed_order_vs_gnn": true,
+    "max_abs_diff_gnn_vs_c1": 1.4553049,
+    "max_abs_diff_perturbed_vs_gnn": 2.9106097
+  },
+  "heldout_test_reproduction": {
+    "status": "VERIFIED",
+    "succeeded_cases": 1890,
+    "eligible_denominator": 1892,
+    "missing_scored_zero": 2,
+    "backend": "numpy",
+    "torch_loaded": false,
+    "model_weights_sha256": "b9be7bbd6239f129db46933952f4eea0f999bd2e15068fd30f60eac83eb67640",
+    "feature_schema_digest": "1347d8e6ea62edae0af02394c5b8e55cfff2b26488c85db3ce6ce3fb95552bb2",
+    "ontology_schema_hash": "9e4fbd6ff8a04394a55fc75d82e427ba8aed631e9998970db72043affbed1ebc",
+    "elapsed_s": 44.6,
+    "compact_gnn": {
+      "ndcg@10": 0.6116,
+      "mrr": 0.6345,
+      "hit@1": 0.4963,
+      "hit@3": 0.7315,
+      "hit@5": 0.8087,
+      "hit@10": 0.8916,
+      "recall@10": 0.7612
+    },
+    "graph_assisted_c1": {
+      "ndcg@10": 0.549,
+      "mrr": 0.5717,
+      "hit@1": 0.4218,
+      "hit@3": 0.6707,
+      "hit@5": 0.7579,
+      "hit@10": 0.8462,
+      "recall@10": 0.707
+    },
+    "top1_agreement_gnn_vs_c1": 0.7095,
+    "inference_latency_ms": {
+      "p50": 8.3449,
+      "p95": 61.6281,
+      "max": 163.6701
+    }
+  }
+}

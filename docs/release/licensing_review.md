@@ -31,7 +31,9 @@ Upstream sources recorded in `Corpus/OntoGraph-20K-v1.1/source_manifest.json`:
 
 ## 3. Trained Model Weight Redistribution Considerations
 
-Production bundles (`lightgbm_lambdamart_s42_tuned` `976.5 KB` text, `compact_typed_s42_full_v1` `511.6 KB` `.npz` / `498.6 KB` `.safetensors`) contain **derived numerical ranking parameters only** (no copied source code or raw issues). However, because they were trained on `OntoGraph-20K v1.1` where `license_commit_verified=False` for many upstream repositories, review whether any upstream dataset terms restrict commercial redistribution of derived model weights before publishing them alongside the code wheel. Keep weights **outside** the lean Python wheel until cleared.
+> **Owner release authorization (2026-12-27, `ontograph-mcp==2.1.0` candidate):** After the Phase P upstream dataset license audit ([`reports/phase09/phase_p_license_audit.md`](../../reports/phase09/phase_p_license_audit.md)), the repository owner confirmed dataset issues are resolved for public release and authorized bundling the minimal NPZ `compact_typed_s42_full_v1` Rel-GATv2 weights inside `src/ontograph/data/models/compact_typed_s42_full_v1/` with `MODEL_CARD.md`, `LICENSE_MODEL`, and `NOTICE` (Path B). Raw datasets (`Corpus/`, `data/phase03*`), duplicate `.safetensors`, LightGBM weights, and PyTorch remain excluded from the wheel and sdist.
+
+Production bundles (`lightgbm_lambdamart_s42_tuned` `976.5 KB` text, `compact_typed_s42_full_v1` `511.6 KB` `.npz` / `498.6 KB` `.safetensors`) contain **derived numerical ranking parameters only** (no copied source code or raw issues). The historical dataset metadata audit above recorded `license_commit_verified=False` on `OntoGraph-20K v1.1`; this document preserves that factual record alongside the upstream dataset cards (`CC-BY-4.0`, `ODC-BY-1.0`, `CC0-1.0` with ByteDance notice, `MIT`) and owner authorization for `2.1.0`.
 
 ## 4. Project License Selection (Adopted: MIT)
 

@@ -1,6 +1,6 @@
 {
   "schema_version": "ontograph-install-v1",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "channel": "pypi",
   "pypi_published": true,
   "pypi_name_collision": {
@@ -10,8 +10,8 @@
     "candidates": ["ontograph-mcp", "ontograph-code", "ontograph-intel"]
   },
   "repo_url": "https://github.com/itslokeshx/OntoGraph",
-  "git_install_ref": "git+https://github.com/itslokeshx/OntoGraph.git@v2.0.0",
-  "wheel_filename": "ontograph_mcp-2.0.0-py3-none-any.whl",
+  "git_install_ref": "git+https://github.com/itslokeshx/OntoGraph.git@v2.1.0",
+  "wheel_filename": "ontograph_mcp-2.1.0-py3-none-any.whl",
   "python_min": "3.11",
   "platforms": {
     "linux": {
@@ -75,7 +75,7 @@
     },
     {
       "symptom": "deg: true on locate_bug",
-      "fix": "Only returned when an explicit --mode graph/fast request is unavailable or a provisioned bundle errors. In default --bug-mode auto, Pure-NumPy compact_gnn needs only numpy/scipy plus a provisioned bundle (zero PyTorch), falling back cleanly to light_c1 with deg: false."
+      "fix": "Only returned when an explicit --mode graph/fast request is unavailable or a model bundle errors. In default --bug-mode auto, Pure-NumPy compact_gnn is bundled with ontograph-mcp>=2.1.0 (zero PyTorch), falling back cleanly to light_c1 with deg: false if unavailable."
     },
     {
       "symptom": "OpenCode shows 'No MCP servers configured'",

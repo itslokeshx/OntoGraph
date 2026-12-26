@@ -1,0 +1,104 @@
+{
+  "schema": "ontograph-phase-o-model-inventory-v1",
+  "generated_at_utc": "2026-12-26T20:58:00Z",
+  "repository_ref": {
+    "branch": "release/v2.1.0-gnn",
+    "base_main_sha": "a1a0a42",
+    "published_v200_tag_sha": "a4d787e",
+    "historical_v2_sha": "de55d3d",
+    "historical_v1_sha": "f029286"
+  },
+  "primary_production_candidate": {
+    "model_id": "compact_typed_s42_full_v1",
+    "architecture": "RelGATv2Reranker",
+    "variant": "compact",
+    "parameter_count": 126151,
+    "num_layers": 2,
+    "hidden_dim": 64,
+    "num_heads": 4,
+    "num_node_kinds": 6,
+    "num_relations": 18,
+    "input_feature_dim": 40,
+    "seed": 42,
+    "best_epoch": 20,
+    "preprocessing_mode": "standardize",
+    "preprocessing_digest": "0021ca07d5310f670fe6320a3c2927a8f296d314eeea79324d46a48a72ab91a5",
+    "training_code_commit": "ddcfaf36e4d2451731d166d799b989f1b950115d",
+    "training_dataset_digest": "c48d1f6c8771c38b3717c037f9575b109b7522cbae59ad2210b5516e29a8ecb1",
+    "feature_schema_digest": "1347d8e6ea62edae0af02394c5b8e55cfff2b26488c85db3ce6ce3fb95552bb2",
+    "ontology_schema_hash": "9e4fbd6ff8a04394a55fc75d82e427ba8aed631e9998970db72043affbed1ebc",
+    "torch_version_trained": "2.14.1+cu130",
+    "source_dir": "artifacts/models/compact_typed_s42_full_v1",
+    "weights_dtype": "float32",
+    "non_float_or_object_arrays": [],
+    "non_finite_arrays": 0,
+    "json_path_url_email_hits": 0,
+    "compressed_zip_estimates": {
+      "npz_only_bytes": 473533,
+      "minimal_5_runtime_files_bytes": 479097,
+      "all_9_files_bytes": 959849
+    },
+    "files": {
+      "gnn_config.json": {
+        "bytes": 1235,
+        "sha256": "af2e327b9d5d6fa0cb09f5c4856905b669f491ae4a9a8e8ae1ab09972a47d3c3",
+        "role": "runtime_required"
+      },
+      "gnn_feature_schema.json": {
+        "bytes": 13214,
+        "sha256": "9d364e513f77a9709a21751257376fb64dcac40f734eee781fa392469c775bda",
+        "role": "runtime_required"
+      },
+      "gnn_model_manifest.json": {
+        "bytes": 4362,
+        "sha256": "7b776c5718b3dc34fe898843c8716c7550a67e7d6b8806c8be429d3487842d0a",
+        "role": "frozen_source_manifest"
+      },
+      "gnn_preprocessing.json": {
+        "bytes": 3557,
+        "sha256": "3e0ce67d8c80374ee35388facebec55f3238bfe7782aef09948437f4daa90823",
+        "role": "runtime_required"
+      },
+      "gnn_training_history.json": {
+        "bytes": 14601,
+        "sha256": "46cc2491ef876376eb7972e2d426cf95999682b63841e082a86e74fe5638eceb",
+        "role": "excluded_training_artifact"
+      },
+      "gnn_validation_metrics.json": {
+        "bytes": 85640,
+        "sha256": "bd9bb4a59809fd5e2d2507287167286fb1dce5e74785604efb1cb8a2479fa84b",
+        "role": "excluded_training_artifact"
+      },
+      "ontograph_compact.npz": {
+        "bytes": 523908,
+        "sha256": "b9be7bbd6239f129db46933952f4eea0f999bd2e15068fd30f60eac83eb67640",
+        "role": "runtime_required_weights"
+      },
+      "ontograph_compact.safetensors": {
+        "bytes": 510524,
+        "sha256": "5a575673d85283d09fd8826fd4c68da46546ae50e56e6438661c5ed9969ea5a8",
+        "role": "excluded_duplicate_format"
+      },
+      "ontograph_compact_tensors.json": {
+        "bytes": 8659,
+        "sha256": "8a6c53166795ef6085ba719bdce937e138578b6d3a63620ef050404a97d23ef4",
+        "role": "runtime_tensor_sidecar"
+      }
+    }
+  },
+  "other_local_research_bundles_excluded_from_wheel": [
+    "lightgbm_lambdamart_s42",
+    "lightgbm_lambdamart_s42_smoke",
+    "lightgbm_lambdamart_s42_tuned",
+    "mlp_control_typed_s42_full_v1",
+    "primary_typed_s42",
+    "primary_typed_s42_full_v1",
+    "primary_typed_s42_smoke"
+  ],
+  "local_datasets_present_not_redistributed": [
+    "Corpus/OntoGraph-20K-v1.0",
+    "Corpus/OntoGraph-20K-v1.1",
+    "data/phase03/release_OntoGraph_20K_graphs_v1",
+    "data/phase03_test_release_OntoGraph_20K_graphs_v1"
+  ]
+}

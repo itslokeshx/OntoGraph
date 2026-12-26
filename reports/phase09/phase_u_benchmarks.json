@@ -1,0 +1,92 @@
+{
+  "upgrade_2_0_0_to_2_1_0": {
+    "before_version": "ontograph 2.0.0 (ontograph-mcp==2.0.0)",
+    "after_version": "ontograph 2.1.0 (ontograph-mcp==2.1.0)",
+    "after_gnn_state": "APPLIED",
+    "after_gnn_source": "bundled_package",
+    "after_torch_loaded": false,
+    "ok": true
+  },
+  "controlled_u2_vs_u3_local": {
+    "U2_light_c1": {
+      "queries": [
+        {
+          "query_kind": "exact_symbol",
+          "ms": 26.32,
+          "actual_ranker": "light_c1",
+          "selection_reason": "explicit_light",
+          "degraded": false,
+          "top1": "billing.py",
+          "n_cands": 2
+        },
+        {
+          "query_kind": "vague_bug",
+          "ms": 2.9,
+          "actual_ranker": "light_c1",
+          "selection_reason": "explicit_light",
+          "degraded": false,
+          "top1": "checkout.py",
+          "n_cands": 2
+        }
+      ],
+      "telemetry": {
+        "model_source": "missing",
+        "loaded": false,
+        "active_ranker": "light_c1",
+        "gnn_invocation_count": 0,
+        "gnn_applied_count": 0,
+        "gnn_bypass_count": 2,
+        "last_gnn_outcome": "BYPASSED",
+        "last_gnn_bypass_reason": "explicit_light",
+        "last_gnn_latency_ms": 0.0,
+        "last_degradation_reason": null
+      }
+    },
+    "U3_bundled_gnn_auto": {
+      "queries": [
+        {
+          "query_kind": "exact_symbol",
+          "ms": 198.19,
+          "actual_ranker": "compact_gnn",
+          "selection_reason": "auto_selected_compact_gnn",
+          "degraded": false,
+          "top1": "billing.py",
+          "n_cands": 2
+        },
+        {
+          "query_kind": "vague_bug",
+          "ms": 7.45,
+          "actual_ranker": "compact_gnn",
+          "selection_reason": "auto_selected_compact_gnn",
+          "degraded": false,
+          "top1": "billing.py",
+          "n_cands": 2
+        }
+      ],
+      "telemetry": {
+        "model_source": "bundled_package",
+        "loaded": true,
+        "active_ranker": "compact_gnn",
+        "gnn_invocation_count": 2,
+        "gnn_applied_count": 2,
+        "gnn_bypass_count": 0,
+        "last_gnn_outcome": "APPLIED",
+        "last_gnn_bypass_reason": null,
+        "last_gnn_latency_ms": 1.4957,
+        "last_degradation_reason": null
+      }
+    }
+  },
+  "heldout_n1892_u2_vs_u3": {
+    "U2_graph_assisted_c1_ndcg10": 0.549,
+    "U3_compact_gnn_ndcg10": 0.6116,
+    "delta_ndcg10": 0.0626,
+    "U2_hit1": 0.4218,
+    "U3_hit1": 0.4963,
+    "delta_hit1": 0.0745,
+    "U2_hit10": 0.8462,
+    "U3_hit10": 0.8916,
+    "delta_hit10": 0.0454
+  },
+  "live_llm_trials_status": "UNRUN_IN_PHASE_U_NO_PAID_API_CHARGES_AUTHORIZED"
+}

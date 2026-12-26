@@ -1,0 +1,129 @@
+{
+  "schema": "ontograph-phase-o-capability-matrix-v1",
+  "generated_at_utc": "2026-12-26T20:58:00Z",
+  "environments": [
+    "dev_checkout",
+    "phase_j_live",
+    "phase_k_live",
+    "pypi_2_0_0",
+    "v2_1_0_candidate",
+    "git_clone_install",
+    "sdist_install",
+    "wheel_install"
+  ],
+  "components": [
+    {
+      "name": "compact_gnn",
+      "default_or_optional": "default_in_auto_when_present",
+      "dependencies": ["numpy", "scipy"],
+      "torch_required": false,
+      "licensing_status": "DERIVED_FROM_PERMISSIVE_SPDX_COMMIT_UNVERIFIED_FLAG_SEE_PHASE_P",
+      "behavior_when_absent": "auto falls back to lgb_tuned or light_c1 (degraded=false); explicit graph degrades in v2.0.0",
+      "dev_checkout": {"included": true, "discoverable": true, "loaded": true, "executed": true, "tested": true},
+      "phase_j_live": {"included": true, "discoverable": true, "loaded": "UNKNOWN", "executed": "UNKNOWN", "tested": "part_b_ablation_only"},
+      "phase_k_live": {"included": true, "discoverable": true, "loaded": "UNKNOWN", "executed": "UNKNOWN", "tested": false},
+      "pypi_2_0_0": {"included": false, "discoverable": false, "loaded": false, "executed": false, "tested": "excluded_by_design"},
+      "v2_1_0_candidate": {"included": true, "discoverable": true, "loaded": true, "executed": true, "tested": true},
+      "git_clone_install": {"included": true, "discoverable": true, "loaded": true, "executed": true, "tested": true},
+      "sdist_install": {"included": true, "discoverable": true, "loaded": true, "executed": true, "tested": true},
+      "wheel_install": {"included": true, "discoverable": true, "loaded": true, "executed": true, "tested": true}
+    },
+    {
+      "name": "lgb_tuned",
+      "default_or_optional": "optional",
+      "dependencies": ["lightgbm"],
+      "licensing_status": "EXCLUDED_FROM_WHEEL",
+      "behavior_when_absent": "skipped cleanly in auto",
+      "dev_checkout": {"included": true, "discoverable": true, "loaded": false, "executed": false, "tested": true},
+      "pypi_2_0_0": {"included": false, "discoverable": false, "loaded": false, "executed": false, "tested": false},
+      "v2_1_0_candidate": {"included": false, "discoverable": false, "loaded": false, "executed": false, "tested": false}
+    },
+    {
+      "name": "bm25_lexical_fts5",
+      "default_or_optional": "default",
+      "dependencies": ["stdlib sqlite3"],
+      "licensing_status": "MIT",
+      "behavior_when_absent": "core_required",
+      "dev_checkout": {"included": true, "discoverable": true, "loaded": true, "executed": true, "tested": true},
+      "pypi_2_0_0": {"included": true, "discoverable": true, "loaded": true, "executed": true, "tested": true},
+      "v2_1_0_candidate": {"included": true, "discoverable": true, "loaded": true, "executed": true, "tested": true}
+    },
+    {
+      "name": "ast_and_ogcsr_graph",
+      "default_or_optional": "default",
+      "dependencies": ["tree-sitter", "tree-sitter-language-pack"],
+      "licensing_status": "MIT",
+      "behavior_when_absent": "core_required",
+      "dev_checkout": {"included": true, "discoverable": true, "loaded": true, "executed": true, "tested": true},
+      "pypi_2_0_0": {"included": true, "discoverable": true, "loaded": true, "executed": true, "tested": true},
+      "v2_1_0_candidate": {"included": true, "discoverable": true, "loaded": true, "executed": true, "tested": true}
+    },
+    {
+      "name": "personalized_pagerank",
+      "default_or_optional": "default",
+      "dependencies": ["numpy", "scipy"],
+      "licensing_status": "MIT",
+      "behavior_when_absent": "core_required",
+      "dev_checkout": {"included": true, "discoverable": true, "loaded": true, "executed": true, "tested": true},
+      "pypi_2_0_0": {"included": true, "discoverable": true, "loaded": true, "executed": true, "tested": true},
+      "v2_1_0_candidate": {"included": true, "discoverable": true, "loaded": true, "executed": true, "tested": true}
+    },
+    {
+      "name": "selective_semantic_retrieval",
+      "default_or_optional": "optional_onnx_or_local_subword",
+      "dependencies": ["numpy"],
+      "licensing_status": "MIT",
+      "behavior_when_absent": "skipped cleanly when unconfigured or outside budget",
+      "dev_checkout": {"included": true, "discoverable": true, "loaded": "lazy", "executed": "route_gated", "tested": true},
+      "pypi_2_0_0": {"included": true, "discoverable": true, "loaded": "lazy", "executed": "route_gated", "tested": true},
+      "v2_1_0_candidate": {"included": true, "discoverable": true, "loaded": "lazy", "executed": "route_gated", "tested": true}
+    },
+    {
+      "name": "log_distillation_and_stack_parser",
+      "default_or_optional": "default",
+      "dependencies": ["stdlib"],
+      "licensing_status": "MIT",
+      "behavior_when_absent": "core_required",
+      "dev_checkout": {"included": true, "discoverable": true, "loaded": true, "executed": true, "tested": true},
+      "pypi_2_0_0": {"included": true, "discoverable": true, "loaded": true, "executed": true, "tested": true},
+      "v2_1_0_candidate": {"included": true, "discoverable": true, "loaded": true, "executed": true, "tested": true}
+    },
+    {
+      "name": "behavioral_evidence_compiler",
+      "default_or_optional": "default",
+      "dependencies": ["stdlib", "tree-sitter"],
+      "licensing_status": "MIT",
+      "behavior_when_absent": "core_required",
+      "dev_checkout": {"included": true, "discoverable": true, "loaded": true, "executed": true, "tested": true},
+      "pypi_2_0_0": {"included": true, "discoverable": true, "loaded": true, "executed": true, "tested": true},
+      "v2_1_0_candidate": {"included": true, "discoverable": true, "loaded": true, "executed": true, "tested": true}
+    },
+    {
+      "name": "terminal_compression_and_native_hooks",
+      "default_or_optional": "default_cli_and_opencode_plugin",
+      "dependencies": ["stdlib"],
+      "licensing_status": "MIT",
+      "behavior_when_absent": "CLI ontograph run fallback",
+      "dev_checkout": {"included": true, "discoverable": true, "loaded": true, "executed": true, "tested": true},
+      "pypi_2_0_0": {"included": true, "discoverable": true, "loaded": true, "executed": true, "tested": true},
+      "v2_1_0_candidate": {"included": true, "discoverable": true, "loaded": true, "executed": true, "tested": true}
+    },
+    {
+      "name": "session_evidence_ledger_and_adaptive_controller",
+      "default_or_optional": "default",
+      "dependencies": ["stdlib"],
+      "licensing_status": "MIT",
+      "behavior_when_absent": "core_required",
+      "dev_checkout": {"included": true, "discoverable": true, "loaded": true, "executed": true, "tested": true},
+      "pypi_2_0_0": {"included": true, "discoverable": true, "loaded": true, "executed": true, "tested": true},
+      "v2_1_0_candidate": {"included": true, "discoverable": true, "loaded": true, "executed": true, "tested": true}
+    }
+  ],
+  "critical_parity_gaps_found": [
+    "pypi_2_0_0 excludes compact_typed_s42_full_v1 weights; clean installs silently run light_c1",
+    "config.py:89 checks Path.cwd()/artifacts/models BEFORE bundled src/ontograph/data/models (untrusted repo override risk)",
+    "verify_release_install.py forced ONTOGRAPH_MODELS_DIR to empty dir, banned all .npz/.safetensors, capped wheel at 750 KiB, and asserted light_c1",
+    "doctor CLI lacks --gnn self-test and AVAILABLE/VERIFIED/LOADED/EXECUTED/APPLIED/BYPASSED/DEGRADED/FAILED state tracking",
+    "phase_j_live_runs.jsonl and phase_k_benchmarks.json lack per-run actual_ranker telemetry (GNN attribution = UNKNOWN)"
+  ]
+}

@@ -1,6 +1,6 @@
 # OntoGraph Model Provenance & Checksum Manifest (v1.0.0)
 
-The core Python wheel stays lean and pickle-free — learned ranking artifacts are **not** embedded inside the wheel. General codebase intelligence (`get_codebase_context`, `get_task_context`, `find_symbol`, `trace_dependencies`, `expand_context`, `get_index_status`) and deterministic bug localization (`mode="light"`) require zero model files and zero ML dependencies.
+Starting with **`ontograph-mcp==2.1.0`**, the minimal NPZ Pure-NumPy `compact_typed_s42_full_v1` Rel-GATv2 bundle (plus `MODEL_CARD.md`, `LICENSE_MODEL`, and `NOTICE`) is packaged under `src/ontograph/data/models/compact_typed_s42_full_v1/` via `scripts/sync_bundled_gnn.py` (zero PyTorch required; duplicate `.safetensors`, LightGBM, and raw datasets remain excluded). General codebase intelligence (`get_codebase_context`, `get_task_context`, `find_symbol`, `trace_dependencies`, `expand_context`, `get_index_status`) and deterministic bug localization (`mode="light"`) require zero model files and zero ML dependencies.
 
 To enable learned ranking (`fast` or `graph`), point `--model-dir` (or `artifacts/models/`) at the verified bundles below. All bundles are checked with SHA-256, `O_NOFOLLOW`, schema/ontology compatibility, and pickle rejection before loading.
 
