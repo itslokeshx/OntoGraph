@@ -2429,7 +2429,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_rec.add_argument("--json", action="store_true")
     p_rec.set_defaults(func=_cmd_recover)
 
-    p_roi = sub.add_parser("roi", help="Show cumulative local token and estimated cost savings")
+    p_roi = sub.add_parser("roi", help="Show observed local telemetry and approximate token counts")
     p_roi.add_argument("--workspace", default=".")
     p_roi.add_argument("--cache-dir", default=None)
     p_roi.add_argument("--json", action="store_true")

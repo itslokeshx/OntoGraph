@@ -899,6 +899,14 @@ class TerminalRecoveryStore:
                         SharedSessionLedger(self._dir).record_metrics(
                             r_ident, recovery_bytes=rec_b
                         )
+                with contextlib.suppress(Exception):
+                    from ontograph.mcp.roi import WorkspaceROILedger
+
+                    WorkspaceROILedger(self._dir).record(
+                        bytes_delivered=rec_b,
+                        original_output_bytes=rec_b,
+                        recovery_bytes_delivered=rec_b,
+                    )
                 raw_b, comp_b = int(row[7]), int(row[8])
                 cum_red = (
                     round((1.0 - (comp_b + new_rec) / max(1, raw_b)) * 100.0, 2) if raw_b else 0.0
@@ -1155,12 +1163,15 @@ def run_wrapped_command(
                 )
 
         comp_ms = round((time.perf_counter() - tc0) * 1000.0, 2)
+        out_b = len(out_md.encode("utf-8", "replace"))
         with contextlib.suppress(Exception):
             from ontograph.mcp.roi import WorkspaceROILedger
 
             WorkspaceROILedger(cdir).record(
-                bytes_delivered=len(out_md.encode("utf-8", "replace")),
-                raw_source_bytes_avoided=0,
+                bytes_delivered=out_b,
+                original_output_bytes=final.raw_bytes,
+                bytes_removed=max(0, final.raw_bytes - out_b),
+                terminal_bytes_compressed=final.raw_bytes,
                 log_bytes_distilled=final.raw_bytes,
             )
         out_io.write((out_md + "\n").encode("utf-8", "replace"))

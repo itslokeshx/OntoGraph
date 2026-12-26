@@ -869,8 +869,7 @@ def handle_get_task_context(
             if res_tc.content
             else len(raw)
         )
-        est_avoid_tc = max(0, len(res.items[:6]) * 4096 - deliv_tc)
-        state.roi.record(bytes_delivered=deliv_tc, raw_source_bytes_avoided=est_avoid_tc)
+        state.roi.record(bytes_delivered=deliv_tc, original_output_bytes=deliv_tc)
         return res_tc
     except Exception as exc:
         state.metrics.record_error()
@@ -2764,11 +2763,15 @@ def handle_locate_bug(
         in_sum = loc.input_summary if isinstance(loc.input_summary, dict) else {}
         inline_log_b = int(in_sum.get("inline_log_utf8_bytes", 0) or 0)
         log_file_b = int(in_sum.get("log_file_bytes", 0) or 0)
-        # Never count inline logs already present in the prompt as avoided input tokens (C.7).
-        est_avoided_b = max(0, len(loc.candidates[:6]) * 4096 + log_file_b - deliv_b)
+        # Observed local bytes only (never fabricate candidate_count * 4096 or inline log savings).
+        dup_n = len(already_in_ctx)
+        log_rem_b = max(0, log_file_b - deliv_b) if log_file_b > 0 else 0
         state.roi.record(
             bytes_delivered=deliv_b,
-            raw_source_bytes_avoided=est_avoided_b,
+            original_output_bytes=deliv_b + log_rem_b,
+            bytes_removed=log_rem_b,
+            source_spans_omitted=dup_n,
+            duplicate_evidence_avoided=dup_n,
             dedup_hit=bool(already_in_ctx),
             log_bytes_distilled=inline_log_b + log_file_b,
         )
@@ -3049,10 +3052,12 @@ def handle_find_symbol(
             if res_fs.content
             else len(raw)
         )
-        est_avoid_fs = max(0, len(res.matches[:4]) * 4096 - deliv_fs)
+        dup_fs = len(already_delivered_ids)
         state.roi.record(
             bytes_delivered=deliv_fs,
-            raw_source_bytes_avoided=est_avoid_fs,
+            original_output_bytes=deliv_fs,
+            source_spans_omitted=dup_fs,
+            duplicate_evidence_avoided=dup_fs,
             dedup_hit=bool(already_delivered_ids),
         )
         return res_fs
@@ -3244,11 +3249,12 @@ def handle_trace_dependencies(
             if res_td.content
             else len(raw)
         )
-        est_avoid_td = max(0, len(doc.get("paths", ())) * 3072 - deliv_td)
+        dup_td = 1 if doc.get("already_sent") else 0
         state.roi.record(
             bytes_delivered=deliv_td,
-            raw_source_bytes_avoided=est_avoid_td,
-            dedup_hit=bool(doc.get("already_sent")),
+            original_output_bytes=deliv_td,
+            duplicate_evidence_avoided=dup_td,
+            dedup_hit=bool(dup_td),
         )
         return res_td
     except Exception as exc:
@@ -3347,7 +3353,8 @@ def handle_expand_context(
             )
             state.roi.record(
                 bytes_delivered=deliv_ex,
-                raw_source_bytes_avoided=max(0, 4096 - deliv_ex) if was_dedup else 0,
+                original_output_bytes=deliv_ex,
+                duplicate_evidence_avoided=1 if was_dedup else 0,
                 dedup_hit=was_dedup,
             )
         return res_ex
@@ -3577,9 +3584,11 @@ def handle_file_skeleton(
             md, avoided = build_file_skeleton(snap, safe_targets)
         finally:
             snap.close()
+        md_sk_b = len(md.encode("utf-8", "replace"))
         state.roi.record(
-            bytes_delivered=len(md.encode("utf-8", "replace")),
-            raw_source_bytes_avoided=avoided,
+            bytes_delivered=md_sk_b,
+            original_output_bytes=md_sk_b + max(0, avoided),
+            bytes_removed=max(0, avoided),
         )
         if state.config.wire_format == "markdown":
             return CallToolResult(
@@ -3628,9 +3637,11 @@ def handle_diff_impact(
             md, avoided = analyze_git_diff_impact(state.authorizer.root, snap, base=base)
         finally:
             snap.close()
+        md_sk_b = len(md.encode("utf-8", "replace"))
         state.roi.record(
-            bytes_delivered=len(md.encode("utf-8", "replace")),
-            raw_source_bytes_avoided=avoided,
+            bytes_delivered=md_sk_b,
+            original_output_bytes=md_sk_b + max(0, avoided),
+            bytes_removed=max(0, avoided),
         )
         if state.config.wire_format == "markdown":
             return CallToolResult(
@@ -3717,10 +3728,11 @@ def handle_compress_output(
                 RetrievalStage.OUTPUT_COMPRESSION, (time.perf_counter() - t_c) * 1000.0
             )
             comp_b = int(stats.get("compressed_bytes", 0))
-        # Never count inline text already present in the prompt as avoided input tokens (C.7).
+        # Inline text already present in the prompt is never counted as removed provider input.
         state.roi.record(
             bytes_delivered=comp_b,
-            raw_source_bytes_avoided=0,
+            original_output_bytes=raw_b,
+            bytes_removed=0,
             log_bytes_distilled=raw_b,
         )
         trace = ctrl.build_trace(

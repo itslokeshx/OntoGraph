@@ -349,7 +349,12 @@ def test_phase_1_and_2_edit_ready_cli_compress_roi_dynamic_resources_and_cli(
             # ROI ledger recorded calls across locate_bug, find_symbol, trace_deps, task, etc.
             roi_snap = WorkspaceROILedger(cache).snapshot()
             assert roi_snap.calls_total >= 5
-            assert "$0." in format_roi_markdown(roi_snap)
+            roi_md = format_roi_markdown(roi_snap)
+            assert "Observed Local Data" in roi_md
+            assert "Estimated Tokens (Approximate)" in roi_md
+            assert "Provider-Reported Usage" in roi_md
+            assert "unavailable" in roi_md.lower()
+            assert "$" not in roi_md
 
             res_list = await client.list_resources()
             uris = {str(r.uri) for r in res_list.resources}

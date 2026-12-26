@@ -1573,7 +1573,7 @@ def build_mcp_server(
     @mcp.resource(
         "ontograph://roi",
         name="roi",
-        description="Cumulative local token and cost savings telemetry.",
+        description="Observed local byte telemetry and approximate token counts.",
         mime_type="text/markdown",
     )
     async def resource_roi() -> str:

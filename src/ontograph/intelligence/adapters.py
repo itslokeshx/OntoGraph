@@ -612,7 +612,7 @@ def process_adapter_tool_result(
                 workspace_id=ws_id,
                 host_app=client,
                 host_session_id=safe_sid,
-                trusted_source=bool(safe_sid),
+                trusted_source=_is_trusted_host_session(client, safe_sid),
             )
             ledger = SharedSessionLedger(cdir)
             if s_ident.can_share_cross_surface:
@@ -652,7 +652,7 @@ def process_adapter_tool_result(
                 workspace_id=ws_id,
                 host_app=client,
                 host_session_id=safe_sid,
-                trusted_source=bool(safe_sid),
+                trusted_source=_is_trusted_host_session(client, safe_sid),
             )
             SharedSessionLedger(cdir).record_metrics(
                 m_ident,
@@ -668,7 +668,9 @@ def process_adapter_tool_result(
 
             WorkspaceROILedger(cdir).record(
                 bytes_delivered=out_len,
-                raw_source_bytes_avoided=0,
+                original_output_bytes=raw_len,
+                bytes_removed=max(0, raw_len - out_len),
+                terminal_bytes_compressed=raw_len,
                 log_bytes_distilled=raw_len,
             )
 
@@ -694,6 +696,15 @@ def process_adapter_tool_result(
         "metadata": final.metadata,
         "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
     }
+
+
+_TRUSTED_SESSION_CLIENTS: frozenset[str] = frozenset({"opencode", "claude-code", "devin"})
+
+
+def _is_trusted_host_session(client: str, sid: str, payload: dict[str, Any] | None = None) -> bool:
+    if not sid or client not in _TRUSTED_SESSION_CLIENTS:
+        return False
+    return not (isinstance(payload, dict) and bool(payload.get("untrusted_session")))
 
 
 def _extract_response_text(resp: Any) -> tuple[str, int | None]:
@@ -733,7 +744,7 @@ def _handle_session_event(client: str, payload: dict[str, Any]) -> dict[str, Any
         workspace_id=ws_id,
         host_app=client,
         host_session_id=raw_sid,
-        trusted_source=bool(raw_sid),
+        trusted_source=_is_trusted_host_session(client, raw_sid, payload),
     )
     ledger = SharedSessionLedger(cdir)
 
@@ -814,6 +825,20 @@ def _handle_session_event(client: str, payload: dict[str, Any]) -> dict[str, Any
             explicit_full_read=bool(payload.get("explicit_full", False)),
             host_call_id=str(payload.get("call_id") or ""),
         )
+        if res.get("modified"):
+            with contextlib.suppress(Exception):
+                from ontograph.mcp.roi import WorkspaceROILedger
+
+                saved_b = max(0, int(res.get("saved_bytes", 0)))
+                out_b = len(str(res.get("output", "")).encode("utf-8", "replace"))
+                WorkspaceROILedger(cdir).record(
+                    bytes_delivered=out_b,
+                    original_output_bytes=out_b + saved_b,
+                    bytes_removed=saved_b,
+                    source_spans_omitted=1,
+                    duplicate_evidence_avoided=1,
+                    dedup_hit=True,
+                )
         return {"ok": True, **res}
 
     if ev == "context_sync":

@@ -951,11 +951,13 @@ def _render_status_or_error(doc: dict[str, Any]) -> str:
         )
     if isinstance(doc.get("roi"), dict):
         roi = doc["roi"]
+        obs = roi.get("observed_local") if isinstance(roi.get("observed_local"), dict) else roi
         parts.append(
-            f"ROI: calls={roi.get('calls_total', 0)} "
-            f"saved~{int(roi.get('est_native_tokens_avoided', 0)):,} tok "
-            f"(${float(roi.get('est_usd_saved', 0.0)):.4f}) "
-            f"dedup={roi.get('dedup_hits', 0)}"
+            f"Telemetry: calls={obs.get('calls_total', 0)} "
+            f"delivered={int(obs.get('bytes_delivered', 0)):,}B "
+            f"removed={int(obs.get('bytes_removed', 0)):,}B "
+            f"dedup={obs.get('dedup_hits', 0)} "
+            f"provider_usage=unavailable"
         )
     return "\n".join(parts)
 
