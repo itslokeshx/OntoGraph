@@ -1013,12 +1013,12 @@ export class OrbitController {
 
     if (this.easterMode === "graph") {
       this.easterElapsed += dt;
-      if (this.easterElapsed >= 1.75) {
+      if (this.easterElapsed >= 2.25) {
         this.setEasterMode("none");
       }
     } else if (this.easterMode === "logo") {
       this.easterElapsed += dt;
-      if (this.easterElapsed >= 1.82) {
+      if (this.easterElapsed >= 2.05) {
         this.setEasterMode("none");
       }
     }
@@ -1044,11 +1044,11 @@ export class OrbitController {
     let graphHighlight = 0;
     if (this.easterMode === "graph") {
       const t = this.easterElapsed;
-      const enter = easeOutCubic(t / 0.32);
-      const exit = 1 - smoothstep(1.34, 1.75, t);
+      const enter = easeOutCubic(t / 0.34);
+      const exit = 1 - smoothstep(1.82, 2.25, t);
       graphMorph = enter * exit;
-      graphReveal = smoothstep(0.26, 0.68, t) * exit;
-      graphHighlight = smoothstep(0.66, 1.08, t) * exit;
+      graphReveal = smoothstep(0.24, 0.62, t) * exit;
+      graphHighlight = smoothstep(0.58, 0.95, t) * exit;
     }
 
     let logoMorph = 0;
@@ -1056,14 +1056,14 @@ export class OrbitController {
     let logoPulse = -1;
     if (this.easterMode === "logo") {
       const t = this.easterElapsed;
-      if (t < 0.34) {
-        logoWave = clamp(t / 0.32, 0.001, 0.999);
+      if (t < 0.28) {
+        logoWave = clamp(t / 0.26, 0.001, 0.999);
       }
-      const enter = easeOutCubic((t - 0.16) / 0.48);
-      const exit = 1 - smoothstep(1.36, 1.82, t);
+      const enter = easeOutCubic((t - 0.14) / 0.42);
+      const exit = 1 - smoothstep(1.62, 2.05, t);
       logoMorph = enter * exit;
-      if (t >= 0.66 && t <= 1.38) {
-        logoPulse = clamp((t - 0.66) / 0.68, 0, 1);
+      if (t >= 0.58 && t <= 1.62) {
+        logoPulse = clamp((t - 0.58) / 0.96, 0, 1);
       }
     }
 

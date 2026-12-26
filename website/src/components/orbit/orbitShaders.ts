@@ -312,12 +312,12 @@ void main() {
   col = mix(col, signalAmber, clamp(warm * 0.85, 0.0, 0.95));
   col += signalCore * smoothstep(0.6, 1.2, warm) * 0.4;
 
-  float grazeDamp = 1.0 - vFresnel * 0.55;
-  float alpha = mix(0.16, 0.42, vPrimary) * (0.42 + front * 0.48 + vRim * 0.22) * grazeDamp * profile;
-  alpha += (warm * 0.42 + vHover * 0.12 + vCenterGlow * 0.14 + vLogoFlash * 0.3) * profile;
+  float grazeDamp = 1.0 - vFresnel * 0.48;
+  float alpha = mix(0.16, 0.54, vPrimary) * (0.44 + front * 0.5 + vRim * 0.24) * grazeDamp * profile;
+  alpha += (warm * 0.44 + vHover * 0.14 + vCenterGlow * 0.14 + vLogoFlash * 0.34) * profile;
   alpha *= vRelevance * uOpacity;
 
-  outColor = vec4(col, clamp(alpha, 0.0, 0.85));
+  outColor = vec4(col, clamp(alpha, 0.0, 0.86));
 }
 `;
 
