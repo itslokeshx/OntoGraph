@@ -1,0 +1,82 @@
+=== ACCEPTANCE CMD ===
+/home/loki/Desktop/Testing/benchmark-artifacts/stage01-drizzle-orm/worktree/drizzle-orm/node_modules/.bin/tsx /home/loki/Desktop/Testing/benchmark-artifacts/stage01-drizzle-orm/acceptance_tests/t3_accept.mts /home/loki/Desktop/Testing/benchmark-artifacts/stage01-drizzle-orm/worktree
+EXIT=1
+PASS: exported from conditions/expressions/sql/index
+PASS: wired into getOperators()
+PASS: pg column vs column does not bind
+PASS: SQL.Aliased and expression support
+SUMMARY: passed=4 failed=4 total=8
+
+FAIL: pg column vs literal with snake_case casing :: Expected values to be strictly deep-equal:
++ actual - expected
+
+  {
+    params: [
+      'Alice'
+    ],
+    sql: '"users"."first_name" is distinct from $1',
++   typings: [
++     'none'
++   ]
+  }
+
+FAIL: pg column vs null uses param binding :: Expected values to be strictly deep-equal:
++ actual - expected
+
+  {
+    params: [
+      null
+    ],
+    sql: '"users"."first_name" is distinct from $1',
++   typings: [
++     'none'
++   ]
+  }
+
+FAIL: sqlite column vs literal and null with snake_case casing :: Expected values to be strictly deep-equal:
++ actual - expected
+
+  {
+    params: [
+      'Bob'
+    ],
+    sql: '"users"."first_name" is distinct from ?',
++   typings: [
++     'none'
++   ]
+  }
+
+FAIL: relational getOperators() emits correct SQL :: Expected values to be strictly deep-equal:
++ actual - expected
+
+  {
+    params: [
+      'Z'
+    ],
+    sql: '"users"."first_name" is distinct from $1',
++   typings: [
++     'none'
++   ]
+  }
+
+
+
+=== REGRESSION CMD ===
+cd drizzle-orm && ./node_modules/.bin/vitest run tests/exports.test.ts tests/relation.test.ts tests/casing/pg-to-snake.test.ts tests/casing/mysql-to-snake.test.ts
+EXIT=0
+
+ RUN  v3.1.4 /home/loki/Desktop/Testing/benchmark-artifacts/stage01-drizzle-orm/worktree/drizzle-orm
+
+ ✓ tests/relation.test.ts (1 test) 4ms
+ ✓ tests/casing/pg-to-snake.test.ts (12 tests) 32ms
+ ✓ tests/casing/mysql-to-snake.test.ts (14 tests) 30ms
+ ✓ tests/exports.test.ts (448 tests) 441ms
+   ✓ src/index.ts  391ms
+
+ Test Files  4 passed (4)
+      Tests  475 passed (475)
+   Start at  16:44:40
+   Duration  3.20s (transform 1.15s, setup 0ms, collect 4.90s, tests 507ms, environment 1ms, prepare 400ms)
+
+
+

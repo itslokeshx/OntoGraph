@@ -1,0 +1,4 @@
+ drizzle-orm/src/mysql-core/dialect.ts       | 2 +-
+ drizzle-orm/src/singlestore-core/dialect.ts | 2 +-
+ drizzle-orm/src/sql/sql.ts                  | 2 +-
+ 3 files changed, 3 insertions(+), 3 deletions(-)

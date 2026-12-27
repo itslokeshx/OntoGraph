@@ -1,0 +1,264 @@
+{
+  "generated_at_utc": "2026-12-27T10:51:45.265110+00:00",
+  "host": {
+    "os": "Linux-7.0.0-56-generic-x86_64-with-glibc2.39",
+    "kernel": "7.0.0-56-generic",
+    "machine": "x86_64",
+    "python3": "3.12.3",
+    "node": "v26.15.1",
+    "git": "git version 2.43.0",
+    "go": "NOT_INSTALLED",
+    "cpu_logical_cores": 8,
+    "mem_total_gib": 15.4,
+    "disk_total_gib": 233.18,
+    "disk_free_gib": 140.05
+  },
+  "expected_model_id": "opencode/deepseek-v4.1-flash-free",
+  "expected_model_present_in_catalog": true,
+  "opencode_version": "opencode v2.6.6",
+  "opencode_resolved_path": "/home/loki/.nvm/versions/node/v26.15.1/lib/node_modules/@opencode/cli/bin/opencode.exe",
+  "opencode_which": "/home/loki/.nvm/versions/node/v26.15.1/bin/opencode",
+  "opencode_models_catalog": [
+    "github-copilot/auto",
+    "openai/gpt-5.6-luna",
+    "openai/gpt-5.6-luna-fast",
+    "openai/gpt-6-astra",
+    "openai/gpt-6-astra-fast",
+    "openai/gpt-6-luna",
+    "openai/gpt-6-luna-fast",
+    "openai/gpt-6-sol",
+    "openai/gpt-6-sol-fast",
+    "openai/gpt-6.1-sol",
+    "openai/gpt-6.1-sol-fast",
+    "openai/gpt-6.1-terra",
+    "openai/gpt-6.1-terra-fast",
+    "openai/gpt-6.2-astra",
+    "openai/gpt-6.2-astra-fast",
+    "openai/gpt-6.2-sol",
+    "openai/gpt-6.2-sol-fast",
+    "openai/gpt-6.3-astra",
+    "openai/gpt-6.3-astra-fast",
+    "opencode/big-pickle",
+    "opencode/deepseek-v4.1-flash-free",
+    "opencode/flint-v1.1-free",
+    "opencode/hy4-flash-free",
+    "opencode/iceman-free",
+    "opencode/mimo-v2.6-flash-free",
+    "opencode/muse-ember-1.1-free",
+    "opencode/nemotron-3.5-lightning-free",
+    "opencode/nemotron-3.5-super-vl-free"
+  ],
+  "opencode_plugin_list": "No plugins found",
+  "opencode_mcp_list": "\u2713 ontograph  connected",
+  "global_opencode_configs_redacted": {
+    "/home/loki/.config/opencode/opencode.json": "{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"mcp\": {\n    \"servers\": {\n      \"ontograph\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"/home/loki/Code/OntoGraph/.venv-ml/bin/ontograph\",\n          \"serve\",\n          \"--workspace\",\n          \"auto\",\n          \"--transport\",\n          \"stdio\",\n          \"--bug-mode\",\n          \"auto\",\n          \"--budget\",\n          \"balanced\",\n          \"--allowed-root\",\n          \"/home/loki/Desktop/testing\"\n        ]\n      }\n    }\n  }\n}\n",
+    "/home/loki/.config/opencode/opencode.jsonc": "{\n  \"experimental\": {\n    \"mcp_apps\": true\n  },\n  \"mcp\": {\n    \"servers\": {\n      \"ontograph\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"/home/loki/Code/OntoGraph/.venv-ml/bin/ontograph\",\n          \"serve\",\n          \"--workspace\",\n          \"auto\",\n          \"--allowed-root\",\n          \"/home/loki/Desktop/testing\",\n          \"--transport\",\n          \"stdio\",\n          \"--bug-mode\",\n          \"auto\",\n          \"--budget\",\n          \"balanced\"\n        ]\n      }\n    }\n  }\n}\n\n"
+  },
+  "global_opencode_config_finding": "CRITICAL: Both ~/.config/opencode/opencode.json and opencode.jsonc reference /home/loki/Code/OntoGraph/.venv-ml/bin/ontograph instead of the public production uv tool binary /home/loki/.local/bin/ontograph, and restrict --allowed-root to lowercase /home/loki/Desktop/testing. Global configs were NOT modified.",
+  "global_opencode_plugin_dir_exists": false,
+  "uv_resolved_path": "/home/loki/.local/bin/uv",
+  "uv_tool_list": "huggingface-hub v2.8.0\n- hf\n- tiny-agents\nontograph-mcp v2.1.0\n- ontograph\n- ontograph-mcp",
+  "ontograph_resolved_path": "/home/loki/.local/share/uv/tools/ontograph-mcp/bin/ontograph",
+  "ontograph_which": "/home/loki/.local/bin/ontograph",
+  "ontograph_version": "ontograph 2.1.0 (ontograph-mcp==2.1.0)",
+  "ontograph_installer": "uv",
+  "ontograph_direct_url_json_exists": false,
+  "ontograph_is_editable_checkout": false,
+  "ontograph_package_source": "PyPI public wheel via uv tool install ontograph-mcp (direct_url.json absent, INSTALLER=uv)",
+  "ontograph_uv_receipt": "[tool]\nrequirements = [{ name = \"ontograph-mcp\" }]\nentrypoints = [\n    { name = \"ontograph\", install-path = \"/home/loki/.local/bin/ontograph\", from = \"ontograph-mcp\" },\n    { name = \"ontograph-mcp\", install-path = \"/home/loki/.local/bin/ontograph-mcp\", from = \"ontograph-mcp\" },\n]",
+  "ontograph_doctor_gnn": "OntoGraph Doctor: OK\nPython 3.12.3 | SQLite 3.45.1 (FTS5=True)\nNumPy 2.5.5 | SciPy 1.18.1 | Schema v2\nCache root: /home/loki/.cache/ontograph\nLevel A grammars: javascript(abi=15, ok=True), jsx(abi=15, ok=True), typescript(abi=14, ok=True), tsx(abi=14, ok=True), python(abi=15, ok=True)\nUniversal tags grammars (T): java(abi=14), go(abi=14), rust(abi=14), c(abi=14), cpp(abi=15), csharp(abi=15), php(abi=14), ruby(abi=14), kotlin(abi=14), swift(abi=14), dart(abi=14)\nGNN self-test: APPLIED (ok=True)\nGNN model: compact_typed_s42_full_v1 | arch=RelGATv2Reranker | params=126151 | source=bundled_package\nGNN backend: numpy | torch_loaded=False | load_ms=16.0343 | inference_ms=162.0152 | delta_vs_c1=1.455305",
+  "ontograph_doctor_mcp": "OntoGraph Doctor: OK\nPython 3.12.3 | SQLite 3.45.1 (FTS5=True)\nNumPy 2.5.5 | SciPy 1.18.1 | Schema v2\nCache root: /home/loki/.cache/ontograph\nLevel A grammars: javascript(abi=15, ok=True), jsx(abi=15, ok=True), typescript(abi=14, ok=True), tsx(abi=14, ok=True), python(abi=15, ok=True)\nUniversal tags grammars (T): java(abi=14), go(abi=14), rust(abi=14), c(abi=14), cpp(abi=15), csharp(abi=15), php(abi=14), ruby(abi=14), kotlin(abi=14), swift(abi=14), dart(abi=14)\nMCP SDK: 2.4.1 | latest_protocol=2026-07-28\nMCP transports: stdio (default), streamable-http (loopback default) | defaults: compact + markdown\nMCP tools: 7 full / 3 compact | selected=compact_gnn (lazily_loaded=False) | weights=verified | normal_c1_fallback=False | override_unavailable=False\nBackends: gnn=numpy (torch-free=yes) | semantic=subword_v2 | optional: lgb=False, torch=False, onnx=False, watchfiles=False\nModel bundles (/home/loki/.local/share/uv/tools/ontograph-mcp/lib/python3.12/site-packages/ontograph/data/models): lgb_tuned=missing, compact_gnn=ok\nHint: Optional `lightgbm` not installed; `auto` uses Pure-NumPy `compact_gnn` (falls back to deterministic `light_c1` if skipped).",
+  "ontograph_status_json": {
+    "ok": true,
+    "state": "ready",
+    "raw_state": "READY",
+    "connection_state": "RESTART_REQUIRED",
+    "repository": "/home/loki/Code/OntoGraph",
+    "workspace_id": "f870ded7104b44eb",
+    "generation": 12,
+    "files_indexed": 921,
+    "files_processed": 0,
+    "files_total": null,
+    "progress_pct": 100.0,
+    "dirty_count": 0,
+    "last_error": null,
+    "installed": {
+      "ok": true,
+      "package": "ontograph-mcp==2.1.0",
+      "executable": "/home/loki/.local/share/uv/tools/ontograph-mcp/bin/ontograph",
+      "on_path": true
+    },
+    "configured_clients": [
+      {
+        "client": "antigravity",
+        "label": "Antigravity",
+        "config_target": "/home/loki/.gemini/config/mcp_config.json",
+        "config_exists": true,
+        "native_optimization": false,
+        "capability_summary": "Code intelligence (automatic terminal optimization unavailable)",
+        "connection_state": "RESTART_REQUIRED"
+      },
+      {
+        "client": "vscode",
+        "label": "VS Code / Copilot",
+        "config_target": "/home/loki/Desktop/testing/ontograph_500k_suite/titan-polyglot/.vscode/mcp.json",
+        "config_exists": false,
+        "native_optimization": false,
+        "capability_summary": "Code intelligence (automatic terminal optimization unavailable)",
+        "connection_state": "FAILED"
+      },
+      {
+        "client": "opencode",
+        "label": "OpenCode",
+        "config_target": "/home/loki/Desktop/testing/ontograph_500k_suite/titan-polyglot/opencode.json",
+        "config_exists": false,
+        "native_optimization": false,
+        "capability_summary": "Code intelligence + automatic output optimization",
+        "connection_state": "FAILED"
+      },
+      {
+        "client": "codex",
+        "label": "OpenAI Codex",
+        "config_target": "/home/loki/.codex/config.toml",
+        "config_exists": true,
+        "native_optimization": false,
+        "capability_summary": "Code intelligence (automatic terminal optimization unavailable)",
+        "connection_state": "RESTART_REQUIRED"
+      }
+    ],
+    "connected_clients": [
+      {
+        "pid": 26779,
+        "client_name": "opencode",
+        "workspace_id": "",
+        "transport": "stdio",
+        "live": true,
+        "recent": false,
+        "last_seen_at": 1798367384.1,
+        "tool_calls": 0
+      },
+      {
+        "pid": 26497,
+        "client_name": "opencode",
+        "workspace_id": "",
+        "transport": "stdio",
+        "live": true,
+        "recent": false,
+        "last_seen_at": 1798367192.42,
+        "tool_calls": 0
+      },
+      {
+        "pid": 26492,
+        "client_name": "opencode",
+        "workspace_id": "",
+        "transport": "stdio",
+        "live": true,
+        "recent": false,
+        "last_seen_at": 1798367192.33,
+        "tool_calls": 0
+      },
+      {
+        "pid": 26491,
+        "client_name": "opencode",
+        "workspace_id": "",
+        "transport": "stdio",
+        "live": true,
+        "recent": false,
+        "last_seen_at": 1798367192.21,
+        "tool_calls": 0
+      }
+    ],
+    "terminal_optimization": "CLI fallback (`ontograph run -- <cmd>`); native hooks unavailable",
+    "stages": [
+      {
+        "label": "Discovering source files",
+        "status": "Done"
+      },
+      {
+        "label": "Building code understanding",
+        "status": "Done (921 files)"
+      },
+      {
+        "label": "Linking dependencies",
+        "status": "Done"
+      },
+      {
+        "label": "Preparing search",
+        "status": "Done"
+      }
+    ],
+    "next_action": "Reopen Antigravity, VS Code / Copilot, OpenCode, OpenAI Codex to activate OntoGraph."
+  },
+  "ontograph_status_note": "Earlier during this session `ontograph status` reported OpenCode [READY] and Terminal opt: Active (OpenCode) referencing /home/loki/Desktop/testing/ontograph_500k_suite/titan-polyglot/opencode.json, which subsequently ceased to exist (not modified by this run). Global ~/.config/opencode/ has no OntoGraph plugin.",
+  "runtime_verification": {
+    "production_ontograph_version": "ontograph-mcp==2.1.0",
+    "package_installation_source": "public_uv_tool_wheel",
+    "bundled_gnn_model_id": "compact_typed_s42_full_v1",
+    "bundled_gnn_architecture": "RelGATv2Reranker (126,151 params)",
+    "bundled_gnn_integrity": "VERIFIED (doctor --mcp weights=verified; ontograph_compact.npz SHA-256 matches frozen artifact b9be7bbd6239f129...)",
+    "pure_numpy_gnn_execution": "VERIFIED (doctor --gnn: APPLIED, backend=numpy, torch_loaded=False)",
+    "pytorch_loaded_on_default_path": false,
+    "mcp_server_connectivity": "VERIFIED_VIA_DOCTOR_AND_EXISTING_CONFIG_NOTE (opencode mcp list shows connected, though global config currently points to .venv-ml/bin/ontograph)",
+    "compact_tool_profile_default": true,
+    "markdown_wire_format_default": true,
+    "automatic_terminal_optimization_global_opencode": "NOT_INSTALLED_GLOBALLY (opencode plugin list: No plugins found; ~/.config/opencode/plugins absent)",
+    "adaptive_retrieval_controller": "selected=compact_gnn via auto (falls back to deterministic light_c1 if skipped; optional lightgbm/torch/onnx absent)"
+  },
+  "bundled_model_files_sha256": {
+    "LICENSE_MODEL": {
+      "installed_sha256": "22349c69750d95432ccb831fc5dddade98ff39ded63e7b2816c2c27fd42cb307",
+      "frozen_sha256": null,
+      "matches_frozen": null,
+      "size_bytes": 660
+    },
+    "MODEL_CARD.md": {
+      "installed_sha256": "3bab9f1aef1730bb7355c41e1f80c70e38dc5e5b2bf61fac543cb8c259ad6186",
+      "frozen_sha256": null,
+      "matches_frozen": null,
+      "size_bytes": 1237
+    },
+    "NOTICE": {
+      "installed_sha256": "9983b1f610632b54c7443443a4cb81e5ce2aff3f34bca2a3a5f335f5add8f49c",
+      "frozen_sha256": null,
+      "matches_frozen": null,
+      "size_bytes": 1436
+    },
+    "gnn_config.json": {
+      "installed_sha256": "af2e327b9d5d6fa0cb09f5c4856905b669f491ae4a9a8e8ae1ab09972a47d3c3",
+      "frozen_sha256": "af2e327b9d5d6fa0cb09f5c4856905b669f491ae4a9a8e8ae1ab09972a47d3c3",
+      "matches_frozen": true,
+      "size_bytes": 1235
+    },
+    "gnn_feature_schema.json": {
+      "installed_sha256": "9d364e513f77a9709a21751257376fb64dcac40f734eee781fa392469c775bda",
+      "frozen_sha256": "9d364e513f77a9709a21751257376fb64dcac40f734eee781fa392469c775bda",
+      "matches_frozen": true,
+      "size_bytes": 13214
+    },
+    "gnn_model_manifest.json": {
+      "installed_sha256": "66c4b8a34277176b8c403e1366994cc9572d74426ace4a4ad656f4ca2b0af132",
+      "frozen_sha256": "7b776c5718b3dc34fe898843c8716c7550a67e7d6b8806c8be429d3487842d0a",
+      "matches_frozen": false,
+      "size_bytes": 1721
+    },
+    "gnn_preprocessing.json": {
+      "installed_sha256": "3e0ce67d8c80374ee35388facebec55f3238bfe7782aef09948437f4daa90823",
+      "frozen_sha256": "3e0ce67d8c80374ee35388facebec55f3238bfe7782aef09948437f4daa90823",
+      "matches_frozen": true,
+      "size_bytes": 3557
+    },
+    "ontograph_compact.npz": {
+      "installed_sha256": "b9be7bbd6239f129db46933952f4eea0f999bd2e15068fd30f60eac83eb67640",
+      "frozen_sha256": "b9be7bbd6239f129db46933952f4eea0f999bd2e15068fd30f60eac83eb67640",
+      "matches_frozen": true,
+      "size_bytes": 523908
+    },
+    "ontograph_compact_tensors.json": {
+      "installed_sha256": "8a6c53166795ef6085ba719bdce937e138578b6d3a63620ef050404a97d23ef4",
+      "frozen_sha256": "8a6c53166795ef6085ba719bdce937e138578b6d3a63620ef050404a97d23ef4",
+      "matches_frozen": true,
+      "size_bytes": 8659
+    }
+  },
+  "global_installations_modified": false
+}

@@ -1,0 +1,28 @@
+{
+  "counts": {
+    "native_read": 6,
+    "native_search_glob": 0,
+    "native_grep": 2,
+    "native_shell": 12,
+    "native_edit": 3,
+    "native_write": 0,
+    "mcp_discovery": 0,
+    "mcp_tools_list": 1,
+    "direct_ontograph_mcp": 0,
+    "indirect_ontograph_mcp": 0,
+    "ontograph_cli": 0,
+    "terminal_hook_activations": 4,
+    "other": 0,
+    "repeated_file_reads": 0,
+    "failed_tool_calls": 0
+  },
+  "total_tool_calls": 23,
+  "raw_bytes_total": 33444,
+  "delivered_bytes_total": 33444,
+  "hook_terminal_events": 4,
+  "hook_terminal_modified": 4,
+  "hook_raw_bytes": 12684,
+  "hook_out_bytes": 6404,
+  "unique_files_read": 6,
+  "files_read_after_mcp": []
+}

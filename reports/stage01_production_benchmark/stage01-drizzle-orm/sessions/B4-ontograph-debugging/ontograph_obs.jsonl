@@ -1,0 +1,17 @@
+{"ts":1798370094.597,"pid":45997,"event":"mcp.initialize","transport":"stdio"}
+{"ts":1798370094.6,"pid":45997,"event":"mcp.server/discover","transport":"stdio"}
+{"ts":1798370094.737,"pid":45997,"event":"mcp.tools_list","profile":"compact"}
+{"ts":1798370099.199,"pid":46141,"event":"hook.terminal","client":"opencode","tool":"shell","raw_bytes":2426,"out_bytes":1514,"modified":true}
+{"ts":1798370103.066,"pid":46385,"event":"hook.terminal","client":"opencode","tool":"shell","raw_bytes":33577,"out_bytes":705,"modified":true}
+{"ts":1798370105.479,"pid":46408,"event":"hook.native_read","client":"opencode","modified":false,"raw_bytes":3520}
+{"ts":1798370111.696,"pid":46430,"event":"hook.native_read","client":"opencode","modified":false,"raw_bytes":3522}
+{"ts":1798370122.016,"pid":46486,"event":"hook.terminal","client":"opencode","tool":"shell","raw_bytes":11066,"out_bytes":4076,"modified":true}
+{"ts":1798370122.034,"pid":46530,"event":"hook.terminal","client":"opencode","tool":"shell","raw_bytes":20214,"out_bytes":554,"modified":true}
+{"ts":1798370126.229,"pid":46581,"event":"hook.terminal","client":"opencode","tool":"shell","raw_bytes":9908,"out_bytes":3850,"modified":true}
+{"ts":1798370126.249,"pid":46580,"event":"hook.terminal","client":"opencode","tool":"shell","raw_bytes":23468,"out_bytes":2526,"modified":true}
+{"ts":1798370131.606,"pid":46603,"event":"hook.native_read","client":"opencode","modified":false,"raw_bytes":5496}
+{"ts":1798370131.622,"pid":46604,"event":"hook.native_read","client":"opencode","modified":false,"raw_bytes":3464}
+{"ts":1798370140.421,"pid":46652,"event":"hook.terminal","client":"opencode","tool":"shell","raw_bytes":2980,"out_bytes":515,"modified":true}
+{"ts":1798370142.826,"pid":46680,"event":"hook.terminal","client":"opencode","tool":"shell","raw_bytes":2078,"out_bytes":689,"modified":true}
+{"ts":1798370179.823,"pid":47088,"event":"hook.terminal","client":"opencode","tool":"shell","raw_bytes":33576,"out_bytes":789,"modified":true}
+{"ts":1798370182.784,"pid":47114,"event":"hook.terminal","client":"opencode","tool":"shell","raw_bytes":3303,"out_bytes":845,"modified":true}

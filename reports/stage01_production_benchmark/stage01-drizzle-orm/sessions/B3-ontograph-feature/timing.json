@@ -1,0 +1,10 @@
+{
+  "repo_prep_ms": 246.13,
+  "arm_setup_ms": 15.75,
+  "time_to_first_event_ms": 5498.09,
+  "time_to_first_tool_ms": 5547.05,
+  "wall_clock_ms": 135239.43,
+  "acceptance_and_regression_test_ms": 3980.48,
+  "started_at_utc": "2026-12-27T11:12:23.913133+00:00",
+  "finished_at_utc": "2026-12-27T11:14:39.152588+00:00"
+}

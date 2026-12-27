@@ -1,0 +1,74 @@
+diff --git a/drizzle-orm/src/relations.ts b/drizzle-orm/src/relations.ts
+index adaee80..b9c1eee 100644
+--- a/drizzle-orm/src/relations.ts
++++ b/drizzle-orm/src/relations.ts
+@@ -13,7 +13,9 @@ import {
+ 	gte,
+ 	ilike,
+ 	inArray,
++	isDistinctFrom,
+ 	isNotNull,
++	isNotDistinctFrom,
+ 	isNull,
+ 	like,
+ 	lt,
+@@ -166,8 +168,10 @@ export function getOperators() {
+ 		gte,
+ 		ilike,
+ 		inArray,
++		isDistinctFrom,
+ 		isNull,
+ 		isNotNull,
++		isNotDistinctFrom,
+ 		like,
+ 		lt,
+ 		lte,
+diff --git a/drizzle-orm/src/sql/expressions/conditions.ts b/drizzle-orm/src/sql/expressions/conditions.ts
+index 506e082..cd90420 100644
+--- a/drizzle-orm/src/sql/expressions/conditions.ts
++++ b/drizzle-orm/src/sql/expressions/conditions.ts
+@@ -85,6 +85,44 @@ export const ne: BinaryOperator = (left: SQLWrapper, right: unknown): SQL => {
+ 	return sql`${left} <> ${bindIfParam(right, left)}`;
+ };
+ 
++/**
++ * Test whether two values are distinct from each other, treating
++ * NULL as a comparable value.
++ *
++ * Unlike `<>`, `isDistinctFrom` returns true when one value is NULL
++ * and the other is not, and false when both values are NULL.
++ *
++ * ## Examples
++ *
++ * ```ts
++ * // Select cars whose make is different from Ford, including NULLs
++ * db.select().from(cars)
++ *   .where(isDistinctFrom(cars.make, 'Ford'))
++ * ```
++ */
++export const isDistinctFrom: BinaryOperator = (left: SQLWrapper, right: unknown): SQL => {
++	return sql`${left} is distinct from ${bindIfParam(right, left)}`;
++};
++
++/**
++ * Test whether two values are not distinct from each other, treating
++ * NULL as a comparable value.
++ *
++ * Unlike `=`, `isNotDistinctFrom` returns true when both values are NULL,
++ * and false when one value is NULL and the other is not.
++ *
++ * ## Examples
++ *
++ * ```ts
++ * // Select cars made by Ford or with a NULL make
++ * db.select().from(cars)
++ *   .where(isNotDistinctFrom(cars.make, 'Ford'))
++ * ```
++ */
++export const isNotDistinctFrom: BinaryOperator = (left: SQLWrapper, right: unknown): SQL => {
++	return sql`${left} is not distinct from ${bindIfParam(right, left)}`;
++};
++
+ /**
+  * Combine a list of conditions with the `and` operator. Conditions
+  * that are equal `undefined` are automatically ignored.

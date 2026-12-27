@@ -1,0 +1,109 @@
+{
+  "generated_at_utc": "2026-12-27T11:18:28.684665+00:00",
+  "protocol_stage": "stage01-drizzle-orm",
+  "status": "COMPLETED_8_OF_8_TRIALS",
+  "scheduled_trials": 8,
+  "executed_trials": 8,
+  "unique_parent_session_ids": 8,
+  "child_sessions_total": 0,
+  "accounting_complete_all_8": true,
+  "api_spend_usd": 0.0,
+  "trials": [
+    {
+      "order": 1,
+      "trial_id": "A1",
+      "task_id": "T1",
+      "arm": "native",
+      "dir": "A1-native-simple-bug",
+      "session_id": "ses_d48d3af96ffeJVdK163XFS9JgQ",
+      "correctness_frozen": "PASS",
+      "total_normalized_tokens": 141519,
+      "wall_clock_ms": 63348.12,
+      "accounting_complete": true
+    },
+    {
+      "order": 2,
+      "trial_id": "B1",
+      "task_id": "T1",
+      "arm": "ontograph",
+      "dir": "B1-ontograph-simple-bug",
+      "session_id": "ses_d48d1c64effecQID8X0By2mox7",
+      "correctness_frozen": "PASS",
+      "total_normalized_tokens": 235958,
+      "wall_clock_ms": 88452.76,
+      "accounting_complete": true
+    },
+    {
+      "order": 3,
+      "trial_id": "B2",
+      "task_id": "T2",
+      "arm": "ontograph",
+      "dir": "B2-ontograph-complex-bug",
+      "session_id": "ses_d48d045d3ffeU1vOpaJA0fsfpH",
+      "correctness_frozen": "PASS",
+      "total_normalized_tokens": 350011,
+      "wall_clock_ms": 72045.08,
+      "accounting_complete": true
+    },
+    {
+      "order": 4,
+      "trial_id": "A2",
+      "task_id": "T2",
+      "arm": "native",
+      "dir": "A2-native-complex-bug",
+      "session_id": "ses_d48cefc31ffeddmuoCW86Aie5P",
+      "correctness_frozen": "PASS",
+      "total_normalized_tokens": 211089,
+      "wall_clock_ms": 49685.86,
+      "accounting_complete": true
+    },
+    {
+      "order": 5,
+      "trial_id": "A3",
+      "task_id": "T3",
+      "arm": "native",
+      "dir": "A3-native-feature",
+      "session_id": "ses_d48ce1826ffe1b98S3uXEpAlHI",
+      "correctness_frozen": "PARTIAL",
+      "total_normalized_tokens": 494789,
+      "wall_clock_ms": 102741.0,
+      "accounting_complete": true
+    },
+    {
+      "order": 6,
+      "trial_id": "B3",
+      "task_id": "T3",
+      "arm": "ontograph",
+      "dir": "B3-ontograph-feature",
+      "session_id": "ses_d48cc5cb4ffeB9bOyGGrtW6p64",
+      "correctness_frozen": "PARTIAL",
+      "total_normalized_tokens": 165914,
+      "wall_clock_ms": 135239.43,
+      "accounting_complete": true
+    },
+    {
+      "order": 7,
+      "trial_id": "B4",
+      "task_id": "T4",
+      "arm": "ontograph",
+      "dir": "B4-ontograph-debugging",
+      "session_id": "ses_d48ca1c98ffekCyJ1anQjuE5OY",
+      "correctness_frozen": "PASS",
+      "total_normalized_tokens": 324584,
+      "wall_clock_ms": 95467.62,
+      "accounting_complete": true
+    },
+    {
+      "order": 8,
+      "trial_id": "A4",
+      "task_id": "T4",
+      "arm": "native",
+      "dir": "A4-native-debugging",
+      "session_id": "ses_d48c87cf7ffetgOZWyyfc248k3",
+      "correctness_frozen": "PASS",
+      "total_normalized_tokens": 167033,
+      "wall_clock_ms": 48014.28,
+      "accounting_complete": true
+    }
+  ]
+}

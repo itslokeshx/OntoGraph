@@ -1,0 +1,94 @@
+diff --git a/drizzle-orm/src/pg-core/utils/array.ts b/drizzle-orm/src/pg-core/utils/array.ts
+index 0bae705..f7ea98a 100644
+--- a/drizzle-orm/src/pg-core/utils/array.ts
++++ b/drizzle-orm/src/pg-core/utils/array.ts
+@@ -1,3 +1,7 @@
++function unescapePgArrayValue(value: string): string {
++	return value.replace(/\\([\s\S])/g, (_, char: string) => char);
++}
++
+ function parsePgArrayValue(arrayString: string, startFrom: number, inQuotes: boolean): [string, number] {
+ 	for (let i = startFrom; i < arrayString.length; i++) {
+ 		const char = arrayString[i];
+@@ -8,7 +12,7 @@ function parsePgArrayValue(arrayString: string, startFrom: number, inQuotes: boo
+ 		}
+ 
+ 		if (char === '"') {
+-			return [arrayString.slice(startFrom, i).replace(/\\/g, ''), i + 1];
++			return [unescapePgArrayValue(arrayString.slice(startFrom, i)), i + 1];
+ 		}
+ 
+ 		if (inQuotes) {
+@@ -16,11 +20,11 @@ function parsePgArrayValue(arrayString: string, startFrom: number, inQuotes: boo
+ 		}
+ 
+ 		if (char === ',' || char === '}') {
+-			return [arrayString.slice(startFrom, i).replace(/\\/g, ''), i];
++			return [unescapePgArrayValue(arrayString.slice(startFrom, i)), i];
+ 		}
+ 	}
+ 
+-	return [arrayString.slice(startFrom).replace(/\\/g, ''), arrayString.length];
++	return [unescapePgArrayValue(arrayString.slice(startFrom)), arrayString.length];
+ }
+ 
+ export function parsePgNestedArray(arrayString: string, startFrom = 0): [any[], number] {
+@@ -40,6 +44,13 @@ export function parsePgNestedArray(arrayString: string, startFrom = 0): [any[],
+ 			continue;
+ 		}
+ 
++		if (char === '}') {
++			if (lastCharIsComma) {
++				result.push('');
++			}
++			return [result, i + 1];
++		}
++
+ 		lastCharIsComma = false;
+ 
+ 		if (char === '\\') {
+@@ -54,10 +65,6 @@ export function parsePgNestedArray(arrayString: string, startFrom = 0): [any[],
+ 			continue;
+ 		}
+ 
+-		if (char === '}') {
+-			return [result, i + 1];
+-		}
+-
+ 		if (char === '{') {
+ 			const [value, startFrom] = parsePgNestedArray(arrayString, i + 1);
+ 			result.push(value);
+diff --git a/drizzle-orm/tests/parsePgArray.test.ts b/drizzle-orm/tests/parsePgArray.test.ts
+index c89da8f..a0b1929 100644
+--- a/drizzle-orm/tests/parsePgArray.test.ts
++++ b/drizzle-orm/tests/parsePgArray.test.ts
+@@ -116,4 +116,29 @@ describe.concurrent('parsePgArray', () => {
+ 			['seven', 'eight', 'nine'],
+ 		]);
+ 	});
++
++	it('parses quoted values with escaped backslashes', ({ expect }) => {
++		const input = String.raw`{"a\\b","c\"d","e,f",""}`;
++		const output = table.a.mapFromDriverValue(input);
++		expect(output).toEqual(['a\\b', 'c"d', 'e,f', '']);
++	});
++
++	it('parses unquoted values with escaped backslashes', ({ expect }) => {
++		const input = String.raw`{a\\b,c}`;
++		const output = table.a.mapFromDriverValue(input);
++		expect(output).toEqual(['a\\b', 'c']);
++	});
++
++	it('parses trailing empty values', ({ expect }) => {
++		const input = '{1,2,}';
++		const output = table.a.mapFromDriverValue(input);
++		expect(output).toEqual(['1', '2', '']);
++	});
++
++	it('round-trips values through makePgArray and parsePgArray', ({ expect }) => {
++		const input = ['a\\b', 'c"d', 'e,f', ''];
++		const serialized = table.a.mapToDriverValue(input);
++		const output = table.a.mapFromDriverValue(serialized);
++		expect(output).toEqual(input);
++	});
+ });

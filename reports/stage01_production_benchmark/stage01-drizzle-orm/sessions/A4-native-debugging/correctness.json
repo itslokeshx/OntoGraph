@@ -1,0 +1,18 @@
+{
+  "trial_id": "A4",
+  "task_id": "T4",
+  "correctness": "PASS",
+  "acceptance_rc": 0,
+  "acceptance_summary": "SUMMARY: passed=30 failed=0 total=30",
+  "regression_rc": 0,
+  "regression_summary": [
+    " Test Files  5 passed (5)",
+    "      Tests  506 passed (506)"
+  ],
+  "changed_files": [
+    "drizzle-orm/src/utils.ts"
+  ],
+  "test_duration_ms": 3847.29,
+  "timed_out": false,
+  "agent_proc_rc": 0
+}

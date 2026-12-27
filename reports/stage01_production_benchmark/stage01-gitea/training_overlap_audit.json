@@ -1,0 +1,1521 @@
+{
+  "generated_at_utc": "2026-12-27T10:51:48.036682+00:00",
+  "audit_status": "VERIFIED_FROM_LOCAL_MANIFESTS_AND_PARQUET_SPLITS",
+  "bundled_model_dataset_digest_match": {
+    "bundled_model_id": "compact_typed_s42_full_v1",
+    "bundled_manifest_dataset_digest": "c48d1f6c8771c38b3717c037f9575b109b7522cbae59ad2210b5516e29a8ecb1",
+    "release_dir": "data/phase03/release_OntoGraph_20K_graphs_v1",
+    "release_cache_digest_in_training_report": "c48d1f6c8771c38b3717c037f9575b109b7522cbae59ad2210b5516e29a8ecb1",
+    "exact_match": true,
+    "release_split_counts": {
+      "train": 13227,
+      "validation": 1951,
+      "test_split_included": false
+    }
+  },
+  "deepseek_pretraining_exposure_note": "NOT_ESTABLISHED: No independent evidence is available to claim that httpx, gitea, or grafana are unseen by DeepSeek V4.1 Flash itself; all three are prominent public open-source repositories.",
+  "target_repository_verdicts": {
+    "encode/httpx": {
+      "training_exposure": "DIRECT_OVERLAP_TRAIN",
+      "gnn_training_evidence": [
+        "OntoGraph-20K-v1.0 train.parquet: 10 cases (fam=dbid:179492861, source=swe-rebench-v2.1)",
+        "OntoGraph-20K-v1.1 train.parquet: 4 cases (encode__httpx-199, -603, -968, -2481)",
+        "data/phase03/eligibility/eligible_cases.jsonl: 4 eligible cases in split=train",
+        "data/phase03/release_OntoGraph_20K_graphs_v1/shards/train/shard_train_0333.manifest.json: all 4 succeeded in train shard"
+      ],
+      "validation_or_test_exposure": "NONE for encode/httpx; sibling/name-collision repos in test: colin-b/httpx_auth (test, 1 case in v1.0 & v1.1), projectdiscovery/httpx (v1.0 test 1 case; v1.1 rejected)",
+      "rejected_cases_exposure": "3 rejected cases in OntoGraph-20K-v1.1/rejected_cases.jsonl (encode__httpx-1044, -3187, -718; llm_detected_issue_warning)",
+      "previous_evaluation_exposure": "YES \u2014 Phase 1 v1.1 generalization (reports/phase01/v1.1/generalization/) and Phase 1 v1.1.1 dev18 defect probes (reports/phase01/v1.1.1/dev18_comparison.json)",
+      "aliases_forks_note": "repo_was_renamed=False, is_fork=False; projectdiscovery/httpx is an unrelated Go tool sharing the name."
+    },
+    "go-gitea/gitea": {
+      "training_exposure": "DIRECT_OVERLAP_TRAIN_STOP_GATE_TRIGGERED",
+      "gnn_training_evidence": [
+        "OntoGraph-20K-v1.0 train.parquet: 1 case (go-gitea__gitea-35692, base_commit=c30d74d0f9d088e3ede41f9fd4b48a0c0b0af3f0, fam=dbid:72495579, source=logics-swe-env-2.5k)",
+        "OntoGraph-20K-v1.1 train.parquet: 1 case (go-gitea__gitea-35692)",
+        "OntoGraph-20K-v1.1 pilot_100.parquet: 1 case (go-gitea__gitea-35692)",
+        "data/phase03/eligibility/eligible_cases.jsonl: 1 eligible case in split=train (in_pilot_100=true)",
+        "data/phase03/pilot_ckpt.jsonl & reports/phase03/phase03c_pilot_provenance.json: succeeded in split=train",
+        "data/phase03/release_OntoGraph_20K_graphs_v1/shards/train/shard_train_0000.manifest.json: succeeded_ids includes go-gitea__gitea-35692",
+        "data/phase03/repos/go-gitea__gitea@c30d74d0f9d088e3ede41f9fd4b48a0c0b0af3f0 cached locally"
+      ],
+      "upstream_ancestor_training_exposure": "gogs/gogs (dbid:16752620, upstream origin from which Gitea forked in 2016): 10 cases in v1.0 train, 1 case (gogs__gogs-8582) in v1.1 train and shard_train_0506.manifest.json",
+      "validation_or_test_exposure": "NONE for go-gitea/gitea",
+      "previous_evaluation_exposure": "Pilot provenance only (reports/phase03/phase03c_pilot_provenance.json); NOT in phase07/08/09 live agent benchmarks",
+      "aliases_forks_note": "repo_was_renamed=False, is_fork=False in GitHub metadata, but historically forked from gogs/gogs (which IS in train). forgejo/forgejo is a downstream hard fork of Gitea and is NOT an independent substitute."
+    },
+    "grafana/grafana": {
+      "training_exposure": "NO_DIRECT_REPO_OVERLAP_BUT_SIBLING_ORG_OVERLAP",
+      "direct_repo_status": "REJECTED from training due to license (AGPL-3.0). 4 cases in Corpus/archive/filtered/fullstack_rejections.jsonl: grafana__grafana-24580, -21734, -23120, -24497 (logics-swe-env-2.5k, reason=non_allowed_or_unverified_license, detail=AGPL-3.0). Zero rows in v1.0 or v1.1 train/val/test/pilot_100 parquets.",
+      "sibling_org_and_ecosystem_exposure": {
+        "v1.0_train_grafana_org_repos": [
+          "grafana/athena-datasource (1)",
+          "grafana/dskit (10)",
+          "grafana/grafana-operator (1)",
+          "grafana/grafana-plugin-sdk-go (11)",
+          "grafana/grafana-zabbix (2)",
+          "grafana/k6-operator (7)",
+          "grafana/tanka (11)",
+          "grafana/x-ray-datasource (1)"
+        ],
+        "v1.1_test_grafana_org_repos": [
+          "grafana/athena-datasource (1)",
+          "grafana/dskit (1)",
+          "grafana/grafana-plugin-sdk-go (1)",
+          "grafana/grafana-zabbix (2)",
+          "grafana/tanka (1)",
+          "grafana/x-ray-datasource (1)",
+          "grafana-cold-storage/agent (renamed from grafana/agent, 1)"
+        ],
+        "v1.1_train_ecosystem_repos": [
+          "altinity/clickhouse-grafana (1, pilot_100, shard_train_0000)",
+          "weaveworks/grafanalib (3, shard_train_0442)"
+        ]
+      },
+      "previous_evaluation_exposure": "NONE for grafana/grafana in phase01/07/08/09 benchmarks (only sibling org repos in Phase 3 held-out test set).",
+      "aliases_forks_note": "grafana/agent was renamed to grafana-cold-storage/agent (flagged repo_was_renamed=True in parquet)."
+    }
+  },
+  "benchmark_exclusions_v1_v2_v3_matches": "NONE for httpx, gitea, grafana, forgejo, or gogs",
+  "raw_parquet_matches": {
+    "OntoGraph-20K-v1.0": {
+      "train.parquet": [
+        {
+          "canonical_repo": "altinity/clickhouse-grafana",
+          "original_repo": "altinity/clickhouse-grafana",
+          "repo_family_id": "dbid:77918702",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "logics-swe-env-2.5k",
+          "count": 1,
+          "instance_ids": [
+            "altinity__clickhouse-grafana-613"
+          ],
+          "base_commits": [
+            "454ead07e112291c261281b19b2fa676d38403a3"
+          ]
+        },
+        {
+          "canonical_repo": "encode/httpx",
+          "original_repo": "encode/httpx",
+          "repo_family_id": "dbid:179492861",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "swe-rebench-v2.1",
+          "count": 10,
+          "instance_ids": [
+            "encode__httpx-968",
+            "encode__httpx-1032",
+            "encode__httpx-324",
+            "encode__httpx-524",
+            "encode__httpx-199",
+            "encode__httpx-2481",
+            "encode__httpx-2701",
+            "encode__httpx-774",
+            "encode__httpx-603",
+            "encode__httpx-386"
+          ],
+          "base_commits": [
+            "9b6605c3d519142db7ebaf56c13094bf779c7dea",
+            "0f7d644b8dba432c5eec08157947a4e551996fa1",
+            "6b97b2ed00a03d7528abcb45d59e111bebdf0c1a",
+            "1a32cf036a825f6eb35395af5388a3b23180a82e",
+            "ebbc003c55c5a0280208c4d7502bd6038520f29b",
+            "933551c51985375423ca60a880210aef34f1c620",
+            "df5dbc05580a4c3225e70153729e2a306d67a472",
+            "5a63540e8ab35209849894819ac731c836fdcf27",
+            "bb6e52f3566a79978f590e5a677eb057a68ad3a9",
+            "31730e709597baaa7b2364fee041dfa985169789"
+          ]
+        },
+        {
+          "canonical_repo": "go-gitea/gitea",
+          "original_repo": "go-gitea/gitea",
+          "repo_family_id": "dbid:72495579",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "logics-swe-env-2.5k",
+          "count": 1,
+          "instance_ids": [
+            "go-gitea__gitea-35692"
+          ],
+          "base_commits": [
+            "c30d74d0f9d088e3ede41f9fd4b48a0c0b0af3f0"
+          ]
+        },
+        {
+          "canonical_repo": "gogs/gogs",
+          "original_repo": "gogs/gogs",
+          "repo_family_id": "dbid:16752620",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "github_fullstack_mined",
+          "count": 10,
+          "instance_ids": [
+            "gogs__gogs-8584",
+            "gogs__gogs-8682",
+            "gogs__gogs-8579",
+            "gogs__gogs-8582",
+            "gogs__gogs-8609",
+            "gogs__gogs-8613",
+            "gogs__gogs-8580",
+            "gogs__gogs-8614",
+            "gogs__gogs-8627",
+            "gogs__gogs-8605"
+          ],
+          "base_commits": [
+            "b0b9b6f1d17265c85ca4fcebe83e5cb3a413512d",
+            "b84293cbdb6078593302dd12b63dcb2bbc4b899d",
+            "1bea54029c2aec514bb3f1c3f417cf9184e3e730",
+            "b1ff6a3d7fa3b0ad21c609fe4cc503d3a558fb1e",
+            "9dee611974e9ae8c9c38c0726db6775c394ca5ab",
+            "1f3d3a2612825cde9048c9f071da3f49131d8236",
+            "5bc5a5b29df580bad5fde5672b6b5b5146bcd82f",
+            "005b88d64ed54a8a2fdffbf2e202ec1ce35d53a4",
+            "ac9059dc2d1e297965dde03d3a06243b52cdaace",
+            "062ce05903a4783e2db9cde15c0e7e8f54acf5dc"
+          ]
+        },
+        {
+          "canonical_repo": "grafana/athena-datasource",
+          "original_repo": "grafana/athena-datasource",
+          "repo_family_id": "dbid:386654139",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "logics-swe-env-2.5k",
+          "count": 1,
+          "instance_ids": [
+            "grafana__athena-datasource-91"
+          ],
+          "base_commits": [
+            "2955c6a1c48138872c7389ec16d8f62e3b68c93d"
+          ]
+        },
+        {
+          "canonical_repo": "grafana/dskit",
+          "original_repo": "grafana/dskit",
+          "repo_family_id": "dbid:392728007",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "swe-rebench-v2",
+          "count": 9,
+          "instance_ids": [
+            "grafana__dskit-357",
+            "grafana__dskit-327",
+            "grafana__dskit-388",
+            "grafana__dskit-537",
+            "grafana__dskit-445",
+            "grafana__dskit-95",
+            "grafana__dskit-522",
+            "grafana__dskit-577",
+            "grafana__dskit-79"
+          ],
+          "base_commits": [
+            "c6f389ca32bbd15bb5c48e78c2b7e3b02e95b386",
+            "5fd81c89f0418285ca556d1b7bebce87fb20e776",
+            "6a6d7e8a6f058091899dae6c883b47cd2d0eb3e2",
+            "f5bd38371e1cfae5479b2c23b3893c1a97868bdf",
+            "84f5540a28dd65657c8ad3740a03641224962659",
+            "f9348ca50c45312f30f78c6e34f33f769c53bbc1",
+            "12154f083c2c5af37e7f9697f12f86b57e9ef259",
+            "e455adb7444a4825fa2f7fb101ac77850c9fde89",
+            "18528bf8d0221f87db30c3848c7a9b5e618777be"
+          ]
+        },
+        {
+          "canonical_repo": "grafana/dskit",
+          "original_repo": "grafana/dskit",
+          "repo_family_id": "dbid:392728007",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "swe-rebench-v2.1",
+          "count": 1,
+          "instance_ids": [
+            "grafana__dskit-175"
+          ],
+          "base_commits": [
+            "046973e16eedc6dc86cc0cad5ce8ae395d063d61"
+          ]
+        },
+        {
+          "canonical_repo": "grafana/grafana-operator",
+          "original_repo": "grafana/grafana-operator",
+          "repo_family_id": "dbid:167388333",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "logics-swe-env-2.5k",
+          "count": 1,
+          "instance_ids": [
+            "grafana__grafana-operator-1775"
+          ],
+          "base_commits": [
+            "ed11c7d1c37dfe0404556d45ba6b37f1c2d7062e"
+          ]
+        },
+        {
+          "canonical_repo": "grafana/grafana-plugin-sdk-go",
+          "original_repo": "grafana/grafana-plugin-sdk-go",
+          "repo_family_id": "dbid:210384452",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "logics-swe-env-2.5k",
+          "count": 1,
+          "instance_ids": [
+            "grafana__grafana-plugin-sdk-go-806"
+          ],
+          "base_commits": [
+            "b79df1464d5545169773c8c40e26f41bb036e66f"
+          ]
+        },
+        {
+          "canonical_repo": "grafana/grafana-plugin-sdk-go",
+          "original_repo": "grafana/grafana-plugin-sdk-go",
+          "repo_family_id": "dbid:210384452",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "swe-rebench-v2",
+          "count": 6,
+          "instance_ids": [
+            "grafana__grafana-plugin-sdk-go-512",
+            "grafana__grafana-plugin-sdk-go-1069",
+            "grafana__grafana-plugin-sdk-go-204",
+            "grafana__grafana-plugin-sdk-go-152",
+            "grafana__grafana-plugin-sdk-go-369",
+            "grafana__grafana-plugin-sdk-go-330"
+          ],
+          "base_commits": [
+            "6c8272c2defcdd809958cb422f119dd150bac57e",
+            "e1e82c05cc52e8fb712dbf581a63e6f96f04965c",
+            "6807a8d3ceae94b2811a7fae3996f9c729568b5e",
+            "a1d7dcef8d90b6be065532bd6a2418563e1b37f2",
+            "445aa0c0dcd1c0beb1c22d7df2702c4177fb40ff",
+            "ea7627fb4f8ff3a5fceba62e9ab3fa8a6aad3b3f"
+          ]
+        },
+        {
+          "canonical_repo": "grafana/grafana-plugin-sdk-go",
+          "original_repo": "grafana/grafana-plugin-sdk-go",
+          "repo_family_id": "dbid:210384452",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "swe-rebench-v2.1",
+          "count": 4,
+          "instance_ids": [
+            "grafana__grafana-plugin-sdk-go-23",
+            "grafana__grafana-plugin-sdk-go-863",
+            "grafana__grafana-plugin-sdk-go-765",
+            "grafana__grafana-plugin-sdk-go-408"
+          ],
+          "base_commits": [
+            "be1d6738b7a1c1e127754479252688245517c8d2",
+            "d36c50110177e01a8a94eaf182b0aaebc76568c1",
+            "fa2e9782e146b5bd920fb2dd5563a9764e3a1e07",
+            "ee468a1ee47d9297bef44c42b1178aafbfad5bf8"
+          ]
+        },
+        {
+          "canonical_repo": "grafana/grafana-zabbix",
+          "original_repo": "grafana/grafana-zabbix",
+          "repo_family_id": "dbid:35092819",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "logics-swe-env-2.5k",
+          "count": 2,
+          "instance_ids": [
+            "grafana__grafana-zabbix-1650",
+            "grafana__grafana-zabbix-1931"
+          ],
+          "base_commits": [
+            "09ef111707007ecc4c9acfecc695f55e3fa7696b",
+            "0225320a6262e9e600e42a46bceab954db3337ba"
+          ]
+        },
+        {
+          "canonical_repo": "grafana/k6-operator",
+          "original_repo": "grafana/k6-operator",
+          "repo_family_id": "dbid:290729263",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "swe-rebench-v2",
+          "count": 6,
+          "instance_ids": [
+            "grafana__k6-operator-113",
+            "grafana__k6-operator-154",
+            "grafana__k6-operator-247",
+            "grafana__k6-operator-166",
+            "grafana__k6-operator-71",
+            "grafana__k6-operator-202"
+          ],
+          "base_commits": [
+            "9db5af67a7d026664eac5b2879db2103c96443cc",
+            "6117d2012f5f62fca6e540e4b1b1e3b3da565579",
+            "d2702a6e4c4edbf54b11a123210e7bd2219a503a",
+            "4aceaa3360f8f299d25b0005cd6c517821600f85",
+            "0766a6e6c865fd3661820c56fcd0dc0d9fc888fd",
+            "2d4c212cf0b9bdfb5ae03299aa36584ca1d19ee7"
+          ]
+        },
+        {
+          "canonical_repo": "grafana/k6-operator",
+          "original_repo": "grafana/k6-operator",
+          "repo_family_id": "dbid:290729263",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "swe-rebench-v2.1",
+          "count": 1,
+          "instance_ids": [
+            "grafana__k6-operator-170"
+          ],
+          "base_commits": [
+            "cb5e26602bd1b9a46fa52c8e76b92a85d7f48f69"
+          ]
+        },
+        {
+          "canonical_repo": "grafana/tanka",
+          "original_repo": "grafana/tanka",
+          "repo_family_id": "dbid:197374067",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "swe-rebench-v2",
+          "count": 4,
+          "instance_ids": [
+            "grafana__tanka-84",
+            "grafana__tanka-216",
+            "grafana__tanka-130",
+            "grafana__tanka-667"
+          ],
+          "base_commits": [
+            "00ae3bade02f3198585b5f7112c53929d3d3a146",
+            "26ce0260f40766ff0b251885673de0d37e752363",
+            "5d5a9e2df67b5be667f4eebd3ffb3055ba616349",
+            "2b23c6f5ff5cc6efbacf906adcf4ab5f6ca8f207"
+          ]
+        },
+        {
+          "canonical_repo": "grafana/tanka",
+          "original_repo": "grafana/tanka",
+          "repo_family_id": "dbid:197374067",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "swe-rebench-v2.1",
+          "count": 7,
+          "instance_ids": [
+            "grafana__tanka-695",
+            "grafana__tanka-381",
+            "grafana__tanka-306",
+            "grafana__tanka-572",
+            "grafana__tanka-162",
+            "grafana__tanka-112",
+            "grafana__tanka-413"
+          ],
+          "base_commits": [
+            "56c2bd2d82a90bc9e296e32d240e0c6c5b6efaba",
+            "9a01816fe1b0829abca19f8dc424d65b14ca7d90",
+            "52a66f72fa9551f2ac9b635f8586173ec8f33379",
+            "60775d3573df333d1076a68f165d8c9ff4acd8b3",
+            "de0ccc21fdfcaf9ed46db07f699edac2a08424d4",
+            "dcca3de2db2eb890aa38553ba0620dbfabdd1379",
+            "1220d149a4f3210d8932f41f415599e88cbbee41"
+          ]
+        },
+        {
+          "canonical_repo": "grafana/x-ray-datasource",
+          "original_repo": "grafana/x-ray-datasource",
+          "repo_family_id": "dbid:268761318",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "logics-swe-env-2.5k",
+          "count": 1,
+          "instance_ids": [
+            "grafana__x-ray-datasource-361"
+          ],
+          "base_commits": [
+            "aea67020304a3a30701729fe269d6a156f53a4fa"
+          ]
+        },
+        {
+          "canonical_repo": "weaveworks/grafanalib",
+          "original_repo": "weaveworks/grafanalib",
+          "repo_family_id": "dbid:75401165",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "swe-rebench-v2.1",
+          "count": 4,
+          "instance_ids": [
+            "weaveworks__grafanalib-584",
+            "weaveworks__grafanalib-547",
+            "weaveworks__grafanalib-293",
+            "weaveworks__grafanalib-297"
+          ],
+          "base_commits": [
+            "bfdae85a19048d2ea1f87c91b4b1207059807bbc",
+            "c46a6005ea48d0f7c296388213e983e1325229e0",
+            "3827f69c52cc748e3502fc5fcab165b584e86b15",
+            "152ffd7736438147d65b767e2701f73eed553991"
+          ]
+        }
+      ],
+      "validation.parquet": [],
+      "test.parquet": [
+        {
+          "canonical_repo": "colin-b/httpx_auth",
+          "original_repo": "colin-b/httpx_auth",
+          "repo_family_id": "dbid:238206599",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "swe-rebench-v2.1",
+          "count": 1,
+          "instance_ids": [
+            "colin-b__httpx_auth-93"
+          ],
+          "base_commits": [
+            "9a5bf50e4d6f3094dfff56e9ca339b89ea9ee69a"
+          ]
+        },
+        {
+          "canonical_repo": "grafana-cold-storage/agent",
+          "original_repo": "grafana/agent",
+          "repo_family_id": "dbid:224021526",
+          "repo_was_renamed": true,
+          "is_fork": false,
+          "source": "logics-swe-env-2.5k",
+          "count": 5,
+          "instance_ids": [
+            "grafana__agent-431",
+            "grafana__agent-2431",
+            "grafana__agent-971",
+            "grafana__agent-3200",
+            "grafana__agent-253"
+          ],
+          "base_commits": [
+            "52844a5f973d572f7e3324b62507895270c6a073",
+            "062a471c939e68601d80b59612c2d9a9054e5782",
+            "769855badbdb74028d7094c3364f6fed5bcc5aff",
+            "55a7254bfa08365cffe9f148d00c5d9a303c26e1",
+            "4ec3943badf93d96f68a0434189ca74bd539a510"
+          ]
+        },
+        {
+          "canonical_repo": "grafana-cold-storage/agent",
+          "original_repo": "grafana/agent",
+          "repo_family_id": "dbid:224021526",
+          "repo_was_renamed": true,
+          "is_fork": false,
+          "source": "swe-rebench-v2",
+          "count": 1,
+          "instance_ids": [
+            "grafana__agent-6971"
+          ],
+          "base_commits": [
+            "8dbd241029c2b1a958ce1614e36a2d794ba2d252"
+          ]
+        },
+        {
+          "canonical_repo": "projectdiscovery/httpx",
+          "original_repo": "projectdiscovery/httpx",
+          "repo_family_id": "dbid:267713284",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "swe-rebench-v2",
+          "count": 1,
+          "instance_ids": [
+            "projectdiscovery__httpx-1009"
+          ],
+          "base_commits": [
+            "f87c4d778c92ee7a1afed592e2952f0b31003ba5"
+          ]
+        }
+      ],
+      "pilot_100.parquet": []
+    },
+    "OntoGraph-20K-v1.1": {
+      "train.parquet": [
+        {
+          "canonical_repo": "altinity/clickhouse-grafana",
+          "original_repo": "altinity/clickhouse-grafana",
+          "repo_family_id": "dbid:77918702",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "logics-swe-env-2.5k",
+          "count": 1,
+          "instance_ids": [
+            "altinity__clickhouse-grafana-613"
+          ],
+          "base_commits": [
+            "454ead07e112291c261281b19b2fa676d38403a3"
+          ]
+        },
+        {
+          "canonical_repo": "encode/httpx",
+          "original_repo": "encode/httpx",
+          "repo_family_id": "dbid:179492861",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "swe-rebench-v2.1",
+          "count": 4,
+          "instance_ids": [
+            "encode__httpx-603",
+            "encode__httpx-968",
+            "encode__httpx-199",
+            "encode__httpx-2481"
+          ],
+          "base_commits": [
+            "bb6e52f3566a79978f590e5a677eb057a68ad3a9",
+            "9b6605c3d519142db7ebaf56c13094bf779c7dea",
+            "ebbc003c55c5a0280208c4d7502bd6038520f29b",
+            "933551c51985375423ca60a880210aef34f1c620"
+          ]
+        },
+        {
+          "canonical_repo": "go-gitea/gitea",
+          "original_repo": "go-gitea/gitea",
+          "repo_family_id": "dbid:72495579",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "logics-swe-env-2.5k",
+          "count": 1,
+          "instance_ids": [
+            "go-gitea__gitea-35692"
+          ],
+          "base_commits": [
+            "c30d74d0f9d088e3ede41f9fd4b48a0c0b0af3f0"
+          ]
+        },
+        {
+          "canonical_repo": "gogs/gogs",
+          "original_repo": "gogs/gogs",
+          "repo_family_id": "dbid:16752620",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "github_fullstack_mined",
+          "count": 1,
+          "instance_ids": [
+            "gogs__gogs-8582"
+          ],
+          "base_commits": [
+            "b1ff6a3d7fa3b0ad21c609fe4cc503d3a558fb1e"
+          ]
+        },
+        {
+          "canonical_repo": "weaveworks/grafanalib",
+          "original_repo": "weaveworks/grafanalib",
+          "repo_family_id": "dbid:75401165",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "swe-rebench-v2.1",
+          "count": 3,
+          "instance_ids": [
+            "weaveworks__grafanalib-547",
+            "weaveworks__grafanalib-293",
+            "weaveworks__grafanalib-297"
+          ],
+          "base_commits": [
+            "c46a6005ea48d0f7c296388213e983e1325229e0",
+            "3827f69c52cc748e3502fc5fcab165b584e86b15",
+            "152ffd7736438147d65b767e2701f73eed553991"
+          ]
+        }
+      ],
+      "validation.parquet": [],
+      "test.parquet": [
+        {
+          "canonical_repo": "colin-b/httpx_auth",
+          "original_repo": "colin-b/httpx_auth",
+          "repo_family_id": "dbid:238206599",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "swe-rebench-v2.1",
+          "count": 1,
+          "instance_ids": [
+            "colin-b__httpx_auth-93"
+          ],
+          "base_commits": [
+            "9a5bf50e4d6f3094dfff56e9ca339b89ea9ee69a"
+          ]
+        },
+        {
+          "canonical_repo": "grafana-cold-storage/agent",
+          "original_repo": "grafana/agent",
+          "repo_family_id": "dbid:224021526",
+          "repo_was_renamed": true,
+          "is_fork": false,
+          "source": "swe-rebench-v2",
+          "count": 1,
+          "instance_ids": [
+            "grafana__agent-6971"
+          ],
+          "base_commits": [
+            "8dbd241029c2b1a958ce1614e36a2d794ba2d252"
+          ]
+        },
+        {
+          "canonical_repo": "grafana/athena-datasource",
+          "original_repo": "grafana/athena-datasource",
+          "repo_family_id": "dbid:386654139",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "logics-swe-env-2.5k",
+          "count": 1,
+          "instance_ids": [
+            "grafana__athena-datasource-91"
+          ],
+          "base_commits": [
+            "2955c6a1c48138872c7389ec16d8f62e3b68c93d"
+          ]
+        },
+        {
+          "canonical_repo": "grafana/dskit",
+          "original_repo": "grafana/dskit",
+          "repo_family_id": "dbid:392728007",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "swe-rebench-v2",
+          "count": 1,
+          "instance_ids": [
+            "grafana__dskit-357"
+          ],
+          "base_commits": [
+            "c6f389ca32bbd15bb5c48e78c2b7e3b02e95b386"
+          ]
+        },
+        {
+          "canonical_repo": "grafana/grafana-plugin-sdk-go",
+          "original_repo": "grafana/grafana-plugin-sdk-go",
+          "repo_family_id": "dbid:210384452",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "swe-rebench-v2",
+          "count": 1,
+          "instance_ids": [
+            "grafana__grafana-plugin-sdk-go-512"
+          ],
+          "base_commits": [
+            "6c8272c2defcdd809958cb422f119dd150bac57e"
+          ]
+        },
+        {
+          "canonical_repo": "grafana/grafana-zabbix",
+          "original_repo": "grafana/grafana-zabbix",
+          "repo_family_id": "dbid:35092819",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "logics-swe-env-2.5k",
+          "count": 2,
+          "instance_ids": [
+            "grafana__grafana-zabbix-1650",
+            "grafana__grafana-zabbix-1931"
+          ],
+          "base_commits": [
+            "09ef111707007ecc4c9acfecc695f55e3fa7696b",
+            "0225320a6262e9e600e42a46bceab954db3337ba"
+          ]
+        },
+        {
+          "canonical_repo": "grafana/tanka",
+          "original_repo": "grafana/tanka",
+          "repo_family_id": "dbid:197374067",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "swe-rebench-v2.1",
+          "count": 1,
+          "instance_ids": [
+            "grafana__tanka-695"
+          ],
+          "base_commits": [
+            "56c2bd2d82a90bc9e296e32d240e0c6c5b6efaba"
+          ]
+        },
+        {
+          "canonical_repo": "grafana/x-ray-datasource",
+          "original_repo": "grafana/x-ray-datasource",
+          "repo_family_id": "dbid:268761318",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "logics-swe-env-2.5k",
+          "count": 1,
+          "instance_ids": [
+            "grafana__x-ray-datasource-361"
+          ],
+          "base_commits": [
+            "aea67020304a3a30701729fe269d6a156f53a4fa"
+          ]
+        }
+      ],
+      "pilot_100.parquet": [
+        {
+          "canonical_repo": "altinity/clickhouse-grafana",
+          "original_repo": "altinity/clickhouse-grafana",
+          "repo_family_id": "dbid:77918702",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "logics-swe-env-2.5k",
+          "count": 1,
+          "instance_ids": [
+            "altinity__clickhouse-grafana-613"
+          ],
+          "base_commits": [
+            "454ead07e112291c261281b19b2fa676d38403a3"
+          ]
+        },
+        {
+          "canonical_repo": "go-gitea/gitea",
+          "original_repo": "go-gitea/gitea",
+          "repo_family_id": "dbid:72495579",
+          "repo_was_renamed": false,
+          "is_fork": false,
+          "source": "logics-swe-env-2.5k",
+          "count": 1,
+          "instance_ids": [
+            "go-gitea__gitea-35692"
+          ],
+          "base_commits": [
+            "c30d74d0f9d088e3ede41f9fd4b48a0c0b0af3f0"
+          ]
+        }
+      ]
+    }
+  },
+  "raw_v11_rejected_matches_count": 54,
+  "raw_v11_rejected_matches_sample": [
+    {
+      "repo": "encode/httpx",
+      "instance_id": "encode__httpx-1044",
+      "reason": "llm_detected_issue_warning",
+      "detail": "",
+      "source": "swe-rebench-v2.1"
+    },
+    {
+      "repo": "encode/httpx",
+      "instance_id": "encode__httpx-3187",
+      "reason": "llm_detected_issue_warning",
+      "detail": "",
+      "source": "swe-rebench-v2.1"
+    },
+    {
+      "repo": "encode/httpx",
+      "instance_id": "encode__httpx-718",
+      "reason": "llm_detected_issue_warning",
+      "detail": "",
+      "source": "swe-rebench-v2.1"
+    },
+    {
+      "repo": "grafana/grafana-plugin-sdk-go",
+      "instance_id": "grafana__grafana-plugin-sdk-go-1312",
+      "reason": "llm_detected_issue_warning",
+      "detail": "",
+      "source": "swe-rebench-v2.1"
+    },
+    {
+      "repo": "grafana/grafana-plugin-sdk-go",
+      "instance_id": "grafana__grafana-plugin-sdk-go-535",
+      "reason": "no_existing_production_files",
+      "detail": "",
+      "source": "swe-rebench-v2.1"
+    },
+    {
+      "repo": "grafana/grafana-plugin-sdk-go",
+      "instance_id": "grafana__grafana-plugin-sdk-go-66",
+      "reason": "llm_detected_issue_warning",
+      "detail": "",
+      "source": "swe-rebench-v2.1"
+    },
+    {
+      "repo": "grafana/grafana-plugin-sdk-go",
+      "instance_id": "grafana__grafana-plugin-sdk-go-663",
+      "reason": "llm_detected_issue_warning",
+      "detail": "",
+      "source": "swe-rebench-v2.1"
+    },
+    {
+      "repo": "grafana/grafana-plugin-sdk-go",
+      "instance_id": "grafana__grafana-plugin-sdk-go-830",
+      "reason": "llm_detected_issue_warning",
+      "detail": "",
+      "source": "swe-rebench-v2.1"
+    },
+    {
+      "repo": "grafana/grafana-plugin-sdk-go",
+      "instance_id": "grafana__grafana-plugin-sdk-go-848",
+      "reason": "llm_detected_issue_warning",
+      "detail": "",
+      "source": "swe-rebench-v2.1"
+    },
+    {
+      "repo": "grafana/tanka",
+      "instance_id": "grafana__tanka-208",
+      "reason": "llm_detected_issue_warning",
+      "detail": "",
+      "source": "swe-rebench-v2.1"
+    },
+    {
+      "repo": "grafana/tanka",
+      "instance_id": "grafana__tanka-576",
+      "reason": "llm_detected_issue_warning",
+      "detail": "",
+      "source": "swe-rebench-v2.1"
+    },
+    {
+      "repo": "grafana/grafana-plugin-sdk-go",
+      "instance_id": "grafana__grafana-plugin-sdk-go-66",
+      "reason": "llm_detected_issue_warning",
+      "detail": "",
+      "source": "swe-rebench-v2"
+    },
+    {
+      "repo": "grafana/dskit",
+      "instance_id": "grafana__dskit-146",
+      "reason": "llm_detected_issue_warning",
+      "detail": "",
+      "source": "swe-rebench-v2"
+    },
+    {
+      "repo": "grafana/tanka",
+      "instance_id": "grafana__tanka-162",
+      "reason": "dup_instance_id",
+      "detail": "",
+      "source": "swe-rebench-v2"
+    },
+    {
+      "repo": "grafana/dskit",
+      "instance_id": "grafana__dskit-175",
+      "reason": "dup_instance_id",
+      "detail": "",
+      "source": "swe-rebench-v2"
+    },
+    {
+      "repo": "grafana/tanka",
+      "instance_id": "grafana__tanka-198",
+      "reason": "llm_detected_issue_warning",
+      "detail": "",
+      "source": "swe-rebench-v2"
+    },
+    {
+      "repo": "grafana/tanka",
+      "instance_id": "grafana__tanka-338",
+      "reason": "llm_detected_issue_warning",
+      "detail": "",
+      "source": "swe-rebench-v2"
+    },
+    {
+      "repo": "projectdiscovery/httpx",
+      "instance_id": "projectdiscovery__httpx-1951",
+      "reason": "llm_detected_issue_warning",
+      "detail": "",
+      "source": "swe-rebench-v2"
+    },
+    {
+      "repo": "grafana/tanka",
+      "instance_id": "grafana__tanka-112",
+      "reason": "dup_instance_id",
+      "detail": "",
+      "source": "swe-rebench-v2"
+    },
+    {
+      "repo": "grafana/tanka",
+      "instance_id": "grafana__tanka-985",
+      "reason": "llm_detected_issue_warning",
+      "detail": "",
+      "source": "swe-rebench-v2"
+    },
+    {
+      "repo": "grafana/grafana-plugin-sdk-go",
+      "instance_id": "grafana__grafana-plugin-sdk-go-863",
+      "reason": "dup_instance_id",
+      "detail": "",
+      "source": "swe-rebench-v2"
+    },
+    {
+      "repo": "grafana/dskit",
+      "instance_id": "grafana__dskit-365",
+      "reason": "llm_detected_issue_warning",
+      "detail": "",
+      "source": "swe-rebench-v2"
+    },
+    {
+      "repo": "grafana/tanka",
+      "instance_id": "grafana__tanka-97",
+      "reason": "llm_detected_issue_warning",
+      "detail": "",
+      "source": "swe-rebench-v2"
+    },
+    {
+      "repo": "grafana/grafana-plugin-sdk-go",
+      "instance_id": "grafana__grafana-plugin-sdk-go-535",
+      "reason": "no_existing_production_files",
+      "detail": "",
+      "source": "swe-rebench-v2"
+    },
+    {
+      "repo": "grafana/tanka",
+      "instance_id": "grafana__tanka-572",
+      "reason": "dup_instance_id",
+      "detail": "",
+      "source": "swe-rebench-v2"
+    },
+    {
+      "repo": "grafana/k6-operator",
+      "instance_id": "grafana__k6-operator-170",
+      "reason": "dup_instance_id",
+      "detail": "",
+      "source": "swe-rebench-v2"
+    },
+    {
+      "repo": "grafana/grafana-plugin-sdk-go",
+      "instance_id": "grafana__grafana-plugin-sdk-go-149",
+      "reason": "llm_detected_issue_warning",
+      "detail": "",
+      "source": "swe-rebench-v2"
+    },
+    {
+      "repo": "grafana/grafana-plugin-sdk-go",
+      "instance_id": "grafana__grafana-plugin-sdk-go-830",
+      "reason": "llm_detected_issue_warning",
+      "detail": "",
+      "source": "swe-rebench-v2"
+    },
+    {
+      "repo": "encode/httpx",
+      "instance_id": "encode__httpx-1044",
+      "reason": "llm_detected_issue_warning",
+      "detail": "",
+      "source": "swe-rebench-v2"
+    },
+    {
+      "repo": "grafana/grafana-plugin-sdk-go",
+      "instance_id": "grafana__grafana-plugin-sdk-go-765",
+      "reason": "dup_instance_id",
+      "detail": "",
+      "source": "swe-rebench-v2"
+    }
+  ],
+  "raw_fullstack_rejections_matches": [
+    {
+      "repo": "grafana/grafana",
+      "instance_id": "grafana__grafana-24580",
+      "reason": "non_allowed_or_unverified_license",
+      "detail": "AGPL-3.0",
+      "source": "logics-swe-env-2.5k"
+    },
+    {
+      "repo": "grafana/grafana",
+      "instance_id": "grafana__grafana-21734",
+      "reason": "non_allowed_or_unverified_license",
+      "detail": "AGPL-3.0",
+      "source": "logics-swe-env-2.5k"
+    },
+    {
+      "repo": "grafana/grafana",
+      "instance_id": "grafana__grafana-23120",
+      "reason": "non_allowed_or_unverified_license",
+      "detail": "AGPL-3.0",
+      "source": "logics-swe-env-2.5k"
+    },
+    {
+      "repo": "grafana/grafana",
+      "instance_id": "grafana__grafana-24497",
+      "reason": "non_allowed_or_unverified_license",
+      "detail": "AGPL-3.0",
+      "source": "logics-swe-env-2.5k"
+    }
+  ],
+  "eligible_cases_matches": [
+    {
+      "base_commit": "c30d74d0f9d088e3ede41f9fd4b48a0c0b0af3f0",
+      "canonical_repo": "go-gitea/gitea",
+      "in_pilot_100": true,
+      "instance_id": "go-gitea__gitea-35692",
+      "license": "MIT",
+      "license_commit_verified": false,
+      "limitations": [
+        "license_unverified_at_commit",
+        "missing_issue_url",
+        "missing_source_url"
+      ],
+      "split": "train",
+      "statement_origin": "logics_swe_env_statement",
+      "status": "eligible",
+      "verification_tier": "logics_env_verified"
+    },
+    {
+      "base_commit": "b1ff6a3d7fa3b0ad21c609fe4cc503d3a558fb1e",
+      "canonical_repo": "gogs/gogs",
+      "in_pilot_100": false,
+      "instance_id": "gogs__gogs-8582",
+      "license": "MIT",
+      "license_commit_verified": true,
+      "limitations": [],
+      "split": "train",
+      "statement_origin": "github_linked_issue",
+      "status": "eligible",
+      "verification_tier": "github_mined_unexecuted"
+    },
+    {
+      "base_commit": "454ead07e112291c261281b19b2fa676d38403a3",
+      "canonical_repo": "altinity/clickhouse-grafana",
+      "in_pilot_100": true,
+      "instance_id": "altinity__clickhouse-grafana-613",
+      "license": "MIT",
+      "license_commit_verified": false,
+      "limitations": [
+        "license_unverified_at_commit",
+        "missing_issue_url",
+        "missing_source_url"
+      ],
+      "split": "train",
+      "statement_origin": "logics_swe_env_statement",
+      "status": "eligible",
+      "verification_tier": "logics_env_verified"
+    },
+    {
+      "base_commit": "bb6e52f3566a79978f590e5a677eb057a68ad3a9",
+      "canonical_repo": "encode/httpx",
+      "in_pilot_100": false,
+      "instance_id": "encode__httpx-603",
+      "license": "BSD-3-Clause",
+      "license_commit_verified": false,
+      "limitations": [
+        "license_unverified_at_commit",
+        "missing_issue_url"
+      ],
+      "split": "train",
+      "statement_origin": "swe_rebench_v1_issue",
+      "status": "eligible",
+      "verification_tier": "swe_rebench_v21_exec_orig_issue"
+    },
+    {
+      "base_commit": "9b6605c3d519142db7ebaf56c13094bf779c7dea",
+      "canonical_repo": "encode/httpx",
+      "in_pilot_100": false,
+      "instance_id": "encode__httpx-968",
+      "license": "BSD-3-Clause",
+      "license_commit_verified": false,
+      "limitations": [
+        "license_unverified_at_commit",
+        "missing_issue_url"
+      ],
+      "split": "train",
+      "statement_origin": "swe_rebench_v1_issue",
+      "status": "eligible",
+      "verification_tier": "swe_rebench_v21_exec_orig_issue"
+    },
+    {
+      "base_commit": "ebbc003c55c5a0280208c4d7502bd6038520f29b",
+      "canonical_repo": "encode/httpx",
+      "in_pilot_100": false,
+      "instance_id": "encode__httpx-199",
+      "license": "BSD-3-Clause",
+      "license_commit_verified": false,
+      "limitations": [
+        "license_unverified_at_commit",
+        "missing_issue_url"
+      ],
+      "split": "train",
+      "statement_origin": "swe_rebench_v1_issue",
+      "status": "eligible",
+      "verification_tier": "swe_rebench_v21_exec_orig_issue"
+    },
+    {
+      "base_commit": "933551c51985375423ca60a880210aef34f1c620",
+      "canonical_repo": "encode/httpx",
+      "in_pilot_100": false,
+      "instance_id": "encode__httpx-2481",
+      "license": "BSD-3-Clause",
+      "license_commit_verified": false,
+      "limitations": [
+        "license_unverified_at_commit",
+        "missing_issue_url"
+      ],
+      "split": "train",
+      "statement_origin": "swe_rebench_v1_issue",
+      "status": "eligible",
+      "verification_tier": "swe_rebench_v21_exec_orig_issue"
+    },
+    {
+      "base_commit": "c46a6005ea48d0f7c296388213e983e1325229e0",
+      "canonical_repo": "weaveworks/grafanalib",
+      "in_pilot_100": false,
+      "instance_id": "weaveworks__grafanalib-547",
+      "license": "Apache-2.0",
+      "license_commit_verified": false,
+      "limitations": [
+        "license_unverified_at_commit",
+        "missing_issue_url"
+      ],
+      "split": "train",
+      "statement_origin": "swe_rebench_v1_issue",
+      "status": "eligible",
+      "verification_tier": "swe_rebench_v21_exec_orig_issue"
+    },
+    {
+      "base_commit": "3827f69c52cc748e3502fc5fcab165b584e86b15",
+      "canonical_repo": "weaveworks/grafanalib",
+      "in_pilot_100": false,
+      "instance_id": "weaveworks__grafanalib-293",
+      "license": "Apache-2.0",
+      "license_commit_verified": false,
+      "limitations": [
+        "license_unverified_at_commit",
+        "missing_issue_url"
+      ],
+      "split": "train",
+      "statement_origin": "swe_rebench_v1_issue",
+      "status": "eligible",
+      "verification_tier": "swe_rebench_v21_exec_orig_issue"
+    },
+    {
+      "base_commit": "152ffd7736438147d65b767e2701f73eed553991",
+      "canonical_repo": "weaveworks/grafanalib",
+      "in_pilot_100": false,
+      "instance_id": "weaveworks__grafanalib-297",
+      "license": "Apache-2.0",
+      "license_commit_verified": false,
+      "limitations": [
+        "license_unverified_at_commit",
+        "missing_issue_url"
+      ],
+      "split": "train",
+      "statement_origin": "swe_rebench_v1_issue",
+      "status": "eligible",
+      "verification_tier": "swe_rebench_v21_exec_orig_issue"
+    },
+    {
+      "base_commit": "aea67020304a3a30701729fe269d6a156f53a4fa",
+      "canonical_repo": "grafana/x-ray-datasource",
+      "in_pilot_100": false,
+      "instance_id": "grafana__x-ray-datasource-361",
+      "license": "Apache-2.0",
+      "license_commit_verified": false,
+      "limitations": [
+        "license_unverified_at_commit",
+        "missing_issue_url",
+        "missing_source_url"
+      ],
+      "split": "test",
+      "statement_origin": "logics_swe_env_statement",
+      "status": "eligible",
+      "verification_tier": "logics_env_verified"
+    },
+    {
+      "base_commit": "09ef111707007ecc4c9acfecc695f55e3fa7696b",
+      "canonical_repo": "grafana/grafana-zabbix",
+      "in_pilot_100": false,
+      "instance_id": "grafana__grafana-zabbix-1650",
+      "license": "Apache-2.0",
+      "license_commit_verified": false,
+      "limitations": [
+        "license_unverified_at_commit",
+        "missing_issue_url",
+        "missing_source_url"
+      ],
+      "split": "test",
+      "statement_origin": "logics_swe_env_statement",
+      "status": "eligible",
+      "verification_tier": "logics_env_verified"
+    },
+    {
+      "base_commit": "0225320a6262e9e600e42a46bceab954db3337ba",
+      "canonical_repo": "grafana/grafana-zabbix",
+      "in_pilot_100": false,
+      "instance_id": "grafana__grafana-zabbix-1931",
+      "license": "Apache-2.0",
+      "license_commit_verified": false,
+      "limitations": [
+        "license_unverified_at_commit",
+        "missing_issue_url",
+        "missing_source_url"
+      ],
+      "split": "test",
+      "statement_origin": "logics_swe_env_statement",
+      "status": "eligible",
+      "verification_tier": "logics_env_verified"
+    },
+    {
+      "base_commit": "c6f389ca32bbd15bb5c48e78c2b7e3b02e95b386",
+      "canonical_repo": "grafana/dskit",
+      "in_pilot_100": false,
+      "instance_id": "grafana__dskit-357",
+      "license": "Apache-2.0",
+      "license_commit_verified": false,
+      "limitations": [
+        "license_unverified_at_commit",
+        "missing_issue_url",
+        "missing_source_url"
+      ],
+      "split": "test",
+      "statement_origin": "raw_v2_issue",
+      "status": "eligible",
+      "verification_tier": "swe_rebench_v2_exec_orig_issue"
+    },
+    {
+      "base_commit": "6c8272c2defcdd809958cb422f119dd150bac57e",
+      "canonical_repo": "grafana/grafana-plugin-sdk-go",
+      "in_pilot_100": false,
+      "instance_id": "grafana__grafana-plugin-sdk-go-512",
+      "license": "Apache-2.0",
+      "license_commit_verified": false,
+      "limitations": [
+        "license_unverified_at_commit",
+        "missing_issue_url",
+        "missing_source_url"
+      ],
+      "split": "test",
+      "statement_origin": "raw_v2_issue",
+      "status": "eligible",
+      "verification_tier": "swe_rebench_v2_exec_orig_issue"
+    },
+    {
+      "base_commit": "56c2bd2d82a90bc9e296e32d240e0c6c5b6efaba",
+      "canonical_repo": "grafana/tanka",
+      "in_pilot_100": false,
+      "instance_id": "grafana__tanka-695",
+      "license": "Apache-2.0",
+      "license_commit_verified": false,
+      "limitations": [
+        "license_unverified_at_commit",
+        "missing_issue_url",
+        "missing_source_url"
+      ],
+      "split": "test",
+      "statement_origin": "raw_v2_issue",
+      "status": "eligible",
+      "verification_tier": "swe_rebench_v21_exec_orig_issue"
+    },
+    {
+      "base_commit": "2955c6a1c48138872c7389ec16d8f62e3b68c93d",
+      "canonical_repo": "grafana/athena-datasource",
+      "in_pilot_100": false,
+      "instance_id": "grafana__athena-datasource-91",
+      "license": "Apache-2.0",
+      "license_commit_verified": false,
+      "limitations": [
+        "license_unverified_at_commit",
+        "missing_issue_url",
+        "missing_source_url"
+      ],
+      "split": "test",
+      "statement_origin": "logics_swe_env_statement",
+      "status": "eligible",
+      "verification_tier": "logics_env_verified"
+    },
+    {
+      "base_commit": "8dbd241029c2b1a958ce1614e36a2d794ba2d252",
+      "canonical_repo": "grafana-cold-storage/agent",
+      "in_pilot_100": false,
+      "instance_id": "grafana__agent-6971",
+      "license": "Apache-2.0",
+      "license_commit_verified": false,
+      "limitations": [
+        "license_unverified_at_commit",
+        "missing_issue_url",
+        "missing_source_url"
+      ],
+      "split": "test",
+      "statement_origin": "raw_v2_issue",
+      "status": "eligible",
+      "verification_tier": "swe_rebench_v2_exec_orig_issue"
+    },
+    {
+      "base_commit": "9a5bf50e4d6f3094dfff56e9ca339b89ea9ee69a",
+      "canonical_repo": "colin-b/httpx_auth",
+      "in_pilot_100": false,
+      "instance_id": "colin-b__httpx_auth-93",
+      "license": "MIT",
+      "license_commit_verified": false,
+      "limitations": [
+        "license_unverified_at_commit",
+        "missing_issue_url"
+      ],
+      "split": "test",
+      "statement_origin": "swe_rebench_v1_issue",
+      "status": "eligible",
+      "verification_tier": "swe_rebench_v21_exec_orig_issue"
+    }
+  ],
+  "built_train_progress_matches": {
+    "encode/httpx": [
+      {
+        "instance_id": "encode__httpx-2481",
+        "split": "train",
+        "status": "ok",
+        "base_commit": "933551c51985375423ca60a880210aef34f1c620"
+      },
+      {
+        "instance_id": "encode__httpx-968",
+        "split": "train",
+        "status": "ok",
+        "base_commit": "9b6605c3d519142db7ebaf56c13094bf779c7dea"
+      },
+      {
+        "instance_id": "encode__httpx-603",
+        "split": "train",
+        "status": "ok",
+        "base_commit": "bb6e52f3566a79978f590e5a677eb057a68ad3a9"
+      },
+      {
+        "instance_id": "encode__httpx-199",
+        "split": "train",
+        "status": "ok",
+        "base_commit": "ebbc003c55c5a0280208c4d7502bd6038520f29b"
+      }
+    ],
+    "weaveworks/grafanalib": [
+      {
+        "instance_id": "weaveworks__grafanalib-297",
+        "split": "train",
+        "status": "ok",
+        "base_commit": "152ffd7736438147d65b767e2701f73eed553991"
+      },
+      {
+        "instance_id": "weaveworks__grafanalib-293",
+        "split": "train",
+        "status": "ok",
+        "base_commit": "3827f69c52cc748e3502fc5fcab165b584e86b15"
+      },
+      {
+        "instance_id": "weaveworks__grafanalib-547",
+        "split": "train",
+        "status": "ok",
+        "base_commit": "c46a6005ea48d0f7c296388213e983e1325229e0"
+      }
+    ],
+    "gogs/gogs": [
+      {
+        "instance_id": "gogs__gogs-8582",
+        "split": "train",
+        "status": "ok",
+        "base_commit": "b1ff6a3d7fa3b0ad21c609fe4cc503d3a558fb1e"
+      }
+    ]
+  },
+  "pilot_ckpt_matches": [
+    {
+      "instance_id": "altinity__clickhouse-grafana-613",
+      "split": "train",
+      "status": "ok",
+      "base_commit": "454ead07e112291c261281b19b2fa676d38403a3"
+    },
+    {
+      "instance_id": "go-gitea__gitea-35692",
+      "split": "train",
+      "status": "ok",
+      "base_commit": "c30d74d0f9d088e3ede41f9fd4b48a0c0b0af3f0"
+    }
+  ],
+  "release_train_shard_matches": {
+    "shard_train_0000.manifest.json": {
+      "split": "train",
+      "shard_sha256": "b7fc766ddad66b3841b933c17d385161f58801b45f869203b7b37aa508c6daca",
+      "matched_succeeded_ids": [
+        "altinity__clickhouse-grafana-613",
+        "go-gitea__gitea-35692"
+      ]
+    },
+    "shard_train_0333.manifest.json": {
+      "split": "train",
+      "shard_sha256": "458f89ad7c673a9ef9ac1a0ba41dbeeb24d97225e3a2ee4972d910c766295064",
+      "matched_succeeded_ids": [
+        "encode__httpx-2481",
+        "encode__httpx-968",
+        "encode__httpx-603",
+        "encode__httpx-199"
+      ]
+    },
+    "shard_train_0442.manifest.json": {
+      "split": "train",
+      "shard_sha256": "e0af3c97670eb504f8d0cc78ac4905909bf6a52c37cfae4d00a16dfca585db74",
+      "matched_succeeded_ids": [
+        "weaveworks__grafanalib-297",
+        "weaveworks__grafanalib-293",
+        "weaveworks__grafanalib-547"
+      ]
+    },
+    "shard_train_0506.manifest.json": {
+      "split": "train",
+      "shard_sha256": "5151f43d3a945d75fa4b90b1ae4b12dd1d6b1152512af42fdaf2a0e36ccad5fc",
+      "matched_succeeded_ids": [
+        "gogs__gogs-8582"
+      ]
+    }
+  },
+  "decision": "STOP_BEFORE_GITEA_LIVE_TRIALS",
+  "recommended_unseen_medium_repositories": [
+    {
+      "repo": "mermaid-js/mermaid",
+      "url": "https://github.com/mermaid-js/mermaid.git",
+      "language": "TypeScript/Node",
+      "runnable_on_current_host": true,
+      "notes": "Medium TypeScript monorepo; Node v26.15.1 is installed (no Go required). Zero match in OntoGraph-20K v1.0/v1.1 splits, rejections, benchmark_exclusions_v3, or prior OntoGraph benchmarks.",
+      "audit": {
+        "in_v10_or_v11_repo": false,
+        "in_v10_or_v11_owner": false,
+        "in_benchmark_exclusions_v3": false,
+        "in_rejection_logs": false
+      }
+    },
+    {
+      "repo": "vitest-dev/vitest",
+      "url": "https://github.com/vitest-dev/vitest.git",
+      "language": "TypeScript/Node",
+      "runnable_on_current_host": true,
+      "notes": "Medium TypeScript monorepo with rich fast unit test suite; Node v26.15.1 installed. Zero match in OntoGraph-20K v1.0/v1.1 splits, rejections, benchmark_exclusions_v3, or prior benchmarks.",
+      "audit": {
+        "in_v10_or_v11_repo": false,
+        "in_v10_or_v11_owner": false,
+        "in_benchmark_exclusions_v3": false,
+        "in_rejection_logs": false
+      }
+    },
+    {
+      "repo": "drizzle-team/drizzle-orm",
+      "url": "https://github.com/drizzle-team/drizzle-orm.git",
+      "language": "TypeScript/Node",
+      "runnable_on_current_host": true,
+      "notes": "Medium TypeScript ORM; Node v26.15.1 installed. Zero match in OntoGraph-20K v1.0/v1.1 splits, rejections, benchmark_exclusions_v3, or prior benchmarks.",
+      "audit": {
+        "in_v10_or_v11_repo": false,
+        "in_v10_or_v11_owner": false,
+        "in_benchmark_exclusions_v3": false,
+        "in_rejection_logs": false
+      }
+    },
+    {
+      "repo": "streamlit/streamlit",
+      "url": "https://github.com/streamlit/streamlit.git",
+      "language": "Python + TypeScript",
+      "runnable_on_current_host": true,
+      "notes": "Medium full-stack Python + React/TS app framework; Python 3.12.3 and Node v26.15.1 installed. Zero match in OntoGraph-20K v1.0/v1.1 splits, rejections, benchmark_exclusions_v3, or prior benchmarks.",
+      "audit": {
+        "in_v10_or_v11_repo": false,
+        "in_v10_or_v11_owner": false,
+        "in_benchmark_exclusions_v3": false,
+        "in_rejection_logs": false
+      }
+    },
+    {
+      "repo": "pocketbase/pocketbase",
+      "url": "https://github.com/pocketbase/pocketbase.git",
+      "language": "Go + JS",
+      "runnable_on_current_host": false,
+      "notes": "Clean Go medium alternative (independent of Gogs/Gitea). Requires installing Go on this host before running acceptance tests.",
+      "audit": {
+        "in_v10_or_v11_repo": false,
+        "in_v10_or_v11_owner": false,
+        "in_benchmark_exclusions_v3": false,
+        "in_rejection_logs": false
+      }
+    },
+    {
+      "repo": "usememos/memos",
+      "url": "https://github.com/usememos/memos.git",
+      "language": "Go + TypeScript",
+      "runnable_on_current_host": false,
+      "notes": "Clean full-stack Go + React/TS medium alternative (independent of Gogs/Gitea). Requires installing Go on this host before running acceptance tests.",
+      "audit": {
+        "in_v10_or_v11_repo": false,
+        "in_v10_or_v11_owner": false,
+        "in_benchmark_exclusions_v3": false,
+        "in_rejection_logs": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "counts": {
+    "native_read": 6,
+    "native_search_glob": 0,
+    "native_grep": 1,
+    "native_shell": 5,
+    "native_edit": 6,
+    "native_write": 0,
+    "mcp_discovery": 0,
+    "mcp_tools_list": 1,
+    "direct_ontograph_mcp": 0,
+    "indirect_ontograph_mcp": 1,
+    "ontograph_cli": 0,
+    "terminal_hook_activations": 1,
+    "other": 0,
+    "repeated_file_reads": 2,
+    "failed_tool_calls": 0
+  },
+  "total_tool_calls": 19,
+  "raw_bytes_total": 28043,
+  "delivered_bytes_total": 28043,
+  "hook_terminal_events": 1,
+  "hook_terminal_modified": 1,
+  "hook_raw_bytes": 2202,
+  "hook_out_bytes": 959,
+  "unique_files_read": 4,
+  "files_read_after_mcp": [
+    "drizzle-orm/src/pg-core/utils/array.ts"
+  ]
+}

@@ -1,0 +1,102 @@
+diff --git a/drizzle-orm/src/pg-core/utils/array.ts b/drizzle-orm/src/pg-core/utils/array.ts
+index 0bae705..97b8a97 100644
+--- a/drizzle-orm/src/pg-core/utils/array.ts
++++ b/drizzle-orm/src/pg-core/utils/array.ts
+@@ -1,26 +1,33 @@
+ function parsePgArrayValue(arrayString: string, startFrom: number, inQuotes: boolean): [string, number] {
++	let value = '';
++
+ 	for (let i = startFrom; i < arrayString.length; i++) {
+ 		const char = arrayString[i];
+ 
+ 		if (char === '\\') {
+-			i++;
++			if (i + 1 < arrayString.length) {
++				value += arrayString[++i];
++			}
+ 			continue;
+ 		}
+ 
+ 		if (char === '"') {
+-			return [arrayString.slice(startFrom, i).replace(/\\/g, ''), i + 1];
++			return [value, i + 1];
+ 		}
+ 
+ 		if (inQuotes) {
++			value += char;
+ 			continue;
+ 		}
+ 
+ 		if (char === ',' || char === '}') {
+-			return [arrayString.slice(startFrom, i).replace(/\\/g, ''), i];
++			return [value, i];
+ 		}
++
++		value += char;
+ 	}
+ 
+-	return [arrayString.slice(startFrom).replace(/\\/g, ''), arrayString.length];
++	return [value, arrayString.length];
+ }
+ 
+ export function parsePgNestedArray(arrayString: string, startFrom = 0): [any[], number] {
+@@ -40,13 +47,15 @@ export function parsePgNestedArray(arrayString: string, startFrom = 0): [any[],
+ 			continue;
+ 		}
+ 
+-		lastCharIsComma = false;
+-
+-		if (char === '\\') {
+-			i += 2;
+-			continue;
++		if (char === '}') {
++			if (lastCharIsComma) {
++				result.push('');
++			}
++			return [result, i + 1];
+ 		}
+ 
++		lastCharIsComma = false;
++
+ 		if (char === '"') {
+ 			const [value, startFrom] = parsePgArrayValue(arrayString, i + 1, true);
+ 			result.push(value);
+@@ -54,10 +63,6 @@ export function parsePgNestedArray(arrayString: string, startFrom = 0): [any[],
+ 			continue;
+ 		}
+ 
+-		if (char === '}') {
+-			return [result, i + 1];
+-		}
+-
+ 		if (char === '{') {
+ 			const [value, startFrom] = parsePgNestedArray(arrayString, i + 1);
+ 			result.push(value);
+diff --git a/drizzle-orm/tests/parsePgArray.test.ts b/drizzle-orm/tests/parsePgArray.test.ts
+index c89da8f..30b7c3a 100644
+--- a/drizzle-orm/tests/parsePgArray.test.ts
++++ b/drizzle-orm/tests/parsePgArray.test.ts
+@@ -116,4 +116,23 @@ describe.concurrent('parsePgArray', () => {
+ 			['seven', 'eight', 'nine'],
+ 		]);
+ 	});
++
++	it('round-trips escaped backslashes, quotes, commas, and empty strings', ({ expect }) => {
++		const input = ['a\\b', 'c"d', 'e,f', ''];
++		const encoded = table.a.mapToDriverValue(input);
++		const output = table.a.mapFromDriverValue(encoded);
++		expect(output).toEqual(input);
++	});
++
++	it('parses unquoted elements with escaped backslashes', ({ expect }) => {
++		const input = '{a\\\\b,c}';
++		const output = table.a.mapFromDriverValue(input);
++		expect(output).toEqual(['a\\b', 'c']);
++	});
++
++	it('parses trailing empty elements', ({ expect }) => {
++		const input = '{1,2,}';
++		const output = table.a.mapFromDriverValue(input);
++		expect(output).toEqual(['1', '2', '']);
++	});
+ });

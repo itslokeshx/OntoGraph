@@ -1,0 +1,58 @@
+{
+  "arm": "ontograph",
+  "isolation": "fresh_XDG_plus_standalone_plus_fresh_og_cache",
+  "opencode_json": {
+    "": "https://opencode.ai/config.json",
+    "mcp": {
+      "servers": {
+        "ontograph": {
+          "type": "local",
+          "command": [
+            "/home/loki/.local/share/uv/tools/ontograph-mcp/bin/ontograph",
+            "serve",
+            "--workspace",
+            "/home/loki/Desktop/Testing/benchmark-artifacts/stage01-drizzle-orm/worktree",
+            "--transport",
+            "stdio",
+            "--bug-mode",
+            "auto",
+            "--budget",
+            "balanced",
+            "--output-mode",
+            "text",
+            "--wire-format",
+            "markdown",
+            "--tool-profile",
+            "compact",
+            "--cache-dir",
+            "/home/loki/Desktop/Testing/benchmark-artifacts/stage01-drizzle-orm/preflight_oc/og_cache",
+            "--log-file",
+            "/home/loki/Desktop/Testing/benchmark-artifacts/stage01-drizzle-orm/preflight_oc/ontograph_server.log",
+            "--cache-dir",
+            "/home/loki/Desktop/Testing/benchmark-artifacts/stage01-drizzle-orm/runtime/B4/og_cache",
+            "--log-file",
+            "/home/loki/Desktop/Testing/benchmark-artifacts/stage01-drizzle-orm/sessions/B4-ontograph-debugging/ontograph_server.log"
+          ]
+        }
+      }
+    }
+  },
+  "plugin_installed": true,
+  "rules_installed": true,
+  "rules_sha256": "4d5d05f0d545f70311a434d04636d5ad31057ee3b5dc941b837c9b2d6228b34b",
+  "ontograph_env": {
+    "ONTOGRAPH_CACHE_DIR": "/home/loki/Desktop/Testing/benchmark-artifacts/stage01-drizzle-orm/runtime/B4/og_cache",
+    "ONTOGRAPH_LOCAL_OBS_LOG": "/home/loki/Desktop/Testing/benchmark-artifacts/stage01-drizzle-orm/sessions/B4-ontograph-debugging/ontograph_obs.jsonl"
+  },
+  "model": "opencode/deepseek-v4.1-flash-free",
+  "cli_flags": [
+    "--standalone",
+    "--model",
+    "opencode/deepseek-v4.1-flash-free",
+    "--format",
+    "json",
+    "--auto",
+    "--title",
+    "B4"
+  ]
+}

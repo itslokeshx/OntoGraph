@@ -1,0 +1,77 @@
+diff --git a/drizzle-orm/src/utils.ts b/drizzle-orm/src/utils.ts
+index 6f76594..c6e137c 100644
+--- a/drizzle-orm/src/utils.ts
++++ b/drizzle-orm/src/utils.ts
+@@ -286,52 +286,60 @@ const __: ExpectedConfigShape = {} as DrizzleConfig;
+ export function isConfig(data: any): boolean {
+ 	if (typeof data !== 'object' || data === null) return false;
+ 
+-	if (data.constructor.name !== 'Object') return false;
++	const proto = Object.getPrototypeOf(data);
++	if (proto !== Object.prototype && proto !== null) return false;
++
++	let hasConfigKey = false;
+ 
+ 	if ('logger' in data) {
+-		const type = typeof data['logger'];
++		const logger = data['logger'];
++		const type = typeof logger;
+ 		if (
+-			type !== 'boolean' && (type !== 'object' || typeof data['logger']['logQuery'] !== 'function')
++			type !== 'boolean'
+ 			&& type !== 'undefined'
++			&& (type !== 'object' || logger === null || typeof logger['logQuery'] !== 'function')
+ 		) return false;
+ 
+-		return true;
++		hasConfigKey = true;
+ 	}
+ 
+ 	if ('schema' in data) {
+ 		const type = typeof data['schema'];
+ 		if (type !== 'object' && type !== 'undefined') return false;
+ 
+-		return true;
++		hasConfigKey = true;
+ 	}
+ 
+ 	if ('casing' in data) {
+-		const type = typeof data['casing'];
+-		if (type !== 'string' && type !== 'undefined') return false;
++		const casing = data['casing'];
++		if (casing !== 'snake_case' && casing !== 'camelCase' && casing !== undefined) return false;
+ 
+-		return true;
++		hasConfigKey = true;
+ 	}
+ 
+ 	if ('mode' in data) {
+-		if (data['mode'] !== 'default' || data['mode'] !== 'planetscale' || data['mode'] !== undefined) return false;
++		const mode = data['mode'];
++		if (mode !== 'default' && mode !== 'planetscale' && mode !== undefined) return false;
+ 
+-		return true;
++		hasConfigKey = true;
+ 	}
+ 
+ 	if ('connection' in data) {
+ 		const type = typeof data['connection'];
+ 		if (type !== 'string' && type !== 'object' && type !== 'undefined') return false;
+ 
+-		return true;
++		hasConfigKey = true;
+ 	}
+ 
+ 	if ('client' in data) {
+ 		const type = typeof data['client'];
+ 		if (type !== 'object' && type !== 'function' && type !== 'undefined') return false;
+ 
+-		return true;
++		hasConfigKey = true;
+ 	}
+ 
++	if (hasConfigKey) return true;
++
+ 	if (Object.keys(data).length === 0) return true;
+ 
+ 	return false;

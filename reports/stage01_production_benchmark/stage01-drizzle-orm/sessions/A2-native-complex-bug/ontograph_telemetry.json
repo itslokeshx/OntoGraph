@@ -1,0 +1,12 @@
+{
+  "arm": "native",
+  "obs_events_count": 0,
+  "server_log_events_count": 0,
+  "mcp_initialize_count": 0,
+  "mcp_tools_list_count": 0,
+  "mcp_tool_call_events": [],
+  "hook_terminal_events": [],
+  "gnn_related_server_log_events": [],
+  "all_obs_events": [],
+  "all_server_log_events": []
+}

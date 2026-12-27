@@ -1,0 +1,95 @@
+diff --git a/drizzle-orm/src/utils.ts b/drizzle-orm/src/utils.ts
+index 6f76594..44a0ffc 100644
+--- a/drizzle-orm/src/utils.ts
++++ b/drizzle-orm/src/utils.ts
+@@ -277,6 +277,7 @@ type ExpectedConfigShape = {
+ 	};
+ 	schema?: Record<string, never>;
+ 	casing?: 'snake_case' | 'camelCase';
++	cache?: Cache;
+ };
+ 
+ // If this errors, you must update config shape checker function with new config specs
+@@ -286,55 +287,37 @@ const __: ExpectedConfigShape = {} as DrizzleConfig;
+ export function isConfig(data: any): boolean {
+ 	if (typeof data !== 'object' || data === null) return false;
+ 
+-	if (data.constructor.name !== 'Object') return false;
+-
+-	if ('logger' in data) {
+-		const type = typeof data['logger'];
+-		if (
+-			type !== 'boolean' && (type !== 'object' || typeof data['logger']['logQuery'] !== 'function')
+-			&& type !== 'undefined'
+-		) return false;
+-
+-		return true;
+-	}
+-
+-	if ('schema' in data) {
+-		const type = typeof data['schema'];
+-		if (type !== 'object' && type !== 'undefined') return false;
+-
+-		return true;
+-	}
+-
+-	if ('casing' in data) {
+-		const type = typeof data['casing'];
+-		if (type !== 'string' && type !== 'undefined') return false;
+-
+-		return true;
+-	}
+-
+-	if ('mode' in data) {
+-		if (data['mode'] !== 'default' || data['mode'] !== 'planetscale' || data['mode'] !== undefined) return false;
+-
+-		return true;
+-	}
+-
+-	if ('connection' in data) {
+-		const type = typeof data['connection'];
+-		if (type !== 'string' && type !== 'object' && type !== 'undefined') return false;
+-
+-		return true;
+-	}
++	const prototype = Object.getPrototypeOf(data);
++	if (prototype !== Object.prototype && prototype !== null) return false;
++
++	const validators: Record<string, (value: any) => boolean> = {
++		logger: (value) =>
++			value === undefined || typeof value === 'boolean'
++			|| (typeof value === 'object' && value !== null && typeof value.logQuery === 'function'),
++		schema: (value) => value === undefined || (typeof value === 'object' && value !== null),
++		casing: (value) => value === undefined || value === 'snake_case' || value === 'camelCase',
++		cache: (value) =>
++			value === undefined || typeof value === 'function' || (typeof value === 'object' && value !== null),
++		mode: (value) => value === undefined || value === 'default' || value === 'planetscale',
++		connection: (value) =>
++			value === undefined || typeof value === 'string' || (typeof value === 'object' && value !== null),
++		client: (value) =>
++			value === undefined || typeof value === 'function' || (typeof value === 'object' && value !== null),
++	};
+ 
+-	if ('client' in data) {
+-		const type = typeof data['client'];
+-		if (type !== 'object' && type !== 'function' && type !== 'undefined') return false;
++	const keys = Object.keys(data);
++	if (keys.length === 0) return true;
+ 
+-		return true;
++	let hasConfigKey = false;
++	for (const key of keys) {
++		const validate = validators[key];
++		if (validate !== undefined) {
++			if (!validate(data[key])) return false;
++			hasConfigKey = true;
++		}
+ 	}
+ 
+-	if (Object.keys(data).length === 0) return true;
+-
+-	return false;
++	return hasConfigKey;
+ }
+ 
+ export type NeonAuthToken = string | (() => string | Promise<string>);

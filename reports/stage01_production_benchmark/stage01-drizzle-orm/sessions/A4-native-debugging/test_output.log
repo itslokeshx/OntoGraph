@@ -1,0 +1,57 @@
+=== ACCEPTANCE CMD ===
+/home/loki/Desktop/Testing/benchmark-artifacts/stage01-drizzle-orm/worktree/drizzle-orm/node_modules/.bin/tsx /home/loki/Desktop/Testing/benchmark-artifacts/stage01-drizzle-orm/acceptance_tests/t4_accept.mts /home/loki/Desktop/Testing/benchmark-artifacts/stage01-drizzle-orm/worktree
+EXIT=0
+PASS: empty
+PASS: mode default
+PASS: mode planetscale
+PASS: mode undefined
+PASS: mode invalid
+PASS: logger true
+PASS: logger false
+PASS: logger fn obj
+PASS: logger bad obj
+PASS: logger+bad schema
+PASS: logger+bad mode
+PASS: logger+bad connection
+PASS: mode+bad casing
+PASS: schema+valid mode
+PASS: casing+extra allowed
+PASS: only unknown
+PASS: client obj
+PASS: connection str
+PASS: null proto empty
+PASS: null proto valid
+PASS: null proto bad
+PASS: null
+PASS: undefined
+PASS: string
+PASS: number
+PASS: bigint
+PASS: boolean
+PASS: date
+PASS: array
+PASS: class instance
+SUMMARY: passed=30 failed=0 total=30
+
+
+
+=== REGRESSION CMD ===
+cd drizzle-orm && ./node_modules/.bin/vitest run tests/exports.test.ts tests/casing/pg-to-snake.test.ts tests/casing/mysql-to-snake.test.ts tests/parsePgArray.test.ts tests/makePgArray.test.ts
+EXIT=0
+
+ RUN  v3.1.4 /home/loki/Desktop/Testing/benchmark-artifacts/stage01-drizzle-orm/worktree/drizzle-orm
+
+ ✓ tests/parsePgArray.test.ts (14 tests) 9ms
+ ✓ tests/makePgArray.test.ts (18 tests) 9ms
+ ✓ tests/casing/pg-to-snake.test.ts (12 tests) 33ms
+ ✓ tests/casing/mysql-to-snake.test.ts (14 tests) 41ms
+ ✓ tests/exports.test.ts (448 tests) 439ms
+   ✓ src/index.ts  395ms
+
+ Test Files  5 passed (5)
+      Tests  506 passed (506)
+   Start at  16:47:26
+   Duration  3.27s (transform 1.20s, setup 0ms, collect 5.86s, tests 531ms, environment 2ms, prepare 545ms)
+
+
+

@@ -1,0 +1,37 @@
+=== ACCEPTANCE CMD ===
+/home/loki/Desktop/Testing/benchmark-artifacts/stage01-drizzle-orm/worktree/drizzle-orm/node_modules/.bin/tsx /home/loki/Desktop/Testing/benchmark-artifacts/stage01-drizzle-orm/acceptance_tests/t2_accept.mts /home/loki/Desktop/Testing/benchmark-artifacts/stage01-drizzle-orm/worktree
+EXIT=0
+PASS: pg inline bigint positive
+PASS: pg inline bigint negative and zero
+PASS: mysql inline bigint
+PASS: singlestore inline bigint
+PASS: sqlite inline bigint
+PASS: mysql escapeString backslash and quote
+PASS: singlestore escapeString backslash and quote
+PASS: mysql inline string with backslash
+PASS: singlestore inline string with backslash
+PASS: pg escapeString unchanged
+PASS: sqlite escapeString unchanged
+PASS: existing inline types preserved
+SUMMARY: passed=12 failed=0 total=12
+
+
+
+=== REGRESSION CMD ===
+cd drizzle-orm && ./node_modules/.bin/vitest run tests/casing/pg-to-snake.test.ts tests/casing/mysql-to-snake.test.ts tests/parsePgArray.test.ts tests/makePgArray.test.ts
+EXIT=0
+
+ RUN  v3.1.4 /home/loki/Desktop/Testing/benchmark-artifacts/stage01-drizzle-orm/worktree/drizzle-orm
+
+ ✓ tests/parsePgArray.test.ts (14 tests) 12ms
+ ✓ tests/makePgArray.test.ts (18 tests) 12ms
+ ✓ tests/casing/pg-to-snake.test.ts (12 tests) 35ms
+ ✓ tests/casing/mysql-to-snake.test.ts (14 tests) 35ms
+
+ Test Files  4 passed (4)
+      Tests  58 passed (58)
+   Start at  16:39:21
+   Duration  1.30s (transform 1.09s, setup 0ms, collect 3.25s, tests 94ms, environment 1ms, prepare 445ms)
+
+
+

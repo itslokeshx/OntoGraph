@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "verified_at_utc": "2026-12-27T11:06:00Z",
+  "verified_against_trial": "A1 (ses_d48d3af96ffeJVdK163XFS9JgQ)",
+  "coding_agent": "opencode v2.6.6",
+  "model": "opencode/deepseek-v4.1-flash-free",
+  "raw_token_object_shape": {
+    "input": "integer (fresh input tokens, EXCLUDING cache.read and cache.write)",
+    "output": "integer (non-reasoning completion output tokens, EXCLUDING reasoning)",
+    "reasoning": "integer (reasoning tokens, reported SEPARATELY from output)",
+    "cache": {
+      "read": "integer (prompt-cache hit read tokens)",
+      "write": "integer (prompt-cache write tokens)"
+    }
+  },
+  "provider_total_field_present": false,
+  "verification_evidence": {
+    "cache_excluded_from_input": "A1 turn 1: input=3622, cache.read=2688 (prompt=6310); turn 2: input=454, cache.read=6272 (prompt=6726), matching monotonic conversation growth.",
+    "reasoning_excluded_from_output": "A1 turn 3: output=487, reasoning=1907 (reasoning > output); A1 total: output=2240, reasoning=3415 (reasoning > output). Also matches OpenCode v2.6.6 formula in reports/phase08/phase_j_live_runs.jsonl (29500 + 683 + 69 = 30252).",
+    "deduplication_key": "message_id (1:1 match between opencode_db.session_message assistant rows and raw_events.jsonl step_finish events; A1: 10 == 10).",
+    "reconciliation_source": "opencode_db.session_v2 aggregate columns (tokens_input, tokens_cache_read, tokens_cache_write, tokens_output, tokens_reasoning) matched sum(token_ledger) exactly for A1."
+  },
+  "verified_accounting_formula": {
+    "normalized_input": "fresh_input + cache_read + cache_write",
+    "normalized_total": "fresh_input + cache_read + cache_write + output + reasoning",
+    "total_excl_reasoning_reference": "fresh_input + cache_read + cache_write + output",
+    "prompt_cache_read_ratio": "cache_read / normalized_input"
+  },
+  "cost_note": "Free-tier model reports cost=0.0. Token volume is NOT equated to dollar savings."
+}

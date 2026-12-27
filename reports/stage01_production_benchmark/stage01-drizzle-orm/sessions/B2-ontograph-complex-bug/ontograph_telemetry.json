@@ -1,0 +1,193 @@
+{
+  "arm": "ontograph",
+  "obs_events_count": 11,
+  "server_log_events_count": 3,
+  "mcp_initialize_count": 1,
+  "mcp_tools_list_count": 1,
+  "mcp_tool_call_events": [
+    {
+      "ts": 1798369691.27,
+      "pid": 38969,
+      "event": "mcp.tools_list",
+      "profile": "compact"
+    },
+    {
+      "ts": 1798369699.043,
+      "pid": 38969,
+      "event": "mcp.tools_call",
+      "tool": "locate_bug",
+      "bytes": 4332,
+      "is_error": false
+    }
+  ],
+  "hook_terminal_events": [
+    {
+      "ts": 1798369737.356,
+      "pid": 39789,
+      "event": "hook.terminal",
+      "client": "opencode",
+      "tool": "shell",
+      "raw_bytes": 6396,
+      "out_bytes": 1672,
+      "modified": true
+    }
+  ],
+  "gnn_related_server_log_events": [
+    {
+      "ts": 1798369699.035,
+      "level": "INFO",
+      "logger": "ontograph.mcp",
+      "msg": "tool.locate_bug",
+      "status": "OK",
+      "req_mode": "auto",
+      "actual": "compact_gnn",
+      "selection": "auto_selected_compact_gnn",
+      "degraded": false,
+      "bytes": 4789,
+      "ms": 692.77
+    },
+    {
+      "ts": 1798369699.035,
+      "level": "INFO",
+      "logger": "ontograph.mcp",
+      "msg": "adaptive.route",
+      "route": "hybrid_retrieval",
+      "initial": "hybrid_retrieval",
+      "reason": "behavioral_or_vague_hybrid_retrieval",
+      "adaptive": true,
+      "escalations": 0,
+      "cands": 10,
+      "ranker": "compact_gnn",
+      "bytes": 4332,
+      "budget": "balanced"
+    }
+  ],
+  "all_obs_events": [
+    {
+      "ts": 1798369691.24,
+      "pid": 38969,
+      "event": "mcp.initialize",
+      "transport": "stdio"
+    },
+    {
+      "ts": 1798369691.242,
+      "pid": 38969,
+      "event": "mcp.server/discover",
+      "transport": "stdio"
+    },
+    {
+      "ts": 1798369691.27,
+      "pid": 38969,
+      "event": "mcp.tools_list",
+      "profile": "compact"
+    },
+    {
+      "ts": 1798369699.043,
+      "pid": 38969,
+      "event": "mcp.tools_call",
+      "tool": "locate_bug",
+      "bytes": 4332,
+      "is_error": false
+    },
+    {
+      "ts": 1798369699.185,
+      "pid": 39081,
+      "event": "hook.mcp_observe",
+      "client": "opencode",
+      "tool": "ontograph_locate_bug",
+      "indirect": true,
+      "bytes": 4332,
+      "spans": 5
+    },
+    {
+      "ts": 1798369701.303,
+      "pid": 39104,
+      "event": "hook.native_read",
+      "client": "opencode",
+      "modified": true,
+      "raw_bytes": 3811
+    },
+    {
+      "ts": 1798369704.589,
+      "pid": 39125,
+      "event": "hook.native_read",
+      "client": "opencode",
+      "modified": false,
+      "raw_bytes": 490
+    },
+    {
+      "ts": 1798369715.411,
+      "pid": 39204,
+      "event": "hook.native_read",
+      "client": "opencode",
+      "modified": false,
+      "raw_bytes": 4031
+    },
+    {
+      "ts": 1798369717.648,
+      "pid": 39221,
+      "event": "hook.native_read",
+      "client": "opencode",
+      "modified": false,
+      "raw_bytes": 2467
+    },
+    {
+      "ts": 1798369720.317,
+      "pid": 39239,
+      "event": "hook.native_read",
+      "client": "opencode",
+      "modified": false,
+      "raw_bytes": 3812
+    },
+    {
+      "ts": 1798369737.356,
+      "pid": 39789,
+      "event": "hook.terminal",
+      "client": "opencode",
+      "tool": "shell",
+      "raw_bytes": 6396,
+      "out_bytes": 1672,
+      "modified": true
+    }
+  ],
+  "all_server_log_events": [
+    {
+      "ts": 1798369691.228,
+      "level": "INFO",
+      "logger": "ontograph.mcp",
+      "msg": "mcp.start",
+      "transport": "stdio",
+      "tools": 3,
+      "tool_profile": "compact",
+      "wire_format": "markdown"
+    },
+    {
+      "ts": 1798369699.035,
+      "level": "INFO",
+      "logger": "ontograph.mcp",
+      "msg": "tool.locate_bug",
+      "status": "OK",
+      "req_mode": "auto",
+      "actual": "compact_gnn",
+      "selection": "auto_selected_compact_gnn",
+      "degraded": false,
+      "bytes": 4789,
+      "ms": 692.77
+    },
+    {
+      "ts": 1798369699.035,
+      "level": "INFO",
+      "logger": "ontograph.mcp",
+      "msg": "adaptive.route",
+      "route": "hybrid_retrieval",
+      "initial": "hybrid_retrieval",
+      "reason": "behavioral_or_vague_hybrid_retrieval",
+      "adaptive": true,
+      "escalations": 0,
+      "cands": 10,
+      "ranker": "compact_gnn",
+      "bytes": 4332,
+      "budget": "balanced"
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "generated_at_utc": "2026-12-27T11:01:24.340990+00:00",
+  "name": "drizzle-team/drizzle-orm",
+  "size_bucket": "MEDIUM",
+  "path": "/home/loki/Desktop/Testing/drizzle-orm",
+  "remote_url": "https://github.com/drizzle-team/drizzle-orm.git",
+  "commit_sha": "3bcb6a27ec1f4f1602aeeb0af2f5aec61010d72d",
+  "commit_date": "2026-11-13T16:07:33+02:00",
+  "commit_subject": "Merge pull request #6679 from drizzle-team/remove-unpublish-workflow",
+  "license": "Apache-2.0",
+  "total_tracked_files": 1393,
+  "eligible_source_files_by_ext": 972,
+  "eligible_source_files_indexed_by_ontograph": {
+    "discovered": 1389,
+    "indexed": 1372,
+    "partial": 1,
+    "failed": 0,
+    "excluded": 16
+  },
+  "eligible_source_non_empty_lines": 411509,
+  "disk_size_bytes_excl_node_modules": 27109663,
+  "disk_size_bytes_excl_git_and_node_modules": 18296136,
+  "cold_index_ms": 8266.2,
+  "cold_index_peak_rss_kib": 230280,
+  "warm_index_disk_size": "50M",
+  "graph_stats": {
+    "packages": 23,
+    "symbols": 15152,
+    "data_entities": 209,
+    "trusted_edges": 27570,
+    "directional_edges": 55140
+  },
+  "languages": {
+    "TypeScript": 943,
+    "Markdown": 295,
+    "JSON": 72,
+    "JavaScript": 29,
+    "YAML": 16
+  },
+  "sloc_by_language": {
+    "TypeScript": 407560,
+    "JavaScript": 3949
+  },
+  "dependency_manifests": [
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    "turbo.json",
+    "drizzle-orm/package.json"
+  ],
+  "dependency_install": "npx --yes pnpm@10.6.3 install --frozen-lockfile --ignore-scripts --filter drizzle-orm --filter drizzle-zod --filter drizzle-valibot --filter drizzle-typebox --filter drizzle-arktype (1355 packages, 2m24.9s)",
+  "test_framework": "vitest v3.1.4 + tsx + sql.js (pure JS/WASM; note better-sqlite3 native binding skipped because Node v26.15.1 ABI node-v147 is incompatible with --ignore-scripts)",
+  "build_requirements": "Node v26.15.1, pnpm 10.6.3 (via npx); no Go/Docker/DB daemon required for unit and dialect compilation tests"
+}

@@ -1,0 +1,32 @@
+{
+  "": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "ontograph": {
+        "type": "local",
+        "command": [
+          "/home/loki/.local/share/uv/tools/ontograph-mcp/bin/ontograph",
+          "serve",
+          "--workspace",
+          "/home/loki/Desktop/Testing/benchmark-artifacts/stage01-drizzle-orm/worktree",
+          "--transport",
+          "stdio",
+          "--bug-mode",
+          "auto",
+          "--budget",
+          "balanced",
+          "--output-mode",
+          "text",
+          "--wire-format",
+          "markdown",
+          "--tool-profile",
+          "compact",
+          "--cache-dir",
+          "/home/loki/Desktop/Testing/benchmark-artifacts/stage01-drizzle-orm/preflight_oc/og_cache",
+          "--log-file",
+          "/home/loki/Desktop/Testing/benchmark-artifacts/stage01-drizzle-orm/preflight_oc/ontograph_server.log"
+        ]
+      }
+    }
+  }
+}

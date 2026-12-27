@@ -1,0 +1,12 @@
+{"ts":1798369592.859,"pid":37497,"event":"mcp.initialize","transport":"stdio"}
+{"ts":1798369592.86,"pid":37497,"event":"mcp.server/discover","transport":"stdio"}
+{"ts":1798369592.892,"pid":37497,"event":"mcp.tools_list","profile":"compact"}
+{"ts":1798369601.396,"pid":37497,"event":"mcp.tools_call","tool":"locate_bug","bytes":3376,"is_error":false}
+{"ts":1798369601.634,"pid":37577,"event":"hook.mcp_observe","client":"opencode","tool":"ontograph_locate_bug","indirect":true,"bytes":3376,"spans":4}
+{"ts":1798369604.551,"pid":37621,"event":"hook.native_read","client":"opencode","modified":false,"raw_bytes":1977}
+{"ts":1798369608.552,"pid":37644,"event":"hook.native_read","client":"opencode","modified":false,"raw_bytes":4614}
+{"ts":1798369608.557,"pid":37645,"event":"hook.native_read","client":"opencode","modified":false,"raw_bytes":3590}
+{"ts":1798369608.558,"pid":37643,"event":"hook.native_read","client":"opencode","modified":false,"raw_bytes":4542}
+{"ts":1798369658.398,"pid":38240,"event":"hook.terminal","client":"opencode","tool":"shell","raw_bytes":2202,"out_bytes":959,"modified":true}
+{"ts":1798369661.522,"pid":38254,"event":"hook.native_read","client":"opencode","modified":false,"raw_bytes":1964}
+{"ts":1798369668.372,"pid":38297,"event":"hook.native_read","client":"opencode","modified":false,"raw_bytes":1077}

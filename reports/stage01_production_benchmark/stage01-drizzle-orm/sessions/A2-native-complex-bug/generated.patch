@@ -1,0 +1,39 @@
+diff --git a/drizzle-orm/src/mysql-core/dialect.ts b/drizzle-orm/src/mysql-core/dialect.ts
+index 41e1006..70d075d 100644
+--- a/drizzle-orm/src/mysql-core/dialect.ts
++++ b/drizzle-orm/src/mysql-core/dialect.ts
+@@ -106,7 +106,7 @@ export class MySqlDialect {
+ 	}
+ 
+ 	escapeString(str: string): string {
+-		return `'${str.replace(/'/g, "''")}'`;
++		return `'${str.replace(/\\/g, '\\\\').replace(/'/g, "''")}'`;
+ 	}
+ 
+ 	private buildWithCTE(queries: Subquery[] | undefined): SQL | undefined {
+diff --git a/drizzle-orm/src/singlestore-core/dialect.ts b/drizzle-orm/src/singlestore-core/dialect.ts
+index 88fe959..9dbeccf 100644
+--- a/drizzle-orm/src/singlestore-core/dialect.ts
++++ b/drizzle-orm/src/singlestore-core/dialect.ts
+@@ -105,7 +105,7 @@ export class SingleStoreDialect {
+ 	}
+ 
+ 	escapeString(str: string): string {
+-		return `'${str.replace(/'/g, "''")}'`;
++		return `'${str.replace(/\\/g, '\\\\').replace(/'/g, "''")}'`;
+ 	}
+ 
+ 	private buildWithCTE(queries: Subquery[] | undefined): SQL | undefined {
+diff --git a/drizzle-orm/src/sql/sql.ts b/drizzle-orm/src/sql/sql.ts
+index 994acf4..e34aa29 100644
+--- a/drizzle-orm/src/sql/sql.ts
++++ b/drizzle-orm/src/sql/sql.ts
+@@ -306,7 +306,7 @@ export class SQL<T = unknown> implements SQLWrapper {
+ 		if (chunk === null) {
+ 			return 'null';
+ 		}
+-		if (typeof chunk === 'number' || typeof chunk === 'boolean') {
++		if (typeof chunk === 'number' || typeof chunk === 'boolean' || typeof chunk === 'bigint') {
+ 			return chunk.toString();
+ 		}
+ 		if (typeof chunk === 'string') {

@@ -1,0 +1,75 @@
+{
+  "generated_at_utc": "2026-12-27T10:51:48.037579+00:00",
+  "protocol_stage": "stage01-gitea",
+  "status": "STOPPED_AT_SECTION_4_LEAKAGE_GATE",
+  "scheduled_trials": 8,
+  "executed_trials": 0,
+  "live_model_requests_made": 0,
+  "api_spend_usd": 0.0,
+  "trials": [
+    {
+      "order": 1,
+      "trial_id": "A1",
+      "task_id": "T1",
+      "arm": "native",
+      "status": "NOT_EXECUTED_STOP_GATE",
+      "session_id": null
+    },
+    {
+      "order": 2,
+      "trial_id": "B1",
+      "task_id": "T1",
+      "arm": "ontograph",
+      "status": "NOT_EXECUTED_STOP_GATE",
+      "session_id": null
+    },
+    {
+      "order": 3,
+      "trial_id": "B2",
+      "task_id": "T2",
+      "arm": "ontograph",
+      "status": "NOT_EXECUTED_STOP_GATE",
+      "session_id": null
+    },
+    {
+      "order": 4,
+      "trial_id": "A2",
+      "task_id": "T2",
+      "arm": "native",
+      "status": "NOT_EXECUTED_STOP_GATE",
+      "session_id": null
+    },
+    {
+      "order": 5,
+      "trial_id": "A3",
+      "task_id": "T3",
+      "arm": "native",
+      "status": "NOT_EXECUTED_STOP_GATE",
+      "session_id": null
+    },
+    {
+      "order": 6,
+      "trial_id": "B3",
+      "task_id": "T3",
+      "arm": "ontograph",
+      "status": "NOT_EXECUTED_STOP_GATE",
+      "session_id": null
+    },
+    {
+      "order": 7,
+      "trial_id": "B4",
+      "task_id": "T4",
+      "arm": "ontograph",
+      "status": "NOT_EXECUTED_STOP_GATE",
+      "session_id": null
+    },
+    {
+      "order": 8,
+      "trial_id": "A4",
+      "task_id": "T4",
+      "arm": "native",
+      "status": "NOT_EXECUTED_STOP_GATE",
+      "session_id": null
+    }
+  ]
+}

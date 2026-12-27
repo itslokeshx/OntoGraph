@@ -1,0 +1,16 @@
+{
+  "trial_id": "A2",
+  "task_id": "T2",
+  "arm": "native",
+  "session_id": "ses_d48cefc31ffeddmuoCW86Aie5P",
+  "child_session_ids": [],
+  "commit_sha": "3bcb6a27ec1f4f1602aeeb0af2f5aec61010d72d",
+  "model": "opencode/deepseek-v4.1-flash-free",
+  "prompt_sha256": "7d359fc0f73f4052df1d9d68b0202643a8142a214d332ca06596c8e70fc335e2",
+  "started_at_utc": "2026-12-27T11:09:31.949027+00:00",
+  "finished_at_utc": "2026-12-27T11:10:21.634961+00:00",
+  "proc_rc": 0,
+  "timed_out": false,
+  "export_ok": true,
+  "original_transcript_payload_bytes": 38060
+}

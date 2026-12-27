@@ -1,0 +1,19 @@
+{
+  "arm": "native",
+  "isolation": "fresh_XDG_plus_standalone_zero_ontograph",
+  "opencode_json_exists": false,
+  "plugin_exists": false,
+  "rules_exists": false,
+  "ontograph_env": {},
+  "model": "opencode/deepseek-v4.1-flash-free",
+  "cli_flags": [
+    "--standalone",
+    "--model",
+    "opencode/deepseek-v4.1-flash-free",
+    "--format",
+    "json",
+    "--auto",
+    "--title",
+    "A2"
+  ]
+}

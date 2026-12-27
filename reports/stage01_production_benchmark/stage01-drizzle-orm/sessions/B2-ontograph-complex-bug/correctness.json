@@ -1,0 +1,20 @@
+{
+  "trial_id": "B2",
+  "task_id": "T2",
+  "correctness": "PASS",
+  "acceptance_rc": 0,
+  "acceptance_summary": "SUMMARY: passed=12 failed=0 total=12",
+  "regression_rc": 0,
+  "regression_summary": [
+    " Test Files  4 passed (4)",
+    "      Tests  58 passed (58)"
+  ],
+  "changed_files": [
+    "drizzle-orm/src/mysql-core/dialect.ts",
+    "drizzle-orm/src/singlestore-core/dialect.ts",
+    "drizzle-orm/src/sql/sql.ts"
+  ],
+  "test_duration_ms": 2427.04,
+  "timed_out": false,
+  "agent_proc_rc": 0
+}

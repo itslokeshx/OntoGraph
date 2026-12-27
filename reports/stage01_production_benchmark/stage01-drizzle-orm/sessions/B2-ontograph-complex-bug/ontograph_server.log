@@ -1,0 +1,3 @@
+{"ts":1798369691.228,"level":"INFO","logger":"ontograph.mcp","msg":"mcp.start","transport":"stdio","tools":3,"tool_profile":"compact","wire_format":"markdown"}
+{"ts":1798369699.035,"level":"INFO","logger":"ontograph.mcp","msg":"tool.locate_bug","status":"OK","req_mode":"auto","actual":"compact_gnn","selection":"auto_selected_compact_gnn","degraded":false,"bytes":4789,"ms":692.77}
+{"ts":1798369699.035,"level":"INFO","logger":"ontograph.mcp","msg":"adaptive.route","route":"hybrid_retrieval","initial":"hybrid_retrieval","reason":"behavioral_or_vague_hybrid_retrieval","adaptive":true,"escalations":0,"cands":10,"ranker":"compact_gnn","bytes":4332,"budget":"balanced"}

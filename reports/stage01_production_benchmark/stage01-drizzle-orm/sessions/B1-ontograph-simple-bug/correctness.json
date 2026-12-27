@@ -1,0 +1,19 @@
+{
+  "trial_id": "B1",
+  "task_id": "T1",
+  "correctness": "PASS",
+  "acceptance_rc": 0,
+  "acceptance_summary": "SUMMARY: passed=12 failed=0 total=12",
+  "regression_rc": 0,
+  "regression_summary": [
+    " Test Files  2 passed (2)",
+    "      Tests  35 passed (35)"
+  ],
+  "changed_files": [
+    "drizzle-orm/src/pg-core/utils/array.ts",
+    "drizzle-orm/tests/parsePgArray.test.ts"
+  ],
+  "test_duration_ms": 1596.91,
+  "timed_out": false,
+  "agent_proc_rc": 0
+}

@@ -1,0 +1,33 @@
+{
+  "generated_at_utc": "2026-12-27T11:01:25.021291+00:00",
+  "target_repo": "drizzle-team/drizzle-orm",
+  "verdict": "ZERO_DIRECT_OR_OWNER_OVERLAP_VERIFIED",
+  "parquet_counts": {
+    "OntoGraph-20K-v1.0/train.parquet": 0,
+    "OntoGraph-20K-v1.0/validation.parquet": 0,
+    "OntoGraph-20K-v1.0/test.parquet": 0,
+    "OntoGraph-20K-v1.0/pilot_100.parquet": 0,
+    "OntoGraph-20K-v1.1/train.parquet": 0,
+    "OntoGraph-20K-v1.1/validation.parquet": 0,
+    "OntoGraph-20K-v1.1/test.parquet": 0,
+    "OntoGraph-20K-v1.1/pilot_100.parquet": 0
+  },
+  "rejected_cases_hits": 0,
+  "fullstack_rejections_hits": 0,
+  "benchmark_exclusions_v1_v2_v3_hits": 0,
+  "eligible_cases_hits": 0,
+  "train_progress_hits": 0,
+  "validation_progress_hits": 0,
+  "test_progress_hits": 0,
+  "incidental_string_hits": [
+    {
+      "file": "data/phase03/pilot_ckpt.jsonl",
+      "detail": "crafter-station__petdex-510 (unrelated repo mentioning drizzle)"
+    },
+    {
+      "file": "reports/phase02/v1.1/validation/expanded_predictions_sealed.json",
+      "detail": "unrelated repo containing path packages/integration/fixtures/drizzle-zod/index.ts"
+    }
+  ],
+  "deepseek_pretraining_exposure_note": "NOT_ESTABLISHED (public open-source library; no independent claim of LLM unseenness)."
+}

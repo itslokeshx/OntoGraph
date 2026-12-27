@@ -1,0 +1,8 @@
+{
+  "changed_and_untracked": [
+    "drizzle-orm/src/mysql-core/dialect.ts",
+    "drizzle-orm/src/singlestore-core/dialect.ts",
+    "drizzle-orm/src/sql/sql.ts"
+  ],
+  "porcelain": " M drizzle-orm/src/mysql-core/dialect.ts\n M drizzle-orm/src/singlestore-core/dialect.ts\n M drizzle-orm/src/sql/sql.ts\n"
+}

@@ -1,0 +1,291 @@
+{
+  "generated_at_utc": "2026-12-27T10:51:40.726405+00:00",
+  "workspace_root": "/home/loki/Desktop/Testing",
+  "existing_lowercase_testing_untouched": "/home/loki/Desktop/testing",
+  "live_testing_target_requested": "gitea",
+  "live_testing_executed": false,
+  "stop_reason": "Section 4 leakage gate triggered: go-gitea/gitea appears directly in OntoGraph-20K v1.0 & v1.1 train splits and in the training release shards (shard_train_0000) used to train compact_typed_s42_full_v1. Additional host blocker: Go toolchain is not installed.",
+  "repositories": {
+    "httpx": {
+      "name": "httpx",
+      "size_bucket": "SMALL",
+      "path": "/home/loki/Desktop/Testing/httpx",
+      "remote_url": "https://github.com/encode/httpx.git",
+      "commit_sha": "e347fb5e93b91f7cf63a575f595f33db8d90fe20",
+      "commit_date": "2026-11-26T15:49:11+00:00",
+      "commit_subject": "Fix Python version in publish.yml (#3872)",
+      "shallow_clone": true,
+      "license_first_line": "Copyright \u00a9 2019, [Encode OSS Ltd](https://www.encode.io/).",
+      "total_tracked_files": 125,
+      "eligible_source_files_by_ext": 60,
+      "eligible_source_files_note": "Counted by OntoGraph Level A + Level T source extensions (.py,.js/.jsx/.mjs/.cjs,.ts/.tsx/.mts/.cts,.go,.java,.rs,.c/.h/.cc/.cpp/.hpp,.cs,.php,.rb,.kt,.swift,.dart); does not exclude vendored/generated/size-capped files since OntoGraph indexer was not executed during leakage-gate stop.",
+      "eligible_source_non_empty_lines": 14376,
+      "all_code_and_markup_non_empty_lines": 14432,
+      "disk_size_bytes_including_git": 5685801,
+      "disk_size_human_including_git": "6.0M",
+      "disk_size_bytes_excluding_git": 3321118,
+      "languages_top12": [
+        {
+          "language": "Python",
+          "files": 60,
+          "non_empty_sloc": 14376
+        },
+        {
+          "language": "Markdown",
+          "files": 29,
+          "non_empty_sloc": 0
+        },
+        {
+          "language": "YAML",
+          "files": 6,
+          "non_empty_sloc": 0
+        },
+        {
+          "language": "CSS",
+          "files": 1,
+          "non_empty_sloc": 9
+        },
+        {
+          "language": "HTML",
+          "files": 1,
+          "non_empty_sloc": 47
+        },
+        {
+          "language": "TOML",
+          "files": 1,
+          "non_empty_sloc": 0
+        },
+        {
+          "language": "JSON",
+          "files": 1,
+          "non_empty_sloc": 0
+        }
+      ],
+      "dependency_manifests_depth_le_3": [
+        "pyproject.toml",
+        "requirements.txt"
+      ],
+      "dependency_manifests_total_depth_le_3": 2,
+      "test_framework": "pytest (+ trio/anyio/uvicorn test suite)",
+      "build_requirements": "Python >=3.8 (Hatchling build backend); local Python 3.12.3 present, project venv not installed",
+      "pyproject_snippet": "[build-system]\nrequires = [\"hatchling\", \"hatch-fancy-pypi-readme\"]\nbuild-backend = \"hatchling.build\"\n\n[project]\nname = \"httpx\"\ndescription = \"The next generation HTTP client.\"\nlicense = \"BSD-3-Clause\"\nrequires-python = \">=3.10\"\nauthors = [\n    { name = \"Tom Christie\", email = \"tom@tomchristie.com\" },\n]\nclassifiers = [\n    \"Development Status :: 4 - Beta\",\n    \"Environment :: Web Environment\",\n    \"Framework :: AsyncIO\",\n    \"Framework :: Trio\",\n    \"Intended Audience :: Developers\",\n    \"License :: OSI Approved :: BSD License\",\n    \"Operating System :: OS Independent\",\n    \"Programming Language :: Python :: 3\",\n    \"Programming Language :: Python :: 3 :: Only\",\n    \"Programming Language :: Python :: 3.10\",\n    \"Programming Language :: Python :: 3.11\",\n    \"Programming Language :: Python :: 3.12\",\n    \"Programming Language :: Python :: 3.13\",\n    \"Programming Language :: Python :: 3.14\",\n    \"Topic :: Internet :: WWW/HTTP\",\n]\ndependencies = [\n    \"certifi\",\n    \"httpcore==1.*\",\n    \"anyio\",\n    \"idna\",\n]\ndynamic = [\"readme\", \"version\"]\n\n[project.optional-dependencies]\nbrotli = [\n    \"brotli; platform_python_implementation == 'CPython'\",\n    \"brotlicffi; platform_python_implementation != 'CPython'\",\n]\ncli = [\n    \"click==8.*\",\n    \"pygments==2.*\",\n    \"rich>=10,<15\",\n]\nhttp2 = [\n    \"h2>=3,<5\",\n]\nsocks = [\n    \"socksio==1.*\",\n]\nzstd = [\n  \"zstandard>=0.18.0\",\n]\n\n[project.scripts]\nhttpx = \"httpx:main\"\n\n[project.urls]\nChangelog = \"https://github.com/encode/httpx/blob/master/CHANG"
+    },
+    "gitea": {
+      "name": "gitea",
+      "size_bucket": "MEDIUM",
+      "path": "/home/loki/Desktop/Testing/gitea",
+      "remote_url": "https://github.com/go-gitea/gitea.git",
+      "commit_sha": "dea644e018f0314b2b8e41d820822fbe0e8ce593",
+      "commit_date": "2026-12-27T00:32:20+00:00",
+      "commit_subject": "[skip ci] Updated translations via Crowdin",
+      "shallow_clone": true,
+      "license_first_line": "Copyright (c) 2016 The Gitea Authors",
+      "total_tracked_files": 6917,
+      "eligible_source_files_by_ext": 3624,
+      "eligible_source_files_note": "Counted by OntoGraph Level A + Level T source extensions (.py,.js/.jsx/.mjs/.cjs,.ts/.tsx/.mts/.cts,.go,.java,.rs,.c/.h/.cc/.cpp/.hpp,.cs,.php,.rb,.kt,.swift,.dart); does not exclude vendored/generated/size-capped files since OntoGraph indexer was not executed during leakage-gate stop.",
+      "eligible_source_non_empty_lines": 490248,
+      "all_code_and_markup_non_empty_lines": 538333,
+      "disk_size_bytes_including_git": 45314601,
+      "disk_size_human_including_git": "68M",
+      "disk_size_bytes_excluding_git": 34835444,
+      "languages_top12": [
+        {
+          "language": "Go",
+          "files": 3337,
+          "non_empty_sloc": 465794
+        },
+        {
+          "language": "Go Template",
+          "files": 629,
+          "non_empty_sloc": 29241
+        },
+        {
+          "language": "TypeScript",
+          "files": 287,
+          "non_empty_sloc": 24454
+        },
+        {
+          "language": "YAML",
+          "files": 195,
+          "non_empty_sloc": 0
+        },
+        {
+          "language": "CSS",
+          "files": 94,
+          "non_empty_sloc": 12617
+        },
+        {
+          "language": "JSON",
+          "files": 53,
+          "non_empty_sloc": 0
+        },
+        {
+          "language": "Markdown",
+          "files": 27,
+          "non_empty_sloc": 0
+        },
+        {
+          "language": "Vue",
+          "files": 26,
+          "non_empty_sloc": 5616
+        },
+        {
+          "language": "Shell",
+          "files": 13,
+          "non_empty_sloc": 549
+        },
+        {
+          "language": "TOML",
+          "files": 3,
+          "non_empty_sloc": 0
+        },
+        {
+          "language": "Protobuf",
+          "files": 1,
+          "non_empty_sloc": 62
+        }
+      ],
+      "dependency_manifests_depth_le_3": [
+        "Makefile",
+        "contrib/grafana-monitoring-mixin/Makefile",
+        "go.mod",
+        "go.sum",
+        "package.json",
+        "pnpm-lock.yaml",
+        "pyproject.toml",
+        "uv.lock"
+      ],
+      "dependency_manifests_total_depth_le_3": 8,
+      "test_framework": "Go testing (`go test`), integration tests, Playwright/Vitest for frontend (`package.json`)",
+      "build_requirements": "Go (see `go.mod` version), Node/pnpm for frontend assets, GNU Make (`Makefile`). BLOCKER: `go` is NOT installed on this host.",
+      "go_mod_header": "module gitea.dev\n\ngo 1.27\n\ntoolchain go1.27.5\n\nrequire (\n\tconnectrpc.com/connect/v2 v2.2.0\n\tgitea.com/gitea/go-org/v2 v2.0.0\n\tgitea.com/lunny/dingtalk_webhook v0.0.0-20171025031554-e3534c89ef96\n\tgitea.com/lunny/levelqueue v0.5.1\n\tgitea.dev/actionslib v1.8.0\n\tgitea.dev/sdk v1.5.2\n\tgithub.com/42wim/httpsig v1.3.0\n\tgithub.com/42wim/sshsig v0.0.0-20260317195500-b9f38cf0d432"
+    },
+    "grafana": {
+      "name": "grafana",
+      "size_bucket": "LARGE",
+      "path": "/home/loki/Desktop/Testing/grafana",
+      "remote_url": "https://github.com/grafana/grafana.git",
+      "commit_sha": "135da22061b1e665b8e7871186b179b2923ca87d",
+      "commit_date": "2026-12-24T19:18:22-06:00",
+      "commit_subject": "Gauge: Improve rendering performance of segmented gauges (#141016)",
+      "shallow_clone": true,
+      "license_first_line": "                    GNU AFFERO GENERAL PUBLIC LICENSE",
+      "total_tracked_files": 26218,
+      "eligible_source_files_by_ext": 18715,
+      "eligible_source_files_note": "Counted by OntoGraph Level A + Level T source extensions (.py,.js/.jsx/.mjs/.cjs,.ts/.tsx/.mts/.cts,.go,.java,.rs,.c/.h/.cc/.cpp/.hpp,.cs,.php,.rb,.kt,.swift,.dart); does not exclude vendored/generated/size-capped files since OntoGraph indexer was not executed during leakage-gate stop.",
+      "eligible_source_non_empty_lines": 3315152,
+      "all_code_and_markup_non_empty_lines": 3377648,
+      "disk_size_bytes_including_git": 310656763,
+      "disk_size_human_including_git": "377M",
+      "disk_size_bytes_excluding_git": 244204902,
+      "languages_top12": [
+        {
+          "language": "Go",
+          "files": 7965,
+          "non_empty_sloc": 1735841
+        },
+        {
+          "language": "TypeScript",
+          "files": 5580,
+          "non_empty_sloc": 803212
+        },
+        {
+          "language": "TSX/TypeScript",
+          "files": 5029,
+          "non_empty_sloc": 752941
+        },
+        {
+          "language": "JSON",
+          "files": 1522,
+          "non_empty_sloc": 0
+        },
+        {
+          "language": "SQL",
+          "files": 1263,
+          "non_empty_sloc": 40295
+        },
+        {
+          "language": "Markdown",
+          "files": 1119,
+          "non_empty_sloc": 0
+        },
+        {
+          "language": "YAML",
+          "files": 425,
+          "non_empty_sloc": 0
+        },
+        {
+          "language": "JavaScript",
+          "files": 139,
+          "non_empty_sloc": 22919
+        },
+        {
+          "language": "MDX",
+          "files": 123,
+          "non_empty_sloc": 0
+        },
+        {
+          "language": "Shell",
+          "files": 105,
+          "non_empty_sloc": 4535
+        },
+        {
+          "language": "HTML",
+          "files": 17,
+          "non_empty_sloc": 4138
+        },
+        {
+          "language": "Protobuf",
+          "files": 15,
+          "non_empty_sloc": 2373
+        }
+      ],
+      "dependency_manifests_depth_le_3": [
+        "Makefile",
+        "apps/advisor/Makefile",
+        "apps/advisor/go.mod",
+        "apps/advisor/go.sum",
+        "apps/annotation/Makefile",
+        "apps/annotation/go.mod",
+        "apps/annotation/go.sum",
+        "apps/collections/Makefile",
+        "apps/collections/go.mod",
+        "apps/collections/go.sum",
+        "apps/coregen/go.mod",
+        "apps/coregen/go.sum",
+        "apps/correlations/Makefile",
+        "apps/correlations/go.mod",
+        "apps/correlations/go.sum",
+        "apps/custom/Makefile",
+        "apps/custom/go.mod",
+        "apps/custom/go.sum",
+        "apps/dashboard/Makefile",
+        "apps/dashboard/go.mod",
+        "apps/dashboard/go.sum",
+        "apps/dashvalidator/Makefile",
+        "apps/dashvalidator/go.mod",
+        "apps/dashvalidator/go.sum",
+        "apps/folder/Makefile",
+        "apps/folder/go.mod",
+        "apps/folder/go.sum",
+        "apps/iam/Makefile",
+        "apps/iam/go.mod",
+        "apps/iam/go.sum",
+        "apps/live/Makefile",
+        "apps/live/go.mod",
+        "apps/live/go.sum",
+        "apps/logsdrilldown/Makefile",
+        "apps/logsdrilldown/go.mod",
+        "apps/logsdrilldown/go.sum",
+        "apps/playlist/Makefile",
+        "apps/playlist/go.mod",
+        "apps/playlist/go.sum",
+        "apps/plugins/Makefile"
+      ],
+      "dependency_manifests_total_depth_le_3": 107,
+      "test_framework": "Go testing (`go test`), Jest/Playwright for frontend (`package.json`)",
+      "build_requirements": "Go (see `go.mod` version), Node/Yarn (`package.json`, `yarn.lock`), GNU Make (`Makefile`). Note: `go` is NOT installed on this host.",
+      "go_mod_header": "module github.com/grafana/grafana\n\ngo 1.27.5\n\n// Replace references to internal workspaces\nreplace (\n\tgithub.com/grafana/grafana/apps/advisor => ./apps/advisor\n\tgithub.com/grafana/grafana/apps/alerting/alertenrichment => ./apps/alerting/alertenrichment\n\tgithub.com/grafana/grafana/apps/alerting/alertrulequality => ./apps/alerting/alertrulequality\n\tgithub.com/grafana/grafana/apps/alerting/notifications => ./apps/alerting/notifications\n\tgithub.com/grafana/grafana/apps/alerting/rules => ./apps/alerting/rules\n\tgithub.com/grafana/grafana/apps/annotation => ./apps/annotation\n\tgithub.com/grafana/grafana/apps/collections => ./apps/collections\n\tgithub.com/grafana/grafana/apps/correlations => ./apps/correlations\n\tgithub.com/grafana/grafana/apps/custom => ./apps/custom"
+    }
+  }
+}

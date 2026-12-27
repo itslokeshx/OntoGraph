@@ -1,0 +1,128 @@
+{
+  "manifest_version": "1.0",
+  "stage": "stage01-drizzle-orm",
+  "created_at_utc": "2026-12-27T11:01:24.242464+00:00",
+  "repository": {
+    "name": "drizzle-team/drizzle-orm",
+    "remote_url": "https://github.com/drizzle-team/drizzle-orm.git",
+    "commit_sha": "3bcb6a27ec1f4f1602aeeb0af2f5aec61010d72d",
+    "replaces": "go-gitea/gitea (blocked by Section 4 training overlap + missing Go toolchain)"
+  },
+  "environment": {
+    "coding_agent": "opencode v2.6.6",
+    "model": "opencode/deepseek-v4.1-flash-free",
+    "ontograph_executable": "/home/loki/.local/bin/ontograph",
+    "ontograph_version": "ontograph-mcp==2.1.0",
+    "gnn_model": "compact_typed_s42_full_v1 (Pure-NumPy Rel-GATv2, torch_loaded=False)",
+    "tool_profile": "compact",
+    "wire_format": "markdown",
+    "bug_mode": "auto",
+    "budget": "balanced",
+    "timeout_per_trial_s": 600,
+    "cost_objective": "zero_additional_api_spending"
+  },
+  "execution_order": [
+    {
+      "order": 1,
+      "trial_id": "A1",
+      "task_id": "T1",
+      "arm": "native",
+      "dir": "A1-native-simple-bug"
+    },
+    {
+      "order": 2,
+      "trial_id": "B1",
+      "task_id": "T1",
+      "arm": "ontograph",
+      "dir": "B1-ontograph-simple-bug"
+    },
+    {
+      "order": 3,
+      "trial_id": "B2",
+      "task_id": "T2",
+      "arm": "ontograph",
+      "dir": "B2-ontograph-complex-bug"
+    },
+    {
+      "order": 4,
+      "trial_id": "A2",
+      "task_id": "T2",
+      "arm": "native",
+      "dir": "A2-native-complex-bug"
+    },
+    {
+      "order": 5,
+      "trial_id": "A3",
+      "task_id": "T3",
+      "arm": "native",
+      "dir": "A3-native-feature"
+    },
+    {
+      "order": 6,
+      "trial_id": "B3",
+      "task_id": "T3",
+      "arm": "ontograph",
+      "dir": "B3-ontograph-feature"
+    },
+    {
+      "order": 7,
+      "trial_id": "B4",
+      "task_id": "T4",
+      "arm": "ontograph",
+      "dir": "B4-ontograph-debugging"
+    },
+    {
+      "order": 8,
+      "trial_id": "A4",
+      "task_id": "T4",
+      "arm": "native",
+      "dir": "A4-native-debugging"
+    }
+  ],
+  "tasks": {
+    "T1": {
+      "category": "simple_localized_bug_fix",
+      "commit_sha": "3bcb6a27ec1f4f1602aeeb0af2f5aec61010d72d",
+      "prompt": "Fix a bug in PostgreSQL array string parsing in `drizzle-orm`: round-tripping values produced by `makePgArray` through `parsePgArray` fails for strings containing escaped backslashes (e.g., `[\"a\\\\b\", \"c\\\"d\", \"e,f\", \"\"]` decodes with backslashes stripped to `\"ab\"`), unquoted elements containing escaped backslashes (`{a\\\\b,c}`), and trailing empty elements (`{1,2,}`). Keep existing array parsing behavior intact and verify with the relevant vitest tests.",
+      "prompt_sha256": "dc81daebe2d8687b1e6eeb9ab79e1876d06574b763242c9efbc8e4160d72500e",
+      "baseline_acceptance": "passed=4 failed=8 total=12 (RC=1)",
+      "acceptance_test": "acceptance_tests/t1_accept.mts",
+      "acceptance_test_sha256": "0f0e5c943ab36e47bac78b61807539bbb19bc1144e4a806b946e18456eb5f56c",
+      "regression_cmd": "cd drizzle-orm && ./node_modules/.bin/vitest run tests/parsePgArray.test.ts tests/makePgArray.test.ts",
+      "max_time_s": 600
+    },
+    "T2": {
+      "category": "complex_multi_file_bug_fix",
+      "commit_sha": "3bcb6a27ec1f4f1602aeeb0af2f5aec61010d72d",
+      "prompt": "Investigate and fix two SQL literal inlining and string-escaping defects in `drizzle-orm`:\n1. Calling `.inlineParams()` on a `sql` query with a `bigint` parameter (for example ``sql`select ${123n}`.inlineParams()``) throws `Unexpected param value: 123` during query compilation across dialects.\n2. MySQL and SingleStore `escapeString` implementations do not escape backslashes (`\\`), so inlined string parameters containing backslashes (e.g., `\"a\\\\b'c\"` or `\"path\\\\to\\\\\"`) produce improperly escaped SQL literals under default backslash-escaping mode. PostgreSQL and SQLite standard string escaping must remain unchanged (`'a\\\\b''c'`).\n\nEnsure `sql.toQuery` / `dialect.sqlToQuery` handles these cleanly across dialects, run the relevant tests in `drizzle-orm`, and avoid unrelated edits.",
+      "prompt_sha256": "7d359fc0f73f4052df1d9d68b0202643a8142a214d332ca06596c8e70fc335e2",
+      "baseline_acceptance": "passed=3 failed=9 total=12 (RC=1)",
+      "acceptance_test": "acceptance_tests/t2_accept.mts",
+      "acceptance_test_sha256": "9204f5a69997efe96ff86937ddfc1f58493a1b7d75e294c22cec399e6fd02cc9",
+      "regression_cmd": "cd drizzle-orm && ./node_modules/.bin/vitest run tests/casing/pg-to-snake.test.ts tests/casing/mysql-to-snake.test.ts tests/parsePgArray.test.ts tests/makePgArray.test.ts",
+      "max_time_s": 600
+    },
+    "T3": {
+      "category": "cross_layer_feature_implementation",
+      "commit_sha": "3bcb6a27ec1f4f1602aeeb0af2f5aec61010d72d",
+      "prompt": "Implement two new null-safe SQL comparison operators in `drizzle-orm`: `isDistinctFrom` and `isNotDistinctFrom`.\n\nRequirements:\n- Follow the existing `BinaryOperator` and `bindIfParam` conventions so columns, `SQL.Aliased`, expressions, literals, and `null` all work properly.\n- Emit `<left> is distinct from <right>` and `<left> is not distinct from <right>`.\n- Export both operators from the core SQL expressions module and top-level `drizzle-orm` / `drizzle-orm/sql` re-exports without introducing export conflicts.\n- Wire both operators into the relational query `getOperators()` helper in `src/relations.ts` so they are available in `where` callbacks.\n- Verify with `drizzle-orm`'s `tests/exports.test.ts` and relevant checks that compilation works with both PostgreSQL and SQLite dialects (including `casing: 'snake_case'`). Do not make unrelated changes.",
+      "prompt_sha256": "a7cfa79c267fe5ed62f4853ba363c5d74ca549c07c284f67f0cf1dd0b006c80c",
+      "baseline_acceptance": "passed=0 failed=8 total=8 (RC=1)",
+      "acceptance_test": "acceptance_tests/t3_accept.mts",
+      "acceptance_test_sha256": "99275057de46a477b0474f80e845b5d7fe957a77c36606e47f4ccdc5df406f8c",
+      "regression_cmd": "cd drizzle-orm && ./node_modules/.bin/vitest run tests/exports.test.ts tests/relation.test.ts tests/casing/pg-to-snake.test.ts tests/casing/mysql-to-snake.test.ts",
+      "max_time_s": 600
+    },
+    "T4": {
+      "category": "terminal_heavy_debugging",
+      "commit_sha": "3bcb6a27ec1f4f1602aeeb0af2f5aec61010d72d",
+      "prompt": "Run the following diagnostic checks in `drizzle-orm/` and fix all `isConfig` defects they uncover (without breaking existing valid `DrizzleConfig` handling, including allowing unknown extra keys when a valid config key is present):\n\n1. `cd drizzle-orm && ./node_modules/.bin/vitest run --reporter=verbose tests/exports.test.ts tests/casing/pg-to-snake.test.ts tests/casing/mysql-to-snake.test.ts tests/parsePgArray.test.ts tests/makePgArray.test.ts`\n2. `cd drizzle-orm && ./node_modules/.bin/tsx -e \"import assert from 'node:assert/strict'; import { isConfig } from './src/utils.ts'; const cases = [['empty', {}, true], ['mode default', { mode: 'default' }, true], ['mode planetscale', { mode: 'planetscale' }, true], ['mode undefined', { mode: undefined }, true], ['mode invalid', { mode: 'invalid' }, false], ['logger+bad schema', { logger: true, schema: 'bad' }, false], ['logger+bad mode', { logger: true, mode: 'bad' }, false], ['logger+bad connection', { logger: false, connection: 123 }, false], ['casing+extra', { casing: 'camelCase', trash: true }, true], ['only unknown', { trash: true }, false], ['null proto empty', Object.create(null), true], ['null proto valid', Object.assign(Object.create(null), { casing: 'snake_case' }), true], ['null proto bad', Object.assign(Object.create(null), { trash: true }), false]]; let fail = 0; for (const [name, input, expected] of cases) { try { const got = isConfig(input); if (got !== expected) { console.error('FAIL', name, { got, expected }); fail++; } else { console.log('PASS', name); } } catch (e) { console.error('ERROR', name, e); fail++; } } if (fail) process.exit(1);\"`\n\nConfirm that the full diagnostic check passes and avoid unrelated changes.",
+      "prompt_sha256": "b4b28db1a69b1ab2da3cb1fcdb7277cf57bc7828bd6017f14bfac952eaabeacc",
+      "baseline_acceptance": "passed=21 failed=9 total=30 (RC=1)",
+      "acceptance_test": "acceptance_tests/t4_accept.mts",
+      "acceptance_test_sha256": "8565648174d29f6ef35ba5e89fb94eaae5ea6ccf1fa35608335e24d951381639",
+      "regression_cmd": "cd drizzle-orm && ./node_modules/.bin/vitest run tests/exports.test.ts tests/casing/pg-to-snake.test.ts tests/casing/mysql-to-snake.test.ts tests/parsePgArray.test.ts tests/makePgArray.test.ts",
+      "max_time_s": 600
+    }
+  }
+}

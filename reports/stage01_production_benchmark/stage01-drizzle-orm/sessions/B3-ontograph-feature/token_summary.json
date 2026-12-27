@@ -1,0 +1,137 @@
+{
+  "trial_id": "B3",
+  "task_id": "T3",
+  "session_id": "ses_d48cc5cb4ffeB9bOyGGrtW6p64",
+  "child_session_ids": [],
+  "total_model_requests": 10,
+  "total_fresh_input": 21279,
+  "total_cache_read": 140544,
+  "total_cache_write": 0,
+  "total_normalized_input": 161823,
+  "total_output": 2749,
+  "total_reasoning": 1342,
+  "total_normalized_tokens": 165914,
+  "total_reported_cost": 0.0,
+  "prompt_cache_read_ratio": 0.8685,
+  "child_session_tokens": 0,
+  "schema_hints_seen": [
+    "verified_opencode_v2_excl_cache_excl_reasoning"
+  ],
+  "session_v2_reconciliation": {
+    "tokens_input": 21279,
+    "tokens_cache_read": 140544,
+    "tokens_cache_write": 0,
+    "tokens_output": 2749,
+    "tokens_reasoning": 1342,
+    "exact_match_with_ledger": true
+  },
+  "raw_message_samples": [
+    {
+      "msg_type": "assistant",
+      "keys": [
+        "agent",
+        "content",
+        "cost",
+        "credentialID",
+        "finish",
+        "model",
+        "rawFinish",
+        "snapshot",
+        "time",
+        "tokens"
+      ],
+      "tokens": {
+        "input": 5277,
+        "output": 100,
+        "reasoning": 8,
+        "cache": {
+          "read": 1792,
+          "write": 0
+        }
+      },
+      "cost": 0,
+      "modelID": null,
+      "providerID": null,
+      "time": {
+        "created": 1798369947177,
+        "firstToken": 1798369949381,
+        "streamed": 1798369949405,
+        "completed": 1798369949550
+      },
+      "finish": "tool-calls",
+      "error": null
+    },
+    {
+      "msg_type": "assistant",
+      "keys": [
+        "agent",
+        "content",
+        "cost",
+        "credentialID",
+        "finish",
+        "model",
+        "rawFinish",
+        "snapshot",
+        "time",
+        "tokens"
+      ],
+      "tokens": {
+        "input": 2028,
+        "output": 190,
+        "reasoning": 14,
+        "cache": {
+          "read": 7168,
+          "write": 0
+        }
+      },
+      "cost": 0,
+      "modelID": null,
+      "providerID": null,
+      "time": {
+        "created": 1798369949578,
+        "firstToken": 1798369951424,
+        "streamed": 1798369952363,
+        "completed": 1798369952613
+      },
+      "finish": "tool-calls",
+      "error": null
+    },
+    {
+      "msg_type": "assistant",
+      "keys": [
+        "agent",
+        "content",
+        "cost",
+        "credentialID",
+        "finish",
+        "model",
+        "rawFinish",
+        "snapshot",
+        "time",
+        "tokens"
+      ],
+      "tokens": {
+        "input": 3420,
+        "output": 219,
+        "reasoning": 16,
+        "cache": {
+          "read": 8960,
+          "write": 0
+        }
+      },
+      "cost": 0,
+      "modelID": null,
+      "providerID": null,
+      "time": {
+        "created": 1798369952634,
+        "firstToken": 1798369954397,
+        "streamed": 1798369955229,
+        "completed": 1798369955257
+      },
+      "finish": "tool-calls",
+      "error": null
+    }
+  ],
+  "accounting_complete": true,
+  "export_ok": true
+}

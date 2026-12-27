@@ -1,0 +1,35 @@
+=== ACCEPTANCE CMD ===
+/home/loki/Desktop/Testing/benchmark-artifacts/stage01-drizzle-orm/worktree/drizzle-orm/node_modules/.bin/tsx /home/loki/Desktop/Testing/benchmark-artifacts/stage01-drizzle-orm/acceptance_tests/t1_accept.mts /home/loki/Desktop/Testing/benchmark-artifacts/stage01-drizzle-orm/worktree
+EXIT=0
+PASS: roundtrip backslash/quote/comma/empty
+PASS: double backslash roundtrip
+PASS: nested 2D backslash and braces
+PASS: unquoted escaped backslash
+PASS: trailing empty element 1D
+PASS: two empty elements
+PASS: leading empty element
+PASS: nested trailing/leading empty elements
+PASS: empty array preserved
+PASS: empty nested array preserved
+PASS: escaped backslash before quote
+PASS: escaped quote inside quoted
+SUMMARY: passed=12 failed=0 total=12
+
+
+
+=== REGRESSION CMD ===
+cd drizzle-orm && ./node_modules/.bin/vitest run tests/parsePgArray.test.ts tests/makePgArray.test.ts
+EXIT=0
+
+ RUN  v3.1.4 /home/loki/Desktop/Testing/benchmark-artifacts/stage01-drizzle-orm/worktree/drizzle-orm
+
+ ✓ tests/makePgArray.test.ts (18 tests) 10ms
+ ✓ tests/parsePgArray.test.ts (17 tests) 11ms
+
+ Test Files  2 passed (2)
+      Tests  35 passed (35)
+   Start at  16:37:58
+   Duration  1.01s (transform 489ms, setup 0ms, collect 1.30s, tests 21ms, environment 0ms, prepare 189ms)
+
+
+

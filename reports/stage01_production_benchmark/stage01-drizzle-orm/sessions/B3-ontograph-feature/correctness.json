@@ -1,0 +1,19 @@
+{
+  "trial_id": "B3",
+  "task_id": "T3",
+  "correctness": "PARTIAL",
+  "acceptance_rc": 1,
+  "acceptance_summary": "SUMMARY: passed=4 failed=4 total=8",
+  "regression_rc": 0,
+  "regression_summary": [
+    " Test Files  4 passed (4)",
+    "      Tests  475 passed (475)"
+  ],
+  "changed_files": [
+    "drizzle-orm/src/relations.ts",
+    "drizzle-orm/src/sql/expressions/conditions.ts"
+  ],
+  "test_duration_ms": 3980.48,
+  "timed_out": false,
+  "agent_proc_rc": 0
+}

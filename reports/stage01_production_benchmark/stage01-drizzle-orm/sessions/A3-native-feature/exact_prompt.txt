@@ -1,0 +1,8 @@
+Implement two new null-safe SQL comparison operators in `drizzle-orm`: `isDistinctFrom` and `isNotDistinctFrom`.
+
+Requirements:
+- Follow the existing `BinaryOperator` and `bindIfParam` conventions so columns, `SQL.Aliased`, expressions, literals, and `null` all work properly.
+- Emit `<left> is distinct from <right>` and `<left> is not distinct from <right>`.
+- Export both operators from the core SQL expressions module and top-level `drizzle-orm` / `drizzle-orm/sql` re-exports without introducing export conflicts.
+- Wire both operators into the relational query `getOperators()` helper in `src/relations.ts` so they are available in `where` callbacks.
+- Verify with `drizzle-orm`'s `tests/exports.test.ts` and relevant checks that compilation works with both PostgreSQL and SQLite dialects (including `casing: 'snake_case'`). Do not make unrelated changes.

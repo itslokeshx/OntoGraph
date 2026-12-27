@@ -1,0 +1,30 @@
+{
+  "trial_id": "A1",
+  "task_id": "T1",
+  "session_id": "ses_d48d3af96ffeJVdK163XFS9JgQ",
+  "child_session_ids": [],
+  "total_model_requests": 10,
+  "step_finish_events_in_raw": 10,
+  "total_fresh_input": 16184,
+  "total_cache_read": 119680,
+  "total_cache_write": 0,
+  "total_normalized_input": 135864,
+  "total_output": 2240,
+  "total_reasoning": 3415,
+  "total_normalized_tokens": 141519,
+  "total_excl_reasoning_reference": 138104,
+  "total_reported_cost": 0.0,
+  "prompt_cache_read_ratio": 0.8809,
+  "child_session_tokens": 0,
+  "verified_formula": "fresh_input + cache_read + cache_write + output + reasoning",
+  "session_v2_reconciliation": {
+    "tokens_input": 16184,
+    "tokens_cache_read": 119680,
+    "tokens_cache_write": 0,
+    "tokens_output": 2240,
+    "tokens_reasoning": 3415,
+    "exact_match_with_ledger": true
+  },
+  "accounting_complete": true,
+  "export_ok": true
+}

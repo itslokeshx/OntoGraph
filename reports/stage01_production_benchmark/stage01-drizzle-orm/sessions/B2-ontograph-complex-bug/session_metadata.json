@@ -1,0 +1,16 @@
+{
+  "trial_id": "B2",
+  "task_id": "T2",
+  "arm": "ontograph",
+  "session_id": "ses_d48d045d3ffeU1vOpaJA0fsfpH",
+  "child_session_ids": [],
+  "commit_sha": "3bcb6a27ec1f4f1602aeeb0af2f5aec61010d72d",
+  "model": "opencode/deepseek-v4.1-flash-free",
+  "prompt_sha256": "7d359fc0f73f4052df1d9d68b0202643a8142a214d332ca06596c8e70fc335e2",
+  "started_at_utc": "2026-12-27T11:08:07.497452+00:00",
+  "finished_at_utc": "2026-12-27T11:09:19.542556+00:00",
+  "proc_rc": 0,
+  "timed_out": false,
+  "export_ok": true,
+  "original_transcript_payload_bytes": 50883
+}

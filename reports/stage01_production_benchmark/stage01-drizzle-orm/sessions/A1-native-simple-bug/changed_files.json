@@ -1,0 +1,7 @@
+{
+  "changed_and_untracked": [
+    "drizzle-orm/src/pg-core/utils/array.ts",
+    "drizzle-orm/tests/parsePgArray.test.ts"
+  ],
+  "porcelain": " M drizzle-orm/src/pg-core/utils/array.ts\n M drizzle-orm/tests/parsePgArray.test.ts\n"
+}

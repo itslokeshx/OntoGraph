@@ -1,0 +1,5 @@
+Investigate and fix two SQL literal inlining and string-escaping defects in `drizzle-orm`:
+1. Calling `.inlineParams()` on a `sql` query with a `bigint` parameter (for example ``sql`select ${123n}`.inlineParams()``) throws `Unexpected param value: 123` during query compilation across dialects.
+2. MySQL and SingleStore `escapeString` implementations do not escape backslashes (`\`), so inlined string parameters containing backslashes (e.g., `"a\\b'c"` or `"path\\to\\"`) produce improperly escaped SQL literals under default backslash-escaping mode. PostgreSQL and SQLite standard string escaping must remain unchanged (`'a\\b''c'`).
+
+Ensure `sql.toQuery` / `dialect.sqlToQuery` handles these cleanly across dialects, run the relevant tests in `drizzle-orm`, and avoid unrelated edits.

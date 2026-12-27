@@ -1,0 +1,146 @@
+{
+  "arm": "ontograph",
+  "obs_events_count": 9,
+  "server_log_events_count": 1,
+  "mcp_initialize_count": 1,
+  "mcp_tools_list_count": 1,
+  "mcp_tool_call_events": [
+    {
+      "ts": 1798369947.113,
+      "pid": 44303,
+      "event": "mcp.tools_list",
+      "profile": "compact"
+    }
+  ],
+  "hook_terminal_events": [
+    {
+      "ts": 1798369952.573,
+      "pid": 44417,
+      "event": "hook.terminal",
+      "client": "opencode",
+      "tool": "shell",
+      "raw_bytes": 2231,
+      "out_bytes": 438,
+      "modified": true
+    },
+    {
+      "ts": 1798369958.157,
+      "pid": 44469,
+      "event": "hook.terminal",
+      "client": "opencode",
+      "tool": "shell",
+      "raw_bytes": 4914,
+      "out_bytes": 2866,
+      "modified": true
+    },
+    {
+      "ts": 1798369982.02,
+      "pid": 44829,
+      "event": "hook.terminal",
+      "client": "opencode",
+      "tool": "shell",
+      "raw_bytes": 2314,
+      "out_bytes": 1259,
+      "modified": true
+    },
+    {
+      "ts": 1798369986.387,
+      "pid": 45098,
+      "event": "hook.terminal",
+      "client": "opencode",
+      "tool": "shell",
+      "raw_bytes": 3225,
+      "out_bytes": 1841,
+      "modified": true
+    }
+  ],
+  "gnn_related_server_log_events": [],
+  "all_obs_events": [
+    {
+      "ts": 1798369947.083,
+      "pid": 44303,
+      "event": "mcp.initialize",
+      "transport": "stdio"
+    },
+    {
+      "ts": 1798369947.085,
+      "pid": 44303,
+      "event": "mcp.server/discover",
+      "transport": "stdio"
+    },
+    {
+      "ts": 1798369947.113,
+      "pid": 44303,
+      "event": "mcp.tools_list",
+      "profile": "compact"
+    },
+    {
+      "ts": 1798369952.547,
+      "pid": 44410,
+      "event": "hook.native_read",
+      "client": "opencode",
+      "modified": false,
+      "raw_bytes": 6981
+    },
+    {
+      "ts": 1798369952.573,
+      "pid": 44417,
+      "event": "hook.terminal",
+      "client": "opencode",
+      "tool": "shell",
+      "raw_bytes": 2231,
+      "out_bytes": 438,
+      "modified": true
+    },
+    {
+      "ts": 1798369958.157,
+      "pid": 44469,
+      "event": "hook.terminal",
+      "client": "opencode",
+      "tool": "shell",
+      "raw_bytes": 4914,
+      "out_bytes": 2866,
+      "modified": true
+    },
+    {
+      "ts": 1798369958.173,
+      "pid": 44452,
+      "event": "hook.native_read",
+      "client": "opencode",
+      "modified": false,
+      "raw_bytes": 4344
+    },
+    {
+      "ts": 1798369982.02,
+      "pid": 44829,
+      "event": "hook.terminal",
+      "client": "opencode",
+      "tool": "shell",
+      "raw_bytes": 2314,
+      "out_bytes": 1259,
+      "modified": true
+    },
+    {
+      "ts": 1798369986.387,
+      "pid": 45098,
+      "event": "hook.terminal",
+      "client": "opencode",
+      "tool": "shell",
+      "raw_bytes": 3225,
+      "out_bytes": 1841,
+      "modified": true
+    }
+  ],
+  "all_server_log_events": [
+    {
+      "ts": 1798369947.07,
+      "level": "INFO",
+      "logger": "ontograph.mcp",
+      "msg": "mcp.start",
+      "transport": "stdio",
+      "tools": 3,
+      "tool_profile": "compact",
+      "wire_format": "markdown"
+    }
+  ]
+}
