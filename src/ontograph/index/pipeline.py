@@ -2459,6 +2459,7 @@ def sync_workspace(
                 eligible_entries=eligible_entries,
                 total_eligible_override=total_eligible_fast,
                 pkg_cfg_dirs_override=pkg_cfg_dirs_fast,
+                partial_inventory=used_fast_dirty,
             )
 
             file_hashes = {p: str(e.sha256) for p, e in eligible_entries.items()}
@@ -2761,6 +2762,7 @@ def sync_workspace(
 
                 if used_fast_dirty and (
                     any(k != ChangeKind.MODIFIED for k in changes.values())
+                    or bool(active_affected - set(newly_parsed))
                     or any(
                         bool(newly_parsed[p].imports)
                         for p in active_affected
