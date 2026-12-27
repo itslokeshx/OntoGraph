@@ -238,8 +238,8 @@ def producer_keys_for_path(
         keys.add(f"spec:{stem}")
         base = posixpath.basename(stem)
         parent = posixpath.dirname(rel_path)
-        if base == "index" and parent:
-            keys.add(f"cand:{parent}")
+        if base == "index":
+            keys.add(f"cand:{parent or '.'}")
         if rel_path.endswith((".py", ".pyi")):
             if base == "__init__" and parent:
                 keys.add(f"cand_py:{parent}")
@@ -325,7 +325,7 @@ def collect_file_lookup_deps(
                         if orig not in ("*", "__side_effect__"):
                             s.add(f"mod_py:{spec}.{orig}")
             else:
-                if spec.startswith(("./", "../")) or spec == ".":
+                if spec.startswith(("./", "../")) or spec in (".", ".."):
                     norm = posixpath.normpath(posixpath.join(posixpath.dirname(rel_path), spec))
                     s.add(f"cand:{_strip_known_ext(norm)}")
                 else:
@@ -431,6 +431,31 @@ def _query_consumers_for_keys(conn: sqlite3.Connection, keys: set[str]) -> set[s
     return found
 
 
+def _filter_active_paths(
+    paths: set[str],
+    eligible_entries: dict[str, InventoryEntry],
+    conn: sqlite3.Connection,
+    removed: set[str],
+    *,
+    partial_inventory: bool,
+) -> set[str]:
+    """Keep paths in `eligible_entries`, or active SQLite `files` rows on sparse delta runs."""
+    if not paths:
+        return set()
+    active = {p for p in paths if p in eligible_entries}
+    if not partial_inventory:
+        return active
+    unknown = sorted(p for p in paths if p not in active and p not in removed)
+    for i in range(0, len(unknown), 500):
+        chunk = unknown[i : i + 500]
+        ph = ",".join("?" for _ in chunk)
+        for row in conn.execute(
+            f"SELECT path FROM files WHERE path IN ({ph})", chunk
+        ).fetchall():
+            active.add(str(row[0]))
+    return active
+
+
 def plan_and_expand_closure(
     *,
     ws_id: str,
@@ -448,6 +473,7 @@ def plan_and_expand_closure(
     has_scip_change: bool = False,
     total_eligible_override: int | None = None,
     pkg_cfg_dirs_override: set[str] | None = None,
+    partial_inventory: bool = False,
 ) -> tuple[ChangePlan, set[str], dict[str, FileSurface]]:
     """Construct a bounded ChangePlan and expand invalidation closure via SQLite lookup_deps."""
     added = tuple(sorted(p for p, k in changes.items() if k == ChangeKind.ADDED))
@@ -702,17 +728,19 @@ def plan_and_expand_closure(
     if data_keys_affected:
         extra_dir_files.update(_query_consumers_for_keys(conn, data_keys_affected))
 
-    affected_active: set[str] = {
-        p
-        for p in (direct_changed | direct_only_dependents | extra_dir_files)
-        if p in eligible_entries
-    }
-    affected_active.update(
-        p for p in _query_consumers_for_keys(conn, seed_keys) if p in eligible_entries
+    removed_set = set(removed)
+    consumer_hits = _query_consumers_for_keys(conn, seed_keys)
+    affected_active: set[str] = _filter_active_paths(
+        direct_changed | direct_only_dependents | extra_dir_files | consumer_hits,
+        eligible_entries,
+        conn,
+        removed_set,
+        partial_inventory=partial_inventory,
     )
 
-    # Cycle-safe multi-hop BFS across exporters / mounts / heritage
-    frontier = [p for p in sorted(propagate_files) if p in affected_active or p in removed]
+    # Cycle-safe multi-hop BFS across exporters / mounts / heritage (including newly woken hops)
+    initial_frontier = propagate_files | (affected_active - direct_changed)
+    frontier = [p for p in sorted(initial_frontier) if p in affected_active or p in removed_set]
     visited_prop: set[str] = set(frontier)
     prop_surfaces = dict(old_surfaces)
     prop_surfaces.update(new_surfaces)
@@ -721,15 +749,18 @@ def plan_and_expand_closure(
         batch_keys = {f"file:{p}" for p in frontier}
         seed_keys.update(batch_keys)
         dependents = _query_consumers_for_keys(conn, batch_keys)
+        active_deps = _filter_active_paths(
+            dependents,
+            eligible_entries,
+            conn,
+            removed_set,
+            partial_inventory=partial_inventory,
+        )
         next_frontier: list[str] = []
-        missing_surf = {
-            d for d in dependents if d not in prop_surfaces and d in eligible_entries
-        }
+        missing_surf = {d for d in active_deps if d not in prop_surfaces}
         if missing_surf:
             prop_surfaces.update(load_old_surfaces(conn, missing_surf))
-        for dep in sorted(dependents):
-            if dep not in eligible_entries:
-                continue
+        for dep in sorted(active_deps):
             affected_active.add(dep)
             if dep not in visited_prop:
                 visited_prop.add(dep)
