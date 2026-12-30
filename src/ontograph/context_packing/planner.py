@@ -24,6 +24,7 @@ class PlanCandidate:
     detail_level: str = "full"
     is_callee_of_primary: bool = False
     is_substantive: bool = True
+    is_exact_query_symbol: bool = False
 
 
 @dataclass(frozen=True)
@@ -69,6 +70,8 @@ def _is_substantive_span(cand: PlanCandidate) -> bool:
     if cand.span.provenance == "anchor" or cand.span.whole_file:
         return True
     if cand.span.provenance == "sibling":
+        if cand.concepts and len(non_empty) >= 2:
+            return True
         return len(non_empty) >= 4 or len(text.encode("utf-8", "replace")) >= 140
     if len(non_empty) >= 2:
         return True
@@ -84,11 +87,13 @@ def _marginal_utility(
     same_file = cand.path in covered_paths
     u = 4.0 * novel
     if not same_file:
-        u += 3.5
+        u += 6.5 if (cand.file_rank <= 3 and not cand.span.folded and novel >= 1) else 3.5
     if cand.connected:
         u += 2.5
     if cand.is_callee_of_primary:
         u += 5.0 if cand.concepts else 2.0
+    if cand.is_exact_query_symbol and not cand.span.folded:
+        u += 7.0
     u += 3.0 / max(1, cand.file_rank)
     u += min(12.0, max(0.0, cand.base_score) * 0.22)
     u += min(4.0, 0.8 * len(cand.concepts))
@@ -104,6 +109,8 @@ def _marginal_utility(
         u -= 9.0
     if not _is_substantive_span(cand):
         u -= 6.0
+    if not cand.is_primary and cand.span.folded:
+        u -= 4.5
     if cand.is_hub:
         u -= 2.5
     return u
@@ -230,18 +237,48 @@ def plan_evidence_bundle(
                 if cand.path != primary.path:
                     novel_hc = len(cand.concepts - covered_concepts)
                     cand_b_hc = _candidate_serialized_bytes(cand)
+                    if high_confidence and primary.span.whole_file and (
+                        novel_hc == 0 or (cand.span.folded and not cand.connected)
+                    ):
+                        continue
                     allow_hc_xfile = (
                         cand.span.provenance == "anchor"
                         or (
+                            not primary.span.whole_file
+                            and cand.is_exact_query_symbol
+                            and cand.file_rank <= 4
+                            and not cand.span.folded
+                            and cand_b_hc <= 800
+                        )
+                        or (
                             cand.connected
                             and novel_hc >= 1
-                            and cand.base_score >= primary.base_score * 0.55
+                            and (
+                                cand.base_score >= primary.base_score * 0.55
+                                or (novel_hc >= 2 and cand.base_score >= primary.base_score * 0.35)
+                                or (tiny_ambig_only and novel_hc >= 2)
+                            )
                             and cand_b_hc <= 1_400
+                        )
+                        or (
+                            not primary.span.whole_file
+                            and cand.file_rank <= 3
+                            and not cand.span.folded
+                            and (
+                                novel_hc >= 1
+                                or (
+                                    bool(cand.concepts)
+                                    and cand.base_score >= primary.base_score * 0.35
+                                )
+                            )
+                            and cand.base_score >= primary.base_score * 0.35
+                            and cand_b_hc <= 1_200
                         )
                         or (
                             cand.connected
                             and cand.file_rank <= 2
-                            and cand.base_score >= primary.base_score * 0.50
+                            and novel_hc >= 1
+                            and cand.base_score >= primary.base_score * 0.42
                             and cand_b_hc <= 800
                             and used_bytes + cand_b_hc <= min(eff_budget, 2_500)
                         )
@@ -257,9 +294,11 @@ def plan_evidence_bundle(
                 else:
                     if primary.span.whole_file:
                         continue
+                    novel_self = len(cand.concepts - covered_concepts)
                     if (
                         not prim_needs_self_backfill
                         and not cand.is_callee_of_primary
+                        and novel_self == 0
                         and cand.base_score < primary.base_score * 0.65
                     ):
                         continue
@@ -277,6 +316,26 @@ def plan_evidence_bundle(
                     for c2 in remaining_pool
                     if c2 is not cand
                 )
+            ):
+                continue
+            if (
+                primary.span.whole_file
+                and primary.file_rank == 1
+                and cand.path != primary.path
+                and not cand.connected
+                and not cand.is_exact_query_symbol
+                and cand.span.provenance != "anchor"
+                and primary.base_score > 0.0
+                and cand.base_score < primary.base_score * 0.55
+            ):
+                continue
+            if (
+                not hc_active
+                and cand.path != primary.path
+                and not cand.connected
+                and cand.span.provenance != "anchor"
+                and primary.base_score > 0.0
+                and cand.base_score < primary.base_score * 0.35
             ):
                 continue
             u = _marginal_utility(cand, covered_concepts, covered_paths)
@@ -320,6 +379,8 @@ def plan_evidence_bundle(
             for idx, cand in enumerate(remaining_pool):
                 if hc_active and cand.path != primary.path:
                     continue
+                if primary.span.whole_file and cand.path != primary.path and not cand.connected:
+                    continue
                 novel_c = cand.concepts - covered_concepts
                 is_top12_backfill = (
                     (cand.path == primary.path or cand.file_rank <= 2)
@@ -340,6 +401,8 @@ def plan_evidence_bundle(
                 if spans_per_file.get(cand.path, 0) >= fill_cap:
                     continue
                 if (cand.span.kind or "").lower() in _PASSIVE_KIND_NAMES:
+                    continue
+                if cand.span.folded:
                     continue
                 if not _is_substantive_span(cand):
                     continue

@@ -454,8 +454,14 @@ def fold_oversized_function(
 
     if last_folded:
         f_lines = last_folded.splitlines()
+        clip_focus = 1
+        if term_re is not None:
+            for fi, fln in enumerate(f_lines, start=1):
+                if "... folded L" not in fln and term_re.search(fln):
+                    clip_focus = fi
+                    break
         _, _, clipped, _, _, inc = clip_lines_preserving_boundaries(
-            f_lines, 1, len(f_lines), cap_bytes, focus=1
+            f_lines, 1, len(f_lines), cap_bytes, focus=clip_focus
         )
         if clipped and not inc and ("... folded L" in clipped):
             return ls, le, clipped, red_any, True

@@ -334,16 +334,28 @@ def verify_file_freshness(
         return False, "", []
 
 
-def normalize_command_key(argv: Sequence[str] | str) -> str:
-    """Stable command identity for session-scoped terminal diagnostic comparison (I.8)."""
+def normalize_command_key(argv: Sequence[str] | str, *, cwd: str = "") -> str:
+    """Stable command identity for session-scoped terminal diagnostic comparison (I.8, P.2.8).
+
+    Includes normalized working directory and preserves filter/target arguments so
+    distinct test filters, subpackages, or targets never share a diagnostic identity.
+    """
     if isinstance(argv, str):
         toks = argv.strip().split()
     else:
         toks = [str(a).strip() for a in argv if str(a).strip()]
     idx = 0
+    env_vars: list[str] = []
     while idx < len(toks):
         t = toks[idx]
-        if t == "env" or ("=" in t and not t.startswith("-") and t.split("=", 1)[0].isidentifier()):
+        if t == "env":
+            idx += 1
+            continue
+        if "=" in t and not t.startswith("-") and t.split("=", 1)[0].isidentifier():
+            k = t.split("=", 1)[0]
+            # Preserve meaningful behavioral env vars while omitting volatile/secret-like ones.
+            if not any(s in k.upper() for s in ("TOKEN", "SECRET", "KEY", "PASS", "AUTH")):
+                env_vars.append(t[:64])
             idx += 1
             continue
         break
@@ -351,12 +363,20 @@ def normalize_command_key(argv: Sequence[str] | str) -> str:
     if not core:
         return ""
     exe = Path(core[0]).name.lower()
-    norm_args = [exe]
-    for arg in core[1:12]:
-        low = arg.lower()
-        if low.startswith(("--max-bytes", "--timeout", "--seed", "--junitxml", "-o")):
+    cwd_tag = f"cwd={cwd.replace(chr(92), '/').rstrip('/')[:160]}" if cwd else "cwd=."
+    norm_args = [cwd_tag, *sorted(env_vars)[:4], exe]
+    skip_next = False
+    for arg in core[1:64]:
+        if skip_next:
+            skip_next = False
             continue
-        norm_args.append(arg[:96])
+        low = arg.lower()
+        if low in ("--max-bytes", "--timeout", "--seed", "--junitxml"):
+            skip_next = True
+            continue
+        if low.startswith(("--max-bytes=", "--timeout=", "--seed=", "--junitxml=")):
+            continue
+        norm_args.append(arg[:120])
     return _sha256_hex(" ".join(norm_args))[:24]
 
 
@@ -1349,6 +1369,7 @@ class SharedSessionLedger:
         identity: SessionIdentity,
         *,
         argv: Sequence[str],
+        cwd: str = "",
         exit_code: int,
         fmt: str,
         groups: Sequence[dict[str, Any]],
@@ -1359,7 +1380,7 @@ class SharedSessionLedger:
 
         Never suppresses command execution; always preserves latest exit code & summary.
         """
-        cmd_key = normalize_command_key(argv)
+        cmd_key = normalize_command_key(argv, cwd=cwd)
         cur_map: dict[str, str] = {}
         for g in list(groups)[:MAX_DIAG_FINGERPRINTS]:
             fp = str(g.get("fp") or g.get("fingerprint") or g.get("sample") or "").strip()[:220]
@@ -1644,6 +1665,9 @@ _FAIL_INDICATOR_RE = re.compile(
 )
 
 
+_READ_HDR_PATH_RE = re.compile(r"^Read file ([^\n,]+), lines (\d+)-(\d+)")
+
+
 def plan_observation_masking(
     observations: Sequence[dict[str, Any]],
     *,
@@ -1652,27 +1676,58 @@ def plan_observation_masking(
     keep_recent: int = 3,
     checkpoint_stride: int = 2,
     min_obs_bytes: int = 600,
+    min_batch_bytes: int = 0,
+    require_recovery_for_shell: bool = True,
+    edited_paths: Sequence[str] = (),
+    include_stale_reads: bool = False,
+    include_stale_searches: bool = False,
 ) -> dict[str, Any]:
-    """Optional, experimental, checkpoint-gated observation masking (I.10 — OFF by default).
+    """Cache-aware, checkpoint-gated observation masking (I.10, P.2.9 — OFF by default).
 
     Operates strictly on outgoing tool-result observations without mutating persisted
-    history. Preserves user/system/assistant messages, current failures, edits, recent
-    source, and tool-result protocol structure. Only advances masking at checkpoint
-    strides to avoid per-turn prefix thrashing.
+    history. Preserves user/system/assistant messages, current failures, edits, active
+    edited source files, recent observations, unrecoverable shell output, and tool-result
+    protocol structure. Quantizes cutoffs to checkpoint strides and optional high-water
+    byte batches (`min_batch_bytes`) to avoid per-turn KV prefix cache thrashing.
     """
     if not enabled:
-        return {"enabled": False, "replacements": {}, "masked_count": 0, "saved_bytes": 0}
+        return {
+            "enabled": False,
+            "replacements": {},
+            "masked_ids": [],
+            "masked_count": 0,
+            "saved_bytes": 0,
+        }
     total = len(observations)
     if total < min_observations:
-        return {"enabled": True, "replacements": {}, "masked_count": 0, "saved_bytes": 0}
+        return {
+            "enabled": True,
+            "replacements": {},
+            "masked_ids": [],
+            "masked_count": 0,
+            "saved_bytes": 0,
+        }
 
     # Quantize cutoff to checkpoint stride so prefix stays stable across turns between checkpoints.
     raw_cutoff = max(0, total - keep_recent)
     cutoff = (raw_cutoff // max(1, checkpoint_stride)) * max(1, checkpoint_stride)
     if cutoff <= 0:
-        return {"enabled": True, "replacements": {}, "masked_count": 0, "saved_bytes": 0}
+        return {
+            "enabled": True,
+            "replacements": {},
+            "masked_ids": [],
+            "masked_count": 0,
+            "saved_bytes": 0,
+        }
+
+    edited_norm = {
+        str(p).replace("\\", "/").lstrip("./")
+        for p in edited_paths
+        if str(p).strip()
+    }
 
     replacements: dict[str, str] = {}
+    masked_ids: list[str] = []
     saved_bytes = 0
     for idx in range(cutoff):
         obs = observations[idx]
@@ -1687,28 +1742,73 @@ def plan_observation_masking(
         # Never mask edit/write/patch confirmations or already-masked markers.
         if tname in ("edit", "write", "patch") or text.startswith("[Masked earlier "):
             continue
-        # Never mask active failures without an authorized recovery handle.
         rec_m = _RECOV_HANDLE_RE.search(text)
         has_fail = bool(_FAIL_INDICATOR_RE.search(text))
         is_shell = tname in ("shell", "bash", "terminal")
-        is_dup_read = tname == "read" and "(session-deduped)" in text
-        eligible = (is_shell and (not has_fail or rec_m is not None)) or is_dup_read
+        is_search_tool = tname in ("grep", "glob", "search", "ripgrep")
+        is_read = tname in ("read", "read_file", "view_file")
+        is_dup_read = is_read and "(session-deduped)" in text
+
+        eligible = False
+        recover_note = ""
+        if is_shell:
+            if rec_m is not None:
+                eligible = True
+                recover_note = f" Recover via `ontograph recover {rec_m.group(1)}`."
+            elif not require_recovery_for_shell and not has_fail:
+                eligible = True
+        elif is_search_tool and include_stale_searches:
+            eligible = True
+            if rec_m is not None:
+                recover_note = f" Recover via `ontograph recover {rec_m.group(1)}`."
+            else:
+                recover_note = " Re-run narrow grep if needed."
+        elif is_dup_read:
+            eligible = True
+        elif is_read and include_stale_reads:
+            m_rd = _READ_HDR_PATH_RE.match(text)
+            if m_rd:
+                rpath = m_rd.group(1).strip().replace("\\", "/").lstrip("./")
+                # Never mask active edited source files.
+                is_active_edit = any(
+                    rpath == ep or rpath.endswith("/" + ep) or ep.endswith("/" + rpath)
+                    for ep in edited_norm
+                )
+                if not is_active_edit:
+                    eligible = True
+                    recover_note = (
+                        f" Re-read `{rpath}` L{m_rd.group(2)}-L{m_rd.group(3)} if needed."
+                    )
+
         if not eligible:
             continue
-        rec_hint = f" Recover via `ontograph recover {rec_m.group(1)}`." if rec_m else ""
         marker = (
             f"[Masked earlier {tname} observation ({raw_b:,} B) at checkpoint #{cutoff}."
-            f"{rec_hint}]"
+            f"{recover_note}]"
         )
         m_b = len(marker.encode("utf-8", "replace"))
         if m_b < raw_b:
             replacements[cid] = marker
+            masked_ids.append(cid)
             saved_bytes += raw_b - m_b
+
+    # Cache-aware high-water gate: avoid invalidating KV prefix cache for trivial savings.
+    if min_batch_bytes > 0 and saved_bytes < min_batch_bytes:
+        return {
+            "enabled": True,
+            "checkpoint": cutoff,
+            "replacements": {},
+            "masked_ids": [],
+            "masked_count": 0,
+            "saved_bytes": 0,
+            "deferred_below_batch_threshold": True,
+        }
 
     return {
         "enabled": True,
         "checkpoint": cutoff,
         "replacements": replacements,
+        "masked_ids": masked_ids,
         "masked_count": len(replacements),
         "saved_bytes": saved_bytes,
     }

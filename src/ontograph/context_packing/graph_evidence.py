@@ -8,13 +8,13 @@ from typing import Any, Literal
 
 import numpy as np
 
+from ontograph.context_packing.selection import _fast_doc_tokens
 from ontograph.graph.ontology import RelationFamily
 from ontograph.graph.traversal import neighbors_for_node
 from ontograph.mcp.auth import is_secret_relative_path
 from ontograph.retrieval.lexical import (
     is_test_path,
     is_vendor_or_example_path,
-    tokenize_query_terms,
 )
 
 GraphEvidenceMode = Literal["one_hop", "typed_bfs", "local_ppr", "none"]
@@ -307,7 +307,7 @@ def collect_graph_evidence(
             continue
         rw = _RELATION_WEIGHTS.get(rname, 0.3)
         vq, vp, _vln = node_meta[v]
-        q_hit = 1.35 if ({t.lower() for t in tokenize_query_terms(vq)} & query_terms) else 1.0
+        q_hit = 1.35 if (_fast_doc_tokens(vq) & query_terms) else 1.0
         pool_b = 1.25 if vp in pool_paths else 1.0
         hop_d = 1.0 if hop == 1 else 0.55
         sc_add = rw * dw * conf * q_hit * pool_b * hop_d
@@ -354,6 +354,10 @@ def collect_graph_evidence(
         vq, vp, _ = node_meta[v]
         if up == vp and uq == vq:
             continue
+        is_anon_edge = "<anon" in uq or "<anon" in vq
+        is_same_file_ctor = up == vp and vq.endswith(".constructor")
+        if is_anon_edge and is_same_file_ctor:
+            continue
         e_sc = _RELATION_WEIGHTS.get(rname, 0.3) * 6.0 * conf
         if up != vp:
             e_sc += 2.0
@@ -361,12 +365,16 @@ def collect_graph_evidence(
             e_sc += 6.0
         if hop == 1:
             e_sc += 2.0
-        if ({t.lower() for t in tokenize_query_terms(f"{uq} {vq}")} & query_terms):
+        if _fast_doc_tokens(f"{uq} {vq}") & query_terms:
             e_sc += 3.0
         if mode == "local_ppr" and ppr_scores:
             e_sc += 8.0 * ppr_scores.get(v, 0.0)
         else:
             e_sc += 2.0 * dw
+        if is_anon_edge:
+            e_sc -= 5.0
+        if is_same_file_ctor:
+            e_sc -= 6.0
         if is_vendor_or_example_path(vp):
             e_sc -= 3.0
         scored_edges.append((-e_sc, uq, up, rname, vq, vp, ev))

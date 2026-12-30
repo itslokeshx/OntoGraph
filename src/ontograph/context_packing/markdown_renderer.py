@@ -258,6 +258,49 @@ def cap_bug_markdown_doc(
         if len(cand.encode("utf-8", "replace")) <= eff_cap:
             return trimmed, cand
 
+    # Pass 1.5: drop folded secondary spans across all items BEFORE dropping complete
+    # cross-file bodies (#2/#3) so coverage-critical target files are preserved first.
+    dropped_folded_sp = False
+    for it in reversed(items):
+        spans = it.get("spans")
+        if isinstance(spans, list) and any(isinstance(s, dict) and s.get("folded") for s in spans):
+            it["spans"] = [s for s in spans if not (isinstance(s, dict) and s.get("folded"))]
+            dropped_folded_sp = True
+    if dropped_folded_sp:
+        _mark_trimmed(trimmed, "folded_subspans")
+        cand = _render(trimmed)
+        if len(cand.encode("utf-8", "replace")) <= eff_cap:
+            return trimmed, cand
+
+    # Pass 1.6: if >= 2 files carry complete bodies, trim trailing sub-spans beyond the first
+    # sub-span on primary (#1) before dropping a complete #2/#3 cross-file body.
+    if sum(1 for it in items if it.get("ex")) >= 2:
+        trimmed_prim_extra = False
+        for it in items:
+            if not it.get("primary"):
+                continue
+            spans = it.get("spans")
+            while isinstance(spans, list) and len(spans) > 1:
+                it["spans"] = list(spans[:-1])
+                spans = it["spans"]
+                trimmed_prim_extra = True
+                _mark_trimmed(trimmed, "primary_extra_subspans")
+                cand = _render(trimmed)
+                if len(cand.encode("utf-8", "replace")) <= eff_cap:
+                    return trimmed, cand
+        if trimmed_prim_extra:
+            cand = _render(trimmed)
+            if len(cand.encode("utf-8", "replace")) <= eff_cap:
+                return trimmed, cand
+
+    # Pass 1.7: drop optional ## Verification footer before dropping primary/secondary code
+    if trimmed.get("ver"):
+        trimmed.pop("ver", None)
+        _mark_trimmed(trimmed, "verification")
+        cand = _render(trimmed)
+        if len(cand.encode("utf-8", "replace")) <= eff_cap:
+            return trimmed, cand
+
     # Pass 2: drop lower-ranked non-primary file bodies (#3, #4, ...) first
     for idx in range(len(items) - 1, 1, -1):
         it = items[idx]
@@ -408,13 +451,12 @@ def _render_bug_localization_raw(
     )
     if prim_complete_verified:
         out.append(
-            "> Complete code included below. Reuse delivered line ranges without re-reading; "
-            "fetch any still-missing lines in ONE parallel batch."
+            "> Verified code below; reuse delivered line ranges without re-reading."
         )
     elif prim_it is not None:
         out.append(
             "> Partial, compacted, redacted, or stale evidence below; "
-            "verify or expand missing lines via expand_context before editing."
+            "expand missing lines via expand_context before editing."
         )
 
     if doc.get("errs"):
@@ -608,9 +650,19 @@ def _render_bug_localization_raw(
                     op = _resolve_path(paths, o[0])
                     out.append(f"- {op}:{o[2]}-{o[3]} {o[1]}")
 
+    if doc.get("ver") and not omit_tests:
+        from ontograph.intelligence.verification import format_verification_markdown
+
+        ver_lines = format_verification_markdown(doc.get("ver"))
+        if ver_lines:
+            out.extend(ver_lines)
+
     impact_lines = _render_impact_footer(doc, paths, omit_tests=omit_tests)
-    if doc.get("tests") and not omit_tests and not any(
-        ln.startswith("Tests: ") for ln in impact_lines
+    if (
+        doc.get("tests")
+        and not omit_tests
+        and not doc.get("ver")
+        and not any(ln.startswith("Tests: ") for ln in impact_lines)
     ):
         out.append("\n## Tests")
         out.append(
@@ -626,7 +678,8 @@ def _render_bug_localization_raw(
     if doc.get("lim"):
         out.append(f"\nNotes: {', '.join(str(x) for x in doc['lim'])}")
     if doc.get("cont"):
-        out.append(f"Expand handles: {', '.join(str(c) for c in doc['cont'][:6])}")
+        handles_s = ", ".join(str(c) for c in doc["cont"][:6])
+        out.append(f'Expand handles (pass handle="..."): {handles_s}')
     return "\n".join(out)
 
 

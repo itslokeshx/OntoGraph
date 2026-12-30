@@ -1,0 +1,16 @@
+{
+  "schema_version": "phase_p2_latency_and_memory.v1",
+  "controller_method": "decide",
+  "lightweight_routing_p50_ms": 0.2116,
+  "lightweight_routing_p95_ms": 0.2928,
+  "short_output_eligibility_p50_ms": 0.0359,
+  "short_output_eligibility_p95_ms": 0.039,
+  "search_compaction_core_p95_ms": 1.367,
+  "warm_vague_locate_bug_gnn_ms": 276.02,
+  "warm_t2_locate_bug_gnn_ms": 332.78,
+  "warm_exact_inspect_symbol_ms": 31.97,
+  "server_instructions_bytes": 146,
+  "torch_imported": false,
+  "scipy_imported": false,
+  "peak_rss_mb": 71.71
+}

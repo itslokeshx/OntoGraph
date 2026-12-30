@@ -83,43 +83,42 @@ _RULES_TARGET_MAP: dict[ClientId, str] = {
 }
 
 
-def generate_ide_rules(client: str, *, server_name: str = "ontograph") -> ClientRulesOutput:
+def generate_ide_rules(
+    client: str,
+    *,
+    server_name: str = "ontograph",
+    direct_tools: bool = False,
+) -> ClientRulesOutput:
     """Generate a universal, zero-overfitting cross-IDE adoption & stopping rule block."""
     cid = client.strip().lower()
     if cid not in ALL_CLIENTS:
         raise ValueError(f"Unsupported client {client!r}. Choose from: {', '.join(ALL_CLIENTS)}")
     typed_cid: ClientId = cid
+    if typed_cid == "opencode" and not direct_tools:
+        first_bullet = (
+            f"- For symptom-only, unfamiliar, or multi-file bugs, call "
+            f"`tools.{server_name}.locate_bug(query=...)` ONCE before `grep`/`rg` "
+            "(skip for trivial 1-file reads)."
+        )
+    elif typed_cid == "opencode" and direct_tools:
+        first_bullet = (
+            f"- For symptom-only, unfamiliar, or multi-file bugs, call "
+            f"`{server_name}_locate_bug({{ query }})` ONCE before `grep`/`rg` "
+            "(skip for trivial 1-file reads)."
+        )
+    else:
+        first_bullet = (
+            f"- For symptom-only, unfamiliar, or multi-file bugs, call `{server_name}` "
+            "`locate_bug(query=...)` ONCE before `grep`/`rg` (skip for trivial 1-file reads)."
+        )
     lines = [
         _RULES_MARKER_START,
-        f"## Local Code Intelligence ({server_name} MCP)",
-        "- For bug localization, symptom tracing, or multi-file analysis, call "
-        f"`{server_name}` `locate_bug(query=...)` ONCE first before broad "
-        "`grep`/`rg`/`find` commands (skip for trivial single-file reads when the exact path "
-        "is already known; pass `budget=\"deep\"` only when multi-file investigation needs wider "
-        "coverage). If your client lazy-loads MCP schemas, read ONLY `locate_bug.json` first.",
+        f"## Code Intelligence ({server_name})",
+        first_bullet,
+        "- Edit directly from `[COMPLETE FILE]`/`[EDIT-READY]` code & run `## Verification` "
+        "cmds; expand `[PARTIAL]`/`[STALE]` via `expand_context`.",
+        _RULES_MARKER_END,
     ]
-    if typed_cid == "opencode":
-        lines.append(
-            "- **OpenCode Code Mode:** Call directly via `execute` without extra discovery: "
-            f"`return await tools.{server_name}.locate_bug({{ query: \"...\" }})` "
-            f"(also `tools.{server_name}.inspect_symbol({{ symbol: \"...\" }})` and "
-            f"`tools.{server_name}.expand_context({{ handle: \"...\" }})`)."
-        )
-    lines.extend(
-        [
-            "- **Evidence contract:** Reuse verified `[COMPLETE FILE]`, `[COMPLETE]`, and "
-            "`[EDIT-READY]` spans without re-reading delivered line ranges. Do NOT stop or edit "
-            "blindly on `[PARTIAL]`, `[FOLDED]`, `[COMPACTED]`, `[REDACTED]`, `[STALE]`, or "
-            "`[PROVISIONAL_UNINDEXED]` — fetch missing lines via `expand_context` or targeted "
-            "reads in ONE parallel batch.",
-            "- **Additional modes:** `locate_bug(log_path=...)` for large logs (<=64 MiB), "
-            "`inspect_symbol(mode=\"impact\"|\"skeleton\"|\"diff\")` for blast radius/outlines, "
-            "and `ontograph run -- <cmd>` when native terminal output compression is unavailable "
-            "(recover omitted lines via `ontograph recover <handle>` without rerunning).",
-            "- Answer once the root cause, execution path, and fix are verified from evidence.",
-            _RULES_MARKER_END,
-        ]
-    )
     body = "\n".join(lines)
     if typed_cid == "cursor":
         content = (
@@ -204,6 +203,7 @@ def generate_client_config(
     scope: str = "auto",
     wire_format: Literal["json", "markdown"] | None = None,
     tool_profile: Literal["full", "compact"] | None = None,
+    codemode: bool | None = None,
 ) -> ClientConfigOutput:
     """Generate client-specific config text using one universal OntoGraph MCP server."""
     cid = client.strip().lower()
@@ -258,6 +258,8 @@ def generate_client_config(
             headers["Authorization"] = f"Bearer ${{{auth_header_env}}}"
         if cid == "opencode":
             entry: dict[str, object] = {"type": "remote", "url": url}
+            if codemode is not None:
+                entry["codemode"] = bool(codemode)
             if auth_header_env:
                 entry["headers"] = {"Authorization": f"Bearer {{env:{auth_header_env}}}"}
             payload: dict[str, object] = {
@@ -358,14 +360,17 @@ def generate_client_config(
             "Optional guidance: start bugs with locate_bug(query=...). Inspect primary code "
             "before requesting one missing range or caller. Stop when evidence suffices."
         )
+        oc_srv: dict[str, object] = {
+            "type": "local",
+            "command": [command, *args],
+        }
+        if codemode is not None:
+            oc_srv["codemode"] = bool(codemode)
         payload = {
             "$schema": "https://opencode.ai/config.json",
             "mcp": {
                 "servers": {
-                    server_name: {
-                        "type": "local",
-                        "command": [command, *args],
-                    }
+                    server_name: oc_srv,
                 }
             },
         }

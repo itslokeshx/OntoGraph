@@ -1208,12 +1208,654 @@ def run_wrapped_command(
         }
 
 
+SEARCH_COMPACT_MIN_BYTES = 3_072
+SEARCH_COMPACT_MIN_LINES = 35
+SEARCH_DEFAULT_MAX_BYTES = 1_900
+
+_OPENCODE_GREP_FILE_HDR_RE = re.compile(r"^([^\s:][^:\n]{1,320}\.[A-Za-z0-9]{1,12}):\s*$")
+_OPENCODE_GREP_LINE_RE = re.compile(r"^\s+Line\s+(\d+):\s?(.*)$")
+_SEARCH_DECL_RE = re.compile(
+    r"(?:^|\s)(?:export\s+(?:default\s+)?(?:async\s+)?(?:function|class|const|type|interface|enum)\b|"
+    r"(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?(?:fn|struct|enum|trait|impl)\s+\w|"
+    r"(?:async\s+)?def\s+\w+\s*\(|class\s+\w+[\s:(<]|function\s+\w+\s*\(|"
+    r"func\s+(?:\([^)]*\)\s*)?\w+\s*\(|override\s+\w+\s*\()"
+)
+_SEARCH_ERR_RE = re.compile(
+    r"\b(?:throw\s+new\b|throw\s+|raise\s+|panic\(|Error\(|Exception\(|return\s+)"
+)
+_SEARCH_LOW_PRIO_PATH_RE = re.compile(
+    r"(?i)(?:^|/)(?:node_modules|dist|build|out|vendor|target|\.venv|venv|"
+    r"__pycache__|coverage|fixtures?|snapshots?|__snapshots__|type-tests|generated)/|"
+    r"(?:\.min\.[cm]?js|\.d\.[cm]?ts|\.map|\.lock|package-lock\.json|pnpm-lock\.yaml)$"
+)
+_SEARCH_TEST_PATH_RE = re.compile(
+    r"(?i)(?:^|/)(?:tests?|__tests__|spec|specs|integration-tests|e2e)/|"
+    r"(?:\.(?:test|spec)\.[A-Za-z0-9]+|_test\.[A-Za-z0-9]+|/test_[^/]+\.py)$"
+)
+_INLINE_SOURCEMAP_RE = re.compile(r"//#\s*sourceMappingURL=data:[^;\s]+;base64,", re.I)
+_INTERNAL_FRAME_RE = re.compile(
+    r"(?:node_modules/|site-packages/|node:internal/|internal/modules/|<frozen |"
+    r"\(\s*node:internal/|\bdist/register-[A-Za-z0-9_-]+\.[cm]?js:\d+)"
+)
+_CRASH_HEADER_RE = re.compile(
+    r"^\s*(?:[A-Z]\w*(?:Error|Exception)\b|Traceback \(most recent call last\):|"
+    r"panic:|thread '[^']+' panicked at|Caused by:|UnhandledPromiseRejection|Require stack:|"
+    r"Exit code:\s*[1-9]\d*)"
+)
+_CRASH_SIGNAL_RE = re.compile(
+    r"(?m)(?:^(?:[A-Z]\w*(?:Error|Exception)|Traceback \(most recent call last\):|"
+    r"panic:|thread '[^']+' panicked at|Caused by:|UnhandledPromiseRejection|Require stack:)|"
+    r"^\s+at\s+\S+.*:\d+(?::\d+)?|\bExit code:\s*[1-9]\d*)"
+)
+
+
+def _relativize_search_path(raw_path: str, workspace_root: str) -> str:
+    p = raw_path.strip().replace("\\", "/")
+    if workspace_root:
+        ws = workspace_root.replace("\\", "/").rstrip("/") + "/"
+        if p.startswith(ws):
+            p = p[len(ws) :]
+    if p.startswith("./"):
+        p = p[2:]
+    return p
+
+
+def _search_file_tier(rel_path: str) -> int:
+    if _SEARCH_LOW_PRIO_PATH_RE.search(rel_path):
+        return 2
+    if _SEARCH_TEST_PATH_RE.search(rel_path):
+        return 1
+    return 0
+
+
+def _score_search_match(content: str) -> int:
+    s = content.strip()
+    if not s:
+        return -5
+    score = 0
+    if _SEARCH_DECL_RE.search(s):
+        score += 4
+    if _SEARCH_ERR_RE.search(s):
+        score += 3
+    if s.startswith(("//", "#", "/*", "*", "<!--")):
+        score -= 2
+    elif s.startswith(("import ", "from ", "use ", "require(")):
+        score -= 1
+    else:
+        score += 1
+    return score
+
+
+def _compact_glob_list(
+    lines: list[str],
+    *,
+    workspace_root: str,
+    raw_bytes: int,
+    red_cnt: int,
+    max_bytes: int,
+    max_dirs: int,
+    max_per_dir: int,
+    recovery_handle: str | None,
+    recovery_status: str,
+) -> tuple[str, int, int]:
+    """Group oversized glob/file-listing outputs by parent directory."""
+    by_dir: OrderedDict[str, list[str]] = OrderedDict()
+    total_paths = 0
+    for ln in lines:
+        s = ln.strip()
+        if not s or s.startswith("Found "):
+            continue
+        rel = _relativize_search_path(s, workspace_root)
+        if not rel or " " in rel[:4] and "/" not in rel:
+            continue
+        total_paths += 1
+        if "/" in rel:
+            dname, bname = rel.rsplit("/", 1)
+        else:
+            dname, bname = ".", rel
+        by_dir.setdefault(dname, []).append(bname)
+
+    if total_paths < 12:
+        return "", 0, 0
+
+    ranked_dirs = sorted(
+        by_dir.items(),
+        key=lambda kv: (_search_file_tier(kv[0] + "/x"), -len(kv[1]), kv[0]),
+    )
+    shown_dirs = 0
+    shown_files = 0
+    out_lines = [
+        f"# File Search ({total_paths} files across {len(by_dir)} dirs)"
+    ]
+    for dname, files in ranked_dirs[:max_dirs]:
+        shown_dirs += 1
+        keep = files[:max_per_dir]
+        shown_files += len(keep)
+        extra = len(files) - len(keep)
+        suffix = f" (+{extra} more)" if extra > 0 else ""
+        out_lines.append(f"- {dname}/: {', '.join(keep)}{suffix}")
+
+    omitted_files = max(0, total_paths - shown_files)
+    omitted_dirs = max(0, len(by_dir) - shown_dirs)
+    rec_part = (
+        f" Recovery: `ontograph recover {recovery_handle}` ({recovery_status}; no rerun)"
+        if recovery_handle
+        else f" Recovery: {recovery_status}"
+    )
+    footer = (
+        f"[OntoGraph: compacted {total_paths} files across {len(by_dir)} dirs -> "
+        f"showing {shown_files} in {shown_dirs} dirs ({omitted_dirs} dirs, "
+        f"{omitted_files} files omitted); narrow glob pattern.{rec_part}]"
+    )
+    body_cap = max(256, max_bytes - len(footer.encode("utf-8", "replace")) - 4)
+    md = _clamp_utf8_md("\n".join(out_lines), body_cap) + "\n" + footer
+    return md, total_paths, omitted_files
+
+
+def compact_search_output(
+    raw_text: str,
+    *,
+    tool_name: str = "grep",
+    command: str = "",
+    pattern: str = "",
+    workspace_root: str = "",
+    exit_code: int | None = None,
+    max_bytes: int = SEARCH_DEFAULT_MAX_BYTES,
+    max_files: int = 12,
+    max_matches_per_file: int = 4,
+    recovery_handle: str | None = None,
+    recovery_status: str = "full",
+) -> tuple[CompressionResult, bytes]:
+    """Evidence-aware, recoverable compactor for native grep/glob and shell rg/grep floods.
+
+    Returns `(CompressionResult, redacted_recovery_body_bytes)`.
+    Never truncates short/unstructured output; preserves exact `path:line` coordinates,
+    omitted counts, and explicit recovery availability.
+    """
+    raw_b = raw_text.encode("utf-8", errors="replace")
+    raw_len = len(raw_b)
+    red = ProductionRedactor()
+    raw_lines = raw_text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    if raw_lines and raw_lines[-1] == "":
+        raw_lines = raw_lines[:-1]
+    clean_lines = [_clean_line(red.redact_line(ln)) for ln in raw_lines]
+    red_cnt = red.redaction_count
+    rec_body = "\n".join(
+        f"{idx + 1}:[s] {ln}" for idx, ln in enumerate(clean_lines)
+    ).encode("utf-8", "replace")
+    if len(rec_body) > MAX_STORED_RECORD_BYTES:
+        rec_body = rec_body[:MAX_STORED_RECORD_BYTES]
+        trunc_st = True
+    else:
+        trunc_st = False
+
+    def _passthrough() -> tuple[CompressionResult, bytes]:
+        out_txt = "\n".join(clean_lines) if red_cnt > 0 else raw_text
+        out_b = len(out_txt.encode("utf-8", "replace"))
+        return (
+            CompressionResult(
+                markdown=out_txt,
+                bypassed=(red_cnt == 0),
+                binary_detected=False,
+                fmt="search",
+                raw_bytes=raw_len,
+                stdout_bytes=raw_len,
+                stderr_bytes=0,
+                compressed_bytes=out_b,
+                reduction_pct=(
+                    0.0
+                    if red_cnt == 0
+                    else round((1.0 - out_b / max(1, raw_len)) * 100.0, 2)
+                ),
+                lines_in=len(clean_lines),
+                lines_out=len(clean_lines),
+                redacted_count=red_cnt,
+                omitted_bytes=0,
+                omitted_groups=0,
+                recovery_handle=None,
+                truncated_storage=trunc_st,
+                metadata={
+                    "ontograph_compressed": False,
+                    "bypassed": red_cnt == 0,
+                    "format": "search",
+                    "exit_code": exit_code,
+                    "raw_bytes": raw_len,
+                    "compressed_bytes": out_b,
+                    "recovery_status": "not_needed",
+                },
+            ),
+            rec_body,
+        )
+
+    if tool_name.strip().lower() == "glob":
+        md_glob, tot_p, omit_p = _compact_glob_list(
+            clean_lines,
+            workspace_root=workspace_root,
+            raw_bytes=raw_len,
+            red_cnt=red_cnt,
+            max_bytes=max_bytes,
+            max_dirs=max_files,
+            max_per_dir=max_matches_per_file,
+            recovery_handle=recovery_handle,
+            recovery_status="partial" if trunc_st else recovery_status,
+        )
+        if not md_glob or len(md_glob.encode("utf-8", "replace")) >= raw_len:
+            return _passthrough()
+        comp_b = len(md_glob.encode("utf-8", "replace"))
+        return (
+            CompressionResult(
+                markdown=md_glob,
+                bypassed=False,
+                binary_detected=False,
+                fmt="search_glob",
+                raw_bytes=raw_len,
+                stdout_bytes=raw_len,
+                stderr_bytes=0,
+                compressed_bytes=comp_b,
+                reduction_pct=round((1.0 - comp_b / max(1, raw_len)) * 100.0, 2),
+                lines_in=len(clean_lines),
+                lines_out=len(md_glob.splitlines()),
+                redacted_count=red_cnt,
+                omitted_bytes=max(0, raw_len - comp_b),
+                omitted_groups=omit_p,
+                recovery_handle=recovery_handle,
+                truncated_storage=trunc_st,
+                metadata={
+                    "ontograph_compressed": True,
+                    "bypassed": False,
+                    "format": "search_glob",
+                    "exit_code": exit_code,
+                    "raw_bytes": raw_len,
+                    "compressed_bytes": comp_b,
+                    "total_matches": tot_p,
+                    "omitted_matches": omit_p,
+                    "recovery_handle": recovery_handle,
+                    "recovery_status": "partial" if trunc_st else recovery_status,
+                },
+            ),
+            rec_body,
+        )
+
+    # Parse both `path:line(:col)?:content` and OpenCode grouped `path:\n  Line N: content`.
+    file_hits: OrderedDict[str, list[tuple[int, str]]] = OrderedDict()
+    cur_file = ""
+    total_matches = 0
+    for ln in clean_lines:
+        if not ln.strip():
+            continue
+        if ln.startswith("Found ") and " match" in ln:
+            continue
+        m_rg = _RG_RE.match(ln)
+        if m_rg and not ln.lstrip().startswith(("http://", "https://")):
+            rel = _relativize_search_path(m_rg.group(1), workspace_root)
+            if rel:
+                file_hits.setdefault(rel, []).append((int(m_rg.group(2)), m_rg.group(4)))
+                total_matches += 1
+                cur_file = rel
+                continue
+        m_hdr = _OPENCODE_GREP_FILE_HDR_RE.match(ln)
+        if m_hdr and not ln.startswith(" "):
+            cur_file = _relativize_search_path(m_hdr.group(1), workspace_root)
+            continue
+        m_oc = _OPENCODE_GREP_LINE_RE.match(ln)
+        if m_oc and cur_file:
+            file_hits.setdefault(cur_file, []).append((int(m_oc.group(1)), m_oc.group(2)))
+            total_matches += 1
+            continue
+
+    if total_matches < 3 or not file_hits:
+        return _passthrough()
+
+    # Rank files: source first, reserve up to 2 slots for tests, low-prio last.
+    tier0 = [fp for fp in file_hits if _search_file_tier(fp) == 0]
+    tier1 = [fp for fp in file_hits if _search_file_tier(fp) == 1]
+    tier2 = [fp for fp in file_hits if _search_file_tier(fp) == 2]
+
+    def _file_rank_key(fp: str) -> tuple[int, int]:
+        hits = file_hits[fp]
+        best_sc = max((_score_search_match(c) for _, c in hits), default=0)
+        return (-best_sc, -min(len(hits), 8))
+
+    def _interleave_by_pkg(files: list[str]) -> list[str]:
+        by_pkg: OrderedDict[str, list[str]] = OrderedDict()
+        for fp in files:
+            pkg = fp.split("/", 1)[0] if "/" in fp else "."
+            by_pkg.setdefault(pkg, []).append(fp)
+        out_f: list[str] = []
+        while by_pkg:
+            empty_pkgs: list[str] = []
+            for pkg, plist in by_pkg.items():
+                out_f.append(plist.pop(0))
+                if not plist:
+                    empty_pkgs.append(pkg)
+            for pkg in empty_pkgs:
+                del by_pkg[pkg]
+        return out_f
+
+    tier0 = _interleave_by_pkg(sorted(tier0, key=_file_rank_key))
+    tier1 = _interleave_by_pkg(sorted(tier1, key=_file_rank_key))
+    tier2 = _interleave_by_pkg(sorted(tier2, key=_file_rank_key))
+
+    selected_files: list[str] = []
+    # Reserve up to 2 slots for test files when source files fill the cap.
+    t1_reserve = min(2, len(tier1)) if tier0 else len(tier1)
+    t0_cap = max(0, max_files - t1_reserve)
+    selected_files.extend(tier0[:t0_cap])
+    selected_files.extend(tier1[: max(0, max_files - len(selected_files))])
+    if len(selected_files) < max_files:
+        for fp in tier0[t0_cap:]:
+            if len(selected_files) >= max_files:
+                break
+            selected_files.append(fp)
+    if len(selected_files) < max_files:
+        selected_files.extend(tier2[: max_files - len(selected_files)])
+
+    eff_rec_status = "partial" if trunc_st else recovery_status
+    rec_part = (
+        f" Recovery: `ontograph recover {recovery_handle}` ({eff_rec_status}; no rerun)"
+        if recovery_handle
+        else f" Recovery: {eff_rec_status}"
+    )
+
+    # Render whole file blocks until budget fills so shown/omitted counts are 100% exact.
+    eff_cap = max(512, int(max_bytes))
+    q_tag = f" query={pattern[:60]!r}" if pattern else ""
+    ec_tag = f" exit={exit_code}" if exit_code is not None else ""
+    header = (
+        f"# Search Results ({total_matches} matches across {len(file_hits)} files"
+        f"{q_tag}{ec_tag})"
+    )
+    est_footer_b = 210 + len(rec_part.encode("utf-8", "replace"))
+    body_cap = max(256, eff_cap - est_footer_b)
+    used_b = len(header.encode("utf-8", "replace")) + 1
+
+    eff_per_file = min(
+        max_matches_per_file, 3 if len(selected_files) >= 8 else max_matches_per_file
+    )
+    shown_files = 0
+    shown_matches = 0
+    body_blocks: list[str] = []
+    for fp in selected_files:
+        hits = file_hits[fp]
+        scored = [
+            (_score_search_match(content), idx, ln_no, content)
+            for idx, (ln_no, content) in enumerate(hits)
+        ]
+        scored.sort(key=lambda item: (-item[0], item[1]))
+        chosen: list[tuple[int, str]] = []
+        seen_norm: set[str] = set()
+        for _sc, _idx, ln_no, content in scored:
+            snip = re.sub(r"\s+", " ", content.strip())
+            norm_k = snip[:80]
+            if norm_k in seen_norm and len(hits) > eff_per_file:
+                continue
+            seen_norm.add(norm_k)
+            chosen.append((ln_no, snip[:110] + ("..." if len(snip) > 110 else "")))
+            if len(chosen) >= eff_per_file:
+                break
+        chosen.sort(key=lambda pair: pair[0])
+        extra = len(hits) - len(chosen)
+        extra_s = f", +{extra} more" if extra > 0 else ""
+        hdr = f"{fp} ({len(hits)} hits{extra_s}):" if len(hits) > 1 else f"{fp}:"
+        lines_blk = [hdr]
+        for ln_no, snip in chosen:
+            lines_blk.append(f"  L{ln_no}: {snip}")
+        blk_txt = "\n".join(lines_blk)
+        blk_b = len(blk_txt.encode("utf-8", "replace")) + 1
+        if body_blocks and used_b + blk_b > body_cap:
+            # Try fitting with just the top 1 match from this file for maximum file diversity.
+            one_hdr = (
+                f"{fp} ({len(hits)} hits, +{len(hits) - 1} more):"
+                if len(hits) > 1
+                else f"{fp}:"
+            )
+            one_txt = f"{one_hdr}\n  L{chosen[0][0]}: {chosen[0][1]}"
+            one_b = len(one_txt.encode("utf-8", "replace")) + 1
+            if used_b + one_b <= body_cap:
+                body_blocks.append(one_txt)
+                used_b += one_b
+                shown_files += 1
+                shown_matches += 1
+            continue
+        body_blocks.append(blk_txt)
+        used_b += blk_b
+        shown_files += 1
+        shown_matches += len(chosen)
+
+    omitted_files = max(0, len(file_hits) - shown_files)
+    omitted_matches = max(0, total_matches - shown_matches)
+    footer = (
+        f"[OntoGraph: compacted {total_matches} matches across {len(file_hits)} files -> "
+        f"showing top {shown_matches} in {shown_files} files "
+        f"({omitted_files} files, {omitted_matches} matches omitted); "
+        f"narrow pattern or pass path filter.{rec_part}]"
+    )
+    md = header + "\n" + "\n".join(body_blocks) + "\n" + footer
+    comp_b = len(md.encode("utf-8", "replace"))
+    if comp_b >= raw_len and red_cnt == 0:
+        return _passthrough()
+
+    return (
+        CompressionResult(
+            markdown=md,
+            bypassed=False,
+            binary_detected=False,
+            fmt="search",
+            raw_bytes=raw_len,
+            stdout_bytes=raw_len,
+            stderr_bytes=0,
+            compressed_bytes=comp_b,
+            reduction_pct=round((1.0 - comp_b / max(1, raw_len)) * 100.0, 2),
+            lines_in=len(clean_lines),
+            lines_out=len(md.splitlines()),
+            redacted_count=red_cnt,
+            omitted_bytes=max(0, raw_len - comp_b),
+            omitted_groups=omitted_files,
+            recovery_handle=recovery_handle,
+            truncated_storage=trunc_st,
+            metadata={
+                "ontograph_compressed": True,
+                "bypassed": False,
+                "format": "search",
+                "exit_code": exit_code,
+                "raw_bytes": raw_len,
+                "compressed_bytes": comp_b,
+                "total_matches": total_matches,
+                "total_files": len(file_hits),
+                "shown_matches": shown_matches,
+                "omitted_matches": omitted_matches,
+                "omitted_files": omitted_files,
+                "recovery_handle": recovery_handle,
+                "recovery_status": eff_rec_status,
+            },
+        ),
+        rec_body,
+    )
+
+
+def _is_minified_bundle_line(line: str) -> bool:
+    if _INLINE_SOURCEMAP_RE.search(line):
+        return True
+    if len(line) < 500:
+        return False
+    ws_ratio = sum(1 for ch in line[:2000] if ch.isspace()) / min(len(line), 2000)
+    return ws_ratio < 0.08 and any(
+        tok in line[:2000]
+        for tok in ("function(", "=>", "var ", "const ", "return ", "module.exports", ";")
+    )
+
+
+def has_runtime_crash_noise(raw_text: str, exit_code: int | None = None) -> bool:
+    """Return True only when confirmed runtime crash / inline-sourcemap noise is present."""
+    if not raw_text:
+        return False
+    has_sm = bool(_INLINE_SOURCEMAP_RE.search(raw_text))
+    has_crash = bool(_CRASH_SIGNAL_RE.search(raw_text)) or (
+        exit_code is not None and exit_code != 0
+    )
+    if has_sm and has_crash:
+        return True
+    if not has_crash:
+        return False
+    lines = raw_text.splitlines()
+    if any(_is_minified_bundle_line(ln) for ln in lines[:40]):
+        return True
+    internal_run = 0
+    max_internal_run = 0
+    for ln in lines[:200]:
+        if _INTERNAL_FRAME_RE.search(ln):
+            internal_run += 1
+            if internal_run > max_internal_run:
+                max_internal_run = internal_run
+        else:
+            internal_run = 0
+    return max_internal_run >= 5 and len(raw_text.encode("utf-8", "replace")) > 2_048
+
+
+def sanitize_runtime_diagnostic(
+    raw_text: str,
+    *,
+    command: str = "",
+    workspace_root: str = "",
+    exit_code: int | None = None,
+    max_bytes: int = 2_048,
+    recovery_handle: str | None = None,
+    recovery_status: str = "full",
+) -> tuple[CompressionResult, bytes]:
+    """Strip inline base64 sourcemaps, minified bundle dumps, and internal frames from crashes.
+
+    Preserves error class, error message, workspace stack frames, and exit status verbatim.
+    """
+    raw_b = raw_text.encode("utf-8", errors="replace")
+    raw_len = len(raw_b)
+    red = ProductionRedactor()
+    raw_lines = raw_text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    if raw_lines and raw_lines[-1] == "":
+        raw_lines = raw_lines[:-1]
+    clean_lines = [_clean_line(red.redact_line(ln)) for ln in raw_lines]
+    red_cnt = red.redaction_count
+    rec_body = "\n".join(
+        f"{idx + 1}:[s] {ln}" for idx, ln in enumerate(clean_lines)
+    ).encode("utf-8", "replace")
+    trunc_st = len(rec_body) > MAX_STORED_RECORD_BYTES
+    if trunc_st:
+        rec_body = rec_body[:MAX_STORED_RECORD_BYTES]
+
+    out_lines: list[str] = []
+    omitted_minified = 0
+    omitted_frames = 0
+    internal_buf: list[str] = []
+    prev_was_minified = False
+
+    def _flush_internal() -> None:
+        nonlocal omitted_frames
+        if not internal_buf:
+            return
+        if len(internal_buf) >= 3:
+            out_lines.append(internal_buf[0][:180])
+            omitted_frames += len(internal_buf) - 1
+            out_lines.append(f"    [... {len(internal_buf) - 1} internal frames omitted ...]")
+        else:
+            out_lines.extend(f[:200] for f in internal_buf)
+        internal_buf.clear()
+
+    ws_norm = workspace_root.replace("\\", "/").rstrip("/") + "/" if workspace_root else ""
+
+    for ln in clean_lines:
+        # Drop giant whitespace caret pointer lines immediately following stripped minified code.
+        if prev_was_minified and len(ln) > 120 and ln.strip() in ("^", "^^", "^^^", ""):
+            continue
+        prev_was_minified = False
+
+        if _is_minified_bundle_line(ln):
+            _flush_internal()
+            omitted_minified += 1
+            prev_was_minified = True
+            kind = (
+                "inline sourcemap/minified bundle"
+                if _INLINE_SOURCEMAP_RE.search(ln)
+                else "minified bundle line"
+            )
+            out_lines.append(f"[{kind} omitted ({len(ln.encode('utf-8', 'replace')):,} B)]")
+            continue
+
+        if _INTERNAL_FRAME_RE.search(ln) and (
+            ln.lstrip().startswith(("at ", "❯ ", "File "))
+            or ".pnpm/" in ln
+            or "node_modules/" in ln
+        ) and not _CRASH_HEADER_RE.match(ln):
+            internal_buf.append(ln)
+            continue
+
+        _flush_internal()
+        disp = ln.replace(ws_norm, "") if ws_norm else ln
+        out_lines.append(disp[:300] + ("..." if len(disp) > 300 else ""))
+
+    _flush_internal()
+
+    eff_rec_status = "partial" if trunc_st else recovery_status
+    rec_part = (
+        f" Recovery: `ontograph recover {recovery_handle}` ({eff_rec_status}; no rerun)"
+        if recovery_handle
+        else f" Recovery: {eff_rec_status}"
+    )
+    ec_lbl = f" exit={exit_code}" if exit_code is not None else ""
+    footer = (
+        f"[OntoGraph: sanitized runtime diagnostic ({raw_len:,} B, "
+        f"minified_omitted={omitted_minified}, internal_frames_omitted={omitted_frames}"
+        f"{ec_lbl}).{rec_part}]"
+    )
+    eff_cap = max(512, int(max_bytes))
+    body_cap = max(256, eff_cap - len(footer.encode("utf-8", "replace")) - 4)
+    md = _clamp_utf8_md("\n".join(out_lines), body_cap) + "\n" + footer
+    comp_b = len(md.encode("utf-8", "replace"))
+    return (
+        CompressionResult(
+            markdown=md,
+            bypassed=False,
+            binary_detected=False,
+            fmt="runtime_diagnostic",
+            raw_bytes=raw_len,
+            stdout_bytes=raw_len,
+            stderr_bytes=0,
+            compressed_bytes=comp_b,
+            reduction_pct=round((1.0 - comp_b / max(1, raw_len)) * 100.0, 2),
+            lines_in=len(clean_lines),
+            lines_out=len(md.splitlines()),
+            redacted_count=red_cnt,
+            omitted_bytes=max(0, raw_len - comp_b),
+            omitted_groups=omitted_minified + omitted_frames,
+            recovery_handle=recovery_handle,
+            truncated_storage=trunc_st,
+            metadata={
+                "ontograph_compressed": True,
+                "bypassed": False,
+                "format": "runtime_diagnostic",
+                "exit_code": exit_code,
+                "raw_bytes": raw_len,
+                "compressed_bytes": comp_b,
+                "omitted_minified": omitted_minified,
+                "omitted_internal_frames": omitted_frames,
+                "recovery_handle": recovery_handle,
+                "recovery_status": eff_rec_status,
+            },
+        ),
+        rec_body,
+    )
+
+
 __all__ = [
     "DEFAULT_MAX_BYTES",
+    "SEARCH_COMPACT_MIN_BYTES",
+    "SEARCH_COMPACT_MIN_LINES",
+    "SEARCH_DEFAULT_MAX_BYTES",
     "SMALL_OUTPUT_BYPASS_BYTES",
     "CompressionResult",
     "StreamingTerminalCompressor",
     "TerminalRecoveryStore",
+    "compact_search_output",
     "diagnostic_fingerprint",
+    "has_runtime_crash_noise",
     "run_wrapped_command",
+    "sanitize_runtime_diagnostic",
 ]

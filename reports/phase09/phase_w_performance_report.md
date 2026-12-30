@@ -1,6 +1,6 @@
 # Phase W — Installation Footprint, Performance & Offline Report
 
-Source receipt: [phase_w_installation_size.json](file:///home/loki/Code/OntoGraph/reports/phase09/phase_w_installation_size.json).
+Source receipt: [phase_w_installation_size.json](phase_w_installation_size.json).
 
 ## Exact Size Breakdown (Linux `x86_64`, Python `3.12.3`)
 | Item | Bytes | Decimal MB | Binary MiB / KiB |

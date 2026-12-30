@@ -23,11 +23,17 @@ from ontograph.inputs.security import ProductionRedactor
 from ontograph.intelligence.terminal import (
     DEFAULT_MAX_BYTES,
     READ_CHUNK_BYTES,
+    SEARCH_COMPACT_MIN_BYTES,
+    SEARCH_COMPACT_MIN_LINES,
+    SEARCH_DEFAULT_MAX_BYTES,
     SMALL_OUTPUT_BYPASS_BYTES,
     StreamingTerminalCompressor,
     TerminalRecoveryStore,
     _clamp_utf8_md,
     _is_binary,
+    compact_search_output,
+    has_runtime_crash_noise,
+    sanitize_runtime_diagnostic,
 )
 from ontograph.workspace import (
     WorkspaceJail,
@@ -349,12 +355,202 @@ _TERMINAL_TOOLS = frozenset(
         "shell_command",
     }
 )
+_SEARCH_TOOLS = frozenset({"grep", "glob", "search", "ripgrep", "find_files"})
+_SHELL_SEARCH_CMDS = frozenset({"rg", "ripgrep", "grep", "egrep", "fgrep", "ag", "ack"})
+_SEARCH_PIPE_LIMITERS = frozenset({"head", "tail"})
+_UNSAFE_SEARCH_FLAGS = frozenset(
+    {
+        "-c",
+        "--count",
+        "--count-matches",
+        "-l",
+        "--files-with-matches",
+        "-L",
+        "--files-without-match",
+        "-v",
+        "--invert-match",
+        "--json",
+        "-0",
+        "--null",
+        "-r",
+        "--replace",
+        "-A",
+        "-B",
+        "-C",
+        "--after-context",
+        "--before-context",
+        "--context",
+    }
+)
+_UNSAFE_SEARCH_FLAG_PREFIXES = (
+    "-A",
+    "-B",
+    "-C",
+    "--after-context=",
+    "--before-context=",
+    "--context=",
+    "--replace=",
+)
 _INTERACTIVE_CMDS = frozenset(
     {"vim", "nvim", "nano", "vi", "less", "more", "top", "htop", "ssh", "tmux", "screen"}
 )
 _EXACT_RAW_CMDS = frozenset({"cat", "head", "tail", "base64", "xxd", "hexdump", "od", "jq", "yq"})
+_SOURCE_INSPECTION_CMDS = frozenset(
+    {
+        "cat",
+        "head",
+        "tail",
+        "sed",
+        "awk",
+        "gawk",
+        "mawk",
+        "nl",
+        "bat",
+        "grep",
+        "egrep",
+        "fgrep",
+        "rg",
+        "ripgrep",
+        "ag",
+        "ack",
+        "fd",
+        "find",
+        "ls",
+        "dir",
+        "tree",
+        "wc",
+        "diff",
+        "colordiff",
+        "cmp",
+        "comm",
+        "sort",
+        "uniq",
+        "cut",
+        "tr",
+        "base64",
+        "xxd",
+        "hexdump",
+        "od",
+        "strings",
+        "jq",
+        "yq",
+        "xq",
+        "stat",
+        "file",
+        "readlink",
+        "realpath",
+        "pwd",
+        "which",
+        "type",
+        "echo",
+        "printf",
+    }
+)
+_GIT_INSPECTION_SUBCMDS = frozenset(
+    {
+        "diff",
+        "show",
+        "log",
+        "blame",
+        "grep",
+        "ls-files",
+        "cat-file",
+        "status",
+        "rev-parse",
+        "branch",
+        "tag",
+        "format-patch",
+    }
+)
+_SHELL_LOOP_KW = frozenset({"for", "while", "until", "select"})
+_SHELL_NAV_CMDS = frozenset({"cd", "pushd", "popd", "export", "unset", "set", "true", "false"})
+_SHELL_WRAPPER_CMDS = frozenset({"env", "sudo", "time", "nice", "nohup", "command", "exec"})
+_POSITIVE_NOISY_CMDS = frozenset(
+    {
+        "pytest",
+        "py.test",
+        "vitest",
+        "jest",
+        "mocha",
+        "ava",
+        "tap",
+        "rspec",
+        "phpunit",
+        "ctest",
+        "tox",
+        "nox",
+        "tsc",
+        "rustc",
+        "gcc",
+        "g++",
+        "clang",
+        "clang++",
+        "javac",
+        "make",
+        "cmake",
+        "ninja",
+        "msbuild",
+        "webpack",
+        "vite",
+        "esbuild",
+        "rollup",
+        "parcel",
+        "mypy",
+        "pyright",
+        "ruff",
+        "eslint",
+        "flake8",
+        "pylint",
+        "golangci-lint",
+        "clippy",
+    }
+)
+_POSITIVE_SUBCMD_RUNNERS: dict[str, frozenset[str]] = {
+    "npm": frozenset({"test", "t", "run", "build", "ci", "install", "i", "update", "audit"}),
+    "pnpm": frozenset({"test", "run", "build", "install", "i", "add", "update", "exec", "dlx"}),
+    "yarn": frozenset({"test", "run", "build", "install", "add", "upgrade", "dlx"}),
+    "bun": frozenset({"test", "run", "build", "install", "add", "x"}),
+    "npx": frozenset({"vitest", "jest", "tsc", "eslint", "mocha", "playwright", "next", "vite"}),
+    "pnpx": frozenset({"vitest", "jest", "tsc", "eslint", "mocha", "playwright", "next", "vite"}),
+    "cargo": frozenset({"test", "nextest", "build", "check", "clippy", "bench", "fetch", "doc"}),
+    "go": frozenset({"test", "build", "vet", "generate", "mod"}),
+    "mvn": frozenset({"test", "compile", "package", "verify", "install", "clean"}),
+    "gradle": frozenset({"test", "build", "check", "compileJava", "assemble"}),
+    "dotnet": frozenset({"test", "build", "restore", "publish"}),
+    "pip": frozenset({"install", "wheel", "compile", "sync"}),
+    "pip3": frozenset({"install", "wheel", "compile", "sync"}),
+    "uv": frozenset({"sync", "pip", "run", "build", "lock"}),
+    "poetry": frozenset({"install", "run", "build", "update"}),
+    "apt": frozenset({"install", "update", "upgrade"}),
+    "apt-get": frozenset({"install", "update", "upgrade"}),
+    "brew": frozenset({"install", "upgrade"}),
+    "docker": frozenset({"build", "compose", "logs"}),
+}
+_INLINE_SCRIPT_RUNNERS = frozenset({"python", "python3", "node", "nodejs", "ruby", "perl", "tsx"})
+_POSITIVE_PY_MODULES = frozenset({"pytest", "unittest", "mypy", "ruff", "pip", "build", "flake8"})
 _WRAPPED_CMDS = frozenset({"rtk", "context-mode"})
 _MACHINE_FLAGS = frozenset({"--porcelain", "--raw", "--no-compress", "--binary"})
+_NOISY_TEST_OR_DIAG_RE = re.compile(
+    r"(?m)(?:^(?:FAILED|FAIL|ERROR|PASS|PASSED|ok\s+\S+|---\s+FAIL:|●\s+.+|"
+    r"\s*[✓✔×✗❯]\s+.+\(\d+\s*m?s\))|"
+    r"error\s+TS\d{3,5}:|error\[E\d{4}\]:|\bAssertionError\b|"
+    r"\bTraceback \(most recent call last\):|"
+    r"\b\d+\s+(?:failed|passed|errors?|warnings?)\b.*\bin\s+\d+(?:\.\d+)?m?s|"
+    r"^\s*\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}|"
+    r"^(?:INFO|DEBUG|WARN|WARNING|ERROR|TRACE)\b)"
+)
+_UNIFIED_DIFF_HDR_RE = re.compile(
+    r"(?m)(?:^diff --git |^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@)"
+)
+_CODE_OR_DIFF_LINE_RE = re.compile(
+    r"(?m)^(?:diff --git |@@ -\d+|(?:\+\+\+|---) [ab]/|"
+    r"[+-]?\s*(?:import\s+[\w{*]|export\s+(?:default\s+)?(?:function|class|const|type|interface)\b|"
+    r"def\s+\w+\s*\(|class\s+\w+[\s:(]|function\s+\w+\s*\(|"
+    r"(?:pub\s+)?fn\s+\w+\s*\(|func\s+(?:\([^)]*\)\s*)?\w+\s*\(|"
+    r"(?:const|let|var)\s+\w+\s*=)|"
+    r"\s*\d{1,6}[:|]\s*\S|"
+    r"[\w./-]+\.[A-Za-z0-9]{1,6}:\d+:)"
+)
 _SECRET_HINT_RE = re.compile(
     r"(?i)(?:-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----|eyJ[A-Za-z0-9_-]{8,}\.eyJ|"
     r"\b(?:sk-|sk_(?:live|test)_|rk_(?:live|test)_|xox[bpars]-|glpat-|AIza|"
@@ -377,23 +573,134 @@ def get_host_capability(client: str) -> HostCapability:
     return HOST_CAPABILITIES[cid]
 
 
+def _split_shell_segments(command: str) -> list[str]:
+    """Split a shell command on unquoted control operators (`&&`, `||`, `;`, `|`, `&`, newline)."""
+    segs: list[str] = []
+    buf: list[str] = []
+    in_s = False
+    in_d = False
+    esc = False
+    i = 0
+    n = len(command)
+    while i < n:
+        ch = command[i]
+        if esc:
+            buf.append(ch)
+            esc = False
+            i += 1
+            continue
+        if ch == "\\" and not in_s:
+            buf.append(ch)
+            esc = True
+            i += 1
+            continue
+        if ch == "'" and not in_d:
+            in_s = not in_s
+            buf.append(ch)
+            i += 1
+            continue
+        if ch == '"' and not in_s:
+            in_d = not in_d
+            buf.append(ch)
+            i += 1
+            continue
+        if not in_s and not in_d:
+            if ch in (";", "\n"):
+                seg = "".join(buf).strip()
+                if seg:
+                    segs.append(seg)
+                buf.clear()
+                i += 1
+                continue
+            if ch in ("&", "|"):
+                seg = "".join(buf).strip()
+                if seg:
+                    segs.append(seg)
+                buf.clear()
+                if i + 1 < n and command[i + 1] == ch:
+                    i += 2
+                else:
+                    i += 1
+                continue
+        buf.append(ch)
+        i += 1
+    tail = "".join(buf).strip()
+    if tail:
+        segs.append(tail)
+    return segs
+
+
+def _strip_leading_wrappers(toks: list[str]) -> list[str]:
+    idx = 0
+    while idx < len(toks):
+        t = toks[idx]
+        low = Path(t).name.lower()
+        if "=" in t and not t.startswith("-") and t.split("=", 1)[0].isidentifier():
+            idx += 1
+            continue
+        if low in _SHELL_WRAPPER_CMDS:
+            idx += 1
+            while idx < len(toks) and toks[idx].startswith("-"):
+                idx += 1
+            continue
+        if low == "timeout":
+            idx += 1
+            while idx < len(toks) and toks[idx].startswith("-"):
+                idx += 1
+            if idx < len(toks):
+                idx += 1  # duration argument
+            continue
+        break
+    return toks[idx:]
+
+
 def _parse_cmd_tokens(command: str) -> list[str]:
     s = command.strip()
     if not s:
         return []
+    segs = _split_shell_segments(s)
+    for seg in segs:
+        try:
+            toks = shlex.split(seg)
+        except ValueError:
+            toks = seg.split()
+        core = _strip_leading_wrappers(toks)
+        if not core:
+            continue
+        if Path(core[0]).name.lower() in _SHELL_NAV_CMDS:
+            continue
+        return core
     try:
         toks = shlex.split(s)
     except ValueError:
         toks = s.split()
-    # Skip leading env assignments (KEY=VAL cmd ...) and `env` wrapper.
-    idx = 0
-    while idx < len(toks):
-        t = toks[idx]
-        if t == "env" or ("=" in t and not t.startswith("-") and t.split("=", 1)[0].isidentifier()):
-            idx += 1
-            continue
-        break
-    return toks[idx:]
+    return _strip_leading_wrappers(toks)
+
+
+def _is_high_confidence_noisy_output(output_text: str) -> bool:
+    """Return True only when unknown-command output positively looks like noisy logs/tests."""
+    if not output_text:
+        return False
+    lines = [ln for ln in output_text.splitlines() if ln.strip()]
+    if len(lines) < 6:
+        return False
+    sample = "\n".join(lines[:160])
+    if _UNIFIED_DIFF_HDR_RE.search(sample):
+        return False
+    noisy_hits = len(_NOISY_TEST_OR_DIAG_RE.findall(sample))
+    code_hits = len(_CODE_OR_DIFF_LINE_RE.findall(sample))
+    # Preserve unified diffs, source dumps, and grep hits unless test/compiler signals dominate.
+    if code_hits >= max(4, int(len(lines[:160]) * 0.25)) and noisy_hits < 3:
+        return False
+    if noisy_hits >= 3:
+        return True
+    if len(lines) >= 20:
+        norm_templates = {
+            re.sub(r"\d+", "<N>", ln.strip())[:80] for ln in lines[:200]
+        }
+        if len(norm_templates) / min(len(lines), 200) < 0.50:
+            return True
+    return False
 
 
 @dataclass(frozen=True)
@@ -401,6 +708,153 @@ class EligibilityDecision:
     eligible: bool
     reason: str
     argv: tuple[str, ...] = ()
+    command_confidence: Literal["positive", "uncertain", "preserve"] = "uncertain"
+    obs_kind: Literal["terminal", "search_tool", "shell_search", "runtime_crash", "preserve"] = (
+        "terminal"
+    )
+
+
+def _split_shell_pipelines(command: str) -> list[list[str]]:
+    """Split shell command into control groups (`;`/`&&`/`||`/nl), each split on `|`."""
+    groups: list[list[str]] = []
+    cur_pipe: list[str] = []
+    buf: list[str] = []
+    in_s = False
+    in_d = False
+    esc = False
+    i = 0
+    n = len(command)
+    while i < n:
+        ch = command[i]
+        if esc:
+            buf.append(ch)
+            esc = False
+            i += 1
+            continue
+        if ch == "\\" and not in_s:
+            buf.append(ch)
+            esc = True
+            i += 1
+            continue
+        if ch == "'" and not in_d:
+            in_s = not in_s
+            buf.append(ch)
+            i += 1
+            continue
+        if ch == '"' and not in_s:
+            in_d = not in_d
+            buf.append(ch)
+            i += 1
+            continue
+        if not in_s and not in_d:
+            if ch in (";", "\n") or (ch in ("&", "|") and i + 1 < n and command[i + 1] == ch):
+                seg = "".join(buf).strip()
+                if seg:
+                    cur_pipe.append(seg)
+                if cur_pipe:
+                    groups.append(cur_pipe)
+                    cur_pipe = []
+                buf.clear()
+                i += 2 if ch in ("&", "|") else 1
+                continue
+            if ch == "|":
+                seg = "".join(buf).strip()
+                if seg:
+                    cur_pipe.append(seg)
+                buf.clear()
+                i += 1
+                continue
+        buf.append(ch)
+        i += 1
+    tail = "".join(buf).strip()
+    if tail:
+        cur_pipe.append(tail)
+    if cur_pipe:
+        groups.append(cur_pipe)
+    return groups
+
+
+def _has_unsafe_search_flags(core: list[str]) -> bool:
+    for tok in core[1:]:
+        if tok in _UNSAFE_SEARCH_FLAGS:
+            return True
+        if tok.startswith(_UNSAFE_SEARCH_FLAG_PREFIXES):
+            return True
+        # Short-flag clusters like `-rn` are fine, but `-rl`, `-rc`, `-rv`, `-r0` are unsafe.
+        if (
+            tok.startswith("-")
+            and not tok.startswith("--")
+            and len(tok) > 2
+            and any(ch in tok[1:] for ch in ("c", "l", "L", "v", "0"))
+        ):
+            return True
+    return False
+
+
+_STRUCTURED_SEARCH_LINE_RE = re.compile(
+    r"(?m)^(?:[^\s:][^:\n]{0,240}:\d+(?::\d+)?:|\s+Line\s+\d+:)"
+)
+
+
+def _looks_like_structured_search_output(output_bytes: bytes) -> bool:
+    """Confirm output actually has structured `path:line:` search hits (P.2.5)."""
+    sample = output_bytes[:16_384].decode("utf-8", errors="ignore")
+    return len(_STRUCTURED_SEARCH_LINE_RE.findall(sample)) >= 8
+
+
+def _is_git_grep_cmd(core: list[str]) -> bool:
+    if not core or Path(core[0]).name.lower() != "git":
+        return False
+    g_idx = 1
+    while g_idx < len(core) and core[g_idx].startswith("-"):
+        flag = core[g_idx]
+        g_idx += 2 if flag in ("-C", "-c", "--git-dir", "--work-tree") else 1
+    return g_idx < len(core) and core[g_idx].lower() == "grep"
+
+
+def _classify_safe_shell_search(command: str) -> tuple[bool, tuple[str, ...]]:
+    """Return `(True, argv)` only when every non-nav pipe is a safe search (+ opt head/tail)."""
+    groups = _split_shell_pipelines(command)
+    saw_search = False
+    first_argv: tuple[str, ...] = ()
+    for pipe in groups:
+        stage_idx = 0
+        pipe_started_with_search = False
+        for seg in pipe:
+            try:
+                raw_toks = shlex.split(seg)
+            except ValueError:
+                raw_toks = seg.split()
+            if not raw_toks:
+                continue
+            first_low = raw_toks[0].lower()
+            if first_low in _SHELL_LOOP_KW or first_low in ("do", "done", "then"):
+                return False, ()
+            core = _strip_leading_wrappers(raw_toks)
+            if not core:
+                continue
+            exe = Path(core[0]).name.lower()
+            if exe in _SHELL_NAV_CMDS:
+                continue
+            is_search_exe = exe in _SHELL_SEARCH_CMDS or _is_git_grep_cmd(core)
+            if stage_idx == 0:
+                if not is_search_exe or _has_unsafe_search_flags(core):
+                    return False, ()
+                pipe_started_with_search = True
+                saw_search = True
+                if not first_argv:
+                    first_argv = tuple(core[:8])
+            else:
+                # Downstream stages after search may only be another search or head/tail.
+                if is_search_exe:
+                    if _has_unsafe_search_flags(core):
+                        return False, ()
+                elif exe in _SEARCH_PIPE_LIMITERS and pipe_started_with_search:
+                    pass
+                else:
+                    return False, ()
+            stage_idx += 1
+    return saw_search, first_argv
 
 
 def classify_tool_eligibility(
@@ -408,51 +862,185 @@ def classify_tool_eligibility(
     tool_name: str,
     command: str = "",
     output_bytes: bytes = b"",
+    exit_code: int | None = None,
     metadata: dict[str, Any] | None = None,
 ) -> EligibilityDecision:
-    """Classify whether a host tool result is eligible for post-execution compression."""
-    t_norm = tool_name.strip().lower()
-    if t_norm.startswith(("mcp__", "ontograph")) or t_norm not in _TERMINAL_TOOLS:
-        return EligibilityDecision(False, "non_terminal_tool")
+    """Classify whether a host tool result is eligible for post-execution compaction.
 
+    Conservatively preserves source-inspection commands (`cat`, `sed`, `awk`, `head`, `tail`,
+    `git diff`, `git show`, `ls`, `jq`, loops, non-crashing inline scripts) and uncertain
+    non-noisy output. Positively compacts oversized native grep/glob results, safe shell
+    `rg`/`grep`/`git grep` floods (>3 KiB with confirmed `path:line:` structure), runtime
+    crash/inline-sourcemap dumps, and noisy test/build/compiler/linter streams.
+    """
+    t_norm = tool_name.strip().lower()
     meta = metadata or {}
     if (
         meta.get("ontograph_compressed") is True
         or meta.get("rtk_compressed") is True
         or meta.get("context_mode_compressed") is True
     ):
-        return EligibilityDecision(False, "already_compressed_metadata")
+        return EligibilityDecision(
+            False, "already_compressed_metadata", command_confidence="preserve", obs_kind="preserve"
+        )
+
+    if t_norm in _SEARCH_TOOLS:
+        if not output_bytes:
+            return EligibilityDecision(
+                False, "empty_output", command_confidence="preserve", obs_kind="preserve"
+            )
+        if _is_binary(output_bytes):
+            return EligibilityDecision(
+                False, "binary_output", command_confidence="preserve", obs_kind="preserve"
+            )
+        too_big = (
+            len(output_bytes) > SEARCH_COMPACT_MIN_BYTES
+            or output_bytes.count(b"\n") > SEARCH_COMPACT_MIN_LINES
+        )
+        if too_big:
+            return EligibilityDecision(
+                True,
+                "native_search_flood",
+                (t_norm,),
+                command_confidence="positive",
+                obs_kind="search_tool",
+            )
+        return EligibilityDecision(
+            False,
+            "small_search_preserved",
+            (t_norm,),
+            command_confidence="preserve",
+            obs_kind="preserve",
+        )
+
+    if t_norm.startswith(("mcp__", "ontograph")) or t_norm not in _TERMINAL_TOOLS:
+        return EligibilityDecision(
+            False, "non_terminal_tool", command_confidence="preserve", obs_kind="preserve"
+        )
 
     if not output_bytes:
-        return EligibilityDecision(False, "empty_output")
+        return EligibilityDecision(
+            False, "empty_output", command_confidence="preserve", obs_kind="preserve"
+        )
     if _is_binary(output_bytes):
-        return EligibilityDecision(False, "binary_output")
+        return EligibilityDecision(
+            False, "binary_output", command_confidence="preserve", obs_kind="preserve"
+        )
 
-    toks = _parse_cmd_tokens(command)
-    if toks:
-        exe = Path(toks[0]).name.lower()
-        sub = toks[1].lower() if len(toks) > 1 else ""
+    if "ONTOGRAPH_RAW=1" in command:
+        return EligibilityDecision(
+            False, "explicit_raw_env", tuple(_parse_cmd_tokens(command)[:6]), "preserve", "preserve"
+        )
+
+    # Check safe shell search flood (command semantics AND confirmed `path:line:` structure).
+    is_safe_search, search_argv = _classify_safe_shell_search(command)
+    if is_safe_search:
+        if len(output_bytes) > SEARCH_COMPACT_MIN_BYTES and _looks_like_structured_search_output(
+            output_bytes
+        ):
+            return EligibilityDecision(
+                True, "shell_search_flood", search_argv, "positive", obs_kind="shell_search"
+            )
+        return EligibilityDecision(
+            False, "small_search_preserved", search_argv, "preserve", obs_kind="preserve"
+        )
+
+    segs = _split_shell_segments(command)
+    first_non_nav_argv: tuple[str, ...] = ()
+    saw_positive_runner = False
+    saw_inline_script = False
+    for seg in segs:
+        try:
+            raw_toks = shlex.split(seg)
+        except ValueError:
+            raw_toks = seg.split()
+        if not raw_toks:
+            continue
+        if raw_toks[0].lower() in _SHELL_LOOP_KW or raw_toks[0].lower() in ("do", "done", "then"):
+            return EligibilityDecision(
+                False, "shell_loop_preserved", tuple(raw_toks[:6]), "preserve", "preserve"
+            )
+        core = _strip_leading_wrappers(raw_toks)
+        if not core:
+            continue
+        exe = Path(core[0]).name.lower()
+        sub = core[1].lower() if len(core) > 1 else ""
+        if exe in _SHELL_NAV_CMDS:
+            continue
+        if not first_non_nav_argv:
+            first_non_nav_argv = tuple(core[:8])
         if exe in ("ontograph", "ontograph-mcp") and sub in ("run", "recover", "compress"):
-            return EligibilityDecision(False, "already_wrapped_ontograph", tuple(toks[:6]))
+            return EligibilityDecision(
+                False, "already_wrapped_ontograph", tuple(core[:6]), "preserve", "preserve"
+            )
         if exe in _WRAPPED_CMDS:
-            return EligibilityDecision(False, "already_wrapped_external", tuple(toks[:6]))
+            return EligibilityDecision(
+                False, "already_wrapped_external", tuple(core[:6]), "preserve", "preserve"
+            )
         if exe in _INTERACTIVE_CMDS:
-            return EligibilityDecision(False, "interactive_command", tuple(toks[:6]))
-        if exe in _EXACT_RAW_CMDS:
-            return EligibilityDecision(False, "exact_stream_command", tuple(toks[:6]))
-        if "ONTOGRAPH_RAW=1" in command:
-            return EligibilityDecision(False, "explicit_raw_env", tuple(toks[:6]))
-        tok_set = {t.lower() for t in toks}
+            return EligibilityDecision(
+                False, "interactive_command", tuple(core[:6]), "preserve", "preserve"
+            )
+        if exe in _SOURCE_INSPECTION_CMDS:
+            reason = (
+                "exact_stream_command" if exe in _EXACT_RAW_CMDS else "source_inspection_command"
+            )
+            return EligibilityDecision(False, reason, tuple(core[:6]), "preserve", "preserve")
+        tok_set = {t.lower() for t in core}
         if tok_set & _MACHINE_FLAGS:
-            return EligibilityDecision(False, "machine_readable_flag", tuple(toks[:6]))
-        if exe == "git" and sub == "format-patch":
-            return EligibilityDecision(False, "apply_ready_patch", tuple(toks[:6]))
-        if exe == "git" and sub == "diff" and ({"-p", "--patch", "--binary"} & tok_set):
-            return EligibilityDecision(False, "apply_ready_patch", tuple(toks[:6]))
-        if exe == "diff" and ({"-u", "--unified"} & tok_set):
-            return EligibilityDecision(False, "apply_ready_patch", tuple(toks[:6]))
+            return EligibilityDecision(
+                False, "machine_readable_flag", tuple(core[:6]), "preserve", "preserve"
+            )
+        if exe == "git":
+            # Skip flags like `-C dir` before git subcommand.
+            g_idx = 1
+            while g_idx < len(core) and core[g_idx].startswith("-"):
+                flag = core[g_idx]
+                g_idx += 2 if flag in ("-C", "-c", "--git-dir", "--work-tree") else 1
+            g_sub = core[g_idx].lower() if g_idx < len(core) else ""
+            if g_sub == "format-patch" or (
+                g_sub == "diff" and ({"-p", "--patch", "--binary"} & tok_set)
+            ):
+                return EligibilityDecision(
+                    False, "apply_ready_patch", tuple(core[:6]), "preserve", "preserve"
+                )
+            if g_sub in _GIT_INSPECTION_SUBCMDS:
+                return EligibilityDecision(
+                    False, "source_inspection_command", tuple(core[:6]), "preserve", "preserve"
+                )
+        if exe in _INLINE_SCRIPT_RUNNERS:
+            if "-m" in core:
+                m_idx = core.index("-m")
+                mod_name = core[m_idx + 1].lower() if m_idx + 1 < len(core) else ""
+                if mod_name in _POSITIVE_PY_MODULES:
+                    saw_positive_runner = True
+                    continue
+            if any(flag in core for flag in ("-c", "-e", "--eval", "-p", "--print")):
+                saw_inline_script = True
+        if exe in _POSITIVE_NOISY_CMDS or (
+            exe in _POSITIVE_SUBCMD_RUNNERS and sub in _POSITIVE_SUBCMD_RUNNERS[exe]
+        ):
+            saw_positive_runner = True
 
-    return EligibilityDecision(True, "eligible_terminal_output", tuple(toks[:6]))
+    out_txt_probe = output_bytes.decode("utf-8", errors="replace")
+    if has_runtime_crash_noise(out_txt_probe, exit_code=exit_code):
+        return EligibilityDecision(
+            True, "runtime_crash_noise", first_non_nav_argv, "positive", obs_kind="runtime_crash"
+        )
+
+    if saw_inline_script:
+        return EligibilityDecision(
+            False, "inline_script_preserved", first_non_nav_argv, "preserve", "preserve"
+        )
+
+    if saw_positive_runner:
+        return EligibilityDecision(
+            True, "positive_noisy_command", first_non_nav_argv, "positive", obs_kind="terminal"
+        )
+
+    return EligibilityDecision(
+        True, "eligible_terminal_output", first_non_nav_argv, "uncertain", obs_kind="terminal"
+    )
 
 
 def _resolve_safe_cache_dir(workspace_dir: str | None) -> tuple[Path | None, str | None, str]:
@@ -480,11 +1068,13 @@ def process_adapter_tool_result(
     output_text: str = "",
     exit_code: int | None = None,
     workspace_dir: str | None = None,
+    cwd: str | None = None,
+    pattern: str = "",
     session_id: str = "",
     metadata: dict[str, Any] | None = None,
     max_bytes: int = DEFAULT_MAX_BYTES,
 ) -> dict[str, Any]:
-    """Process one host tool result through Phase G compression + H.3 short-output security."""
+    """Process one host tool result through unified Phase G/P.2 compaction + H.3 security."""
     t0 = time.perf_counter()
     raw_bytes = output_text.encode("utf-8", errors="replace")
     raw_len = len(raw_bytes)
@@ -492,9 +1082,44 @@ def process_adapter_tool_result(
         tool_name=tool_name,
         command=command,
         output_bytes=raw_bytes,
+        exit_code=exit_code,
         metadata=metadata,
     )
     if not dec.eligible:
+        # Preserve source-inspection / skipped command outputs verbatim, while redacting secrets.
+        if (
+            dec.reason
+            in (
+                "source_inspection_command",
+                "exact_stream_command",
+                "shell_loop_preserved",
+                "inline_script_preserved",
+                "small_search_preserved",
+            )
+            and _SECRET_HINT_RE.search(output_text)
+        ):
+            red = ProductionRedactor()
+            lines = output_text.splitlines(keepends=True)
+            red_out = "".join(red.redact_line(ln) for ln in lines)
+            if red.redaction_count > 0 and red_out != output_text:
+                out_b = len(red_out.encode("utf-8", "replace"))
+                return {
+                    "ok": True,
+                    "client": client,
+                    "modified": True,
+                    "bypassed": True,
+                    "reason": f"{dec.reason}_redacted",
+                    "redacted": True,
+                    "redacted_count": red.redaction_count,
+                    "byte_identical": False,
+                    "raw_bytes": raw_len,
+                    "output_bytes": out_b,
+                    "reduction_pct": round((1.0 - out_b / max(1, raw_len)) * 100.0, 2),
+                    "output": red_out,
+                    "recovery_handle": None,
+                    "recovery_status": "not_needed",
+                    "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                }
         return {
             "ok": True,
             "client": client,
@@ -508,10 +1133,287 @@ def process_adapter_tool_result(
             "output_bytes": raw_len,
             "reduction_pct": 0.0,
             "recovery_handle": None,
+            "recovery_status": "not_needed",
             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         }
 
     eff_cap = max(256, min(9_800, int(max_bytes)))
+    cdir, ws_id, safe_ws = _resolve_safe_cache_dir(workspace_dir)
+    eff_cwd = str(cwd or safe_ws)
+    safe_sid = session_id if re.fullmatch(r"[A-Za-z0-9_.:-]{4,128}", session_id or "") else ""
+
+    # Unified Phase P.2 search-flood compaction (native grep/glob & safe shell rg/grep >3 KiB).
+    if dec.obs_kind in ("search_tool", "shell_search"):
+        search_cap = min(eff_cap, SEARCH_DEFAULT_MAX_BYTES)
+        pre_s, rec_body = compact_search_output(
+            output_text,
+            tool_name=tool_name,
+            command=command,
+            pattern=pattern,
+            workspace_root=safe_ws,
+            exit_code=exit_code,
+            max_bytes=search_cap,
+            recovery_handle=None,
+            recovery_status="unavailable",
+        )
+        if pre_s.bypassed:
+            return {
+                "ok": True,
+                "client": client,
+                "modified": False,
+                "bypassed": True,
+                "reason": "unstructured_search_preserved",
+                "redacted": pre_s.redacted_count > 0,
+                "redacted_count": pre_s.redacted_count,
+                "byte_identical": True,
+                "raw_bytes": raw_len,
+                "output_bytes": raw_len,
+                "reduction_pct": 0.0,
+                "recovery_handle": None,
+                "recovery_status": "not_needed",
+                "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+            }
+
+        rec_h_s: str | None = None
+        rec_status = "unavailable"
+        if cdir is not None and ws_id is not None and pre_s.omitted_bytes > 0:
+            import secrets as _sec
+
+            cand_h = f"trun_{_sec.token_urlsafe(16)}"
+            rec_hint = f"{cand_h} --session {safe_sid}" if safe_sid else cand_h
+            rec_status = "partial" if pre_s.truncated_storage else "full"
+            final_s, _ = compact_search_output(
+                output_text,
+                tool_name=tool_name,
+                command=command,
+                pattern=pattern,
+                workspace_root=safe_ws,
+                exit_code=exit_code,
+                max_bytes=search_cap,
+                recovery_handle=rec_hint,
+                recovery_status=rec_status,
+            )
+            try:
+                rec_h_s = TerminalRecoveryStore(cdir).save(
+                    workspace_id=ws_id,
+                    argv=dec.argv or (tool_name,),
+                    cwd=eff_cwd,
+                    exit_code=int(exit_code or 0),
+                    fmt=final_s.fmt,
+                    raw_bytes=final_s.raw_bytes,
+                    compressed_bytes=final_s.compressed_bytes,
+                    redacted_count=final_s.redacted_count,
+                    omitted_bytes=final_s.omitted_bytes,
+                    redacted_body=rec_body,
+                    groups=[],
+                    truncated_storage=final_s.truncated_storage,
+                    session_id=safe_sid,
+                    handle=cand_h,
+                )
+            except Exception:
+                # P.2.8: If authorized recovery store fails, preserve original output safely.
+                return {
+                    "ok": True,
+                    "client": client,
+                    "modified": False,
+                    "bypassed": True,
+                    "reason": "recovery_storage_failed_preserved",
+                    "redacted": False,
+                    "redacted_count": 0,
+                    "byte_identical": True,
+                    "raw_bytes": raw_len,
+                    "output_bytes": raw_len,
+                    "reduction_pct": 0.0,
+                    "recovery_handle": None,
+                    "recovery_status": "unavailable",
+                    "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                }
+        else:
+            final_s = pre_s
+
+        out_md_s = final_s.markdown
+        out_len_s = len(out_md_s.encode("utf-8", "replace"))
+        if cdir is not None and ws_id is not None:
+            with contextlib.suppress(Exception):
+                from ontograph.intelligence.session_ledger import (
+                    SharedSessionLedger,
+                    resolve_session_identity,
+                )
+
+                s_id = resolve_session_identity(
+                    workspace_id=ws_id,
+                    host_app=client,
+                    host_session_id=safe_sid,
+                    trusted_source=_is_trusted_host_session(client, safe_sid),
+                )
+                SharedSessionLedger(cdir).record_metrics(
+                    s_id,
+                    retrieved_bytes=raw_len,
+                    serialized_bytes=out_len_s,
+                    model_visible_bytes=out_len_s,
+                    compression_in_bytes=raw_len,
+                    compression_out_bytes=out_len_s,
+                    hook_calls=1,
+                )
+            with contextlib.suppress(Exception):
+                from ontograph.mcp.observability import append_local_obs_event
+
+                append_local_obs_event(
+                    "hook.search",
+                    client=client,
+                    tool=tool_name,
+                    obs_kind=dec.obs_kind,
+                    raw_bytes=raw_len,
+                    out_bytes=out_len_s,
+                    modified=True,
+                )
+            with contextlib.suppress(Exception):
+                from ontograph.mcp.roi import WorkspaceROILedger
+
+                WorkspaceROILedger(cdir).record(
+                    bytes_delivered=out_len_s,
+                    original_output_bytes=raw_len,
+                    bytes_removed=max(0, raw_len - out_len_s),
+                    terminal_bytes_compressed=raw_len,
+                    log_bytes_distilled=raw_len,
+                )
+
+        return {
+            "ok": True,
+            "client": client,
+            "modified": True,
+            "bypassed": False,
+            "reason": dec.reason,
+            "fmt": final_s.fmt,
+            "exit_code": exit_code,
+            "redacted": final_s.redacted_count > 0,
+            "redacted_count": final_s.redacted_count,
+            "byte_identical": False,
+            "raw_bytes": raw_len,
+            "output_bytes": out_len_s,
+            "omitted_bytes": max(0, raw_len - out_len_s),
+            "omitted_groups": final_s.omitted_groups,
+            "reduction_pct": round((1.0 - out_len_s / max(1, raw_len)) * 100.0, 2),
+            "recovery_handle": rec_h_s,
+            "recovery_status": rec_status,
+            "output": out_md_s,
+            "metadata": final_s.metadata,
+            "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+        }
+
+    # Unified Phase P.2 runtime crash / inline-sourcemap sanitizer.
+    if dec.obs_kind == "runtime_crash":
+        crash_cap = min(eff_cap, 2_048)
+        pre_c, rec_body_c = sanitize_runtime_diagnostic(
+            output_text,
+            command=command,
+            workspace_root=safe_ws,
+            exit_code=exit_code,
+            max_bytes=crash_cap,
+            recovery_handle=None,
+            recovery_status="unavailable",
+        )
+        rec_h_c: str | None = None
+        rec_status_c = "unavailable"
+        if cdir is not None and ws_id is not None and pre_c.omitted_bytes > 0:
+            import secrets as _sec
+
+            cand_h = f"trun_{_sec.token_urlsafe(16)}"
+            rec_hint = f"{cand_h} --session {safe_sid}" if safe_sid else cand_h
+            rec_status_c = "partial" if pre_c.truncated_storage else "full"
+            final_c, _ = sanitize_runtime_diagnostic(
+                output_text,
+                command=command,
+                workspace_root=safe_ws,
+                exit_code=exit_code,
+                max_bytes=crash_cap,
+                recovery_handle=rec_hint,
+                recovery_status=rec_status_c,
+            )
+            try:
+                rec_h_c = TerminalRecoveryStore(cdir).save(
+                    workspace_id=ws_id,
+                    argv=dec.argv or (tool_name,),
+                    cwd=eff_cwd,
+                    exit_code=int(exit_code or 0),
+                    fmt=final_c.fmt,
+                    raw_bytes=final_c.raw_bytes,
+                    compressed_bytes=final_c.compressed_bytes,
+                    redacted_count=final_c.redacted_count,
+                    omitted_bytes=final_c.omitted_bytes,
+                    redacted_body=rec_body_c,
+                    groups=[],
+                    truncated_storage=final_c.truncated_storage,
+                    session_id=safe_sid,
+                    handle=cand_h,
+                )
+            except Exception:
+                return {
+                    "ok": True,
+                    "client": client,
+                    "modified": False,
+                    "bypassed": True,
+                    "reason": "recovery_storage_failed_preserved",
+                    "redacted": False,
+                    "redacted_count": 0,
+                    "byte_identical": True,
+                    "raw_bytes": raw_len,
+                    "output_bytes": raw_len,
+                    "reduction_pct": 0.0,
+                    "recovery_handle": None,
+                    "recovery_status": "unavailable",
+                    "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                }
+        else:
+            final_c = pre_c
+
+        out_md_c = final_c.markdown
+        out_len_c = len(out_md_c.encode("utf-8", "replace"))
+        if cdir is not None and ws_id is not None:
+            with contextlib.suppress(Exception):
+                from ontograph.mcp.observability import append_local_obs_event
+
+                append_local_obs_event(
+                    "hook.runtime_diagnostic",
+                    client=client,
+                    tool=tool_name,
+                    raw_bytes=raw_len,
+                    out_bytes=out_len_c,
+                    modified=True,
+                )
+            with contextlib.suppress(Exception):
+                from ontograph.mcp.roi import WorkspaceROILedger
+
+                WorkspaceROILedger(cdir).record(
+                    bytes_delivered=out_len_c,
+                    original_output_bytes=raw_len,
+                    bytes_removed=max(0, raw_len - out_len_c),
+                    terminal_bytes_compressed=raw_len,
+                    log_bytes_distilled=raw_len,
+                )
+        return {
+            "ok": True,
+            "client": client,
+            "modified": True,
+            "bypassed": False,
+            "reason": "runtime_crash_sanitized",
+            "fmt": final_c.fmt,
+            "exit_code": exit_code,
+            "redacted": final_c.redacted_count > 0,
+            "redacted_count": final_c.redacted_count,
+            "byte_identical": False,
+            "raw_bytes": raw_len,
+            "output_bytes": out_len_c,
+            "omitted_bytes": max(0, raw_len - out_len_c),
+            "omitted_groups": final_c.omitted_groups,
+            "reduction_pct": round((1.0 - out_len_c / max(1, raw_len)) * 100.0, 2),
+            "recovery_handle": rec_h_c,
+            "recovery_status": rec_status_c,
+            "output": out_md_c,
+            "metadata": final_c.metadata,
+            "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+        }
+
     # H.3: Small eligible output bypasses compression BUT still enforces ProductionRedactor.
     if raw_len <= SMALL_OUTPUT_BYPASS_BYTES and eff_cap >= SMALL_OUTPUT_BYPASS_BYTES:
         red = ProductionRedactor()
@@ -552,6 +1454,45 @@ def process_adapter_tool_result(
             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
         }
 
+    # P15.2: For uncertain commands, compress ONLY high-confidence noisy output.
+    if dec.command_confidence == "uncertain" and not _is_high_confidence_noisy_output(output_text):
+        red = ProductionRedactor()
+        lines = output_text.splitlines(keepends=True)
+        red_out = "".join(red.redact_line(ln) for ln in lines)
+        if red.redaction_count > 0 and red_out != output_text:
+            out_b = len(red_out.encode("utf-8", "replace"))
+            return {
+                "ok": True,
+                "client": client,
+                "modified": True,
+                "bypassed": True,
+                "reason": "uncertain_output_redacted",
+                "redacted": True,
+                "redacted_count": red.redaction_count,
+                "byte_identical": False,
+                "raw_bytes": raw_len,
+                "output_bytes": out_b,
+                "reduction_pct": round((1.0 - out_b / max(1, raw_len)) * 100.0, 2),
+                "output": red_out,
+                "recovery_handle": None,
+                "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+            }
+        return {
+            "ok": True,
+            "client": client,
+            "modified": False,
+            "bypassed": True,
+            "reason": "uncertain_or_source_output_preserved",
+            "redacted": False,
+            "redacted_count": 0,
+            "byte_identical": True,
+            "raw_bytes": raw_len,
+            "output_bytes": raw_len,
+            "reduction_pct": 0.0,
+            "recovery_handle": None,
+            "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+        }
+
     # Stream in bounded chunks through Phase G StreamingTerminalCompressor.
     comp = StreamingTerminalCompressor(
         argv=dec.argv,
@@ -565,9 +1506,8 @@ def process_adapter_tool_result(
     body_b, grps, trunc_st = comp.build_recovery_payload()
 
     rec_h: str | None = None
+    rec_status_t = "not_needed"
     rec_unavail_note = ""
-    cdir, ws_id, safe_cwd = _resolve_safe_cache_dir(workspace_dir)
-    safe_sid = session_id if re.fullmatch(r"[A-Za-z0-9_.:-]{4,128}", session_id or "") else ""
     if not pre.binary_detected and pre.omitted_bytes > 0:
         if cdir is not None and ws_id is not None:
             import secrets as _sec
@@ -579,7 +1519,7 @@ def process_adapter_tool_result(
                 rec_h = TerminalRecoveryStore(cdir).save(
                     workspace_id=ws_id,
                     argv=dec.argv or (tool_name,),
-                    cwd=safe_cwd,
+                    cwd=eff_cwd,
                     exit_code=int(exit_code or 0),
                     fmt=final.fmt,
                     raw_bytes=final.raw_bytes,
@@ -592,12 +1532,15 @@ def process_adapter_tool_result(
                     session_id=safe_sid,
                     handle=cand_h,
                 )
+                rec_status_t = "partial" if trunc_st else "full"
             except Exception:
                 rec_h = None
+                rec_status_t = "unavailable"
                 final = pre
                 rec_unavail_note = "\nNote: Recovery storage unavailable; omitted output not saved."
         else:
             final = pre
+            rec_status_t = "unavailable"
             rec_unavail_note = "\nNote: Recovery unavailable (no authorized workspace cache)."
     else:
         final = pre
@@ -622,6 +1565,7 @@ def process_adapter_tool_result(
                 delta_info = ledger.record_and_diff_terminal_run(
                     s_ident,
                     argv=dec.argv or (tool_name,),
+                    cwd=eff_cwd,
                     exit_code=int(exit_code or 0),
                     fmt=final.fmt,
                     groups=grps,
@@ -707,6 +1651,7 @@ def process_adapter_tool_result(
         "omitted_groups": final.omitted_groups,
         "reduction_pct": round((1.0 - out_len / max(1, raw_len)) * 100.0, 2),
         "recovery_handle": rec_h,
+        "recovery_status": rec_status_t,
         "session_delta": delta_info if delta_info.get("has_previous") else None,
         "output": out_md,
         "metadata": final.metadata,
@@ -892,21 +1837,51 @@ def _handle_session_event(client: str, payload: dict[str, Any]) -> dict[str, Any
     if ev == "context_sync":
         if not ident.can_share_cross_surface:
             return {"ok": True, "modified": False}
-        retained = payload.get("retained_call_ids")
-        vis_res = ledger.sync_visible_call_ids(
-            ident,
-            [str(x) for x in retained] if isinstance(retained, list) else (),
-        )
+        retained_raw = payload.get("retained_call_ids")
+        retained_list = [str(x) for x in retained_raw] if isinstance(retained_raw, list) else []
         exp_mask = bool(payload.get("experimental_masking", False))
+        cache_aware = bool(payload.get("cache_aware_masking", False))
         obs_raw = payload.get("observations")
-        mask_plan = plan_observation_masking(
-            obs_raw if isinstance(obs_raw, list) else (),
-            enabled=exp_mask,
-        )
+        ed_raw = payload.get("edited_paths")
+        ed_paths = [str(x) for x in ed_raw] if isinstance(ed_raw, list) else []
+        if cache_aware:
+            mask_plan = plan_observation_masking(
+                obs_raw if isinstance(obs_raw, list) else (),
+                enabled=exp_mask,
+                min_observations=int(payload.get("min_observations") or 6),
+                keep_recent=int(payload.get("keep_recent") or 4),
+                checkpoint_stride=int(payload.get("checkpoint_stride") or 4),
+                min_obs_bytes=int(payload.get("min_obs_bytes") or 1_000),
+                min_batch_bytes=int(payload.get("min_batch_bytes") or 6_000),
+                require_recovery_for_shell=True,
+                edited_paths=ed_paths,
+                include_stale_reads=bool(payload.get("include_stale_reads", True)),
+                include_stale_searches=bool(payload.get("include_stale_searches", True)),
+            )
+        else:
+            mask_plan = plan_observation_masking(
+                obs_raw if isinstance(obs_raw, list) else (),
+                enabled=exp_mask,
+                edited_paths=ed_paths,
+            )
+        # Finding E: Immediately drop visibility of any masked call IDs from the shared ledger.
+        masked_set = set(mask_plan.get("masked_ids") or ())
+        eff_retained = [cid for cid in retained_list if cid not in masked_set]
+        vis_res = ledger.sync_visible_call_ids(ident, eff_retained)
         if mask_plan.get("saved_bytes", 0) > 0:
             ledger.record_metrics(
                 ident, masking_saved_bytes=int(mask_plan["saved_bytes"])
             )
+            with contextlib.suppress(Exception):
+                from ontograph.mcp.observability import append_local_obs_event
+
+                append_local_obs_event(
+                    "hook.context_mask",
+                    client=client,
+                    masked_count=int(mask_plan.get("masked_count", 0)),
+                    saved_bytes=int(mask_plan.get("saved_bytes", 0)),
+                    checkpoint=int(mask_plan.get("checkpoint", 0)),
+                )
         return {
             "ok": True,
             "modified": bool(mask_plan.get("replacements")),
@@ -946,6 +1921,8 @@ def handle_hook_stdin(
                 else None
             ),
             workspace_dir=str(payload.get("workspace") or "") or None,
+            cwd=str(payload.get("cwd") or "") or None,
+            pattern=str(payload.get("pattern") or ""),
             session_id=str(payload.get("session_id") or ""),
             metadata=payload.get("metadata") if isinstance(payload.get("metadata"), dict) else None,
             max_bytes=int(payload.get("max_bytes") or max_bytes),
@@ -987,16 +1964,18 @@ def render_opencode_plugin_js(
     cmd_json = json.dumps(command)
     prefix_json = json.dumps(list(command_prefix_args))
     secret_re_json = json.dumps(_SECRET_HINT_RE.pattern.removeprefix("(?i)"))
-    skip_re_json = json.dumps(
-        r"^\s*(?:(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*(?:env\s+)*)"
-        r"(?:(?:\S*/)?(?:ontograph(?:-mcp)?\s+(?:run|recover|compress)|"
-        r"rtk|context-mode|vim|nvim|nano|vi|less|more|top|htop|ssh|"
-        r"cat|head|tail|base64|xxd|hexdump|od|jq|yq))\b"
-    )
+    src_cmds_json = json.dumps(sorted(_SOURCE_INSPECTION_CMDS | _INTERACTIVE_CMDS | _WRAPPED_CMDS))
+    search_cmds_json = json.dumps(sorted(_SHELL_SEARCH_CMDS))
+    unsafe_s_flags_json = json.dumps(sorted(_UNSAFE_SEARCH_FLAGS))
+    git_skip_json = json.dumps(sorted(_GIT_INSPECTION_SUBCMDS))
+    nav_cmds_json = json.dumps(sorted(_SHELL_NAV_CMDS))
+    wrap_cmds_json = json.dumps(sorted(_SHELL_WRAPPER_CMDS))
+    loop_kw_json = json.dumps(sorted(_SHELL_LOOP_KW))
+    inline_run_json = json.dumps(sorted(_INLINE_SCRIPT_RUNNERS))
     return "\n".join(
         [
             ADAPTER_MANAGED_MARKER,
-            "// Thin OpenCode v2 post-execution adapter delegating to OntoGraph Phase G.",
+            "// Thin OpenCode v2 post-execution adapter delegating to OntoGraph Phase G/P.2.",
             "// Preserves native execution, permissions, exit codes, and metadata (zero reruns).",
             'import { spawn } from "child_process";',
             "",
@@ -1004,10 +1983,159 @@ def render_opencode_plugin_js(
             f"const OG_PREFIX = {prefix_json};",
             f"const MAX_BYTES = {int(max_bytes)};",
             f"const BYPASS_BYTES = {SMALL_OUTPUT_BYPASS_BYTES};",
+            f"const SEARCH_MIN_BYTES = {SEARCH_COMPACT_MIN_BYTES};",
+            f"const SEARCH_MIN_LINES = {SEARCH_COMPACT_MIN_LINES};",
             "const TIMEOUT_MS = 5000;",
             'const TERM_TOOLS = new Set(["shell", "bash"]);',
+            'const SEARCH_TOOLS = new Set(["grep", "glob"]);',
             f"const SECRET_HINT_RE = new RegExp({secret_re_json}, 'i');",
-            f"const SKIP_CMD_RE = new RegExp({skip_re_json}, 'i');",
+            'const INLINE_SM_RE = /\\/\\/#\\s*sourceMappingURL=data:[^;\\s]+;base64,/i;',
+            f"const PRESERVE_CMDS = new Set({src_cmds_json});",
+            f"const SHELL_SEARCH_CMDS = new Set({search_cmds_json});",
+            f"const UNSAFE_SEARCH_FLAGS = new Set({unsafe_s_flags_json});",
+            f"const GIT_SKIP = new Set({git_skip_json});",
+            f"const NAV_CMDS = new Set({nav_cmds_json});",
+            f"const WRAP_CMDS = new Set({wrap_cmds_json});",
+            f"const LOOP_KW = new Set({loop_kw_json});",
+            f"const INLINE_RUN = new Set({inline_run_json});",
+            "",
+            "function splitShellPipelines(cmd) {",
+            "  const groups = []; let pipe = [], buf = '', inS = false, inD = false, esc = false;",
+            "  for (let i = 0; i < cmd.length; i++) {",
+            "    const ch = cmd[i];",
+            "    if (esc) { buf += ch; esc = false; continue; }",
+            "    if (ch === '\\\\' && !inS) { buf += ch; esc = true; continue; }",
+            "    if (ch === \"'\" && !inD) { inS = !inS; buf += ch; continue; }",
+            "    if (ch === '\"' && !inS) { inD = !inD; buf += ch; continue; }",
+            "    if (!inS && !inD) {",
+            "      if (ch === ';' || ch === '\\n' || ((ch === '&' || ch === '|')",
+            "          && cmd[i + 1] === ch)) {",
+            "        const s = buf.trim(); if (s) pipe.push(s);",
+            "        if (pipe.length) { groups.push(pipe); pipe = []; }",
+            "        buf = ''; if (ch === '&' || ch === '|') i++; continue;",
+            "      }",
+            "      if (ch === '|') {",
+            "        const s = buf.trim(); if (s) pipe.push(s); buf = ''; continue;",
+            "      }",
+            "    }",
+            "    buf += ch;",
+            "  }",
+            "  const t = buf.trim(); if (t) pipe.push(t);",
+            "  if (pipe.length) groups.push(pipe);",
+            "  return groups;",
+            "}",
+            "",
+            "function stripWrappers(toks) {",
+            "  let idx = 0;",
+            "  while (idx < toks.length) {",
+            "    const t = toks[idx];",
+            "    const bn = t.split('/').pop().toLowerCase();",
+            "    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(t)) { idx++; continue; }",
+            "    if (WRAP_CMDS.has(bn)) {",
+            "      idx++; while (idx < toks.length && toks[idx].startsWith('-')) idx++; continue;",
+            "    }",
+            '    if (bn === "timeout") {',
+            "      idx++; while (idx < toks.length && toks[idx].startsWith('-')) idx++;",
+            "      idx++; continue;",
+            "    }",
+            "    break;",
+            "  }",
+            "  return toks.slice(idx);",
+            "}",
+            "",
+            "function isGitSub(core, target) {",
+            '  if (!core.length || core[0].split("/").pop().toLowerCase() !== "git") return false;',
+            "  let gi = 1;",
+            "  while (gi < core.length && core[gi].startsWith('-')) {",
+            '    gi += (core[gi] === "-C" || core[gi] === "-c") ? 2 : 1;',
+            "  }",
+            '  return (core[gi] || "").toLowerCase() === target;',
+            "}",
+            "",
+            "function hasUnsafeSearchFlags(core) {",
+            "  for (let i = 1; i < core.length; i++) {",
+            "    const tok = core[i];",
+            "    if (UNSAFE_SEARCH_FLAGS.has(tok)) return true;",
+            '    if (tok.startsWith("-A") || tok.startsWith("-B") || tok.startsWith("-C")',
+            '        || tok.startsWith("--context=") || tok.startsWith("--replace=")) return true;',
+            '    if (tok.startsWith("-") && !tok.startsWith("--") && tok.length > 2',
+            "        && /[clLv0]/.test(tok.slice(1))) return true;",
+            "  }",
+            "  return false;",
+            "}",
+            "",
+            "function isSafeShellSearch(cmd) {",
+            '  if (!cmd || cmd.includes("ONTOGRAPH_RAW=1")) return false;',
+            "  let sawSearch = false;",
+            "  for (const pipe of splitShellPipelines(cmd)) {",
+            "    let stageIdx = 0, startedSearch = false;",
+            "    for (const seg of pipe) {",
+            "      const toks = seg.split(/\\s+/).filter(Boolean);",
+            "      if (!toks.length) continue;",
+            "      const fLow = toks[0].toLowerCase();",
+            '      if (LOOP_KW.has(fLow) || fLow === "do" || fLow === "done") return false;',
+            "      const core = stripWrappers(toks);",
+            "      if (!core.length) continue;",
+            "      const exe = core[0].split('/').pop().toLowerCase();",
+            "      if (NAV_CMDS.has(exe)) continue;",
+            '      const isS = SHELL_SEARCH_CMDS.has(exe) || isGitSub(core, "grep");',
+            "      if (stageIdx === 0) {",
+            "        if (!isS || hasUnsafeSearchFlags(core)) return false;",
+            "        startedSearch = true; sawSearch = true;",
+            "      } else {",
+            "        if (isS) { if (hasUnsafeSearchFlags(core)) return false; }",
+            '        else if ((exe === "head" || exe === "tail") && startedSearch) {}',
+            "        else return false;",
+            "      }",
+            "      stageIdx++;",
+            "    }",
+            "  }",
+            "  return sawSearch;",
+            "}",
+            "",
+            "function classifyShellFast(cmd) {",
+            '  if (!cmd) return "other";',
+            '  if (cmd.includes("ONTOGRAPH_RAW=1")) return "preserve";',
+            "  if (isSafeShellSearch(cmd)) return \"search\";",
+            "  let hasInline = false;",
+            "  for (const pipe of splitShellPipelines(cmd)) {",
+            "    for (const seg of pipe) {",
+            "      const toks = seg.split(/\\s+/).filter(Boolean);",
+            "      if (!toks.length) continue;",
+            "      const fLow = toks[0].toLowerCase();",
+            '      if (LOOP_KW.has(fLow) || fLow === "do" || fLow === "done") return "preserve";',
+            "      const core = stripWrappers(toks);",
+            "      if (!core.length) continue;",
+            "      const exe = core[0].split('/').pop().toLowerCase();",
+            '      const sub = (core[1] || "").toLowerCase();',
+            "      if (NAV_CMDS.has(exe)) continue;",
+            '      if ((exe === "ontograph" || exe === "ontograph-mcp")',
+            '          && (sub === "run" || sub === "recover" || sub === "compress")) {',
+            '        return "preserve";',
+            "      }",
+            '      if (PRESERVE_CMDS.has(exe)) return "preserve";',
+            '      if (exe === "git") {',
+            "        let gi = 1;",
+            "        while (gi < core.length && core[gi].startsWith('-')) {",
+            '          gi += (core[gi] === "-C" || core[gi] === "-c") ? 2 : 1;',
+            "        }",
+            '        if (GIT_SKIP.has((core[gi] || "").toLowerCase())) return "preserve";',
+            "      }",
+            "      if (INLINE_RUN.has(exe)) {",
+            '        if (!core.includes("-m")',
+            '            && core.some((a) => a === "-c" || a === "-e" || a === "--eval")) {',
+            "          hasInline = true;",
+            "        }",
+            "      }",
+            "    }",
+            "  }",
+            '  return hasInline ? "inline" : "other";',
+            "}",
+            "",
+            "function shouldPreserveCmd(cmd) {",
+            "  const k = classifyShellFast(cmd);",
+            '  return k === "preserve" || k === "inline" || k === "search";',
+            "}",
             "",
             "function runHook(payload) {",
             "  return new Promise((resolve) => {",
@@ -1042,15 +2170,19 @@ def render_opencode_plugin_js(
             "  });",
             "}",
             "",
-            "function applyText(event, text, partIdx) {",
+            "function applyText(event, text, partIndices) {",
             "  const c = event.result.content;",
-            "  if (Array.isArray(c) && partIdx >= 0) {",
-            "    event.result.content = c.map((p, i) => (i === partIdx ? { ...p, text } : p));",
+            "  if (Array.isArray(c) && partIndices.length > 0) {",
+            "    const firstIdx = partIndices[0];",
+            "    const dropSet = new Set(partIndices.slice(1));",
+            "    event.result.content = c",
+            "      .map((p, i) => (i === firstIdx ? { ...p, text } : p))",
+            "      .filter((_p, i) => !dropSet.has(i));",
             '  } else if (typeof c === "string") {',
             "    event.result.content = text;",
             "  }",
             "  const o = event.result.output;",
-            '  if (o && typeof o === "object" && "output" in o) {',
+            '  if (o && !Array.isArray(o) && typeof o === "object" && "output" in o) {',
             "    event.result.output = { ...o, output: text };",
             '  } else if (typeof o === "string") {',
             "    event.result.output = text;",
@@ -1062,14 +2194,16 @@ def render_opencode_plugin_js(
             "  async setup(ctx) {",
             "    const loc = (ctx && ctx.location) || {};",
             '    const wsDir = loc.directory || (loc.project && loc.project.canonical) || "";',
-            '    const EXP_MASK = process.env.ONTOGRAPH_EXPERIMENTAL_MASKING === "1";',
+            '    const EXP_MASK = process.env.ONTOGRAPH_EXPERIMENTAL_MASKING === "1"',
+            '      || process.env.ONTOGRAPH_OBSERVATION_MASKING === "1";',
             "    const sessions = new Map();",
             "    const getSt = (sid) => {",
             "      let st = sessions.get(sid);",
             "      if (!st) {",
             "        if (sessions.size >= 32) sessions.delete(sessions.keys().next().value);",
             "        st = { files: new Set(), edited: new Set(), failedCmds: new Set(),",
-            '          pendingMcp: "", pendingMcpTool: "", lastVisSig: "" };',
+            "          trackedCalls: new Set(), confirmedCalls: new Set(),",
+            "          pendingMcps: [], maskedMap: new Map(), lastMaskLen: 0 };",
             "        sessions.set(sid, st);",
             "      }",
             "      return st;",
@@ -1077,18 +2211,23 @@ def render_opencode_plugin_js(
             '    const EDIT_TOOLS = new Set(["edit", "write", "patch"]);',
             "    const extractText = (res) => {",
             "      const c = res && res.content;",
-            '      let raw = "", partIdx = -1;',
+            "      const partIndices = [];",
+            '      let raw = "";',
             "      if (Array.isArray(c)) {",
-            "        partIdx = c.findIndex(",
-            '          (p) => p && p.type === "text" && typeof p.text === "string",',
-            "        );",
-            "        if (partIdx >= 0) raw = c[partIdx].text;",
+            "        const parts = [];",
+            "        c.forEach((p, i) => {",
+            '          if (p && p.type === "text" && typeof p.text === "string") {',
+            "            partIndices.push(i); parts.push(p.text);",
+            "          }",
+            "        });",
+            '        if (parts.length) raw = parts.join("\\n");',
             '      } else if (typeof c === "string") { raw = c; }',
             "      const o = res && res.output;",
-            '      if (!raw && o && typeof o === "object" && typeof o.output === "string") {',
+            '      if (!raw && o && !Array.isArray(o) && typeof o === "object"',
+            '          && typeof o.output === "string") {',
             "        raw = o.output;",
             "      }",
-            "      return { raw, partIdx };",
+            "      return { raw, partIndices };",
             "    };",
             '    await ctx.tool.hook("execute.after", async (event) => {',
             '      if (!event || event.status !== "completed" || !event.result) return;',
@@ -1113,25 +2252,34 @@ def render_opencode_plugin_js(
             "        const { raw } = extractText(event.result);",
             "        if (!raw || !st) return;",
             "        if (event.codemode) {",
-            "          st.pendingMcp = raw; st.pendingMcpTool = tool; return;",
+            "          st.pendingMcps.push({ raw, tool });",
+            "          if (st.pendingMcps.length > 8) st.pendingMcps.shift();",
+            "          return;",
             "        }",
             "        const r = await runHook({",
             '          event: "mcp_observe", output: raw, call_id: String(event.id || ""),',
             "          indirect: false, tool_name: tool, workspace: wsDir, session_id: sid,",
             "        });",
-            "        if (r && Array.isArray(r.paths)) r.paths.forEach((p) => st.files.add(p));",
+            "        if (r && Array.isArray(r.paths)) {",
+            "          r.paths.forEach((p) => st.files.add(p));",
+            "          if (r.paths.length > 0 && event.id) st.trackedCalls.add(String(event.id));",
+            "        }",
             "        return;",
             "      }",
-            '      if (tool === "execute" && st && st.pendingMcp) {',
-            "        const rawMcp = st.pendingMcp;",
-            "        const mcpTool = st.pendingMcpTool;",
-            '        st.pendingMcp = "";',
-            '        st.pendingMcpTool = "";',
-            "        const r = await runHook({",
-            '          event: "mcp_observe", output: rawMcp, call_id: String(event.id || ""),',
-            "          indirect: true, tool_name: mcpTool, workspace: wsDir, session_id: sid,",
-            "        });",
-            "        if (r && Array.isArray(r.paths)) r.paths.forEach((p) => st.files.add(p));",
+            '      if (tool === "execute" && st && st.pendingMcps.length > 0) {',
+            "        const queued = st.pendingMcps.splice(0, st.pendingMcps.length);",
+            "        for (const item of queued) {",
+            "          const r = await runHook({",
+            '            event: "mcp_observe", output: item.raw, call_id: String(event.id || ""),',
+            "            indirect: true, tool_name: item.tool, workspace: wsDir, session_id: sid,",
+            "          });",
+            "          if (r && Array.isArray(r.paths)) {",
+            "            r.paths.forEach((p) => st.files.add(p));",
+            "            if (r.paths.length > 0 && event.id) {",
+            "              st.trackedCalls.add(String(event.id));",
+            "            }",
+            "          }",
+            "        }",
             "        return;",
             "      }",
             '      if (tool === "read" && st && !m.ontograph_deduped) {',
@@ -1151,15 +2299,41 @@ def render_opencode_plugin_js(
             "        if (!isTracked && rBytes <= BYPASS_BYTES) return;",
             "        const res = await runHook({",
             '          event: "native_read", path: fp, line_start: ls, line_end: le,',
-            '          content: o.content, explicit_full: explicitFull,',
+            "          content: o.content, explicit_full: explicitFull,",
             '          call_id: String(event.id || ""), workspace: wsDir, session_id: sid,',
             "        });",
-            "        if (res && res.ok && res.path) st.files.add(res.path);",
+            "        if (res && res.ok && res.path) {",
+            "          st.files.add(res.path);",
+            "          if (event.id) st.trackedCalls.add(String(event.id));",
+            "        }",
             '        if (res && res.ok && res.modified && typeof res.output === "string") {',
-            "          const { partIdx } = extractText(event.result);",
-            "          applyText(event, res.output, partIdx);",
+            "          const { partIndices } = extractText(event.result);",
+            "          applyText(event, res.output, partIndices);",
             "          event.result.output = { ...o, content: res.output };",
             "          event.result.metadata = { ...m, ontograph_deduped: true };",
+            "        }",
+            "        return;",
+            "      }",
+            "      if (SEARCH_TOOLS.has(tool)) {",
+            "        if (m.ontograph_compressed || m.rtk_compressed",
+            "            || m.context_mode_compressed) return;",
+            "        const { raw, partIndices } = extractText(event.result);",
+            "        if (!raw) return;",
+            '        const rawBytes = Buffer.byteLength(raw, "utf8");',
+            "        const hasSecret = SECRET_HINT_RE.test(raw);",
+            '        const lineCnt = raw.split("\\n").length;',
+            "        if (rawBytes <= SEARCH_MIN_BYTES && lineCnt <= SEARCH_MIN_LINES",
+            "            && !hasSecret) return;",
+            '        const pat = String(inp.pattern || inp.query || "");',
+            "        const res = await runHook({",
+            "          tool, command: pat, pattern: pat, output: raw,",
+            "          workspace: wsDir, cwd: wsDir, session_id: sid,",
+            "          metadata: m, max_bytes: MAX_BYTES,",
+            "        });",
+            "        if (res && res.ok === true && res.modified",
+            '            && typeof res.output === "string") {',
+            "          applyText(event, res.output, partIndices);",
+            "          event.result.metadata = { ...m, ontograph_compressed: true };",
             "        }",
             "        return;",
             "      }",
@@ -1168,30 +2342,36 @@ def render_opencode_plugin_js(
             "        return;",
             "      }",
             '      const cmd = typeof inp.command === "string" ? inp.command : "";',
-            '      if (SKIP_CMD_RE.test(cmd) || cmd.includes("ONTOGRAPH_RAW=1")) return;',
-            "      const { raw, partIdx } = extractText(event.result);",
+            "      const { raw, partIndices } = extractText(event.result);",
             "      if (!raw) return;",
             '      const rawBytes = Buffer.byteLength(raw, "utf8");',
             "      const hasSecret = SECRET_HINT_RE.test(raw);",
-            "      if (rawBytes <= BYPASS_BYTES && !hasSecret) return;",
             "      const o = event.result.output;",
             '      const exitCode = (o && typeof o === "object" && typeof o.exitCode === "number")',
             '        ? o.exitCode : (typeof m.exit === "number" ? m.exit : null);',
+            "      const kind = classifyShellFast(cmd);",
+            '      if (kind === "preserve" && !hasSecret) return;',
+            '      if (kind === "search" && rawBytes <= SEARCH_MIN_BYTES && !hasSecret) return;',
+            "      const hasCrash = INLINE_SM_RE.test(raw)",
+            "        || (exitCode !== null && exitCode !== 0 && rawBytes > BYPASS_BYTES);",
+            '      if (kind === "inline" && !hasCrash && !hasSecret) return;',
+            "      if (rawBytes <= BYPASS_BYTES && !hasSecret && !INLINE_SM_RE.test(raw)) return;",
             '      const wd = (typeof inp.workdir === "string" && inp.workdir)',
             "        ? inp.workdir : wsDir;",
             "      const res = await runHook({",
             "        tool, command: cmd, output: raw, exit_code: exitCode,",
-            "        workspace: wd, session_id: sid, metadata: m, max_bytes: MAX_BYTES,",
+            "        workspace: wsDir, cwd: wd, session_id: sid,",
+            "        metadata: m, max_bytes: MAX_BYTES,",
             "      });",
             "      if (!res || res.ok !== true) {",
             "        if (hasSecret) {",
             '          const msg = "[OntoGraph adapter error: suspected secret suppressed]";',
-            "          applyText(event, msg, partIdx);",
+            "          applyText(event, msg, partIndices);",
             "        }",
             "        return;",
             "      }",
             '      if (!res.modified || typeof res.output !== "string") return;',
-            "      applyText(event, res.output, partIdx);",
+            "      applyText(event, res.output, partIndices);",
             "      event.result.metadata = { ...m, ontograph_compressed: true };",
             "    });",
             '    if (ctx.session && typeof ctx.session.hook === "function") {',
@@ -1200,7 +2380,10 @@ def render_opencode_plugin_js(
             "        if (!sid) return;",
             "        const st = getSt(sid);",
             "        st.files.clear();",
-            '        st.lastVisSig = "";',
+            "        st.trackedCalls.clear();",
+            "        st.confirmedCalls.clear();",
+            "        st.maskedMap.clear();",
+            "        st.lastMaskLen = 0;",
             '        await runHook({ event: "compaction", workspace: wsDir, session_id: sid });',
             "      });",
             '      await ctx.session.hook("context", async (c) => {',
@@ -1215,27 +2398,53 @@ def render_opencode_plugin_js(
             "            }",
             "          }",
             "        }",
-            "        const ids = trParts.map((p) => String(p.id));",
-            '        const sig = ids.join(",");',
-            "        const needVis = st.files.size > 0 && sig !== st.lastVisSig;",
-            "        const needMask = EXP_MASK && trParts.length >= 4;",
+            "        // Re-apply previously frozen masks in 0 ms for stable KV prefix.",
+            "        if (EXP_MASK && st.maskedMap.size > 0) {",
+            "          for (const p of trParts) {",
+            "            const frozen = st.maskedMap.get(String(p.id));",
+            '            if (typeof frozen === "string" && p.result',
+            '                && typeof p.result === "object") {',
+            "              p.result = { ...p.result, value: frozen };",
+            "            }",
+            "          }",
+            "        }",
+            "        const ids = trParts.map((p) => String(p.id))",
+            "          .filter((id) => !st.maskedMap.has(id));",
+            "        const idSet = new Set(ids);",
+            "        let trackedChanged = false;",
+            "        for (const tid of st.trackedCalls) {",
+            "          if (idSet.has(tid) && !st.confirmedCalls.has(tid)) trackedChanged = true;",
+            "          if (!idSet.has(tid) && st.confirmedCalls.has(tid)) trackedChanged = true;",
+            "        }",
+            "        const needVis = st.files.size > 0 && trackedChanged;",
+            "        const needMask = EXP_MASK && trParts.length >= 6",
+            "          && (trParts.length - st.lastMaskLen) >= 4;",
             "        if (!needVis && !needMask) return;",
-            "        st.lastVisSig = sig;",
+            "        for (const tid of st.trackedCalls) {",
+            "          if (idSet.has(tid)) st.confirmedCalls.add(tid);",
+            "          else st.confirmedCalls.delete(tid);",
+            "        }",
             "        const obs = needMask ? trParts.map((p) => ({",
             '          id: String(p.id), name: String(p.name || ""),',
             '          text: (p.result && typeof p.result.value === "string")',
             '            ? p.result.value : "",',
             "        })) : [];",
+            "        if (needMask) st.lastMaskLen = trParts.length;",
             "        const res = await runHook({",
             '          event: "context_sync", workspace: wsDir, session_id: sid,',
-            "          retained_call_ids: ids, experimental_masking: EXP_MASK, observations: obs,",
+            "          retained_call_ids: ids, experimental_masking: EXP_MASK,",
+            "          cache_aware_masking: true, edited_paths: Array.from(st.edited),",
+            "          observations: obs,",
             "        });",
             "        const reps = res && res.masking && res.masking.replacements;",
             '        if (EXP_MASK && reps && typeof reps === "object") {',
             "          for (const p of trParts) {",
-            "            const rep = reps[String(p.id)];",
+            "            const cid = String(p.id);",
+            "            const rep = reps[cid];",
             '            if (typeof rep === "string" && p.result',
             '                && typeof p.result === "object") {',
+            "              st.maskedMap.set(cid, rep);",
+            "              st.confirmedCalls.delete(cid);",
             "              p.result = { ...p.result, value: rep };",
             "            }",
             "          }",

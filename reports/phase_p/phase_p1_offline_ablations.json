@@ -1,0 +1,212 @@
+{
+  "schema_version": "phase_p1_offline_ablations_v1",
+  "generated_at_utc": "2026-12-27T12:55:24Z",
+  "t5_vague_prompt": "In `drizzle-orm`, when database column names are automatically converted to camel-case for a table whose schema defines uppercase underscore-separated property keys (for example `FIRST_NAME`, `CREATED_AT`, `ORDER_TOTAL_CENTS`, or `HTTP_STATUS_CODE`), the generated SQL column identifiers come out malformed with uppercase tails (`firstNAME`, `createdAT`, `orderTOTALCENTS`, `httpSTATUSCODE`) instead of proper lower-camel-case (`firstName`, `createdAt`, `orderTotalCents`, `httpStatusCode`). Existing snake-case and standard lowercase conversion behavior must remain intact. Investigate, fix the root cause, and run the relevant vitest tests.",
+  "token_estimator_note": "response_tokens_utf8_div4_est is an offline structural proxy only, NEVER live provider tokens.",
+  "stages": {
+    "V0_v210": {
+      "stage": "V0_v210",
+      "scipy_loaded": true,
+      "torch_loaded": false,
+      "peak_rss_kib": 140376,
+      "compact_tools_list_bytes": 1827,
+      "server_instructions_bytes": 523,
+      "opencode_rules_bytes": 1491,
+      "expand_context_ids_alias_ok": false,
+      "cases": [
+        {
+          "id": "T1_parsePgArray",
+          "is_error": false,
+          "cold_ms": 1068.76,
+          "warm_ms": 316.38,
+          "response_bytes": 4246,
+          "response_tokens_utf8_div4_est": 1061.5,
+          "inline_target_files": "1/1",
+          "all_target_files_inline": true,
+          "all_target_symbols_present": true,
+          "has_folded_span": true,
+          "has_verification_section": false,
+          "verification_target_hit": false
+        },
+        {
+          "id": "T2_inlineParams_escapeString",
+          "is_error": false,
+          "cold_ms": 635.82,
+          "warm_ms": 429.58,
+          "response_bytes": 1961,
+          "response_tokens_utf8_div4_est": 490.2,
+          "inline_target_files": "1/3",
+          "all_target_files_inline": false,
+          "all_target_symbols_present": false,
+          "has_folded_span": false,
+          "has_verification_section": false,
+          "verification_target_hit": false
+        },
+        {
+          "id": "T2_dot_path",
+          "is_error": true,
+          "cold_ms": 3.08,
+          "warm_ms": 2.82,
+          "response_bytes": 135,
+          "response_tokens_utf8_div4_est": 33.8,
+          "inline_target_files": "0/3",
+          "all_target_files_inline": false,
+          "all_target_symbols_present": false,
+          "has_folded_span": false,
+          "has_verification_section": false,
+          "verification_target_hit": false
+        },
+        {
+          "id": "T5_vague_camelCase",
+          "is_error": false,
+          "cold_ms": 545.53,
+          "warm_ms": 451.68,
+          "response_bytes": 4249,
+          "response_tokens_utf8_div4_est": 1062.2,
+          "inline_target_files": "1/1",
+          "all_target_files_inline": true,
+          "all_target_symbols_present": true,
+          "has_folded_span": true,
+          "has_verification_section": false,
+          "verification_target_hit": false
+        }
+      ]
+    },
+    "P0_phase_p": {
+      "stage": "P0_phase_p",
+      "scipy_loaded": false,
+      "torch_loaded": false,
+      "peak_rss_kib": 122288,
+      "compact_tools_list_bytes": 1827,
+      "server_instructions_bytes": 291,
+      "opencode_rules_bytes": 617,
+      "expand_context_ids_alias_ok": false,
+      "cases": [
+        {
+          "id": "T1_parsePgArray",
+          "is_error": false,
+          "cold_ms": 667.68,
+          "warm_ms": 309.42,
+          "response_bytes": 4556,
+          "response_tokens_utf8_div4_est": 1139.0,
+          "inline_target_files": "1/1",
+          "all_target_files_inline": true,
+          "all_target_symbols_present": true,
+          "has_folded_span": false,
+          "has_verification_section": false,
+          "verification_target_hit": false
+        },
+        {
+          "id": "T2_inlineParams_escapeString",
+          "is_error": false,
+          "cold_ms": 670.67,
+          "warm_ms": 441.12,
+          "response_bytes": 4461,
+          "response_tokens_utf8_div4_est": 1115.2,
+          "inline_target_files": "2/3",
+          "all_target_files_inline": false,
+          "all_target_symbols_present": true,
+          "has_folded_span": false,
+          "has_verification_section": false,
+          "verification_target_hit": false
+        },
+        {
+          "id": "T2_dot_path",
+          "is_error": true,
+          "cold_ms": 3.43,
+          "warm_ms": 3.12,
+          "response_bytes": 135,
+          "response_tokens_utf8_div4_est": 33.8,
+          "inline_target_files": "0/3",
+          "all_target_files_inline": false,
+          "all_target_symbols_present": false,
+          "has_folded_span": false,
+          "has_verification_section": false,
+          "verification_target_hit": false
+        },
+        {
+          "id": "T5_vague_camelCase",
+          "is_error": false,
+          "cold_ms": 472.45,
+          "warm_ms": 374.18,
+          "response_bytes": 4395,
+          "response_tokens_utf8_div4_est": 1098.8,
+          "inline_target_files": "1/1",
+          "all_target_files_inline": true,
+          "all_target_symbols_present": true,
+          "has_folded_span": false,
+          "has_verification_section": false,
+          "verification_target_hit": false
+        }
+      ]
+    },
+    "P1_phase_p1": {
+      "stage": "P1_phase_p1",
+      "scipy_loaded": false,
+      "torch_loaded": false,
+      "peak_rss_kib": 122428,
+      "compact_tools_list_bytes": 1858,
+      "server_instructions_bytes": 291,
+      "opencode_rules_bytes": 617,
+      "expand_context_ids_alias_ok": true,
+      "cases": [
+        {
+          "id": "T1_parsePgArray",
+          "is_error": false,
+          "cold_ms": 771.74,
+          "warm_ms": 381.94,
+          "response_bytes": 3640,
+          "response_tokens_utf8_div4_est": 910.0,
+          "inline_target_files": "1/1",
+          "all_target_files_inline": true,
+          "all_target_symbols_present": true,
+          "has_folded_span": false,
+          "has_verification_section": true,
+          "verification_target_hit": true
+        },
+        {
+          "id": "T2_inlineParams_escapeString",
+          "is_error": false,
+          "cold_ms": 488.59,
+          "warm_ms": 382.96,
+          "response_bytes": 2896,
+          "response_tokens_utf8_div4_est": 724.0,
+          "inline_target_files": "3/3",
+          "all_target_files_inline": true,
+          "all_target_symbols_present": true,
+          "has_folded_span": false,
+          "has_verification_section": true,
+          "verification_target_hit": true
+        },
+        {
+          "id": "T2_dot_path",
+          "is_error": false,
+          "cold_ms": 532.77,
+          "warm_ms": 504.61,
+          "response_bytes": 2896,
+          "response_tokens_utf8_div4_est": 724.0,
+          "inline_target_files": "3/3",
+          "all_target_files_inline": true,
+          "all_target_symbols_present": true,
+          "has_folded_span": false,
+          "has_verification_section": true,
+          "verification_target_hit": true
+        },
+        {
+          "id": "T5_vague_camelCase",
+          "is_error": false,
+          "cold_ms": 751.33,
+          "warm_ms": 430.5,
+          "response_bytes": 3600,
+          "response_tokens_utf8_div4_est": 900.0,
+          "inline_target_files": "1/1",
+          "all_target_files_inline": true,
+          "all_target_symbols_present": true,
+          "has_folded_span": false,
+          "has_verification_section": true,
+          "verification_target_hit": true
+        }
+      ]
+    }
+  }
+}

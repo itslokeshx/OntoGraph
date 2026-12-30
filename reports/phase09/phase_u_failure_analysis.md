@@ -1,6 +1,6 @@
 # Phase U — Ablation Results & Failure Analysis
 
-Source receipt: [phase_u_benchmarks.json](file:///home/loki/Code/OntoGraph/reports/phase09/phase_u_benchmarks.json).
+Source receipt: [phase_u_benchmarks.json](phase_u_benchmarks.json).
 
 ## Measured `U2` (`light_c1`) vs `U3` (`bundled compact_gnn`)
 - **Local multi-file vague bug (`"unexpected tax miscalculation when subtotal fails check"`):**

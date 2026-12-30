@@ -919,6 +919,12 @@ def _field_mask(
         possible = [(i, vs) for i, (_, vs) in enumerate(variants) if any(v in lowered for v in vs)]
         if not possible:
             mask = 0
+        elif value.isascii():
+            mask = sum(
+                1 << i
+                for i, vs in possible
+                if any(_variant_in_doc_fast(value, lowered, v) for v in vs)
+            )
         else:
             tokens = _extract_doc_tokens(value)
             mask = sum(1 << i for i, vs in possible if any(v in tokens for v in vs))
@@ -1284,9 +1290,14 @@ def extract_dir_path_segments(rel_path: str) -> tuple[str, ...]:
 
 
 def extract_query_path_tokens(query_text: str) -> set[str]:
-    """Extract lowercase query tokens (including singularized forms) for path-segment matching."""
+    """Extract lowercase query tokens (whole, split, and singularized) for path-segment matching."""
     toks: set[str] = set()
     for raw in re.findall(r"[A-Za-z0-9_]+", query_text):
+        raw_low = raw.lower()
+        if len(raw_low) >= 3 and raw_low not in _STOPWORDS:
+            toks.add(raw_low)
+            if len(raw_low) >= 4 and raw_low.endswith("s") and not raw_low.endswith("ss"):
+                toks.add(raw_low[:-1])
         for sub in _CAMEL_RE.sub(" ", raw).replace("_", " ").split():
             low = sub.lower()
             if len(low) >= 2 and low not in _STOPWORDS:

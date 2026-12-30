@@ -1,6 +1,6 @@
 # Phase R — Production Model Loading & Routing Verification
 
-- **Deterministic trusted precedence (`resolve_compact_gnn_bundle_source` in [config.py](file:///home/loki/Code/OntoGraph/src/ontograph/inference/config.py)):**
+- **Deterministic trusted precedence (`resolve_compact_gnn_bundle_source` in [config.py](../../src/ontograph/inference/config.py)):**
   1. `config.compact_gnn_bundle_dir` (`explicit_bundle_override`)
   2. `ONTOGRAPH_COMPACT_GNN_MODEL_DIR` (`env_bundle_override`)
   3. `config.model_root` (`explicit_model_root`)

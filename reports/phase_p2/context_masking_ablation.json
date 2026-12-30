@@ -1,0 +1,46 @@
+{
+  "schema_version": "phase_p2_context_masking_ablation.v1",
+  "note": "Offline replay simulation on saved Phase P.1 observations (NOT live provider token savings).",
+  "sessions": {
+    "R1A": {
+      "turns": 13,
+      "v3_cum_obs_replay_bytes": 176647,
+      "v5_cum_obs_replay_bytes": 151667,
+      "incremental_replay_reduction_pct": 14.14,
+      "checkpoints_fired": 1,
+      "masked_observation_count": 2,
+      "est_one_time_cache_miss_bytes": 17247,
+      "net_utility_bytes_avoided_minus_miss": 7733
+    },
+    "R2A": {
+      "turns": 15,
+      "v3_cum_obs_replay_bytes": 310406,
+      "v5_cum_obs_replay_bytes": 310406,
+      "incremental_replay_reduction_pct": 0.0,
+      "checkpoints_fired": 0,
+      "masked_observation_count": 0,
+      "est_one_time_cache_miss_bytes": 0,
+      "net_utility_bytes_avoided_minus_miss": 0
+    },
+    "R2C": {
+      "turns": 13,
+      "v3_cum_obs_replay_bytes": 348207,
+      "v5_cum_obs_replay_bytes": 288687,
+      "incremental_replay_reduction_pct": 17.09,
+      "checkpoints_fired": 1,
+      "masked_observation_count": 1,
+      "est_one_time_cache_miss_bytes": 17665,
+      "net_utility_bytes_avoided_minus_miss": 41855
+    },
+    "R5C": {
+      "turns": 9,
+      "v3_cum_obs_replay_bytes": 84394,
+      "v5_cum_obs_replay_bytes": 84394,
+      "incremental_replay_reduction_pct": 0.0,
+      "checkpoints_fired": 0,
+      "masked_observation_count": 0,
+      "est_one_time_cache_miss_bytes": 0,
+      "net_utility_bytes_avoided_minus_miss": 0
+    }
+  }
+}

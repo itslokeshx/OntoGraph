@@ -42,12 +42,23 @@ def _layer_norm(
     return np.asarray(normed * weight + bias, dtype=np.float32)
 
 
+def _erf_numpy_f32(x: np.ndarray) -> np.ndarray:
+    """Pure-NumPy float32 erf via Abramowitz & Stegun 7.1.26 (max abs err < 2e-7, zero SciPy)."""
+    x64 = np.asarray(x, dtype=np.float64)
+    sign = np.sign(x64)
+    ax = np.abs(x64)
+    t = 1.0 / (1.0 + 0.3275911 * ax)
+    poly = t * (
+        0.254829592
+        + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))
+    )
+    return np.asarray(sign * (1.0 - poly * np.exp(-ax * ax)), dtype=np.float32)
+
+
 def _gelu(x: np.ndarray) -> np.ndarray:
     global _ERF_FN
     if _ERF_FN is None:
-        from scipy.special import erf
-
-        _ERF_FN = erf
+        _ERF_FN = _erf_numpy_f32
     half = np.float32(0.5)
     one = np.float32(1.0)
     return np.asarray(half * x * (one + _ERF_FN(x * _INV_SQRT2)), dtype=np.float32)

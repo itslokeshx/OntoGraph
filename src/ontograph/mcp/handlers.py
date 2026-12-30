@@ -555,8 +555,29 @@ def _authorize_caller(state: MCPAppState, workspace_id: str) -> str | None:
     )
 
 
+def _is_workspace_root_alias(raw_path: str) -> bool:
+    s = raw_path.strip()
+    return s in ("", ".", "./", ".\\")
+
+
 def _filter_paths(state: MCPAppState, paths: list[str]) -> list[str]:
-    return [state.authorizer.validate_relative_path(p, allow_missing=True) for p in paths]
+    """Validate caller-supplied scope paths, normalizing harmless workspace-root aliases."""
+    out: list[str] = []
+    for raw in paths:
+        s = raw.strip()
+        if _is_workspace_root_alias(s):
+            # "." / "./" means whole workspace (no subdirectory restriction).
+            continue
+        # Strip harmless leading "./" or trailing "/" while rejecting traversal/absolute/secrets.
+        norm_in = s
+        while norm_in.startswith("./"):
+            norm_in = norm_in[2:]
+        if norm_in != "/" and norm_in.endswith("/"):
+            norm_in = norm_in.rstrip("/")
+        if _is_workspace_root_alias(norm_in):
+            continue
+        out.append(state.authorizer.validate_relative_path(norm_in, allow_missing=True))
+    return out
 
 
 def _effective_session_scope(
@@ -955,6 +976,7 @@ def _build_bug_evidence_bundle(
     snap_ex, _st_ex = state.open_snapshot(check_live=False)
     try:
         from ontograph.context_packing.selection import (
+            _fast_doc_tokens,
             build_file_skeleton,
             query_identifiers,
             select_spans,
@@ -1004,6 +1026,11 @@ def _build_bug_evidence_bundle(
             for c in loc.candidates[:2]
             if c.path in pool_paths and (c.rank == 1 or "recovery" in c.channels)
         }
+        compound_ids = {
+            tok.lower()
+            for tok in tokenize_query_terms(query_text)
+            if len(tok) >= 6 and ("_" in tok or any(ch.isupper() for ch in tok[1:]))
+        }
         by_file: dict[str, list[Any]] = {}
         choices = select_spans(
             snap_ex,
@@ -1011,6 +1038,7 @@ def _build_bug_evidence_bundle(
             q_terms,
             frame_by_path,
             identifiers=query_identifiers(query_text) | set(symbols),
+            compound_identifiers=compound_ids,
             ranks={c.path: c.rank for c in loc.candidates},
             deadline=deadline,
             fallback_paths=fb_paths,
@@ -1114,10 +1142,15 @@ def _build_bug_evidence_bundle(
         primary_choice = choices[0] if choices else None
 
         deep_budget = pol.max_bytes >= 8000
-        short_lines_prim = 240 if md_deep else (220 if deep_budget else 25)
-        short_bytes_prim = 6800 if md_deep else (6000 if deep_budget else 900)
-        short_lines_sec = 210 if md_deep else (190 if deep_budget else 25)
-        short_bytes_sec = 6000 if md_deep else (5000 if deep_budget else 900)
+        md_bal = state.config.wire_format == "markdown" and pol.max_bytes >= 3600
+        short_lines_prim = 240 if md_deep else (220 if deep_budget else (130 if md_bal else 25))
+        short_bytes_prim = (
+            6800 if md_deep else (6000 if deep_budget else (2600 if md_bal else 900))
+        )
+        short_lines_sec = 210 if md_deep else (190 if deep_budget else (50 if md_bal else 25))
+        short_bytes_sec = (
+            6000 if md_deep else (5000 if deep_budget else (1200 if md_bal else 900))
+        )
 
         from ontograph.context_packing.excerpts import compact_verbose_docstrings
 
@@ -1217,11 +1250,7 @@ def _build_bug_evidence_bundle(
                         or len(choice.lines[ls_o - 1].encode()) > item_cap
                     )
                 )
-                c_terms = {
-                    t.lower()
-                    for t in tokenize_query_terms(f"{choice.name} {text_o}")
-                    if t.lower() in q_terms
-                }
+                c_terms = _fast_doc_tokens(f"{choice.path} {choice.name} {text_o}") & q_terms
                 sp_obj = EvidenceSpan(
                     path=choice.path,
                     snapshot_id=loc.snapshot_id,
@@ -1240,6 +1269,7 @@ def _build_bug_evidence_bundle(
                     incomplete_line=inc_o,
                     folded=folded_o,
                 )
+                ch_short_low = (choice.name.rsplit(".", 1)[-1] if choice.name else "").lower()
                 plan_candidates.append(
                     PlanCandidate(
                         key=f"{choice.path}:{choice.name or ls_o}:{ls_o}",
@@ -1250,6 +1280,9 @@ def _build_bug_evidence_bundle(
                         connected=is_prim or choice.path in connected_paths or choice.anchored,
                         is_primary=is_prim,
                         base_score=choice.score,
+                        is_exact_query_symbol=bool(
+                            ch_short_low and ch_short_low in compound_ids
+                        ),
                     )
                 )
                 if whole_o:
@@ -1262,7 +1295,7 @@ def _build_bug_evidence_bundle(
                 else (0.35 if deep_budget else 0.45)
             )
             sib_cap = 3200 if md_deep else (2400 if deep_budget else 1800)
-            is_top12_file = cand_rank_map.get(choice.path, 99) <= 2 or idx_c < 2
+            is_top12_file = cand_rank_map.get(choice.path, 99) <= 3 or idx_c < 3
             top12_sib_added = 0
             for alt in ([] if ex_item[5] else by_file.get(choice.path, ())[1:sib_lim]):
                 if alt.start == choice.start and alt.end == choice.end:
@@ -1295,6 +1328,10 @@ def _build_bug_evidence_bundle(
                         expand_short_bytes=480,
                         max_lines=alt_max_lines,
                     )
+                    # Avoid polluting balanced multi-file budgets with oversized folded siblings
+                    # when the primary span in this file is already complete.
+                    if alt_f and ex_item[4] and not md_deep:
+                        continue
                     if alt_txt:
                         alt_did_comp = False
                         if md_deep and not alt_f:
@@ -1315,11 +1352,8 @@ def _build_bug_evidence_bundle(
                             and (alt_ls == alt_le)
                             and (alt.end > alt.start)
                         )
-                        a_terms = {
-                            t.lower()
-                            for t in tokenize_query_terms(f"{alt.name} {alt_txt}")
-                            if t.lower() in q_terms
-                        }
+                        a_terms = _fast_doc_tokens(f"{choice.path} {alt.name} {alt_txt}") & q_terms
+                        alt_short_low = (alt.name.rsplit(".", 1)[-1] if alt.name else "").lower()
                         plan_candidates.append(
                             PlanCandidate(
                                 key=f"{choice.path}:{alt.name or alt_ls}:{alt_ls}",
@@ -1347,6 +1381,9 @@ def _build_bug_evidence_bundle(
                                 connected=choice.path in connected_paths,
                                 is_primary=False,
                                 base_score=alt.score,
+                                is_exact_query_symbol=bool(
+                                    alt_short_low and alt_short_low in compound_ids
+                                ),
                             )
                         )
 
@@ -1427,13 +1464,7 @@ def _build_bug_evidence_bundle(
                         continue
                     seen_callee_spans.add((c_ls, c_le))
                     raw_snip = "\n".join(host_ch.lines[c_ls - 1 : c_le])
-                    q_hits_n = len(
-                        {
-                            t.lower()
-                            for t in tokenize_query_terms(f"{qn_c} {raw_snip}")
-                            if t.lower() in q_terms
-                        }
-                    )
+                    q_hits_n = len(_fast_doc_tokens(f"{qn_c} {raw_snip}") & q_terms)
                     is_priv_c = sn_c.startswith("_") and not (
                         sn_c.startswith("__") and sn_c.endswith("__")
                     )
@@ -1477,11 +1508,7 @@ def _build_bug_evidence_bundle(
                     ):
                         continue
                     bundled_keys.add((c_ls, c_le))
-                    c_terms_b = {
-                        t.lower()
-                        for t in tokenize_query_terms(f"{qn} {c_txt}")
-                        if t.lower() in q_terms
-                    }
+                    c_terms_b = _fast_doc_tokens(f"{host_path} {qn} {c_txt}") & q_terms
                     sel_sc = by_file_score_map.get((c_ls, c_le))
                     if sel_sc is not None:
                         callee_base_sc = max(1.0, sel_sc)
@@ -1630,11 +1657,7 @@ def _build_bug_evidence_bundle(
                     if not seg_txt.strip():
                         continue
                     existing_keys.add(k_x)
-                    x_terms = {
-                        t.lower()
-                        for t in tokenize_query_terms(f"{n_qn} {seg_txt}")
-                        if t.lower() in q_terms
-                    }
+                    x_terms = _fast_doc_tokens(f"{nbr_path} {n_qn} {seg_txt}") & q_terms
                     plan_candidates.append(
                         PlanCandidate(
                             key=k_x,
@@ -1772,7 +1795,36 @@ def _build_bug_evidence_bundle(
                 ).fetchone()
                 is None
             )
-            is_high_conf = top1_is_rank1 and (explicit_hit or cand_dom or sel_dom)
+            prim_cand_obj = next((c for c in plan_candidates if c.is_primary), plan_candidates[0])
+            non_gen_q = {
+                t
+                for t in q_terms
+                if len(t) >= 3
+                and t
+                not in {
+                    "error",
+                    "err",
+                    "bug",
+                    "issue",
+                    "value",
+                    "data",
+                    "result",
+                    "string",
+                    "param",
+                }
+            }
+            other_adds_novel = any(
+                bool((c.concepts & non_gen_q) - prim_cand_obj.concepts)
+                for c in plan_candidates
+                if c.path != prim_cand_obj.path and c.file_rank <= 3
+            )
+            whole_covers_q = (
+                bool(prim_cand_obj.span.whole_file)
+                and bool(non_gen_q)
+                and not other_adds_novel
+                and (len(prim_cand_obj.concepts & non_gen_q) / len(non_gen_q)) >= 0.70
+            )
+            is_high_conf = top1_is_rank1 and (explicit_hit or cand_dom or sel_dom or whole_covers_q)
             planned = plan_evidence_bundle(
                 plan_candidates,
                 max_evidence_bytes=ev_budget,
@@ -2129,12 +2181,15 @@ def handle_locate_bug(
     eff_dl_mono, rem_ms = _effective_request_deadline(state, deadline_monotonic)
     req_mode = args.mode or state.config.default_bug_mode
     ctrl = state.adaptive_controller
+    route_explicit_paths = tuple(
+        p for p in args.paths if not _is_workspace_root_alias(p)
+    )
     decision = ctrl.decide(
         RouteRequest(
             query=args.query,
             tool_name="locate_bug",
             task_type=task_type,
-            explicit_paths=tuple(args.paths),
+            explicit_paths=route_explicit_paths,
             explicit_symbols=tuple(args.symbols),
             explicit_routes=tuple(args.routes),
             log=args.log,
@@ -2465,7 +2520,7 @@ def handle_locate_bug(
         elif (
             loc.retrieval_status == "OK"
             and not (loc.input_summary or {}).get("has_stack_frames")
-            and not args.paths
+            and not safe_paths
             and not args.symbols
         ):
             explicit_ids = [
@@ -2544,6 +2599,55 @@ def handle_locate_bug(
         rm_dirty = int(ready_meta.get("dirty_count", 0) or 0)
         if rm_fresh == "verified" and any("stale" in n.lower() for n in ev_notes):
             rm_fresh = "stale"
+        explicit_opt_out_tests = (
+            "include_tests" in args.model_fields_set and not args.include_tests
+        )
+        ver_hint_dict: dict[str, Any] | None = None
+        if (
+            not explicit_opt_out_tests
+            and state.config.wire_format == "markdown"
+            and loc.retrieval_status in ("OK", "WEAK_EVIDENCE")
+            and loc.snapshot_id
+            and (extra_spans or loc.candidates)
+            and time.monotonic() < eff_dl_mono
+        ):
+            try:
+                from ontograph.intelligence.verification import build_verification_hints
+
+                snap_vh, _st_vh = state.open_snapshot(
+                    check_live=False,
+                    session_scope=session_scope,
+                )
+                try:
+                    t_paths_vh = list(extra_spans.keys())[:3] or [
+                        c.path for c in loc.candidates[:3]
+                    ]
+                    t_syms_vh: list[str] = []
+                    for sp_l in extra_spans.values():
+                        for sp_i in sp_l:
+                            if sp_i.qualname and sp_i.qualname not in t_syms_vh:
+                                t_syms_vh.append(sp_i.qualname)
+                    for es in args.symbols:
+                        if es and es not in t_syms_vh:
+                            t_syms_vh.append(es)
+                    vh_dl = time.perf_counter() + min(
+                        0.12, max(0.02, eff_dl_mono - time.monotonic())
+                    )
+                    vh_obj = build_verification_hints(
+                        snap_vh,
+                        state.authorizer.root,
+                        target_paths=t_paths_vh,
+                        target_symbols=t_syms_vh,
+                        graph_tests=rel_tests,
+                        deadline=vh_dl,
+                    )
+                    if vh_obj is not None:
+                        ver_hint_dict = vh_obj.to_compact_dict()
+                finally:
+                    snap_vh.close()
+            except Exception:
+                ver_hint_dict = None
+
         doc, raw, _ = pack_bug_localization(
             loc,
             pack_pol,
@@ -2556,6 +2660,7 @@ def handle_locate_bug(
             already_in_context=already_in_ctx,
             freshness=rm_fresh,
             dirty_count=rm_dirty,
+            verification_hint=ver_hint_dict,
         )
         if state.config.wire_format == "markdown":
             from ontograph.context_packing.markdown_renderer import (
@@ -2565,7 +2670,7 @@ def handle_locate_bug(
 
             doc, _pre_md = cap_bug_markdown_doc(
                 doc,
-                omit_tests=not args.include_tests,
+                omit_tests=explicit_opt_out_tests,
                 edit_ready=True,
                 line_numbers=True,
                 max_bytes=min(MAX_INLINE_MARKDOWN_BYTES, pack_pol.max_bytes),
@@ -2728,7 +2833,7 @@ def handle_locate_bug(
             output_mode=mode,
             protocol_version=protocol_version,
             wire_format=state.config.wire_format,
-            omit_tests=not args.include_tests,
+            omit_tests=explicit_opt_out_tests,
             max_bytes=pack_pol.max_bytes,
         )
         deliv_b = (
@@ -3290,7 +3395,7 @@ def handle_expand_context(
             principal = _authorize_caller(state, ws_id)
             res = state.expansions.expand(
                 snap,
-                token=args.handle,
+                token=args.resolved_handle,
                 workspace_id=ws_id,
                 principal_id=principal,
                 line_start=args.line_start,
@@ -3302,7 +3407,7 @@ def handle_expand_context(
             )
         finally:
             snap.close()
-        fam_id = state.expansions.handle_family_id(args.handle)
+        fam_id = state.expansions.handle_family_id(args.resolved_handle)
         doc, raw, _ = pack_expansion_result(res, pol)
         eff_exp_scope = _effective_session_scope(
             state, session_scope, res.workspace_id, principal

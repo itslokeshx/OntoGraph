@@ -1,0 +1,58 @@
+{
+  "schema_version": "phase_p2_search_compaction_evaluation.v1",
+  "false_compression_gate": {
+    "tested": 18,
+    "false_compressions": 0,
+    "passed": true
+  },
+  "real_session_observations": [
+    {
+      "source_trial": "R2C",
+      "tool": "shell",
+      "command_or_pattern": "rg -n \"mapToDriverValue|class Param|BigInt|bigint\" drizzle-orm/src/sql drizzle-orm/src/*/columns | head -100",
+      "fmt": "search",
+      "raw_bytes": 10489,
+      "compacted_bytes": 1834,
+      "reduction_pct": 82.52,
+      "core_p50_ms": 1.066,
+      "core_p95_ms": 1.235,
+      "has_recovery_handle": true
+    },
+    {
+      "source_trial": "R2C",
+      "tool": "shell",
+      "command_or_pattern": "rg -n \"toQuery\\(\" drizzle-orm/src/*-core/dialect.ts | head -50; rg -n \"sqlToQuery\" drizzle-orm/src | head -50",
+      "fmt": "search",
+      "raw_bytes": 6495,
+      "compacted_bytes": 1734,
+      "reduction_pct": 73.3,
+      "core_p50_ms": 0.879,
+      "core_p95_ms": 1.186,
+      "has_recovery_handle": true
+    },
+    {
+      "source_trial": "R2C",
+      "tool": "shell",
+      "command_or_pattern": "./node_modules/.bin/tsx -e '\nimport { sql } from \"./drizzle-orm/src/sql/sql.ts\";\nimport { PgDialect } from \"./drizzle-or",
+      "fmt": "runtime_diagnostic",
+      "raw_bytes": 5862,
+      "compacted_bytes": 653,
+      "reduction_pct": 88.86,
+      "core_p50_ms": 0.179,
+      "core_p95_ms": 0.279,
+      "has_recovery_handle": true
+    },
+    {
+      "source_trial": "R5C",
+      "tool": "grep",
+      "command_or_pattern": "camelCase|camel",
+      "fmt": "search",
+      "raw_bytes": 7059,
+      "compacted_bytes": 1774,
+      "reduction_pct": 74.87,
+      "core_p50_ms": 1.086,
+      "core_p95_ms": 1.367,
+      "has_recovery_handle": true
+    }
+  ]
+}

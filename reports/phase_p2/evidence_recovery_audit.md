@@ -1,0 +1,13 @@
+# Phase P.2 Evidence Recovery & Safety Audit
+
+## Recovery Guarantees Verified
+1. **No silent loss on compaction:** `compact_search_output` and `sanitize_runtime_diagnostic` persist full omitted payloads in `TerminalRecoveryStore` under the canonical workspace cache directory (`workspace: wsDir`, fixing subpackage `workdir` fragmentation) whenever `omitted_bytes > 0`.
+2. **Recovery-write failure safety:** If `TerminalRecoveryStore.save` raises an error or returns unavailable, the adapter preserves the original verbatim output instead of dropping unrecoverable evidence.
+3. **Conservative `require_recovery_for_shell=True`:** `plan_observation_masking` refuses to mask historical shell observations unless a valid `ontograph recover trun_...` handle is present in the message. Verified in live trial `E2_CM_MASK`, where unrecoverable `sed`/`cat` outputs remained untouched (`hook_context_mask_events=0`).
+4. **Active-edit & failure protection:** `plan_observation_masking` preserves `edit`/`write`/`patch` confirmations, observations referencing `edited_paths`, failed test/command outputs, and the `keep_recent` window.
+5. **Cross-surface visibility consistency:** When `context_sync` masks a tool call ID, that ID is immediately excluded from `retained_call_ids` passed to `ledger.sync_visible_call_ids`, preventing future deduplication against observations no longer visible to the model.
+6. **Zero false compression on source reads (`0/18`):** Verified offline in [search_compaction_evaluation.json](search_compaction_evaluation.json) across `cat`, `head`, `tail`, `sed`, `awk`, `nl`, `bat`, `git diff`, `git show`, `git status`, `git log`, `jq`, `ls`, shell loops, and non-crashing inline scripts.
+7. **Command key collision hardening:** `normalize_command_key(argv, *, cwd="")` now includes `cwd` and preserves up to 64 arguments including test filter flags (`-k`, `-t`, `--grep`), preventing distinct commands from sharing recovery/dedup identities.
+8. **Code Mode queue safety:** Replaced single-slot `pendingMcp` with `pendingMcps: []` FIFO queue (bounded to 8 entries) in `ontograph.js` so multiple MCP calls inside one `execute` block never overwrite each other.
+9. **Multi-block text extraction:** `extractText` / `applyText` join and replace all text content blocks cleanly without clobbering structured array `event.result.output` fields on native `grep`/`glob`.
+10. **Remaining documented limitation:** Native shell `sed`/`cat` reads do not carry `trun_*` handles and are not folded by `hook.native_read`; adding a read-only file-range parser for `sed -n 'a,bp'` could be explored separately if safe against shell pipelines/quoting.
