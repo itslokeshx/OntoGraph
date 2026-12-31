@@ -593,8 +593,19 @@ def pack_bug_localization(
                         )
                     )
                     if clipped_ex:
-                        out_ls = sp0.line_start if not was_clipped else sp0.line_start + c_ls - 1
-                        out_le = sp0.line_end if not was_clipped else sp0.line_start + c_le - 1
+                        # Folded spans contain non-contiguous lines with fold markers, so
+                        # offsetting sp0.line_start by clipped line index would corrupt line
+                        # ranges; preserve the honest enclosing range when sp0.folded is True.
+                        out_ls = (
+                            sp0.line_start
+                            if (not was_clipped or sp0.folded)
+                            else sp0.line_start + c_ls - 1
+                        )
+                        out_le = (
+                            sp0.line_end
+                            if (not was_clipped or sp0.folded)
+                            else sp0.line_start + c_le - 1
+                        )
                         item_d["ls"] = out_ls
                         item_d["le"] = out_le
                         if c.path == primary:

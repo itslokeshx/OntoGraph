@@ -152,7 +152,7 @@ def _marginal_utility(
     if (
         not cand.is_primary
         and cand.span.provenance != "anchor"
-        and (cand.span.kind or "").lower() in _PASSIVE_KIND_NAMES
+        and _is_passive_field_only_container(cand)
     ):
         u -= 9.0
     if (
@@ -175,8 +175,27 @@ def same_path_check(cand: PlanCandidate, covered_paths: set[str]) -> bool:
     return cand.path in covered_paths
 
 
+def _is_passive_field_only_container(cand: PlanCandidate) -> bool:
+    """Detect tiny field-only type/struct declarations (e.g., Go structs mapped to 'class')."""
+    kind_low = (cand.span.kind or "").lower()
+    if kind_low in _PASSIVE_KIND_NAMES:
+        return True
+    if kind_low != "class":
+        return False
+    text = cand.span.text or ""
+    non_empty = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    if len(non_empty) > 6:
+        return False
+    if "(" in text or "=>" in text:
+        return False
+    return not any(
+        kw in text
+        for kw in ("if ", "for ", "while ", "switch ", "return", "throw ", "raise ", "try ")
+    )
+
+
 def _is_behavioral_rank1_floor(cand: PlanCandidate) -> bool:
-    if (cand.span.kind or "").lower() in _PASSIVE_KIND_NAMES:
+    if _is_passive_field_only_container(cand):
         return False
     return _is_substantive_span(cand)
 
@@ -245,7 +264,7 @@ def plan_evidence_bundle(
         c.path != primary.path
         and c.source_category == "production"
         and _is_substantive_span(c)
-        and (c.span.kind or "").lower() not in _PASSIVE_KIND_NAMES
+        and not _is_passive_field_only_container(c)
         and (
             ((c.connected or c.is_cross_file_neighbor) and bool(c.concepts - covered_concepts))
             or (
@@ -524,7 +543,7 @@ def plan_evidence_bundle(
                     continue
                 if spans_per_file.get(cand.path, 0) >= fill_cap:
                     continue
-                if (cand.span.kind or "").lower() in _PASSIVE_KIND_NAMES:
+                if _is_passive_field_only_container(cand):
                     continue
                 if cand.span.folded:
                     continue

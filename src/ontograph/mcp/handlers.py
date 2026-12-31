@@ -1356,19 +1356,20 @@ def _build_bug_evidence_bundle(
                     expand_short_lines=25,
                     expand_short_bytes=900,
                 )
+            prim_multifile_cap = 3200 if deep_budget else (1850 if p3.causal_evidence else 2100)
             if (
                 is_prim
                 and want_bundle
-                and not folded_o
+                and (p3.causal_evidence or not folded_o)
                 and not ex_item[5]
                 and len(choices) >= 2
                 and ex_item[2]
                 and not ex_item[4]
-                and len(ex_item[2].encode("utf-8", "replace")) > (3200 if deep_budget else 2100)
+                and len(ex_item[2].encode("utf-8", "replace")) > prim_multifile_cap
             ):
                 ls_o, le_o, text_o, red_o, comp_o, whole_o, folded_o = (
                     choice.render_with_folding(
-                        min(item_cap, 3200 if deep_budget else 2100),
+                        min(item_cap, prim_multifile_cap),
                         query_terms=q_terms,
                         expand_short_lines=exp_lines,
                         expand_short_bytes=exp_bytes,
