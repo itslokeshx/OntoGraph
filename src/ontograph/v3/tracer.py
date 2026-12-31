@@ -635,22 +635,23 @@ def trace_causal_evidence(
         return any(op in sym.short_name.lower() for op in intent.operations)
 
     for si in range(n_symptoms):
-        # Cap at 2 seeds per file so one noun-heavy file cannot monopolize all seed slots!
+        # Allow up to 3 distinct seeds per file (e.g., ui_handler + validator + flow) so one
+        # helper function cannot drop the component's handler or validator!
         raw_seeds = retrieval.symbol_seeds_by_symptom.get(si, [])
         sym_seeds: list[RankedSymbolCandidate] = []
         per_file_seed: dict[str, int] = defaultdict(int)
         for sc in raw_seeds:
-            if per_file_seed[sc.symbol.file_path] >= 2:
+            if per_file_seed[sc.symbol.file_path] >= 3:
                 continue
             per_file_seed[sc.symbol.file_path] += 1
             sym_seeds.append(sc)
             if len(sym_seeds) >= 14:
                 break
-        for sc in sym_seeds:
+        for idx_seed, sc in enumerate(sym_seeds):
             sym = sc.symbol
             decl_cls = sym.qualname.rsplit(".", 1)[0] if "." in sym.qualname else ""
             dirs: list[Literal["forward", "backward"]] = ["forward"]
-            if sym.symbol_role in (
+            if idx_seed < 2 or sym.symbol_role in (
                 "constructor_validator",
                 "validator",
                 "repo_mutation",
@@ -995,6 +996,53 @@ def trace_causal_evidence(
                 )
                 if rel_sp is not None:
                     spans = [*spans, rel_sp]
+
+            # Attach direct verified `validator` / `constructor_validator` companions called by
+            # this step (e.g., component form submit guard or constructor validation before use)
+            # when not already present on this branch!
+            branch_nids = {s.symbol.node_id for s in steps_t}
+            step_st = TraversalState(
+                symbol=st_item.symbol,
+                declaring_scope=st_item.symbol.file_path,
+                concrete_receiver=st_item.concrete_receiver,
+                type_args=(),
+                callsite_line=st_item.symbol.line_start,
+                direction="forward",
+                role=st_item.role,
+                symptom_idx=si,
+                depth=0,
+                score=0.0,
+            )
+            companion_added = 0
+            for cb in _get_forward_bindings(step_st):
+                if companion_added >= 2 or budget_state["bodies_parsed"] >= cfg_b.max_bodies_parsed:
+                    break
+                if cb.status != "verified" or not cb.target_options:
+                    continue
+                ct = cb.target_options[0]
+                if ct.node_id in branch_nids:
+                    continue
+                if ct.symbol_role in ("validator", "constructor_validator") and (
+                    cb.note == "component_sibling_guard"
+                    or intent.has_validation_cue
+                    or any(
+                        t in f"{ct.file_path} {ct.qualname}".lower()
+                        for t in symptom_terms.get(si, global_terms)
+                    )
+                ):
+                    c_spans = slice_symbol_body(
+                        snap,
+                        ct,
+                        file_cache=file_cache,
+                        budget_state=budget_state,
+                        max_bytes_read=cfg_b.max_bytes_read,
+                        enable_slicer=enable_slicer,
+                    )
+                    if c_spans:
+                        spans = [*spans, *c_spans]
+                        branch_nids.add(ct.node_id)
+                        companion_added += 1
+                        has_guard = True
 
             mat_step = TracedStep(
                 symbol=st_item.symbol,
