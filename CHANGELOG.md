@@ -2,6 +2,32 @@
 
 All notable changes to OntoGraph are documented in this file.
 
+## [Unreleased] — Post-`2.1.0` `main`
+
+Changes merged into `main` after the `v2.1.0` PyPI release (`ontograph-mcp==2.1.0` remains the latest published package on PyPI; `v2.1.1` has not yet been tagged or published):
+
+### Added & Improved
+- **Incremental Importer Refresh (PR #12, `9ae5661`):**
+  - Refreshes unchanged dependent files during sparse delta syncs when imported definitions change, fixing stale dependent edges and symbol resolution (`tests/regression/test_incremental_importer_refresh.py`).
+- **Phase P / P.1 / P.2 Bug-Localization Efficiency (PR #13, `b2f007f`):**
+  - Added search/crash output compaction, terminal/verification adapters, and shared session ledger upgrades (`src/ontograph/intelligence/terminal.py`, `verification.py`, `adapters.py`, `session_ledger.py`).
+  - Slimmed MCP `SERVER_INSTRUCTIONS` (`155 B <= 160 B`) and compared direct MCP exposure vs Code Mode across Drizzle ORM and unseen `fastapi/typer` (`reports/phase_p2/acceptance_report.md`: `-10.42%` Drizzle pooled mean, `-11.20%` unseen `typer` total / `-12.60%` solved `TY2+TY3` on `opencode/deepseek-v4.1-flash-free`).
+- **Phase P.3 Session Isolation, Universal Source Classification & Causal Evidence Packing (PR #13, `b2f007f`):**
+  - Enforced verified conversation-scope isolation (`_transport_scope()` vs `_session_scope()` rejecting bare STDIO, connection IDs, and bare HTTP `mcp-session-id`), interval-list symbol containment coalescing, and post-clamp `record_packed_delivery()`, eliminating false cross-session deduplication (`90.9% -> 0.0%` in controlled `V0`–`V7` ablations).
+  - Added universal 9-category, 12-language path/header source classifier (`src/ontograph/retrieval/source_classifier.py`) with JVM `src/main/` guard, eliminating non-production inline displacement (`8.7% -> 0.0%`).
+  - Added request-cost-aware causal evidence planning (`planner.py`, `graph_evidence.py`), passive field-only struct filtering, selective demotion of same-file synthetic `<name@line>` callbacks, strict symmetric unquoted code-member secret-redaction exemption (`_is_safe_code_member_access()`), and `PhaseP3Policy` (`src/ontograph/context_packing/p3_policy.py`) for deterministic `V0`–`V7` ablations.
+  - Added folded-primary budget sharing (`1,850 B` balanced / `3,200 B` deep), progressive Markdown shedding order (#3+ decoy bodies before primary sub-spans), index-keyed semantic continuation labels, `>8` handle `cont_meta` alignment, `expand_context` batching up to `6` handles (`maxItems: 6`), `path_hint` preservation, Go struct deduplication, and unique-production auto-inlining.
+  - Latest compact `tools/list` measures **`1,636 B`** result / **`1,670 B`** JSON-RPC envelope (`<= 1,900 B`); `full` 7-tool measures **`4,135 B`** result / **`4,169 B`** envelope; `generate_ide_rules("opencode")` measures **`405 B`** (`<= 450 B`).
+- **Archived Paired Live Benchmark Receipts (`results/`, `openai/gpt-6-luna (medium)`):**
+  - `drizzle-orm` (4v4): `142,953.5` vs `238,875.0` total (**`-40.16%`**), `14,598.0` vs `27,641.8` fresh (**`-47.19%`**), `118.4 s` vs `252.2 s` mean (**`-53.04%`**).
+  - `usememos/memos` (5v5, Phase P.2 baseline): `226,670.0` vs `211,399.2` total (`+7.22%` regression from cross-session dedup poisoning + ancestor `AGENTS.md` bleed), `20,162.8` vs `34,365.6` fresh (**`-41.33%`**), `187.6 s` vs `81.8 s` mean (`+129.29%`).
+  - `mealie` issue #2808 (5v5, Phase P.3, `results/mealine/`): `192,289.0` vs `208,218.4` total (**`-7.65%`**), `21,454.0` vs `25,076.6` fresh (**`-14.45%`**), `101.8 s` vs `68.3 s` mean (`+49.03%`).
+- **Stage 1 Fixes & Offline Eval Runner (`ac39e76`):**
+  - Fixed isolated symbol, stale-index, expand, and source-classifier edge cases (`tests/phase09/test_v3_isolated_defects.py`) and added `scripts/eval_ontograph.py` (`tests/phase09/test_eval_ontograph.py`).
+
+### Honest Status
+- Phase P.3 verdict remains **`PARTIAL`**: all offline engineering, safety, isolation, and multi-language ablation gates pass (`V7`: `0.0%` false dedup, `0.0%` non-prod inline displacement, `0.8439` causal completeness, `63.6%` 1st-response sufficiency, `0.727` expected follow-up ops), while the aggregate `>= 40%` total token and `-20%` wall-clock targets across live repos are not yet met.
+
 ## [2.1.0] - 2026-12-27 (`ontograph-mcp`)
 
 ### Highlights
