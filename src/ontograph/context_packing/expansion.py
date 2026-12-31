@@ -593,35 +593,41 @@ class BudgetedExpansionStore:
                     return (rs, re_)
             return None
 
-        if qualname:
-            with self._lock:
-                self._prune(now)
-                rec = self._scope_symbols.get(skey)
-                if rec is not None and rec[1] > now:
+        with self._lock:
+            self._prune(now)
+            rec = self._scope_symbols.get(skey)
+            if rec is not None and rec[1] > now:
+                if qualname:
                     hit_ivs = rec[0].get((path, qualname, sha12))
                     if hit_ivs:
                         matched = _match_intervals(hit_ivs)
                         if matched is not None:
                             return matched
-                    if not sha12:
-                        combined_ivs: list[tuple[int, int]] = []
-                        for (sp, sq, _sh), ivs in rec[0].items():
-                            if sp == path and sq == qualname:
-                                combined_ivs.extend(ivs)
-                        if combined_ivs:
-                            combined_ivs.sort(key=lambda t: (t[0], t[1]))
-                            merged_all: list[tuple[int, int]] = []
-                            for rs, re_ in combined_ivs:
-                                if merged_all and rs <= merged_all[-1][1] + 1:
-                                    merged_all[-1] = (
-                                        merged_all[-1][0],
-                                        max(merged_all[-1][1], re_),
-                                    )
-                                else:
-                                    merged_all.append((rs, re_))
-                            matched = _match_intervals(merged_all)
-                            if matched is not None:
-                                return matched
+                # Coalesce all delivered intervals on the same path with compatible SHA
+                # (handles multi-symbol adjacent/overlapping ranges covering a requested span).
+                combined_ivs: list[tuple[int, int]] = []
+                for (sp, sq, sh), ivs in rec[0].items():
+                    if sp != path:
+                        continue
+                    if not req_bounded and qualname and sq != qualname:
+                        continue
+                    if sha12 and sh and sh != sha12:
+                        continue
+                    combined_ivs.extend(ivs)
+                if combined_ivs:
+                    combined_ivs.sort(key=lambda t: (t[0], t[1]))
+                    merged_all: list[tuple[int, int]] = []
+                    for rs, re_ in combined_ivs:
+                        if merged_all and rs <= merged_all[-1][1] + 1:
+                            merged_all[-1] = (
+                                merged_all[-1][0],
+                                max(merged_all[-1][1], re_),
+                            )
+                        else:
+                            merged_all.append((rs, re_))
+                    matched = _match_intervals(merged_all)
+                    if matched is not None:
+                        return matched
         if (
             req_bounded
             and self.is_range_delivered(

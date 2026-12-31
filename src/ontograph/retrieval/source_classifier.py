@@ -67,6 +67,20 @@ _GENERATED_SUFFIXES: tuple[str, ...] = (
     ".pb.h",
     ".pb.ts",
     ".pb.js",
+    "_pb.ts",
+    "_pb.tsx",
+    "_pb.js",
+    "_pb.jsx",
+    "_pb.mjs",
+    "_pb.cjs",
+    "_pb.d.ts",
+    "_connect.ts",
+    "_connect.js",
+    "_connectweb.ts",
+    "_connectweb.js",
+    "_grpc_pb.js",
+    "_grpc_pb.d.ts",
+    "_grpc_web_pb.js",
     ".pb.rb",
     ".g.dart",
     ".freezed.dart",
@@ -330,12 +344,22 @@ def classify_source_path(
         return SourceCategory.TEST
 
     # Mock helper files outside explicit fixture directories.
-    if _MOCK_FILE_RE.search(base_orig) is not None and not base_orig.startswith("Test"):
+    if (
+        _MOCK_FILE_RE.search(base_orig) is not None
+        or base_low.startswith(("mock_", "fake_", "stub_"))
+        or re.search(r"(?:_mock|_mocks|_fake|_fakes|_stub|_stubs)\.[a-z0-9_+]+$", base_low)
+        is not None
+    ) and not base_orig.startswith("Test"):
         return SourceCategory.FIXTURE_MOCK
 
-    # 5. Examples & tutorials.
+    # 5. Examples & tutorials (avoid false-positive on Java/Kotlin `src/main/java/org/example/`).
     if any(seg in padded for seg in _EXAMPLE_SEGMENTS):
-        return SourceCategory.EXAMPLE_TUTORIAL
+        is_jvm_main_pkg = "/src/main/" in padded and not any(
+            seg in padded.split("/src/main/", 1)[0] + "/"
+            for seg in _EXAMPLE_SEGMENTS
+        )
+        if not is_jvm_main_pkg:
+            return SourceCategory.EXAMPLE_TUTORIAL
 
     # 6. Documentation.
     if base_low.endswith(_DOC_EXTENSIONS) or any(seg in padded for seg in _DOC_SEGMENTS):

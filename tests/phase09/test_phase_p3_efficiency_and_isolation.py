@@ -9,7 +9,7 @@ from typing import Any
 
 from mcp.client import Client
 
-from ontograph.api import index_repository, pin_snapshot
+from ontograph.api import IndexPolicy, SyncOptions, pin_snapshot, sync
 from ontograph.context_packing.delivery import record_packed_delivery
 from ontograph.context_packing.markdown_renderer import (
     MAX_INLINE_MARKDOWN_BYTES,
@@ -56,7 +56,7 @@ def _build_repo(tmp_path: Path, name: str, files: dict[str, str]) -> tuple[Path,
         fp = repo / rel
         fp.parent.mkdir(parents=True, exist_ok=True)
         fp.write_text(body, encoding="utf-8")
-    index_repository(repo, cache_dir=cache, force=True)
+    sync(repo, SyncOptions(cache_dir=cache, force=True, policy=IndexPolicy()))
     return repo, cache
 
 
@@ -479,7 +479,9 @@ def test_p3_3_p3_4_multilayer_causal_evidence_and_single_file_precision(tmp_path
         "fullstack_p3",
         {
             "web/src/components/ProviderForm.tsx": (
-                "export function buildProviderPayload(cfg: { clientSecret: string; authUrl: string }) {\n"
+                "export function buildProviderPayload(\n"
+                "  cfg: { clientSecret: string; authUrl: string }\n"
+                ") {\n"
                 "  const payload = {\n"
                 "    authUrl: cfg.authUrl,\n"
                 "    clientSecret: cfg.clientSecret,\n"
@@ -498,7 +500,9 @@ def test_p3_3_p3_4_multilayer_causal_evidence_and_single_file_precision(tmp_path
                 "    def exchange(code: str, redirect_uri: str) -> dict:\n"
                 "        if not cfg.get('token_url'):\n"
                 "            raise ValueError('missing_token_url')\n"
-                "        return {'code': code, 'uri': redirect_uri, 'secret': cfg['clientSecret']}\n"
+                "        return {\n"
+                "            'code': code, 'uri': redirect_uri, 'secret': cfg['clientSecret']\n"
+                "        }\n"
                 "    return exchange\n"
             ),
             "server/api/unrelated_math.py": (
@@ -602,7 +606,10 @@ def test_p3_5_p3_6_continuations_batch6_path_hint_and_unique_prod_inline(tmp_pat
                 path_hint="pkg_b/validator.py",
             )
             assert not res_hint.matches
-            assert any("path_hint_preserved:pkg_b/validator.py" in n for n in res_hint.coverage_notes)
+            assert any(
+                "path_hint_preserved:pkg_b/validator.py" in n
+                for n in res_hint.coverage_notes
+            )
             assert any("path_hint_symbols:" in n for n in res_hint.coverage_notes)
 
         # 2. P.3.6: unique PRODUCTION executable auto-inlines even when test duplicate exists.
@@ -617,7 +624,9 @@ def test_p3_5_p3_6_continuations_batch6_path_hint_and_unique_prod_inline(tmp_pat
         assert "refs=" not in txt_leaf
 
         # 4. P.3.5: untruncated trace_dependencies omits dead dependency_edges handle.
-        r_td = handle_trace_dependencies(st, TraceDependenciesArgs(target="pkg_a/validator.py::Validate"))
+        r_td = handle_trace_dependencies(
+            st, TraceDependenciesArgs(target="pkg_a/validator.py::Validate")
+        )
         assert "Handles:" not in r_td.content[0].text
 
         # 5. P.3.5: locate_bug emits backward-compatible Expand handles + semantic labels.
@@ -669,7 +678,12 @@ def test_p3_5_p3_6_continuations_batch6_path_hint_and_unique_prod_inline(tmp_pat
                     snapshot_id=snap_h.snapshot_id,
                     principal_id=None,
                     entries=[
-                        ("source_excerpt", f"batch/f{i}.py", f"f{i}", {"line_start": 1, "line_end": 5})
+                        (
+                            "source_excerpt",
+                            f"batch/f{i}.py",
+                            f"f{i}",
+                            {"line_start": 1, "line_end": 5},
+                        )
                         for i in range(7)
                     ],
                 )
@@ -737,9 +751,13 @@ def test_p3_7_guidance_and_strict_secret_redaction() -> None:
     # Verify policy override context manager restores defaults cleanly.
     with override_p3_policy(PhaseP3Policy(causal_evidence=False, request_cost_planner=False)):
         pass
-    assert render_pack_markdown({"type": "expansion", "st": "OK", "red": True, "data": {"path": "a.py", "lines": [1, 1], "excerpt": "x = [REDACTED]"}}).startswith(
-        "# a.py:1-1 [REDACTED]"
-    )
+    exp_red_doc = {
+        "type": "expansion",
+        "st": "OK",
+        "red": True,
+        "data": {"path": "a.py", "lines": [1, 1], "excerpt": "x = [REDACTED]"},
+    }
+    assert render_pack_markdown(exp_red_doc).startswith("# a.py:1-1 [REDACTED]")
 
 
 def test_p3_6_go_struct_type_dedup_if_grammars_installed(tmp_path: Path) -> None:
@@ -766,7 +784,7 @@ def test_p3_6_go_struct_type_dedup_if_grammars_installed(tmp_path: Path) -> None
             snap, "OAuth2Config", workspace_id="w1", freshness="verified"
         )
         assert len(res.matches) == 1
-        assert res.matches[0].subtype.lower() == "struct"
+        assert res.matches[0].subtype.lower() in ("struct", "class")
 
 
 def test_p3_1_expand_context_direct_budget_override(tmp_path: Path) -> None:

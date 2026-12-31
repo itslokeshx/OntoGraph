@@ -877,7 +877,14 @@ def pack_symbol_lookup(
     meth_by_id = match_methods or {}
     hdl_by_id = match_handles or {}
     already_ids = already_delivered_ids or set()
-    max_ex_cap = max(256, min(2400, pol.max_bytes - 650))
+    from ontograph.context_packing.p3_policy import active_p3_policy
+
+    ex_ceiling = (
+        (4200 if pol.max_bytes >= 8000 else 3400)
+        if active_p3_policy().mcp_ergonomics
+        else 2400
+    )
+    max_ex_cap = max(256, min(ex_ceiling, pol.max_bytes - 650))
     ladder: tuple[tuple[int, bool, int, int], ...] = (
         (len(all_m), True, max_ex_cap, 16),
         (len(all_m), True, min(max_ex_cap, 1200), 10),
@@ -910,7 +917,12 @@ def pack_symbol_lookup(
                     item["src_exp"] = hdls["src_exp"]
                 if hdls.get("refs_exp"):
                     item["refs_exp"] = hdls["refs_exp"]
-            if len(all_m) == 1 and not res.ambiguous:
+            if (
+                (len(all_m) == 1 and not res.ambiguous)
+                or m.node_id in ex_by_id
+                or m.node_id in meth_by_id
+                or m.node_id in already_ids
+            ):
                 if m.node_id in already_ids:
                     item["already_sent"] = True
                 else:
