@@ -1,0 +1,1064 @@
+{
+  "info": {
+    "id": "ses_d3400fb30ffdQf95oOtpjDfKly",
+    "projectID": "6052dd325e89f0730049868fa5910009d9da5d8a",
+    "agent": "build",
+    "model": {
+      "id": "gpt-6-luna",
+      "providerID": "openai",
+      "variant": "medium"
+    },
+    "cost": 0,
+    "tokens": {
+      "input": 19594,
+      "output": 1380,
+      "reasoning": 408,
+      "cache": {
+        "read": 152191,
+        "write": 0
+      }
+    },
+    "outcome": "succeeded",
+    "time": {
+      "created": 1798718817501,
+      "updated": 1798718895188,
+      "busy": 1798718817530,
+      "idle": 1798718895194,
+      "viewed": 1798718895194
+    },
+    "title": "Concurrent recipe update duplication root cause",
+    "permissions": [
+      {
+        "action": "browser",
+        "resource": "*",
+        "effect": "allow"
+      },
+      {
+        "action": "skill",
+        "resource": "browser",
+        "effect": "allow"
+      }
+    ],
+    "location": {
+      "directory": "/home/loki/Desktop/Testing/mealie-ontograph"
+    }
+  },
+  "messages": [
+    {
+      "id": "msg_2cbff04cf001aOhFyDKEZGX5C9",
+      "metadata": {
+        "agent": "build",
+        "model": {
+          "providerID": "openai",
+          "modelID": "gpt-6-luna",
+          "variant": "medium"
+        }
+      },
+      "time": {
+        "created": 1798718817538
+      },
+      "text": "Use OntoGraph to investigate this issue.\n\nWhen multiple clients update the same recipe simultaneously, its ingredients, cooking instructions, and notes become duplicated, even when the requests only modify the recipe description.\n\nIdentify the exact root cause, affected files and functions, and execution path. Explain the appropriate fix using verified source-code evidence.\n\nStrictly read-only investigation. Do not modify files, implement fixes, install dependencies, or consult external sources or previous sessions.",
+      "type": "user"
+    },
+    {
+      "id": "msg_2cbff0510001DsppXiFVliWmRp",
+      "time": {
+        "created": 1798718817556,
+        "firstToken": 1798718818864,
+        "streamed": 1798718819845,
+        "completed": 1798718820616
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "tool",
+          "id": "call_039f6cf4fa684b2a9b6a6ace5fa8c546",
+          "name": "ontograph_locate_bug",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0c9c8fac827fed9a016b364562c85087d08a772b23d4ddfeb5"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "query": "When concurrent clients update the same recipe, ingredients, cooking instructions, and notes become duplicated, even when requests only modify recipe description. Identify exact root cause, affected files/functions, execution path, appropriate fix. Read-only investigation."
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "# Bug Localization (OK, compact_gnn)\n> Partial, compacted, redacted, or stale evidence below; expand missing lines via expand_context if needed to verify root cause or before editing.\n\n## #1 mealie/schema/recipe/recipe.py:401-464 [PRIMARY, PARTIAL, COMPACTED]\n```python\n    def filter_search_query(\n        cls, db_model, query: Select, session: Session, search_type: SearchType, search: str, search_list: list[str]\n    ) -> Select:\n        # ... doc L404-L409 (6 lines): 1. token search looks for any individual exact hit in name, description, ...\n\n        if search_type is SearchType.fuzzy:\n            # The threshold is a connection setting, so set it explicitly for each match rather than\n            # inheriting whatever an earlier query on this connection left behind.\n            session.execute(\n                text(f\"set pg_trgm.word_similarity_threshold = {cls._fuzzy_ingredient_similarity_threshold};\")\n            )\n            ingredient_recipe_ids = (\n                session.execute(\n                    select(RecipeIngredientModel.recipe_id)\n                    .filter(\n                        or_(\n                            RecipeIngredientModel.note_normalized.op(\"%>\")(search),\n                            RecipeIngredientModel.original_text_normalized.op(\"%>\")(search),\n                        )\n                    )\n                    .distinct()\n                )\n                .scalars()\n                .all()\n            )\n\n            session.execute(text(f\"set pg_trgm.word_similarity_threshold = {cls._fuzzy_similarity_threshold};\"))\n            # Match each column on its own and UNION the recipe ids: an OR across these columns and\n            # the ingredient matches can't use the GIN trigram indexes, so every search computed word\n            # similarity against every recipe's name and description.\n            matching_ids = union(\n                select(RecipeModel.id).filter(RecipeModel.name_normalized.op(\"%>\")(search)),\n                select(RecipeModel.id).filter(RecipeModel.description_normalized.op(\"%>\")(search)),\n                select(RecipeModel.id).filter(RecipeModel.id.in_(ingredient_recipe_ids)),\n            )\n            return query.filter(RecipeModel.id.in_(matching_ids)).order_by(\n                # trigram ordering could be too slow on million record db, but is fine with thousands.\n                func.least(\n                    RecipeModel.name_normalized.op(\"<->>\")(search),\n                )\n            )\n\n        else:\n            # An uncorrelated subquery, so the database scans the ingredients once. Fetching the matching\n            # ingredient ids first put thousands of bind parameters into a per-recipe EXISTS.\n            ingredient_recipe_ids = select(RecipeIngredientModel.recipe_id).filter(\n                or_(\n                    *[RecipeIngredientModel.note_normalized.like(f\"%{ns}%\") for ns in search_list],\n                    *[RecipeIngredientModel.original_text_normalized.like(f\"%{ns}%\") for ns in search_list],\n                )\n            )\n\n            return query.filter(\n                or_(\n                    *[RecipeModel.name_normalized.like(f\"%{ns}%\") for ns in search_list],\n                    *[RecipeModel.description_normalized.like(f\"%{ns}%\") for ns in search_list],\n                    RecipeModel.id.in_(ingredient_recipe_ids),\n                )\n            ).order_by(desc(RecipeModel.name_normalized.like(f\"%{search}%\")))\n```\n\n## Other Ranked Files\n#2 mealie/services/recipe/recipe_service.py, #3 mealie/schema/openai/recipe.py, #4 mealie/services/scraper/scraper_strategies.py, #7 mealie/schema/recipe/recipe_ingredient.py\n\n## Links\n- RecipeOut.loader_options (mealie/schema/recipe/recipe.py) -[CALLS]-> IngredientFoodOut.loader_options (mealie/schema/recipe/recipe_ingredient.py)\n- RecipeOut.loader_options (mealie/schema/recipe/recipe.py) -[CALLS]-> IngredientUnitOut.loader_options (mealie/schema/recipe/recipe_ingredient.py)\n\n## Tests\ntests/integration_tests/test_openapi.py, tests/integration_tests/user_recipe_tests/test_recipe_steps.py\n\nNotes: static_edges_only_not_exhaustive, budget_trimmed:impact, budget_trimmed:verification, budget_trimmed:edges\nExpand handles (pass handle=\"...\"): exp_-Zn94MqKlupxjzjm, exp_nCUkisGpg_jXF3rf, exp_7SqEPXrNby1R_XBT, exp_YR63ix8i5t2kNdbj, exp_TKI7j114-ZL_PXUl, exp_ljDakqtXRxO_Atsm\n- exp_-Zn94MqKlupxjzjm [src] mealie/schema/recipe/recipe.py:L465-504 RecipeOut.filter_search_query (following lines)\n- exp_nCUkisGpg_jXF3rf [src] mealie/services/scraper/scraper_strategies.py:L447-517 (unexpanded ranked file)\n- exp_7SqEPXrNby1R_XBT [src] mealie/schema/openai/recipe.py:L59-111 (unexpanded ranked file)"
+              }
+            ],
+            "metadata": {
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798718818865,
+            "ran": 1798718819811,
+            "completed": 1798718820606
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "e0f76508c8801f3e570c32e492d115f451820889",
+        "end": "e0f76508c8801f3e570c32e492d115f451820889",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0c9c8fac827fed9a016b36456223f487d0bbd51a9736c77e64",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 8208,
+        "output": 66,
+        "reasoning": 0,
+        "cache": {
+          "read": 0,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cbff1111001FLhhrGZ1jLgKSa",
+      "time": {
+        "created": 1798718820631,
+        "firstToken": 1798718821802,
+        "streamed": 1798718833591,
+        "completed": 1798718833601
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Locating recipe_service concurrency update**",
+          "native": {
+            "itemId": "rs_0c9c8fac827fed9a016b364565b1bc87d0bed6a52274e956ca",
+            "reasoningEncryptedContent": "gAAAAABrNkVxDcTmYmKPu9QAX4UEa-EFf48_qEppyqS5wBs7IXcZ3aD4yfBjn-aL61Wu4SaPj2-Bh27Qf1i02x95B1YJ8H7eT_bZlZ_RaFneJsQ32XSd6V5sjPe-4GTCSvuC6XnUm0LEDJ_CEgyaJG6Q7r7-mFhmopidfyd8gIJrws135ALKp4L_JxMJ0wdE-MjjLYmMczQlWzh07DXS9rm6c-mOTPwZ_PyrYAFplrHAz-fxIffhDHsYEY0a6NHFLkZmCNiAy_JX36bfCHgd0lrmrS0_-12HJLlNhLQf2gB1UlX1WyTkkjOWuI69bVUAe34YgQG5Y-svJOhov-dd2-2lZIGSj9jMrBkRmORUwI7mGWog0ytw6o_BiJ9DbkQAZaKGwS3Pm1GkYQjWiPfSvhZnUpS8aFxbpMgioL1KLXxlFYnYP2XO4ixiKWJG2-wvUS-G73NOGEKhTAK3BK-sk0s5y35BloDVETxy4R_HKUCnG_CMqqlqTQVzOp052rpUUQvafuh3iCXwYbIn7fwcsXBXkSC8Gco3BKuhz9OrVVQt6vuBqzoCYZ-qtMnq4VDy9iIqnM0uvR3FFtn2rWuPkfTKzc-zWBqg_fLz_K5FCzDxVLEzlSLYTqabZ5V2l_fVVb6BY2fJnaKhRSE3R9GjM0VBfP30ARIVZyOtqL_wssY1sON6lIR1AucC3RU79w4_uFfsYaMzvKTa4mY0OmQndmMgzpJZ1XvbxYrZLukbRgX6P-jj99U5fnKk7ipe30CIg4lsyAQDhKrpx9UUY_BRF8m95JazfDLYuSrFGIYlhQOR4B7UfIqH25nV49lW_isT_mKVcKoBa28ETTfQlujethXSWjG9P_xQB8A4tZF5--TyaiHLfpdYBlIYJuywHw0fhg7rUzFc4J338ClWkogHwRcFSGy3BBMD10R2qbpoSfPb1EGyImgQKg1A-AEtvOYZV2D_K5Oc2DMRWqQhIf9vs_wFHsZ_TRhsO5lNASJu61Q633EgvaixlbpxyTwgIrxNsk7AGiDS-r9W8a81ObRBPUnA7Na05WOvC4JoyxqUIBBRpIINCNAEo1-eGSDZFO4ip1-8ZcQxK3STDEsmB9g7yfULBLfRpB6zjVemDjjXx2ilTdk2go7VC2TNeiich6swD7KsQ1tMPVDapNtV7VdrbbuFJQqYi6s6eh7B9XHzhdvBCbq-uh5Zn432EtyjBuomxrgLcomOAKUAgESDEbU6dv0-k61i6AFQJuCRXhapu0yUqPFD74htzsAMfFENSSZNLcWvXWSOCmOqQYG1CcekH3sQi7UC5Ji7eLzUNXVb508iMEYJhBy6HOQ9qjUoWaW6xOPix2Y1CEbqAwpA87_DHkoPsJM7zFl2D-CJvUGwRvAewG_1V0uoIGubp62CszLPiUAnQLaA22M9C76kP0nDyJXKHJ_6WidBkk9o_jblKapCSfdTPkjssq_p9LNJmKp3yxQzGbLLb2QQfAuB0on-WVnvgRXpwU_RjeJ7Z2FE8hwvHJb2wP2khWB3PyrSQQTxdEVLM6LIvtwIOw6Px5lZf_xhdkPtXba4eHj6p71iojEPFFOs8AngKWKd0_Kjm-ju8Wj8U_11iAMCkNJ4Plm_GwUakOwfoGeEsQqeMmu9uJnObXPREHMwqQ7f316wwT0ToyfnNnG2VejuK6bdEdmx29J3GB6DSqlEtt6nJ_wuQ1v8TQDkX6Ki58fFwGCyY-s7OITslEKycVqDimAgjfkECbZC6TZ3gXOJrLvx-s9HMgnS3RCtdYHzJX8vYje2hPJ6MI4O3gMyroOU-vzjPRlH6ItQmcxITnvNLerE-6_V7XxtJc7AdOd8OafYVogPpM837y9KdbqB8zBJ3MtIAbwSJccjI3Z_vQWnXMaaKz-3bfrvOOkTrDPS1fE3FJ12GknQfVtU-Xfy7E600X1yfJhPAIxyMmSSgt5EiZyuNILcQxGHd1vSeTH18cJ3CRo-qt2klzHfR_b8FZgJqKGWb0o-32nSSnpUKuyxFzHxu4RaeegqkYG8Zl00NFGwMYgaXyo6yrSbaCVj07WtHpCLtChUt1VV0OuFac_TPcD1IXnuTNw7s5kH6lQsATYKa7EJqDelEffvimlDwsGZbAAEriw55N8K4V-r1wEGmfs_D_RkY-ESQjABjHTwFdsbIIhqdb9aZgy5f6_F5hgqh_rry7AErZueHmxQDg6w7RJvJRgHoe4eDvYsAwTilMKflsP5GkZUs1dt8CuMMgTweMRDDsGyX6XiPFQHEKoojCeIzJlIkCX3EYIIEXDMfkS3vrxB_EjubgIqXdLc0Sjp2UiRJwOxd_vngHcvTKb7XGKS8L5SLrbv6xUCfFBwgxHZ3Ln3tq20ha-NCq_MVussUdwlz3Al5raQSgm0Ptww3H6m57z1G8qgYSms5MpAzwJYH8CeT_9VMNOyUTwKEeXbfGHhEKiIeRix-a4_i8p_Qg49s08bTbPgnwZeu7FmAgXy6GOaadbFxcSpnfctT5cC3buT0gf5GinW_nbEXIiM4u21gYhCSju57wojgthH4tm1u4ui5DWouLLaU9w6MGmOQTB73fAI3XaKGUoVhsb3kgn8EQImDGrp0b5ebJ2qzFgYLKEIWEwmZmWiwNMa25tuILUTm1DnLAdr5agaNDZWsfviQE3LGlOutSI8wvCjGsn1TL-NfuVI1uv7zONJb46gY0U75oaXtHgSgbZPsIcDSvsPukrSq9eezihBtMu4EjeYJ_SLjOEgUiMvRnOIn7elXk1NPOWYExQbPpAryiwv8-9ALZ782YNqVVrIrvf8xYMiqtFf3AO6crbtaaEKtGyAsCL1NzkZinMqFvGvx1DD011aOUzMNvtSvdNKQ_lqYyKm5-YWW1eHLzsColZfXtgPqOKaExOumv0p1NADQgNDwImhu5ROyDmKNMO_caIBxDdnIkTiLvjS4uWxGzW9YXCob6YtytrO9Z7WFSt199u1nMFJm_eZItfAD2J9VgR71QzcDLy2ZQ-8bkqwHC4S63Upp6-VYGUzj-m1yzz-zs3gQ6we-XKFsaPmKEA_kiAaM96EAyQOtAvek2SBYyinDPWtaxUrXxMpgOGgNPQD5uB5WXNKJJW0MsaavKAex_P-Pe0-lRkRhVRT6Riw29dSV2TVCqfGs9FeTgnRGHURz3rY4SeuptfRA1pGOKyXU5AnZUeCT6d6rPxA7Ex6BxSuSQe1Z_Y3QGSmx4xHT8ooIakYPLzai8meu9uqs_D58ObfZtFB_5Nw6fP3ANXVb8mj3ZipvnolZjhZWm1bhRbtjvJXE56CfKRVsqYUOVTlAjH4LwM="
+          },
+          "time": {
+            "created": 1798718821805,
+            "completed": 1798718833541
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_43bb1142974d41cba5525e27207090a5",
+          "name": "ontograph_expand_context",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0c9c8fac827fed9a016b364571785887d088c09573aeb21d00"
+          },
+          "state": {
+            "status": "error",
+            "input": {
+              "text": "Recipe update duplication ingredients instructions notes concurrent clients partial update description; locate update endpoint/service/repository flush replacement behavior",
+              "force": true,
+              "budget": "deep"
+            },
+            "error": {
+              "type": "tool.execution",
+              "message": "# Status: INVALID_INPUT\nError: Provide \"handle\" (or \"ids\"). Example: {\"handle\": \"exp_...\"}\nHint: check required tool arguments and retry"
+            }
+          },
+          "time": {
+            "created": 1798718833543,
+            "ran": 1798718833554,
+            "completed": 1798718833561
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "e0f76508c8801f3e570c32e492d115f451820889",
+        "end": "e0f76508c8801f3e570c32e492d115f451820889",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0c9c8fac827fed9a016b3645654a9887d094e8edf2315304b0",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 1139,
+        "output": 51,
+        "reasoning": 33,
+        "cache": {
+          "read": 8205,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cbff43c9001PwReuhUHmtZ6X4",
+      "time": {
+        "created": 1798718833613,
+        "firstToken": 1798718835729,
+        "streamed": 1798718836290,
+        "completed": 1798718836466
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "tool",
+          "id": "call_fc05f9c1b4d942f3ada480db1d53c25e",
+          "name": "ontograph_inspect_symbol",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0c9c8fac827fed9a016b364573a5c887d0a74db405505cfe6d"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "symbol": "RecipeService.update",
+              "mode": "deep",
+              "include_deps": true,
+              "direction": "both",
+              "force": true,
+              "budget": "deep"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "# Symbol: RecipeService.update (OK)\n- RecipeService.update_one (method) mealie/services/recipe/recipe_service.py:769-787 `(self, slug_or_id: str | UUID, update_data: RecipeDraft)` (src=exp_cuCK7k8LhQSH-xmf, refs=exp_Kt7bS2ZdXqn13fOM)\n- RecipeService.update_recipe_image (method) mealie/services/recipe/recipe_service.py:789-797 `(self, slug: str, image: bytes, extension: str)` (src=exp_Pz68w_lYXLwzpVmY, refs=exp_HtmmABMfyyw5THCX)\n- RecipeService.update_last_made (method) mealie/services/recipe/recipe_service.py:819-826 `(self, slug_or_id: str | UUID, timestamp: datetime | None)` (src=exp_2MxfBlzzQlcFctkF, refs=exp_0hhklehw9lspm214)\n\nNotes: no_exact_match_used_partial_substring, ambiguous_symbol_matched_3_definitions"
+              }
+            ],
+            "metadata": {
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798718835730,
+            "ran": 1798718836258,
+            "completed": 1798718836456
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "e0f76508c8801f3e570c32e492d115f451820889",
+        "end": "e0f76508c8801f3e570c32e492d115f451820889",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0c9c8fac827fed9a016b364572ec7887d08f51291481beb41d",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 155,
+        "output": 46,
+        "reasoning": 0,
+        "cache": {
+          "read": 9341,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cbff4ef9001Ud7ksbgCFZIaZo",
+      "time": {
+        "created": 1798718836476,
+        "firstToken": 1798718839488,
+        "streamed": 1798718839898,
+        "completed": 1798718840088
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "tool",
+          "id": "call_f316379a3ad248e9a5c251a966f94456",
+          "name": "ontograph_inspect_symbol",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0c9c8fac827fed9a016b364576052c87d08983f3e749f35c37"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "symbol": "RecipeService.update_one",
+              "mode": "deep",
+              "include_deps": true,
+              "direction": "both",
+              "force": true,
+              "budget": "deep"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "# Symbol: RecipeService.update_one (OK)\n\n## RecipeService.update_one (method) mealie/services/recipe/recipe_service.py:769-787 [COMPLETE, EDIT-READY] (refs=exp_5YhTFHTY6zNC7djH)\n```python\n769|     def update_one(self, slug_or_id: str | UUID, update_data: RecipeDraft) -> RecipeOut:\n770|         recipe = self._pre_update_check(slug_or_id, update_data)\n771| \n772|         # A PUT replaces the whole recipe, so a body that omits the name would blank it out.\n773|         # Nothing downstream can cope with that, so reject it before the update rather than\n774|         # failing deeper in. This runs after the checks above so that a missing or forbidden\n775|         # recipe still answers 404 or 403 regardless of what the body contains.\n776|         if not update_data.name:\n777|             raise exceptions.MissingRequiredData(\"Recipe name is required\")\n778| \n779|         update_data = self._preserve_omitted_image(recipe, update_data)\n780|         update_data = self._remove_non_existent_ingredient_references(update_data)\n781|         update_data = self._remove_non_existent_note_references(update_data)\n782|         update_data = self._resolve_ingredient_sub_recipes(update_data)\n783|         update_data = self._validate_reassignment(recipe, update_data)\n784| \n785|         new_data = self.group_recipes.update(recipe.slug, update_data)\n786|         self.check_assets(new_data, recipe.slug)\n787|         return new_data\n```\n\n# Dependency Trace: sym:mealie/services/recipe/recipe_service.py:RecipeService.update_one:method (OK, dir=both)\n- RecipeService.update_one (mealie/services/recipe/recipe_service.py) -[CALLS]-> RecipeService._pre_update_check (mealie/services/recipe/recipe_service.py)\n- RecipeService.update_one (mealie/services/recipe/recipe_service.py) -[CALLS]-> RecipeService._preserve_omitted_image (mealie/services/recipe/recipe_service.py)\n- RecipeService.update_one (mealie/services/recipe/recipe_service.py) -[CALLS]-> RecipeService._remove_non_existent_ingredient_references (mealie/services/recipe/recipe_service.py)\n- RecipeService.update_one (mealie/services/recipe/recipe_service.py) -[CALLS]-> RecipeService._remove_non_existent_note_references (mealie/services/recipe/recipe_service.py)\n- RecipeService.update_one (mealie/services/recipe/recipe_service.py) -[CALLS]-> RecipeService._resolve_ingredient_sub_recipes (mealie/services/recipe/recipe_service.py)\n- RecipeService.update_one (mealie/services/recipe/recipe_service.py) -[CALLS]-> RecipeService._validate_reassignment (mealie/services/recipe/recipe_service.py)\n- RecipeService.update_one (mealie/services/recipe/recipe_service.py) -[CALLS]-> RecipeService.check_assets (mealie/services/recipe/recipe_service.py)\n\nNote: static_only_not_exhaustive"
+              }
+            ],
+            "metadata": {
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798718839489,
+            "ran": 1798718839878,
+            "completed": 1798718840078
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "e0f76508c8801f3e570c32e492d115f451820889",
+        "end": "e0f76508c8801f3e570c32e492d115f451820889",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0c9c8fac827fed9a016b364575059487d0bdd8bf2c3bc701e7",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 300,
+        "output": 47,
+        "reasoning": 0,
+        "cache": {
+          "read": 9493,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cbff5d21001UjUhMmXAG76gnM",
+      "time": {
+        "created": 1798718840260,
+        "firstToken": 1798718841762,
+        "streamed": 1798718842240,
+        "completed": 1798718842396
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "tool",
+          "id": "call_93d8583bdad74bb0a5419a96ed73e8a0",
+          "name": "ontograph_expand_context",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0c9c8fac827fed9a016b364579a37487d0bb3b3243e2018d53"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "handle": "exp_5YhTFHTY6zNC7djH",
+              "force": true,
+              "budget": "deep"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "# Expand (OK, symbol_neighbors)\n{\"edges\":[{\"s\":\"RecipeService._preserve_omitted_image\",\"p\":\"mealie/services/recipe/recipe_service.py\",\"r\":\"CALLS\",\"d\":\"out\",\"c\":0.95,\"ev\":\"c\"},{\"s\":\"RecipeService._remove_non_existent_ingredient_references\",\"p\":\"mealie/services/recipe/recipe_service.py\",\"r\":\"CALLS\",\"d\":\"out\",\"c\":0.95,\"ev\":\"c\"},{\"s\":\"RecipeService._remove_non_existent_note_references\",\"p\":\"mealie/services/recipe/recipe_service.py\",\"r\":\"CALLS\",\"d\":\"out\",\"c\":0.95,\"ev\":\"c\"},{\"s\":\"RecipeService._resolve_ingredient_sub_recipes\",\"p\":\"mealie/services/recipe/recipe_service.py\",\"r\":\"CALLS\",\"d\":\"out\",\"c\":0.95,\"ev\":\"c\"},{\"s\":\"RecipeService._validate_reassignment\",\"p\":\"mealie/services/recipe/recipe_service.py\",\"r\":\"CALLS\",\"d\":\"out\",\"c\":0.95,\"ev\":\"c\"},{\"s\":\"RecipeService.check_assets\",\"p\":\"mealie/services/recipe/recipe_service.py\",\"r\":\"CALLS\",\"d\":\"out\",\"c\":0.95,\"ev\":\"c\"},{\"s\":\"RecipeService._pre_update_check\",\"p\":\"mealie/services/recipe/recipe_service.py\",\"r\":\"CALLS\",\"d\":\"out\",\"c\":0.95,\"ev\":\"c\"}]}"
+              }
+            ],
+            "metadata": {
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798718841763,
+            "ran": 1798718842212,
+            "completed": 1798718842386
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "e0f76508c8801f3e570c32e492d115f451820889",
+        "end": "e0f76508c8801f3e570c32e492d115f451820889",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0c9c8fac827fed9a016b364578f49887d09330e3f3f3fceac9",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 729,
+        "output": 42,
+        "reasoning": 0,
+        "cache": {
+          "read": 9790,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cbff66250014YwqajhVL5GGwJ",
+      "time": {
+        "created": 1798718842409,
+        "firstToken": 1798718844057,
+        "streamed": 1798718844860,
+        "completed": 1798718845395
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "tool",
+          "id": "call_ee8ad5b9c83e4e3ebcc14894d815e8f2",
+          "name": "ontograph_locate_bug",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0c9c8fac827fed9a016b36457bfdb087d083cd38954ad9992a"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "query": "mealie.services.recipe.recipe_service.update_one calls group_recipes.update recipe children duplication concurrent update ingredients steps notes repository",
+              "task_type": "bug",
+              "include_tests": true,
+              "force": true,
+              "budget": "deep"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "# Bug Localization (OK, compact_gnn)\n> Verified code below; reuse delivered line ranges without re-reading.\n\n## #1 mealie/services/recipe/recipe_service.py:769-787 [PRIMARY, COMPLETE, EDIT-READY]\n```python\n769|     def update_one(self, slug_or_id: str | UUID, update_data: RecipeDraft) -> RecipeOut:\n770|         recipe = self._pre_update_check(slug_or_id, update_data)\n771| \n772|         # A PUT replaces the whole recipe, so a body that omits the name would blank it out.\n773|         # Nothing downstream can cope with that, so reject it before the update rather than\n774|         # failing deeper in. This runs after the checks above so that a missing or forbidden\n775|         # recipe still answers 404 or 403 regardless of what the body contains.\n776|         if not update_data.name:\n777|             raise exceptions.MissingRequiredData(\"Recipe name is required\")\n778| \n779|         update_data = self._preserve_omitted_image(recipe, update_data)\n780|         update_data = self._remove_non_existent_ingredient_references(update_data)\n781|         update_data = self._remove_non_existent_note_references(update_data)\n782|         update_data = self._resolve_ingredient_sub_recipes(update_data)\n783|         update_data = self._validate_reassignment(recipe, update_data)\n784| \n785|         new_data = self.group_recipes.update(recipe.slug, update_data)\n786|         self.check_assets(new_data, recipe.slug)\n787|         return new_data\n```\n### mealie/services/recipe/recipe_service.py:721-733 RecipeService._remove_non_existent_ingredient_references [COMPLETE]\n```python\n721|     def _remove_non_existent_ingredient_references(self, update_data: RecipeDraft) -> RecipeDraft:\n722|         \"\"\"Removes the references of ingredients from steps that no longer exist.\"\"\"\n723| \n724|         current_ingredient_reference_ids = set()  # set of current ingredient(s) reference id's\n725|         for ingredient in update_data.recipe_ingredient:\n726|             current_ingredient_reference_ids.add(ingredient.reference_id)\n727| \n728|         for instruction in update_data.recipe_instructions:\n729|             instruction.ingredient_references = [\n730|                 ref for ref in instruction.ingredient_references if ref.reference_id in current_ingredient_reference_ids\n731|             ]\n732| \n733|         return update_data\n```\n\n## #4 mealie/routes/recipe/recipe_crud_routes.py:733-753 [COMPLETE]\n```python\n733|     def update_one(self, slug: str, data: RecipeDraft):\n734|         \"\"\"Updates a recipe by existing slug and data.\"\"\"\n735|         try:\n736|             recipe = self.service.update_one(slug, data)\n737|         except Exception as e:\n738|             self.handle_exceptions(e)\n739| \n740|         if recipe:\n741|             self.publish_event(\n742|                 event_type=EventTypes.recipe_updated,\n743|                 document_data=EventRecipeData(operation=EventOperation.update, recipe_slug=recipe.slug),\n744|                 group_id=recipe.group_id,\n745|                 household_id=recipe.household_id,\n746|                 message=self.t(\n747|                     \"notifications.generic-updated-with-url\",\n748|                     name=recipe.name,\n749|                     url=urls.recipe_url(self.group.slug, recipe.slug, self.settings.BASE_URL),\n750|                 ),\n751|             )\n752| \n753|         return recipe\n```\n### mealie/routes/recipe/recipe_crud_routes.py:711-730 RecipeController.duplicate_one [COMPLETE]\n```python\n711|     def duplicate_one(self, slug: str, req: RecipeDuplicate) -> RecipeOut:\n712|         \"\"\"Duplicates a recipe with a new custom name if given\"\"\"\n713|         try:\n714|             new_recipe = self.service.duplicate_one(slug, req)\n715|         except Exception as e:\n716|             self.handle_exceptions(e)\n717| \n718|         if new_recipe:\n719|             self.publish_event(\n720|                 event_type=EventTypes.recipe_created,\n721|                 document_data=EventRecipeData(operation=EventOperation.create, recipe_slug=new_recipe.slug),\n722|                 group_id=new_recipe.group_id,\n723|                 household_id=new_recipe.household_id,\n724|                 message=self.t(\n725|                     \"notifications.generic-duplicated\",\n726|                     name=new_recipe.name,\n727|                 ),\n728|             )\n729| \n730|         return new_recipe\n```\n### mealie/routes/recipe/recipe_crud_routes.py:756-778 RecipeController.update_many [COMPLETE]\n```python\n756|     def update_many(self, data: list[RecipeDraft]):\n757|         updated_by_group_and_household: defaultdict[UUID4, defaultdict[UUID4, list[RecipeOut]]] = defaultdict(\n758|             lambda: defaultdict(list)\n759|         )\n760|         for recipe in data:\n761|             r = self.service.update_one(recipe.id, recipe)  # type: ignore\n762|             updated_by_group_and_household[r.group_id][r.household_id].append(r)\n763| \n764|         all_updated: list[RecipeOut] = []\n765|         if updated_by_group_and_household:\n766|             for group_id, household_dict in updated_by_group_and_household.items():\n767|                 for household_id, updated_recipes in household_dict.items():\n768|                     all_updated.extend(updated_recipes)\n769|                     self.publish_event(\n770|                         event_type=EventTypes.recipe_updated,\n771|                         document_data=EventRecipeBulkData(\n772|                             operation=EventOperation.update, recipe_slugs=[r.slug for r in updated_recipes]\n773|                         ),\n774|                         group_id=group_id,\n775|                         household_id=household_id,\n776|                     )\n777| \n778|         return all_updated\n```\n### mealie/routes/recipe/recipe_crud_routes.py:781-801 RecipeController.patch_one [COMPLETE]\n```python\n781|     def patch_one(self, slug: str, data: RecipeDraft):\n782|         \"\"\"Updates a recipe by existing slug and data.\"\"\"\n783|         try:\n784|             recipe = self.service.patch_one(slug, data)\n785|         except Exception as e:\n786|             self.handle_exceptions(e)\n787| \n788|         if recipe:\n789|             self.publish_event(\n790|                 event_type=EventTypes.recipe_updated,\n791|                 document_data=EventRecipeData(operation=EventOperation.update, recipe_slug=recipe.slug),\n792|                 group_id=recipe.group_id,\n793|                 household_id=recipe.household_id,\n794|                 message=self.t(\n795|                     \"notifications.generic-updated-with-url\",\n796|                     name=recipe.name,\n797|                     url=urls.recipe_url(self.group.slug, recipe.slug, self.settings.BASE_URL),\n798|                 ),\n799|             )\n800| \n801|         return recipe\n```\n\n## #7 mealie/schema/recipe/recipe.py:41-59 [COMPACTED]\n```python\ndef create_recipe_slug(name: str, max_length: int = 250) -> str:\n    # ... doc L42-L53 (12 lines): Generate a slug from a recipe name, truncating to a reasonable length. ...\n    generated_slug = slugify(name)\n    if not generated_slug:\n        raise SlugError(\"Recipe name cannot be empty or contain only special characters\")\n    if len(generated_slug) > max_length:\n        generated_slug = generated_slug[:max_length]\n    return generated_slug\n```\n\n## Other Ranked Files\n#2 mealie/services/recipe/import_workflow/steps/translate_recipe.py, #3 mealie/services/recipe/import_workflow/steps/enrich_instructions.py, #5 mealie/services/scraper/scraper_strategies.py, #6 mealie/services/recipe/import_workflow/recipe_conversion.py, #8 mealie/schema/openai/recipe.py, #9 mealie/services/recipe/ai_recipe_service.py, #10 mealie/repos/repository_recipes.py\n\n## Links\n- RepositoryRecipes.update (mealie/repos/repository_recipes.py) -[CALLS]-> create_recipe_slug (mealie/schema/recipe/recipe.py)\n- RecipeService.duplicate_one (mealie/services/recipe/recipe_service.py) -[CALLS]-> create_recipe_slug (mealie/schema/recipe/recipe.py)\n- AIRecipeService.create_from_ai (mealie/services/recipe/ai_recipe_service.py) -[REV_CALLS]-> RecipeController._create_recipe_with_ai.create (mealie/routes/recipe/recipe_crud_routes.py)\n- AIRecipeService.create_from_ai (mealie/services/recipe/ai_recipe_service.py) -[CALLS]-> RecipeService.create_one (mealie/services/recipe/recipe_service.py)\n- RepositoryRecipes.update (mealie/repos/repository_recipes.py) -[CALLS]-> RepositoryRecipes._resolve_organizer (mealie/repos/repository_recipes.py)\n- AIRecipeService._extract_one_document (mealie/services/recipe/ai_recipe_service.py) -[CALLS]-> AIRecipeService._document_read_error (mealie/services/recipe/ai_recipe_service.py)\n\n## Verification\nTests: tests/unit_tests/schema_tests/test_recipe.py, tests/data/documents/recipe.html, tests/data/documents/recipe.md (other: tests/integration_tests/user_recipe_tests/test_recipe_owner.py)\nRun: `.venv/bin/pytest -q tests/unit_tests/schema_tests/test_recipe.py`\n\nNotes: static_edges_only_not_exhaustive, budget_trimmed:impact, budget_trimmed:outline, budget_trimmed:primary_extra_subspans\nExpand handles (pass handle=\"...\"): exp_aKF-1V_KhxtZmINI, exp_sJIntWGIG8tYNPRx, exp_3UcHd315e0e2182f, exp_CPXX6Ws8iYq4dG--, exp_ipYIy9V5meatWTVq, exp_kWm9JgfYjSMYVfWb\n- exp_aKF-1V_KhxtZmINI [src] mealie/services/recipe/ai_recipe_service.py:L47-91 (unexpanded ranked file)\n- exp_sJIntWGIG8tYNPRx [src] mealie/repos/repository_recipes.py:L316-372 (unexpanded ranked file)\n- exp_3UcHd315e0e2182f [src] mealie/services/recipe/import_workflow/recipe_conversion.py:L50-92 (unexpanded ranked file)"
+              }
+            ],
+            "metadata": {
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798718844058,
+            "ran": 1798718844833,
+            "completed": 1798718845386
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "e0f76508c8801f3e570c32e492d115f451820889",
+        "end": "e0f76508c8801f3e570c32e492d115f451820889",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0c9c8fac827fed9a016b36457b47e087d08c4da25ce20d88d8",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 365,
+        "output": 61,
+        "reasoning": 0,
+        "cache": {
+          "read": 10516,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cbff71de001Njae7cQLvEpica",
+      "time": {
+        "created": 1798718845569,
+        "firstToken": 1798718846718,
+        "streamed": 1798718849997,
+        "completed": 1798718850323
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Inspecting repo symbols**",
+          "native": {
+            "itemId": "rs_0c9c8fac827fed9a016b36457ea14887d0b508c07582a265aa",
+            "reasoningEncryptedContent": "gAAAAABrNkWBtktBP-tvXdxiDEmpDtWg1LdQo3swDVNq4xvjXDqC9Iko_6VY2MHEGiEoNLYrEcBN2b76AREHw8kMCT2KC8r26GcoEv9Ql4w2uTlPhPX8wQpneC9Dq6_tHkv-NKm1HtQqgC02A9unYtDknD30FB-c-DecxCdkhdov7q9nUviObjI8x87-zTDs6DIf_Fc1Icq4tq6O3a8kI7fmofTQ4K4RcoSN6g97x5oa_Bb_iD9rjZxkyUGL5AAT1XxLPZyMxMAmDT7fTLhgIXUtZxoNiMQauALKgpdQcb_PFC1BiAdZhT9X5J8Olh9kcfaJhlveg-AdjuTcvbYP2fKiHHaYa4GmtOThNS5llCM923jCfFgNRuYJmZKZi16jPKncLhaE4tFqqWxL8BC8Od9TLMAS2VXF7dqHskMi-Ux5dYbZiNOZ8pPxCxp0tkEQzkCSyDPN2F-85chRGk5iUFTWowlvg5MPqIKaqChEIKpHl50oEaMqLuBDBhrpVU6AyhKGYadaO421_S9gE0XtPXPMV84nrmENY-dajXqiKpHrk3niS_npxIxrfjqIsI1rIkBbVpJD95FUXpQVpgxT819-kkA5ww_st0mtWv4u-nX0utGi6_KxZ0Wgcmxxm9zLtgW8S77jHONUKbnc3mz6hD7fGJUTdDd9jvap9fLiwHHqEmnkLRJL-N0EyWV5zXm2Pl88ZDBvcqzH6SHNrIEwj-tENgMQgF9IPyRdv42xV5_lCMJK30qIp2om0QO1NBLEn_7DAIRGkcA_VgxYtAv9e2hhnia_rTbnwrtPqVmcF_vboHuvBKuS16SLB9BFXQ00G6PSLFb4hXf0LttPtW0ynww0rKWFJvvpy2EF1L17Sq1V3NRGvGoomfXjTnqmGwspnwtSWR9xF517n7vfKfR231Pr_ZoKW_tg7aDR2mD7bR1AudDmyBlPoh4D9j2Dwv0ZhkY-9SlVZQzcBSeQUbEwdGx8qb6oHKwd14buzBslNBRX3cfUFr_ET_fuv0KL-JdwvRuae68EMcnNIpTp_05HaWcO5S-3HB4P83Ee7TcuTnncetAFNpL2bRdoIs-ycB9eQUdkSaIrAa0YsTDXM3yF0cDvmO5jQG-667TJml7MmZ0RNRwlqZ2IW6M59sYYg7AefTgNUsuif76rS-dwbm7_ocOt0-7gfIgs8lsgYn_mCu_kjVJDdZQ9-cWJ1TZvUaYBjORUJ-jieuawCitELj91BjFnb4zd_kAONZmQPaIZQkLJuslyXwMgRTpdFnU2Ey6ZT2UGwTF9jGxshZTfC7G6ELxcxDdHD569qpsmcmKoSPqe3I-ai1M6IK9_wj-lrUA-z9Mbmp0hsN1JERT5aZd5jx094dGRneXUx7VEIyaiu1WKysP8Wep-ZO3y7MaNB9z8_yrNcz81Vv_jbftj6V5yduxq8rgrSIxATkWMdRLSd0YWJrhEeaYHOgZCvNNvmnJzEzjxiRmyTbTLKOUq7KQreCdPaWuteAss-UMgNfnKbObJ4CPOtsIUYWK22llz8ZuLK-pLdK_KBbtcL_RL_XQS7zWSisqhqnxrFIn_-SPF15sidfyqjlMY_pOI51hOV9HJP0ZSpsMgGdvGmbPJMIfhorfbevDbE6KGIWTomucRpCf0zMTkOpN9rmdQGPCUEm22TyLketGIvKHDALyzRBRC1bkwdQF8qTD0JcMl3R5GWZ0vVnpOb-A2pzeqlxyf8abUPbJHM0mAdXBxwI2UGJ6dQNCue0lgpKoOpCwlPBVhL47orescQ3if3X9OfGfpoZJ7lZT4Sof4D_H6WYnUtecR-OHHcqwZOeAkoNFl5kj2qo0TxOP8nK8CH2OKtDCf4kFj53CzElO8ky6RIOsJMYf94lxYtXfQ3ZPMaxiWLMCM3MrYQRavJBIykpk5FMYaF8jNZpmeKV2GAlwHvjOKteKgNWTdShXo_5oEr9sZNmtRPTaIPSmjlbyo63kwrU2dQ2rF9fL_hIrj_ib8L5i21bxYDH2IEYrZzu5RWzK-BE9m4htKCfNQhgI4T_EOAcwxqL54Gyl4YNWxJWw0_J5Eok67ZFGtbAm_i5NicsIoooidhzpTDfOuMAt_SiwxRWpOEXH9Un7DZdb5nOjamMJxpwtvRR4eI8ORWGotvmfL-yWx_EvrasJK_AHu4-sc1LI0FC5UjX89yYy-gKdvo0FFn_vPd9OhErBq-Gc5bqxdxbZNSrlJfAzgdSXRg7wyyphiY-VlBOhCVxvIjS4mNj3u64Df-aZTkgThU-Ebdi_P3_po9Te2ZnRU4nl_B0FW2Fdv2q9O5mFBS_Rg2wILUo6CJQd2kaFvkrLH-sTaRHkWYyPDhRV38IHShyY7-6vdvNz7kj4pHcLR7l6vo2RYfvHCrMx4Uu2YZyGQlpERWWSfZ9yKAbQ9mRKhyfws9b4o7xcHx45l9ZKuKW6QaiASnoH5YjCotPKNPCK1Alkz_9nS-OdSAZLi7hUmH3K7asklfLrCk5XYhUfHnlaF8RCkSuP0KicluU_w--E2gD5ye9ExOB8jMmqz6J64Jqr6Ack2q0t5oLK3p2FKt3C8cJNaSPigVLHEyn6X9-gH8qW-6zDTuNp-EYau8UnvSweaW8qCQtCTpODI5SSGDzurKyYNnn594mWtY_E9_i519Xby8xpn88pLnJLrUVB69I2eenAgxf-GzhIVKBqYqtUY2cwEml0B5VcHfHTORurnBBFt8tGTicCkkytOs_pG7azWHax9Toy6TIlLsdDORytR_NTU7lpdqcrmMb4-OU923SKBQLf-sMmQvNc8mF_HU1vebekBSp-iYoAsmiTJPVBXFGg9Hts_gEd8EMFZvh21s2ZKSTtm65m5S4NhihHnQP5PTvXmSEVMT_HiQxYG8wC2VyosBKn97Lq1s6gtGcJPz72RjRfDNpsOj2ThH_PfpxwMmB5aK3vDUmRPA6S7pS9FC9hIxPWbiRU7ujAx3_ypJU4IPHP7H3nunmwbdOObcQ_-V7COtkYf6nApBsLwR3_e8rGRXyXGgajjiR9MWaa-0esnI-AW77kiiv38i0fjXFyH7-Ok6mtglTEKayUkbzYP-tk_c3NiCTWsz8tI5kmKSRyiRayQJPN0UyIM7hHMKESruSNiJnrSCMIyGBqvcjU01QYrenLCjnqbq_8MbJp19LDmbWq7BWptfM6Gadij-6x5uwbRkMwCzl7Xetv0dak-uuZKtWu9Q8QfMrv1R0JN5LUj9JYg0YB2_VHa0pndb-0ZMUrar4ULHGzwEF417YqiYAYe01aLzvG5ulE9RSV1vUNPCr_uvVPmM2IIP4oSiPP-e4SGQi5dFySq4vuXN5Fekl7Hf8uQe183nvE_ieqoC9OSzVs4oPbBo7oKdbUwt7v9-wavMjdZMmwt-UeghiHIrP_9otp9kkwI7we_tM3qM2SH8F8eAGAN_9SFqtZKqzfxlXFNuUCwRuvd5NSkQkeIELQEzrhxaUkDeDYWy0Pxkqex5uIhP_majJDh487o9903Ii7AZehedT-g4CI4OXrNf1TP5bv14MIJdpUwNYsFeNpiYAnmL5pBm_BqRzHdOtF5HaIx_-m4w1YVBwkeAOfqA3io2-0uXN-BuD-Z-v0XRos6BhxembH4jHByISfs7DPBjNp1erpCKCAEU39rZmdq5Dfgjfitm4_XccM7qj0wCx0EK1Auezi-jreQhXe7jxfNnBCh6uGv1pmx8WCVGr7RBLxrpVkPMBgsCuPFsLyKYRPc2iAeQGjJ70GWL6KUxyUro8vDx329lfXhW144MMoGHXwhwyQ_lUNzsMqtQ_pJLYKwQEMbKPZ6y9y5u8LgOIYgarnI2vKV-xu3aeiJPmixWyIJzh9QrL7eeffYFD88ew9YMimLQH_nLaTtcGWlPmqwN7U="
+          },
+          "time": {
+            "created": 1798718846719,
+            "completed": 1798718849918
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_ab3e3a53f0d44591b56d4145f291292d",
+          "name": "ontograph_inspect_symbol",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0c9c8fac827fed9a016b364581d79887d08e00151a769f9796"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "symbols": [
+                "RepositoryRecipes.update",
+                "RecipeService.patch_one"
+              ],
+              "mode": "deep",
+              "include_deps": true,
+              "force": true,
+              "budget": "deep"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "# Symbol: RepositoryRecipes.update (OK)\n\n## RepositoryRecipes.update (method) mealie/repos/repository_recipes.py:316-372 [COMPLETE, EDIT-READY] (refs=exp_PFGtNzN--bnpDmLn)\n```python\n316|     def update(self, match_value: str | int | UUID4, new_data: dict | RecipeOut | RecipeDraft) -> RecipeOut:  # type: ignore[override]\n317|         new_data = new_data if isinstance(new_data, dict) else new_data.model_dump()\n318|         entry = self._query_one(match_value=match_value)\n319| \n320|         if new_name := new_data.get(\"name\"):\n321|             new_data[\"slug\"] = entry.slug if new_name == entry.name else create_recipe_slug(new_name)\n322| \n323|         # Never let a payload move the row onto another recipe, or out of this group.\n324|         new_data[\"id\"] = entry.id\n325|         new_data[\"group_id\"] = entry.group_id\n326| \n327|         # Ownership may be reassigned by the payload (validated by RecipeService);\n328|         # a missing or null owner/household keeps the stored one, so payloads that\n329|         # omit them can't cause integrity errors.\n330|         for field in (\"user_id\", \"household_id\"):\n331|             if new_data.get(field) is None:\n332|                 new_data[field] = getattr(entry, field)\n333| \n334|         # If slug is still missing after name-based recalculation, fall back to existing slug.\n335|         if not new_data.get(\"slug\"):\n336|             new_data[\"slug\"] = entry.slug\n337| \n338|         # Resolve organizers by id (validated to belong to this group) or by name, creating them\n339|         # in the group if needed. A client-supplied id from another group is never trusted as-is.\n340|         organizer_models = {\"tags\": Tag, \"recipe_category\": Category, \"tools\": Tool}\n341|         for field, model in organizer_models.items():\n342|             resolved = []\n343|             for organizer in new_data.get(field) or []:\n344|                 existing = None\n345|                 organizer_id = organizer.get(\"id\")\n346|                 if organizer_id:\n347|                     try:\n348|                         organizer_uuid = organizer_id if isinstance(organizer_id, UUID) else UUID(str(organizer_id))\n349|                     except ValueError:\n350|                         organizer_uuid = None\n351| \n352|                     if organizer_uuid:\n353|                         existing = self.session.execute(\n354|                             sa.select(model).where(model.id == organizer_uuid, model.group_id == self.group_id)\n355|                         ).scalar_one_or_none()\n356| \n357|                 if existing:\n358|                     resolved.append(\n359|                         {\n360|                             \"id\": str(existing.id),\n361|                             \"group_id\": str(existing.group_id),\n362|                             \"name\": existing.name,\n363|                             \"slug\": existing.slug,\n364|                         }\n365|                     )\n366|                 elif organizer.get(\"name\"):\n367|                     resolved.append(self._resolve_organizer(model, organizer[\"name\"]))\n368|             new_data[field] = resolved\n369| \n370|         entry.update(session=self.session, **new_data)\n371|         self.session.commit()\n372|         return self.schema.model_validate(entry)\n```\n\n# Dependency Trace: sym:mealie/repos/repository_recipes.py:RepositoryRecipes.update:method (OK, dir=both)\n- RepositoryRecipes.update (mealie/repos/repository_recipes.py) -[CALLS]-> create_recipe_slug (mealie/schema/recipe/recipe.py)\n- RepositoryRecipes.update (mealie/repos/repository_recipes.py) -[CALLS]-> RepositoryRecipes._resolve_organizer (mealie/repos/repository_recipes.py)\n\nNote: static_only_not_exhaustive\n\n---\n\n# Symbol: RecipeService.patch_one (OK)\n\n## RecipeService.patch_one (method) mealie/services/recipe/recipe_service.py:810-817 [COMPLETE, EDIT-READY] (refs=exp_99Pk1ocGfhq3SifA)\n```python\n810|     def patch_one(self, slug_or_id: str | UUID, patch_data: RecipeDraft) -> RecipeOut:\n811|         recipe = self._pre_update_check(slug_or_id, patch_data)\n812| \n813|         patch_data = self._validate_reassignment(recipe, patch_data)\n814|         new_data = self.group_recipes.patch(recipe.slug, patch_data.model_dump(exclude_unset=True))\n815| \n816|         self.check_assets(new_data, recipe.slug)\n817|         return new_data\n```\n\n# Dependency Trace: sym:mealie/services/recipe/recipe_service.py:RecipeService.patch_one:method (OK, dir=both)\n- RecipeService.patch_one (mealie/services/recipe/recipe_service.py) -[CALLS]-> RecipeService._pre_update_check (mealie/services/recipe/recipe_service.py)\n- RecipeService.patch_one (mealie/services/recipe/recipe_service.py) -[CALLS]-> RecipeService._validate_reassignment (mealie/services/recipe/recipe_service.py)\n- RecipeService.patch_one (mealie/services/recipe/recipe_service.py) -[CALLS]-> RecipeService.check_assets (mealie/services/recipe/recipe_service.py)\n\nNote: static_only_not_exhaustive"
+              }
+            ],
+            "metadata": {
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798718849920,
+            "ran": 1798718849954,
+            "completed": 1798718850309
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "e0f76508c8801f3e570c32e492d115f451820889",
+        "end": "e0f76508c8801f3e570c32e492d115f451820889",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0c9c8fac827fed9a016b36457e1e2487d0b3fcc129e91437d6",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 2326,
+        "output": 50,
+        "reasoning": 20,
+        "cache": {
+          "read": 10878,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cbff85260011xQ3vHixGH9nWd",
+      "time": {
+        "created": 1798718850606,
+        "firstToken": 1798718852010,
+        "streamed": 1798718857864,
+        "completed": 1798718858046
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Inspecting model update paths**",
+          "native": {
+            "itemId": "rs_0c9c8fac827fed9a016b364583ef1887d0b5791cd8178e8201",
+            "reasoningEncryptedContent": "gAAAAABrNkWJc0ZEPbUUEwNfwjQ_S9BnKO3jjSvcOLipBSMgfRU4pCMB9xHJdGtdvn2WacZp-0ujyy3qLgtWpgIYqbv6M4xtVVTQS7MOVS7yFppFsCRkBJQTQYhGeTtLkoMBZ_F5KdpzSyxu9LAmoo573CQ_wfTo62yP4Xs4BftESs0npUfLD8TiCgv2FUC3YA27v2hsele4vPt_bsJN-JygJFki8N04Z8kPv7EKHVPT5pbi31Y-dFZYEoEyss7mGC8jiNYLc5g8vtAd24smuoQZc_Y-2cvntmuvU5YVE1niRzmIAIzo3PTEJ4LddYTJjTpaJ752DHxyjnafsE1PPc8Fh9tV3ia1j9tZw2847PiEIq1aKI1J7ye5XcOh-1i4HcpxOu6vFVp4S6R2HGvu-dLktc5L0Dv38x_XXuT2uFS20zBQ5ZzB-S3fqEw6eqFxF2ZyTSRC3mZK2oT4bo8F6Wc5Cdrq-Xa0OqgBIw43Y1OC-n15ze1l1Q5JXSGh1G3RH3JkUA7Y81yzF19PnllC65ZGeRmoU-RjTe65gXYFT7Rq_couBqtOB4IveT5emGAWsxzJfDca-fni-6OxoT3Gp5Dsjk9RzS4lICqupDqcYmx7HCe3BINW7xWwd-aK_VGBoOKU6dKm79-bC5Hm527r9Hi-neu_wSyAWlRuMK2WvbIu2MhGv93ceAfdbDrTkxJt75H4qmca96mbrtYca8Zl2UGmcACBGWbPbOeYLzHtOYYdAEKF4hu3yWVB0UJo3CsyMduEeZkCLglNJr35K3Ch3Inu1XjDaZbO23318BheF3CjQyldSPvVHSKxIVw3NYREGdwqKqO06rE-aCqVMHZj2syXv7LArafpXiNheyGUwn7AL1Ua7biQKTNCVL5UBoammKUUpITDktz401t6Je5XKwur3d4sraw1kQnAX_DBhdE4izRXS-qriFTI9zsMkuOAVs2EZetKipUiT5-6_qzn16PLcIWMNRP8uWLmbViXThgaCJ_GOhuOB_PZrmuwRG8y4QUcCXk4QoUkFxEbUZavpXk2flXcwGilR7PXsAy8Zf941XzF7Eu0ASZyOG-Bhw2HCMXxaS97VMjTxcx8RsxOAtEgr_XxhxEfsiTrYVOwymqbrj54SzkvVMyUSWcK6IgK43ksU6-Y_PuyVxoINVEsLP-VHM78z4GVWXde-S6og0D6XrGrCrS1pYy8OcjTJ5lq3qjsIwm6CvPoKrAgvKpgFSbdUqomMCipqSap_9HnVNGWe9t5ymbhPmWkf0EY7QiZfIBNTCXVBWmtXPdc3b50LWq5ZYFsArRkULQnt40JqReRHbTapeClTC5441u-H-waDiXDzlsOSdg-wdWMqEuv3vSB9k2fCxiBBM9ybeQzHk8hWSm2F5lmVIqwRSByIwKt0oDbHFE1Os7vNsyNnbDkOO_ldIvcdUNfQNPmjLHJ634AuQmQz9-a_t_7Px8MTXFmx9LJvhyP2A50zQ8CA51Y8FpleMeIUTfIzochdLXG4Z1jYx9rd_sNv5HIHCpjvR6vhAvXgPbCO2_dIAtY0YVNPG2oLmKnDKPIzAe_k91VZfVNuKVO9p6NoFsnnv1mQakfJ7bAbWhpzXP66gvEsX06wNc_EFjXtKtuAuwbGokRXLwZU3VP2mGqmAj6tlQof2Adfa8WWZno3gue-Nq1gWXpgCbdiaJzTlKgH3m1od2h9vVogoFnfWP9iGU00qRXnhsjRBGC28rcSWGPK-4kqHdohoPgwlTfSX5qL2GNPnDe7iO-PNSOMgzw_zYsrQnSkFw6TRVA-LK3C8qAYwKd4bOv-LY0t55e6vI_xNRbG3H0DFJ-jAMki0Brhv6GqxfQWCtEj9ez5FeVVUwDbeL26teIsx9sHDzyQrXz2YyG24kJ_9ZLYUK04oYDzdDhN4iBJzFqK64m3W7ZmOiPS3aZ0xqlRVk2rTFJVKVgqDCEtOjBBhAKKmgLeqSV9ZRG2O5ohxtLZEIGxxdSYXZWR5Pkv4C-UVy9eYQwcI4LkFZ_JMxXvIGh90kYSpu-0QEEhBlAYvfmHBX9_tc1xgE2pAgGuVBvaNbyZm-es9W27DKI3d2fdOSGH5jkMhPeBZ04I3nDOSTwjFZnYHX6DflhIITuHvpqKdjqIgdJXikVWaH08r-K_h4aluI4cXRRfaiIv81aB2Cj33QdsEfqE2VjpaMSHJ4af-k3pPiReQwNwurkyW-3Jpt4lPSzk3tjAwPsrKQ4s39SDEvq15v6ZHq8TU65q_VpD_h50BGN7d-cV-X2krWyyh3-RSbPwOzoboDNsqawk9klVnO0zfMXsQSgQTf26aDMh4-ZjEVcdy-zapf8kZ7ihfwnJapyGWR4otXhDbbKZFfIgnS68c6CXBk2DOzQ3irahk525AvyxJOROi65xcbv-thE8AAOkIejwbgpUexWV1wC7i_QDPynNz7dHiIeAqJ02bEeZ_TqBWYTJk5Y6ltxSUd8PO8A6a9byOH0Cp5quyQ5nyoO4v3v444amaJmdBJYZPkwN1WcZLaBmrhDpb2VyJ7a4MxrjQyiK0xnbvXbscMNJTuQBTjuDcZ5w5ePsyscKSBHyZFG_c7wnzhUJe9nE3CeTlzzQpgJtQVfP2Bhl9n_xbhOLxzoWMWkSb_8aOk4LzU2pyAJdTxx3eQ1bWvIOCZeOTcX2qBFBa3-RkSQtNh_DmQ2hwvzUIHL_CqOX-PzA_GZ6UocGBy7-_c3eFFTXTo2sSEC-H4jL3DTB4PJwa3nwiTJ-OA1mZANE-_No7dG2R520lsoVXAV9ZpPqTB-7o7OwOVJSsMIUp12ntyj14pdbYQ7OZwVV8HutarDj1zht85eYdXTIZ51WkbeeNCX8Y7OgH5y7i8x7y2j1WqYxhtOnDhB3D11NszqWXRWIDcgY1W0qBFbBlIEybJiwQlHNyePaFsMbX3ZLhb1vf4kPsveMd4G_UjFktYoGv7K-Zg8nSHfzSaJAznwPKB2FUZwYd0euA_9gy-ESzTYGWBwBvuxHHqwYl1tKImOTUT-AXDLiBnOhbv2prcLPOTlSZu8x-o_-I1r6x40aMYdtFMBn7cSnlEPwH1SKX0VMla27SdiotIp174APcu7oboVytrf1wTol3hUCEjskasTA41h-P_GXbldc6LdPD_EyEa57zAf-4953e2SeFdEduGCNfrcS1sTjYWapDIL-MxxTZhYzbKStA7zmHPmJB-jrEjUoqJgVnJbX3RFk8cJXWvpDuJ7ni_Aed3atAbaqOgB8E_QcmcA5MgxEs7RI3b47pPq5j80NiYnwucqIZ51USJP3VHqSvhEVUu8n9iFlGY-GdnS7Arsp8HZexDyrhmmIlcYGZSWch8b_a9zwoeZbCYco29rc5toJDnrOwDLyP2WJkQhrNzXTn248VKsZjF2mxLMrCjkQ54tdoP5lwA7fQu0nZWE--Y2yNJT_6KWL5XMVga4jluB4-a82saCQLlbeQMgppNmDJ16xAf7gLnwgLrYyjNjSVlPgRBvGJtWtiG1TrHo-iM_gB8cdXauuAqYdeZZZ2JIzTdGZ3M5unc2gAY6SL32TQXW0dRHJgg_fwrBmPOZ1m2C5XqvNoc_STbdVEmiygeOR-9PdPXjOrGKlSLqTJ1JVzOYZuMR4EUS147-cSA_WV6pTI1DcrB5dHNqK5zze1BxvOzOfmK5ZKxzR80wZ0paX2uHaFqA47vLsMZy8WrorglTVjZHnjYJNTctBZgv3XD_2h24GVuIdqfMWmxJ7X7wIEgdHpd5OI_GGJnlu-FPuyP9bhXisWByB3q-kooQEezTqozg6ozlNFJyfmfzVNWQD-SeAG-kG3mO7K7WU59QSuOmlU1_kcU0G5cenTQwE4fEZfTIQsLH6TtdUDRw6-LJgJDmIDy5Z8WYSfYX9zMSfpMdUC3f0_6k7hUlZERVKU8rc8knKIeP773zgwCGCSSKFrzcknlCZCf2dN8eWo4ZJh1VfttKWBCmJ4yQ"
+          },
+          "time": {
+            "created": 1798718852011,
+            "completed": 1798718857779
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_9d68426163d642d989393b555e9d05e9",
+          "name": "ontograph_inspect_symbol",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0c9c8fac827fed9a016b364589b7b487d094fcec778c888802"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "symbol": "RecipeModel.update",
+              "mode": "deep",
+              "include_deps": true,
+              "force": true,
+              "budget": "deep"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "# Symbol: RecipeModel.update (NO_MATCH)\n\nNotes: no_matching_symbol_found_in_indexed_snapshot, not_a_top_level_symbol_may_be_attribute_or_local"
+              }
+            ],
+            "metadata": {
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798718857781,
+            "ran": 1798718857824,
+            "completed": 1798718858036
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "e0f76508c8801f3e570c32e492d115f451820889",
+        "end": "e0f76508c8801f3e570c32e492d115f451820889",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0c9c8fac827fed9a016b364583673887d0b6ea82188b35eee6",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 1236,
+        "output": 44,
+        "reasoning": 31,
+        "cache": {
+          "read": 13201,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cbffa348001Cf8yCtNBs455l1",
+      "time": {
+        "created": 1798718858059,
+        "firstToken": 1798718859490,
+        "streamed": 1798718860449,
+        "completed": 1798718861000
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "tool",
+          "id": "call_3e9e476847d14526a913caccba0ae752",
+          "name": "ontograph_locate_bug",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0c9c8fac827fed9a016b36458b6aa087d08cedeefdfb974e1c"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "query": "SQLAlchemy Recipe model update relationship recipe_ingredient recipe_instructions notes duplicates append instead replace update dict model relationships concurrent stale read",
+              "paths": [
+                "mealie/db/models",
+                "mealie/repos"
+              ],
+              "force": true,
+              "budget": "deep"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "# Bug Localization (OK, compact_gnn)\n> Verified code below; reuse delivered line ranges without re-reading.\n\n## #1 mealie/db/models/recipe/recipe.py:197-277 [PRIMARY, COMPLETE, EDIT-READY]\n```python\n197|     def __init__(\n198|         self,\n199|         session,\n200|         name: str | None = None,\n201|         description: str | None = None,\n202|         assets: list | None = None,\n203|         notes: list[dict] | None = None,\n204|         nutrition: dict | None = None,\n205|         recipe_ingredient: list[dict] | None = None,\n206|         recipe_instructions: list[dict] | None = None,\n207|         settings: dict | None = None,\n208|         **_,\n209|     ) -> None:\n210|         self.nutrition = Nutrition(**(nutrition or {}))\n211| \n212|         if recipe_instructions is not None:\n213|             self.recipe_instructions = [RecipeInstruction(**step, session=session) for step in recipe_instructions]\n214| \n215|         if recipe_ingredient is not None:\n216|             # group_id is passed down so ingredient substitutions can be scoped to this\n217|             # recipe's group; the ingredient itself has no group of its own\n218|             self.recipe_ingredient = [\n219|                 RecipeIngredientModel(**ingr, session=session, group_id=self.group_id) for ingr in recipe_ingredient\n220|             ]\n221| \n222|         if assets:\n223|             self.assets = [RecipeAsset(**a) for a in assets]\n224| \n225|         self.settings = RecipeSettings(**(settings or {}))\n226| \n227|         if notes:\n228|             self.notes = [Note(**n) for n in notes]\n229| \n230|         self.date_updated = datetime.now(UTC)\n231| \n232|         # SQLAlchemy events do not seem to register things that are set during auto_init\n233|         if name is not None:\n234|             self.name_normalized = self.normalize(name)\n235| \n236|         if description is not None:\n237|             self.description_normalized = self.normalize(description)\n238| \n239|         tableargs = [  # base set of indices\n240|             sa.UniqueConstraint(\"slug\", \"group_id\", name=\"recipe_slug_group_id_key\"),\n241|             sa.Index(\n242|                 \"ix_recipes_name_normalized\",\n243|                 \"name_normalized\",\n244|                 unique=False,\n245|             ),\n246|             sa.Index(\n247|                 \"ix_recipes_description_normalized\",\n248|                 \"description_normalized\",\n249|                 unique=False,\n250|             ),\n251|         ]\n252| \n253|         if session.get_bind().name == \"postgresql\":\n254|             tableargs.extend(\n255|                 [\n256|                     sa.Index(\n257|                         \"ix_recipes_name_normalized_gin\",\n258|                         \"name_normalized\",\n259|                         unique=False,\n260|                         postgresql_using=\"gin\",\n261|                         postgresql_ops={\n262|                             \"name_normalized\": \"gin_trgm_ops\",\n263|                         },\n264|                     ),\n265|                     sa.Index(\n266|                         \"ix_recipes_description_normalized_gin\",\n267|                         \"description_normalized\",\n268|                         unique=False,\n269|                         postgresql_using=\"gin\",\n270|                         postgresql_ops={\n271|                             \"description_normalized\": \"gin_trgm_ops\",\n272|                         },\n273|                     ),\n274|                 ]\n275|             )\n276|         # add indices\n277|         self.__table_args__ = tuple(tableargs)\n```\n### mealie/db/models/recipe/recipe.py:191-193 RecipeModel.validate_name [COMPLETE]\n```python\n191|     def validate_name(self, _, name):\n192|         assert name != \"\"\n193|         return name\n```\n\n## #4 mealie/db/models/recipe/instruction.py:29-57 [COMPLETE]\n```python\n29| class RecipeInstruction(SqlAlchemyBase):\n30|     __tablename__ = \"recipe_instructions\"\n31|     id: Mapped[GUID] = mapped_column(GUID, primary_key=True, default=GUID.generate)\n32|     recipe_id: Mapped[GUID | None] = mapped_column(GUID, ForeignKey(\"recipes.id\"), index=True)\n33|     position: Mapped[int | None] = mapped_column(Integer, index=True)\n34|     type: Mapped[str | None] = mapped_column(String, default=\"\")\n35|     title: Mapped[str | None] = mapped_column(String)  # This is the section title\n36|     text: Mapped[str | None] = mapped_column(String)\n37|     summary: Mapped[str | None] = mapped_column(String)\n38|     duration_seconds: Mapped[int | None] = mapped_column(Integer)\n39| \n40|     ingredient_references: Mapped[list[RecipeIngredientRefLink]] = orm.relationship(\n41|         RecipeIngredientRefLink, cascade=\"all, delete-orphan\"\n42|     )\n43|     note_references: Mapped[list[RecipeNoteRefLink]] = orm.relationship(RecipeNoteRefLink, cascade=\"all, delete-orphan\")\n44|     model_config = AutoInitOptions(\n45|         exclude={\n46|             \"id\",\n47|             \"ingredient_references\",\n48|             \"note_references\",\n49|         }\n50|     )\n51| \n52|     @auto_init()\n53|     def __init__(self, session, ingredient_references=None, note_references=None, **_) -> None:\n54|         self.ingredient_references = [\n55|             RecipeIngredientRefLink(**ref, session=session) for ref in (ingredient_references or [])\n56|         ]\n57|         self.note_references = [RecipeNoteRefLink(**ref, session=session) for ref in (note_references or [])]\n```\n\n## #7 mealie/services/recipe/recipe_service.py:735-745 [COMPLETE]\n```python\n735|     def _remove_non_existent_note_references(self, update_data: RecipeDraft) -> RecipeDraft:\n736|         \"\"\"Removes the references to notes from steps when the note no longer exists on the recipe.\"\"\"\n737| \n738|         current_note_reference_ids = {note.reference_id for note in update_data.notes}\n739| \n740|         for instruction in update_data.recipe_instructions:\n741|             instruction.note_references = [\n742|                 ref for ref in instruction.note_references if ref.reference_id in current_note_reference_ids\n743|             ]\n744| \n745|         return update_data\n```\n### mealie/services/recipe/recipe_service.py:468-472 RecipeService.clean_recipe_dict [COMPLETE]\n```python\n468|     def clean_recipe_dict(self, recipe: dict[str, Any]) -> dict[str, Any]:\n469|         # The checks below only recognise snake_case keys. camelCase input would skip them, and its\n470|         # `groupId` would win over the group stamped on each object, so normalise the keys first.\n471|         recipe = RecipeDraft.model_validate(recipe).model_dump(mode=\"json\")\n472|         return self._process_recipe_data(\"recipe\", self._replace_taken_id(recipe))\n```\n### mealie/services/recipe/recipe_service.py:721-733 RecipeService._remove_non_existent_ingredient_references [COMPLETE]\n```python\n721|     def _remove_non_existent_ingredient_references(self, update_data: RecipeDraft) -> RecipeDraft:\n722|         \"\"\"Removes the references of ingredients from steps that no longer exist.\"\"\"\n723| \n724|         current_ingredient_reference_ids = set()  # set of current ingredient(s) reference id's\n725|         for ingredient in update_data.recipe_ingredient:\n726|             current_ingredient_reference_ids.add(ingredient.reference_id)\n727| \n728|         for instruction in update_data.recipe_instructions:\n729|             instruction.ingredient_references = [\n730|                 ref for ref in instruction.ingredient_references if ref.reference_id in current_ingredient_reference_ids\n731|             ]\n732| \n733|         return update_data\n```\n### mealie/services/recipe/recipe_service.py:176-191 RecipeService._recipe_creation_factory [COMPACTED]\n```python\n    def _recipe_creation_factory(self, name: str, additional_attrs: dict | None = None) -> RecipeDraft:\n        # ... doc L177-L180 (4 lines): Builds the draft that a new recipe is saved from, owned by the current u ...\n        additional_attrs = additional_attrs or {}\n        additional_attrs[\"name\"] = name\n        additional_attrs[\"user_id\"] = self.user.id\n        additional_attrs[\"household_id\"] = self.household.id\n        additional_attrs[\"group_id\"] = self.household.group_id\n\n        if additional_attrs.get(\"tags\"):\n            for i in range(len(additional_attrs.get(\"tags\", []))):\n                additional_attrs[\"tags\"][i][\"group_id\"] = self.user.group_id\n\n        return RecipeDraft(**additional_attrs)\n```\n\n## Other Ranked Files\n#2 mealie/db/models/_model_utils/auto_init.py, #3 mealie/schema/recipe/recipe.py, #5 mealie/services/recipe/import_workflow/steps/enrich_instructions.py, #6 mealie/db/models/recipe/ingredient.py, #8 mealie/repos/repository_recipes.py, #9 mealie/db/models/_model_base.py, #10 mealie/schema/recipe/recipe_ingredient.py\n\n## Links\n- RecipeOut.loader_options (mealie/schema/recipe/recipe.py) -[CALLS]-> IngredientFoodOut.loader_options (mealie/schema/recipe/recipe_ingredient.py)\n- RecipeOut.loader_options (mealie/schema/recipe/recipe.py) -[CALLS]-> IngredientUnitOut.loader_options (mealie/schema/recipe/recipe_ingredient.py)\n\n## Tests\ntests/integration_tests/test_openapi.py, tests/integration_tests/user_recipe_tests/test_recipe_steps.py\n\nNotes: static_edges_only_not_exhaustive, budget_trimmed:impact, budget_trimmed:outline, budget_trimmed:primary_extra_subspans\nExpand handles (pass handle=\"...\"): exp_vvdI5sL-MCTDAU6x, exp_0f7tcSThARf8tphL, exp_Qo0cTFTbLP8Y-Vjr, exp_82SMMBBVspW1a7ly, exp_d4dYH6tE4oRmP9TR"
+              }
+            ],
+            "metadata": {
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798718859491,
+            "ran": 1798718860384,
+            "completed": 1798718860990
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "e0f76508c8801f3e570c32e492d115f451820889",
+        "end": "e0f76508c8801f3e570c32e492d115f451820889",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0c9c8fac827fed9a016b36458ac09c87d09a4b81d3ef6bf00e",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 125,
+        "output": 65,
+        "reasoning": 0,
+        "cache": {
+          "read": 14434,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cbffaed3001sOYMMjdoyDTFB1",
+      "time": {
+        "created": 1798718861267,
+        "firstToken": 1798718862715,
+        "streamed": 1798718867803,
+        "completed": 1798718868022
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Locating _model_base**",
+          "native": {
+            "itemId": "rs_0c9c8fac827fed9a016b36458e9da887d0956ea19527bcc2e2",
+            "reasoningEncryptedContent": "gAAAAABrNkWTaj7_9w13dDufwDiKgVDt_p9r6CaM_H_1g_eSmKw_T9jO-ASWGCt1v1kNTtQpvtlcReyiVgFoQpvyb6x5aWAL0kiOQZEJJ2Lmesr7nMO5v4AkDC1BduYdZgTYaQO4s3aqYU21pvN2ZhodgfvfhE10TqYccM5DmEpiGqHwHagytBbeQyzueybYzwrQ2NEqEDWYf0AONNt8dRUVJFfCxeyBCK4cg_j88YY1It1_StloMmkdCbPVCv93AtSrw0Kh7CFqim0q56y9JdnQriDPpVE1wSHlkPwvARBdNvGpv0ox_b3oAqd8G0ZgMxbIlLEM-rmljb2yhvvKwyZsLbo5fvnLin8rQSLfBQoO385D2hx5ABEsmjeX04If1Vflj0Kh_ege5zNrJ83x236opCMwddE65RVsiZ3EHs6OGYYg1ADvT1yT3H10kGAONbZLNRv9dzhQj1IBWYAyIZ2RS5MEFZ7M4KujbSlh3OPauI9YatrkJBDtJHESuHqf93IWfgS9_E6AyCcKKPw9zseeAUx7pQozW7p2hq7RDefyZqjzevk4Rdv2qMGRQ5X9bvaBe8OChWeF2_wrNTBK-SZhoBe2qjrpDIcybTMDcWVz1PDvNSkR_NEt1mfIRwqaCizBgup3yZUebIoofUbmkc-vl6i15-L4L0fTuO2e6lhkqdR8205LIZvnAY2YkoMf_4ePOsEqnAjmmPSC4nBr5oL2dolToFmZ75_a4vXed5V66YhmAxuxS5qHrsgM9wOyyDfqbiF1qHe9_IwSKMAKGx1jZjmCHSFmFwwtFpc-ckZUAVV2MA8isVucMbiJh9a_AYH0GgTEEssw9OuZ4Jm46fNymJqlnyMRo8Gu50StAmk2_LyD3H2gyuIPyHqynsvYA-TbE9akMalEUk5az7QBimyiOTKiPe5GY8LXiHwYsOav8j0QFfrww9uM7qUMxHKPTuUl5wQReI6KVMWlR_pOKTVXRMjK8aGZFYkRZIYZki6_vENUsrEsbqwIA5UmXHfiail3s6I5WIPK63Lp_Ih69Ld1L_G9gMyxN8ewb1YkzvA-AnQT8CSP3wTyhl3pvG9m8ZCrOJKP97_lQJcHDDVwNNq_GHj0YZhxiziYsI1raF_wlujJio7d0e_a7QsEwBiDRUESlj1RvezF0tUfPwfs2zuhgLX3i3dKlHxdyHG7tM0pEdI2OcXKluLEiugO804kGeyfw6as-VpaeIu2uBQqR_MHNQJ2qeM1psF4PTLp_aUkwCbSjtgjNiKNXWHYE5Y3CHawZ-Tqg_cZ81sfxz6DMU95nPUDp3PnuE4hpaiw3YNRbH1zdwusQLno99iMpm1ce0T1JlwchBE0zlzwX25k9YPsoMDz5Rliwu01mJTLGvB1l9S-EZ49R1TVmmnID1UgYvYMV6IL50bBlf2QEAr_AJsqKSSVH3-f0IqH28g4h68tAYRlK_XgUIIU6faS_9XAgqSk4Gc086rqNOuoQO8xnnChe563BgVbv8AaZb7M79XBYyVnOmHr07a7mFv7F0IHs1_-_Wipd5LjbIXiF67Nl9FWmJOHAF-skgYAJns69wbwQLac6x2MXsSum9tXruJUopQHb0uKfPt6J3Rpa2dU0L5G4SEn-ECK3Sp0rxM12nivWZod0qNBbujFjamtKyU6N199DJozXRn7VpLZuiTO0mX2hm0wlAPXDAbWc7ISrqho60evWyHmeRx282DAywjeZb0_b2hNL7en6td7ppExBSGeAvFYVfaPDrqwGs8ZL7Mjd4eUN6VhSPh0PHBso7Mv9n1_kxqfMivJZbzlTfr-w_3oSked1YBJBIm-P9oXvxGryUUUyfYVj7o-Qa0Ldh9WBwz6xKc3sbu3xpRJvxTbYlrpQINPbrXO7swTW3hWXXUWTNhedckN1YKAfRruT_Loy7N842hF921ZCjmsKkjg2XGHESHe2263sKrFNw4JtJ6yZIzejWb_ME0NnQ3jzf2xh9e-t-L25W6PfNyhVm41c24uqc1E-SQPcHZKgeNzkU8mgaKgVfhLUYq4Zv2jjf-aBhx4-i_k0cjof1b7zKz-ACOKnjaT8cEF_HO45WeQhOYXqKXiaU3_bsZEDYubHiQo-m1g0HH6m5kUf9_uQgV84C6PORnh4SCs0pKUz87QKpHdHKu8R_GGW57RSgzqixVALACpNsdMhjL-mbMen4MGJe2T9xUyM9jhMazkyRsoOtTrKIsjPG4SOZMmixeK3lgKxcpzLpIg7HV8NQarbsS8sIoMSMol5Ya1Uzo8tXCr_NJZujOlLbo9F7FlNcSLBWoCf7nsYaPeTMt9IRRu0gkYl309mXUBfWvSUUqlZIdsm0V-nLEKQIMas4Dc8OGY4AmSb2SodH6dWOftl7qpdwBpOtfrPcBpeOqr52JRDLp4TbdFSplHjbepulv7A_br_GLD652Q8NWMoJgwiRvJQxNP5ceHUNvTgH2Ngl-P9QSy2bwW-sXDojHiQ_gOIcxIy9DaGdyVCcSvKBOOdrVqDQsr_dj3WdyeHklUwk5UpTW91-F98YXT-NiyXtOfIYUJQhY4xsfeu-ty-_sY7Uvns4DNZFYaHOe-xBtt3a93yIdZLePg6RaxJKva39dm-qqzDPXeHqnrBcMPTKHtoerAWqCczKQistBf45PxziaT69MmDoDxvB3EKSoARHYBTShxD-gDeDlpVTO_0xV83FinS7ZyVqG1MgTeSi-cMykVxz9pci3LAEJ9M_lKWhC5OccqVMN_B_ZDYzGXdtDOhMojPkBfZPpoGNWbj9-QMUeneYqSG-RSofmctPN2b_1TkirPuEZon4GHoJ2xAAlPq0XCO0Ud4bpVNIOfEZ7Q5faUrC_HNw8IYDmRez5wF-xcefln5zdTFODLkc_A1yb-xiib-8n3qzy4GNh29tLnBEqymQVxpx3IAg-5443WHeN_XaFT2ZTlcIkaIlKOXd7ScUmyDePgcePCzsw_wA3rWZbCYQ6gOWLo657AejkXAYcoZ8Xu6y30y3Z-ABOTGdIiaRwTx7QY1bRHqZt3ZqWsNTi28Wt8BYd9ftSvvwPv0N5zVxA1cGgE5Ij7KWPIf5zjt-Na5shVH4vB9BK66O8xj97dgt8-J4UBOYNXza-_ltJQ9m6KZD14VNsCJynfOgg_3K-F05JwaIx7ISzxTreqx8P1_uq-U-EvsPqK5JpwAwxmRlgoO2UoT94LSrrQbanZvbu5hmUhEWfNcZWCNlV59mCPK7_Ry-u4eLQo334ohk6J4WMOYZ11OWT4WM9MC8DdIJYcJHXx8eheS1VtHQwZ62Jy_KrGiamBoG-92yCeAT_J2Ozx8pS2rAXFyNmcXraif8f1zLmEuxxEQZUFtx3iV3-9XBbbnPdYH0lkeX0w2J6BGHyZ07DhQ3h8ASbqHY81XTzjbFWRwLhgb3k0NBG1Tb-hv2h9BF_1Reu_2F6oGtgxmVDjQRxEmQf6d-u6SPHDG5bpgYdRvQUaZD_EyOlCdQoXRpaBza0o1JBGgX6NhLQlJBCahz9HG59vGJvJSPx25H_RCluD3uouMV_kO7ZXWSDQA4xq1H2ypRGw0dTRbgELr7EFA2GsOND1gwU513eqg9l-gVunLltH_f9RB7VcoDV6XAoOylRW0eXoRThj-CC2MZqA5kjP932UBvk3Ty0cAbgTXY_jR8HyRlc1VYL-3RKq131mgWpKynAaCsjqTeYlsPax5l3wf5trV91WbOpW5tu1qqUI-k279CtptaePcpdj1rGEVagYHTka2W7tqxpzV7tdxGUfDWScaijolQZxFq8vzeuC_y8-7Th-k7jKdloRf7KGfqCSpJctKtTEkJxKTEAp3Q-WsgV9LqSPP0D7_AUCe5Syzrrqc_kpx9bWXRoSbd1yXGvAMbMkgt6lhRj5FWOVLtkwUeuNTOfmyzBrYJov9uKII0E3ijR9yzCeUyj7hELtdtS0zXarJ_q7Y3LqLT-5yd8KfO49MXZ2gBdCUjK9GwyRrokWXPp2eYmUhWWWZO4UFdMgu_JKNMRomEH2IQqx6stA6A3G97d8bQGo7q2TnyYMSqWncN4s6SGzYYod8WJqlmDTtvSKCMX06BkSCBy12PrZQ-2blLF7SnaPZtUZsL_NrtakiFkAUQn0nA=="
+          },
+          "time": {
+            "created": 1798718862716,
+            "completed": 1798718867726
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_c63bc6ede9ab4168a98a0fff6ffa0e99",
+          "name": "ontograph_inspect_symbol",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0c9c8fac827fed9a016b364593a35887d0a125bf9b258447f4"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "symbol": "SqlAlchemyBase.update",
+              "mode": "deep",
+              "include_deps": true,
+              "force": true,
+              "budget": "deep"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "# Symbol: SqlAlchemyBase.update (OK)\n\n## SqlAlchemyBase.updated_at (method) mealie/db/models/_model_base.py:26-27 [COMPLETE, EDIT-READY]\n```python\n26|     def updated_at(cls) -> Mapped[datetime | None]:\n27|         return synonym(\"update_at\")\n```\n\nNotes: no_exact_match_used_partial_substring"
+              }
+            ],
+            "metadata": {
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798718867729,
+            "ran": 1798718867760,
+            "completed": 1798718868009
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "e0f76508c8801f3e570c32e492d115f451820889",
+        "end": "e0f76508c8801f3e570c32e492d115f451820889",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0c9c8fac827fed9a016b36458e181c87d0badfee7dd6e42395",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 2323,
+        "output": 45,
+        "reasoning": 28,
+        "cache": {
+          "read": 14556,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cbffca44001uTxGKkX2IVnSsh",
+      "time": {
+        "created": 1798718868234,
+        "firstToken": 1798718869650,
+        "streamed": 1798718870613,
+        "completed": 1798718870857
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "tool",
+          "id": "call_c425cb693d0444af80280ad8857d7a8e",
+          "name": "ontograph_locate_bug",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0c9c8fac827fed9a016b3645958a0887d0ac856c19afa9d827"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "query": "_model_base update(session, **kwargs) SQLAlchemy base model update relationships model_dump excludes_unset recipe child list update append",
+              "paths": [
+                "mealie/db/models/_model_base.py",
+                "mealie/repos"
+              ],
+              "force": true,
+              "budget": "deep"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "# Bug Localization (OK, light_c1)\n> Verified code below; reuse delivered line ranges without re-reading.\n\n## #1 mealie/db/models/_model_base.py:1-48 [PRIMARY, COMPLETE FILE, EDIT-READY]\n```python\n 1| import string\n 2| from datetime import datetime\n 3| \n 4| from sqlalchemy import Integer\n 5| from sqlalchemy.orm import DeclarativeBase, Mapped, declared_attr, mapped_column, synonym\n 6| from text_unidecode import unidecode\n 7| \n 8| from ._filterable_column import FilterableColumn\n 9| from ._model_utils.datetime import NaiveDateTime, get_utc_now\n10| \n11| # Punctuation characters replaced with spaces during text normalization.\n12| # Mirrors SearchFilter in query_search.py: string.punctuation minus apostrophe and\n13| # double-quote, which are reserved for quoted literal searches.\n14| NORMALIZE_PUNCTUATION = string.punctuation.replace(\"'\", \"\").replace('\"', \"\")\n15| _NORMALIZE_PUNCTUATION_TABLE = str.maketrans(NORMALIZE_PUNCTUATION, \" \" * len(NORMALIZE_PUNCTUATION))\n16| \n17| \n18| class SqlAlchemyBase(DeclarativeBase):\n19|     id: Mapped[int] = mapped_column(Integer, primary_key=True)\n20|     created_at: FilterableColumn[datetime | None] = mapped_column(NaiveDateTime, default=get_utc_now, index=True)\n21|     update_at: FilterableColumn[datetime | None] = mapped_column(\n22|         NaiveDateTime, default=get_utc_now, onupdate=get_utc_now\n23|     )\n24| \n25|     @declared_attr\n26|     def updated_at(cls) -> Mapped[datetime | None]:\n27|         return synonym(\"update_at\")\n28| \n29|     @classmethod\n30|     def normalize(cls, val: str) -> str:\n31|         # We cap the length to 255 to prevent indexes from being too long; see:\n32|         # https://www.postgresql.org/docs/current/btree.html\n33|         return unidecode(val).translate(_NORMALIZE_PUNCTUATION_TABLE).lower().strip()[:255]\n34| \n35| \n36| class BaseMixins:\n37|     \"\"\"\n38|     `self.update` method which directly passing arguments to the `__init__`\n39|     \"\"\"\n40| \n41|     def update(self, *args, **kwargs):\n42|         self.__init__(*args, **kwargs)\n43| \n44|         # sqlalchemy doesn't like this method to remove all instances of a 1:many relationship,\n45|         # so we explicitly check for that here\n46|         for k, v in kwargs.items():\n47|             if hasattr(self, k) and v == []:\n48|                 setattr(self, k, v)\n```\n\n## Verification\nTests: tests/unit_tests/repository_tests/test_search.py, tests/unit_tests/services_tests/backup_v2_tests/test_alchemy_exporter.py\nRun: `.venv/bin/pytest -q tests/unit_tests/repository_tests/test_search.py`\n\nNotes: no_verified_static_edges\nExpand handles (pass handle=\"...\"): exp_qjemw70kt52TaHse\n- exp_qjemw70kt52TaHse [diag] diagnostic (parsed diagnostic summary)"
+              }
+            ],
+            "metadata": {
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798718869651,
+            "ran": 1798718870581,
+            "completed": 1798718870844
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "e0f76508c8801f3e570c32e492d115f451820889",
+        "end": "e0f76508c8801f3e570c32e492d115f451820889",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0c9c8fac827fed9a016b364594d5bc87d0b994e77f5713bac2",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 169,
+        "output": 70,
+        "reasoning": 0,
+        "cache": {
+          "read": 16876,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cbffd556001e0fZ5jS0qMYd1K",
+      "time": {
+        "created": 1798718871039,
+        "firstToken": 1798718872446,
+        "streamed": 1798718876741,
+        "completed": 1798718876967
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Checking relationship definitions**",
+          "native": {
+            "itemId": "rs_0c9c8fac827fed9a016b36459846b487d0bb7cd3fa8e1d96f7",
+            "reasoningEncryptedContent": "gAAAAABrNkWcSJfiG9X8pbyu9_z80CiNVE771gknEKSWpd1nFJkZAOfMB1Fu5Fp06WMa3sKuUtDCB2D6uBxRzIrZdRVaRgKusb7ViZ7aECZQNTGSPCqX5oOTi0l4xRWcRpLWxVzr-t1ncQW8HHL4QW3Jc9FOnicmReeGXz3FllU-EpOaEyPR0tjRRKpekvovkILvMw9o08OZaqtG2TmnBUYlOyDjOehCsgbHRFX3D1lSgLjYYc5o4fyN3kycvz5Va9yQ035SjWQWOm0pjRXDoc9E_D9eErrd2AY_AJDVSO_8V-sOs5tPiNj1gL-ONyW4vnCloig8sXVjpiOMpF2v9rZ6BWeBm0fP8enOnoUhmMLiqJIlMJXAkBXuEB111xP6eMUGIgGvFKP0ZxmHvED_43KLC760XwR9Nyv-mVUGZqurJKPXBvLvNz8BkHZRnIVBhM1R6iuCejrqKfYWAaDO5-f2U0tw2vvpxOTafdLg3V8doQlMGik2QTNjN2APFewuyiOCrb-dN1EK-xjxspkyh4vFwJTfHgIBnBRK4FFc4sRIYOFGbXLrulrCF1XruMAYspMgCInvBwsfHnnUuYyK2FpdZHuPh0Lxox2vqGSDiYi3MIfQHn8P0xjDKI-beVEkeCjdWBifypqs-2PP-AdipfcuprHGHNyJR3OP-udJIcNYiDYiddITAfNoTmx0KwaMzZ10mqFTIyyOAuiLliPKsAM5id1Hwrqmpm0r1Zo4VRbD90YvmK3AmY5DH8TnVq-4RleOankX4K-GSQhFXDF9DeFErJGnyNQjikZ0wf6tAH-pcqjoHxGujHoigBiQ3t3E4zG8wHoKxip2DqdYZ5zyKn8fRkunBkZmGQK0uTB9otoVPZg0UtURBfkWQEF-1NEQPMJYvUljjujtz9zUi5FrkRVoi1mp8_YeDHGHFDWtd1fQ5Upheg-KJwFT3El2NP9RWrSPdX2hblzZEq27xw2HCeqTEdNSD3hoOk0UApBw49NpRGmToBdMpTJT3Y3OtPCWhGGmy1cdkcf7W2LIRWIaM63DSE--rRRAG-uONdEl0i1uFoPVyv32LwxlJlvDmTYgepmF4XDbNxmFL4dc7suKS9NHZ_861DMT3lzyUeS7rCj7G5npwW7WEZ3WC-7bB6OjGJL1blt0us5dARsG5RMCWcB4-fTCmvQANBfSmoWZaZb_de9AV1RJfdnllFnHJBO_MVe5YS_dI6QTq0Vk3LjlGoukSzvJjRR7I-q5ZK5uddcgQt09Q8AEuEOngkqnpp4wbF-NszsfimqjN8pqPpYO5EnpgHkUPB90i32xtMnhK3C-URGfF908TCqpvR4LKfj-V8AaiWgQcqOUKVPKEUpA07BvsnzdCW8Cfrtnf9kZwBFnIzN2vZFLWfR6b-wj3WrUTCCQwRdXyQCSEzedLeggrDJhnXHYjrpzUp2jOe697pbuY_1MNNoVdSN7GmfnhYIwGVlp-gXrsHxRPeg0ncpEiD0H9MbQMkYpEnwDtzbc0DpcayQKx8jS6d1p8tUuvBHOP3cSDCgN0qwIAECyi2NYrP6CB4XtPeBLNJyZ5KkHWC2W5c7kJWJxgYVXDlQQ8_RkOXGu2XxPWt4gCNMBYQ5aq9TLbZRfONqtmBOkMIW1Sgu1uA7oJwvNtRZmEtjiZ5Fajj78h0juHFy-CaZ-TqGwhMokb-9lnldX71LB0uv-rD2eJGk9naeMGQ55MVAQQdF8ZLOE3i1BPBHAah8_bWNVPpjn5s3gWuTYuLffj72s6ajj8bqvAyHcnJbLHjrWKfEgUqpugI7Q_af8c6qJxVMCaZp3S_JF6HKik5gG_2Rq6zBB0AWbwHH3inlWwmQpEyF2gSXSmMISDE8us5vVdjiDF05f4yBoNY3P6O-tx7uHERTvxL9CL3Pjmb3A2HOh96HXDtTnHbjhCkVlBp3QSGj467AohPCrkqafS2D867qLRpQJ93At3FE58qwx8vpeiFZUZoEbWjfmHujRUhL6M04PYqZtUEqjnj2Wvfotm4Bmf2j4HwsmPPVEn0_0phjmMkcXmDVcWbb4YVLaGHT8el4Ccgjl-69DuHiTKJoI4zrIFJ5aqqIb749mpXhw-1SpaoRE1oe0t6Krx5_u5hm-cGSdNIiP9KSzAkI2Vinl1E_jdY-Ob_6jCJbogzCBMXG7k0Ifk0QCyxFbYQeb8c_gWjuOp0S9K3OWcvwqasHmrDsrr0DL-MnZdXduBRnenFMP1KcyAC0dG3-o02Mhtw1_J8qeHx8OIT7RQWbFZEh6fmSa_6M74j_VYPZtmpDaAeZrgQN8KtfTkrSNowctipsU2Fl8pxgjL0p1eVZQhJYCwglnAMRGpSatFi1nvLvEW0GIXih4jpgC3rZbWNxPsaN1wcPBOLn1OHU0HKNnZeP94A56Ie84fVJA1SX1Pkfbvb-Gt_kJL7_l1RfbDj5gOUxW5HSo8EL97i2iKWhzQz2teVF3DHOBBEIuj871NvXUt7Rtl-JxKo_22PF0XZS8HFlg6oh1-v7PDaKCfde5dAfR9WE0E4MxXWebp-Aus31nSv45zcbi2xREDmMvBqhwVNQjekkRXwcnbLrFXeemF9_szbaUtElTXYEXbD-G_y5MgRQXMw4E6Iwomn-kZdmQDUSp19ipJ86ac9LTyoaRgLqej01f5A3lCTuLFOj0AEH0u0-97PLc-nbuRoM-HdyxMX37LXfibVuCElODN8dm3wTrwk5YBTyBmOpiTGJ6K-6etdmA_tTbbIRe-trYW1UAMKNEFlOevCPq6umDzqKAV47GWUBKw1S1JO4Y4uCz83O2u3Y4M6N8V5ka8OQs4l-tnSUwrzssD864j2O42ibhNnuv5W9AvDmzHeCTagarb9J9M1lTkKi0ZOSwKxNbGfcBBGol7aJjGW_voHdkBT1OeH709WvahHri55d2HeeVfkxnwWVcfKp_WlcimGjsoR3R2cQj8rU0AauYqRdzqh359mrkGyMhiVdAkefgIdGD8e1Oh38y9FIBFixQX3pa1pg_UfnzozgywYM_5s7-Iuz_it-Yf_VPqzfzabFDLKS1XCu-QjJXq9KoSIAQ-F9iSiVHCUkNFZVLvTyPRWoqIG35N-rh4mYj6lU6hmnLCqDP6jqlxiRtGumMvIEsujhTSu_yKd4_eaQg7uGgipINmZd2jpFNtKBmJiW0pivk3aGacwTJNS79tbPZXkRZ6R3j1uxL05ADYyd8q5LQ__sjKS9t_YAckZN5YdMEX5TVsDX_5TnaXXIOH5KDv6He46rPiM6OqMYWLoo2vt3D7uY6_0E7QHPv7gZodWKFdnKx83VwD-jnRfi2V55Q87DDRijtcUoUVWofum6HaE5-B3axsjXWisjlYy59IRRpcm5KuCv8EIGqaNqcT2jm7DzGAbFSgMUJcBm5tVH6Budg42_EDdyb8i3TkCwNnV8FyF9mwYJnRAOZKJn4954i7jfjAl36rXRF3RnVwmpzkBPLHfnAQhoPN2Fh5vpkFr-KcEE-tZLoQIBacMMoh0SBgpIF9uu3oyNPBelcyeNfnY-qUrScQUJygLvFq31GIxTsZ0WLdHL5FarPxdNyUWotig-Eo8jsh1xc3wYUNdelOm65Dx1druvCkYclevVSFYtkBrNOIzS09WCENEV9DqDFCUT_7D6CPy9Ipur6QdUxJFIXd1PX-dycLXIkwR0EuRPc9gcTWrWjWDMeVV0RrNXSiwiKUXgdaG9IgP_2z1lDsZ_LCguoje4vEdu1Ykjle-hSb9HvTT-SkxVKpI91MApCZ7s61EuxMDKwmTEc0kNqFplmMBM0AbU5Uqfk0eMfoUZwbkTCjnVPKij52D8XTqLsJaXD6fI5mnYTba6ihFKm0bcjO8W83t2vTSPG-GTSu7ntRriG9bLxOp2zMnYG-GSkuK1YJoNLwdJIMamotrIyT071piGjj_7dHcETe0gTKjpaYWufV0U53ZoLBmEIddueeKTBbmc4KjLxPF3SHbqh0ckV3Snj4Iwn6frx1Wwqxluo0JxtOC8uNW_x-q5hbL1EYrvo7XGUvs0tHOS6shZaUckMzu5gekwx6z7CEELIRGLiVb59TEZzLScNivLk4GSLn63AD60T1C0FWCL1GcisyzbRmwZ3_03Two9CZvG8ZtMFk2k9y73RbqARvQ-veYqQwIV8KLqq_r65onCuiEKH0P5yLFOjbS8lRN6Z61NIhfnl-sreFrIacjNO7_tdR5Zw1j5eLD-DQkG54QnF8FJQOTqhRrPMnM8DrCR0FAhljDG_CCWYFQivtY_yDlFIGnttG8Y4Sv9Lu7NM2KClwznTM0WfcPvNXaRKYZ_l3Dg8cyaKLPJ9mBuENIICAxOXqnFhtLoQkBojOcpPnJYrpqlX9MwuT8r4wU2pfdWzPb562C4MA3Dt-YLB4UBmnHeKuQEVRZ59MUzXuUfeqTKUW4qqhtL8q2qtWaG0SzZ-uUP_qCTYZlJ4hT62uSTchkowhdyrqzqJOXs2UAbixX9trW-iOS_jQdGHGBO3BN0FGE30RIADSLljZUIdj7SRGqLXER0KW4EvFGDP97wGWDqEFPcSDv8-MAZeahXGJcsl-I2yF4--aRrj0XyhBhuDNpXudv7ew1t5q_YqVlrfL0frtFRmnRGrmKV-OE55tH0bvWQyV9AjDCc4lGg3Al5koytPfJGbF088pGcfALkaisuZh898YveAxzmBdyoEamswkEbZc-HMEp4hufKzR9RbSTqfDqJyc8Q13mDt55p-ABZBYORbSahPKpg1ikV9uo05ON9y3I6wPTewTpPOiM86hJ0uaVod6vPUyyYX2yvzBDkUtRRHLgbGxw81Ck5dGaSPOsc72MbGQJnNvQR78mqdBItuLCJu054AfQ7UQFBnJCg_DjrE9lf6o0DMLdrazGVDG_ZKGtPfYrKARiPJPUy7QlhFvvYzegeZeIWNFcOACHJ6ISbwL2bRXor912V9LRhB2I0O4gqpr7Ox98O0-AtkDLv8G0taAJRY5nyi9IM1L-RS45o4BKq2c1Z-lxufyvMYt0Km-m9JrIUlhUqUutHfdwaGIT9qQevl-TEbNqYl5OJXHfojjXug4iNxuC1MDFAbg4ECfOCG_oeG58kdRvsn8125ClI11N1ZyZA3VhHwomdFPavxfPGJxJfDRqFZZX9G_da34wESxwrlU0D9Xf02FMYA0SuePH_-9itWthZzebt8xLboj5SE3zfo5CJ3keeM2e2u_rnfHVJJvYmD5Kn7hyqQO5-OXiTK8XwJgNBZfNc-8gZv2BKdPSl2OOszM7IUuQROdLVLGdBurckpZ8xFo9srDfGRFQX93h6fvei-qQUzrgMWaHzldQ7-DFM1rSgmaOfDzmIGCbmZYatz6FKm3K0KW4sOhzJXfEIsTx7RhqGx0ekcyFiLlMgJF88PaEepjbSCXT6iM0PEcgHQ3Jk_WSlUlFa4qS09EtL4wJsz"
+          },
+          "time": {
+            "created": 1798718872447,
+            "completed": 1798718876734
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_0830ea5add624b6eb8ee807ca345ab38",
+          "name": "ontograph_locate_bug",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0c9c8fac827fed9a016b36459c8e7487d08585c745f8b19226"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "query": "RecipeModel recipe_ingredient recipe_instructions notes relationship cascade delete-orphan definition",
+              "paths": [
+                "mealie/db/models/recipe/recipe.py"
+              ],
+              "force": true,
+              "budget": "deep"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "# Bug Localization (OK, light_c1)\n> Verified code below; reuse delivered line ranges without re-reading.\n\n## #1 mealie/db/models/recipe/recipe.py:197-277 [PRIMARY, COMPLETE, EDIT-READY]\n```python\n197|     def __init__(\n198|         self,\n199|         session,\n200|         name: str | None = None,\n201|         description: str | None = None,\n202|         assets: list | None = None,\n203|         notes: list[dict] | None = None,\n204|         nutrition: dict | None = None,\n205|         recipe_ingredient: list[dict] | None = None,\n206|         recipe_instructions: list[dict] | None = None,\n207|         settings: dict | None = None,\n208|         **_,\n209|     ) -> None:\n210|         self.nutrition = Nutrition(**(nutrition or {}))\n211| \n212|         if recipe_instructions is not None:\n213|             self.recipe_instructions = [RecipeInstruction(**step, session=session) for step in recipe_instructions]\n214| \n215|         if recipe_ingredient is not None:\n216|             # group_id is passed down so ingredient substitutions can be scoped to this\n217|             # recipe's group; the ingredient itself has no group of its own\n218|             self.recipe_ingredient = [\n219|                 RecipeIngredientModel(**ingr, session=session, group_id=self.group_id) for ingr in recipe_ingredient\n220|             ]\n221| \n222|         if assets:\n223|             self.assets = [RecipeAsset(**a) for a in assets]\n224| \n225|         self.settings = RecipeSettings(**(settings or {}))\n226| \n227|         if notes:\n228|             self.notes = [Note(**n) for n in notes]\n229| \n230|         self.date_updated = datetime.now(UTC)\n231| \n232|         # SQLAlchemy events do not seem to register things that are set during auto_init\n233|         if name is not None:\n234|             self.name_normalized = self.normalize(name)\n235| \n236|         if description is not None:\n237|             self.description_normalized = self.normalize(description)\n238| \n239|         tableargs = [  # base set of indices\n240|             sa.UniqueConstraint(\"slug\", \"group_id\", name=\"recipe_slug_group_id_key\"),\n241|             sa.Index(\n242|                 \"ix_recipes_name_normalized\",\n243|                 \"name_normalized\",\n244|                 unique=False,\n245|             ),\n246|             sa.Index(\n247|                 \"ix_recipes_description_normalized\",\n248|                 \"description_normalized\",\n249|                 unique=False,\n250|             ),\n251|         ]\n252| \n253|         if session.get_bind().name == \"postgresql\":\n254|             tableargs.extend(\n255|                 [\n256|                     sa.Index(\n257|                         \"ix_recipes_name_normalized_gin\",\n258|                         \"name_normalized\",\n259|                         unique=False,\n260|                         postgresql_using=\"gin\",\n261|                         postgresql_ops={\n262|                             \"name_normalized\": \"gin_trgm_ops\",\n263|                         },\n264|                     ),\n265|                     sa.Index(\n266|                         \"ix_recipes_description_normalized_gin\",\n267|                         \"description_normalized\",\n268|                         unique=False,\n269|                         postgresql_using=\"gin\",\n270|                         postgresql_ops={\n271|                             \"description_normalized\": \"gin_trgm_ops\",\n272|                         },\n273|                     ),\n274|                 ]\n275|             )\n276|         # add indices\n277|         self.__table_args__ = tuple(tableargs)\n```\n\n## File Skeleton\n- mealie/db/models/recipe/recipe.py:281-282 receive_name\n- mealie/db/models/recipe/recipe.py:286-290 receive_description\n- mealie/db/models/recipe/recipe.py:191-193 RecipeModel.validate_name\n- mealie/db/models/recipe/recipe.py:41-277 RecipeModel\n- mealie/db/models/recipe/recipe.py:294-309 calculate_rating\n\n## Verification\nTests: tests/__init__.py, tests/data/__init__.py, tests/unit_tests/__init__.py (other: tests/integration_tests/user_recipe_tests/test_recipe_cross_household.py)\nRun: `.venv/bin/pytest -q tests/__init__.py`\n\nNotes: no_verified_static_edges\nExpand handles (pass handle=\"...\"): exp_lMnrCIOhPtxpW2T8\n- exp_lMnrCIOhPtxpW2T8 [diag] diagnostic (parsed diagnostic summary)"
+              }
+            ],
+            "metadata": {
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798718876735,
+            "ran": 1798718876739,
+            "completed": 1798718876957
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "e0f76508c8801f3e570c32e492d115f451820889",
+        "end": "e0f76508c8801f3e570c32e492d115f451820889",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0c9c8fac827fed9a016b364597ce1487d0ab71f70c6435d428",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 820,
+        "output": 59,
+        "reasoning": 109,
+        "cache": {
+          "read": 17042,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cbffed31001T7wE3bPrzh2VRg",
+      "time": {
+        "created": 1798718877166,
+        "firstToken": 1798718878800,
+        "streamed": 1798718895176,
+        "completed": 1798718895188
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Inspecting endpoint schema**",
+          "native": {
+            "itemId": "rs_0c9c8fac827fed9a016b36459eb29887d0b45fffe62b91dd98",
+            "reasoningEncryptedContent": "gAAAAABrNkWesuK0lVP4eyMtG2tUzBTT1vId4IxrdCZFowTWRkOSvamO_MOGpvrt0z4jzwP02FOs3Fsbbwn1izQpnjiIXZL9eBu3NRfBCw_fmUc3EBRtU4oHaUz-bRXn2bjxGEr51CBEOsNiFWA-NTj3AT_Oj6nSLuFAP8en45klGYpwljzKTk0a4nt5m8GBbxrtEPLMMDVRtBJCw-nrK5OLXfSNZ2wMBe8PvW9WAEoBxNuqKSGe1IfJTGzGcYQxhYu2wPxpcLKe1H_9JhzjUdR39AntMRdlYCJXZ3BEjGvshLvOZmGVg7j0KBzVRbI0DFpg_PpCzAH0iJZdNsU7EwzwjmUn0OXgq2lh3uN0QlU1Hje_4IzPUWpi4kJ30SmLJeyT_mslaESDgtwbLHTHfXkQ_PO6Uw8UR4vIlt3-ZzSJRQvp4eisyINxwvfL3rXt84oj_R7-ZIoX8oezMfe84Gj4_SfCDLT8YSUtkv6mgiZT5huFLv7zkO3C8-jG5R2hlfWryLCQ1CMqI0beG65ibpvlV3q3qgP96Bg381iw_iZYbwQTPuoXcXSlT8uB2-dxHcPIz9Au-hplunbSnm3ny9BRW8n8VT9MZ3QOL22Px7D_g7lM_0u3yHFmz9tRfwK796w-wbde00f0iZlK9tZBQWLGt2Cf-oWzS3cR-Dcfp3k6m8pfZYzbU1N6IzNoEniu5L3DaYFtr607Zm1BvbjPmBndKxJqhTGZh2h8wJpfq9Hb_uZ52KWLtEgQNxKRv3q8pqjC3tJEd9Wfvdh0GTBMaLMWCE4o6L26f1f3qclhYE_EDoR3hLpW6iHUi-e81EbkF3KJQS_Fug2tMUQfv40CwiebvW24Ci8M8EKfV7nq-7OlIe7cZayk65xFszIZ6LAeB891PUTo78eULG31j_aiuAvyEIx206hS6160CUfPRa3ekuSn9V1xM9nQGDNYLgReQnpVfKBr5VpG5uKPIgyV71EHD06zvHo8RfKo7q-xU0KLYDPwQsI5239YLzI2FQlkryfqvv1kfclb-pBSmbW8TYmhBgH7Oeug09lRUXkPlJquzI7DBHEu-6e6ax5qXXqW97rWr7icskh57G3yGTkSroMnL2TrXU3IMxDg8xxzRKfnJEKm049iFJNcXcDX1BKkmpmpv00IvTW50fdHn7RUkS_iifsIPfuPTp-4r_Cv1bvba2B6g29R7sK9rnJALr-KFfqP67twkLH34k__ZRFOajD8AEZqJ9tuHZZ5OzfqNZNBCGyvXj0-W9gMpeLDVqUUTB6E0bMDPyqnRMNy5FGvra9Rj8zTwsOJCHqT40b68mfl_VndCTdG1xo6YbR-_zTTi-lRjLoghR02rn2aB9fjB_nRkN-p3FrT3EpNYuC4uOttxFFgYIWZBKfL1XOWoTw9Tx6f01uS04qcqd20EkL538_IScVjiLhcCGgo3P56hGEL2K4L0ghLPC_gFeLvXhWEiQCBrLRmF5ggWYyOO0WNUFmBvWJs2JbYSWNcK8pvdOMWhIbWDVcZvIKMBvRgGumA7kWkHYnytKTNMtxLvV67QUw2iCGe7GgUA7fwhXak4Texfq9TNTNfTcE="
+          },
+          "time": {
+            "created": 1798718878801,
+            "completed": 1798718885813
+          }
+        },
+        {
+          "type": "reasoning",
+          "text": "**Checking recipe relationships**",
+          "native": {
+            "itemId": "rs_0c9c8fac827fed9a016b36459eb29887d0b45fffe62b91dd98",
+            "reasoningEncryptedContent": "gAAAAABrNkWl8CDG2HsZYcpuANJ2R25Hz5Ko2hhgy8Q0Pfc5jFVw3jJ27WCPhMAmMYUuJzZqnqhapfNZTjyuHvfa74WTq2TL3rzFfI0T6hUEjEiIY04AyXbNdZ5nEXYXmWlnvspHZdeCrSq4mISpKsAqxS5pGAkhnf8W4l7QRQOpyRshGfEBxdFWNBxqImZobH9msvUQuWm6BtK8UvogZ1iysuZzAunHeETCXBVSKyNMGiH0yGR9ZcWUrf0aEZ-3jQbfhztZZj_lMLvWUJxTLqjD_wVCD4HSzl1bG-GbqeoruUT45A01FqK5avUxXZ5hLNNWrIncyIC59B5iOCyu6F120Dep-H8WDTIThBaru9EuL8VghzYErjUzJQGn_tPKyAWzxwAzU6ewi3a5jRi3tFAMCkEdA4FTR4gZRw46UZijTUmKDMi0vgF51vP1tq8AzURDuPv3E6ikcFAAaiqWSbvxp0tUNXM1js8vRXVO0TUohWAZC5zGMw1bGFI4XlFV5Um8QVT3GZX8GrZR9kxwYwaj1emTPwAUqmDY647Ud81JU4OkrZenefohd6zYR62olT79q37rcC0ctH2Q4jiAj92WcvRRDxrhny2GDkLVoiKsX0QVkOI6Bni8Z6FpQC442JEUuH4QDq9_EzrkdTbHO-zJ5ZPeW-8Fd_qhcpH87ZtDEOREO5N4DdvpdGK9-Rpx8X-qPDcvMlJwi8IC40bGJhIJ-fcDVBsH1C3TmXh2cSawfpyRd4Un90A7W2WDG4pSBG55vlhLhw3F52EsvM_SQezt95LCdWcMWzYGZ6XfnaMlFaZBP9JJ_tCQ6mZapcWCbv0cJ8Hj6BVTeImE0zv8FvvnUdr24NpnmnmOMkKpaJDoQdU_vtaDsuTK7RX396v8dzxhNPc0_Dius50Y0Soz03KETf1xlJZcjLG25_GGWZOOSZZA-6h6rzac-vlaB-VClWe0uEDNBq4ll6HtGQoZfi_VwdwMwXrFzk6VoThUPuqHW5ye-6aYSW4KJ0Xnd01goLn7jUK-1h11BjtbXI0oTxnt29nGkWYvheYEb5Ynsk0ppRPeKJ7qSnq2G7nZLZGP4N2ewsN08Uwf4tN1JPk5QqOE1NNSwTWt5DcbxGgo5rqC8xBZe4xvrapb1s98Uq3zxr9CpqF1um1GLWHUmIqLHiBGtjKa5tlbQ1mKvbzV3MqsipTQuuMrH9JWkiDhbk_xaXlN8UbRMNYivOFfib-vRqRKRJD5eo_3ESi948GurxnngVd3XUVJ4mQcqRbLfcQ8kx0vbd3Hu79ZD1B3LvxcdeBcygKSDTD3mqwGguLaxHvZFCXP0Jr7lXsXi-FsF94ea-pqSSvmVU2RxB2wS6Wx4XzECjkBxZ9lqG9z5skgSEHDsnpB2x4ZPHhlnv4QKiqEebcTOk0U1FmAHdGogMY6JiyCwa_4mPTrF7Gor-xxhOH4qdxlJlaB_OIGstlfF_LIVU64HtryTnL6w2ldbRTazsXq7W_IYy6mdlgdTFwGIM_kPn0eKbdzLHwMPbzzoQSF3vL0sTBMstcFraye4ZrZTEPiwOjnmja-Uu0_0nqShUgxxfzpHZOwr6OFLm5mv1l8oY7RBDuH2GCpK7ptSsDNvdXq5xY8fODhmFCXwlL41_-Udqj6HTCDo19rgzO0h_lvP7Ufi72SNAlV-5SmQu33Mej3as2FgSjQgFfAe8TEWTZQf-VgmhDbrADst7rbkAt6Kz-jFEsXzhdSJWvgTVU1nuBKJhKQAHHPkS77so3lHzlbScq2DWnMiEqpElT6cSwpVE7-Wh9_0KeTeLCj1H9kEnKZBrhJQa8RMpWWxR8TT6nPw505pPHmmT2fSS4exUwlwEz7XUW_C16weSKWqIXSGbSGFcYY8XKxqBD3DuQzV9qPObUaB5UnUUuP0v1bh3Va1o49UfN76uuMqO9JraIrdVL-Vak8_dxPssySpFo8VU_kCQjTehbhMF7Q9JnEU9O69UQnAVkJBpAS6Tx5nkPvgYXTnBW7HN4LD6bF1wLnO57JLO0mdEAO4L7HZlryy3-25KwvXxbehXPMDCLBamAimhMVLSeVnN40dxAbku2UIWKEw37vUIVkVLEQ6BR3_7rsC85a4AeAaCZKtvt0y_cN6iZchseNEUc2jBFDlrhpAxlpM3GRfjs317WvybFMnZbJDaEaniAJPriajxFv-AUxds3Y8kH-cjm2DR7RmX9Ji7Iqf_tCNJf7p0e6pIG83JEKSBVCpPs2Lvxi9BchKO_5C3XopGw3togeL8wJBhKiFCdEDgpNOp5_obGuB4RnO7U8UpnQ8WIkVWhwEdvrLsiany3RQASSHxiXr0xrtl4CFimM0LAdper8fn_siYPslJM88r2toWQYFQsTYcu1C74xXvdzVZZkuCPWo1CWn4SK9JYWNGCvJ8g9Nlb_hRmHM8Qwp1yUqjCW16_KP0Sl_3GwlBvKjybFP8u6e9zOsHISlo3DlsH_vcW83YJqEJcJB12hcoy5P9BC8DU2SlUQ9XOIX0ggFL1N2bQU3Tth9haLiDTvpbILwFgrr_HqfPqwP-kSNbBRM69_F2niDNl0ecCUq1r-l7VJxyDanMx9Y6RLjvT5MSWzugbL5p2kfvSnV7j2lLjEUfWWoTXHzW6VjIRxPdYObFtbmabF43mkIEPYQ_XBFjHu6oK05LcNihsZPkoLkS3qyRgNfHGlvfeLlw7d-iUuWRCwuPX7pjIzNdplmlERL6f1619NcvzEPmBdZ60RmqEi4TopWAZqto7PgMLuYaNxD0ZTFnWSQNoP2hDGiFBi-QrEDHqwXQKiE_ex2TaQjMHuNFxQELvvyv56EBEa1KdqWOFg-N9I5ZCQ6oLj3gYn8DOCnUJWT35E_qeiMFMnE_OwTZVEDUGtzU-M_O0ATBXHV-mNfRVWLdlCGU1HHA5-he8XC_gSfCEaCmQBvPKCGvfDABB-o6qxBD8wgkLxpt8_2y9qAfHNLk-RGizyK9a6HL-aiB94q7KDpt-Q5ZbeNeqLRlZTuunnUwmFpTP1K8sSvpz7OYfMNyvXkIBrxM1QyUR0Vd_NgZ_E_oxgVPOYV6aGhITz_XOi1lsjoKc9m15iA7e4Hkj6MkOUC8h_bGfJdAxeIOvamNga2WRseD5LjThq_TUxOTJghuI7USy4xdM_6uO33rFff-8A6KRbdocevZ3LmoATFb3rpMv7gjOYtc5fuNG2fX9UoQDaUTdTqLHmouMHKJg1cgKDMqbobdu-xajmQJZrGGkH4oCY6lxjh53lL0a4nE9TVRl6_qgPN3x6ahdl_j1vsUncpFTJwvKLA48vGDddEqRAMFWsOWK8XeBrCUJg5G2_OCYSBhogmMfnQ9gIBY4EgdQ95fp76n6s0wzkYJiSwK3bMTCNKr2Fv29pBWdsJ0b6KoRISoqlx0dBakkOCxsGuNFtXI5KYHuN7yhGsGEQDrmNhfmm_nU4-noGmQOd1QrXVl4kQALKWV2ZRpoCN4WShcaWyA2abpAfDEbsZar2FCJiXuU9y1GztDN8RxFqt91GrTRPY2FB8cDr0cGCfQHo26X5DNDQ42cJJPcVFBl6yu-uANInrb-N93h_qKbHaWE_rwWOxHIQJ-cPqM_W4wzGtICJq2GgaOvAXqMdmWHKNaTB6VaifXypWTRG8rw9SuVX-PkreJCgfzfZSBgPuchf2e60N6BrrpVXrDZVkYfBkcVD5xm2ULjD4Tof6F74t8UCPKSyVtJe8I3BVXp0HveW50Ix2K6sE0C8JdnzNX7vLtjK3YKZ13XfRLNu7Rq5Jpm7a7UG7nRhWKDXsbjSBBjO5FNnd5Pg9DxpBohykjvF4vVQZbtQdFjnjk2LWCuOBuHfM_kKCI_ZQNPhNhe_Pz3d_0bPrGrS68vGD4FvXm8dWpCzbFj6oByUFMv--wHIgayCX2_VKtV7vffJWFglTKWvGmslol5UQvvx-irMnSCJFL_5YaVpX5He-sP0fiJ7rHta6Ij-2agb2U5xvxHZlgOuRfctiX4x_b6WgHOBJlrwuZZnjiKtkTwOSjXg_t0YxVF5nV4dVBbTKLTV1zDlSoStAVbm1w-44kFvHp4FBkmx_5uFAjJBwaCwhqorCAzxm5eAclxXbY8miNkfiGxubRNYzoHKCrXzL72v4gfqHWr8yGo_utijtrvx4qkPn7hagX0z-AkMQmSMAo3zXLw-Bb995hK4OUwTbI087GKDNAALvdqUCqeMBixOcA4XIX4LO2aVDm2nmTmEXvUvn_k2ZWxxK1tojJI0DSOmqD7MS4FIjOdW4Dqx31u9Cm7Rr1llQjXeAo_pKE2Lq8GzYZkncE6BW1lxEGXy7gRoClLAnuYM5FoPTUdgcb-BECSzswBMVplgBaqZcOFszlSxdEw43SsFHon4bGLRmfkKg4-LUEYETzq4SugBBmZ7n8hlDJ5UeMSReRIw5LgJsS-TOqClC-awobEw2O_4hfzUNyScbZlcwK_VM_90pYFBidndJ2WO9nP8kQEQlH5kj4z5fsquVuHBku2UvwzhKECddr3wt-7tkQ60-RttMCorLmXeCGewZaDbPv417d0YbIoBaUd2VJ4Fw84TcNiU8SJQbu-7X_mcqA7MfSssPPBpJ66W-M7hLhFM-bX0lOz_JmUMynce1WblRpa1bsQD78pbTnKxvCF95BxoN-P4aUtiRHCtl6me28WU3F1GZuCIaxNbr9WaPBIZF9ERDM9iVs0qOAAz_XiyEyO68IL2udY3Pnud7uo9LYRY1YaFz9CsowPC9FvKv5DMIodAaDXsUOAvp94CkyRoXCudS1w-JGSm6P4kD_fHqqnYL-gr2wpI1bGU3q4AOAG9dpsWEPieEny3XKy4BXZNBf6mqnGUFBiecRJK1URcuOLsnlBLiPx2JRWJEOVEnMhyzX0V3gRtL0IeLK4NFDeFwafsavo29GN_vmnstZWXRDS5tUjZgSUHC3wootUimbQGxMY2m78xQdYQ25Wmack8QmRhrw-buJGjOCbF-lFSu3vgJxFxm-w7y3Le3e9Bc7tnwUIwFrnyPpnro3UAxLR_6vzhoPcwu4ozJpA2hmE0EgVgBtr-ixq2MImIBAJOYCDiIJOPf5iJVf3CxqZ-sj5uz3S4Kmae_ngCM9JiyOdyj3WQOaeU_mefyDxKMMcFV62IL2g8tSddEY9DQ-fAHVqewjCOtO6qoXRdBf76qW6n3XwZvakHCVX2hJWRSlJQvvW-erzC1kXioE_vJOTHnQFHpMsub8-F9-eUGLrkjfCYEFlM82is1N9vkhYNfnQ8wZck6LdOMSlxr6Fb-Cr9eB8eH01hPJIKI2I10ej3FFXJ3PItrJw5Y0qR11nsE_ril5fewq03-M0al9ObsddSF8P0JoIxzOrT0wOeNForEuogR7G9r8VeHkLm1I5wRlTXCDAheYs6N-cduHegrt1lyZgXHj8oJgH5uxljqandVkusRutcY2sO-j4zHTWQ0alXIcZHJIWjiz3jWP68n4ZOhnyXTVupKhNkezJ2KP8Tr5ubreCpcXAoPB5EcS5iaVhBGd0YdTEGYeh_qaAM-pUkqyCp09MqfEptH89v80Y7JcegWVf7dBvMpColkjVJLGv8sMHJo6Xs3dpr3A7O8NrW-kO4kxrgwTmdx1CXCeOTZqMt7yRb50IJOhVN9wXHy7RULbinhtp7PcAnvQUicFB1EThKVtOMgkU8feMKsMfd9xRBwKEX4XoxPPUqF1cw0_V45V3DOqRse8Jd4EbRxWMUpQHAHJf5-H3Eouxakn78vCVKAIC20nf_V8V5y8NEkSZLlGBN13wrvZoBymLydLyovf8jclZEa67CIhzEy3OT6BhJaDVaAHD9_eY3ba7zKfwU7LLgxUTI_1JWGz5XBr5yU7aij11h6KhCEq-TP_pLOP2r1KjyMi9QsEk1A_6YQKpAnvsAmHEPV3OQJGPN92EVEGCqpq5WSOa9p0VYveBVkBTwNW3vYB-qo6qr9df_R39yIIIuGY-RbNdJwSlmqV8Lp6r24HiZwfR8TlpBiK8zVV31XjR8__ZINmENYd3rHgGMZranZy1M9stQ8ZfRiFrn9ZR3VUdHfQx5N6eWCtlwry9w3p9kxVkU4Vkvl9CISN-GvJuPhfaTRqD9JZx-uVJg-c5cGeZ-YkZW6eUh4AZF9QVwWDbfu2sDWEv0-kY1jWYSkRmJ2LnQxj00zT66genCBgGmYxHKJPZKF43MjV-azYf3BokJTYlwiIdxYkKPd-bBaOZG8PpGraMav1QJ_Ovcm3XL9wxfjBX5VdW1gEzQKJPuvjYxKH2HPMhv3QNhkGsQuHEGaIc5yliyfOmFgVKZlEMUka1XvXItpRdqqh-eK53JxWN79TBjp4e6TzYvEL3h0dUVU8eY5aWVF-LwcXiyCuH8-nYfQ-4zseI1MY7YALAp6P2zrJ0pB2zzKfGuGm0QVHve_a9yCSgGB9kkLlCau7QQ4XKmspCwzXi15L7iPUWLXJEMOpTc0S1CTswrVaFnqvZDEw=="
+          },
+          "time": {
+            "created": 1798718885814,
+            "completed": 1798718885821
+          }
+        },
+        {
+          "type": "text",
+          "text": "## Root cause\n\nThe recipe update is a **whole-object replacement**, not a description-only update. In the PUT path, `RecipeService.update_one` passes the entire `RecipeDraft` to `group_recipes.update` (`mealie/services/recipe/recipe_service.py:769–787`). `RepositoryRecipes.update` serializes that draft and calls `entry.update(session=..., **new_data)` (`mealie/repos/repository_recipes.py:316–372`).\n\n`BaseMixins.update` then calls the model’s `__init__` on the **already-loaded ORM instance** (`mealie/db/models/_model_base.py:36–48`). `RecipeModel.__init__` rebuilds instructions and ingredients from the incoming arrays (`mealie/db/models/recipe/recipe.py:212–220`), but only assigns notes when the incoming list is truthy (`:227–228`). The update path therefore treats child collections inconsistently: omitted/defaulted or empty collection data can be rebuilt, retained, or cleared rather than being left untouched as a description-only edit.\n\nThe concurrent requests make that destructive behavior visible: each client submits a stale whole-recipe representation, and each update reinitializes the recipe from its own payload. There is no revision check or merge in the verified update path. The code evidence supports a stale full-replacement race; it does **not** establish that the database appends duplicate rows in every case.\n\n## Execution path\n\n1. `RecipeController.update_one` calls `self.service.update_one(slug, data)` (`mealie/routes/recipe/recipe_crud_routes.py:733–736`).\n2. `RecipeService.update_one` validates and preprocesses the draft, then calls `self.group_recipes.update(recipe.slug, update_data)` (`mealie/services/recipe/recipe_service.py:769–787`).\n3. `RepositoryRecipes.update` loads the recipe, turns the draft into a dict, and calls `entry.update(...)` (`mealie/repos/repository_recipes.py:316–372`).\n4. `BaseMixins.update` re-runs the model initializer (`mealie/db/models/_model_base.py:41–48`).\n5. `RecipeModel.__init__` assigns rebuilt instructions and ingredients, but conditionally skips empty notes (`mealie/db/models/recipe/recipe.py:212–228`).\n\nThe same general stale-payload concern exists in `RecipeService.patch_one`: it uses `exclude_unset=True`, but then delegates to the repository patch path (`mealie/services/recipe/recipe_service.py:810–817`). The evidence gathered here does not show that its collection handling causes the reported duplication.\n\n## Appropriate fix\n\nKeep partial edits partial: update only fields actually supplied, and do not reinitialize the ORM recipe with a full draft for a description-only change. For collection fields, make replacement semantics explicit and consistent—including empty lists—rather than mixing unconditional assignment with truthiness checks. To prevent concurrent stale full replacements from silently overwriting each other, add an optimistic-concurrency mechanism (such as a version/revision check) or merge against current state before saving.\n\n**Affected files/functions:** `mealie/services/recipe/recipe_service.py` (`update_one`, `patch_one`), `mealie/repos/repository_recipes.py` (`update` and its patch path), `mealie/db/models/_model_base.py` (`BaseMixins.update`), and `mealie/db/models/recipe/recipe.py` (`RecipeModel.__init__`).",
+          "native": {
+            "itemId": "msg_0c9c8fac827fed9a016b3645a5b86c87d08bca2cebbc988cc3",
+            "phase": "final_answer"
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "e0f76508c8801f3e570c32e492d115f451820889",
+        "end": "e0f76508c8801f3e570c32e492d115f451820889",
+        "files": []
+      },
+      "finish": "stop",
+      "native": {
+        "responseId": "resp_0c9c8fac827fed9a016b36459dc71887d0946a986e35f66759",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 1175,
+        "output": 724,
+        "reasoning": 187,
+        "cache": {
+          "read": 17859,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cc00345a001NoaU52HyL9rCuw",
+      "time": {
+        "created": 1798718895194
+      },
+      "type": "idle",
+      "outcome": "succeeded"
+    }
+  ]
+}
