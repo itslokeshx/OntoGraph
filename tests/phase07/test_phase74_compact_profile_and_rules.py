@@ -72,15 +72,28 @@ def test_compact_3_tool_profile_schema_size_and_end_to_end(tmp_path: Path) -> No
             total_b = schema_b + desc_b + instr_b
             assert total_b < 2400, f"compact tools/list overhead too large: {total_b}B"
 
+            conv_meta = {"conversation_id": "conv-phase74-e2e"}
             r_bug = await client.call_tool(
-                "locate_bug", {"query": "calculate_price discount_rate", "budget": "deep"}
+                "locate_bug",
+                {"query": "calculate_price discount_rate", "budget": "deep"},
+                meta=conv_meta,  # type: ignore[arg-type]
             )
             bug_txt = r_bug.content[0].text
             assert bug_txt.startswith("# Bug Localization")
             assert "calculate_price" in bug_txt
 
-            r_sym_dup = await client.call_tool("inspect_symbol", {"symbol": "calculate_price"})
+            r_sym_dup = await client.call_tool(
+                "inspect_symbol",
+                {"symbol": "calculate_price"},
+                meta=conv_meta,  # type: ignore[arg-type]
+            )
             assert "ALREADY DELIVERED" in r_sym_dup.content[0].text
+
+            # Bare STDIO without verified conversation metadata fails open safely.
+            r_sym_unverified = await client.call_tool(
+                "inspect_symbol", {"symbol": "calculate_price"}
+            )
+            assert "def calculate_price" in r_sym_unverified.content[0].text
 
             r_sym_new = await client.call_tool(
                 "inspect_symbol", {"symbol": "bill_customer", "include_deps": True}

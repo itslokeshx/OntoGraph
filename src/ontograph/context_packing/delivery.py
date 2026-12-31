@@ -133,6 +133,7 @@ def record_packed_delivery(
         *,
         eof: bool = False,
         inc_line: bool = False,
+        family_only: bool = False,
     ) -> None:
         target = sent_path_override or rel_path
         sha = sha_map.get(rel_path)
@@ -149,8 +150,10 @@ def record_packed_delivery(
                 eof=eof,
                 family_id=family_id,
                 incomplete_line=inc_line,
-                record_stats=not mirror_default_scope,
+                record_stats=not mirror_default_scope and (family_only or not session_scope),
             )
+        if family_only:
+            return
         if mirror_default_scope:
             store.mark_sent(
                 workspace_id=workspace_id,
@@ -179,7 +182,7 @@ def record_packed_delivery(
                 eof=eof,
                 family_id=f"scope:{session_scope}",
                 incomplete_line=inc_line,
-                record_stats=False,
+                record_stats=not mirror_default_scope,
             )
 
     if rtype == "bug_localization":
@@ -209,15 +212,18 @@ def record_packed_delivery(
                     continue
                 delivered_primary[p_str] = (ls_i, le_i)
                 exact_it = count_exact_lines(ex) == (le_i - ls_i + 1)
-                is_clean = (
+                is_exact_unredacted = (
                     not degraded
                     and not it.get("folded")
                     and not it.get("compacted")
                     and not it.get("red")
                     and "[REDACTED" not in ex
+                    and exact_it
+                )
+                is_clean = (
+                    is_exact_unredacted
                     and not it.get("partial")
                     and bool(it.get("complete") or it.get("whole"))
-                    and exact_it
                 )
                 if is_clean:
                     _mark(
@@ -227,6 +233,19 @@ def record_packed_delivery(
                         ex,
                         eof=bool(it.get("complete") and p_str in eof_set),
                         inc_line=False,
+                    )
+                elif is_exact_unredacted and family_id:
+                    # Verbatim partial excerpt: record ONLY inside this single response's
+                    # continuation handle family so handle-based repeat expansion deduplicates
+                    # without polluting cross-call conversation visibility or session_ledger.
+                    _mark(
+                        p_str,
+                        ls_i,
+                        le_i,
+                        ex,
+                        eof=False,
+                        inc_line=bool(ls_i == le_i),
+                        family_only=True,
                     )
             for sp in it.get("spans", ()):
                 if not isinstance(sp, dict) or sp.get("folded") or sp.get("compacted"):

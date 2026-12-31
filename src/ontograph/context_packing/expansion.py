@@ -1084,7 +1084,7 @@ class BudgetedExpansionStore:
 
             covered, sent_sha = (False, "")
             trimmed_overlap = False
-            if not force and fam_id:
+            if not force:
                 covered, sent_sha = self._sent_sha_if_covered(
                     workspace_id,
                     snapshot.snapshot_id,

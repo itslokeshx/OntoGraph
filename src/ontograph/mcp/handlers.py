@@ -836,6 +836,9 @@ def handle_get_task_context(
             limit=args.limit,
             deadline_ms=max(1.0, rem_ms),
         )
+        eff_tc_scope_pre = _effective_session_scope(
+            state, session_scope, state.workspace_id, principal
+        )
         # Never force bug-trained ML models onto general task_context calls.
         res = state.intelligence.get_task_context(
             state.authorizer.root,
@@ -847,6 +850,7 @@ def handle_get_task_context(
             include_excerpts=args.include_excerpts,
             force=args.force,
             principal_id=principal,
+            session_scope=eff_tc_scope_pre,
             limit=args.limit,
             deadline_ms=max(1.0, rem_ms),
             cache_dir=state.cache_dir,
@@ -3008,14 +3012,19 @@ def handle_locate_bug(
             else []
         )
         cont_meta_loc: list[dict[str, Any]] | None = None
-        if p3_loc.mcp_ergonomics and cont and len(cont) == len(entry_meta_rows):
+        if (
+            state.config.wire_format == "markdown"
+            and p3_loc.mcp_ergonomics
+            and cont
+            and len(cont) == len(entry_meta_rows)
+        ):
             cont_meta_loc = [
                 {"h": tok, **row} for tok, row in zip(cont, entry_meta_rows, strict=False)
             ]
 
         if eff_loc_scope and loc.snapshot_id and loc.generation > 0:
             state.pin_session_generation(
-                eff_loc_scope, generation=loc.generation, snapshot_id=loc.snapshot_id
+                session_scope, generation=loc.generation, snapshot_id=loc.snapshot_id
             )
         doc, raw = _attach_continuation(doc, raw, cont, pack_pol, cont_meta=cont_meta_loc)
         res_tool = format_call_tool_result(
@@ -3356,7 +3365,8 @@ def handle_find_symbol(
                     mh: dict[str, str] = {}
                     has_neighbors = True
                     if (
-                        p3_fs.mcp_ergonomics
+                        state.config.wire_format == "markdown"
+                        and p3_fs.mcp_ergonomics
                         and snap_nb is not None
                         and snap_nb.snapshot_id == res.snapshot_id
                         and snap_nb.graph is not None
@@ -3461,7 +3471,16 @@ def handle_find_symbol(
             raw,
             cont,
             pol,
-            cont_meta=cont_meta_fs if (res.snapshot_id and res.matches and cont) else None,
+            cont_meta=(
+                cont_meta_fs
+                if (
+                    state.config.wire_format == "markdown"
+                    and res.snapshot_id
+                    and res.matches
+                    and cont
+                )
+                else None
+            ),
         )
         res_fs = format_call_tool_result(
             doc,
@@ -3692,7 +3711,12 @@ def handle_trace_dependencies(
                         "r": "more dependency edges",
                     }
                 ]
-                if (p3_td.mcp_ergonomics and cont and tr.seed_matches)
+                if (
+                    state.config.wire_format == "markdown"
+                    and p3_td.mcp_ergonomics
+                    and cont
+                    and tr.seed_matches
+                )
                 else None
             )
             doc, raw = _attach_continuation(doc, raw, cont, pol, cont_meta=cont_meta_td)

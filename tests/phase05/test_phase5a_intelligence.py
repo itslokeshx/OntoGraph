@@ -165,6 +165,7 @@ def test_locate_bug_multifile_bundle_dedup_hash_invalidation_and_session_ledger(
                     mode="light",
                     budget="balanced",
                 ),
+                session_scope="conv:phase5a_bundle",
             )
         )
         _assert_budget(lb)
@@ -183,30 +184,36 @@ def test_locate_bug_multifile_bundle_dedup_hash_invalidation_and_session_ledger(
             handle_get_task_context(
                 st,
                 TaskContextArgs(
-                    query="app/wallet.py",
-                    paths=["app/wallet.py"],
+                    query="app/transfer.py",
+                    paths=["app/transfer.py"],
                     include_excerpts=True,
                 ),
+                session_scope="conv:phase5a_bundle",
             )
         )
         _assert_budget(tc1)
-        w_item = next(it for it in tc1["items"] if tc1["paths"][it["p"]] == "app/wallet.py")
-        assert "ex" not in w_item and "already_sent" in w_item.get("rs", [])
+        t_item = next(
+            it for it in tc1["items"] if tc1["paths"][it["p"]] == "app/transfer.py"
+        )
+        assert "ex" not in t_item and "already_sent" in t_item.get("rs", [])
 
         tc_force = _extract(
             handle_get_task_context(
                 st,
                 TaskContextArgs(
-                    query="app/wallet.py",
-                    paths=["app/wallet.py"],
+                    query="app/transfer.py",
+                    paths=["app/transfer.py"],
                     include_excerpts=True,
                     force=True,
                 ),
+                session_scope="conv:phase5a_bundle",
             )
         )
         _assert_budget(tc_force)
-        wf = next(it for it in tc_force["items"] if tc_force["paths"][it["p"]] == "app/wallet.py")
-        assert "ex" in wf
+        tf = next(
+            it for it in tc_force["items"] if tc_force["paths"][it["p"]] == "app/transfer.py"
+        )
+        assert "ex" in tf
 
         fs_mt = _extract(handle_find_symbol(st, FindSymbolArgs(query="wallet transfer")))
         assert fs_mt["st"] == "NO_MATCH"
