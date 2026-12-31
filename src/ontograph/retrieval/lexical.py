@@ -1210,55 +1210,22 @@ def run_fts_bm25(
     )
 
 
-def is_test_path(rel_path: str) -> bool:
-    low = rel_path.lower()
-    base = posixpath.basename(low)
-    return (
-        "/tests/" in f"/{low}"
-        or "/test/" in f"/{low}"
-        or "__tests__" in low
-        or ".test." in base
-        or ".spec." in base
-        or base.startswith("test_")
-        or base.endswith("_test.py")
-    )
-
-
-def is_doc_path(rel_path: str) -> bool:
-    low = rel_path.lower()
-    return (
-        low.endswith((".md", ".mdx", ".rst", ".txt", ".log"))
-        or "/docs/" in f"/{low}"
-        or "/doc/" in f"/{low}"
-    )
-
+from ontograph.retrieval.source_classifier import (
+    SourceCategory,
+    category_priority_rank,
+    classify_source_path,
+    is_doc_path,
+    is_example_or_tutorial_path,
+    is_fixture_or_mock_path,
+    is_generated_path,
+    is_test_path,
+    is_vendor_or_example_path,
+    query_wants_category,
+)
 
 _EXAMPLE_QUERY_TERMS: frozenset[str] = frozenset(
     {"docs_src", "example", "examples", "sample", "samples", "tutorial", "tutorials"}
 )
-
-
-def is_example_or_tutorial_path(rel_path: str) -> bool:
-    low = f"/{rel_path.lower()}"
-    return any(
-        seg in low
-        for seg in (
-            "/docs_src/",
-            "/examples/",
-            "/example/",
-            "/samples/",
-            "/sample/",
-            "/tutorials/",
-            "/tutorial/",
-        )
-    )
-
-
-def is_vendor_or_example_path(rel_path: str) -> bool:
-    if is_example_or_tutorial_path(rel_path):
-        return True
-    low = f"/{rel_path.lower()}"
-    return any(seg in low for seg in ("/vendor/", "/fixtures/"))
 
 
 _PATH_IDF_LOCK = threading.Lock()

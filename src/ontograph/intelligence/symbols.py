@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import time
 from collections import deque
 from pathlib import PurePosixPath
@@ -24,7 +25,18 @@ from ontograph.intelligence.contracts import (
     SymbolDetail,
     SymbolLookupResult,
 )
+from ontograph.retrieval.source_classifier import (
+    SourceCategory,
+    category_priority_rank,
+    classify_source_path,
+    is_test_path,
+)
 from ontograph.snapshots import SnapshotHandle
+
+_SYNTH_CALLBACK_RE = re.compile(r"<[A-Za-z_][A-Za-z0-9_]*@\d+>")
+_CONTAINER_SPECIFIC_SUBTYPES: frozenset[str] = frozenset(
+    {"struct", "class", "interface", "enum", "module", "namespace", "trait", "impl"}
+)
 
 _MAX_DEPTH_CEILING = 5
 _MAX_NODES_CEILING = 256
@@ -89,14 +101,54 @@ def _file_meta_map(
     return {str(r["path"]): (str(r["language"]), str(r["parse_status"])) for r in rows}
 
 
+def _dedupe_same_span_symbols(
+    raw_rows: list[tuple[Any, str]],
+) -> list[tuple[Any, str]]:
+    """Collapse duplicate same-span entries (e.g., generic `type` vs specific `struct`)."""
+    if len(raw_rows) <= 1:
+        return raw_rows
+    best_by_span: dict[tuple[str, str, int, int], tuple[int, tuple[Any, str]]] = {}
+    order: list[tuple[str, str, int, int]] = []
+    for item in raw_rows:
+        m = item[0]
+        key = (
+            str(m.file_path or ""),
+            str(m.short_name or m.qualname or ""),
+            int(m.line_start),
+            int(m.line_end),
+        )
+        sub = str(m.subtype or "").lower()
+        spec = (
+            2
+            if sub in ("function", "method", "async_function", "constructor")
+            else (1 if sub in _CONTAINER_SPECIFIC_SUBTYPES else 0)
+        )
+        prev = best_by_span.get(key)
+        if prev is None:
+            best_by_span[key] = (spec, item)
+            order.append(key)
+        elif spec > prev[0]:
+            best_by_span[key] = (spec, item)
+    return [best_by_span[k][1] for k in order]
+
+
 def _symbol_behavioral_rank(
     m: Any,
     mk: str,
     query_symbol: str,
     requested_kind: str | None,
-) -> tuple[int, int, int, str, int]:
-    """Prefer exact matches and behavioral implementations over stubs unless contract-asked."""
+    *,
+    prefer_tests: bool = False,
+    hint_category: SourceCategory | None = None,
+) -> tuple[int, int, int, int, str, int]:
+    """Prefer exact production implementations over tests/generated/stubs unless requested."""
     mk_pri = {"exact_key": 0, "exact_qualname": 1, "exact_short": 2, "partial": 3}.get(mk, 4)
+    cat = classify_source_path(str(m.file_path or ""))
+    cat_pri = (
+        0
+        if (hint_category is not None and cat == hint_category)
+        else category_priority_rank(cat, prefer_tests=prefer_tests)
+    )
     sub = str(m.subtype or "").lower()
     span = max(0, int(m.line_end) - int(m.line_start))
     wants_contract = bool(requested_kind) or query_symbol.endswith(
@@ -111,7 +163,7 @@ def _symbol_behavioral_rank(
     else:
         beh_pri = 2
     case_pri = 0 if (m.short_name == query_symbol or m.qualname == query_symbol) else 1
-    return (mk_pri, case_pri, beh_pri, str(m.file_path or ""), int(m.line_start))
+    return (mk_pri, cat_pri, case_pri, beh_pri, str(m.file_path or ""), int(m.line_start))
 
 
 def find_symbols_detailed(
@@ -170,9 +222,11 @@ def find_symbols_detailed(
         if kind is not None:
             sql += " AND subtype = ?"
             params.append(kind)
+        path_hint_is_exact = False
         if path_hint is not None:
             exists = snapshot.conn.execute("SELECT 1 FROM files WHERE path=?", (path_hint,))
-            sql += " AND file_path = ?" if exists.fetchone() else " AND instr(file_path, ?) > 0"
+            path_hint_is_exact = exists.fetchone() is not None
+            sql += " AND file_path = ?" if path_hint_is_exact else " AND instr(file_path, ?) > 0"
             params.append(path_hint)
         sql += (
             " ORDER BY (short_name LIKE ? ESCAPE '\\') DESC, file_path ASC, "
@@ -200,6 +254,13 @@ def find_symbols_detailed(
                     if kind is not None:
                         sql_a += " AND subtype = ?"
                         p_a.append(kind)
+                    if path_hint is not None:
+                        sql_a += (
+                            " AND file_path = ?"
+                            if path_hint_is_exact
+                            else " AND instr(file_path, ?) > 0"
+                        )
+                        p_a.append(path_hint)
                     sql_a += " ORDER BY file_path ASC, line_start ASC LIMIT ?"
                     p_a.append(cap + 1)
                     prows = snapshot.conn.execute(sql_a, p_a).fetchall()
@@ -236,7 +297,22 @@ def find_symbols_detailed(
                     )
                 )
 
-    raw_rows.sort(key=lambda item: _symbol_behavioral_rank(item[0], item[1], q, kind))
+    raw_rows = _dedupe_same_span_symbols(raw_rows)
+    hint_cat = classify_source_path(path_hint) if path_hint else None
+    prefer_tests = (
+        q.lower().startswith("test")
+        or (path_hint is not None and is_test_path(path_hint))
+    )
+    raw_rows.sort(
+        key=lambda item: _symbol_behavioral_rank(
+            item[0],
+            item[1],
+            q,
+            kind,
+            prefer_tests=prefer_tests,
+            hint_category=hint_cat,
+        )
+    )
     meta_map = _file_meta_map(snapshot, [m.file_path for m, _mk in raw_rows if m.file_path])
     ambiguous = truncated or len(raw_rows) > 1
     details: list[SymbolDetail] = []
@@ -276,6 +352,34 @@ def find_symbols_detailed(
         notes.append(f"ambiguous_symbol_matched_{len(details)}_definitions")
     if not details:
         notes.append("no_matching_symbol_found_in_indexed_snapshot")
+        if path_hint is not None:
+            notes.append(f"path_hint_preserved:{path_hint}")
+            hint_exists = snapshot.conn.execute(
+                "SELECT 1 FROM files WHERE path = ?", (path_hint,)
+            ).fetchone()
+            if hint_exists is not None:
+                h_syms = snapshot.conn.execute(
+                    "SELECT short_name, line_start FROM nodes "
+                    "WHERE file_path = ? AND kind = ? AND short_name NOT LIKE '<%' "
+                    "ORDER BY line_start ASC LIMIT 10",
+                    (path_hint, int(NodeKind.SYMBOL)),
+                ).fetchall()
+                if h_syms:
+                    sym_list = ",".join(
+                        f"{r['short_name']}@L{int(r['line_start'])}" for r in h_syms
+                    )
+                    notes.append(f"path_hint_symbols:{sym_list}")
+            else:
+                notes.append("path_hint_not_indexed_exact_match")
+            elsewhere = _p1_find_symbol(snapshot, q, kind=kind, path_hint=None, limit=3)
+            if elsewhere:
+                other_paths = sorted(
+                    {str(em.file_path) for em in elsewhere if em.file_path and em.file_path != path_hint}
+                )[:3]
+                if other_paths:
+                    notes.append(
+                        f"exists_outside_path_hint:{','.join(other_paths)}"
+                    )
         if any(ch.isspace() for ch in q):
             notes.append("multi_term_query_use_single_symbol_or_get_task_context")
         else:
@@ -584,9 +688,37 @@ def trace_dependencies_detailed(
         for nid in sorted(visited, key=lambda i: (hop_map.get(i, 99), i))
         if nid in meta_map
     )
+    def _edge_sort_key(
+        item: tuple[int, int, int, str, str, int, float],
+    ) -> tuple[int, int, int, int, int, int, int]:
+        s_id, d_id, dir_id_i, rname_i, _edir, hop_i, _conf = item
+        sm_i = meta_map.get(s_id, {})
+        dm_i = meta_map.get(d_id, {})
+        sq_i = str(sm_i.get("qualname", ""))
+        dq_i = str(dm_i.get("qualname", ""))
+        sp_i = str(sm_i.get("file_path") or "")
+        dp_i = str(dm_i.get("file_path") or "")
+        same_file = bool(sp_i and sp_i == dp_i)
+        is_ui_http = rname_i in ("UI_LINK", "REV_UI_LINK", "HTTP_LINK", "REV_HTTP_LINK")
+        is_synth_noise = (
+            same_file
+            and not is_ui_http
+            and bool(_SYNTH_CALLBACK_RE.search(sq_i) or _SYNTH_CALLBACK_RE.search(dq_i))
+        )
+        dst_cat_pri = category_priority_rank(classify_source_path(dp_i)) if dp_i else 0
+        return (
+            1 if is_synth_noise else 0,
+            hop_i,
+            0 if (sp_i and dp_i and not same_file) else 1,
+            dst_cat_pri,
+            dir_id_i,
+            s_id,
+            d_id,
+        )
+
     edges_out: list[DependencyEdgeView] = []
     for src_id, dst_id, dir_id, rel_name, e_dir, e_hop, conf in sorted(
-        raw_edges, key=lambda x: (x[5], x[2], x[0], x[1])
+        raw_edges, key=_edge_sort_key
     ):
         is_confirmed = conf >= 0.7
         if not include_inferred and not is_confirmed:
@@ -814,11 +946,8 @@ def analyze_change_impact_detailed(
             affected_routes.append(entry)
         elif nm["kind"] == NodeKind.DATA_ENTITY.name:
             affected_data.append(entry)
-        fp_parts = (
-            set(PurePosixPath(str(nm["file_path"]).lower()).parts) if nm["file_path"] else set()
-        )
         if rel_name in ("TESTS", "REV_TESTS") or (
-            fp_parts & {"test", "tests", "__tests__", "spec"}
+            nm["file_path"] and is_test_path(str(nm["file_path"]))
         ):
             tp = str(nm["file_path"] or nm["qualname"])
             if tp not in seen_tests:
@@ -846,8 +975,14 @@ def analyze_change_impact_detailed(
         esc_stem = stem.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         trows = snapshot.conn.execute(
             "SELECT path FROM files "
-            "WHERE (LOWER(path) LIKE ? ESCAPE '\\' OR LOWER(path) LIKE ? ESCAPE '\\') LIMIT 8",
-            (f"%test_{esc_stem}%", f"%{esc_stem}.test.%"),
+            "WHERE (LOWER(path) LIKE ? ESCAPE '\\' OR LOWER(path) LIKE ? ESCAPE '\\' "
+            "OR LOWER(path) LIKE ? ESCAPE '\\' OR LOWER(path) LIKE ? ESCAPE '\\') LIMIT 8",
+            (
+                f"%test_{esc_stem}%",
+                f"%{esc_stem}.test.%",
+                f"%{esc_stem}_test.%",
+                f"%{esc_stem}test.%",
+            ),
         ).fetchall()
         for tr in trows:
             p_str = str(tr[0])

@@ -23,6 +23,59 @@ def _edge_sig(e: list[Any], packed_paths: list[str]) -> str:
     return f"{e[0]}:{e[2]}:{e[3]}"
 
 
+def _span_survived_final_text(
+    final_rendered_text: str | None,
+    *,
+    path: str,
+    line_start: int,
+    line_end: int,
+    raw_excerpt: str,
+) -> tuple[bool, bool]:
+    """Verify a span actually survived Markdown rendering and clamping verbatim.
+
+    Returns `(present_in_final, degraded_during_render)`.
+    When `final_rendered_text` is None (JSON wire format), returns `(True, False)`.
+    """
+    if final_rendered_text is None:
+        return True, False
+    if not final_rendered_text:
+        return False, True
+    if "[REDACTED" in raw_excerpt:
+        return True, True
+    needle = f"{path}:{line_start}-{line_end}"
+    idx = final_rendered_text.find(needle)
+    if idx < 0:
+        return False, True
+    line_end_idx = final_rendered_text.find("\n", idx)
+    hdr_line = (
+        final_rendered_text[idx:line_end_idx] if line_end_idx >= 0 else final_rendered_text[idx:]
+    )
+    degraded_tags = ("[COMPACTED", "[FOLDED", "[REDACTED", "[PARTIAL", "[STALE", ", COMPACTED", ", FOLDED", ", REDACTED", ", PARTIAL", ", STALE")
+    if any(tag in hdr_line for tag in degraded_tags):
+        return True, True
+    # Confirm the span was not truncated mid-block by clamp_inline_markdown.
+    tail_block = final_rendered_text[idx:]
+    fence_open = tail_block.find("```")
+    if fence_open < 0:
+        return False, True
+    after_open = tail_block.find("\n", fence_open)
+    if after_open < 0:
+        return False, True
+    fence_close = tail_block.find("\n```", after_open)
+    if fence_close < 0:
+        return False, True
+    rendered_body = tail_block[after_open + 1 : fence_close]
+    if "... [truncated;" in rendered_body or "/* ... " in rendered_body or "# ... " in rendered_body:
+        return True, True
+    raw_lines = raw_excerpt.splitlines()
+    if len(rendered_body.splitlines()) != len(raw_lines):
+        return True, True
+    last_non_empty = next((ln.strip() for ln in reversed(raw_lines) if ln.strip()), "")
+    if last_non_empty and last_non_empty not in rendered_body:
+        return False, True
+    return True, False
+
+
 def record_packed_delivery(
     store: BudgetedExpansionStore,
     doc: dict[str, Any],
@@ -46,6 +99,7 @@ def record_packed_delivery(
     workspace_root: Path | None = None,
     snapshot_gen: int = 0,
     host_app: str = "mcp",
+    final_rendered_text: str | None = None,
 ) -> dict[str, tuple[int, int]]:
     delivered_primary: dict[str, tuple[int, int]] = {}
     if not workspace_id or not snapshot_id:
@@ -82,7 +136,7 @@ def record_packed_delivery(
                 incomplete_line=inc_line,
                 record_stats=not mirror_default_scope,
             )
-        if mirror_default_scope or not family_id:
+        if mirror_default_scope:
             store.mark_sent(
                 workspace_id=workspace_id,
                 snapshot_id=snapshot_id,
@@ -129,17 +183,35 @@ def record_packed_delivery(
                 and isinstance(it.get("le"), int)
             ):
                 ls_i, le_i = int(it["ls"]), int(it["le"])
+                present, degraded = _span_survived_final_text(
+                    final_rendered_text,
+                    path=p_str,
+                    line_start=ls_i,
+                    line_end=le_i,
+                    raw_excerpt=ex,
+                )
+                if not present:
+                    continue
                 delivered_primary[p_str] = (ls_i, le_i)
                 exact_it = count_exact_lines(ex) == (le_i - ls_i + 1)
-                if not it.get("folded") and not it.get("compacted") and exact_it:
-                    inc = bool(it.get("partial") and ls_i == le_i and not it.get("complete"))
+                is_clean = (
+                    not degraded
+                    and not it.get("folded")
+                    and not it.get("compacted")
+                    and not it.get("red")
+                    and "[REDACTED" not in ex
+                    and not it.get("partial")
+                    and bool(it.get("complete") or it.get("whole"))
+                    and exact_it
+                )
+                if is_clean:
                     _mark(
                         p_str,
                         ls_i,
                         le_i,
                         ex,
                         eof=bool(it.get("complete") and p_str in eof_set),
-                        inc_line=inc,
+                        inc_line=False,
                     )
             for sp in it.get("spans", ()):
                 if not isinstance(sp, dict) or sp.get("folded") or sp.get("compacted"):
@@ -154,9 +226,21 @@ def record_packed_delivery(
                     s_ls, s_le = int(sp["ls"]), int(sp["le"])
                     if count_exact_lines(sp_ex) != (s_le - s_ls + 1):
                         continue
-                    s_inc = bool(sp.get("partial") and s_ls == s_le and not sp.get("complete"))
-                    _mark(p_str, s_ls, s_le, sp_ex, eof=False, inc_line=s_inc)
-                    if session_scope and sp.get("complete") and sp.get("sym"):
+                    sp_present, sp_degraded = _span_survived_final_text(
+                        final_rendered_text,
+                        path=p_str,
+                        line_start=s_ls,
+                        line_end=s_le,
+                        raw_excerpt=sp_ex,
+                    )
+                    if not sp_present or sp_degraded:
+                        continue
+                    if sp.get("red") or "[REDACTED" in sp_ex or sp.get("partial"):
+                        continue
+                    if not sp.get("complete"):
+                        continue
+                    _mark(p_str, s_ls, s_le, sp_ex, eof=False, inc_line=False)
+                    if session_scope and sp.get("sym"):
                         store.record_delivered_symbol_span(
                             workspace_id=workspace_id,
                             snapshot_id=snapshot_id,
@@ -236,16 +320,26 @@ def record_packed_delivery(
             if sha_val and rel_p and rel_p not in sha_map:
                 sha_map = {**sha_map, rel_p: sha_val}
             if rel_p:
-                delivered_primary[rel_p] = (ls_i, le_i)
-                inc = incomplete_line or bool(doc.get("trunc") and ls_i == le_i)
-                _mark(
-                    rel_p,
-                    ls_i,
-                    max(ls_i, le_i),
-                    str(data["excerpt"]),
-                    eof=bool(data.get("eof") and not doc.get("trunc")),
-                    inc_line=inc,
+                ex_s = str(data["excerpt"])
+                exp_present, exp_degraded = _span_survived_final_text(
+                    final_rendered_text,
+                    path=rel_p,
+                    line_start=ls_i,
+                    line_end=max(ls_i, le_i),
+                    raw_excerpt=ex_s,
                 )
+                if exp_present:
+                    delivered_primary[rel_p] = (ls_i, le_i)
+                    if not exp_degraded and "[REDACTED" not in ex_s and not doc.get("trunc"):
+                        inc = incomplete_line or bool(doc.get("trunc") and ls_i == le_i)
+                        _mark(
+                            rel_p,
+                            ls_i,
+                            max(ls_i, le_i),
+                            ex_s,
+                            eof=bool(data.get("eof") and not doc.get("trunc")),
+                            inc_line=inc,
+                        )
 
     elif rtype == "dependency_trace":
         raw_edges = doc.get("edges")
@@ -300,23 +394,50 @@ def record_packed_delivery(
                         ls_i = int(m.get("ls", 1))
                         le_i = ls_i + max(0, count_exact_lines(ex) - 1)
                 if count_exact_lines(ex) == (le_i - ls_i + 1):
-                    inc = bool(m.get("partial") and ls_i == le_i and not m.get("complete"))
-                    _mark(p_str, ls_i, max(ls_i, le_i), ex, eof=False, inc_line=inc)
-                    if session_scope and m.get("complete") and not m.get("partial") and m.get("q"):
-                        store.record_delivered_symbol_span(
-                            workspace_id=workspace_id,
-                            snapshot_id=snapshot_id,
-                            path=p_str,
-                            qualname=str(m["q"]),
-                            line_start=ls_i,
-                            line_end=max(ls_i, le_i),
-                            content_sha256=sha_map.get(p_str, ""),
-                            principal_id=principal_id,
-                            session_scope=session_scope,
-                        )
+                    sym_present, sym_degraded = _span_survived_final_text(
+                        final_rendered_text,
+                        path=p_str,
+                        line_start=ls_i,
+                        line_end=max(ls_i, le_i),
+                        raw_excerpt=ex,
+                    )
+                    if (
+                        sym_present
+                        and not sym_degraded
+                        and not m.get("red")
+                        and "[REDACTED" not in ex
+                        and m.get("complete")
+                        and not m.get("partial")
+                    ):
+                        _mark(p_str, ls_i, max(ls_i, le_i), ex, eof=False, inc_line=False)
+                        if session_scope and m.get("q"):
+                            store.record_delivered_symbol_span(
+                                workspace_id=workspace_id,
+                                snapshot_id=snapshot_id,
+                                path=p_str,
+                                qualname=str(m["q"]),
+                                line_start=ls_i,
+                                line_end=max(ls_i, le_i),
+                                content_sha256=sha_map.get(p_str, ""),
+                                principal_id=principal_id,
+                                session_scope=session_scope,
+                            )
 
     if session_scope and delivered_symbols:
         for d_path, d_qual, d_ls, d_le, d_sha in delivered_symbols:
+            if final_rendered_text is not None:
+                # Only record symbol spans that survived into final rendered Markdown cleanly.
+                hdr_needle = f"{d_path}:{d_ls}-{d_le}"
+                h_idx = final_rendered_text.find(hdr_needle)
+                if h_idx < 0:
+                    continue
+                eol = final_rendered_text.find("\n", h_idx)
+                hline = final_rendered_text[h_idx:eol] if eol >= 0 else final_rendered_text[h_idx:]
+                if any(
+                    bad in hline
+                    for bad in ("COMPACTED", "FOLDED", "REDACTED", "PARTIAL", "STALE")
+                ):
+                    continue
             store.record_delivered_symbol_span(
                 workspace_id=workspace_id,
                 snapshot_id=snapshot_id,
@@ -367,9 +488,18 @@ def record_packed_delivery(
                         and isinstance(it.get("le"), int)
                     ):
                         p_s = str(packed_paths[p_idx])
+                        pres_l, deg_l = _span_survived_final_text(
+                            final_rendered_text,
+                            path=p_s,
+                            line_start=int(it["ls"]),
+                            line_end=int(it["le"]),
+                            raw_excerpt=ex,
+                        )
+                        if not pres_l:
+                            continue
                         is_red = bool(it.get("red") or "[REDACTED" in ex)
                         is_f = bool(it.get("folded"))
-                        is_c = bool(it.get("compacted"))
+                        is_c = bool(it.get("compacted") or deg_l)
                         is_comp = bool(it.get("complete") or it.get("whole"))
                         line_ok = count_exact_lines(ex) == (int(it["le"]) - int(it["ls"]) + 1)
                         rk = (

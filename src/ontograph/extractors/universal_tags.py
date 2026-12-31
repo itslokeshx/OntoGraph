@@ -636,6 +636,21 @@ def extract_universal_tags(
                             continue
                         if subtype == "function" and prev_sub in ("method", "constructor"):
                             continue
+                        if prev_sub == "type" and subtype in _CONTAINER_SUBTYPES:
+                            old = raw_defs[prev_idx]
+                            raw_defs[prev_idx] = (
+                                old[0],
+                                old[1],
+                                old[2],
+                                old[3],
+                                old[4],
+                                subtype,
+                                old[6],
+                                old[7],
+                            )
+                            continue
+                        if subtype == "type" and prev_sub in _CONTAINER_SUBTYPES:
+                            continue
                     ls, le = node_lines(target_node)
                     prev_ln = lines[ls - 2].strip() if 2 <= ls <= len(lines) + 1 else ""
                     is_test = (

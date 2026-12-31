@@ -180,8 +180,101 @@ def _effective_output_mode(
 _CURRENT_REQ_CTX: ContextVar[Any] = ContextVar("ontograph_current_req_ctx", default=None)
 
 
+_UNVERIFIED_TRANSPORT_PREFIXES: tuple[str, ...] = (
+    "stdio:",
+    "conn:",
+    "http:",
+    "transport:",
+)
+
+_VERIFIED_CONVERSATION_META_KEYS: tuple[str, ...] = (
+    "conversation_id",
+    "conversationId",
+    "chat_session_id",
+    "chatSessionId",
+    "opencode_session_id",
+    "opencodeSessionId",
+    "agent_session_id",
+    "agentSessionId",
+    "ontograph_conversation_id",
+)
+
+_VERIFIED_CONVERSATION_HEADERS: tuple[str, ...] = (
+    "x-ontograph-conversation-id",
+    "x-conversation-id",
+    "x-chat-session-id",
+)
+
+
+def is_verified_conversation_scope(scope: str | None) -> bool:
+    """Return True only when `scope` identifies an individual LLM conversation.
+
+    Shared transport identifiers (`stdio:*`, `conn:*`, `http:*`, `transport:*`, `mcp`)
+    represent a transport process or HTTP session, NOT an individual conversation, and
+    must never trigger cross-call evidence suppression.
+    """
+    if not scope:
+        return False
+    s = scope.strip()
+    if not s or s == "mcp":
+        return False
+    return not s.startswith(_UNVERIFIED_TRANSPORT_PREFIXES)
+
+
+def _extract_verified_conversation_id(ctx_or_req_ctx: Any) -> str | None:
+    """Extract an explicit per-conversation identity from MCP request metadata or headers.
+
+    Never treats bare STDIO process identity, connection identity, or HTTP `mcp-session-id`
+    as an individual conversation identity.
+    """
+    if ctx_or_req_ctx is None:
+        return None
+    # 1. Explicit per-conversation headers (never bare mcp-session-id transport header).
+    try:
+        hdrs = getattr(ctx_or_req_ctx, "headers", None)
+        if hdrs is None:
+            req_obj = getattr(ctx_or_req_ctx, "request", None)
+            hdrs = getattr(req_obj, "headers", None)
+        if hdrs is not None and hasattr(hdrs, "get"):
+            for hk in _VERIFIED_CONVERSATION_HEADERS:
+                val = hdrs.get(hk) or hdrs.get(hk.upper())
+                if isinstance(val, str) and val.strip():
+                    digest = hashlib.sha256(val.strip().encode("utf-8")).hexdigest()[:16]
+                    return f"conv:{digest}"
+    except Exception:
+        pass
+    # 2. Explicit per-conversation fields inside MCP request `_meta`.
+    try:
+        rc = getattr(ctx_or_req_ctx, "request_context", None)
+        meta = getattr(rc, "meta", None) if rc is not None else getattr(ctx_or_req_ctx, "meta", None)
+        if meta is not None:
+            meta_dict: dict[str, Any] = {}
+            if isinstance(meta, dict):
+                meta_dict = meta
+            else:
+                extra = getattr(meta, "model_extra", None)
+                if isinstance(extra, dict):
+                    meta_dict.update(extra)
+                for mk in _VERIFIED_CONVERSATION_META_KEYS:
+                    mv = getattr(meta, mk, None)
+                    if mv is not None:
+                        meta_dict[mk] = mv
+            for mk in _VERIFIED_CONVERSATION_META_KEYS:
+                mv = meta_dict.get(mk)
+                if isinstance(mv, str) and mv.strip():
+                    digest = hashlib.sha256(mv.strip().encode("utf-8")).hexdigest()[:16]
+                    return f"conv:{digest}"
+    except Exception:
+        pass
+    return None
+
+
 def _persistent_session_key(ctx_or_req_ctx: Any) -> str | None:
-    """Return a stable per-client session key (HTTP session header or persistent connection)."""
+    """Return a transport-level connection key (HTTP session header or persistent connection).
+
+    Used strictly for transport-level diagnostics/workspace routing, never for
+    cross-conversation evidence suppression.
+    """
     if ctx_or_req_ctx is None:
         return None
     try:
@@ -242,7 +335,8 @@ async def _collect_session_roots(ctx_or_req_ctx: Any) -> tuple[bool, list[str]]:
     return declared, roots_uris
 
 
-def _session_scope(ctx: Context[Any, Any] | None, state: MCPAppState | None = None) -> str:
+def _transport_scope(ctx: Context[Any, Any] | None, state: MCPAppState | None = None) -> str:
+    """Return transport-level identity (process/connection/HTTP session), separate from conversation."""
     if ctx is None:
         return ""
     pkey = _persistent_session_key(ctx)
@@ -253,10 +347,25 @@ def _session_scope(ctx: Context[Any, Any] | None, state: MCPAppState | None = No
     try:
         sess = getattr(ctx, "session", None)
         if sess is not None:
-            return f"sess:{id(sess)}"
+            return f"conn:{id(sess)}"
     except Exception:
         pass
-    return "mcp"
+    return "transport:unknown"
+
+
+def _session_scope(ctx: Context[Any, Any] | None, state: MCPAppState | None = None) -> str:
+    """Return a verified per-conversation scope, or `""` (fail-open) if unavailable.
+
+    An MCP STDIO process, connection object, or HTTP `mcp-session-id` can serve multiple
+    independent LLM conversations; therefore none of them is accepted as a conversation scope.
+    """
+    _ = state
+    if ctx is None:
+        return ""
+    conv = _extract_verified_conversation_id(ctx)
+    if conv is not None and is_verified_conversation_scope(conv):
+        return conv
+    return ""
 
 
 def _supports_progress_notifications(ctx: Context[Any, Any] | None) -> bool:

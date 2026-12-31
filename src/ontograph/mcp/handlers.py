@@ -583,9 +583,11 @@ def _filter_paths(state: MCPAppState, paths: list[str]) -> list[str]:
 def _effective_session_scope(
     state: MCPAppState, session_scope: str, workspace_id: str, principal_id: str | None
 ) -> str:
-    """Bind MCP session scope to the current ledger compaction/visibility epoch (I.7)."""
-    if not session_scope or not workspace_id:
-        return session_scope
+    """Bind verified MCP conversation scope to the current ledger visibility epoch (P.3.1)."""
+    from ontograph.mcp.server import is_verified_conversation_scope
+
+    if not is_verified_conversation_scope(session_scope) or not workspace_id:
+        return ""
     try:
         from ontograph.intelligence.session_ledger import resolve_session_identity
 
@@ -617,7 +619,10 @@ def handle_get_codebase_context(
     try:
         ctx = state.get_codebase_context_cached(check_live=args.check_live)
         principal = _authorize_caller(state, ctx.workspace_id)
-        if session_scope and not force and not args.check_live:
+        eff_cc_scope = _effective_session_scope(
+            state, session_scope, ctx.workspace_id, principal
+        )
+        if eff_cc_scope and not force and not args.check_live:
             try:
                 from ontograph.intelligence.session_ledger import (
                     current_git_head,
@@ -684,6 +689,18 @@ def handle_get_codebase_context(
         )
         doc, raw, _ = pack_codebase_context(ctx, pol)
         doc, raw = _attach_continuation(doc, raw, cont, pol)
+        res_cc = format_call_tool_result(
+            doc,
+            raw,
+            output_mode=mode,
+            protocol_version=protocol_version,
+            wire_format=state.config.wire_format,
+        )
+        cc_final_txt = (
+            str(getattr(res_cc.content[0], "text", ""))
+            if (res_cc.content and state.config.wire_format == "markdown")
+            else None
+        )
         record_packed_delivery(
             state.expansions,
             doc,
@@ -692,24 +709,19 @@ def handle_get_codebase_context(
             snapshot_id=ctx.snapshot_id,
             principal_id=principal,
             family_id=fam_id,
-            session_scope=session_scope,
+            session_scope=eff_cc_scope,
+            ledger_session_scope=session_scope if eff_cc_scope else "",
             session_ledger=state.session_ledger,
             workspace_root=state.authorizer.root,
             snapshot_gen=ctx.generation,
-        )
-        res_cc = format_call_tool_result(
-            doc,
-            raw,
-            output_mode=mode,
-            protocol_version=protocol_version,
-            wire_format=state.config.wire_format,
+            final_rendered_text=cc_final_txt,
         )
         cc_wire_bytes = (
             len(str(getattr(res_cc.content[0], "text", "")).encode("utf-8", "replace"))
             if res_cc.content
             else len(raw)
         )
-        if session_scope:
+        if eff_cc_scope:
             try:
                 from ontograph.intelligence.session_ledger import (
                     current_git_head,
@@ -851,6 +863,19 @@ def handle_get_task_context(
         eff_tc_scope = _effective_session_scope(
             state, session_scope, res.workspace_id, principal
         )
+        res_tc = format_call_tool_result(
+            doc,
+            raw,
+            output_mode=mode,
+            protocol_version=protocol_version,
+            wire_format=state.config.wire_format,
+            max_bytes=pol.max_bytes,
+        )
+        tc_final_txt = (
+            str(getattr(res_tc.content[0], "text", ""))
+            if (res_tc.content and state.config.wire_format == "markdown")
+            else None
+        )
         record_packed_delivery(
             state.expansions,
             doc,
@@ -859,14 +884,15 @@ def handle_get_task_context(
             snapshot_id=res.snapshot_id,
             principal_id=principal,
             family_id=fam_id,
-            mirror_default_scope=not bool(session_scope),
+            mirror_default_scope=False,
             path_sha={it.path: it.excerpt_sha256 for it in res.items if it.excerpt_sha256},
             eof_paths={it.path for it in res.items if it.excerpt_eof},
             session_scope=eff_tc_scope,
-            ledger_session_scope=session_scope,
+            ledger_session_scope=session_scope if eff_tc_scope else "",
             session_ledger=state.session_ledger,
             workspace_root=state.authorizer.root,
             snapshot_gen=res.generation,
+            final_rendered_text=tc_final_txt,
         )
         log_event(
             state.logger,
@@ -876,14 +902,6 @@ def handle_get_task_context(
             intent=doc.get("intent"),
             bytes=len(raw),
             ms=round((time.perf_counter() - t0) * 1000.0, 2),
-        )
-        res_tc = format_call_tool_result(
-            doc,
-            raw,
-            output_mode=mode,
-            protocol_version=protocol_version,
-            wire_format=state.config.wire_format,
-            max_bytes=pol.max_bytes,
         )
         deliv_tc = (
             len(str(getattr(res_tc.content[0], "text", "")).encode("utf-8", "replace"))
@@ -975,6 +993,14 @@ def _build_bug_evidence_bundle(
 
     snap_ex, _st_ex = state.open_snapshot(check_live=False)
     try:
+        from ontograph.context_packing.p3_policy import active_p3_policy
+        from ontograph.context_packing.planner import (
+            OutlineEntry,
+            PlanCandidate,
+            build_conditional_outline,
+            plan_evidence_bundle,
+            structural_subtree_key,
+        )
         from ontograph.context_packing.selection import (
             _fast_doc_tokens,
             build_file_skeleton,
@@ -986,18 +1012,34 @@ def _build_bug_evidence_bundle(
             is_example_or_tutorial_path,
             is_test_path,
         )
+        from ontograph.retrieval.source_classifier import (
+            SourceCategory,
+            classify_source_path,
+            query_wants_category,
+        )
 
+        p3 = active_p3_policy()
         if snap_ex.snapshot_id != loc.snapshot_id:
             raise SnapshotNotFoundError("Index changed during selection. Retry once.")
         wants_ex = bool(
             q_terms
             & {"docs_src", "example", "examples", "sample", "samples", "tutorial", "tutorials"}
         ) or any(is_example_or_tutorial_path(ep) for ep in explicit_paths)
+        wants_tests = query_wants_category(q_terms, SourceCategory.TEST) or any(
+            is_test_path(ep) for ep in explicit_paths
+        )
+        wants_gen = query_wants_category(q_terms, SourceCategory.GENERATED) or any(
+            classify_source_path(ep) == SourceCategory.GENERATED for ep in explicit_paths
+        )
+        wants_fix = query_wants_category(q_terms, SourceCategory.FIXTURE_MOCK) or any(
+            classify_source_path(ep) == SourceCategory.FIXTURE_MOCK for ep in explicit_paths
+        )
+        rank_pool_cap = 10 if p3.causal_evidence else 5
         raw_paths = [
             state.authorizer.validate_relative_path(c.path)
             for c in loc.candidates
             if c.path in pool_paths
-            and (c.rank <= 5 or c.is_direct_anchor or c.path in frame_by_path)
+            and (c.rank <= rank_pool_cap or c.is_direct_anchor or c.path in frame_by_path)
             and (
                 include_tests
                 or c.is_direct_anchor
@@ -1005,8 +1047,8 @@ def _build_bug_evidence_bundle(
                 or not is_test_path(c.path)
             )
         ]
+        anc_set = {c.path for c in loc.candidates if c.is_direct_anchor}
         if not include_docs and not wants_ex:
-            anc_set = {c.path for c in loc.candidates if c.is_direct_anchor}
             non_ex = [
                 p
                 for p in raw_paths
@@ -1015,6 +1057,37 @@ def _build_bug_evidence_bundle(
             paths = non_ex if non_ex else raw_paths
         else:
             paths = raw_paths
+        if p3.source_classification and paths:
+            prod_paths: list[str] = []
+            sec_paths: list[str] = []
+            for p in paths:
+                if p in anc_set or p in frame_by_path:
+                    prod_paths.append(p)
+                    continue
+                cat_p = classify_source_path(p)
+                if cat_p in (
+                    SourceCategory.PRODUCTION,
+                    SourceCategory.CONFIG_MIGRATION,
+                    SourceCategory.TYPE_DECLARATION,
+                ):
+                    prod_paths.append(p)
+                elif cat_p == SourceCategory.TEST and (wants_tests or include_tests):
+                    if wants_tests:
+                        prod_paths.append(p)
+                    else:
+                        sec_paths.append(p)
+                elif (cat_p == SourceCategory.GENERATED and wants_gen) or (
+                    cat_p == SourceCategory.FIXTURE_MOCK and wants_fix
+                ):
+                    prod_paths.append(p)
+                else:
+                    sec_paths.append(p)
+            # Keep production implementations ahead of unanchored tests/generated/fixtures
+            # while never discarding all candidates if only secondary files matched.
+            if prod_paths:
+                paths = [*prod_paths, *sec_paths[:2]] if include_tests else prod_paths
+            else:
+                paths = sec_paths
         for path in paths:
             require_visible_source(state.authorizer.root, path)
         has_recovery = any("recovery" in c.channels for c in loc.candidates[:5])
@@ -1060,7 +1133,8 @@ def _build_bug_evidence_bundle(
                 and choices[r1_idx].kind != "fallback"
             ):
                 choices.insert(0, choices.pop(r1_idx))
-        top_paths = [choice.path for choice in choices[:2]]
+        seed_path_lim = 4 if p3.causal_evidence else 2
+        top_paths = [choice.path for choice in choices[:seed_path_lim]]
         if want_bundle and snap_ex.graph is not None and top_paths and graph_mode != "none":
             seed_paths = top_paths
             selected_names: list[str] = []
@@ -1068,7 +1142,7 @@ def _build_bug_evidence_bundle(
                 for sel_obj in by_file.get(sp, ())[:3]:
                     if sel_obj.name and sel_obj.name not in selected_names:
                         selected_names.append(sel_obj.name)
-            for c in choices[:2]:
+            for c in choices[:seed_path_lim]:
                 if c.name and c.name not in selected_names:
                     selected_names.append(c.name)
             path_order = {sp: idx for idx, sp in enumerate(seed_paths)}
@@ -1080,7 +1154,7 @@ def _build_bug_evidence_bundle(
                     f"JOIN nodes n ON n.file_id = f.file_id "
                     f"WHERE f.path IN ({sph}) "
                     f"AND (+n.kind=? OR (+n.kind=? AND n.qualname IN ({nph_s}))) "
-                    f"ORDER BY f.path ASC, n.line_start ASC LIMIT 24",
+                    f"ORDER BY f.path ASC, n.line_start ASC LIMIT 36",
                     [*seed_paths, int(NodeKind.FILE), int(NodeKind.SYMBOL), *selected_names],
                 ).fetchall()
             else:
@@ -1089,7 +1163,7 @@ def _build_bug_evidence_bundle(
                     f"SELECT n.node_id, f.path, n.line_start FROM files f "
                     f"JOIN nodes n ON n.file_id = f.file_id "
                     f"WHERE f.path IN ({sph}) AND +n.kind=? "
-                    f"ORDER BY f.path ASC, n.line_start ASC LIMIT 24",
+                    f"ORDER BY f.path ASC, n.line_start ASC LIMIT 36",
                     [*seed_paths, int(NodeKind.FILE)],
                 ).fetchall()
             node_rows_sorted = sorted(
@@ -1101,7 +1175,7 @@ def _build_bug_evidence_bundle(
                 snap_ex,
                 seed_node_ids=seed_nids,
                 query_terms=q_terms,
-                pool_paths=set(paths[:5]),
+                pool_paths=set(paths[: (10 if p3.causal_evidence else 5)]),
                 mode=graph_mode,
                 include_tests=include_tests,
                 deadline=deadline,
@@ -1111,15 +1185,9 @@ def _build_bug_evidence_bundle(
             if impact_callers_out is not None and gev.direct_callers:
                 impact_callers_out.extend(gev.direct_callers)
 
-        from ontograph.context_packing.planner import (
-            OutlineEntry,
-            PlanCandidate,
-            build_conditional_outline,
-            plan_evidence_bundle,
-        )
-
         cand_sha_map = {c.path: c.sha256 for c in loc.candidates}
         connected_paths: set[str] = set()
+        conn_seed_set = set(top_paths[: (3 if p3.causal_evidence else 1)])
         for _sq, sp, rname, _dq, dp, _ev in ctx_edges:
             if rname in (
                 "CALLS",
@@ -1132,9 +1200,9 @@ def _build_bug_evidence_bundle(
                 "ACCESSES_DATA",
                 "SHARED_LITERAL",
             ):
-                if sp in top_paths[:1]:
+                if sp in conn_seed_set:
                     connected_paths.add(dp)
-                if dp in top_paths[:1]:
+                if dp in conn_seed_set:
                     connected_paths.add(sp)
 
         plan_candidates: list[PlanCandidate] = []
@@ -1154,7 +1222,16 @@ def _build_bug_evidence_bundle(
 
         from ontograph.context_packing.excerpts import compact_verbose_docstrings
 
-        for idx_c, choice in enumerate(choices[: (5 if md_deep else 4)]):
+        eff_scope_pre = (
+            _effective_session_scope(state, session_scope, loc.workspace_id, principal_id)
+            if (session_scope and not force and loc.snapshot_id)
+            else ""
+        )
+        prim_subtree = (
+            structural_subtree_key(primary_choice.path) if primary_choice is not None else ""
+        )
+        choice_scan_lim = (8 if md_deep else 6) if p3.causal_evidence else (5 if md_deep else 4)
+        for idx_c, choice in enumerate(choices[:choice_scan_lim]):
             if cancel_event is not None and cancel_event.is_set():
                 break
             if deadline is not None and time.perf_counter() >= deadline and idx_c > 0:
@@ -1162,6 +1239,16 @@ def _build_bug_evidence_bundle(
             is_prim = idx_c == 0
             if not is_prim and not want_bundle:
                 continue
+            ch_subtree = structural_subtree_key(choice.path)
+            ch_cat = classify_source_path(choice.path).value
+            ch_novel_sub = bool(
+                p3.causal_evidence
+                and ch_subtree
+                and ch_subtree != prim_subtree
+                and ch_cat == SourceCategory.PRODUCTION.value
+            )
+            ch_short_pre = (choice.name.rsplit(".", 1)[-1] if choice.name else "").lower()
+            ch_is_exact_id = bool(ch_short_pre and ch_short_pre in compound_ids)
             if (
                 not is_prim
                 and not choice.anchored
@@ -1174,9 +1261,12 @@ def _build_bug_evidence_bundle(
                 not is_prim
                 and not choice.anchored
                 and choice.path not in connected_paths
-                and cand_rank_map.get(choice.path, 99) > 2
-                and idx_c >= 2
-                and choice.score < (primary_choice.score * 0.45 if primary_choice else 0.0)
+                and not ch_novel_sub
+                and not ch_is_exact_id
+                and cand_rank_map.get(choice.path, 99) > (4 if p3.causal_evidence else 2)
+                and idx_c >= (3 if p3.causal_evidence else 2)
+                and choice.score
+                < (primary_choice.score * (0.30 if p3.causal_evidence else 0.45) if primary_choice else 0.0)
             ):
                 continue
             if scopes is not None and choice.path not in scopes:
@@ -1186,8 +1276,35 @@ def _build_bug_evidence_bundle(
                 if is_prim
                 else min(excerpt_cap, 6000 if md_deep else (4200 if deep_budget else 2200))
             )
-            exp_lines = short_lines_prim if is_prim else short_lines_sec
-            exp_bytes = short_bytes_prim if is_prim else short_bytes_sec
+            # If the exact symbol range of this choice is already delivered in this verified
+            # conversation, avoid auto-expanding the whole file around it so dedup applies cleanly
+            # while undelivered sibling functions remain eligible.
+            sym_already_deliv_pre = bool(
+                eff_scope_pre
+                and choice.name
+                and state.expansions.is_symbol_delivered(
+                    workspace_id=loc.workspace_id,
+                    snapshot_id=loc.snapshot_id,
+                    path=choice.path,
+                    qualname=choice.name,
+                    content_sha256=cand_sha_map.get(choice.path, ""),
+                    line_start=choice.start,
+                    line_end=choice.end,
+                    principal_id=principal_id,
+                    session_scope=eff_scope_pre,
+                )
+                is not None
+            )
+            exp_lines = (
+                0
+                if sym_already_deliv_pre
+                else (short_lines_prim if is_prim else short_lines_sec)
+            )
+            exp_bytes = (
+                0
+                if sym_already_deliv_pre
+                else (short_bytes_prim if is_prim else short_bytes_sec)
+            )
             folded_o = False
             if want_bundle:
                 ls_o, le_o, text_o, red_o, comp_o, whole_o, folded_o = (
@@ -1283,6 +1400,8 @@ def _build_bug_evidence_bundle(
                         is_exact_query_symbol=bool(
                             ch_short_low and ch_short_low in compound_ids
                         ),
+                        subtree=ch_subtree,
+                        source_category=ch_cat,
                     )
                 )
                 if whole_o:
@@ -1384,6 +1503,8 @@ def _build_bug_evidence_bundle(
                                 is_exact_query_symbol=bool(
                                     alt_short_low and alt_short_low in compound_ids
                                 ),
+                                subtree=ch_subtree,
+                                source_category=ch_cat,
                             )
                         )
 
@@ -1544,20 +1665,22 @@ def _build_bug_evidence_bundle(
                                 and (sel_sc is not None or len(c_terms_b) >= 2)
                             ),
                             base_score=callee_base_sc,
+                            subtree=structural_subtree_key(host_path),
+                            source_category=classify_source_path(host_path).value,
                         )
                     )
                     bundled_count += 1
 
         if want_bundle and ctx_edges and not (cancel_event is not None and cancel_event.is_set()):
             from ontograph.context_packing.excerpts import fold_oversized_function
-            from ontograph.retrieval.lexical import is_test_path, is_vendor_or_example_path
+            from ontograph.retrieval.lexical import is_vendor_or_example_path
 
-            seed_set_p = set(top_paths[:2])
+            seed_set_p = set(top_paths[: (3 if p3.causal_evidence else 2)])
             existing_keys = {pc.key for pc in plan_candidates}
-            max_xfile = 2 if deep_budget else 1
+            max_xfile = (4 if deep_budget else 3) if p3.causal_evidence else (2 if deep_budget else 1)
             xfile_added = 0
             xfile_seen: set[tuple[str, str]] = set()
-            for sq, sp, rname, dq, dp, _ev in ctx_edges:
+            for sq, sp, rname, dq, dp, ev_kind in ctx_edges:
                 if xfile_added >= max_xfile:
                     break
                 if cancel_event is not None and cancel_event.is_set():
@@ -1575,18 +1698,39 @@ def _build_bug_evidence_bundle(
                     "SHARED_LITERAL",
                 ):
                     continue
+                is_caller_edge = False
                 if sp in seed_set_p and dp not in seed_set_p:
                     nbr_path, nbr_q = dp, dq
+                    is_caller_edge = rname.startswith("REV_")
                 elif dp in seed_set_p and sp not in seed_set_p:
                     nbr_path, nbr_q = sp, sq
+                    is_caller_edge = not rname.startswith("REV_")
                 else:
                     continue
+                nbr_cat = classify_source_path(nbr_path)
+                allow_outside_pool = bool(
+                    p3.causal_evidence
+                    and ev_kind == "c"
+                    and nbr_cat == SourceCategory.PRODUCTION
+                )
                 if (
                     not nbr_path
-                    or nbr_path not in pool_paths
+                    or (nbr_path not in pool_paths and not allow_outside_pool)
                     or is_secret_relative_path(nbr_path)
                     or is_vendor_or_example_path(nbr_path)
+                    or (
+                        p3.source_classification
+                        and nbr_cat
+                        in (
+                            SourceCategory.GENERATED,
+                            SourceCategory.FIXTURE_MOCK,
+                            SourceCategory.VENDOR,
+                            SourceCategory.EXAMPLE_TUTORIAL,
+                            SourceCategory.DOCS,
+                        )
+                    )
                     or (not include_tests and is_test_path(nbr_path))
+                    or "<" in nbr_q
                     or (nbr_path, nbr_q) in xfile_seen
                 ):
                     continue
@@ -1595,18 +1739,19 @@ def _build_bug_evidence_bundle(
                     v_rel = state.authorizer.validate_relative_path(nbr_path)
                     require_visible_source(state.authorizer.root, v_rel)
                     nr = snap_ex.conn.execute(
-                        "SELECT n.qualname, n.line_start, n.line_end, n.subtype "
+                        "SELECT n.qualname, n.line_start, n.line_end, n.subtype, f.sha256 "
                         "FROM files f JOIN nodes n ON n.file_id = f.file_id "
                         "WHERE f.path = ? AND n.qualname = ? AND +n.kind = ? LIMIT 1",
                         (nbr_path, nbr_q, int(NodeKind.SYMBOL)),
                     ).fetchone()
                     if nr is None:
                         continue
-                    n_qn, n_ls, n_le, n_sub = (
+                    n_qn, n_ls, n_le, n_sub, n_sha = (
                         str(nr[0]),
                         int(nr[1] or 0),
                         int(nr[2] or 0),
                         str(nr[3] or ""),
+                        str(nr[4] or ""),
                     )
                     if n_ls <= 0 or n_le < n_ls:
                         continue
@@ -1632,7 +1777,7 @@ def _build_bug_evidence_bundle(
                     k_x = f"{nbr_path}:{n_qn}:{n_ls}"
                     if k_x in existing_keys:
                         continue
-                    x_cap = 2800 if md_deep else (2000 if deep_budget else 1400)
+                    x_cap = 2800 if md_deep else (2200 if deep_budget else 1800)
                     seg_txt = "\n".join(raw_lines[n_ls - 1 : n_le])
                     x_folded = False
                     x_complete = True
@@ -1657,6 +1802,8 @@ def _build_bug_evidence_bundle(
                     if not seg_txt.strip():
                         continue
                     existing_keys.add(k_x)
+                    if n_sha and nbr_path not in cand_sha_map:
+                        cand_sha_map[nbr_path] = n_sha
                     x_terms = _fast_doc_tokens(f"{nbr_path} {n_qn} {seg_txt}") & q_terms
                     plan_candidates.append(
                         PlanCandidate(
@@ -1665,7 +1812,7 @@ def _build_bug_evidence_bundle(
                             span=EvidenceSpan(
                                 path=nbr_path,
                                 snapshot_id=loc.snapshot_id,
-                                content_sha256=cand_sha_map.get(nbr_path, ""),
+                                content_sha256=cand_sha_map.get(nbr_path, n_sha),
                                 qualname=n_qn,
                                 kind=n_sub,
                                 line_start=n_ls,
@@ -1682,10 +1829,14 @@ def _build_bug_evidence_bundle(
                             file_rank=cand_rank_map.get(nbr_path, 4),
                             connected=True,
                             is_primary=False,
-                            is_callee_of_primary=True,
+                            is_callee_of_primary=not is_caller_edge,
+                            is_caller_of_primary=is_caller_edge,
+                            is_cross_file_neighbor=True,
                             base_score=max(
                                 2.0, (primary_choice.score if primary_choice else 10.0) * 0.7
                             ),
+                            subtree=structural_subtree_key(nbr_path),
+                            source_category=nbr_cat.value,
                         )
                     )
                     xfile_added += 1
@@ -1693,12 +1844,14 @@ def _build_bug_evidence_bundle(
                     continue
 
         dedup_repeat = False
-        if plan_candidates and session_scope and not force and loc.snapshot_id:
+        eff_scope = (
+            _effective_session_scope(state, session_scope, loc.workspace_id, principal_id)
+            if (plan_candidates and session_scope and not force and loc.snapshot_id)
+            else ""
+        )
+        if plan_candidates and eff_scope and not force and loc.snapshot_id:
             from ontograph.intelligence.session_ledger import verify_file_freshness
 
-            eff_scope = _effective_session_scope(
-                state, session_scope, loc.workspace_id, principal_id
-            )
             orig_prim = next((c for c in plan_candidates if c.is_primary), plan_candidates[0])
             orig_prim_score = orig_prim.base_score
             prim_was_deduped = False
@@ -1717,6 +1870,7 @@ def _build_bug_evidence_bundle(
                     state.session_ledger.invalidate_path(
                         loc.workspace_id, pc.path, mark_recently_edited=False
                     )
+                    state.expansions.invalidate_path(loc.workspace_id, pc.path)
                     fresh_cands.append(pc)
                     continue
                 prev_rng = state.expansions.is_symbol_delivered(
@@ -1813,10 +1967,12 @@ def _build_bug_evidence_bundle(
                     "param",
                 }
             }
+            other_rank_lim = 6 if p3.request_cost_planner else 3
             other_adds_novel = any(
                 bool((c.concepts & non_gen_q) - prim_cand_obj.concepts)
+                and (not p3.request_cost_planner or c.source_category == SourceCategory.PRODUCTION.value)
                 for c in plan_candidates
-                if c.path != prim_cand_obj.path and c.file_rank <= 3
+                if c.path != prim_cand_obj.path and c.file_rank <= other_rank_lim
             )
             whole_covers_q = (
                 bool(prim_cand_obj.span.whole_file)
@@ -1824,7 +1980,12 @@ def _build_bug_evidence_bundle(
                 and not other_adds_novel
                 and (len(prim_cand_obj.concepts & non_gen_q) / len(non_gen_q)) >= 0.70
             )
-            is_high_conf = top1_is_rank1 and (explicit_hit or cand_dom or sel_dom or whole_covers_q)
+            if p3.request_cost_planner and other_adds_novel and not explicit_hit:
+                is_high_conf = False
+            else:
+                is_high_conf = top1_is_rank1 and (
+                    explicit_hit or cand_dom or sel_dom or whole_covers_q
+                )
             planned = plan_evidence_bundle(
                 plan_candidates,
                 max_evidence_bytes=ev_budget,
@@ -2571,7 +2732,7 @@ def handle_locate_bug(
         eff_loc_scope = _effective_session_scope(
             state, session_scope, loc.workspace_id, principal
         )
-        if session_scope and loc.snapshot_id and not args.force:
+        if eff_loc_scope and loc.snapshot_id and not args.force:
             from ontograph.retrieval.lexical import tokenize_query_terms
 
             q_terms_dedup = {
@@ -2776,11 +2937,25 @@ def handle_locate_bug(
             else []
         )
 
-        if session_scope and loc.snapshot_id and loc.generation > 0:
+        if eff_loc_scope and loc.snapshot_id and loc.generation > 0:
             state.pin_session_generation(
-                session_scope, generation=loc.generation, snapshot_id=loc.snapshot_id
+                eff_loc_scope, generation=loc.generation, snapshot_id=loc.snapshot_id
             )
         doc, raw = _attach_continuation(doc, raw, cont, pack_pol)
+        res_tool = format_call_tool_result(
+            doc,
+            raw,
+            output_mode=mode,
+            protocol_version=protocol_version,
+            wire_format=state.config.wire_format,
+            omit_tests=explicit_opt_out_tests,
+            max_bytes=pack_pol.max_bytes,
+        )
+        loc_final_txt = (
+            str(getattr(res_tool.content[0], "text", ""))
+            if (res_tool.content and state.config.wire_format == "markdown")
+            else None
+        )
         record_packed_delivery(
             state.expansions,
             doc,
@@ -2789,17 +2964,18 @@ def handle_locate_bug(
             snapshot_id=loc.snapshot_id,
             principal_id=principal,
             family_id=fam_id,
-            mirror_default_scope=not bool(session_scope),
+            mirror_default_scope=False,
             path_sha=cand_sha,
             eof_paths=eof_paths,
             session_scope=eff_loc_scope,
-            ledger_session_scope=session_scope,
+            ledger_session_scope=session_scope if eff_loc_scope else "",
             delivered_symbols=delivered_syms,
             session_ledger=state.session_ledger,
             workspace_root=state.authorizer.root,
             snapshot_gen=loc.generation,
+            final_rendered_text=loc_final_txt,
         )
-        if session_scope and loc.snapshot_id and q_terms_dedup:
+        if eff_loc_scope and loc.snapshot_id and q_terms_dedup:
             complete_delivered_paths = {
                 p for p, is_c in delivered_complete.items() if is_c and p not in delivered_folded
             }
@@ -2826,15 +3002,6 @@ def handle_locate_bug(
             degraded=loc.ranking.degraded,
             bytes=len(raw),
             ms=round((time.perf_counter() - t0) * 1000.0, 2),
-        )
-        res_tool = format_call_tool_result(
-            doc,
-            raw,
-            output_mode=mode,
-            protocol_version=protocol_version,
-            wire_format=state.config.wire_format,
-            omit_tests=explicit_opt_out_tests,
-            max_bytes=pack_pol.max_bytes,
         )
         deliv_b = (
             len(str(getattr(res_tool.content[0], "text", "")).encode("utf-8", "replace"))
@@ -2976,9 +3143,10 @@ def handle_find_symbol(
                         state.session_ledger.invalidate_path(
                             res.workspace_id, m0.file_path, mark_recently_edited=False
                         )
+                        state.expansions.invalidate_path(res.workspace_id, m0.file_path)
                     if (
                         not args.force
-                        and session_scope
+                        and eff_sym_scope
                         and m0_live_fresh
                         and state.expansions.is_symbol_delivered(
                             workspace_id=res.workspace_id,
@@ -3116,6 +3284,19 @@ def handle_find_symbol(
             already_delivered_ids=already_delivered_ids,
         )
         doc, raw = _attach_continuation(doc, raw, cont, pol)
+        res_fs = format_call_tool_result(
+            doc,
+            raw,
+            output_mode=mode,
+            protocol_version=protocol_version,
+            wire_format=state.config.wire_format,
+            max_bytes=pol.max_bytes,
+        )
+        fs_final_txt = (
+            str(getattr(res_fs.content[0], "text", ""))
+            if (res_fs.content and state.config.wire_format == "markdown")
+            else None
+        )
         if res.snapshot_id:
             record_packed_delivery(
                 state.expansions,
@@ -3125,15 +3306,17 @@ def handle_find_symbol(
                 snapshot_id=res.snapshot_id,
                 principal_id=principal,
                 family_id=fam_id,
+                mirror_default_scope=False,
                 path_sha=sym_shas,
                 symbols=[
                     m.symbol_key for m in res.matches[: len(doc.get("matches", ()))] if m.symbol_key
                 ],
                 session_scope=eff_sym_scope,
-                ledger_session_scope=session_scope,
+                ledger_session_scope=session_scope if eff_sym_scope else "",
                 session_ledger=state.session_ledger,
                 workspace_root=state.authorizer.root,
                 snapshot_gen=res.generation,
+                final_rendered_text=fs_final_txt,
             )
         log_event(
             state.logger,
@@ -3143,14 +3326,6 @@ def handle_find_symbol(
             matches=len(res.matches),
             bytes=len(raw),
             ms=round((time.perf_counter() - t0) * 1000.0, 2),
-        )
-        res_fs = format_call_tool_result(
-            doc,
-            raw,
-            output_mode=mode,
-            protocol_version=protocol_version,
-            wire_format=state.config.wire_format,
-            max_bytes=pol.max_bytes,
         )
         deliv_fs = (
             len(str(getattr(res_fs.content[0], "text", "")).encode("utf-8", "replace"))
@@ -3289,7 +3464,7 @@ def handle_trace_dependencies(
             eff_td_scope = _effective_session_scope(
                 state, session_scope, tr.workspace_id, principal
             )
-            if session_scope and tr.snapshot_id and tr.edges:
+            if eff_td_scope and tr.snapshot_id and tr.edges:
                 seen_e = state.expansions.get_scope_edges(
                     workspace_id=tr.workspace_id,
                     snapshot_id=tr.snapshot_id,
@@ -3325,8 +3500,9 @@ def handle_trace_dependencies(
                     snapshot_id=tr.snapshot_id,
                     principal_id=principal,
                     family_id=fam_id,
+                    mirror_default_scope=False,
                     session_scope=eff_td_scope,
-                    ledger_session_scope=session_scope,
+                    ledger_session_scope=session_scope if eff_td_scope else "",
                     session_ledger=state.session_ledger,
                     workspace_root=state.authorizer.root,
                     snapshot_gen=tr.generation,
@@ -3412,32 +3588,7 @@ def handle_expand_context(
         eff_exp_scope = _effective_session_scope(
             state, session_scope, res.workspace_id, principal
         )
-        record_packed_delivery(
-            state.expansions,
-            doc,
-            raw,
-            workspace_id=res.workspace_id,
-            snapshot_id=res.snapshot_id,
-            principal_id=principal,
-            family_id=fam_id or None,
-            is_expansion=True,
-            sent_path_override=args.handle if isolate_handle else None,
-            session_scope=eff_exp_scope,
-            ledger_session_scope=session_scope,
-            session_ledger=state.session_ledger,
-            workspace_root=state.authorizer.root,
-            snapshot_gen=res.generation,
-        )
         is_err = res.status in ("INVALID_HANDLE", "STALE_HANDLE", "BUDGET_EXCEEDED")
-        log_event(
-            state.logger,
-            logging.INFO,
-            "tool.expand_context",
-            status=res.status,
-            kind=res.target_kind,
-            bytes=len(raw),
-            ms=round((time.perf_counter() - t0) * 1000.0, 2),
-        )
         res_ex = format_call_tool_result(
             doc,
             raw,
@@ -3446,6 +3597,38 @@ def handle_expand_context(
             is_error=is_err,
             wire_format=state.config.wire_format,
             max_bytes=pol.max_bytes,
+        )
+        exp_final_txt = (
+            str(getattr(res_ex.content[0], "text", ""))
+            if (res_ex.content and state.config.wire_format == "markdown")
+            else None
+        )
+        record_packed_delivery(
+            state.expansions,
+            doc,
+            raw,
+            workspace_id=res.workspace_id,
+            snapshot_id=res.snapshot_id,
+            principal_id=principal,
+            family_id=fam_id or None,
+            mirror_default_scope=False,
+            is_expansion=True,
+            sent_path_override=args.handle if isolate_handle else None,
+            session_scope=eff_exp_scope,
+            ledger_session_scope=session_scope if eff_exp_scope else "",
+            session_ledger=state.session_ledger,
+            workspace_root=state.authorizer.root,
+            snapshot_gen=res.generation,
+            final_rendered_text=exp_final_txt,
+        )
+        log_event(
+            state.logger,
+            logging.INFO,
+            "tool.expand_context",
+            status=res.status,
+            kind=res.target_kind,
+            bytes=len(raw),
+            ms=round((time.perf_counter() - t0) * 1000.0, 2),
         )
         if not is_err:
             deliv_ex = (

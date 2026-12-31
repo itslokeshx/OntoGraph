@@ -1281,35 +1281,51 @@ class InferenceEngine:
                 snapshot_id=resp.snapshot_id,
                 workspace_id=resp.workspace_id,
             )
-        if not diagnostic_input.include_docs and len(order) > 1:
-            from ontograph.retrieval.lexical import (
-                is_doc_path,
-                is_example_or_tutorial_path,
-                tokenize_query_terms,
+        if len(order) > 1:
+            from ontograph.retrieval.lexical import tokenize_query_terms
+            from ontograph.retrieval.source_classifier import (
+                SourceCategory,
+                classify_source_path,
+                query_wants_category,
             )
 
             q_toks = {t.lower() for t in tokenize_query_terms(processed.normalized_query)}
-            explicit_wants_ex = bool(
-                q_toks
-                & {"docs_src", "example", "examples", "sample", "samples", "tutorial", "tutorials"}
-            ) or any(
-                is_example_or_tutorial_path(ep) or is_doc_path(ep)
-                for ep in processed.user_assertions.explicit_paths
+            exp_paths = processed.user_assertions.explicit_paths
+            wants_ex = query_wants_category(q_toks, exp_paths, SourceCategory.EXAMPLE_TUTORIAL)
+            wants_docs = diagnostic_input.include_docs or query_wants_category(
+                q_toks, exp_paths, SourceCategory.DOCS
             )
-            if not explicit_wants_ex:
-                primary_idx: list[int] = []
-                demoted_idx: list[int] = []
-                for orig_idx in order.tolist():
-                    p_str = inputs.paths[orig_idx]
-                    is_anc_i = bool(inputs.is_direct_anchor[orig_idx] > 0.5)
-                    if not is_anc_i and (
-                        is_example_or_tutorial_path(p_str) or is_doc_path(p_str)
-                    ):
-                        demoted_idx.append(orig_idx)
-                    else:
-                        primary_idx.append(orig_idx)
-                if primary_idx and demoted_idx:
-                    order = np.asarray(primary_idx + demoted_idx, dtype=order.dtype)
+            wants_gen = query_wants_category(q_toks, exp_paths, SourceCategory.GENERATED)
+            wants_fix = query_wants_category(q_toks, exp_paths, SourceCategory.FIXTURE_MOCK)
+            wants_test = query_wants_category(q_toks, exp_paths, SourceCategory.TEST)
+
+            primary_idx: list[int] = []
+            test_demoted_idx: list[int] = []
+            other_demoted_idx: list[int] = []
+            for orig_idx in order.tolist():
+                p_str = inputs.paths[orig_idx]
+                is_anc_i = bool(inputs.is_direct_anchor[orig_idx] > 0.5)
+                if is_anc_i:
+                    primary_idx.append(orig_idx)
+                    continue
+                cat = classify_source_path(p_str)
+                if cat == SourceCategory.TEST and not wants_test:
+                    test_demoted_idx.append(orig_idx)
+                elif (
+                    (cat == SourceCategory.EXAMPLE_TUTORIAL and not wants_ex)
+                    or (cat == SourceCategory.DOCS and not wants_docs)
+                    or (cat == SourceCategory.GENERATED and not wants_gen)
+                    or (cat == SourceCategory.FIXTURE_MOCK and not wants_fix)
+                    or cat == SourceCategory.VENDOR
+                ):
+                    other_demoted_idx.append(orig_idx)
+                else:
+                    primary_idx.append(orig_idx)
+            if primary_idx and (test_demoted_idx or other_demoted_idx):
+                order = np.asarray(
+                    primary_idx + test_demoted_idx + other_demoted_idx,
+                    dtype=order.dtype,
+                )
 
         ranked_out: list[RankedCandidate] = []
         top_n = max(1, min(200, int(diagnostic_input.limit)))

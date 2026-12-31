@@ -4,10 +4,27 @@ import json
 from dataclasses import dataclass
 
 from ontograph.context_packing.excerpts import EvidenceSpan
+from ontograph.context_packing.p3_policy import active_p3_policy
 
 _PASSIVE_KIND_NAMES: frozenset[str] = frozenset(
     {"interface", "type", "type_alias", "enum", "struct", "typedef", "protocol", "record"}
 )
+_GENERIC_ROOT_SEGMENTS: frozenset[str] = frozenset(
+    {"src", "pkg", "packages", "internal", "lib", "libs", "cmd", "app", "apps", "modules"}
+)
+_NON_PROD_PLANNER_CATS: frozenset[str] = frozenset(
+    {"generated", "fixture_mock", "vendor", "example_tutorial", "docs"}
+)
+
+
+def structural_subtree_key(path: str) -> str:
+    """Return a language-agnostic architectural subtree key for a relative repo path."""
+    parts = [p for p in path.replace("\\", "/").split("/") if p]
+    if len(parts) <= 1:
+        return ""
+    if parts[0].lower() in _GENERIC_ROOT_SEGMENTS and len(parts) >= 3:
+        return f"{parts[0].lower()}/{parts[1].lower()}"
+    return parts[0].lower()
 
 
 @dataclass(frozen=True)
@@ -25,6 +42,10 @@ class PlanCandidate:
     is_callee_of_primary: bool = False
     is_substantive: bool = True
     is_exact_query_symbol: bool = False
+    subtree: str = ""
+    source_category: str = "production"
+    is_caller_of_primary: bool = False
+    is_cross_file_neighbor: bool = False
 
 
 @dataclass(frozen=True)
@@ -82,24 +103,51 @@ def _marginal_utility(
     cand: PlanCandidate,
     covered_concepts: set[str],
     covered_paths: set[str],
+    covered_subtrees: set[str] | None = None,
+    *,
+    request_cost_aware: bool = True,
 ) -> float:
     novel = len(cand.concepts - covered_concepts)
     same_file = cand.path in covered_paths
-    u = 4.0 * novel
+    cand_sub = cand.subtree or structural_subtree_key(cand.path)
+    novel_subtree = bool(
+        request_cost_aware
+        and cand_sub
+        and covered_subtrees is not None
+        and cand_sub not in covered_subtrees
+    )
+    u = (4.5 if request_cost_aware else 4.0) * novel
     if not same_file:
         u += 6.5 if (cand.file_rank <= 3 and not cand.span.folded and novel >= 1) else 3.5
     if cand.connected:
-        u += 2.5
-    if cand.is_callee_of_primary:
-        u += 5.0 if cand.concepts else 2.0
+        u += 3.5 if (request_cost_aware and not same_file) else 2.5
+    if cand.is_callee_of_primary or cand.is_caller_of_primary:
+        if request_cost_aware:
+            # Avoids an extra inspect_symbol/expand_context follow-up turn for a directly
+            # connected causal caller or callee.
+            u += 6.0 if (cand.concepts or cand.is_cross_file_neighbor) else 2.5
+        else:
+            u += 5.0 if cand.concepts else 2.0
+    if novel_subtree and novel >= 1 and cand.source_category == "production":
+        # Covering a second matched architectural subtree (e.g., frontend + backend or
+        # caller module + provider module) avoids multi-turn cross-layer search loops.
+        u += 5.5 if not cand.span.folded else 2.0
     if cand.is_exact_query_symbol and not cand.span.folded:
         u += 7.0
+    if request_cost_aware and (cand.span.complete or cand.span.whole_file) and not cand.span.folded:
+        # Complete original spans reduce follow-up expand_context recovery turns.
+        u += 2.5
     u += 3.0 / max(1, cand.file_rank)
     u += min(12.0, max(0.0, cand.base_score) * 0.22)
     u += min(4.0, 0.8 * len(cand.concepts))
-    if same_file and not cand.is_callee_of_primary and novel == 0:
+    if same_file and not cand.is_callee_of_primary and not cand.is_caller_of_primary and novel == 0:
         u -= 0.8 if cand.base_score >= 25.0 else 2.0
-    if not cand.is_primary and not cand.concepts and cand.span.provenance != "anchor":
+    if (
+        not cand.is_primary
+        and not cand.concepts
+        and not cand.is_cross_file_neighbor
+        and cand.span.provenance != "anchor"
+    ):
         u -= 3.0
     if (
         not cand.is_primary
@@ -107,10 +155,17 @@ def _marginal_utility(
         and (cand.span.kind or "").lower() in _PASSIVE_KIND_NAMES
     ):
         u -= 9.0
+    if (
+        request_cost_aware
+        and not cand.is_primary
+        and cand.span.provenance != "anchor"
+        and cand.source_category in _NON_PROD_PLANNER_CATS
+    ):
+        u -= 10.0
     if not _is_substantive_span(cand):
         u -= 6.0
     if not cand.is_primary and cand.span.folded:
-        u -= 4.5
+        u -= 5.5 if request_cost_aware else 4.5
     if cand.is_hub:
         u -= 2.5
     return u
@@ -175,14 +230,38 @@ def plan_evidence_bundle(
     used_bytes = _candidate_serialized_bytes(primary)
     covered_concepts: set[str] = set(primary.concepts)
     covered_paths: set[str] = {primary.path}
+    prim_sub = primary.subtree or structural_subtree_key(primary.path)
+    covered_subtrees: set[str] = {prim_sub} if prim_sub else set()
     spans_per_file: dict[str, int] = {primary.path: 1}
     used_ranges: dict[str, list[tuple[int, int]]] = {
         primary.path: [(primary.span.line_start, primary.span.line_end)]
     }
 
+    p3 = active_p3_policy()
+    rc_aware = p3.request_cost_planner
     prim_lines = max(1, primary.span.line_end - primary.span.line_start + 1)
     prim_complete = bool(primary.span.complete or primary.span.whole_file)
-    hc_active = bool((high_confidence or tiny_repo) and prim_complete and not dedup_repeat)
+    has_xfile_causal_novel = rc_aware and any(
+        c.path != primary.path
+        and c.source_category == "production"
+        and _is_substantive_span(c)
+        and (c.span.kind or "").lower() not in _PASSIVE_KIND_NAMES
+        and (
+            ((c.connected or c.is_cross_file_neighbor) and bool(c.concepts - covered_concepts))
+            or (
+                bool(c.subtree or structural_subtree_key(c.path))
+                and (c.subtree or structural_subtree_key(c.path)) not in covered_subtrees
+                and len(c.concepts - covered_concepts) >= 1
+            )
+        )
+        for c in remaining_pool
+    )
+    hc_active = bool(
+        (high_confidence or tiny_repo)
+        and prim_complete
+        and not dedup_repeat
+        and not has_xfile_causal_novel
+    )
     tiny_ambig_only = bool(tiny_repo and not high_confidence)
     prim_needs_self_backfill = (not primary.span.whole_file) and (prim_lines < 15)
     if hc_active:
@@ -196,6 +275,10 @@ def plan_evidence_bundle(
         eff_budget = min(max_evidence_bytes, max(used_bytes + 400, 2_000))
     else:
         eff_budget = max_evidence_bytes
+
+    # Dynamic file-cap expansion within the same byte budget when an extra file brings a
+    # verified cross-file causal hop or an uncovered matched architectural subtree.
+    dyn_max_files = max_files + (1 if (rc_aware and max_files >= 3 and not hc_active) else 0)
 
     if not hc_active and primary.file_rank != 1 and len(covered_paths) < max_files:
         r1_floor_idxs = [
@@ -217,6 +300,9 @@ def plan_evidence_bundle(
             used_bytes += _candidate_serialized_bytes(r1_chosen)
             covered_concepts |= r1_chosen.concepts
             covered_paths.add(r1_chosen.path)
+            r1_sub = r1_chosen.subtree or structural_subtree_key(r1_chosen.path)
+            if r1_sub:
+                covered_subtrees.add(r1_sub)
             spans_per_file[r1_chosen.path] = spans_per_file.get(r1_chosen.path, 0) + 1
             used_ranges.setdefault(r1_chosen.path, []).append(
                 (r1_chosen.span.line_start, r1_chosen.span.line_end)
@@ -229,20 +315,47 @@ def plan_evidence_bundle(
         best_cost = 0
         best_tie: tuple[int, str, int, str] = (10**9, "", 10**9, "")
         for idx, cand in enumerate(remaining_pool):
-            if cand.path not in covered_paths and len(covered_paths) >= max_files:
-                continue
+            cand_sub = cand.subtree or structural_subtree_key(cand.path)
+            cand_novel_sub = bool(cand_sub and cand_sub not in covered_subtrees)
+            if cand.path not in covered_paths:
+                if len(covered_paths) >= dyn_max_files:
+                    continue
+                if len(covered_paths) >= max_files and not (
+                    rc_aware
+                    and cand.source_category == "production"
+                    and not cand.span.folded
+                    and _is_substantive_span(cand)
+                    and (
+                        cand.is_cross_file_neighbor
+                        or cand.is_callee_of_primary
+                        or cand.is_caller_of_primary
+                        or (cand_novel_sub and len(cand.concepts - covered_concepts) >= 1)
+                    )
+                ):
+                    continue
             if spans_per_file.get(cand.path, 0) >= max_spans_per_file:
                 continue
             if hc_active:
                 if cand.path != primary.path:
                     novel_hc = len(cand.concepts - covered_concepts)
                     cand_b_hc = _candidate_serialized_bytes(cand)
-                    if high_confidence and primary.span.whole_file and (
-                        novel_hc == 0 or (cand.span.folded and not cand.connected)
+                    is_direct_xfile_hop = bool(
+                        rc_aware
+                        and (cand.is_callee_of_primary or cand.is_caller_of_primary)
+                        and cand.is_cross_file_neighbor
+                        and not cand.span.folded
+                        and cand_b_hc <= 1_800
+                    )
+                    if (
+                        high_confidence
+                        and primary.span.whole_file
+                        and not is_direct_xfile_hop
+                        and (novel_hc == 0 or (cand.span.folded and not cand.connected))
                     ):
                         continue
                     allow_hc_xfile = (
                         cand.span.provenance == "anchor"
+                        or is_direct_xfile_hop
                         or (
                             not primary.span.whole_file
                             and cand.is_exact_query_symbol
@@ -324,6 +437,7 @@ def plan_evidence_bundle(
                 and cand.path != primary.path
                 and not cand.connected
                 and not cand.is_exact_query_symbol
+                and not (rc_aware and cand_novel_sub and len(cand.concepts - covered_concepts) >= 1)
                 and cand.span.provenance != "anchor"
                 and primary.base_score > 0.0
                 and cand.base_score < primary.base_score * 0.55
@@ -333,12 +447,19 @@ def plan_evidence_bundle(
                 not hc_active
                 and cand.path != primary.path
                 and not cand.connected
+                and not (rc_aware and cand_novel_sub and len(cand.concepts - covered_concepts) >= 1)
                 and cand.span.provenance != "anchor"
                 and primary.base_score > 0.0
                 and cand.base_score < primary.base_score * 0.35
             ):
                 continue
-            u = _marginal_utility(cand, covered_concepts, covered_paths)
+            u = _marginal_utility(
+                cand,
+                covered_concepts,
+                covered_paths,
+                covered_subtrees,
+                request_cost_aware=rc_aware,
+            )
             if u <= 0.5:
                 continue
             eff = u / (max(cost, min_denom) ** 0.35)
@@ -360,6 +481,9 @@ def plan_evidence_bundle(
         used_bytes += best_cost
         covered_concepts |= chosen.concepts
         covered_paths.add(chosen.path)
+        ch_sub = chosen.subtree or structural_subtree_key(chosen.path)
+        if ch_sub:
+            covered_subtrees.add(ch_sub)
         spans_per_file[chosen.path] = spans_per_file.get(chosen.path, 0) + 1
         used_ranges.setdefault(chosen.path, []).append(
             (chosen.span.line_start, chosen.span.line_end)
@@ -545,4 +669,5 @@ __all__ = [
     "build_conditional_outline",
     "compare_planner_variants",
     "plan_evidence_bundle",
+    "structural_subtree_key",
 ]
