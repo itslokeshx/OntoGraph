@@ -2913,6 +2913,7 @@ def handle_locate_bug(
                         )
 
         from ontograph.context_packing.p3_policy import active_p3_policy
+        from ontograph.retrieval.source_classifier import is_test_path as _is_test_cont
 
         p3_loc = active_p3_policy()
         fam_id = state.expansions.new_family_id()
@@ -2920,8 +2921,15 @@ def handle_locate_bug(
         entry_meta_rows: list[dict[str, Any]] = []
         win_span = 79 if p3_loc.mcp_ergonomics else 39
         cand_lim_cont = 6 if p3_loc.mcp_ergonomics else 4
+        anc_paths_cont = {c.path for c in loc.candidates if c.is_direct_anchor}
         for path in dict.fromkeys([*scopes, *[c.path for c in loc.candidates[:cand_lim_cont]]]):
             if not path or is_secret_relative_path(path):
+                continue
+            if (
+                (explicit_opt_out_tests or not args.include_tests)
+                and _is_test_cont(path)
+                and path not in anc_paths_cont
+            ):
                 continue
             start, end = scopes.get(path, (1, 1 + win_span))
             prim_span = extra_spans.get(path, [None])[0]

@@ -694,6 +694,8 @@ def _render_bug_localization_raw(
                     continue
                 hk = str(cm.get("k") or "src")
                 hp = str(cm.get("p") or "")
+                if omit_tests and hp and is_test_path(hp):
+                    continue
                 hl = cm.get("l")
                 lr = (
                     f":L{hl[0]}-{hl[1]}"
