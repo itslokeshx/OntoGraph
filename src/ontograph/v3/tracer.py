@@ -133,6 +133,7 @@ class TracedStep:
     binding_status: BindingStatus
     callsite_line: int = 0
     note: str = ""
+    companion_spans: list[SlicedSpan] = field(default_factory=list)
     spans: list[SlicedSpan] = field(default_factory=list)
 
 
@@ -607,7 +608,7 @@ def trace_causal_evidence(
     # ------------------------------------------------------------------
     # Priority heap per symptom:
     # (-priority, seq, root_seed_id, drift_streak, TraversalState, path_steps, path_bindings)
-    from ontograph.v3.retrieval import _clean_lexical_terms
+    from ontograph.v3.retrieval import _OPERATION_KEYWORDS, _clean_lexical_terms
 
     HeapItem = tuple[
         float, int, int, int, TraversalState, tuple[TracedStep, ...], tuple[Binding, ...]
@@ -616,23 +617,35 @@ def trace_causal_evidence(
     seq_counter = 0
     global_terms = {t.lower() for t in intent.cleaned_query.split() if len(t) >= 3}
     symptom_terms: dict[int, set[str]] = {}
+    symptom_ops: dict[int, set[str]] = {}
     for si in range(n_symptoms):
         if si < len(intent.symptoms):
+            cl_low = intent.symptoms[si].lower()
             st_set = {t.lower() for t in _clean_lexical_terms(intent.symptoms[si]) if len(t) >= 3}
             symptom_terms[si] = st_set or global_terms
+            cl_words = set(re.findall(r"[a-z0-9]+", cl_low))
+            symptom_ops[si] = {
+                op
+                for op, kws in _OPERATION_KEYWORDS.items()
+                if any((kw in cl_words) if len(kw) <= 4 else (kw in cl_low) for kw in kws)
+            } or set(intent.operations)
         else:
             symptom_terms[si] = global_terms
+            symptom_ops[si] = set(intent.operations)
 
     def _is_step_grounded(sym: SymbolRef, relation: str, concrete_recv: str, si: int) -> bool:
         if relation in ("override_dispatch", "inherited_dispatch"):
             return True
         q_set = symptom_terms.get(si, global_terms)
+        ops_si = symptom_ops.get(si, set(intent.operations))
         hay = f"{sym.file_path} {sym.qualname} {concrete_recv}".lower()
         if any(t in hay for t in q_set):
             return True
-        if sym.symbol_role in ("validator", "constructor_validator", "repo_mutation"):
+        if sym.symbol_role in ("validator", "constructor_validator", "repo_mutation") and any(
+            t in hay for t in global_terms
+        ):
             return True
-        return any(op in sym.short_name.lower() for op in intent.operations)
+        return any(op in sym.short_name.lower() for op in ops_si)
 
     for si in range(n_symptoms):
         # Allow up to 3 distinct seeds per file (e.g., ui_handler + validator + flow) so one
@@ -767,18 +780,24 @@ def trace_causal_evidence(
                 ungrounded_count += 1
         roles_hit = {s.role for s in path_steps}
 
-        # Check explicit lexical overlap with THIS specific symptom clause!
         si_terms = symptom_terms.get(st.symptom_idx, global_terms)
+        si_ops = symptom_ops.get(st.symptom_idx, set(intent.operations))
         si_overlap_steps = sum(
             1
             for s in path_steps
             if any(t in f"{s.symbol.file_path} {s.symbol.qualname}".lower() for t in si_terms)
         )
+        op_matched_steps = sum(
+            1 for s in path_steps if any(op in s.symbol.short_name.lower() for op in si_ops)
+        )
+        # Count distinct grounded files so wandering inside one helper file cannot outscore
+        # a genuine cross-file causal chain into the target operation/validator!
         chain_bonus = 0.0
-        chain_bonus += 0.14 * min(grounded_count - 1, 5) if grounded_count > 1 else 0.0
-        chain_bonus += 0.09 * min(max(0, len(grounded_files) - 1), 4)
+        chain_bonus += 0.12 * min(max(0, len(grounded_files) - 1), 5)
+        chain_bonus += 0.06 * min(max(0, grounded_count - 1), 4)
         chain_bonus += 0.16 * min(dispatch_hops, 3)
-        chain_bonus += 0.06 * min(si_overlap_steps, 4)
+        chain_bonus += 0.15 * min(op_matched_steps, 3)
+        chain_bonus += 0.05 * min(si_overlap_steps, 4)
         chain_bonus -= 0.18 * ungrounded_count
         # Only lightly penalize ambiguous protocol bridges (e.g., connect wrapper + service impl).
         non_proto_ambig = sum(
@@ -837,6 +856,14 @@ def trace_causal_evidence(
                 if any(ps.symbol.node_id == tgt.node_id for ps in path_steps):
                     continue
                 if classify_source_path(tgt.file_path) == SourceCategory.VENDOR:
+                    continue
+                if (
+                    b.relation == "protocol_bridge"
+                    and st.direction == "backward"
+                    and b.status == "ambiguous"
+                ):
+                    # Never fabricate a reverse link from an RPC handler to one of several
+                    # unrelated client UI forms (ambiguous protocol bridge).
                     continue
 
                 tgt_decl_cls = tgt.qualname.rsplit(".", 1)[0] if "." in tgt.qualname else ""
@@ -989,17 +1016,19 @@ def trace_causal_evidence(
                 max_bytes_read=cfg_b.max_bytes_read,
                 enable_slicer=enable_slicer,
             )
-            # If concurrency query reaches a model `__init__`, also capture ORM cascade declaration!
+            # Keep primary chain step spans separate from companion guard/relationship spans so
+            # the packer ALWAYS delivers every hop of the causal chain before secondary helpers!
+            comp_spans: list[SlicedSpan] = []
             if intent.has_concurrency_cue and st_item.symbol.short_name == "__init__":
                 rel_sp = _extract_model_relationship_span(
                     snap, st_item.symbol, file_cache, budget_state, cfg_b.max_bytes_read
                 )
                 if rel_sp is not None:
-                    spans = [*spans, rel_sp]
+                    comp_spans.append(rel_sp)
 
-            # Attach direct verified `validator` / `constructor_validator` companions called by
-            # this step (e.g., component form submit guard or constructor validation before use)
-            # when not already present on this branch!
+            # Attach ONLY high-precision verified guards:
+            # 1. UI component sibling submit guard (`component_sibling_guard`), OR
+            # 2. Direct `constructor_validator` called by this step (validates before use).
             branch_nids = {s.symbol.node_id for s in steps_t}
             step_st = TraversalState(
                 symbol=st_item.symbol,
@@ -1015,20 +1044,15 @@ def trace_causal_evidence(
             )
             companion_added = 0
             for cb in _get_forward_bindings(step_st):
-                if companion_added >= 2 or budget_state["bodies_parsed"] >= cfg_b.max_bodies_parsed:
+                if companion_added >= 1 or budget_state["bodies_parsed"] >= cfg_b.max_bodies_parsed:
                     break
                 if cb.status != "verified" or not cb.target_options:
                     continue
                 ct = cb.target_options[0]
                 if ct.node_id in branch_nids:
                     continue
-                if ct.symbol_role in ("validator", "constructor_validator") and (
-                    cb.note == "component_sibling_guard"
-                    or intent.has_validation_cue
-                    or any(
-                        t in f"{ct.file_path} {ct.qualname}".lower()
-                        for t in symptom_terms.get(si, global_terms)
-                    )
+                if cb.note == "component_sibling_guard" or (
+                    ct.symbol_role == "constructor_validator"
                 ):
                     c_spans = slice_symbol_body(
                         snap,
@@ -1039,7 +1063,7 @@ def trace_causal_evidence(
                         enable_slicer=enable_slicer,
                     )
                     if c_spans:
-                        spans = [*spans, *c_spans]
+                        comp_spans.extend(c_spans)
                         branch_nids.add(ct.node_id)
                         companion_added += 1
                         has_guard = True
@@ -1053,6 +1077,7 @@ def trace_causal_evidence(
                 callsite_line=st_item.callsite_line,
                 note=st_item.note,
                 spans=spans,
+                companion_spans=comp_spans,
             )
             mat_steps.append(mat_step)
             if st_item.binding_status == "ambiguous":
