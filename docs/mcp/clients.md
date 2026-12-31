@@ -1,6 +1,6 @@
 # Installing & Configuring OntoGraph MCP Clients
 
-> **Note:** Bare PyPI `ontograph` is occupied by an unrelated package (`0.4.0`). OntoGraph V2.1.0 (with bundled Pure-NumPy `compact_gnn`) is published on PyPI as **`ontograph-mcp`**: [`pypi.org/project/ontograph-mcp/2.1.0/`](https://pypi.org/project/ontograph-mcp/2.1.0/).
+> **Note:** Bare PyPI `ontograph` is occupied by an unrelated package (`0.4.0`). The latest published PyPI release (with bundled Pure-NumPy `compact_gnn`) is **`ontograph-mcp==2.1.0`**: [`pypi.org/project/ontograph-mcp/2.1.0/`](https://pypi.org/project/ontograph-mcp/2.1.0/). Current `main` includes unreleased post-`2.1.0` PR #12 (incremental importer refresh), PR #13 (Phase P–P.3 session isolation, source classifier, causal evidence packing, 6-handle `expand_context` batching), and Stage 1 (`ac39e76`).
 
 ## 1. Install & Guided Setup (Zero-PyTorch Default via `uv`)
 
@@ -49,8 +49,9 @@ ontograph setup \
   --yes
 ```
 
-- Compact 3-tool profile (`locate_bug`, batched `inspect_symbol`, `expand_context`) at **`1,605 B`** `tools/list` result (`1,639 B` JSON-RPC envelope `<= 1,900 B`, vs `4,753 B` wire for `full`) and Markdown wire format (`<= 9,800 B` inline) are enabled by default.
-- Managed instruction blocks (`<!-- ontograph:rules:start/end -->`) are merged safely into the agent's native instruction file (`GEMINI.md`, `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/ontograph.mdc`, `.github/copilot-instructions.md`, `.windsurfrules`, `.clinerules`, `.roorules`) without touching unrelated content.
+- Compact 3-tool profile (`locate_bug`, batched `inspect_symbol`, batched `expand_context` up to `6` handles) at **`1,636 B`** `tools/list` result (`1,670 B` JSON-RPC envelope `<= 1,900 B`, vs `4,135 B` result / `4,169 B` envelope for `full`) and Markdown wire format (`4,800 B` balanced target / `<= 9,800 B` inline ceiling) are enabled by default.
+- Cross-session deduplication on `main` requires a verified conversation ID (`x-ontograph-conversation-id`); bare STDIO and bare HTTP `mcp-session-id` fail open so fresh conversations never inherit stale `"Already in context"` state.
+- Managed instruction blocks (`<!-- ontograph:rules:start/end -->`, `405 B <= 450 B` rendered) are merged safely into the agent's native instruction file (`GEMINI.md`, `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/ontograph.mdc`, `.github/copilot-instructions.md`, `.windsurfrules`, `.clinerules`, `.roorules`) without touching unrelated content.
 - `--dynamic` (with repeatable `--allowed-root /path/to/projects` for global `auto` configs): Avoids hardcoding workspace paths across repos (`${workspaceFolder}`, `${CLAUDE_PROJECT_DIR:-.}`, `.`, or `auto`).
 
 ## 3. Generate Client Configs Manually (Never Overwrites)
