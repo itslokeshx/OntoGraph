@@ -1,6 +1,6 @@
 # OntoGraph License, Dataset Attribution & Model Redistribution Review
 
-> **Selected license:** The repository owner selected the **MIT License** ([`LICENSE`](../../LICENSE)) for OntoGraph's source code (`src/ontograph` and repository tooling). Private research datasets (`Corpus/`, `data/phase03*`) remain **excluded** from public redistribution, and trained model weights stay outside the wheel pending upstream dataset-term verification below.
+> **Selected license:** The repository owner selected the **MIT License** ([`LICENSE`](../../LICENSE)) for OntoGraph's source code (`src/ontograph` and repository tooling). Private research datasets (`Corpus/`, `data/phase03*`), raw upstream sources, duplicate `.safetensors`, LightGBM weights, and PyTorch remain **excluded** from public redistribution. Starting with `ontograph-mcp==2.1.0`, minimal NPZ `compact_typed_s42_full_v1` Rel-GATv2 weights are bundled under owner Path B authorization with `MODEL_CARD.md`, `LICENSE_MODEL`, and `NOTICE` (see Section 3).
 
 ## 1. Software Dependency Licenses (Core + Optional `[mcp]`)
 
