@@ -143,6 +143,7 @@ class MCPServerConfig:
     index_max_queue_size: int = 2048
     max_cache_bytes: int | None = None
     adaptive_routing: bool = True
+    v3_engine: bool = False
 
     def __post_init__(self) -> None:
         if self.dynamic_workspace and self.transport != "stdio":

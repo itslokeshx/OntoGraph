@@ -2480,6 +2480,86 @@ def handle_locate_bug(
                 wire_format=state.config.wire_format,
             )
 
+        # Reversible OntoGraph V3 causal localization route (off by default unless opted in).
+        from ontograph.v3 import V3Config, active_v3_config
+
+        v3_cfg = active_v3_config()
+        if state.config.v3_engine or v3_cfg.v3_engine:
+            from ontograph.snapshots import pin_snapshot
+            from ontograph.v3.engine import run_v3_locate_bug
+
+            eff_v3_cfg = (
+                v3_cfg
+                if v3_cfg.v3_engine
+                else V3Config(
+                    v3_engine=True,
+                    v3_use_gnn=v3_cfg.v3_use_gnn,
+                    v3_semantic=v3_cfg.v3_semantic,
+                    v3_trace=v3_cfg.v3_trace,
+                    v3_host_fast_path=v3_cfg.v3_host_fast_path,
+                )
+            )
+            with pin_snapshot(state.authorizer.root, cache_dir=state.cache_dir) as snap_v3:
+                v3_out = run_v3_locate_bug(
+                    snap_v3,
+                    query=args.query,
+                    log=args.log or "",
+                    explicit_paths=tuple(safe_paths),
+                    explicit_symbols=tuple(args.symbols),
+                    explicit_routes=tuple(args.routes),
+                    max_bytes=min(pol.max_bytes, 4_800),
+                    config=eff_v3_cfg,
+                    engine=state.get_bug_engine() if eff_v3_cfg.v3_use_gnn else None,
+                    deadline_monotonic=eff_dl_mono,
+                    cancel_event=eff_cancel,
+                    workspace_label=state.authorizer.root.name,
+                )
+                eff_v3_scope = _effective_session_scope(
+                    state, session_scope, state.workspace_id, principal
+                )
+                if eff_v3_scope:
+                    for dsp in v3_out.delivered_spans:
+                        if dsp.verified_complete and not dsp.stale and not dsp.redacted:
+                            state.expansions.record_delivered_symbol_span(
+                                workspace_id=state.workspace_id,
+                                snapshot_id=snap_v3.snapshot_id,
+                                path=dsp.file_path,
+                                qualname=dsp.symbol_qualname,
+                                line_start=dsp.line_start,
+                                line_end=dsp.line_end,
+                                content_sha256=dsp.file_sha256,
+                                principal_id=principal,
+                                session_scope=eff_v3_scope,
+                            )
+            use_struct_v3 = mode == "structured" and state.config.wire_format != "markdown"
+            if use_struct_v3:
+                return CallToolResult(
+                    content=[],
+                    structured_content={
+                        "type": "bug_localization",
+                        "engine": "v3",
+                        "status": v3_out.status,
+                        "stale_detected": v3_out.stale_detected,
+                        "markdown": v3_out.markdown,
+                        "delivered_spans": [
+                            {
+                                "path": s.file_path,
+                                "symbol": s.symbol_qualname,
+                                "line_start": s.line_start,
+                                "line_end": s.line_end,
+                                "tag": s.tag,
+                            }
+                            for s in v3_out.delivered_spans
+                        ],
+                    },
+                    is_error=False,
+                )
+            return CallToolResult(
+                content=[TextContent(type="text", text=v3_out.markdown)],
+                structured_content=None,
+                is_error=False,
+            )
+
         d_inp = DiagnosticInput(
             query=args.query,
             log=args.log,
@@ -3209,6 +3289,70 @@ def handle_find_symbol(
         if args.path_hint:
             safe_hint = state.authorizer.validate_relative_path(
                 args.path_hint, allow_missing=True
+            )
+
+        # Reversible OntoGraph V3 inspect_symbol route (inherited MRO + budgeted class index).
+        from ontograph.v3 import V3Config, active_v3_config
+
+        v3_cfg_s = active_v3_config()
+        if state.config.v3_engine or v3_cfg_s.v3_engine:
+            from ontograph.snapshots import pin_snapshot
+            from ontograph.v3.engine import run_v3_inspect_symbol
+
+            principal_v3 = _authorize_caller(state, state.workspace_id)
+            with pin_snapshot(state.authorizer.root, cache_dir=state.cache_dir) as snap_v3s:
+                ins_out = run_v3_inspect_symbol(
+                    snap_v3s,
+                    symbol=args.resolved_symbol,
+                    path_hint=safe_hint,
+                    max_bytes=pol.max_bytes,
+                    config=v3_cfg_s if v3_cfg_s.v3_engine else V3Config(v3_engine=True),
+                )
+                eff_v3_s_scope = _effective_session_scope(
+                    state, session_scope, state.workspace_id, principal_v3
+                )
+                if eff_v3_s_scope:
+                    for dsp in ins_out.delivered_spans:
+                        if dsp.verified_complete and not dsp.stale and not dsp.redacted:
+                            state.expansions.record_delivered_symbol_span(
+                                workspace_id=state.workspace_id,
+                                snapshot_id=snap_v3s.snapshot_id,
+                                path=dsp.file_path,
+                                qualname=dsp.symbol_qualname,
+                                line_start=dsp.line_start,
+                                line_end=dsp.line_end,
+                                content_sha256=dsp.file_sha256,
+                                principal_id=principal_v3,
+                                session_scope=eff_v3_s_scope,
+                            )
+            if resolved_target_out is not None and ins_out.matches:
+                resolved_target_out.append(ins_out.matches[0].qualname)
+            use_struct_s = mode == "structured" and state.config.wire_format != "markdown"
+            if use_struct_s:
+                return CallToolResult(
+                    content=[],
+                    structured_content={
+                        "type": "symbol_lookup",
+                        "engine": "v3",
+                        "status": ins_out.status,
+                        "stale_detected": ins_out.stale_detected,
+                        "markdown": ins_out.markdown,
+                        "matches": [
+                            {
+                                "path": m.file_path,
+                                "qualname": m.qualname,
+                                "line_start": m.line_start,
+                                "line_end": m.line_end,
+                            }
+                            for m in ins_out.matches
+                        ],
+                    },
+                    is_error=False,
+                )
+            return CallToolResult(
+                content=[TextContent(type="text", text=ins_out.markdown)],
+                structured_content=None,
+                is_error=False,
             )
         res = state.intelligence.find_symbol(
             state.authorizer.root,

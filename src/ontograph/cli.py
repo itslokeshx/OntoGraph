@@ -1518,9 +1518,13 @@ def _cmd_serve(args: argparse.Namespace) -> int:
     raw_ws = str(args.workspace).strip()
     is_auto_ws = raw_ws.lower() == "auto"
     allowed_roots = tuple(Path(p) for p in (args.allowed_root or ()))
+    from ontograph.v3 import default_v3_config_from_env
+
     adaptive_on = is_adaptive_routing_enabled(
         False if bool(getattr(args, "no_adaptive_routing", False)) else None
     )
+    cli_v3 = getattr(args, "v3_engine", None)
+    v3_on = default_v3_config_from_env().v3_engine if cli_v3 is None else bool(cli_v3)
     cfg = MCPServerConfig(
         workspace=Path.cwd() if is_auto_ws else Path(raw_ws),
         cache_dir=Path(args.cache_dir) if args.cache_dir else None,
@@ -1563,6 +1567,7 @@ def _cmd_serve(args: argparse.Namespace) -> int:
         index_debounce_ms=float(getattr(args, "index_debounce_ms", 200.0)),
         index_max_queue_size=int(getattr(args, "index_max_queue_size", 2048)),
         adaptive_routing=adaptive_on,
+        v3_engine=v3_on,
     )
     if cfg.transport == "stdio":
         run_stdio(cfg)
@@ -2260,6 +2265,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-adaptive-routing",
         action="store_true",
         help="Disable Phase C adaptive routing (ablation mode)",
+    )
+    p_srv.add_argument(
+        "--v3-engine",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Enable/disable reversible OntoGraph V3 causal localization engine (default: off)",
     )
     p_srv.set_defaults(func=_cmd_serve)
 
