@@ -1,0 +1,1499 @@
+{
+  "info": {
+    "id": "ses_d352e8e24ffdc1lt6DkWK43RUP",
+    "projectID": "efcd80a0ad5da9eb096274e24709436598fb99c5",
+    "agent": "build",
+    "model": {
+      "id": "gpt-6-luna",
+      "providerID": "openai",
+      "variant": "medium"
+    },
+    "cost": 0,
+    "tokens": {
+      "input": 22592,
+      "output": 917,
+      "reasoning": 950,
+      "cache": {
+        "read": 232395,
+        "write": 0
+      }
+    },
+    "outcome": "succeeded",
+    "time": {
+      "created": 1798699053559,
+      "updated": 1798699214338,
+      "busy": 1798699053587,
+      "idle": 1798699155394,
+      "viewed": 1798699155394
+    },
+    "title": "Codebase bug investigation",
+    "permissions": [
+      {
+        "action": "browser",
+        "resource": "*",
+        "effect": "allow"
+      },
+      {
+        "action": "skill",
+        "resource": "browser",
+        "effect": "allow"
+      }
+    ],
+    "location": {
+      "directory": "/home/loki/Code/OntoGraph/Testing/drizzle-orm"
+    }
+  },
+  "messages": [
+    {
+      "id": "msg_2cad171db001lPYmqEYOOXpjqW",
+      "metadata": {
+        "agent": "build",
+        "model": {
+          "providerID": "openai",
+          "modelID": "gpt-6-luna",
+          "variant": "medium"
+        }
+      },
+      "time": {
+        "created": 1798699053602
+      },
+      "text": "Investigate the codebase and identify a genuine bug. Trace the execution flow, determine the root cause, and provide the exact affected files, functions, and supporting evidence. Do not modify any code.",
+      "type": "user"
+    },
+    {
+      "id": "msg_2cad1723e001H33QbGPooCoYGX",
+      "time": {
+        "created": 1798699053635,
+        "firstToken": 1798699054947,
+        "streamed": 1798699060269,
+        "completed": 1798699060281
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Locating the initial bug**",
+          "native": {
+            "itemId": "rs_0bbf9ff4391d7e18016b35f82ec84087d298b22e4a68a1d11f",
+            "reasoningEncryptedContent": "gAAAAABrNfgzK1Eu4c6f5J8c3MlGoSyxxpj8hyguC1--ctImfov_RsFJMiiPWgM4ebxRwADwWEvAuyApq90p2idbd0ZwS8mCNDt_JB0isw6FFT_aTMPQIH9jTUySZCd1kGvvTtieQYw1GiYWgm27OcXEnDLXenBFoLEWCBeZJQqXvCAvQchZkqO0BgpTrK4xeawyl0oQTdPEUaT0QO5kweQ30D-mbl2kfmWYBtsrcdVpbh6l8H8H6vvpLTWVeMn59dNec98ptypMOipG5prIqFKVys8i7uuF0E_env3z2AvIdLABGRO9LvX3FY7xG70gfHZ-XGU47kUCRnGl8ah0ut1qLbWxTvPOs1vWODt95U6I8T9AbJm60JXUnGZ7_goz5jmp-7y_PkBP-x0Q7jnLSQKRh21fqsGylipHB5sUUoY9u-FGaPouETJSqowh73t1w33CQgfzBA7DkM1XQgL5m9h3_uk0JKNTAUB9LDYxStnovKLluzkMXob8t9fPnayTimhZ6_Fx3U76gquuVuUHFu8ESx600AgbflJ1JpZaNKySaF2xmW0Q7so2GyPK93dtZgtpMeLlCXuNfmiVxKK7-K5Shf6kNhLOym3TvAzJlkB4VZEBJ2Oeftch3jxBc14EbwBl8Mdnb-Pghoew9LksRdQ7LSGZbYMbKihnfWtvwKX33adxgxS6RQmDDDklZtgC3-Hr9XfQFdJle0Y-O0YskiH5ulBfYte4tBO16grpLDl7KwqUMv6cAkWaq2Cvw8O9B3Uowf23Csz3YAixw5ex9bFCM7i4jUy5cdOAgsQlVLcd7kaQcaU-6VKZthwIbLrLR4RzXkuEtFnKcatWQK4C_hM3IsDI6pxwHNse8WJZTzHTC3EVjQn_46GnTJ8k6b8VG7AJqvIPQZEfHGOh_Xf2rV2vBMFgnCrbM-Ebe6YZOmvZ0BLaI6wiATYNu3Kl1RcNADm1ZdRts7j2mRKOBkKEeEflcvH6LVcprlJ5VSeZNGY7VMueESDbTKWz9ZSeytQV4d5g8NSMVQ-EYIhD8L3TdLDTkCIKdY3kKOffWQx0m_GvkbaKz4CRUDFWtwV8ww9e1G5mskv-bZxPTNHSeq6UFLlFCVjtZNPPwcPf2yeYSaL7wAdJ408igmnXZGgEUzU8oT4HqavboRi-w0v8jzFx0ZOiNi6_dhBmYqBbHEIucC5SOzXzHA0EbAYZuX1GipYDcQdWfFk3y4mftdIXfEv7H8WwbK0pw54VN04zlCIdhtMHNXfrf2Zy1K1FHGU85qajn6UlKYuu0YzEfQYgC4eLelTS_kkBCSs_HVgiRkWGkKcrtS1pOJc59C-ZuCRZQyitzu8qOu4VwFklR7kGZlcEVKVUQZx-tucADYnY_nZcDbLvxSN70gAsevZtu57IcqoZRIyJpO3aQ581Chg5dZ0-mSQ-1fB3qBMPlqfUT-Hy-RacuuFRT22kjOKHTOXcMRBSUbhPHUajJPIGcrf7JblzOyGspssm39t_IlaGxuTXmqyNyjkqb2SmgJfof_cuq3nub5uALNTXJFlL283P-cmMZHFp_jfsAiBZQR8FZQfyt1BU07ZdJgBy7TyhH6Gvvlz9dxVXHX0zp7POscS3KaFvgVjr4zEUOsM0ugY3w0cGkeWFnIAiIqbvwLA0LNWs0QxXv5lJ9Su1mF_TFm20rLco6rkMlTsxbg64FFQQVfsc7CwdQwxsXfE7acbo2s7VlqtyUufgis9awxUWb1QsdZO0ImBU4UNxVoAbTCTMp389JP5ItfDXPRYAISFkq2uA8hCbrbOm78c2P9AybSWTrk19XDMZL6RRERUEDr2ZdarMNMTYx4-N22sGMGPTVcr5KGDT-eGQOIlkOpigVPHrXACnHKCc1hlb2WmFmBR6tJnkfsSwS6RYtUX1jaAiIMn10anRRGdKgOet5WXOLvv6gNI9_T2PO1DPjfK7qwx7HW9-YuPcUMzo31bP5iOkMI0UUCt8fBSDRAvro4zalv75HNSH56F7dcd1JzyJlrW4D_KLcIWmSBH5RZb_13dgYKtJZzVQjsTqHRTi8WAV-MKRP1UWiIgOMulbEcgJMTDLpbP8G7Ko0SCav58aHYPo9X91KTJUryIOI9bhMlYaqQwS5VElqx74_Q4MvK-RYmZnw9s5zqwqRimo0WCHL5N9769Y0RS2e7SVikjNHfXF5AbcS9DMFe-eQZX3aLRLhA8o0zbK_gXy91QdTKi4qWpVgyWBkey5UopPOur8-OZA5mXub8ys5cQgsKyJH42IgvpxUvmMTxAK1suqB9aJJeG8HHZqOSZ-j8wdtJxit5myGiQUHJ6tCXm6fE9bA-ozojK4GOdHfc714jxtk0wVhOFQo97Yx_di4WpWhOBacZJCtDZ1musE6OaS3r90HGfl_5uCCdnNHpPAyiqfEJvRO-yHQQfaSrTDksIAtvGrLol7AWr_sltqr4gZebbvBkcHEMrVtk3e5UAOCq44XEBKchR7fMfn2zHSC7tWqiTB9ASsL_Num2E4Hm38ieF1HI8jAOk6lfBAxgdf-gAP9n4WAb7jJEMZL1edourr0tp-Ks94WCUCZ5Ngoo54ROVxepZ9ybLaoeordECeMYvbNNnBokKEcLWf7wjfrI4V8lUSy5HkULguDy-f3kXurc9ohoEwfje-WA4iWtFz-HSxTtkTePgnt7RGLFbdlIpAVRrci2MbhCNXO_s9Gn9bJ3_j9ZOUmPi-qMrnpSpr1ZzhHbELKcs7HwqS1NN6Bik5uaID32it9S3LfcKemnvi-FetTOSzMEgS0SgtZsvhxVtSVeL9bE82W_52H4YjlA3RnwWgeD3jiSniItnLVOMD3qiZjhynIhWNds4xiMkdihjheX25NTs5tqdF39PodLo27p9KM-vrhok1qrpSa-R44dg6kLp2uIzLYudsiT0u5f6QEt6XvQ4="
+          },
+          "time": {
+            "created": 1798699054949,
+            "completed": 1798699060114
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_9f8cece866ab44a9adaa7f411036564e",
+          "name": "execute",
+          "executed": false,
+          "native": {
+            "itemId": "ctc_0bbf9ff4391d7e18016b35f833f64887d291dbd5b1bd2ffc75",
+            "custom": true
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "code": "const r = await search({query:\"ontograph locate_bug\", limit:10}); return r\n"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "{\"items\":[],\"remaining\":0,\"next\":null}"
+              }
+            ],
+            "metadata": {
+              "toolCalls": [
+                {
+                  "tool": "search",
+                  "status": "completed",
+                  "input": {
+                    "query": "ontograph locate_bug",
+                    "limit": 10
+                  }
+                }
+              ],
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798699060128,
+            "ran": 1798699060183,
+            "completed": 1798699060192
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "end": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0bbf9ff4391d7e18016b35f82e5d6c87d29305e0fd9c025a57",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 6788,
+        "output": 32,
+        "reasoning": 18,
+        "cache": {
+          "read": 0,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cad18c48001HVA185XAFzyT4D",
+      "time": {
+        "created": 1798699060302,
+        "firstToken": 1798699061575,
+        "streamed": 1798699064238,
+        "completed": 1798699064248
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "",
+          "native": {
+            "itemId": "rs_0bbf9ff4391d7e18016b35f83565c087d2b6daf3cecd5b7506",
+            "reasoningEncryptedContent": "gAAAAABrNfg3-sFYSYB8sgMY7h1ueuhkkNGBybFPx9Em5nLcgo4CHdrX3jeq4cykxhivruWuhqsBBT6nmWS2sO8tLB_iZ-yuV7XB0bYHsQLHc3_ZxFjGEqmwLGxllSiCSxshi1e79p5tSn0NNQERyUyHC4pj58kzmNvhXoY32LdE1u6af6IBPQgkwXDa6yOiO3kooSiyiIXuZqwbRh6qSbmWHlW7qpAMoZ9-CLdDa9BrdSN4SYzv0Jx2GHu72ty_kJLXZIOyi3FDchGjaVaeDtvTzKqYvqO7eANAnEyqVYRImqaiae4qbrfAgMJj-cdh99OIAHiHbdkqEJnvagJKkOOHPyb-rOWgM4iCzDUtXyE5a6JtIMDliA8mupxfv0n-SuO0Q2tP1qPTwQOQJcxfg-tKn0eehdSHLcnhggwmeqoY5GxMUd7qmPZaaOU_8Gx7AlP8gLFyM94uzL0RoloAniRnQ_q3Zo_mNj_NjDjtCZBr7_ANfjdBl8WUnUdY4FTRXBjNvY3sQEuA85lKIP-ezc-HnLASHp_L1pwa08WRh5Fv-eAdq_XshCSiQDu6I8dJZXmxnVfAMpuKpU-TpVmXV_0htRwOQ6Lr3E_JVvCCyUsZoa835qDRnlH9doQocwsjCee4MJMN65uBtAj0j3v427FidzbRqllyf3K7GeHmm0NPeueFkKYw-fCtxHpLrfVRkTUeFDffr30z7AFdAHsSmFL3LFIloomSqcK_QROFgMySO8lqhG1GwRTWvX46szYehNtN6la1oDAoQ7oqYooU0mtwfM7xbKeFX_xsZhswN9ysQVoVpVQi2-Xzs9V-7lkSVGAzvayNEc9OjuiGXhvsFHO69PmzrYDMhUkMXpAQkOL-AGc1dt0NjOLFVDx6-L5zI9yuPYtAhLSXEJkCMp720JXPcJXbkYpHY5DV38_92KQPrG8tx54AAYoJatvK6yn1sM693HsDcba65_Be0cf3thmabRUREhp_DYqzLV5Y205k2_iJunWcP9o52M_XzNxmhQ3zo9XPkMX1OVQOO1OG6xSaaTqbb8hmTYnSwuHWNdFmD3oidt_ygkdjSXZE_86u-lNK3vKG12JGI7O-mWES3acNMq6pSgnPK_RUfqarNZ05B7aItzAl2BrSkEgSxk6BhzKir8SUUC1Y3xyfebH9qTQkscnfmZcTUDjb-qkdw_SuxraDkOnjq3_nbXVnkDx3T-XMeSu-dHw-NgkXDvSAhoDC8VoKM8kpV6fsaWXLtAG3WhXgkygDoZsNFyRHZmAJOAqL1mKqsMHS8tHTwmsVnZTqnqzIiej6DrCbWJ4NlR2NeBI0zReMhrQnWfhwwHddtQDRmpSR--W1B8Lj63Qju3zpime7xXNWDFbqn_6DJuTPnPWfQoqYcBpFMHFQYOEbNgl6ZSA0BxPCo9rk8uzio5Lkyk3mIJRSHx7Y17LtgMM9tk7WLrPrqukdgSFKoNxCuHvOWODEIXzxjw-R4jxd7NGJKqHcxA-qy--kZMMLNcG8WI7zLKhedEczsAc_HbYB4TikjMYfaHibNUoztAjzyQLgZoxzePMkNQrCrdZXy-LM_iuPSVZ9o2Xebx4-DbLf3gyzT4Qji-VwTX7I-i1tDBlv88P2vqMT6VGyL0OvFcI62WPvwn4oRy1mvzIcUu2RPaKC7_fNCUGv8Gnn7mxV9Dk4un2ONMmZWJBTirKixF5ge-HxLhdDYAJw3D9ng7_MV4UDyjZVo-6B7aEFn9iGhCSQSX84hzJgH6qQAAuWgNrI4D701Rcta7SVbpxYFNL4JGzB_VuWUnZrbrTa1bTY596VP8WvAMAZbt8YdRqGut-h6Hv1hSx3Sbbxw5_xqfIZGpFgPgKLYZ2AbCIp__H4YNHFi4akV6vKdyRohZo-ByAu0nF3yOal4CjUC0RLBHKjfWuQDolc1YYuvoUHp4TZ1xizHzBUqaf9rEKu4fMQJI529hOQyO0GlvgMJkoLvDSAisfl7iwA3K6hbp_M4WKxaYMib60ly1ZhVg5MoB8ZQZ_QEVxT7IjK8LLwHSpwVbEeBMHPtjUHkUbNu_Fnxf-eklfqg5yS3x68kP_KaTDd5top01_9Db-0jU2udNOk7IdcvJ6ZGHtuZ-31pY6ebpXXYw0-0N5Y4smx_9heCB8oj6eBsubXlVvo6ydGtC2NsRQaNjZ-7_5iCUMKrGNrBA5tKL30MQgq-u9Vg-Cm64kCajOD_G0Dsvax65DfdUfdNXXiOW2x-7xNNYDJ7stVsGm6tttLJkJhe6jgQgyg6G_sXx8lWHAm_WXynvhKF-vqZ0hmEGT9yWDvja1kwzzUHfzhk4DBIJesaAuEybmUv_5uQQ5UBwFkclkY1n0WW_1sw7jk3hYOE4e3R31bTMQv_IPVWqLbpO6oF2leDyC751zPQTXPcHkOeyh2AJoPuPzb2C-YGXoqYmYxSK0SrJUuDp9W6MQfc520W2CjQ-SensbesZm7Hbgrid_WwckDfuqSnN8CSKc0WiZ0zvLOk3TEixZgRv9G-y_l78BT7WGbS8Nt2C2ffQ4z4-mIhVZUEZ-5_9mPhmb2T7HDJ52RHsJaJH6FVKY93p3mPpzoxZTIQ6JL_gOmJ8nvmbJDBFrLsR9DSbTVvi0y4qwsZxY4b9SnixG-jxVaCKRnT2SxVD-aN6wwU9B_R8PZfTqYmL5NqMIeAJ6GMYOcPYjc9gVcXc9TjQkFvXutR_9-WD3u8uLuXgVQe2Fwd5NoX8FCvX31K5SUiMFa3xBIBX0rRPhz2tr_zpZDKcfclkylE7JFgBICAIoW4EGAUpw-6DSe-hc4MNMiKGE9FbmqORhoxEcdZrA6PW13-aB2zCd3DKPw3wVvcK0PEsgKh7IpjwDVFdrfjjsrkICEumqa2bO4js12O3Kw3qsUFsojuwkY4AGkCUB3cZUIRc-gTr63q_aVtaeqBztzv8PiXdDXcXtbWfG8S5eXRE2ADI_seHbn0UlwGcgcgARA6zcsJhNB0S6EfV3jFl92sNe2mBy7cM7fsTOhjvZBDgN4WxXUzUn6VT3baWpJEnfo0SV-C6ASU77orIompvX1uBlgVSQ33aPjws34xsBJd1pWsuurr7A50ZlKZIA1drI7_Nm3H3UXcf4LcLsuNk74vBgAgJC7GRYBkgGg1d8-PnSGGmcnocwJvFS2np-CNJ4_qzy5qOOAwePAUoW8uRbFUCBsFe4gEOQYbjd1WUVEfZidvfyCfriFBMZTawtmOTln2ro9I8ulK5jv_e-jq1pIdXPuYpLcf6pn9tAXx3k_4Lv2_qONKakMuZbUBKeJ_dn-yDgSDTXLZFkxgmDzIG5pUCbm_dRW3S55tVG4D9KwGBLdKdJTDQm01033mUEwsQugUP682ioVKPnn8oyX-tM7YdeeOtFv4Z2ZFENJ"
+          },
+          "time": {
+            "created": 1798699061577,
+            "completed": 1798699064035
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_e1e9a69f3b244806b8107bdcd22aa4cc",
+          "name": "execute",
+          "executed": false,
+          "native": {
+            "itemId": "ctc_0bbf9ff4391d7e18016b35f837dd9487d28e02ec32d4647299",
+            "custom": true
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "code": "const r = await search({query:\"locate_bug\", limit:10}); return r\n"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "{\"items\":[],\"remaining\":0,\"next\":null}"
+              }
+            ],
+            "metadata": {
+              "toolCalls": [
+                {
+                  "tool": "search",
+                  "status": "completed",
+                  "input": {
+                    "query": "locate_bug",
+                    "limit": 10
+                  }
+                }
+              ],
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798699064038,
+            "ran": 1798699064045,
+            "completed": 1798699064055
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "end": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0bbf9ff4391d7e18016b35f834e42087d2a1d14cbb3e46e889",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 75,
+        "output": 31,
+        "reasoning": 37,
+        "cache": {
+          "read": 6785,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cad19bc4001sqwBwTMSgehNjM",
+      "time": {
+        "created": 1798699064264,
+        "firstToken": 1798699065577,
+        "streamed": 1798699069175,
+        "completed": 1798699069190
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Exploring the repo**",
+          "native": {
+            "itemId": "rs_0bbf9ff4391d7e18016b35f839608c87d2890816532b49bb8a",
+            "reasoningEncryptedContent": "gAAAAABrNfg8QYu_dHhsxi4nuAs64v4kQbmsOhU5ce4MF8lJ-9g10-4hLDIofUcvl9Nj0kFWJCXw1EFBRbCegkjWeY07P9fh5uVQaCfnMhFoVaPM7BcpriB5VIv9mImhB6Act1tNsy64UHCqudJ5-5cj-UEZD3G4FB9bR9w_57azYLfDqqm2swTci48mdpKbjawb7AtasMBwtYVRkN2OaT3uBr9DP4NQznJPTfZrja_nxX1228Dt1xfCW-f-IUgWGRDUeS_lGb-sIEE-LQxGHG8n2M_yKXE0hoxzqVpZ5EoxjskZ7sx6yr978qz5xvX0_0mfAvMtAOxOMUguZbrOY1jOXV5pnCKDmIWq_puD9Ei4z9bqWDfNLPW7xPgt4M31aQ50jAdz_W_8lh_ksm8FxZlsQCNZ5Cu0BReKHn55YOdxDpdKyrhQXWrB4Pim5h-LNbtKdSHN7EMsOfFLFPcXCkk4raFWdoWQQvvw3PpTVw1Bjs9wXIu5-qdNNgeXN45-n85m60tYpWZnjJpXwHxDTMbgbYYlCqXlviiOgfJ38NAt0Y2AjU2xBC3_xvjEFfqBShEmO00H8k6XcTnyn9Um_r8TcS_K2aM6SdrRlPf_delKB2F-FjYnkuJXCn4pNnvSs4xtw_QUECwsnxItXI7-LCMWr1gG3E5SjgMj7VOHC0gs0scgQumF0T6UHx-w55wlxpvn92a1GgpmbO_AGvTaUcilE3xaqAsfypzlOYMgpg4lY7uwEJu1l8vqWvtJs0bQ-FMcydiCpKzwO-YBibx6wIDI6_oTSF6jxn3OZf2pTHvdKkZH2uO60fYa2_xctB4pcEhzDamGxNkZPtGyBia-s2sDV0_I2SbhAFzcjpnef8MkKsBspUANTiUv90Sd8aXduQ1ibm-Ti9V_sj3OVKR38CWIieOI9-yB6DADFyyo-7j7SfJa-O6WA5nXCym5NsuzZIMaWSRvvS8opolfxV3krwveh8rcIaqqwT2mnVcbGMtnuEVB0X8jkcfNojjo_Q_-9Voc0vJ6hZeboSKgsKQI9esAB-uXchELiHqH9xo9arScezTHpmbsf9KyVfH9eWbOKAAi3Y5MHz5qizkQvCxHoU2ViWvVYosO2Q2NPI2wJe4977IkNVC96vBaHDG3g97xZ4gdRJnY9g8sfbn5dVj8caozNnUp4qp5b92YDSCNHyEL1b09ivVLjIokyrMV0_Yp7XRicvPCjbNxE4oETOC2DxGs4bXQwqP_JdZHYM8Bm2nqgdfAg4FpaDf3rlc8bfpFrCnhZZnzDvsO81IQW-OHOcnWl0F5DR1C2_TL25LqeB3xqIniqLikK5ZgJx67jNfU_2uj8d506dzw6gAjPU70ltod3iCUOwWX2Wzgq7VO8eWlnrqAcdu1eNKuozU2__plmLJy6qmQE8xX1COSZ9o1HoYAi-OIcqCayHAiTpnnY1RVzvaM_EXS5oeuzueWF_MaJufZIDJzvuVCCWp-yYZE5xFJxffRmv-oL3UeLDr6--y8r6OwHgyep9jJnQuaGplJYos5flPHoh3TrQ5V_ZEWQvbCjecw6pZ4nzLcXATmO14MXPvhMV1HLw5c0gBdPqjPnXyiUApv3JuGD6XrRAF-p0ToTQrqXzFyVFbe_S4sUAmLNuWHC-gTGWwei_q3RX6Y97fWKLVBRvh5y8LtE_ek1sZJG3I-i9VZ0Mmf4p2xfuPtYiiPfBTA_Wo3jF1M22_2KscXjfSvSvLh0kG9RP836ZuaXR3e8q24sxDPcP5Z17TUspP_4hXjBDDFkwwf4SdDo-Z74-H8CNEtUsovChYU4k7szIY5OwqqoCAzvvsuQupMRtvuT_bNSiOyyIZJzdv7EwhxuXQCQNQn0ORam4KTYSE1THYOfCnn35mbE4RGyD2uB1WLeRmj1kaqViaKboXdKUT4QbQDXiNJ-amo2-NtsKxJN5_LGtAc7LBSu4SLw05J71REHxcWzfbwT7ibcndaPcdyUQHL_lEEbXAYnUxOl6Qe6MnKzc8uS1q1fp7OW1zpcP2Lbvxl_18ovQ1t93BLdwW-U1yhAgygdyxzoMU7U9NF3xnEMFj-0phV0vlBjDLR40-1x6xNB6GW_D2FEhxF3R4d9A0zUUX16WPUm44-m7ITjmEVUbg5dsmZAv8aoI-01_xze-tx8cPfhot4iYKy3sgHtSBvX0DwAbpB-rcdyKZ_q3xdIdtZhWX3mBJD7MevPQo53LZNVjaAyq-RLE_IlSQADZUv1mrIOSVFSHS-0o_KRbhCmugWJRNrGgE9ZyDTuqul4-NR9Co8alVgQLlm9EFWU37QVOUiqgwW9kE6JXJCtxkmAX4cDtr7-JjDTWlKtme6uolawt8Ombj5qIoTF1UvkIEezNANgYmTrRrqX5fe3SnLNott1CIYTwC8bQv1x7t-0pGoBq7wSDfkTA9xO5u7R8KzCjM5tpPat7WksXEFQPsEJwyIslDcr1lI1JspzGwyjPeL1VvfSKqAorRTIpvO2BRNkAZgoA4ViF6EsUTbbHTJGfvEVfJ-hp2339UGpEvkRM7hzmDwHGXMffNg02-4OXmk_hXtyjwCHFLhdlc6FSKmVFI1N_6QyMu_DWmWU-iU48Fua-UOYGYeyf8KZZXNEqH7pPoUxA3mwOpJ317EAva3R8Qe1_KIEXIpUmt-vkTEmsH2X4k7LtOxrxX7ejaM-uqzciw2J2L8FkgeSNZFJVfp0I-L9gcMGsU0q5dHtoQ9Mt-gD_1uwIyaLEvArNEvOEJpxbOFqXlT3mddI6dRHskljkwoiVcmPrAbEaMOztBj_q9byqNu1k2LnGuTGs_IHtlTXO0DX-tg6vjnXYhRTTsomTwbdQIbj0WdKtnpFgPJ7BijI4bZcfTn27koCaj_3bV_CdxNIbK-Zw2aTsiO41RenDnGybC7LOzLF3DjxzHypdNIo_xXXW_BEtEESy57SY5vLTvYjpwVj9VYSBai2u-Gu7_KNGmlN-vLRPuqOIQ_V1ntvdmOtarYAlbthHAVjqiVB11CdA3STLSxTZ92nKVJDyjSJ2B7OnEgBhy9eFX1oWK_DFkoKRxb_6EToORgacHWtnhzYG00pM4sKadNjH8fLoA5IIPhrbRHeT6FoWnLzGupPvEdsVLQy1Ijbm0shPyAAWTc_55tE0HxAWp3RGzn1G0Yg4yM4l-8jtps9_54EAGtQwQtVGaqXE0iFZF5d1ekO3Xv2QF0bqCRzZeO-SH7k7FZ5vYNn938CZjFRM6apfldNgUbDVm1knoF_CdgrfEET94UhOnrZ-SACdp0sKJyBkRMn1yLSSo8V96RoHMAuV4ovLj04F2Rjg1_d1b8bq2Yt5fpMG1SQAP3Kl8xALK6L7kit0nLvc1lTj1dGYog8fwrflVUy594Xz2dvXdslsPAFE9E2GwUN85NzrFuWDnolXKnBZc0yD4lG7NtM7f8iId027E="
+          },
+          "time": {
+            "created": 1798699065578,
+            "completed": 1798699069158
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_755279e8bb2e4e65a9e4a31163c29df1",
+          "name": "execute",
+          "executed": false,
+          "native": {
+            "itemId": "ctc_0bbf9ff4391d7e18016b35f83ce2ec87d2bc585e5be13069bd",
+            "custom": true
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "code": "const x = await tools.rune; return x\n"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "null"
+              }
+            ],
+            "metadata": {
+              "toolCalls": [],
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798699069160,
+            "ran": 1798699069172,
+            "completed": 1798699069179
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "end": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0bbf9ff4391d7e18016b35f838ccfc87d29ccff74a8701eef9",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 93,
+        "output": 23,
+        "reasoning": 24,
+        "cache": {
+          "read": 6857,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cad1af12001YFN4I5eXvse5DJ",
+      "time": {
+        "created": 1798699069207,
+        "firstToken": 1798699070438,
+        "streamed": 1798699071060,
+        "completed": 1798699071068
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "tool",
+          "id": "call_fca7a1d495a34b4282e0da63976c52f8",
+          "name": "glob",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bbf9ff4391d7e18016b35f83e3a1487d2988c8a59b2415d84"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "pattern": "**/*",
+              "limit": 100
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "/home/loki/Code/OntoGraph/Testing/drizzle-orm/LICENSE\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.26.2.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.31.8.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.27.1.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.31.9.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.30.5.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.27.2.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.28.1.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.31.5.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.29.1.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.30.3.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.28.0.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.23.2.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.31.7.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.31.3.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.31.1.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.31.6.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.30.0.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.30.4.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.31.2.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.27.0.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.30.2.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.24.1.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.25.0.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.31.11.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.24.2.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.26.1.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.31.4.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.30.6.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.30.1.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.24.0.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.26.0.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.31.10.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.31.0.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-kit/0.29.0.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/media/drop.gif\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/media/up_mysql.gif\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/media/introspect_mysql.gif\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-orm-mysql/0.15.0.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-orm-mysql/0.16.1.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-orm-mysql/0.16.0.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-orm-mysql/0.14.3.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-orm-mysql/0.15.3.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-orm-mysql/0.15.2.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-orm-mysql/0.14.2.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-orm-mysql/0.16.2.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-orm-mysql/0.14.1.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-orm-mysql/0.15.1.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-valibot/0.1.1.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-valibot/0.3.1.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-valibot/0.4.2.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-valibot/0.1.0.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-valibot/0.4.0.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-valibot/0.4.1.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-valibot/0.3.0.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-valibot/0.2.0.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/eslint-plugin-drizzle/0.2.2.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/eslint-plugin-drizzle/0.2.1.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/eslint-plugin-drizzle/0.2.3.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/eslint-plugin-drizzle/0.2.0.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-zod/0.1.1.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-zod/0.3.1.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-zod/0.5.1.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-zod/0.6.1.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-zod/0.4.2.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-zod/0.8.3.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-zod/0.3.2.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-zod/0.7.1.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-zod/0.8.2.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-zod/0.1.3.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-zod/0.1.4.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-zod/0.2.1.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-zod/0.4.3.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-zod/0.7.0.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-zod/0.1.0.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-zod/0.6.0.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-zod/0.5.0.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-zod/0.4.4.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-zod/0.8.1.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-zod/0.1.2.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-zod/0.4.0.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-zod/0.4.1.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-zod/0.3.0.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-zod/0.2.0.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-zod/0.8.0.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-orm-sqlite/0.14.4.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-orm-sqlite/0.13.0.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-orm-sqlite/0.15.0.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-orm-sqlite/0.14.5.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-orm-sqlite/0.16.1.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-orm-sqlite/0.16.0.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-orm-sqlite/0.12.0-beta.21.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-orm-sqlite/0.14.3.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-orm-sqlite/0.15.3.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-orm-sqlite/0.15.4.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-orm-sqlite/0.12.0-beta.18.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-orm-sqlite/0.15.2.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-orm-sqlite/0.14.2.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-orm-sqlite/0.12.0-beta.19.md\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/changelogs/drizzle-orm-sqlite/0.12.0-beta.20.md\n\n(Results are truncated: showing first 100 results. Consider using a more specific path or pattern.)"
+              }
+            ],
+            "metadata": {
+              "count": 100,
+              "truncated": true
+            }
+          },
+          "time": {
+            "created": 1798699070439,
+            "ran": 1798699071016,
+            "completed": 1798699071036
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "end": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0bbf9ff4391d7e18016b35f83db05887d297582c2bb9f7d48c",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 61,
+        "output": 22,
+        "reasoning": 0,
+        "cache": {
+          "read": 6947,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cad1b66b001MGlxSP5O64tmWd",
+      "time": {
+        "created": 1798699071088,
+        "firstToken": 1798699072333,
+        "streamed": 1798699076227,
+        "completed": 1798699076246
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Checking code structure**",
+          "native": {
+            "itemId": "rs_0bbf9ff4391d7e18016b35f840184087d29d4fd00997b398d0",
+            "reasoningEncryptedContent": "gAAAAABrNfhDRfAaPQJ3jQAuEN6je3t6_KGeAfWdalRvXHLtyZv53q_lwFMz01J6Yjkn8cZFl0F4oa0ZHDqMqBFHcE7DIW6lnHPdCTbYpBQMA4fcDmglK4vuwKvH_KO129DT0j30BFyKK3xbPoMz8jN5s1jBREV-H7TGfH1x3ady2u3gu4gvYB03pRjoqHRxjIHIo_rm4_mtlDyJKlcPLQhfc1KZfhGLRrvtB6abi5EZ44s69757olZZSvilsC7ax0Jzmd0omgceW9ucRuycysf1_w6LlsonATTE7_Mz4ojRwQ2wZ5XpXdXUqxGIUCjq7vGKuP1RyCyJos4QTm7uRUFB9tq9v0czTASSleL8RP7iUz0qUS_duZcqZ6dFYQ0pnyevI-O6INTr_hNNfhmGr9rDUvVVo8Y-aZc8UOW1HoBBvBEz7wLO2MkWoOF_ewVDiRU3AIlb9UHQ3hmBTYYqZ3cdnbQWC-WiQPWZtL8hXQrCE7uDkqzyCLVLGssPBSkVs1Mo_TLYhWfc-pLXkuRllPPFny2Pxu52Zo6TYqyTVDrtnJ4eV8iBkb6-K20lX9spWcDZhdWNBPKSwR0fHKuOoKIXgtITqV_7bbx7eqF7291J0LihXB9mv8CzBJhIIwOy5ECi047Yh5l6geg_NqQWKHprjCTETYLnfQfV9a_xCncxkXFUPcBwd2ylOPMzxGWT_GYq8Wxj4JhNlT6q95nKAmbYiU-mnNwQMQGfYEALsYSNe9rXHTYb5D1eLZ_ym8phjQmNaLnorifriAMkwNC2zPm5prLvxc0c1BuEnb8EZFZFrE8-Lvulpvr2rgC0OJGiSSvdT7RoRzSR-gY42aMbDWBF-3ugm-UGcs2x3so8Ik7VGijXr-RFMzNeHuFTDS2ZJywRdqgn5QLmJ2b0G16_pQVrCn83FNl2Mefg4i31G2ULqRyM4JDzkblBPq2PrqaSEwcnyhGjIAWKA2Sp-chyw2hbhTtFozZ_JZTcp7U2CIuI7CINK4qWFOwTh7jM8ugernLZ_ZlMZ2NPPwXLItcMFm-caR2z_q-TBN2VCXAk2BCfQQBjJAfOTE1vz-15X8IbJvU_8UBjq9ASHQNnTyWM5FJI1aqmX-zJ_OV3havvmyHV4rq96vVdc_oJFPUS70-M1syN2Fubxlc-HzzG3GdfWcq-ge7JqEV12d1r70KEfD7LhPjkutnKy66maYELIQChxMPuISszv_CZkODipV0rA9w9fooVnI_JNnJpTpBWScjO5GhAvVoFIZIJwlUmYAQyXd_lyzKRLdb3jMvLNjMrL-JdR4eL1431MdE0djbgaALpiAbZffvkg-_VSycV_pVaaXi_PsWaL8vvSibu-7R7-ChE47eZAnxvYCPhoUJeyvbFkI93DQAqaKla-EpdmC8r8fUrMmlTUzl2DHQqgsErJPNu5_tyL47a-4SQXwCojjYrBLQCqqGie29RqjSGb5GkvS1SaoPga-AZbI6HdXYN-UG18XP6ehDrYJ3ioq6_bubjdd97YRRScV_N4z6zTU71Yk797YOZO2Q11Yo7zVFrkZYuu6kwVjm8JRMCz0bHITX2AJdj6oSm3BsrhDULNZz0US2AxYJvzvTntipHCdQEOEc99_OA4mMzJnQuSqKZcv-icIzwQEDTuJfMENG_Xv-1f8UglXOm70gTWMuW-tkrGEKcKum4pQsSYduVv5nmEP75IZtlTcJ1N3xNI00KuYN87KKRDW1--jPhP0TxQmHidKibSqagF7YgM3j0Le1IphdekAW6lEdeb0xZAUgopUOszKNyXBk7blNJKzdszJhVGW-PligaJCBru3OO7sHU-Vfu5LHrszCbDCDzGv0qwFoMoMKLTTm5iappyExz2pAey7ayHly2BMHmQlcXFOIjOAmaApkWdvRzJI15_l9cPyRC51M0uPUWhnmbRjMXKF05eBKjTVaYvghthe1C2l89u6vCyPTjVSBeT_tb_DnJEYEwgE4klpGUQGJeDhEK8dX4mVsG44GJdBQP4Is9UrtUm14ccCFB4JxQMBnqMuSA-MplKRr6RUjsaWl-0p067tEUWvTopmTgaSE88O-r9S5YfRY_C9ZtjdH1HxLdSkS4Bth5R0YwxD4ixlL1JrU7QVDwIv-7b1pwJ67IVAg8YuZx2mYtojzPuWi6Hu1IrdnUwnm80eEcGBwIcIJzmtWDnPpkKpZpK5ir8kyIYuHQEX0a2E49QXOeo7eRSzb8-v0o4bW0zcPMdWLkphAxhBdcHglbmTuXEUV4VAEECBcgKeTCLz8QEUhOpFGmJc0MH_SWyrPqkbvCzO_2QPU3osg5qXVCWFe-dNMAUFBKUnvl7rjag_3uatlmvLbW-cyQZsnUM5JqLYItSDXN8ilqqdBeKrGTkC5MkwOKf-Iq7hP4hgodOlVr3SxKLE8u_tTvQCq4H7n5o26Ugew0mMzNWBe7dyiV2TmI70QcYtSqITrKHVkFQNRinTCC_jQak4lzl2ehRPPyDD5vNRT134cByuKm4WU3tPOv1E_D4P6iy4mFGzUXfuVscF0U7bVKO00oBnH0Vlw2DEVfqECJY53yylx9Ac9TU_w1YEi-QISOQU4WEy3h6Jv15yCkgia_-9nPBysaaRVFe62edf9zZJn117HQTgsILQnJuGZARELUeZzWV6QpJMf10PEUUnjTZZmmtI82kF0x_dkZe0z9Y6f_qg-u2cNxjHmUNHNdrcUX0X3M8B_mYLcB4r8DM9s2ux-FZF3sKNoC-fN7RfqlZmBUc7HWAJzCwzRwOUpe3ik5aoIyUkTAnlhpBLUKcBwMSrB7977KZhA0ImtEnTFZMK6HLI584CU0zdJxWld78fWvvKWXuXqVMGG5_SbNeoTe7r-MoUuF18RnTs40ZiY9PTWel9W40hP-kBp8ilIJJHQVw-RiH4WDey9ybx3I4z-sGGLes8dqosBJhMdPb2fVS2TuYm2pGbK99SqW3-MDwxeIAsbhpjWMlp_OPl8pm2ZxXFWz-Ua1E2zalD4Uq4yB5e7orib1yQ9dpI4I8vAXHXoO4h0tcIn6fYiAaYdBs6K2T8MufZD85RkFXNxZ1fJJCsR--bUJfYmomIHmEjNFHJWK4ocN0BNmlv37OuA4MjY2d79OfMr1pNwejaS6mcS-rQ8yLpcaZHmJNTQ7LrfGOBnXEOLjJVAX62A2nL3olg7Q2apTqA3LL5Z2rbNk9QyiB9IksDLPC0WBmMsIsMl2V6aiHWEg7OMPqAMpzMEpT8HrFNX66Fx7Ej8FW3B7ExbAnAuVyUex-714tZ4yv4kYZ0Gx9KFVjyeuPDdbhVsDWQvHecQ4iI8G2QEkc_pdMxil77KhAm5VBWWC8NtLzkJMoVDf6sqJZMBEcv4bSj6VWljw01T0XgvGFgvqVPR4AC1j5crCg1MQlZAjonSjaTtsZ4B-4MSEnArG9L_CTda4p4O5aeKxcSRAW5idGmZp26pTkjYVJ3oUfScStoWxWZ_dV-_Gmrq4hTSRbb5FUui9Gp9oiHXVnw4DjdOsHaKEJpT7axavhjUPFoWHQXjHdC8wK5W6Ckv_wBnNuUPgFWqC0r3O9VQWTYOZgItQQFNMNCjFNBw2xREcjUMYyC-22rMaYY-JvBaPl5O2pJ4YiJE3_RXXr03Br5TqwEWoYhXbLSBgIn5OwlrAdi820Sq8_EFAf5XAIAeTRvyl5O44By0SuRFZx0cS1N6V-UeNnfHwB1ovu89gqUmSbDDN_jjFbJTELAwGiw=="
+          },
+          "time": {
+            "created": 1798699072334,
+            "completed": 1798699076127
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_e3af34a944e348aa865840a91d24b4ff",
+          "name": "shell",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bbf9ff4391d7e18016b35f843dcc487d2a49264fe10f901d6"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "command": "git status --short && ls"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "changelogs\nCODE_OF_CONDUCT.md\nCONTRIBUTING.md\ndocs\ndprint.json\ndrizzle-arktype\ndrizzle-kit\ndrizzle-orm\ndrizzle-seed\ndrizzle-typebox\ndrizzle-valibot\ndrizzle-zod\neslint\neslint-plugin-drizzle\nintegration-tests\nLICENSE\nmisc\nnode_modules\npackage.json\npatches\npnpm-lock.yaml\npnpm-workspace.yaml\nREADME.md\nSECURITY.md\ntsconfig.json\nturbo.json\n"
+              }
+            ],
+            "metadata": {
+              "status": "completed",
+              "truncated": false,
+              "exit": 0
+            }
+          },
+          "time": {
+            "created": 1798699076129,
+            "ran": 1798699076138,
+            "completed": 1798699076157
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "end": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0bbf9ff4391d7e18016b35f83faa3087d28efbdf55e9951b60",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 3077,
+        "output": 24,
+        "reasoning": 22,
+        "cache": {
+          "read": 7005,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cad1caa3001cJEz0776zbfg59",
+      "time": {
+        "created": 1798699076263,
+        "firstToken": 1798699077547,
+        "streamed": 1798699081970,
+        "completed": 1798699081990
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Checking SQL dialect logic**",
+          "native": {
+            "itemId": "rs_0bbf9ff4391d7e18016b35f84562c087d28722393c6d3ccfb9",
+            "reasoningEncryptedContent": "gAAAAABrNfhJxBgUKHsotnWBXi560Hiiu1m4P7iuanhdy_pBhaxhHMfSAmdS_AcAk4BEP4S2P1CAOtbfj3bxHGFx9tLooGzstQSiffuKe7CMKOshQM2ZYfs6UmlrIU6WefsRjw9npHJH0ybTVbT3BHZc8STOcW4dhdEN_FVsVn8gZKakXCn-zKgNC1t1SoHF9hc04X8QKgRTIj6WqvDM04z0kXk84zQr9FVDwVaGcEDg_fndYRLXtAu-CfMGCGHII2_NtIyVN9wO-Gc9wc5ABF4xguZb7pDTmYG0yWKF7a5EiojKXa2i63hSPWzgWuz4t5mb3ftpjoAvkLkFTK8tbLnR8d1wpJ0B9GFEuqQoVbynodbbXcXdLAaVfn-kwe-NI7habYvxlKUfdTZtO8oelY06xVPuwbfOf74SKsqry17_wz2QJjY6akQoNNB572TsBnlapuRzelXjGFlXSz2H5M9aDeCN4iDLyt3lCZaH6bB58X6bOR5bQYPVO7BYbvcyjalj6YQQ26iXpYzZP_r5g1M5LeTdLBDbsPtCuhDqU92Q5cpdx55rtEihrSYyfGYptZ06Zb8UWQHjPwwNr-sqAE-G1_AqxP2cyiuvJFwpS9P8t1sJ1gY7jU1jT8YzRu2vYPAFBroTg3n9tHAhpFEpx7Bshjdu5Uc9SdDBlqbkk7os2QU9XROLV90p_ZCwd7bG-R4YtCJWl-oGWQ0pRw8PSAFW6m0Y8B5YIn90ReL-_5fFOV4n_JX-SSSZ8K2wkkSp5QLoOTuZTZNLFNvESPnGmX-aSkhJH_gjcGhpvCq69R9opa_wCHd1KQ_6QSFGPtsvUEPV2G_eGXLFUdiiq4TCzPj7ZDZe06M_EODzoDzzx7cK04OYmTm55cpZYTMtbRm3_pA_6fNTneGLKQTEaEIkPEvjCC1mKKUcOO0lfT9x8nmsxdkArBs2XA03Q1fmbJkroIVe7-0xp0OQO5aDgj6AfRAI1OTn1Lf-xNGK_dA4YcGIhNOUScfUnwq96MUWzGf2bFxj1c3mZvYwehtXzwtRZoofLTmgjLpG6vyfz8-DhpFgqE-TlMzwn2i3AUMghlUPBm_SLeVnYLUvAoMhKICaXdQvsN5GQkYePoUGU0s_8qCFry89OmlXzqglXmB5wpVtXvvts5xGMgFO4DAyTrf-Z0nrMJa31E2XJzHEBv3z4Nc3FjcXo1W9LdaigIr56bDpySpnCp19GDavyEwS9SWDHMfEqj0EFO8Dyfv-Fmr8arU86hWPJv-LlmJ9BXi-xN4yL9nCu2CpV4ylIEvYSJe1FgoxXIyWKFifX3kRxpwxLg1bI3D_-7pk13i3McHenbSi_m4WkgTlN8amwSnbA9ddEPIQyK7nfVuSAqAbMRhHjWCuXFRocvN5XzcPbfgKuF1gkEsPfcpc4RmLc8ePQFDepjHqOE4CWr0UuFUcoK3OWVxa9ZhilsvrmXryc8uhqQJQS8CSEAzAiUqqxarSqWBHZrnGieAUPglWPq1HAGWsiBwjzS6k7M0-jtG2CvqN24zWluQ9pHexaUXtouwFIiz_kILrWLu544dG0szB6Ub25cx_tvw_o4wz4lnZ8LGlICKvD6Ab9l4g9dOlSySVpuQGaKYo1r6DgaE-MusiNFGm6oadFvplP2Ol63nsxf3edXhJ4thaG8c8pzap_TnHpsKdJ2p8fWFWwpOLt5Ds70-ZdbXymHwHU1II4-NhQN_2CWH3snWDNusHcAtx2fnnzoyN_5aEoTSsVih3TxxbNaKAxcFeJJw9oiAaW1FfLxTU3QBMazVQd7QVSr73BoBTnGeKgOxh9s257jIkb2ijVc_aTDnyhg-Bd4yAeoTg8R01RlQ8tdjJndI8H-CXL4VHR1aHEL0OSLhsxElw-xheRQIDZnPb_miEWr8EnO7-o_x2LLCKNeA0kjc7VqybwD7lgmbQBKB61Pt62nfBPb1_O_u0cLe-yI5e_aOF9yprocy059t2m2679Y1_riHyWGPLejs-lkTMPs5nRBI8BhGucavDjKcFRDOSPLTR-liNfkEKfeyqcO-ezhQbe0eXWb3HQzPF3P5sII_yxNfh0BWVtJLCM3r5RSLG4QxpPegk9IZr8OZGSY2QcwQuDTDOnhLsrqpis926LOQo5uF5hXcO6qk7OGeE1gWAv6AaX2D4x6pSyNVmhCNjolhL6Cqm-xrshGKN9YsATUAACMODc612TjqQvLEgUxXlyNxqu9n9FU72d7OopX4hQBNHmCsosN8t69lsxlpsEUtXH2uz3WF1MZBc6jupJChb2_ZX5WrYyXRsvyp4JBXPFf9aITujMn7WK2LlDaqNLqDpPF2D6LpRB_45-9lKuaEPnOB9BY7_LdChywaQhpD2ueAzWOzpPOKNmujrfqQUy_K4JXMN-db1TivdY35uB3HNFSAjCaPTWr0dOEO5Gol3l_6icYdtC5tQkQO1eGSkMtfTESh3Bk36i27KMMqmIVpYg7PUqLtrs0MLbqe-Qbdiga5aibdZLWWNU4PIn37uOvu1He1woTl8SGuQb-JLI_s2fDo57_YiM_5jiwF_68cGyjCc7BNNoeOYGacKCV72hJu-ebfqeVtb7s-HggmXYL8A8bJ9NQ4cSKROvzYeX5W1DC1lc2thdnHhhTniUfJQu6gdMpqhIYCkmAsXIx3Yi_1aphGBZkxhOCTEjIA4TiY4p4kr7m9P_uBbjIESgoDRc17AxXooPodrqXrmZu43zGJvgv_3_u0j9bB84eFei3gWxhLh_lm8J1uLzBjvr9A8OyvxVgJK25O80rYYmg1LMXKE76P2UwGPuNWTImQQ10nckPA_-ndiAUqGWnpDR-Ns7UHSZ0CCh3Q3NO3RMp6FBOR3pxiq8VIA1gY9gOBYFM6wfjLZreAcej4hA1H7292d7YHUmzBJM9nJgHHoLeLHvSJVROUbrs6c3OJ1zB5UsyaFtDd4H7JNbxCcoAidhOfE4aP-1KrMSSHNbQCCQoJa7_hSRnXPh4XS-P5AaI6pg2qe-qYU6Y1DrQ6NfKsi5cZDzZCB9SXxTJ-KedaFmdfEcNDcn7h5sd0V3oxjBWzxC6l2Rf792S47LIOhJLOTuH8LhE-OKij--sTld6g9S2-Ci5gNXYcIxP3NaSP3xdAdsoDZvCMRk9Lv65xeRDlFCvbu5cLXlYgwFosis7cu5-t1XCLi5FUxAm6zpOrNC82xJH6SxpHCg3p9zYabnXDjQl216dQTA_CHdJ9G1zRy1UajqsxhWsE5pCnO6U8tSrrTGvpCSnL1JcMx3uXcfD9mrffBphnxnK-vjapl2PKVN9jbBBFxqDtXyTOcR8cJ2urlG_g9n9WzIQvh6Ru9F62aALUljwPCWgsrlUYz1zX9wfFbZ8wwazgUzIknLb3tjND4fVOMucZ15c7GE6LOkL5HLYEA2Rj-jUmdHUVu_8e0lHrO__1s2ZHhhklFf_wyaHr6qhx4tsaY8ZroQvgu4rwRMsLzkQUAgljjez8uD5TUF_MTeQCpehynYbtfNKo_rxbfq0EaJZ9B3LFks2EqQ5OP7xBZGpuEP7xTKPkDn0g6z-SBqSNPmoREkxW35pFAJaNhZCpTou3So1mkxL8y3amO8mmEJd3I5jqkOCBrjwJcT2Ydt-Eo7XfHi_3gmf6ix8b90IIEHHs4sNQOyFRt5wgnd4V308O8g6NjrVQ2rHOk6StreBdyxf53pOepUo6f_lypmHYm5KzHKvKR2ihbNTG6uUew09pmDfeU-pOTw63nHoWnQFwlRkf8_noUw_WI3SvsZSwC5D-VRgwZlWqZSiBysYvy3AFJfFgHcyAV7zbnMrnwY_gTHR13SQ7DwOu1yNiz55rnW7yJ4M1tVvdiK08fNB_EDXypVzEQxJ42DKkCtAj5oy4CmCipw2dBL1z1acU0iYayZIUGSFzSlUgk9SuTydgTxSUi29Ol7EJTJ_CyMsTOP6hMuZ1pn4uAXOzlrMCVjflUQnjV8rxbY-CUH8ugilD_63gsUPUxUJE9LZeQGSCjLkn7ZmQ3qDun459jvPXyG1ulmPAge5GZApWqeEPHTqaWMqjD3wAGkMxQxz9hCxZcaVFPY1isldcYAFlpgrf8HKNkSeMaQyQQeEimaknC1TV3MmMQ1hu7Sxw7Fb9ZBAfxp9Y-FlbKqJOJVzVFEhSWgTedrHU7N1quuYJoSAA7hyNbbw22VGHaNzK7n2SG6lFWxSk3NELoLutdJnVDibD4pHsyeDxJSNez"
+          },
+          "time": {
+            "created": 1798699077548,
+            "completed": 1798699081961
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_b6d18fc45ff34ce49bcf9970d765e907",
+          "name": "glob",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bbf9ff4391d7e18016b35f84991b887d2b2ae878ec063d062"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "pattern": "drizzle-orm/src/**/*.ts",
+              "limit": 100
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/utils.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/subquery.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/unique-constraint.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/pg-proxy/driver.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/pg-proxy/migrator.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/pg-proxy/index.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/pg-proxy/session.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/indexes.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/view-common.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/primary-keys.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/alias.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/expo-sqlite/driver.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/expo-sqlite/migrator.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/expo-sqlite/query.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/expo-sqlite/index.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/expo-sqlite/session.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/query-builders/insert.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/query-builders/query.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/query-builders/index.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/query-builders/count.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/query-builders/delete.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/query-builders/select.types.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/query-builders/query-builder.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/query-builders/select.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/query-builders/update.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/index.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/dialect.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/session.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/table.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/view-base.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/db.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/schema.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/neon-http/driver.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/neon-http/migrator.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/neon-http/index.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/neon-http/session.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/d1/driver.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/d1/migrator.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/d1/index.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/d1/session.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/alias.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/op-sqlite/driver.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/op-sqlite/migrator.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/op-sqlite/index.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/op-sqlite/session.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/mysql-proxy/driver.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/mysql-proxy/migrator.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/mysql-proxy/index.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/mysql-proxy/session.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/pg-core/utils.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/pg-core/sequence.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/pg-core/subquery.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/pg-core/unique-constraint.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/boolean.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/mediumint.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/enum.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/datetime.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/char.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/text.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/common.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/json.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/smallint.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/varchar.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/serial.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/index.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/timestamp.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/double.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/time.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/varbinary.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/int.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/date.common.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/all.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/bigint.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/real.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/year.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/vector.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/decimal.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/custom.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/binary.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/float.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/date.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/tinyint.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/expressions.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/view.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/pglite/driver.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/pglite/migrator.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/tracing-utils.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/pglite/index.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/pglite/session.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/casing.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/pg-core/primary-keys.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/pg-core/alias.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/cache/core/index.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/cache/core/cache.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/cache/core/types.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/mysql2/driver.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/mysql2/migrator.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/mysql2/index.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/mysql2/session.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/pg-core/query-builders/refresh-materialized-view.ts\n\n(Results are truncated: showing first 100 results. Consider using a more specific path or pattern.)"
+              }
+            ],
+            "metadata": {
+              "count": 100,
+              "truncated": true
+            }
+          },
+          "time": {
+            "created": 1798699081963,
+            "ran": 1798699081967,
+            "completed": 1798699081981
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "end": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0bbf9ff4391d7e18016b35f844c1a487d2ad18a706a88b0396",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 166,
+        "output": 29,
+        "reasoning": 41,
+        "cache": {
+          "read": 10079,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cad1e111001S2P5yk5Uqr8CA9",
+      "time": {
+        "created": 1798699082005,
+        "firstToken": 1798699084216,
+        "streamed": 1798699087091,
+        "completed": 1798699087106
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Reading d1 migrator**",
+          "native": {
+            "itemId": "rs_0bbf9ff4391d7e18016b35f84bff0c87d2b3d045fabb625c18",
+            "reasoningEncryptedContent": "gAAAAABrNfhO16L7_mNOf_IcynenK7qNw14lib6n4EQ9YSMCQbmrzR3-tcEQZMWc86pEodBjiQclPsWYHGs2XFECa6j4RVWilI3CTrCKiHttLCOi88CLDnYKKw_LcMu-Ywf3sItcA9d0o0j6jAGYwLWqYsJhnZdH_AnzIkJChWF5Xc6LSxQG72EJ_DNyzZQ2NOLUkTQALkDjL5PLO8Zc1h9uory_feef7Ejo6LgiNhe0poD-i8Y6xfppzScD6j7Y37v0zUjssu5BaEK2d0sy_vw98fDctYKY5w0c-As3uxvfMFUOtGXBCrqlX8hwVZ_44XBUezeloLqnm6ULKsQfwPxRerbHFuEZidi_vuRLyenI5G3lRyGT9O4Q0fgTBO176y7Ei-OLvGeZ3N0oe6e7q9nKDYIG63TineVWom2N86rrHogZ4doK4bUWxlCMr0cdiVTC474hkqf_TOEUyeADXBHSP9LyRcmRM2pP58sHsklyruKObT9mLxBKWtwn6qobr8OXJMatCE4RXABDBRDmYYxPSPHB9Qg3-wo0sOMaVn5pH2VrePDIm-GzLbzV0J7iJPIF7SmDMm21qFe0ZBX-vHsh5W6HbX75RMIbhpjhPbjlFlInwY4MbmN8CBad_o634tFdqTSHqohMrO0nCwzg-LLp5J0xlT1l85QoZ-XgX1MXJuSGC_GH57Gi9P-8JxfcEIkfHhPRZfj5e7NezbIBt0bg2flJ2SVtZRejYzOPEyGj5yAHCz_zYOloHcDdZXE5nJvFBPjEEmamO_0AqO7CRUEDOVPa8US2REozUgfsKQqAPopMQy-xIsmwzskOGNduOQgZILY5holBI_mjM5WqczsDOlbL0EFdJTSXIzogcW_DnLKTLr4MPgt5vZJaXOQ8P0CtG93oGd7uXmXf_aN9VIzKa2jwJ5DXAvcYgZVaHZerhYyctF_TH-pK0AB2xqYeESVXs-yY_HvuPTsQS4_u80Kdeu66bnmde1N4kGSmFp-b3hRBAbFmGSgo1Ju4vkp9PbnFd8w8pB23tBWdnkGz22JUwHSSTmHA2ZeAJKEI6LshNO2gwb6y-3XBq_kWNUKgNVrmQNhnsJRzddgWoO3PWPBSWygeixdrLx0i8avTyUFOGbpgFMa2M851bPjXOTcsEZou_fwKvoPie0gYs-dC4iNPvcp0fUSR08Y4MDJj1g53rA_lx0gtx9mfv2rp99j7rRH2L6WnhOlp2XwBqfts18b71GtJHBb_w1xgDpUNB-lyYzJg2cVZHc2bp1oa_Y9FyFC_bMa_B6hdO70XFrq1OXeLi9B4H_bWOCVYvsYZ0TEhV4CiEAqHdAlkDb9TG77GUwQZbAaxWfqFVWKJlSC-xP1nlc9U_E7MpFB8Dc-pWCINgWWuH4AEvvWqo9X4f9ArjOX2iMHMF3JsHhGUjXT08l4Djkfr-7c5DkLVl0pSZhHb-NJ5cBifA_EJR_a_K6jQIyHw_J8anlOIt3K0CvNGNkcCW-IZo5I2ySkIPCU-_aAqatX7_5CWuDcAI6JEpdtWEsPSAjMRwViMlNuntuy7PnbtlnRe0raIJTW-YDDbOQvl4v5WEOjw7uBOAyehsoDzsLC0CuKUrn9Gg_O0dblP63wCuJw9tk4kbMh5ip7ayn4HcZB7XlDn9rw0SrrceF-Iy_zXbjAwNcP-9T1tT5o_PW0Os8axxDdoeyJw6lVVxYlGIa79FiIHvYLWs5-wCO9T1oidMgOR0sCXHZU93CgV45CCEy8sLf6ZtvuOHSK-kRU0EgWr2BNm9paB0DlXcH7IsjYvLR2I6jZarY3bGgKUdf-x-dt0ztgGggWFOlB7HwRRyBzWU4IQPDd29Ss002n95HIKaF8mXbe6uNSinfMYhxs5w-Qhz9LmTQpjZhvO8f7ZW5pKM5kWv3clMSsTknMrDYn55eMewz4LgMSdNXkYWsqfLQgLhnSJMQo8V4jjbXl9NOMYSBlxI_PDlgA2b97ka0LU8HKMqhd45b8fzlH9g--Gam0h1BaY24TcBnDQXgwbSDG_TKqtqfFw0xnehjs0-7mWSPkUdNRz1xhTeeLVCZgWr_SWhh979Uv13gAcOuCOmFH-f3SA-UnIGYSNhzTzc4HT9-gHV93zOCnwEBWN1H47ZiEk830YQE5G58ez9tSjgP1LIQotuxfbjDxHzxEEYHPs5cPW24hFJKGjsqwWnb3uCou87LTC-AAQfWRA0uJWcIyBCd9Ilv9fLUjJua1pyPE91HSV-DrZUt2OQHVyjIdNmdH8bAzj59CHT7I3_c3WgxspSGmbiguqh8-aeprDW5ZbrgxXC8j4bEffJqBOoyh726jd5RRUQ7rVfHxDiCg9tjOYfEDREaf34ZyDvwblHZB3tyX3nc948qza6onWKIO8MhWwv4Pgdbi06xTnV1Igmh3AhDu4z5Er_Kohjd8hSC7o7OErU6h-4v4Ewi_McwzOBYNC9kK7jso5tgXUUraTXvJuVosujN76Hjjeg1PAUiq0DFva6yaUTMnbNp0SoAGpGAv3p2Fr5Q-sc4ZrIDG004DiF-jDv_kp9AigFf6ejIsSu3NOHCZ0Oe5yQsryabZEMu4uxgfdy35EtdqAnqbM55ZhHBZsJWLSS-EB3ES6Jhv8ECyr0ylBslaFj7hoz_9mpgTKkB9ZiSjyIYpts3QCUqyHP6mEwLSszHAtkNfkvhj7hDpIzA11rVHOWt2yhRTNgPqR0z40HLm3MoMJyZP4z8RPyQ0cCF9mggEBipVs4_lavOQEppZPUGfkV5jfl_UFhuyS_1_fqPhFWiskz3L_Dh_78LHWGr7sWRrXyFQugfjhPCkJlm7A8k5k8tRzeRMcyHF-apuabgRqVMCC2aEIqxDRJUnRzYwkgsSZ9TgXEou9XbBahhjoblRFf4cWiscAAm9JDM4gRUD0zMKyewjPpCVPKd4mQMZSr8-6N9bGrRtD32RXxPMexKwTglRvR9mQ72GR8M_zIZP9lWB0F3_C8u7AUmvoA0lCcUpXvhLkRIUm1SUVdCwO4pPrsP-eqznxmyWT1tC5gTmlNO3DwvKAfQNSPtWGEZcikzLiDJoWr9zBCu-3ftK7nR5h01HdTtOBGNmbBw8wgi6654rWUhmzBLN_8BPv81EhtwLy9Jygd_mZYoaO12mkJZfoFWTrnZqGZeB-eqzVa7nau6CXWiLk_lEa8rPgM6Abgz5ycrmDw7kzWjE99U1oUC9Y9rG_HZ1rwMoZPiOmYtzF8aPEECBvsCoMPHjYIcIYd7p8sRKkZQYsCy6az4XaqQXGntn1qjDnMtJro1EMksuedB6Qr3wJ2j_a7lpvavC90ShVEHHGM-wGkkm00esk7IWpJtmD9puF6o3jdxXmBihy0RG-FKok_rjvuZf_e1cnnU_XTm5ScGH56vjqXoZUO9cazwxE-dDQUhWqz7J4Vezmoet7aEG7OB0OmZGnIfVwH1Fe6H_iYCm2hlziMqkWNBSQGs-CO_MfUT2cJm0ccu_u1lh3SCUCF6GLd7F7wRJMMKoKuPRmDlmGER8EndLzRy-o-mw6vbvzR2lXKXhZiI-sUMWxkdEwbaWqIpJ4O0OONyW_klmi_LwldnV7lgz0SnOUbnrF4rEqzsohTgXGt3TfyGEJuAj4ILoJkpQI3Fk1xygdd_FR8ugwIwWh3fbo2jRq35PZF_mmiBZPLjkDn_1sufVy8oMgbd444xFY1L-wXZ-i3JFdAmRFN3ohPsjXlsOESB2YyqydRLvPKPA3tzidGw7tmlfFseNF1KNOg4iDKB7By6rKtcaxZUnFQwpO3SGiPcP6jHSckXQQErVJztmu6Ah1hC--Ew0vwSXdCv3XaCOoNvuFFF1tIr3nqRJSwI-6SG6vMKFsx3f_Mb-Bq3eeYtM4g0IwMC0WDOGFruc="
+          },
+          "time": {
+            "created": 1798699084218,
+            "completed": 1798699087083
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_db3b5b8c5515411fbf1e52e69c39a86d",
+          "name": "read",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bbf9ff4391d7e18016b35f84eb93087d2aa51772226dbc3ea"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "path": "drizzle-orm/src/d1/migrator.ts"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Read file drizzle-orm/src/d1/migrator.ts, lines 1-49\n1: import type { MigrationConfig } from '~/migrator.ts';\n2: import { readMigrationFiles } from '~/migrator.ts';\n3: import { sql } from '~/sql/sql.ts';\n4: import type { DrizzleD1Database } from './driver.ts';\n5: \n6: export async function migrate<TSchema extends Record<string, unknown>>(\n7: \tdb: DrizzleD1Database<TSchema>,\n8: \tconfig: MigrationConfig,\n9: ) {\n10: \tconst migrations = readMigrationFiles(config);\n11: \tconst migrationsTable = config.migrationsTable ?? '__drizzle_migrations';\n12: \n13: \tconst migrationTableCreate = sql`\n14: \t\tCREATE TABLE IF NOT EXISTS ${sql.identifier(migrationsTable)} (\n15: \t\t\tid SERIAL PRIMARY KEY,\n16: \t\t\thash text NOT NULL,\n17: \t\t\tcreated_at numeric\n18: \t\t)\n19: \t`;\n20: \tawait db.session.run(migrationTableCreate);\n21: \n22: \tconst dbMigrations = await db.values<[number, string, string]>(\n23: \t\tsql`SELECT id, hash, created_at FROM ${sql.identifier(migrationsTable)} ORDER BY created_at DESC LIMIT 1`,\n24: \t);\n25: \n26: \tconst lastDbMigration = dbMigrations[0] ?? undefined;\n27: \n28: \tconst statementToBatch = [];\n29: \n30: \tfor (const migration of migrations) {\n31: \t\tif (!lastDbMigration || Number(lastDbMigration[2])! < migration.folderMillis) {\n32: \t\t\tfor (const stmt of migration.sql) {\n33: \t\t\t\tstatementToBatch.push(db.run(sql.raw(stmt)));\n34: \t\t\t}\n35: \n36: \t\t\tstatementToBatch.push(\n37: \t\t\t\tdb.run(\n38: \t\t\t\t\tsql`INSERT INTO ${sql.identifier(migrationsTable)} (\"hash\", \"created_at\") VALUES(${\n39: \t\t\t\t\t\tsql.raw(`'${migration.hash}'`)\n40: \t\t\t\t\t}, ${sql.raw(`${migration.folderMillis}`)})`,\n41: \t\t\t\t),\n42: \t\t\t);\n43: \t\t}\n44: \t}\n45: \n46: \tif (statementToBatch.length > 0) {\n47: \t\tawait db.session.batch(statementToBatch);\n48: \t}\n49: }"
+              }
+            ],
+            "metadata": {
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798699087085,
+            "ran": 1798699087088,
+            "completed": 1798699087097
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "end": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0bbf9ff4391d7e18016b35f84ab00087d281a2badf43ff5878",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 2978,
+        "output": 29,
+        "reasoning": 17,
+        "cache": {
+          "read": 10242,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cad1f50d001xk11EkbR5uo6hF",
+      "time": {
+        "created": 1798699087120,
+        "firstToken": 1798699088312,
+        "streamed": 1798699095760,
+        "completed": 1798699095959
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Inspecting D1 session**",
+          "native": {
+            "itemId": "rs_0bbf9ff4391d7e18016b35f8501bd087d2917e8c57152f7a86",
+            "reasoningEncryptedContent": "gAAAAABrNfhXNsDyFtM8C9L3feR0fa5FK65AaAqkMCgrCzpofH0w54ySiyqBiNQ-i7DbO6tN4Bueu0pdsiRVkWSu3DNxRHfC88iwdTUdsYi4nSHjY8PDWZ5InvvFI_XlMJywLbLJY8mJkVcWBj3BMgX9JAdpR1WuDgv9KbaBy36Xc0e3c3LFGqfS2n8wcIbI1LBR0-jV0nVH3PEkA9hNp-bfeIZQPjFVRQSdSchf-i9u85-CGu4KAIkDkzChKrBDvvFymu-j73iMBP2-E31NG8n3waKB240tjt79RRl0I1jZYT7BylR8cMhTfjkFse7oraftQUzNDxsIUYa9mD8nlA6rjaea9QQIchIRMgqpiwVZLFBQ07IQ7HZ9mdb_ijGyG7HCr0eNFtyNCrz0mGKjhWQgjj1xNM8U_TOMY_cL7Agge2N-n52F_2GJsdiEJqW0XMwNmzcQD2X_xcOFywTkRtC0HxlYkWgu_WnEuTY9SAnXSWcYFRFSWmqBIkSRmErTol600KTyQbgGFpu2F5LXSHV21w4XfsAcBUKN-WmXU8j_mlHLO4DdXWmupolSuPmObgVhqU88Ak6MrrZwkGgswBny9YZzoyuq92eOKy5Wnsou6ohU-NnD4-qzTTEunjWtl1hjjsyx4gXevUiM81tpRGeeT_N__zjoCTfiLWRO2sC2Fbtjj-xeOCBGPsbolQyztbh-kjbvcRVL7cYNPrD6nc7ebEl56rFk_doEM41HUG2iRmXF4PEdAoA7Q5b-siE7l1Yj6nk77hyNMXiQVPZbTmOXQ637QzHxaCtycuWx4TPX7coPbXp8971B-OUM328q0ZZgMbaj0NyJddnG8uFMr1CUzI6X3fMp1yYtzx_gFCjZH3SZLNlkBdhQbN7Yjd9KAMJ76gznwDoY3Kh9QEPEqtaGaynlqv8vAwxHoVjXtbWB4GfHhOkfS90De0fxrLHXUTEjku4OxG4qngxjH5jiVpHbAdbGxZoNBINq9ULyMrsEB82kfUNqYh210Ii80LDnnhFqi6qv4k1d2NqnLNKoZASMjMtQ60An56bTLTGLP675yHb-JSiVQNxN1BuCbLBScl6br-Y2ALYCAt-8PcZ2DYXOUzRAbMelHx3rw47hkR9HYxi0vcBmTLppdy7b05b-iteUr5po4UWjQv8ykjDhZIaiTkbtlBd5sI9Rp_4XrFFg-d-JSW7pTGMel-gZkVPNsRUA7Ei75ALVueDw3K8UlSGIQus5WiC7v4bV6EwPiDPG82FWL6gC-7Jnkm-xCAezxG5s0DxdIQsu40VO28M2PM2OWDEdY9qeZWdb-8ZkGzMrPW09zdZHvbWX1ezQcqfX7yeZ3gj-dd94g7wWxMCMyQ0j5Z2QzOcSggtQuhK8Avrp9G0PGB4wI1q4R4lW2Vtr-90cNC64cPcspHNz2yHQsImYgbXc0C6JmMnto9nP59--r1NGfTdvpHY9CFVfINfiYb4kX3qMa8akuANUmu_oTNag-d1vS62DjW26hnXvS--WYSyRo92CagC21VLqCb7XNxsWyzkJfiLXieexRiczZsgiPlQoolGx6mvUkqjb2rPIFDYTov98n6JDeRUZxfc22SmdCLSZSOSW8-PxXriA23A9KohbxrRryS3kSDGhtxN3XSmF__CVb6AtrfLjFSAgR0lRWsP6LCp14EpUYYHfWm8pN7f-P06UBrvVteEhN1pj_7YmCubbSF3v_Ky4mzBWwdq5B9Wnx4URBjM8Cp7xGH5irCkVjUzOp3n024t-fTsBv4j4KyB7kR2kHDBXIJVKSyyojOOYhtWoI7XXV3KMXCxRyT-UJTgqjO3eBELGavdy7tYTex4IOkr3OZtFqeP8GBAUWZeLRgJY6fo9UxDLztz3Uwve1hTAHqDtfkIMKQDEfoj0zRjo4K2ve9G5ljabAvoJuDCdvNBKf97QbKJ8MfrRx_I6ZLSG7mwgA1T1rLVWADHaf9hGFZrwIU4iVpJ9p5EsS4yJ7XO71cgZtmc3I8dpRXr_btLggg9KgTgjDx18yVhce0d5669mhX4goBdI2cBMkCQjvvPEnnnvL0vt_scoLw1ThvVPvm3mdyjjzSBYbQPo2_Ifl-LDSAyK3krm2C0V3Tf86umz48Ik2umsLxYPro_SdDCzzejd-ty05w7dBCNbhH-iLqBfjJ93K8sYH5evKDlG-gPFcNuIym-wb7IoA5o3iwfRAmk8Z3hDSoEsExrTEPtZxHdNWXUpOlMSOjgTunxCQEJbnKK2DL4wWF-pkFNGmsCoJU0wI5a1Yu-1up6FEJ2hLNnajSliXwqI8cSH6cpho4PdRTK8yrZbTxsQAmpyz7SQ8juC5VWzlytzUlHstgGd-E683CSBhdc8-f2MXsiLNl71cgrRyE5jkuAtjibOxAVpE3m1egjOjG3JtlT1wsaQ_3b4aUaxSxIcTwCcM-VRfbh3NbfKazJPg_QwGd-WLY3ax28JbFDJUS4Bto2kmlh6zrOqsFvGLaPNqAodxkapW6_xeP2XdK2ARtiknf3WyiwEg1dH4HI6sxk0tqfwJRKfKkE7ecM4ZwdnLD3ZsstZQzuu75GtIf_gfsa-7iNg3AwJpoGEYHl-EQcnl7ZdpThcXyvvHoBTEwSa4T08wYkVSn70U56kH33gb-Uc92A3L7XbKghv9xgBhOJxCqTK-n5BJ9LRIDoMAjxj-roShlCxMfHM9w6dkE7476oYKRxoCAvWWwKA-nMiZm71WDjS6dE2xpWR4tsXNaWcvNEz1C7y2_FBVXrZFvWMBQgwVe3duahXOGb-6W2-DNByfuYvQBD8QEBRLNQnHqqW1BrFDzpNMXusi__QRmIeEiZMgVmUS6j6TQevrJV_mEfUv2D9XajF9cdatdmirgEjM5z7U65j6hBqHttxsWoP4Y9hJ_UoR_9c3fsdbhCpBZ24QsIOfXkZ-osUDGSMJztxEs_YxqmW3HKgcebTpsLagiYXCghX7L7rh7ifbo0Z54mzeIC4fKmpDHE9KI6z46DxCNlIMyIM4C8Hdwsye9js0OUMz6Vv-3v_n1Yzq-wBKI38HZunVEmPFmMEjPWb7pqhWFarxwdbVM-vvXH0cnjTGTQuePyGIjbiF_DbZikG-3tFSL1gOfAU2cA8V3oCY8c6NdNHO3y67ybDTg7YohJUVVnnYwAO8BGQyt8VibVpdE2Bc9OynS94vrYlMB42mL8_ue3hPAPbmtBzH2WP3I6EM3XRID0FNBQrDft9C1rbZJPRA6X0qCiJDG9eEYIAIejKmC_FxGYn4-NcivDNXSwiwsokOb-RH4XTYViVnohoUotnv8C7PDLpfV9OOVR9ijYE7Cb6gKVYIa7Jk5ZTv2aDerP5RtLCCh5AVTiX_nTXeLoW39GFxYbRDNo1xgvCmTYIiibmRrVDUOlf_uWwrwB4DAwwOgDjuvPQiJ-thD2isxISWAdVtEheBfp_UuyJ6X3JFtFWz1GR0sSexGLZXryJoLSSpKajSD9CGNqfvYh2E_PrhI2QsUf3bdlO9ZeTYAi5GI9avgFR2fb0nnLObv_IxtHhP9Un5pTIMn5AOOk_JxXVFHYHB199pyv0zcH5ch-ZDzJ-PQtR2aIl5AsnFtwg_NjcVt8SIeozRp0-pMgaFM2OqkOrR-hZeMEDdFTJiNCT2AHhu2Y9_DwSc4fq9E7AEnmWriKYjTYnMScH1x3REM5GLKC78y2WaxSqPB6SBOBIj4mNwOa_DTz14Mhjjjs7sGS7mDTXyyMbiY4KekQh0Qgbb-8Up0krICEr_kKqVQH7NXvG3i1P3vkvZDNRCokonYauZXAr-noi6rWIdas2mS-mgNaku0XfrsrEg2vN7vzQUBCopTXalBexPUOTd_SLijk-Timn4pt7xipnfnOumEc6dVBdMretioAewFKLIfiulSHc6OhNTXl8zihaRuj2SFxofxMHeNWV76IrbCkY_78VkpHTJKf1fz6EMwdvS8kwx5kTDL66TOxRtNfyqvaT8VKzwrhpoltiMDMov7xax8ucdteeZgPeDUuAiqlDFMHqB4LGHsIcjgThM00yifNoo4RdaBCeF4nq4lu-sv2xs-ZsLwf5KCW7vlAW0-4b3R6QXcy_M70vZM5By7dkY2h7GfhBSNIh2MA5cw=="
+          },
+          "time": {
+            "created": 1798699088313,
+            "completed": 1798699095694
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_5b4038d7b56d4a56ac943622c19afd5e",
+          "name": "read",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bbf9ff4391d7e18016b35f857891487d2aa4fffc59e174002"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "path": "drizzle-orm/src/d1/session.ts"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Read file drizzle-orm/src/d1/session.ts, lines 1-289\n1: /// <reference types=\"@cloudflare/workers-types\" />\n2: \n3: import type { BatchItem } from '~/batch.ts';\n4: import { type Cache, NoopCache } from '~/cache/core/index.ts';\n5: import type { WithCacheConfig } from '~/cache/core/types.ts';\n6: import { entityKind } from '~/entity.ts';\n7: import type { Logger } from '~/logger.ts';\n8: import { NoopLogger } from '~/logger.ts';\n9: import type { RelationalSchemaConfig, TablesRelationalConfig } from '~/relations.ts';\n10: import type { PreparedQuery } from '~/session.ts';\n11: import { fillPlaceholders, type Query, sql } from '~/sql/sql.ts';\n12: import type { SQLiteAsyncDialect } from '~/sqlite-core/dialect.ts';\n13: import { SQLiteTransaction } from '~/sqlite-core/index.ts';\n14: import type { SelectedFieldsOrdered } from '~/sqlite-core/query-builders/select.types.ts';\n15: import type {\n16: \tPreparedQueryConfig as PreparedQueryConfigBase,\n17: \tSQLiteExecuteMethod,\n18: \tSQLiteTransactionConfig,\n19: } from '~/sqlite-core/session.ts';\n20: import { SQLitePreparedQuery, SQLiteSession } from '~/sqlite-core/session.ts';\n21: import { mapResultRow } from '~/utils.ts';\n22: \n23: export interface SQLiteD1SessionOptions {\n24: \tlogger?: Logger;\n25: \tcache?: Cache;\n26: }\n27: \n28: type PreparedQueryConfig = Omit<PreparedQueryConfigBase, 'statement' | 'run'>;\n29: \n30: export class SQLiteD1Session<\n31: \tTFullSchema extends Record<string, unknown>,\n32: \tTSchema extends TablesRelationalConfig,\n33: > extends SQLiteSession<'async', D1Result, TFullSchema, TSchema> {\n34: \tstatic override readonly [entityKind]: string = 'SQLiteD1Session';\n35: \n36: \tprivate logger: Logger;\n37: \tprivate cache: Cache;\n38: \n39: \tconstructor(\n40: \t\tprivate client: D1Database,\n41: \t\tdialect: SQLiteAsyncDialect,\n42: \t\tprivate schema: RelationalSchemaConfig<TSchema> | undefined,\n43: \t\tprivate options: SQLiteD1SessionOptions = {},\n44: \t) {\n45: \t\tsuper(dialect);\n46: \t\tthis.logger = options.logger ?? new NoopLogger();\n47: \t\tthis.cache = options.cache ?? new NoopCache();\n48: \t}\n49: \n50: \tprepareQuery(\n51: \t\tquery: Query,\n52: \t\tfields: SelectedFieldsOrdered | undefined,\n53: \t\texecuteMethod: SQLiteExecuteMethod,\n54: \t\tisResponseInArrayMode: boolean,\n55: \t\tcustomResultMapper?: (rows: unknown[][]) => unknown,\n56: \t\tqueryMetadata?: {\n57: \t\t\ttype: 'select' | 'update' | 'delete' | 'insert';\n58: \t\t\ttables: string[];\n59: \t\t},\n60: \t\tcacheConfig?: WithCacheConfig,\n61: \t): D1PreparedQuery {\n62: \t\tconst stmt = this.client.prepare(query.sql);\n63: \t\treturn new D1PreparedQuery(\n64: \t\t\tstmt,\n65: \t\t\tquery,\n66: \t\t\tthis.logger,\n67: \t\t\tthis.cache,\n68: \t\t\tqueryMetadata,\n69: \t\t\tcacheConfig,\n70: \t\t\tfields,\n71: \t\t\texecuteMethod,\n72: \t\t\tisResponseInArrayMode,\n73: \t\t\tcustomResultMapper,\n74: \t\t);\n75: \t}\n76: \n77: \tasync batch<T extends BatchItem<'sqlite'>[] | readonly BatchItem<'sqlite'>[]>(queries: T) {\n78: \t\tconst preparedQueries: PreparedQuery[] = [];\n79: \t\tconst builtQueries: D1PreparedStatement[] = [];\n80: \n81: \t\tfor (const query of queries) {\n82: \t\t\tconst preparedQuery = query._prepare();\n83: \t\t\tconst builtQuery = preparedQuery.getQuery();\n84: \t\t\tpreparedQueries.push(preparedQuery);\n85: \t\t\tif (builtQuery.params.length > 0) {\n86: \t\t\t\tbuiltQueries.push((preparedQuery as D1PreparedQuery).stmt.bind(...builtQuery.params));\n87: \t\t\t} else {\n88: \t\t\t\tconst builtQuery = preparedQuery.getQuery();\n89: \t\t\t\tbuiltQueries.push(\n90: \t\t\t\t\tthis.client.prepare(builtQuery.sql).bind(...builtQuery.params),\n91: \t\t\t\t);\n92: \t\t\t}\n93: \t\t}\n94: \n95: \t\tconst batchResults = await this.client.batch<any>(builtQueries);\n96: \t\treturn batchResults.map((result, i) => preparedQueries[i]!.mapResult(result, true));\n97: \t}\n98: \n99: \toverride extractRawAllValueFromBatchResult(result: unknown): unknown {\n100: \t\treturn (result as D1Result).results;\n101: \t}\n102: \n103: \toverride extractRawGetValueFromBatchResult(result: unknown): unknown {\n104: \t\treturn (result as D1Result).results[0];\n105: \t}\n106: \n107: \toverride extractRawValuesValueFromBatchResult(result: unknown): unknown {\n108: \t\treturn d1ToRawMapping((result as D1Result).results);\n109: \t}\n110: \n111: \toverride async transaction<T>(\n112: \t\ttransaction: (tx: D1Transaction<TFullSchema, TSchema>) => T | Promise<T>,\n113: \t\tconfig?: SQLiteTransactionConfig,\n114: \t): Promise<T> {\n115: \t\tconst tx = new D1Transaction('async', this.dialect, this, this.schema);\n116: \t\tawait this.run(sql.raw(`begin${config?.behavior ? ' ' + config.behavior : ''}`));\n117: \t\ttry {\n118: \t\t\tconst result = await transaction(tx);\n119: \t\t\tawait this.run(sql`commit`);\n120: \t\t\treturn result;\n121: \t\t} catch (err) {\n122: \t\t\tawait this.run(sql`rollback`);\n123: \t\t\tthrow err;\n124: \t\t}\n125: \t}\n126: }\n127: \n128: export class D1Transaction<\n129: \tTFullSchema extends Record<string, unknown>,\n130: \tTSchema extends TablesRelationalConfig,\n131: > extends SQLiteTransaction<'async', D1Result, TFullSchema, TSchema> {\n132: \tstatic override readonly [entityKind]: string = 'D1Transaction';\n133: \n134: \toverride async transaction<T>(transaction: (tx: D1Transaction<TFullSchema, TSchema>) => Promise<T>): Promise<T> {\n135: \t\tconst savepointName = `sp${this.nestedIndex}`;\n136: \t\tconst tx = new D1Transaction('async', this.dialect, this.session, this.schema, this.nestedIndex + 1);\n137: \t\tawait this.session.run(sql.raw(`savepoint ${savepointName}`));\n138: \t\ttry {\n139: \t\t\tconst result = await transaction(tx);\n140: \t\t\tawait this.session.run(sql.raw(`release savepoint ${savepointName}`));\n141: \t\t\treturn result;\n142: \t\t} catch (err) {\n143: \t\t\tawait this.session.run(sql.raw(`rollback to savepoint ${savepointName}`));\n144: \t\t\tthrow err;\n145: \t\t}\n146: \t}\n147: }\n148: \n149: /**\n150:  * This function was taken from the D1 implementation: https://github.com/cloudflare/workerd/blob/4aae9f4c7ae30a59a88ca868c4aff88bda85c956/src/cloudflare/internal/d1-api.ts#L287\n151:  * It may cause issues with duplicated column names in join queries, which should be fixed on the D1 side.\n152:  * @param results\n153:  * @returns\n154:  */\n155: function d1ToRawMapping(results: any) {\n156: \tconst rows: unknown[][] = [];\n157: \tfor (const row of results) {\n158: \t\tconst entry = Object.keys(row).map((k) => row[k]);\n159: \t\trows.push(entry);\n160: \t}\n161: \treturn rows;\n162: }\n163: \n164: export class D1PreparedQuery<T extends PreparedQueryConfig = PreparedQueryConfig> extends SQLitePreparedQuery<\n165: \t{ type: 'async'; run: D1Response; all: T['all']; get: T['get']; values: T['values']; execute: T['execute'] }\n166: > {\n167: \tstatic override readonly [entityKind]: string = 'D1PreparedQuery';\n168: \n169: \t/** @internal */\n170: \tcustomResultMapper?: (rows: unknown[][], mapColumnValue?: (value: unknown) => unknown) => unknown;\n171: \n172: \t/** @internal */\n173: \tfields?: SelectedFieldsOrdered;\n174: \n175: \t/** @internal */\n176: \tstmt: D1PreparedStatement;\n177: \n178: \tconstructor(\n179: \t\tstmt: D1PreparedStatement,\n180: \t\tquery: Query,\n181: \t\tprivate logger: Logger,\n182: \t\tcache: Cache,\n183: \t\tqueryMetadata: {\n184: \t\t\ttype: 'select' | 'update' | 'delete' | 'insert';\n185: \t\t\ttables: string[];\n186: \t\t} | undefined,\n187: \t\tcacheConfig: WithCacheConfig | undefined,\n188: \t\tfields: SelectedFieldsOrdered | undefined,\n189: \t\texecuteMethod: SQLiteExecuteMethod,\n190: \t\tprivate _isResponseInArrayMode: boolean,\n191: \t\tcustomResultMapper?: (rows: unknown[][]) => unknown,\n192: \t) {\n193: \t\tsuper('async', executeMethod, query, cache, queryMetadata, cacheConfig);\n194: \t\tthis.customResultMapper = customResultMapper;\n195: \t\tthis.fields = fields;\n196: \t\tthis.stmt = stmt;\n197: \t}\n198: \n199: \tasync run(placeholderValues?: Record<string, unknown>): Promise<D1Response> {\n200: \t\tconst params = fillPlaceholders(this.query.params, placeholderValues ?? {});\n201: \t\tthis.logger.logQuery(this.query.sql, params);\n202: \t\treturn await this.queryWithCache(this.query.sql, params, async () => {\n203: \t\t\treturn this.stmt.bind(...params).run();\n204: \t\t});\n205: \t}\n206: \n207: \tasync all(placeholderValues?: Record<string, unknown>): Promise<T['all']> {\n208: \t\tconst { fields, query, logger, stmt, customResultMapper } = this;\n209: \t\tif (!fields && !customResultMapper) {\n210: \t\t\tconst params = fillPlaceholders(query.params, placeholderValues ?? {});\n211: \t\t\tlogger.logQuery(query.sql, params);\n212: \t\t\treturn await this.queryWithCache(query.sql, params, async () => {\n213: \t\t\t\treturn stmt.bind(...params).all().then(({ results }) => this.mapAllResult(results!));\n214: \t\t\t});\n215: \t\t}\n216: \n217: \t\tconst rows = await this.values(placeholderValues);\n218: \n219: \t\treturn this.mapAllResult(rows);\n220: \t}\n221: \n222: \toverride mapAllResult(rows: unknown, isFromBatch?: boolean): unknown {\n223: \t\tif (isFromBatch) {\n224: \t\t\trows = d1ToRawMapping((rows as D1Result).results);\n225: \t\t}\n226: \n227: \t\tif (!this.fields && !this.customResultMapper) {\n228: \t\t\treturn rows;\n229: \t\t}\n230: \n231: \t\tif (this.customResultMapper) {\n232: \t\t\treturn this.customResultMapper(rows as unknown[][]);\n233: \t\t}\n234: \n235: \t\treturn (rows as unknown[][]).map((row) => mapResultRow(this.fields!, row, this.joinsNotNullableMap));\n236: \t}\n237: \n238: \tasync get(placeholderValues?: Record<string, unknown>): Promise<T['get']> {\n239: \t\tconst { fields, joinsNotNullableMap, query, logger, stmt, customResultMapper } = this;\n240: \t\tif (!fields && !customResultMapper) {\n241: \t\t\tconst params = fillPlaceholders(query.params, placeholderValues ?? {});\n242: \t\t\tlogger.logQuery(query.sql, params);\n243: \t\t\treturn await this.queryWithCache(query.sql, params, async () => {\n244: \t\t\t\treturn stmt.bind(...params).all().then(({ results }) => results![0]);\n245: \t\t\t});\n246: \t\t}\n247: \n248: \t\tconst rows = await this.values(placeholderValues);\n249: \n250: \t\tif (!rows[0]) {\n251: \t\t\treturn undefined;\n252: \t\t}\n253: \n254: \t\tif (customResultMapper) {\n255: \t\t\treturn customResultMapper(rows) as T['all'];\n256: \t\t}\n257: \n258: \t\treturn mapResultRow(fields!, rows[0], joinsNotNullableMap);\n259: \t}\n260: \n261: \toverride mapGetResult(result: unknown, isFromBatch?: boolean): unknown {\n262: \t\tif (isFromBatch) {\n263: \t\t\tresult = d1ToRawMapping((result as D1Result).results)[0];\n264: \t\t}\n265: \n266: \t\tif (!this.fields && !this.customResultMapper) {\n267: \t\t\treturn result;\n268: \t\t}\n269: \n270: \t\tif (this.customResultMapper) {\n271: \t\t\treturn this.customResultMapper([result as unknown[]]) as T['all'];\n272: \t\t}\n273: \n274: \t\treturn mapResultRow(this.fields!, result as unknown[], this.joinsNotNullableMap);\n275: \t}\n276: \n277: \tasync values<T extends any[] = unknown[]>(placeholderValues?: Record<string, unknown>): Promise<T[]> {\n278: \t\tconst params = fillPlaceholders(this.query.params, placeholderValues ?? {});\n279: \t\tthis.logger.logQuery(this.query.sql, params);\n280: \t\treturn await this.queryWithCache(this.query.sql, params, async () => {\n281: \t\t\treturn this.stmt.bind(...params).raw();\n282: \t\t});\n283: \t}\n284: \n285: \t/** @internal */\n286: \tisResponseInArrayMode(): boolean {\n287: \t\treturn this._isResponseInArrayMode;\n288: \t}\n289: }"
+              }
+            ],
+            "metadata": {
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798699095738,
+            "ran": 1798699095742,
+            "completed": 1798699095936
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_2d365c12b16844dabce6746ef6c9c99f",
+          "name": "read",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bbf9ff4391d7e18016b35f8578a6c87d2a8932a4a53ccfa2c"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "path": "drizzle-orm/src/d1/driver.ts"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Read file drizzle-orm/src/d1/driver.ts, lines 1-78\n1: /// <reference types=\"@cloudflare/workers-types\" />\n2: import type { D1Database as MiniflareD1Database } from '@miniflare/d1';\n3: import type { BatchItem, BatchResponse } from '~/batch.ts';\n4: import { entityKind } from '~/entity.ts';\n5: import { DefaultLogger } from '~/logger.ts';\n6: import {\n7: \tcreateTableRelationsHelpers,\n8: \textractTablesRelationalConfig,\n9: \ttype ExtractTablesWithRelations,\n10: \ttype RelationalSchemaConfig,\n11: \ttype TablesRelationalConfig,\n12: } from '~/relations.ts';\n13: import { BaseSQLiteDatabase } from '~/sqlite-core/db.ts';\n14: import { SQLiteAsyncDialect } from '~/sqlite-core/dialect.ts';\n15: import type { DrizzleConfig, IfNotImported } from '~/utils.ts';\n16: import { SQLiteD1Session } from './session.ts';\n17: \n18: export type AnyD1Database = IfNotImported<\n19: \tD1Database,\n20: \tMiniflareD1Database,\n21: \tD1Database | IfNotImported<MiniflareD1Database, never, MiniflareD1Database>\n22: >;\n23: \n24: export class DrizzleD1Database<\n25: \tTSchema extends Record<string, unknown> = Record<string, never>,\n26: > extends BaseSQLiteDatabase<'async', D1Result, TSchema> {\n27: \tstatic override readonly [entityKind]: string = 'D1Database';\n28: \n29: \t/** @internal */\n30: \tdeclare readonly session: SQLiteD1Session<TSchema, ExtractTablesWithRelations<TSchema>>;\n31: \n32: \tasync batch<U extends BatchItem<'sqlite'>, T extends Readonly<[U, ...U[]]>>(\n33: \t\tbatch: T,\n34: \t): Promise<BatchResponse<T>> {\n35: \t\treturn this.session.batch(batch) as Promise<BatchResponse<T>>;\n36: \t}\n37: }\n38: \n39: export function drizzle<\n40: \tTSchema extends Record<string, unknown> = Record<string, never>,\n41: \tTClient extends AnyD1Database = AnyD1Database,\n42: >(\n43: \tclient: TClient,\n44: \tconfig: DrizzleConfig<TSchema> = {},\n45: ): DrizzleD1Database<TSchema> & {\n46: \t$client: TClient;\n47: } {\n48: \tconst dialect = new SQLiteAsyncDialect({ casing: config.casing });\n49: \tlet logger;\n50: \tif (config.logger === true) {\n51: \t\tlogger = new DefaultLogger();\n52: \t} else if (config.logger !== false) {\n53: \t\tlogger = config.logger;\n54: \t}\n55: \n56: \tlet schema: RelationalSchemaConfig<TablesRelationalConfig> | undefined;\n57: \tif (config.schema) {\n58: \t\tconst tablesConfig = extractTablesRelationalConfig(\n59: \t\t\tconfig.schema,\n60: \t\t\tcreateTableRelationsHelpers,\n61: \t\t);\n62: \t\tschema = {\n63: \t\t\tfullSchema: config.schema,\n64: \t\t\tschema: tablesConfig.tables,\n65: \t\t\ttableNamesMap: tablesConfig.tableNamesMap,\n66: \t\t};\n67: \t}\n68: \n69: \tconst session = new SQLiteD1Session(client as D1Database, dialect, schema, { logger, cache: config.cache });\n70: \tconst db = new DrizzleD1Database('async', dialect, session, schema) as DrizzleD1Database<TSchema>;\n71: \t(<any> db).$client = client;\n72: \t(<any> db).$cache = config.cache;\n73: \tif ((<any> db).$cache) {\n74: \t\t(<any> db).$cache['invalidate'] = config.cache?.onMutate;\n75: \t}\n76: \n77: \treturn db as any;\n78: }"
+              }
+            ],
+            "metadata": {
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798699095744,
+            "ran": 1798699095750,
+            "completed": 1798699095949
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_ced1a40bfcc14ca1b12bc89c8ee87a31",
+          "name": "read",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bbf9ff4391d7e18016b35f8578a6c87d2a247a0397be6a4da"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "path": "drizzle-orm/src/libsql/migrator.ts"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Read file drizzle-orm/src/libsql/migrator.ts, lines 1-47\n1: import type { MigrationConfig } from '~/migrator.ts';\n2: import { readMigrationFiles } from '~/migrator.ts';\n3: import { sql } from '~/sql/sql.ts';\n4: import type { LibSQLDatabase } from './driver.ts';\n5: \n6: export async function migrate<TSchema extends Record<string, unknown>>(\n7: \tdb: LibSQLDatabase<TSchema>,\n8: \tconfig: MigrationConfig,\n9: ) {\n10: \tconst migrations = readMigrationFiles(config);\n11: \tconst migrationsTable = config.migrationsTable ?? '__drizzle_migrations';\n12: \n13: \tconst migrationTableCreate = sql`\n14: \t\tCREATE TABLE IF NOT EXISTS ${sql.identifier(migrationsTable)} (\n15: \t\t\tid SERIAL PRIMARY KEY,\n16: \t\t\thash text NOT NULL,\n17: \t\t\tcreated_at numeric\n18: \t\t)\n19: \t`;\n20: \tawait db.session.run(migrationTableCreate);\n21: \n22: \tconst dbMigrations = await db.values<[number, string, string]>(\n23: \t\tsql`SELECT id, hash, created_at FROM ${sql.identifier(migrationsTable)} ORDER BY created_at DESC LIMIT 1`,\n24: \t);\n25: \n26: \tconst lastDbMigration = dbMigrations[0] ?? undefined;\n27: \n28: \tconst statementToBatch = [];\n29: \n30: \tfor (const migration of migrations) {\n31: \t\tif (!lastDbMigration || Number(lastDbMigration[2])! < migration.folderMillis) {\n32: \t\t\tfor (const stmt of migration.sql) {\n33: \t\t\t\tstatementToBatch.push(db.run(sql.raw(stmt)));\n34: \t\t\t}\n35: \n36: \t\t\tstatementToBatch.push(\n37: \t\t\t\tdb.run(\n38: \t\t\t\t\tsql`INSERT INTO ${\n39: \t\t\t\t\t\tsql.identifier(migrationsTable)\n40: \t\t\t\t\t} (\"hash\", \"created_at\") VALUES(${migration.hash}, ${migration.folderMillis})`,\n41: \t\t\t\t),\n42: \t\t\t);\n43: \t\t}\n44: \t}\n45: \n46: \tawait db.session.migrate(statementToBatch);\n47: }"
+              }
+            ],
+            "metadata": {
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798699095753,
+            "ran": 1798699095757,
+            "completed": 1798699095772
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "end": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0bbf9ff4391d7e18016b35f84fb99087d2b53ff96bcf4e3c89",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 564,
+        "output": 88,
+        "reasoning": 26,
+        "cache": {
+          "read": 13217,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cad217a20011vUjajC4HjwnJM",
+      "time": {
+        "created": 1798699095975,
+        "firstToken": 1798699097941,
+        "streamed": 1798699103131,
+        "completed": 1798699103140
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Inspecting SQLite run definitions**",
+          "native": {
+            "itemId": "rs_0bbf9ff4391d7e18016b35f859999087d2b80493bc2f205729",
+            "reasoningEncryptedContent": "gAAAAABrNfheOSI-eC9JBghzqNs5Z5u3jfitYG1Ft-u2DsIaKOV6d8nqrvOxNp3_tNYjdXZ8fjl6rP0MB4pYrOXEvpGRQqDOlXAZg4UwVMo7p3AiMDzNXpKtsAw3LIdhnwo6rhLkukbb2bSwbrgwmR4y1-zlILBU_4DaBwIN_ldZ5fvZRocczYu4_qakobNTMJlN3g-DSReiJtSFnIdW70IbMQCrUxsZ4tkAO08npNSEKpUut9VudpS6HW-u2AIXHfrcWWwjcnEd4sRs_EDapO645-SiGR281HwyrRVH5M5qG_AzWCGfWKrrq-MLZeFzEmjpnSoBPTp7YcWnTWO-bdaGs3rUGmcE7DxW34gWri8BzAToya3_4GXOe9GhAmEjSLWbgXZZ51OwJKLVf5ofRmjqh2owTnio9mX9WWNX-6w_dGLQY9pfpRCIWKbvMGUEvFHbOla2PzHLfrITIglEyUSADgX7xRmw8Bg0OdVZV9BZVcvsfUOX4Eq5xE3c1eIup9z8wAKlwNLPmkoQCRNkb5u7eTpIp-hAHw3oOQTvCnMZ2EVw4mKTlnCQvTWRDptpgiNLtqMis953teQZC2rsBlzeIaUCW2v-zu7FwxdpIB1rEIDP98Xl1lY-QMbfgzsub_Est8pW4_KE37UYa-LvrRjgG4HghqJD6MQEVj9sNiQe6yJabC1DI6l1jL4kLLUnYd7XlQjyXnNbj_KG45o7xEvx_akgLsGQVmLBn7X79GjnLptDtdvcV4B69MV8SiUE_DFGoeG0K6twYsZ-aVdIO-L35DhJ_GCAHON4QvLVcOYD0IzWk8M6Iz9tR8EVkbXLngBfqqXoAILrlbTUpoRLUbfiupuDXSWINW8xBVLUI9AUt_GwGSueXRiD0XnyWOC_gIBDQr0De4X_bGtzL8dYnCB56WN-4XIu5gLceV7VsAJHAU3xtqRx3iPylLMdciqTdDs_NM8tYawyvfwDhvDfiej-aBTzFWlZTyq2yzsHDKJS-dV5jU67YTHYnwG-R6dmA1u5pbW1UgN8FB7KDt0qLgT4aVnstjNvCxvJCXg-nKyiwgHYNIpcnm7BorSbD31jiGGw6VUwxNczvYXWDUOnmswALxes6fye8lVU3KPwiESDOKWYGnRGFtvQPldMo4xzlu0jEQJwqg6l0-gOxMXrOebL-b2-U1FHPtg0fWIYLfhL9RVXx91zoVcDzZiIm-gdynqcuztS0GhIZasYDNy0seJ6AY5LvHHdDKghQp5MaGUmyXuVGzRIWpabvSPOAZ99YBJvaG6tcybe78XhddPNs3Cfhkc7pDIKX3-wEGG1mKLkEKqBE0r3kwk6-zN9ef8KcRj4aWWcgpfxVyO-cdkfJsOqS_pEhGHb0U06DXsEXJ_2AoZQ22emZVH-Z13sVBu4e_XslXojXU1HQ2xNEaBiEgWrXYcJwV8jgEC5JtyQnVa0x_KV1LHAvAmMLdjr8_znagIXCY-39M1-88Ny8fcJOUcHy9A-h-nqr6nHtcoRJtBERCHdw3_oaEWYbf8m2M49G8XLT23STFJulh-O1Vqnjqu-jBCtzsRmePtJlRZsQrKP6OhBOJUNWzgE-aciVvy4QnG4biOgGdyPB_JGVZ0fhqS2qQedPgwPSyDs3kTERtx3HeFa9LoNVbmbmyg_N1k535UZouJJHfoTo_lHAxPx5cvfOPKmvRpfc3PtkH2cA-eTRo-Hf3hQGZiBlXR-AssKEpX8l5aWxKE9_u2B2exeX8GBLzeefZZ1Subfgz3vSlxdNoVRuqCrMKzqfUtTTFqSwZiLQ3fPHSb0U1lNT2HhoBqEeH-6_fG98DU7qpeQ-QNcw4tDCk4ZI0gcWHQAkppBoszn19RY4s5VByFje5BqIzfZWETsJK1qIE613c4EkBP6Qa5d0XqQz9RhqYp0EEvnNeCz6wxQjS0el0Gi-OjOhz-u1aJFwWpTCgcKZ3L4xKh6gpZ_QnTPRXqXQS6nQX3BK4MjFBn_0Sj67JN40fpPlaKoDOLbJog7gFsJM00pBXQaA-aGosCw1i2dywvJL9iW15bHZoZzwEK6U04XWTWKjmaYz8MmzhxdXfUh_Yi8x4pGB_OZzhoP5trYZiVyU1o3fWz9txVBWI7u8JVG4toTzzt7ZJMLiTVXESB6sGR9jx30ybjDdxodOZknWo5qstOsg1ZL5HStlLcL0AXjS20hgDvyN4_zOufr4LDubcYMMA-wd4bZyqwB8-7Xh-5MhnXP6eGTbNTSH3uFJaxY4QUFvrqYZMm7FudLLx8O2vE7G7eOR00SaRwSO2H78PE3laiJTPFeDS6001xpawErVVdMCtMfEX2QNNDj-2rnSFTOtXaUD_1fJbKoVZ0MmuNJ51R9JNHI1AeNo5IQmqjlqVTv9ZALkM7zia1EOs6Zjmjsl748QOc-k5cclRtF0Mv1mOSgyq92Xq3sbl73C1ve98lgghHHzErzOT7bhcn9w9aXgULH_rju-3BPkis4sMsHnllNHCXnc7YeqEE8IbCttIvsQqUZbyU181OEx8Y0atPjbLvAPZm7NIfdKXFBCIcDW14dethxWGwGdUcw_6Z1yn1It1jfD3DIAoCBmHx0hkvUCnNjXaDf3TTpNeSuFZxdvzp-Bmb71ul9KYqaeGbTi4Cm8-9O9POxglt0Q7Ig3pE3BNKWPJiXUw94ORuOB8rEX48FfP2U0AyeV6Y-tnsNgb0zHZs0WVMhO-shu-zvaq29EnPAUwtTy7MjXWk65UEPtl9g9SNhoZbx6Z6NO-kUisrwzWSwtGzAcWIvg6gbGqWxv2Ljyu4TKylKd-b0Lz7bOV74zkIzM7PmrxJ3oU37Z7e21vyWA2TW3eFufjrYaUHOTS7g0dUfBSQkvtkcQjTGSWuhefMbnSexhRYD5rh-AORiRF_biXF4g3ZFdHPskVYdMW-z45ZYb7vzBDoB4MSH4gXaSNrbEfXbZPdRR82X5sMB0rDw4lFiEbsW7IAN-dPAvuvAdhoHHD1A_NH3rkPTqCexYREoOkSaPglAVgXDSDfhwtYeVDbjgOHnSIB1QlLj9WoIGU7UfVAqLlWkEhpYovp_wE1ASA4S_RTUwrU4KKed3GdZsIWHKyXt5q-HdF3p86N1aSnSfbw0zEJidkw4BUvgJkDKtOrFkGgjI2lTfSEBbt8jqHer01bD3MP_ITa-oF9YyaE0mksp_RQEAz2x_v81wThSb6XgpGacaO_cqWJZA4GfBkUcxZtB07rH7yRoDgdVUmhg_i7NOxU5F2n1rIxxfmDdDAxRBKdhNBJTEHVmw-flntOTYoXbXRwclne8nQpav9czqbPef8Jq9jq5CzDjOUS6jtmI_sPZawq6r6xSCjp8nkmaZ2xrK9LCHvzO9zty7RWeTpJqbMUAAxiUnc-bWJuKr3wXsXiWOF4JuLSu5NBYHWTf0DOTVGGvRaQcb1Qk0jNVvLJKzE5EtHU4C4GFiYT9evGx1lqgiII6nL_GkHqsVTOTJ_SStDMFb_kvBT9q46rvwoU0DWbxWTieTeHe5YPdr3h5GbRcPH4j4A5LJHAFoCse_AjVcYOp7OR0kTyhDBlp_sNKxvdHsBh_5ih2o7cicKM2uYKXTV2tXDa-_jVVicHLxHL3adswwjEtm8e3bkzjv6xdlbM5hfR_GghilZ4TkswSp7VyJjntSzCR59YKqCh7983GWqOMWl4eco8CShQomOKuQHNRQmrhwXxDMzcJ7H3QZSIB3Mv8StArCrf1-jjMSiSNYDWxI0ejC99mMGh_SQDZb9-ZQAVrhl89r2UcI_yhXJYnoVGGQZAWDiHpKM3sw48cj2t7lFg0HDsBWtfIMQe9HpWqYcgBPHX1nH15hkNWs08kSI2PEAYJ4QGZb00nf1ezQ3E08GzixyH8mgaXWzlxxph4y-RdnwkvY8vUcF4cPAxOB8a5Hdm-hGYJfuwz7aINvbPmYrJLaWipPSA7LZXCxqaSBT1khfnBSSKzp6QgKzLpPfY6u7E3_0Al15KfX91k7jy-r_ksMQj9-AfstqmeUXEHgFQ5NhfUad_Pv1eEsDtnnbsARQOtbTBt4bHkkxEdynutJfBXFwxiyffXBez4HeWdkRGF_MEF4LSojpgLZkf5sNTgCYtt2U2_hr9eC1sTc9KjSZqobmNsH47cGhVQQ3zTvf2WAernD3gfX4pmlZzlEdUNVWQc5ubzfdK6-Zbj9B7fYxNR3B12erAPGEPBi7wFsGqQGu8Hbxg7WJXj4OgvAo4CGgU-5jneCXzW0FUT9rwDkFulKum98p9CFecEdBzWEoZ0e961NYkEphEeoT7J0w-OoWd3pmHQtnl0vF7INkUbILPiQ1OR-vvMKpaKznurrvpoZvIuiqDf7mZU3EJhwYbWFf2mcEElU9dO94IdLTg9EaIVxCG8-NIZEbSan-jXsFwjp4D-NOlvOGcn2HYW3usql6v0QJ4OP_ipXPW-qLWcaWv5AY5yWbPcVMBgCPpQIpPg2zuie96nLpCSdz6hvAlz1_A2PJkLxJCvWJ9q634V3uRGDIcJJkhULu0byQf7rkkQKHpg85_Td8IZICNy1vdLDF76xTTDYs0eiOodQNLNcI1lQG95h0WpwybMoxS7mWwF9XSr6MUTI2oWAKZMqO4mNIE4c-D_K7zObO6sstzxLWq6pOJOqVrFZpuoJGEX2mS_xutR-pJv8H6qrRbZ4GbifG3grBafbH_30LprP4hS98n62dm68DR_1gu-mwS6w0B9zyPb6JBVZzrUmqgroeIlM1oaTlRx951M9VhsxoLOFP2vMgnrvkOpqqN2-fTXDlfgF-cBaHBloOtqkPhqM3rW4WcN_p1WpiaueZXa8yEZf1EoBua2UGckXq84bXOxiu9RNrLglOFk_ivbPEl3YbWIYy-FIx5fX9cPLSK_1cPgJ_arjuD4_PJ1dTD1CD425d8qHMwuTmUMkyQlEfT9-iRhy-lJxSbbFQZOLllxbNExNO5yJE_jVy9NE_6rC1apk9_5H-hpn0mC1rvQ_UwgWB8VAQIFEAPz7syGfjjj1z5V_enKflW28n59s90Uw4hhjecX2201z6wqRbMWpJK7WcKnGX8wicwBUcjznWOzro4dhrtPkL2ooxfP1Jd_LGItjSTxevLv71gLmPhMpy6TLsKC0jBrQhOg-83SDpiTjvdQ8AEBDdqzy_6XZxtw-uOYOB8Xx2525eGDuZBTsinJujh93jo_STbX6OGa_mkZ7Le1oWkLqN8CTUWTdooa8I5tyYyhKq3_baCcW8b2LfIwTz6FkdIym4FUAVNpDEB2w1Wn7VP_FP26vNKLDYDk9n0uQJSLxCZ03_zO-oFDngcTGhNB1lkI80qU3DMBVQn3Yg_Yv8uCJKdvIln4X0YzGgeUR-TO_pHuKL7HUc0TbK4SPEUUhLBlvXPmI9UxL3VOZa1ir4RfgLg7MGxAYjr_tsYcrAItIDPdKO8bCiyfBgJROt1MXVIW1WMXJ1sALbUxzEmghHo0ApfNEliQG3BPIxGwJSH4Ql1P9QVbF-YV8iypfSAvz599jwjdCcf17CDDWT4bCrzRxibJ5iDAlgPxoJdaGY-u5RPx59jv1uplylJXCxCFhKdg5v_UbvAtnze_Fv9wapiHmLNYZpN8ldleJIG8Zyn1kH9cEfqj92cxMhhg1Kgcpy-VoNUvpeUR1Ovf8ZmQnSWuJ3cZyA6z6TgroYf9DT2vsP62g_VC4hyBvFYTkv1A-sTbVRcoZN7FjVmzBXjjBzw2RilEKrfS5mcMQd8q8qxMKzflXAmR_q9Fw0azPR6q_1Z0gOoJfDaOUpLSwKyBJIOouM1Xi8ib02TnirK24ZzOL0JbOu1pjKU7rYOyoXe7kH1GVgwpjhKKZQGRPAwbTbPUE5Qexc_beWJ41jGRPkHG15nT4SMFGMphw2KvZ3bCd93PW0wau4i_A99iHMhxQ5rQ0yr-EWkoosqias2hV4PM721Mb5cFivpg4qrEcaw8kt_rj9uN4B-cEoQhdY2DHHs_8bpJ2xa8t_B7RTg_yHWKUyM8zxjyF0LSnEXfDCGO7QNuT_3SGDMVKTee5f8dBPh1YfrNJ63JMInx7pV0bAjrMrPiJA7QYE_HBSq_jPezSx4Zax5ewzWIxLTP5ZiXl5IhN5lV2H_w9TSRb9UObZUoW4W6uvKT4aoDG6JeLvMBScymq_wIE0CNXDfzdxBiQZoW-f00JQMEMKwxH5E="
+          },
+          "time": {
+            "created": 1798699097942,
+            "completed": 1798699103061
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_cfed94f52a174a959a5c848e07ecaa89",
+          "name": "grep",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bbf9ff4391d7e18016b35f85e93c487d29dd303257be16117"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "pattern": "statementToBatch.push\\(db.run",
+              "path": "drizzle-orm/src",
+              "include": "*.ts",
+              "limit": 20
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Found 2 matches\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/d1/migrator.ts:\n  Line 33: \t\t\t\tstatementToBatch.push(db.run(sql.raw(stmt)));\n\n\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/libsql/migrator.ts:\n  Line 33: \t\t\t\tstatementToBatch.push(db.run(sql.raw(stmt)));\n"
+              }
+            ],
+            "metadata": {
+              "matches": 2,
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798699103063,
+            "ran": 1798699103122,
+            "completed": 1798699103133
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "end": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0bbf9ff4391d7e18016b35f858d13487d2b4aca954f6fcfb06",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 4567,
+        "output": 44,
+        "reasoning": 155,
+        "cache": {
+          "read": 13778,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cad233af0016tctbQT78UI9Au",
+      "time": {
+        "created": 1798699103156,
+        "firstToken": 1798699104802,
+        "streamed": 1798699109179,
+        "completed": 1798699109187
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Inspecting migrator batching**",
+          "native": {
+            "itemId": "rs_0bbf9ff4391d7e18016b35f86095f087d2bc64cf0d7837d3a8",
+            "reasoningEncryptedContent": "gAAAAABrNfhk8Mk3DPxMaGDzjKrsARdWf9x1DXR_nATm6--WPrRcTMvfhS6AOz1zDgiBnTTC9kTwHDNjh_lu85FX9iu7LUvYP_6F65rEaESYHYe-1mGFiHjwuojuIASuMq3G9dSfzsMOm6j4Nb6huQlNZIuSoS7VzVH7-pAgHnbVa_5AbvrEI6V9St9bwNtdi-vOTlqk6yCEqsobpvdS2dONeueGV04SmrZrgfp830UardypEdck6_aQ2VyQ6a3I1sWeRD1Wu_at2q9xvYc9ruxJiWdqCAHdzfC7WumIBtcN3CTXQHEq3du_BlWO24oulxqO3dCyd1PPrsh3xClK96uIE-ppa14fP4Cl8Hs3OjQn4CRk-oP3iGa__FUi3j8FKvS7pf0IPaUtTa4tvRQ9Frreb6VOUbzTD9Q9hTTWYaV1vrP-RF64WfFb261zVFerAEIITX5NfkvZayemGWSOVS3pM3maja326hQcOcKK7Qr5lukfDS415C95gKLJKg9ArbN7giwLPWlKHTMFf69PIL39AUF-WH8xlxIULJbkjeUF1ufhnjIIocW9bSZmaKZUrWaveDicuChSoEsozIBh7lzR3YnlXgJ_hqhoa1TwpH6T6e0Czhhhb5MoZtejJG5V2H2gTrZKNZ4wmIJxqSyKkEMD0U6WBTruY1bfHdNmERhd4gBSrelpGqVG9JsF2FSOw8NgnvEdN3XJHIG_s6ZXYvYY6a6HzyqUUhvXIoRDGL9bSqJ6r_AC5W9tXW3x4kwfNniRq0SDjfSuifEDFqiLI3PBGYY1s1Hi4P5s629tiySNLOdMU1XF6jr1er89dfb0vzrxfll2WqDXs9mtnK5-31sRvJH49MSAF4fjacM4jzvF13PISJV5itTRcKDCmqWxNlJMWhr8PwYiOuTtCdXUFBM0m3TjRyg1QLrrf4YtEAm6aKFehMML4jdztfh3aa0ZwW6ez7QbwgEeYTKyCP_-MAEEINecBZ_3gcwm85W3QB5k-iKTdg93MtjFQZxn03NH6KAkInrLSNBtER8H2nvZ1AnHs8qJqRH6oX37WtD52byYad3-JMHQ8ZYiRA1bIosBeZNqQh-zipe_BeAqzPQmFRyn2b00ZYhUrYZm0QST-nv3qDmp9LG0O1l0e0WnhQQtA3_lz7hBgo816ezkIr_yBUTQH-Mx-iFvNYSRuZ11Kb7TEyQMN5CmgKTLr1BrfCcfdKTjUFBQayTdGvC3HA4AH3Z3UefnHbLidzAZJrpKRN9u1-yIh1CMMJJ5Qnf08LP8crfsnhV1k7XpptlQ2Jj7qfzGEOo1xHadUDZAGuIlIJ8DJImw67O8BQlfcHHf3c1vnFzwMl41lSX-q9ZkjwhQFkTWyhu8OijxDOcg0VWJdJQzF6zI73kserX6BBVdnzCaazqMvFs9_z0z2CFPKQXq6YZENL3SHwqnnVF8-TeATaLKP9kqrqXX9ofa_W3mtaX-lsNGO97PexuO_8r2ohjQomm1nf7IBxLA9eKSWjzo7QpVN9BYnC0n5o_RdIE2KiXTPIpF54gbu_wFd0QSrcw6Jf2Z5L2_f4zRR6uUC0IaJC8UtUxV0K3-ZUtI5NmdGVIZWW0EaULswVsCchHZjY6QK4AQgwGsJCmUXkB2UJN5z6_U3xFRIr7tl0rTAceev8zlDJFZLi8Cq7xgcc9b-iUXD5kfxfX03up-jWfqScQtB_mc82LF_nWufr8G_ZBpZCV2a1hlBEHZWePYAGBlf6uJhp0xXWXhMoeHj6gyuXRK19f2OE9tRffcLXHwh-QbmAmGIQh8AA0UGtNjeWJ5atxyOQMjGZNrvQl37X8jhiYRSEafezWwf4Yh01ULXPoc1n7Q_K0cbDw6T0ZvYkKaNrB86glYNBZynlCqQLjeHqEBMvvqq-ofOe1PIJxFctISPh_Pg3zTkdDiC50zOBDckwphSdFTXQ3c6J78IG63SHfVywwR0EMS_LyVYKm_AXk_Ble8eB_1mmPa2r4QbkT8V-lGuOi-mHGqPLH4dAL6uOJWssBl4cA3_f4DqAps0zj8e46nKtsYnOYpwbEWKf4ytG1znrKCvX4UEmJMhr2Fk4RvoLja_UTCf2LWNjO8xUTWKWkql5BA__HdETmeRQxx7F8bKGcRV9S9imRhiiYiyxK_4uzUQLpMGMgojzU_SD5K4ryxxMeJ5-MEG7kUso07CIuQPfP4OnHu3RkD7DN8wW6nJnZCaEQDPbpQ79DS74kFcd-kXTXnpAvPU2Pb9iC2L1nm49nQD7iFXpI2QcMKWt-Vbpv2QWuNQA7Jp7hTNX6Yl0pBEGiRKkfu8pl4y0Ukli5br8h2L1rzYxj419I-55B_dbGaF3OMBjjWPE1Kz9ypFogZF_drW9z17tGIwixj2WxQZvq1vYfRIeaiLD9fLNWYwg-WG7lHsgszkOCkP-kdtKRPfOPAtvcV4Ykzqm0KWfiiNShkxniu8iGmakivil4WoROX2pkJiDefZixxpcr_YsjfT4GKypgZ92GQz78r5JixmCrTzmF9LWT-qcw5GOzqyOiggCHe864jiktmvKrvF6r7jFTHP_JN1O0Iz1JYrALLkfKbHguY4qI5EPeLwJQ9EtlZ9HDoNzf-k-d3n_vND0QZ2pUlH3WwYHd8AyEKszT0GfnPPCPRKXoZ22K0p9003sydSVolI9dqoNL0j_yefloISlUrvY9YbgecdcrnUh4M2Fzrv0WlS-lxTwxOx_1hHUdurqbEkfmGiZE39QqufL7hudnkbSwbIt4LfwvkqlLew7eGVd_ThxB7ZApFIlx1rGhyzxZXAk3IociQff4JyMxek_57vjy3ovS4v4JzrWMCkGj-fCx_c14KdnAYS7MHcn9Ls2RLygLFfREUodn7VLOLMguy_z7L7YdfAP721-HXp8DWy2XNjUgdMYPTnz-BcfcIZ92H7jIcH3JE2-FyiWWmPleBhQ7lNX9LYubNcRsIe4WOEi_p3CHSO7sWlYKI3t8Re1XoPq2-EFqNxWR2G5hPI5QHmBGpsnbFfcuRcX1Dq2PVMByBCTTYWfmR4IxA0T4BvkL-OGgEqfnqua14jC3R1oz8dEpjyubXmCfB1oY3eGnPRZaQFWPtSOD5gE3XdM2WsvGtcQxmwjR7hMjyBNQAZWKgpJE-bBvOHNQNeOI-d6kUdUdOQyjZExwJ9SEkKTAv9ZWfJdNFl8LicszsTIvMFPcvxWYbyfMFgonA_4ootmml3JLBH010R03tfzQDcCFKOv86HfiDFiMf_qafjaj66vOuRCwcsapnhUs1dkbBjs7JZHv8qYqfDZ4KInOQt2nwZhRi65ZGS_6DZxjV6yP69WDnogrtr4JbavhfLx0Gs7-OCV_nxiR-xwtaZU3cwH7j83wAKLXICIowL2fBBcP8w2QYSYZtKdErREYJ9nIGtHyna56UuvRaX2_42eXBN9jDPVXe3y8DDcnxmdOWxsRJOgGYT26rT9hO8DF008sLPsr6Cs-qK5LhV3c909DklGJcDm4ZQESmb64wIoXNMYRqmJeOl3nCpi3cBmEy0vMqVFmgNXKymbxP_79X6ubN1RKpzXYSQWPUiX02WJzp9rkwsnzzxg7gSr1a7AaKLJK4hZWejLB2JkbeVeu_8DT7rUTDOORUZas-Y17Xtv3_3LadfKtsLrlPP2UsRcoeqFTsLyCLr_jZKWeRbXuaYCkGqHFFJjHLsBb-9v8ihL2i0yVk57HKbiSsW7qPP39cdBZ5OL5IK46cRV-7MycdQFkwIUQi-ZLhFB3DYX95HPpeOLYyH2BK5FHabaroaQdrLl5hqtGQk49aQCG09spt-dVMQJfmKIqoVNEBD_39_FxS_Hx6BqZhrniZyAHRvscjgI_OzM0SL0DfO4Sn7L229RZ-73M_Rt0sZT_YDCLAsNIgcFFc_zP9VI_1P7ej8irooKCZH1Z7uQoofdSEX6Q0InE7lBXR17ovgsuzxWtQnZnf3QAQ72X7rM-13a5hf2CSTtAxHmtVyhd_AIfK1Ph6SbYNud-UonZ8m3cuBwcBZxY1rzVuVtveDdeOiYsobANzMkVgket2U6t4VmA_tcjFTIUx2eocpiFcK7Ue5KVIaVwyKU-wiZEgeUpiJ6A278chSJDButY-oMk-iQGSLI4_UEjxWDquqzsxUaQ3GxNjogN7WEflhF3846EsVkXCBFuy-vqil2P7jhqQNYT2MLZg6aJcQHl5funzttRb9QmFLgrXAJF4VyK71z-NV_PGPSi4vWUubUzfXehS5O0gLFTPt-UpA7AucnR3Jl_0kf91juZM-ODHTv6jDTDJiklZAYPhXnLULRbLlQgT8ls38H1b3_WFdSfwt4p8cGs-BQk="
+          },
+          "time": {
+            "created": 1798699104803,
+            "completed": 1798699109108
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_c8554ea4ad1a4cecbd94ccb548b25cc2",
+          "name": "grep",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bbf9ff4391d7e18016b35f864f0c487d2b489c961fce65e96"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "pattern": "async run\\(|migrate\\(",
+              "path": "drizzle-orm/src/libsql",
+              "include": "*.ts",
+              "limit": 20
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Found 3 matches\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/libsql/migrator.ts:\n  Line 46: \tawait db.session.migrate(statementToBatch);\n\n\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/libsql/session.ts:\n  Line 103: \t\tconst batchResults = await this.client.migrate(builtQueries);\n\n  Line 194: \tasync run(placeholderValues?: Record<string, unknown>): Promise<ResultSet> {\n"
+              }
+            ],
+            "metadata": {
+              "matches": 3,
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798699109111,
+            "ran": 1798699109139,
+            "completed": 1798699109149
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "end": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0bbf9ff4391d7e18016b35f860252487d2afd34a845720a6ea",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 305,
+        "output": 45,
+        "reasoning": 32,
+        "cache": {
+          "read": 18342,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cad24b4d001P7afga4NvpjIKb",
+      "time": {
+        "created": 1798699109201,
+        "firstToken": 1798699111192,
+        "streamed": 1798699111648,
+        "completed": 1798699111656
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "tool",
+          "id": "call_248879067606422e8fd2c960d6438141",
+          "name": "read",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bbf9ff4391d7e18016b35f867046087d29480ac7e071694af"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "path": "drizzle-orm/src/libsql/session.ts",
+              "offset": 70,
+              "limit": 50
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Read file drizzle-orm/src/libsql/session.ts, lines 70-119\n70: \t\t\tthis.tx,\n71: \t\t\texecuteMethod,\n72: \t\t\tisResponseInArrayMode,\n73: \t\t\tcustomResultMapper,\n74: \t\t);\n75: \t}\n76: \n77: \tasync batch<T extends BatchItem<'sqlite'>[] | readonly BatchItem<'sqlite'>[]>(queries: T) {\n78: \t\tconst preparedQueries: PreparedQuery[] = [];\n79: \t\tconst builtQueries: InStatement[] = [];\n80: \n81: \t\tfor (const query of queries) {\n82: \t\t\tconst preparedQuery = query._prepare();\n83: \t\t\tconst builtQuery = preparedQuery.getQuery();\n84: \t\t\tpreparedQueries.push(preparedQuery);\n85: \t\t\tbuiltQueries.push({ sql: builtQuery.sql, args: builtQuery.params as InArgs });\n86: \t\t}\n87: \n88: \t\tconst batchResults = await this.client.batch(builtQueries);\n89: \t\treturn batchResults.map((result, i) => preparedQueries[i]!.mapResult(result, true));\n90: \t}\n91: \n92: \tasync migrate<T extends BatchItem<'sqlite'>[] | readonly BatchItem<'sqlite'>[]>(queries: T) {\n93: \t\tconst preparedQueries: PreparedQuery[] = [];\n94: \t\tconst builtQueries: InStatement[] = [];\n95: \n96: \t\tfor (const query of queries) {\n97: \t\t\tconst preparedQuery = query._prepare();\n98: \t\t\tconst builtQuery = preparedQuery.getQuery();\n99: \t\t\tpreparedQueries.push(preparedQuery);\n100: \t\t\tbuiltQueries.push({ sql: builtQuery.sql, args: builtQuery.params as InArgs });\n101: \t\t}\n102: \n103: \t\tconst batchResults = await this.client.migrate(builtQueries);\n104: \t\treturn batchResults.map((result, i) => preparedQueries[i]!.mapResult(result, true));\n105: \t}\n106: \n107: \toverride async transaction<T>(\n108: \t\ttransaction: (db: LibSQLTransaction<TFullSchema, TSchema>) => T | Promise<T>,\n109: \t\t_config?: SQLiteTransactionConfig,\n110: \t): Promise<T> {\n111: \t\t// TODO: support transaction behavior\n112: \t\tconst libsqlTx = await this.client.transaction();\n113: \t\tconst session = new LibSQLSession<TFullSchema, TSchema>(\n114: \t\t\tthis.client,\n115: \t\t\tthis.dialect,\n116: \t\t\tthis.schema,\n117: \t\t\tthis.options,\n118: \t\t\tlibsqlTx,\n119: \t\t);\n[Output truncated. Continue reading with offset: 120]"
+              }
+            ],
+            "metadata": {
+              "truncated": true
+            }
+          },
+          "time": {
+            "created": 1798699111193,
+            "ran": 1798699111578,
+            "completed": 1798699111583
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "end": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0bbf9ff4391d7e18016b35f8660ac487d29230359cc5667076",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 204,
+        "output": 33,
+        "reasoning": 0,
+        "cache": {
+          "read": 18644,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cad254f500168o4UMnH9Zs8gR",
+      "time": {
+        "created": 1798699111673,
+        "firstToken": 1798699113406,
+        "streamed": 1798699117142,
+        "completed": 1798699117151
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Tracing SQLitePreparedQuery run**",
+          "native": {
+            "itemId": "rs_0bbf9ff4391d7e18016b35f869291887d2bf7ccb7d3bd47416",
+            "reasoningEncryptedContent": "gAAAAABrNfhs0V29FIESnXjhbUN4VeKjnMU2Z_s7hFAXlts92ILjidxyFP9VJVCDwAy11KDdMuMOjfKV5S03xVHyyyvqUn8s2bkwhQDIPg79wmEShN78ZZByiZazCgIJaBa0EsQJLAuEDPATGRPkhOPXOW_7rUo1bICtxyWxg4TCgKtS7y1nCeCs1exhVbfypxZuRbw5UXWzfUcph2mWsbI6GDHzcDeQ3XaoVIkO8l6vsKALMLjk0nJMlAxmPPA2LIuqOgTlHETtciMB9HnrpaVfKhVdBBcYMXLjg9draMwzq3y1Z9_1dyhQiuTu_yc2-NtyhzE5jO9I1SH_sRmHbKLd_-zu5XmZVN-C9bD8X-4aK_3SkC1ZZZJlsOd4WNj1t_Mt90sfKdf80vhdEES9mCmMhoAHHemnxN9GDnf6tuM4tENBjey0dg9sadkXhhCl8UoKiPu63whWd61EkH9EOp3ACKIBphTUgA4OsAjrv6mAxN0WSIT-qk6N0mCJuCT4l5pHyWCoysHYYKefUcHeK44D4MF_rulNgIOii6q45YutMT2MxMPlgp6FjpraIpWCoOm3TiulHMePJwQ-r9fpMoVNiyi-HQM5sD1yoHYsGjoZXrYDb79NwxkkNl7J8FbD6SWP-jABg4nDgbHKjZRFYbLDR4KEEATPlUpJU1OE05rReKNAD2Ys9tf6_AOtVs1_6eATaQ5Ho9ZgHRcS2U_e8Z-tbfcOs0gfrcQu7p3z8dR2tpKhTtmJmxcBIEI0eVNEhTyZi1mQfjcUMMi-rhSGEnelPBKdBOMJKOzJpgwNApGALX9_CCQQ16mMwF8Y5LIXpc58RMY8HsGP4XY7lGrHP0fK5CRamlmj6ckv1BktQ58qj5engTGkK3pFm_7C8VBUl8caima4iY60p6eXaWMzvagKL-dXLlCO2ewl6zGyEwy6bx8r8GYpdukWa_OmrNriCc7hm5fa18J1evkiFWlgwwIArKmeQmacSGrmK9VpckuPmU_ecFVI35gXdFoRkLAMFKZaStcugfsPNiklF6J9hdzze0StLsTD_4kPWUj04jVr2Bbq4AdGHCF0281vCjhRQ3tFA_JBZm7MerWeroh957zEDPAiRyiBBgU-pmbtZtLW4HDJhtOSV5h9DgS-al1a--5px6yhcDT2DC5aBnab9Py1IScaIOs7RjfkLkr_W9gdJ3NfFpAbqOyK6KXmhWb1aVIoKEzcJ9qVGjVn-tCkw-lm4vpIqASBf3Fh8cwMgxwdMhpZB9Hxop5oD6Ag2nJt1PQdT0SQTuB98FvzAxFcy6NkoYeNTf_MLkoSF0ACRK2J1IhRIpHPFZYreVx_wyn0p-m2L8L3g8T2ybCLWmNkV4frCpWNnXkS9NqseWGZWlpYIZgdtyjpsBZU07swuorGXY6TfsApgdqufdW0sOZMSyf4IWo4JNOGY5W8UEca7-M2TZ032DHqZ_i3mkTZcTqQw0yarxeqW7A3cvjYZ9iH1PgkHHtJ0oxR-oxlZSlgf6hBhwtFEec3Zio9trLjMShiCtBIgmwyivzejFYZCTAiBkdMoCX7TUBcydN1scBFt7eLqHbLiiaMDIQ2hDv1LSRNDhfHxk-eAS3EV2W_A254l76XV8NUPzkz5qT39ETZ3w03Rjr6tjo4HkWQ-WqtSwnSIbN8j0kt3B3C79cjAKHS0LXFWkATIPHQbMg42rtjgQ1pGGtos0IjXeXSEO0sgkWVFeSUlgtQtw-aNM8BHklaohB-_tdreXPhHwIE5iABnlsI7YzQHCPIKxeywS-t1MAkMvZlzl0gQtEJUt2x7l-VJJnax905JJRx7qUSomjEinKVVBsK9txLW6kex6dZ-nyI4xsfdYRAgCKz9DPWt07Z5QmWhie_jAwXd8VTTpiijkZF7l_aqhyhnEBvK5G8TRnLTBUVftiIQbtMuocAgb2FDK91IraKaE4jAV38PWWDMm8nnRzGqzXcdU0Bl88vXBTgiZ5KsP-NkLaSzfRsH449SneA4ODu9Xm9BHtDjp8glO98poAQxLzVHEoE_pPTJ9C76MiTkhivBEzFmAkEp_4YmKCLkvObeCr24k6_r3DOFzC7z8JM8_wRnNQiY5rpDe8u_yjNQUunmrO9UAmOcz9yRv7viOzF9hX584MIGMGdNvIrWHR1NkaOUns7XROFq9mbgvz7O9vkd4-0jtqX4ZQORgpur5vBpJoUpBDdV5tzjCfWpkrrbYAjN49F89CQfR7NFdW0Bi6ASWrOc-FW8zCcAE70ZfhUitoym8488Zf1is5oQCg6zneRXpWo6l3PeSOxXepWiNiRrIPSelrwQx7M8Xs7Xz7v7BlYMhGTiWWAac18VjdDmrUw9QymeCLT0bQe3nn5tav3Qy4t9T6P1GmiwPipcsYgM4P1Nm-sD1tgxxGo1gKp61nB2xzON5SmG7JewCslvbv0DPjNMf9zd2i2DeC2XdNJdkJgHhSVTq9Pl3uDKjjuKVtnYy4qRiMe1i3mlUXhfWoEe9eppOGyaVJR8dsxZTW-LDvSbq0IagwqylR6HFp1EmCTix2ENuaZepAA4fPq9fL1Zkf69ZxbZ-M7RsK5864OMJb5Ocy2YcgFjRjfVsOAp7kVjYOIuDj_89e7V6HleWZhWZkEScddWYZEUAiv3_pBiUfmnyK_sF05bIBh89rH7neXFKKXcIPU1PEQ8N-uKnrb4gtSKeRhTN2ivYXBdr20IKmSN_QRWE-z2OF-4bmctjdISIezkbF6l2jn8_c7Ij2jXN-sEvd1vUZu2EUnVTOIU9O1TSNqeBoQ2WcUhQrtYIHYtWlaidYjEYxMdA1pYIVQQJWcOH5EUAZRJIMNWJfdzZuCWr4n1WdIXG178ubef5AtM20bdsqWVMWs3_Ur8EL3rndbgN7D7wBpXkPFXZtZe6awSwVM51rMowBeLIHgWz92MDlFi7t8BKePTUc696PBAEdGeUbAhdfL6lIlMdLrhuq8nnUGOZyD5Njad5vCkWJF2CTU35rHP1LFJqSul1kNyESX1RCVAfX3SZRIZByBLlvwq5EeRnFVyk9bAwNtxrm_wCL04ttiaTRHzdkbDtXmwTv76XgqxmTBnxdsvIVSM71XO8IGmSw72_KgaW38NOJOvMT27fDgw2lMKoaCnNq09LHBmXargQJMtt2npCZQggLqo65ezwv3muSWv9B695war_H84xrU-05sm8BU8lZMUbFvZNBN0SWDAKC8hYlIrBsZc01jttTPa8pKyVfQc_FuCl8VEQ2O6Ff-0vOn2q1BdT6bW111rjro3ywlfj6rUCWQp80B-acS8_wYi4rHpZ2QmAD5yiy79y62kRKiMYY0RvBFBk-Pl1lZ_KuaEI0ap62kU0DnyF8ilDBOL-dqG-T8th7odn0vqTllyseKrMoprBw7ZHXuI2UurIB1gYvF_oHlNPhFlrQTSXfQb_Db8YFU--5aw9G08S2ob57IMxtJl2Yvy7_hw6kFZP43gDdDGvMiioZM89airLYqPw-zC4uB28EeAxAHbQ-dn95xF3xjFB1e6_llQg0hJoiWW6Oqt00dz5GInrCHkb9piUQxvR5xVKcSRsfxGUfKPPEcYV35GCms2CFagZez5IVnnPDV6-AmOufMWz75oL_a1q48Jywlfz3YVDSj73P3dGX6L1XAK1nSHGLWyJdLtgFW-M10M2XwOV5_FutJf-GFXgotzc8E3-v7TO_8tFvzcugtSWb94DvT5U7enLdiTimjJ_OUnBrgMO2hR46hCk2tJkyEz9rUSPm0B9umpsKT_O26vSE7dahPsEceCXw8Wo5UhixXq1uH9IHnXJcaQlWQKhwYj-xjIu7BPPwDULIEWofE5wwOFHY46fbPQW3EXz_GMXasYBIjTINiFW1q72C5QDwy5ku8MWSxF_cM1HAPFKIJI4QUNKK1hhfXyZ7cnvgcatDGycaI8aW6hp4vsfRwtctOWNT5vLsMjmfZMmEZU5zv2dfcXbfy939mRpfWUMUe-8rrph1S4nYUeytB-DK4ja_FA_z-U2rjOqS9CE9mSAy6p8QfTJljy8rSTvf2MtoJHopse_hJ43WUKWZtzi8-YAB6l4Qn0rsQACTHDr9vWJzfFu-kXd5XwhmxMudv2sXfCU8Qs553AxDrQ7Wm-OoT2slH-cqIQw7FfUlzffQ37YR1_zRogkPQkDySbaGe2-ViEc_rnON4xdq7w78lKAaWN-9RMVQja1QZvhbvFwHFnI9V1iKTptwHA56pZEc6abt1FWtP7UVKG0R2OdzpVJ-nWqQOxf9w_snvmQkK03cayQ1LNHpse5sp3weaXSHjD0eV_FjSujCkh3LEmU7TA26lD-fXq27n9-l2EiBmbrXVRusxjkbLLwItPqbW5c2le2NIyax8Oob0WXvBgoaTQMDDahviqK6Bdn_LuIx1S3KnTEJU9KG4xzMsW71cW-lErGobA1oWJ-uY1RdHFZgE3_sS1EPxA0-Eos6hDH7hYE55fVgnkX0IKT68YhmoElRqUZQLqilb-hnH3LgJsywdeo4CwE73b6r30JHU681XrvQz5s5BGdqM9SxvK4ieosybGjK1mmRghEl5sQz5Zon8Crn6GHS5JbApAd2wPIbmMxET-rWFICmfDjhIsXsK3_VxT2S1jQniLvceQDeV9-bu5AUFyGdGN17W0PUESadlOfV7amcJkd_YUNUdKeOVkAqihJXw7e0RCkbUM58NiWjUvZ0Ujl1yx313ZohF0lEEjb2kAx32jgnCjrJP"
+          },
+          "time": {
+            "created": 1798699113407,
+            "completed": 1798699117093
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_7e433a55981441fda97b94a05fdecf12",
+          "name": "grep",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bbf9ff4391d7e18016b35f86cd00c87d28501027c3f50787c"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "pattern": "run\\(query",
+              "path": "drizzle-orm/src/sqlite-core/db.ts",
+              "include": "*.ts",
+              "limit": 10
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Found 1 matches\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/sqlite-core/db.ts:\n  Line 533: \trun(query: SQLWrapper | string): DBResult<TResultKind, TRunResult> {\n"
+              }
+            ],
+            "metadata": {
+              "matches": 1,
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798699117094,
+            "ran": 1798699117098,
+            "completed": 1798699117103
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "end": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0bbf9ff4391d7e18016b35f868a20887d2a2fc7898c6b187a1",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 599,
+        "output": 45,
+        "reasoning": 48,
+        "cache": {
+          "read": 18845,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cad26a6e001nuTfnWJ1Z1RFTp",
+      "time": {
+        "created": 1798699117173,
+        "firstToken": 1798699119223,
+        "streamed": 1798699119647,
+        "completed": 1798699119655
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "tool",
+          "id": "call_6b5804420c184d2d828a0b150befc2da",
+          "name": "read",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bbf9ff4391d7e18016b35f86f00d087d2975c999e74bd0c7a"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "path": "drizzle-orm/src/sqlite-core/db.ts",
+              "offset": 525,
+              "limit": 25
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Read file drizzle-orm/src/sqlite-core/db.ts, lines 525-549\n525: \t *   .where(eq(cars.id, 1))\n526: \t *   .returning();\n527: \t * ```\n528: \t */\n529: \tdelete<TTable extends SQLiteTable>(from: TTable): SQLiteDeleteBase<TTable, TResultKind, TRunResult> {\n530: \t\treturn new SQLiteDeleteBase(from, this.session, this.dialect);\n531: \t}\n532: \n533: \trun(query: SQLWrapper | string): DBResult<TResultKind, TRunResult> {\n534: \t\tconst sequel = typeof query === 'string' ? sql.raw(query) : query.getSQL();\n535: \t\tif (this.resultKind === 'async') {\n536: \t\t\treturn new SQLiteRaw(\n537: \t\t\t\tasync () => this.session.run(sequel),\n538: \t\t\t\t() => sequel,\n539: \t\t\t\t'run',\n540: \t\t\t\tthis.dialect as SQLiteAsyncDialect,\n541: \t\t\t\tthis.session.extractRawRunValueFromBatchResult.bind(this.session),\n542: \t\t\t) as DBResult<TResultKind, TRunResult>;\n543: \t\t}\n544: \t\treturn this.session.run(sequel) as DBResult<TResultKind, TRunResult>;\n545: \t}\n546: \n547: \tall<T = unknown>(query: SQLWrapper | string): DBResult<TResultKind, T[]> {\n548: \t\tconst sequel = typeof query === 'string' ? sql.raw(query) : query.getSQL();\n549: \t\tif (this.resultKind === 'async') {\n[Output truncated. Continue reading with offset: 550]"
+              }
+            ],
+            "metadata": {
+              "truncated": true
+            }
+          },
+          "time": {
+            "created": 1798699119224,
+            "ran": 1798699119604,
+            "completed": 1798699119610
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "end": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0bbf9ff4391d7e18016b35f86e680887d29286b4ae3d861fe2",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 162,
+        "output": 34,
+        "reasoning": 0,
+        "cache": {
+          "read": 19441,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cad27434001q661ogB4H59x1U",
+      "time": {
+        "created": 1798699119672,
+        "firstToken": 1798699121702,
+        "streamed": 1798699126895,
+        "completed": 1798699126903
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Searching TODO candidates**",
+          "native": {
+            "itemId": "rs_0bbf9ff4391d7e18016b35f871563887d2817c41ce35890d8e",
+            "reasoningEncryptedContent": "gAAAAABrNfh2cOGZdo80DP8LZ9qnAt377a8sQhXAxrDdzQ7QlsF22f_m6DpImaeq-mA_0w7U6G26O_np4V4V5bUbZ0g1YqyM9M9WhVgUEHwmg1Hq2EU8rMZdVaSNdAaYNFhL-Z9pDBRmkMpWXNpBf_6OpsR4-r20ZvVZn3TffkGP1JUhddjhMsmzZAFb2bHsd96IIRdPGI9e9aiUolCFcvRx8p2WK-srtMa0QWQ8haGWEHVoj8-lgVCpn3XcdGOZtzMRMHKTvUURrs0xuR68nMDVvA6fBgzbpCIQfxwK9zr9ucMH01QMVmv8fgmHySBDAYu_IN1mz1wt158tQwYg-zSnFrC1WVTgp-UxkbzGrYCSOTMXIS4oFKs_wiHnoI5L5xbKPdrdTLZDiG56FHn_LwvsBY1IJxb8ry8KrHazT3xpHUFUYJxadfWf2lLj1eEgOxawZAFEJeYCGs0H5tCJHlsRX7adqyQ1ddTIc0ild_sHpTL4vgO0l7HSxSOhstcErCYZeceIxUXBlzX5yRi-uCpT6h_SHXmKfbVGHCuvj4eLsoHjQj4kt_U8h50xgNpO-Cc-3jjMQGRKP9yNIgUmPkQWlYsvLceTm9O9Fqg08k7oDTMgQO0VJiu4S03AlTK77LJUUR6an3NK4gHGADlCuuSqWF5DknGLB1mCUAdbiCF6t0Wo8cMjzvzySJdc-1OoI_PTZKyVMBB5gbz3YG3xrN-P8blkZO3yio8GxYrQtPU5-63T-WjF4a3-QC1QNAOPKmwvumIpC0A0KEqhPKjHHL0o61r3CreMbcsYpbBs8VY3LUWWdsKNO-240yjqrdCmQMSifwjfCFTJqRnU5TLFmdG7_AQdcfAwWjXewZoD-4pEvFpH4fEBQHce0t3PGduYpaoKihZADACZoMO2PW63d4NRK71_ktostvkT0rvH-Hq08ehHhnLxn7zF5e5lTI_1o-umGvEgX_em_iAm2q4P1i47YTxoBtgprr_HxkR2bos5dzI83t7voNvtRRQMRigGnI6NlGnEVy2cou9MXTheFyMJ-OQU_UdKgYTsxlnNkQTR1QB8RjEC5kzz2fnNBrzMI9coCOQTQOictSV7SyLFiP7ZWcGGL2YJVXPnEWZ4FMXUaInAj4AYTUXScgFboGGjgPezXCMocNeBlJcJ19ptFatC_xf_yfPbopmp8G16k97UerdBuXAtEOdm8y83ZvjH5zGCeZBZfJr34TyqvQGrmO7XTTCiu8Eynn716HuPsKOoP5rE6VaOvSShgSi0rCtKhsOF-2bTDm1y_-N_1W5IpEe7zVPkclf77EWPP-wZeGepEdkKa5_7Wdjshe23OKJ4Fvf70q2-jbtPS6AFnOxJnmVGygYALDrmBuFo6-bOPYpESoRcoTebME8O1IYpCxj2lIE1szRFX4UzKdXKFA6U_N2JnkI8eWP9t29E5HJTTnCS6PZvr9ORPkoEdNf1jskjJJcBDyVfGLhAfbX0BVRX5yjlOGYaQtGg9AVCriZG3Qeq6Bv7_GyGP8TWLsuGpTZqq9ReQh8oHfk07koCaTH73j5DrOtZ3HHttUU4wUw_oNSEpgSlTmoE6QKWtoYIIZaIvG-F5RbI6wmKuRU0aISn4ukn0g3aDllQJgobRaJnt8SUI9lsGDmF6TBDC2qqi6lrsRPu3-V01er_46u3Qtu-4u4WxHWYo7V2Mf6PTTCc6yASJPhtOLd4ycipR7Ah9PNzn8QpztQ2kK6PrHmLOCaSsBpQU4t7etqr0l0iEzGYdGIvHgrI-N4ylzvmURWWg3C9bOVTF5irMnHaTao_wnUMcJvULjFfqvE1Uiv_hQu0ttmBSe2XdQjs_Xe_PrYWmJ0ua1eBOUc5dYfgI9Yxd3ZsUkOjKtUJi3pMt83T5J-wuqzbP8O8XYuDThBJ7TN4ve8IAx2gGyJ6_veLqpxqMrc5dmKz2auTKARBk7JY7iEnLFTskbhx4F95guPPs9y70P70ujmJ2d6431duA3qJAknBhJYp3zCOfu10ql9-ML0KaJluDJNyght79LhZqSBhE87VZ2pCYAUNdTWJvHyIHtW8MIeNARQ9xDvbLWmkbIQhEhetpW5XLEJY3-72ctBYnXZpdsY7U2l3nA3xkh_dQMQ0NiuCBVYaO6saMJNNcQV3y7yHw-hZtWNToDRFDNw-FgtRM0UuO4H4opi2w9xX9kMVIy7XWQTjfCYxI-dFjqAlsko6LXDs2VocuOpeW0jP-wlE_p6mOOrqlNlEiC_iMMMMtRyEqO3ZWmS-SDsBGia3gvrKRXvbYrg03dgXzCiy_dnf_1rzFGVh_y4ATZHr2xODss8-RVpZ_7bGNvUPJpVxUtmZm8ucfJqKmxHX7QUO6f0sea53tL4nfXpYQwGPmN49IO6_Hu37ydVl2mKuetiDiQxbgHqY--CMlU_uITuZumCtOHAHxS4Auf2nI7b4g-V5s6WT9zw1ds0l6NXwYqgjTb35LIvh_wto3jqzJGEIfB__GFdi2TcdPY9_Jt5vTGIJGmgqI1tpgI6wrFsLdfP-DUBLvGhgJXjh113v9IGNw3Al-t9pcCqIU6ss7fdQoH058rVkEIL6OHNKyBleWURDNVb-ITO-Tb2SbNZEkM0PKpvD68GtTXJ-P1f-0qkQKdt3IqplbKPbSE-bgtw8s51TVFy-LT7wAyvxq2KSVm5OrPv3A5tv5Kmvn312XfWgHMowb6Q6HQwLFW-cjZD4uwrjdsJyszrezCx4uIHQWGkZ9ASsuXmcNVCg7bazK3cacDRwkP3TYN7VH_wsV2-6ls1u_6Uny0DgiDQH37HaNG9nYwj_R14sVXgod27OD8RpMb9262NXmIf_xe8i17_fDb357H15PcpRFEr4MyA7dUblidCG2S00PKRFU60G6qs77zFR1oQ4IftXnzVF-h1H6t6C3z4pGTHFIRrCYMMitL-p6w8UkqFxt-RA3UOvXhhXrK0uIw7LlCtZY9zQ0aMwBDovHaBteNjQ_cExBTj8N9tIWRvky8aXmTgSxGu_6o9qbUGOr1YpGUVWKko1dLZlxUMbMUNzg5WGv4RIEb27Xe4VFpHdAjoA1menPQzeo8DyCNAtkSDB1hFZeakleKTGMg0h4qy4Irr4RPLbrce71gE9mjocfwOAqOgHgqvfLbxWetlx6GrdyPp5TVYq3m5wC0SLW5iXVEqbB34XkN2skB1-abIU8vxaIODP40BDCXhSjaDaF8Wcg6w3IFIndgIXGvfG7TinuXXv-25kEaLMcA6-X8Vz9SO_1Ov8PXWNw0NH_hmHnzAaazKCNT4-nR6QGUDEjHDQXWXkkdRQQdEhTyCpr4kT575Ebm7IscnrO4F4i-8NPhbfax_nwIiviDKn4eRj3pvvvdOtmAnkTsO1DjIRFGPRUppJdGGv78jB3x8ZS7mVsO5CESt6wvD0A2t7eFZd_yA7BcjBf-beAOZZUqakd6jflfbtbgcLLmz3FvimvKmXfjl0QKx2PzypRxoy0qI8It7cuqoob4-814cEWv6d8RC4TEqSA9D1_96uXqxOCqXXhx4hjMjTABED978yPRjtd5U5pCtJWg8sGyLExWokmUI-qPbVvGhhvBy8o-stQXfxuXTX8gR4dVonw94PjgBxiF2kFkFwRH1ciS2XtefO0sSDvK4Rb2TF8fNJBsregtYCxhsgLbQ9OxjPX63keWY8_5mP0B7IFs6uuyjT5dpBZNsjVXido8tUA0L-82IgQz3iqi2ItJOVFQ1Qs2icQKovPlXao2Fs9P30MWkds9XjmmgRl7rsK-YC5az4aqeWsT08J22kHPKxGE74invVwFmv3OZ9daH7oLVbYEO07vly2GYaPlNESb6AGYdDHFLQqLlDwp6vfAA90MZSy0N0OWn9tEwtgZMc8CkDjUFx5FSED2Z5z8RvO-VPkIRgKp5crYWGst9W_PRpojPB-u20xo7EzX5BbWtgCrkOIRXB154KU8jdIGPf2Tpwd3jdPYtrNiW6xSS9f-22wdm-hyVoQ3sy2dqV2ICsiFteFEJfgAPerhvwJ_u4p0WyXAOt43h6hMFx50W6Jws0MMNhD8g5m8BUMP4zQmGng52USgCnIOlsexr0WCGfEJZdAQC5KPvL9ejqwq6Ek-_ka6rUbiGsJSS3nnQwvU0377d-9_VRCrOc560a9LxO1RAk0_KwjwyMYqw6N4Zg9VwGele3Phybzfn8smcgmL1TGf8LutxznFsfVz_oniKtK9nVUDFjpAF4eywYsCEAI7mFdkmeoJORg5InuQyfBNrtygz6FyUpl5V6yfWNhgew8O18lr9qh0mwkvlD3A85NbgO0a7jo4Ujh7AIC41NbA2b2BeK20SJAzMripJA1L2HbiPJkMdPyfY430OUII8GhttUqPYGN66IEDGg8tyM9UHMRqJHYqrD1GDTTE5l1XNOpkxnNVrNjUz2jGSiTCYGrs0QeTEK7m7WtA9B0tbpwSYlvRZst2XijJvOrn6FbwoBRW0aq6hmI52oH1CJcBy3JOx8LZ7DzoJKjw0R6ZYZjxwhMoDt8DpGCDc0R0Jz3UO2K40Z0dhuMYFEqgYxiNu19Y1sGYxZ94bfrAAJw1mzLU_RZ9B-Dltyv4oCqMjfYDh9dBjlDT--bv6XujfWU4iwATzmiLTbPif9oMN2Eq1Dgm4vKwcofydWT6Z1aj1fLq7AzPaEurDdpErQruGUHZ7eehuRufaBsHZ33jmu1OVd31RYsu3V_Y1yG2ppBnukEw0Zs581ODEOQh0oso3RJ_owb-Xw0DwPrrROYxSAxdlq48JMo0S0xrl5EyVf6fXYmTHjiG6f7S2thfigqvSBWi8DRYSZcFZPjd9iK3De0N61U0yQ-3njA24_yNrWWe-wnnNuQl0Tfr594cjtDT5dnONUsy9MI_xbjk9BzAbZ4EYgZx4bxCrklNE9WPkXzXg5h57TYcJAVW-HCECBMJGKSr1pDi18cRmX0xcowsqo9JtxtUrbSwcarFaL8m4Xisjytcc3emQsZm-L7iA5vXys9umKIRRfYQH0EMO_qwkXs1lpHy9iHrhSi9EHYu_CQtW9VDuQOh7PWrO_bdVqij6s7SKwtpm7MkusCDCryDf4Wtp2ay8Qrs3J27ithT_0uXeScMQzc2GMIGdbcYDvhcZsCyPJ_eeKKOnl_E_Yz8MnE2SgWQODuqUUchBMKAwQeCGA-45CHvo7OzQDQaUZQummoZNCgWH6Ay3fIiwqooYULFUeZng2WV5tnD35KXmEy_JspaPm5xHl3IyW79lKVjaI4P8TDn8zdMpQHRLL1deHZ3--UzKLxjNgP9-xWvHBUSTqL-kS-sPb5XMmRizxNMzf_vx9RZrXd6QX53C1AMOAr6A4gQmkRKVrsb15f4ngvDqilsNdAaHSMWi9gErg74i-1cRfCwNfptTcJS2vNcSoejNN7v_Ej7UUUnIKokv6nHsDXpwqFuJ9SRzRyGrKecjOmOVza9NxxfylMaDZiHTEYultvhTVQWR1IGP_iyuyvCfPWe0pVy_6k74Zfxk2lFg6vuGSliHuLDYs7tGkAOB-wwrIS6y5Sb4u8GpvFuBgy4EdJ5JvULhkNMkuaquiTRoLxuf2s0gUR3PsYVf94MWflQ9rWveK205-vTc-6341Tv_hfkTEKKwbNWqknc6WgX3eDQb1digvOWYpmFU04RTWSSwsrc1ZeWRG7Gw0vYjOD0nk5N88oZJgShZdED95KZUpMB8T9uzq-AlAP01HTFXaQIjBr6swEKdXbnWSHpqpFmDEkfSOE-lo5GfyotTx8PsBtcC-JqgwCY_thW5RrgLEYhu0dXgU4IVahGiRhC12fPVuHoWHCyX3jASE"
+          },
+          "time": {
+            "created": 1798699121703,
+            "completed": 1798699126823
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_00ac1b3767984e30a94679b0a6319e32",
+          "name": "grep",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bbf9ff4391d7e18016b35f876883487d2bd1d8a51540c8e71"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "pattern": "TODO|FIXME|BUG",
+              "path": "drizzle-orm/src",
+              "include": "*.ts",
+              "limit": 80
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Found 22 matches\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/sqlite-core/query-builders/insert.ts:\n  Line 160: \t// TODO: add tests for targetWhere and setWhere\n\n\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/aws-data-api/common/index.ts:\n  Line 90: \t\t// TODO: check if this clause is needed? Seems like date value always comes as string\n\n\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/operations.ts:\n  Line 26: // TODO: SQL -> SQLWrapper\n\n\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/column-builder.ts:\n  Line 379: // TODO\n\n\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/gel-core/query-builders/insert.ts:\n  Line 171: \t// TODO: add tests for targetWhere and setWhere\n\n  Line 303: \t// TODO not supported\n\n  Line 350: \t// TODO not supported\n\n\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/gel-core/view.ts:\n  Line 408: // TODO not implemented\n\n  Line 419: // TODO not implemented\n\n\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/gel-core/dialect.ts:\n  Line 61: \t// TODO can not migrate gel with drizzle\n\n\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/gel-core/db.ts:\n  Line 592: \t// TODO views are not implemented\n\n\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/gel-core/columns/bigintT.ts:\n  Line 45: \t\treturn BigInt(value as string); // TODO ts error if remove 'as string'\n\n\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/gel-core/columns/all.ts:\n  Line 22: // TODO add\n\n\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/datetime.ts:\n  Line 29: \t// TODO: we need to add a proper support for SingleStore\n\n  Line 92: \t// TODO: we need to add a proper support for SingleStore\n\n\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/gel/session.ts:\n  Line 185: // TODO fix this\n\n\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/pg-core/query-builders/insert.ts:\n  Line 177: \t// TODO: add tests for targetWhere and setWhere\n\n\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/sql/sql.ts:\n  Line 341: \t\t// TODO: remove with deprecated overloads\n\n\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/view.ts:\n  Line 186: // TODO: needs to be implemented differently compared to MySQL.\n\n\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/singlestore-core/columns/common.ts:\n  Line 47: \t// TODO: Implement generated columns for SingleStore (https://docs.singlestore.com/cloud/create-a-database/using-persistent-computed-columns/)\n\n\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/xata-http/driver.ts:\n  Line 39: \t\t// TODO: Add custom type parsers\n\n\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/libsql/session.ts:\n  Line 111: \t\t// TODO: support transaction behavior\n"
+              }
+            ],
+            "metadata": {
+              "matches": 22,
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798699126824,
+            "ran": 1798699126826,
+            "completed": 1798699126836
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "end": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0bbf9ff4391d7e18016b35f870b21487d2afebf52c151463b7",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 388,
+        "output": 42,
+        "reasoning": 128,
+        "cache": {
+          "read": 19600,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cad29081001nJO177NnUAP2OF",
+      "time": {
+        "created": 1798699126917,
+        "firstToken": 1798699130453,
+        "streamed": 1798699134083,
+        "completed": 1798699134097
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Reading possible gel fix**",
+          "native": {
+            "itemId": "rs_0bbf9ff4391d7e18016b35f879f34487d2ba56e450fd715b0d",
+            "reasoningEncryptedContent": "gAAAAABrNfh9qDndtgC2DjP_H8gp0dvEWY-HI_Da27_DhIaA8IdG0iaLWO1Jn6eK4QMCV7ucug51T2TrtEBABNn50EP7_1_bFMkeb7sZPRmihH2VhsGGX55UYbmUUFH38O-0UgAO2ros3XVto2qKeBUwW8pZm5j1u9TSg5tT5B5RNGuDd_hJ88cKVlTu-caAaDh6f7RwqMVA7TZaVV6ivp4MsA0QaL6Y9VVxHyK_AvpoRQISNRQg_XFXE4D65nRKhDWzN-URgGh3uCB7B9a_AExUaBaQOR3IpFyiE0JsmWPfe2HNHkrTyGPsk-eQ2dTrpmxaRVGX0Ojplr8wWVcm24qDvB1xvPRU7nfThpqCc-h1FEsAle84tNXh5xIeSu09fdl5gT-E2CiH_GpnCvXYitU8YCZF2UP1OMMTxhGCJ_kNLeNOIW3MOpt_3OTF5y-uGXkcozi6UHPyfWQoPDClcwf_88kRHdJPZg47nx1OmhCDHGNNkO8ekbUGPzarSfxMNU6WpG8TIsdF4XB6HHILm-tzcON2PrQKeTm7vpscI6Cv4QsTo65VhH4atTdeXnXzYqq_RdEDWVzWD2xO3ITR3ixr5bwE2HVOnmwkufi46bfiYcePlXL-ts7ImMffeDXmhWswoHdQFwHcZPVIDVTYLO9ItocZZMEbtflUp7KeYCy7UL1vvV_iHv4CowVWXCOfAlRHQ8-4S2t5S0eN9Dgxk8u3OEK37ysHbDcCOZO9KUlIytkCbw_r9Vd162Y7ZyAez0vp5mJ38dyYlzvcMxNIEdzp2biL6VOBAbqfaDaS4hnL9SjggL8dscIN8h37cc1xUthEJWUvdHOj6P_1lC38Mx98ku_C_IybUWa4c2CPMrKfSQfwDiz-ChbYJ87_u2TBCGoxiMpItIIxSI_R0qe7X1U6RCPyyrvv011TwTkvomlLw4bSKppvDm-SgimSI5DqmDqpq_dKFaeJE5aSwl_ntlNT2f4XSkjZXnEGuL-ZyQ9uf1Qw3lkKVZeukx0zNvA5kP0Q4UfkzaukqqNwQ3Bzr3OWDF49zZC12QcYfQpeilckI5Qp-6RaL53ECB4RLXaZegJNynKo0HuQfvMaMZsuCvaipf-dg-d0ASx5PYUSrpYGwq_kzYgnU8eH8pm5O7szEirfDfUrDhDqVufiwOH2FNGgY2uE0ALoMZhB7S26jwUBkyhGHUT6K0VEhWAR9AIARNsynbP3i68nGZ3jBcS5sDoU7F7dWAxNazCVRoOcG7Q0Bme_vBl1ls9JO96OZ-NLEy9yfg8Lix0b--1lOUudcugowqNq_Yr5pL1A5ggprHU0VGoZuQchu4KP7IdBDbTJ_1L9UQD8zlFsLytxCNmzbe6k5_js6yXVqeE95IWmVDBriPefWv6riMc-ugsAOH9TASfX5iMFRIWn7xgi9vHIBqGHgktLzz1c93h1NruHWB0PEttcgCEeKBXoblxsaVWZruWauGGGavAcRVBzJeU7pKkSluzA0HgoZLTerAbcH64w969BL5qfu41RtKRMr-17-08xy39qWL0aqneXCUL86Km7q2dpGfmHsUlpDK2mvQ5t5lruzFRrnlxee3FrZ7VjyYLTtjxDC7JcPM-NiiF88_FUY8t4Pe7JqRxU1qI0t8yRqFVj4Jf_lVyGef07iLaKn2B41QmeuJ4wI8dlbSoyxYRqle1ZJfj-leUaoXRdydba3C1PSFhkegYmnR-nbNlOjyHR8_AvOtL5FP2CEUH54t_pHoWqW0C6fNp2XH8ZWuI-8MvR23qtY733JBBmgfJVVYM6Up3W_Oe68SBZ83CWxDbmpGsBg_FFHWDGMd5lc1bruKUIYI9DPzPawsaKA2z-IvsX-DK9UxySa9Ep_lpbZW0pJPZK797AFThu4ARzlG7h9YEpW3z4TsXJ8iNQY9yn83_4kjYUN0j7-xgWOSxGh67VUBGJT0tsg0b1qWi7AAhPwCQIntHW6O4svVYEKvcDMvpgrB0wso1bfNUdkeuZT6pHCl4aBITuANvFTXjGEV70yCulJhjr7HhdZaZkGL0pSnjTyIaeVtCvUGEZ1CitBXG0fGFoAUIb_js-yPsILJHC4rPZp4BJkNp_EW6nvsgqJyDqTbUam1OwJhujr9g97OpJbAcf4Vcnvk-drPcL2bujEtpvYi2tjIoOGdo_op836_CXsUzrNYDh6Wr2tSE6lgVX7FKOduSGvXduINSim_yQvmHXa9dMcWrXNPeyLsNPGQ-1U1rxnrEic1jCS9a9RG5XzYg4zRTtzk_cjYd6On8i8CnhYL0w9AJHd2eUhIqjVIj4BPRjWGANzWqQsckTfvEGB03eobpboV5HkhZMrIatjvPny-RBAbH86agg7W3Mi8EMmTHzHkgjjMCN8WwnoGbE1ca1hkKpFIasZi-a8ITmkGuelxqxXtWMUV6GR5CzCEeaUm6lytr3GcoEiTL2gweoeBoa0BA6AuxVqMI6mTn3nqhSVcGKRsDt_5lJCqxrk7X26zQJ8PhhZjgxtvy1xZ9B6ionRQadUrJ43NYwO4h1whOsmVJM3srcmCFyxAB8I5sOMNw6V5wyBoxnJRQA7li09vihizGfMK2dTLVsg5CafZQ_WrYZkX5ug_BCDyEgRZ1EU44e-g7m8hLCchOE2QtMwRRLeLtLvupkADtX02FNicbnGjvfWre9nPemOPumEk-77z7HIWjtKdMZSn4_IbZcKfSb2ONDwZZ3p0qyJbOe-vYGFy1M-rizvO-Kk9CEtaNNY05fnAu85NWgEH0I6Ixk-TY1EglP_FkvYZliOeqXSNblqpAr-OFYeqD1cwj8-KMTT7j71aXHsAqjzMzAM8S_tMF0mbECgvAaCvNM4AvZsmqQ2PWgk0sa9Z2M-j6kQIigbXMhKrrPzgTu___Wz6B2LjD-ZtRrEQGfs-fLTneok6AMSxklPR0CFxLveJKJ3WlbRxzNWXKqXYiKCVESK3D_ZJx1Ih8n9loMXKTVZ3AwW7g_5HsJjtphTU9bN2v2NhKjWW1Ym8kEDuIpyXgLiS6nVHfAt9by8gM-x33yXAa-ZLeGJFmZ1jQy29pMy8cEOMoe6VQKbDtDb3x48VxNmBXA5PUZUUNPQQ5DqQMChngXIHfUsaU5ZhDHg3pBOgnelTBNkFkE4PUj_QfED6pv2zLf4K1elzm2LjCc3eR_rIzqXLYi12BbzdzPT5gVCSJxrgUMX9-VGTpKJBHhfEgFavbFcSZotj6tXtf-Feuxql8FDVs7_0n9zsxC_Ql7UqooGNPc_QubgAu4oFvDKbMAOJdfa01WG66l6fJCHfMDk2S7R9eXqfpY6t_MciC9mEFE8CZuO5nJ-r4eAJO1w3PBQ4HD7PhdsEJT-3Q0d1ZMx9QCdGLrVUXPbm7moIsLGF6Cu1QXWdVld0WmgiDZlv8UAXR1KKxXMG_QnFgz1dNUN0w1A_Mc1IpEpxxe2iRIH1WH-SBOhTIkmfH1Emy4qfsSSAaLTQjfs_cmf6k1y_vBYmlTBzT2dQtniOsOl9_lDqmycx7rj1pnxX1dXl7Mh0b48GabD4nYTb5yKo5LaBBAPuVjR6Q_uWUxiRfzJGvwpnrVMXV2nIIWWbV2aMfe8xYkYZLe-wydWxYoM8VTb5U7GPYhGYBd4XxXUlEHyTQgx_RwTBTUkpUY1x7xoy7K8Y88aOzghgIHKOOk8lYb_0FDm9mnSBGUhNJPc6z_JFCu7KoYAcaEhJVfqxdNOlaihu2RG47IzneTNkc4ZUpSYIGhZI7Yy1HKhWmvTIvKBkV2YaJCnD-CMYVvV0roAwuJfWFpWCWeTCszPQ712L3gqf25XLyDeSAfj5xOfu7Jq5rIid7cpYX6dd3KBhxe-VYQ0-UtJMe9FH6_TWFWV9G2ebfYyfGY3bM-mSt62iS85n_8mwa3S4Ufs72AnOpMBue3QrWWLrzoOQ_DWiBGqADu4G1o7_NRgGMD_JiJNlw4TvFrfIwQ1ECwq-GhqiCniEM6OoErh3PbYuMysH8dBNnvD4Innh2265J8VJcpG4b7Sw7Ho9lqJQ5nN-JFqeRDXnZEFSUg8rLNRmiITB3i1rTlW0tKXk6VMT5VUgxQXdRJzGdWmGSXNMfxFas4pjik0ON5PZ4N_T0vT-3brhKG6w52DDRdfomjBGGEUEiOacL6wNnNq2k6DMhauvDKYcTuV3YFkB0siz1KJGXTKuNaZoetcKeu-ozgzNhpMxihz2F90lb7Y8W3tT3wdZXGxpId"
+          },
+          "time": {
+            "created": 1798699130454,
+            "completed": 1798699133683
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_22655cbe54df48a7b2fef83ebd1b2db5",
+          "name": "read",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bbf9ff4391d7e18016b35f87d4d6c87d284a7bda41e1bb07c"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "path": "drizzle-orm/src/gel/session.ts",
+              "offset": 140,
+              "limit": 100
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Read file drizzle-orm/src/gel/session.ts, lines 140-190\n140: \t\treturn new GelDbPreparedQuery(\n141: \t\t\tthis.client,\n142: \t\t\tquery.sql,\n143: \t\t\tquery.params,\n144: \t\t\tthis.logger,\n145: \t\t\tthis.cache,\n146: \t\t\tqueryMetadata,\n147: \t\t\tcacheConfig,\n148: \t\t\tfields,\n149: \t\t\tisResponseInArrayMode,\n150: \t\t\tcustomResultMapper,\n151: \t\t);\n152: \t}\n153: \n154: \toverride async transaction<T>(\n155: \t\ttransaction: (tx: GelTransaction<GelQueryResultHKT, TFullSchema, TSchema>) => Promise<T>,\n156: \t): Promise<T> {\n157: \t\treturn await (this.client as Client).transaction(async (clientTx) => {\n158: \t\t\tconst session = new GelDbSession(clientTx, this.dialect, this.schema, this.options);\n159: \t\t\tconst tx = new GelDbTransaction<TFullSchema, TSchema>(this.dialect, session, this.schema);\n160: \t\t\treturn await transaction(tx);\n161: \t\t});\n162: \t}\n163: \n164: \toverride async count(sql: SQL): Promise<number> {\n165: \t\tconst res = await this.execute<[{ count: string }]>(sql);\n166: \t\treturn Number(res[0]['count']);\n167: \t}\n168: }\n169: \n170: export class GelDbTransaction<TFullSchema extends Record<string, unknown>, TSchema extends TablesRelationalConfig>\n171: \textends GelTransaction<GelQueryResultHKT, TFullSchema, TSchema>\n172: {\n173: \tstatic override readonly [entityKind]: string = 'GelDbTransaction';\n174: \n175: \toverride async transaction<T>(transaction: (tx: GelDbTransaction<TFullSchema, TSchema>) => Promise<T>): Promise<T> {\n176: \t\tconst tx = new GelDbTransaction<TFullSchema, TSchema>(\n177: \t\t\tthis.dialect,\n178: \t\t\tthis.session,\n179: \t\t\tthis.schema,\n180: \t\t);\n181: \t\treturn await transaction(tx);\n182: \t}\n183: }\n184: \n185: // TODO fix this\n186: export interface GelQueryResultHKT {\n187: \treadonly $brand: 'GelQueryResultHKT';\n188: \treadonly row: unknown;\n189: \treadonly type: unknown;\n190: }"
+              }
+            ],
+            "metadata": {
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798699133730,
+            "ran": 1798699133824,
+            "completed": 1798699133828
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "end": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0bbf9ff4391d7e18016b35f8783fe487d2a4ce93f2ef4eaee3",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 1051,
+        "output": 35,
+        "reasoning": 14,
+        "cache": {
+          "read": 19985,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cad2aca2001s5ibpoDbHzT01v",
+      "time": {
+        "created": 1798699134121,
+        "firstToken": 1798699138004,
+        "streamed": 1798699146606,
+        "completed": 1798699146614
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Locating migration ID issue**",
+          "native": {
+            "itemId": "rs_0bbf9ff4391d7e18016b35f881c62087d2b47f3fb8fa73bab5",
+            "reasoningEncryptedContent": "gAAAAABrNfiBPFADuVSBmveUj3MeLLiW--D6p9c5iWw_Vvud1ndCWGRXEYTOX0q4-e8hnVCqXfvjIIdAZWie2Jtepi7LXAyqxxoDdqHixDx9i5qxNyXJ5W3GXerXmNgRc-ujWRo7zhcmDOCo0Xvm8CtUv77PCP6F5QXvySkM6jAvolO1DBS5fEw-Ufgb6ThnSFTWQzw-cyK_SpkT5q-Lkt3gyi6Hf6jVN-3EDJGaIPIVFN4pZT_I9vdr2XWsTWJvXmYQQT6R5wrBOTYb2dv3lSqO-7UVpHh7cAmK3Ru-wcMr8lp5Y2CtecmHqIGX-MHUQ-IeupXP8zzmyS6P-VaeZLEwij_w98KYITh1XHi7LLfnPjw0L4D1jrOA7cuO0hYGUAQawTLVVh_bRkdn3ldtJ_5i1R4NEvIx7_htdenejbgW6n2YNlzNXYYnEhU5gs59PJt0ryFpzWHNveuS2LoJtJ35tPZkA7gRvAxUk3_2OZowBy6szfyCIzmnisHV10stAR4ng4EdNlLP0hu5NhUSePSVpri0iuGWbulX2kAgG5fdSddyUlbJ1tcQ1TadlJnR7enXKRbumPSB0XPq_qCFlxoWJbJnzKOn4OPtOXo4rFBgmmb4pgSbHHeH-QLklLELd9bhnsIVulp-yoe4vuK5xQMrml7GIRmv3mf9KgPUvAaDcAuHqmS8l3svMUSHY-ylW6yeytuXYmJY81bcgII53htUODGe7bI0WtNiZ4MvNDsZdxJMYLb0aa8Aemryh9iJOWptO_yGfanxPXjqSE_wlztDG0PuCicmah10Pvx4GCdwkI0H-MGXVLXBRb9D5PKGg5NI92e9DXesae-PndkmCktsvBaeOKUcVMcUygBi1VrbLQE--rLQeAgaWznPhSgOSp4KYBk-JshFrTxTsDjSrvfIsG7RMdkjjBwhCaRqYQ1QIZEtr9M0sNpILjdsg-C9dBLT6TF6ENgVyzAC2Mop-QNuhsoNYoxhjC-qtfvsoXv_QqRpJTtjdIl7_AJI75YN3EiLuPtc10z70mPVXKCaS8kPOMNqm-gTYCHXxL3Sql3Z5RDzv05b8aOj7yGsm7S5OSi9dTE6dehKF0NHw7fDH8Tkby0ih3yYYoyahq_GMuMg-RHfA2QuABiFref0Xu_d5cU4kDkzkud1GJOEzQ4Ztn52iJ0eXSWwXkzwECaz7SCoqi58-DYlZt6Vk_froFKwYvfMU1xOunBXA6t0qstbW4Cx1ES8u57GVd2LhAcsFWIBf2taugh2gL4pl6Mkz6VPimoFD0XXeDlFzghBm8OcSL5oMOquu56rRjLysmSzD-2lCG7qx_ccajJX38_lBaPO8XwfJ-ooruFSlFLEJCy1Nn1RXSLncs7LbXSq8xQFSc5NI8GRNSBRV3hOm8P3MUcnGtgnv9RFBCREpArC9TMXg6NH8Iv08n7fNzvBpt2FJ2GVtTpdk0Sm-OteNkClv2LLFPI7tM-M3JyzkmCbyB94M75z30TOdEpqXVF3lwnGPL_Wqx-MbcA7eI0PnnJ8fxAmipzduXLPnVM0zLxlDSVhPOfGyAvPTcXsIIepngVOzeTqIrb08P7ortA="
+          },
+          "time": {
+            "created": 1798699138005,
+            "completed": 1798699145571
+          }
+        },
+        {
+          "type": "reasoning",
+          "text": "**Checking D1 transaction tests**",
+          "native": {
+            "itemId": "rs_0bbf9ff4391d7e18016b35f881c62087d2b47f3fb8fa73bab5",
+            "reasoningEncryptedContent": "gAAAAABrNfiJrA2zXFxHRBtEZMDjNl2t9JlaehruKWfc4ZsmVuztM9i8W2oUCUAj1JTA6fIXqmA-sOwScityEY5khb9UUDKxb4_yna6f2DVVPOSGSglADW9Uo2mv0Rt65kVghT-LNh7-tWupXssa4RwcuXBMoaA9SrBBsAffdMxTWX5GO4AHdF015bi6gIvI8BUJsbkAGpFIl0aAnYx1QkIk651SsPCKFjbAZn7T7EwekKRPz6daKJgpaCAX7RSmibBZkUE6VVjjgtBEN-Q3CKX_DblbjnHxQPsP6Lx37Ez6k8dKVNitVxHYTAaEnMGy_4R-wzlGRnLGD6h-pp2Gbih4ZX8oXwWLQUIvCKbesuGbgEVFkbTEntPKIukhyOJnif-07Eh-S-2VPHtaYJEKFmBO10JKVdnpOxATHH9Ou_qjSl7mHPbuSHs0qNqvk5ewxbqNueLSDYRT9WkYOx_BhyAy8Kftmh5WYznBBxXLSpoO2QhmFu9WHrYEbQbrPrnBM4XcMXJIOSx6oA_R-4hdr5o3hhIyzp72g3RC6NK56esuBLfZurQFufrOADblrauFlLhMxSfdVuNJiIQ28vngkjt7PmRXd4mQfZ5BrMXPqatWLGGFZXpjxhLohpK-u-YazXh6K-g5S-X8xZ526FjoHvPMH4qTiWd3AYc0RD9goOKCGTO644mz7QXkcspACubNlpFuS6AC0LL9bSFxBMEPF57nartGFiIOVmt9Rd7PjkW8d4b9Ui0UG5z5aok8iVHmbcb0d3Df5lPIUsQzEREOgG8PJ3YBf5AYryQtatOou-uxpliW7Ib1r2T6pZWC_FN7_DI92sAgqI78xHdnIL_MOVWhTqMZCJEbS-VArVd-0o2YcR5GucmqTfo7GozEeSPTCNLyLZLvfETQ-LzEgPzO7UR6Re26nRLjBh5PpNOp-WXMoa2dc43E8kV3_L4qmM-B015ITV-P5-K2ZEJFJAMKeDNZDMtmxrTfoiaLoL4XwfFLBJUsHLKhoBxWA1wiZZZ9tmYFZ_I7Y7RTTS8PehGISqM8WyNElt_5QCMv4VgMmM-PIRiN-Ljgf3PArLehzMiS_fiAbF1kbu6KUbbDo4o6eBMaCMWW-ZuKrt5pq23UvrDaJlkgSGD0mGYsojEBLP1_hcWR81jfrUsszfQFTJ2lI8VWbTktkyHcepwjaeEEd1-tl3wvDCS3GG1JeBjbwqhCmiRTptgewHgKVTo37o0JEtkl3Qqa9FwiFsEVam__My-d_4sZ3dDBMTBNovfj5cefajtWzLpuaefG62dE6gQcw4zXAK9GT46n0KSq2R37zYkf-E17-bLN40TeSy8u4rXqzPgvsR0tvo5DB2X-yc7466Y6dZX1WaGCCXkLE6gbCnRdXU8S2HGD5Xm4Hxe8iidlIw2Dfpw1NuS5mhDQsQ3-CUecoX0V8KVCRSSA83ROpS_Sl10DNCPrSyI0YatjVBhFsU6H8NkX9L3kgrThI2_324eTWcqQp1DG_VR_RYZbKumXXkj9w2SWX2WS44zkZv4LAUIIUJogxDcfa60eoxQdECutnTTKvguGVSSJ1TgR4Hf1_Ko60rDfxE4ixnImnZSbQ0NkSvpuCnU1HW5kXSn2mWBsEG3of57qgsaV0BF4XO2T-NZuc1pvbnfW7zd-AJaaha_cQUFPU6kTrPL-5DUp7zvoc4-jwUsvV6cO9ntI23NnUHpLsdZ7KVXQwjQf8uNADp4KpP9pjFQuEhMN7jQs54VcWJcDhE4mw_rPQAEVaEAdsmSZKVFhQXE4Xjrn4ketcrtCnxfoelA3ELQNfa_zuJisXpsfpbZ7wcrbzA2wzuqbskJHWv1K4j46U0XvbAP0X0FLPyW_63SlcotfnNpGr_Aiq_SS5-UrwE4HteoemjoQfNx8Y0Bzy_FhC0ZWyFIZ2fg5CMPR2B3zuyUihgSujHNQhGa-q47rrUV1UB_ukA78QKSMFSSrGQHA2ONQYbuekubwv29QOo9TXVOY63jFUEIgg7JUvkg4MspxEevV3yDv96bK9pNkIxrCMhwnLHrIaYuAeIhcx2ha58MDqh6eZXZNGi3I7Md6hTum0IHiIBh-4cgT1OfdNEQLkp7gsLGbyc3rtFqc9PbZl87VTQRQPg6Id2RItR6GoUZ2yjfrMyE4epHNuuiVF1OsgNQTazaVx83Fidnv0OIodhOKYNKqqxa_Amt7qiGoW_T5Z8USHpfTPyiGzVcRU5WA_uF0zgpSiXpomj1F2qS1CsIUhY103g1JNYnlByooQqfXCPVAG6eg8sui76JATDSeHZnloYy57CvT4jqQBW3gneA-LmCR3YOETl__2ppmpAkLoagEnprWjKl1dpIh-NPwQAQdl5QPAOWjgOPvK4_iNLyiNb8Xb8rWvaVhlpAn8j88CoCj6QjbCaFaWNHNF3yvVVDqmPTi1g0epd1IIOjh0gbLdWjtm88P49yyetvWWKtToLW53WGZzXF-sYPZyxRiypMXaB5iwIvvRGLtKL5K8xpf5Wfz-ZWOhh1yy21o3TuXXt_AvyEnq3qn4JKb5wsCfSU_i6M_dChggXZ4j53K6jA4M8A66w_JQVeOLeYGPvEvLOfhEcRbvya2CNw_6tHjwasidERWUd84VV2YSVXnOTIFEBe7mxCz8OZgxpkW5oqx66GxzG1TFEL45YQj8NYuWyvetso7ttdRnfN81XJXJ1powSCo75rr3i8wMzHwrzg8M5I6yqW1rTebFzXvmEzaXImPA05MHgJv04DcdgBPgmFywYYWl-MYwFjTqL6Cmo5TItPjyraTEStfsyuqlWcbZt04CK-zl8qKStrBHgMV5jn0CeTBv11V7oLrtW4wRcjQkotQ7U_wwYLz5-7XTI4LfaV8ygqTYBONAZzoZoNA66lg3114KzcLJiOZAPaw1t2hSjptMeBbgN1m_BIWvoSCfEFnIv9YMycXWh1s0WJBbhV0APPQwqDkLMOjoIsTQ54jcXmclgr79_3Y13PSu04Z-gvcaqEXCC_pVu2vUuwpBjjp_N_ohct6S1eXBj96F5FwpHJi0CHS8uat4gPyGp-qpt6cy-2tlByMs6qUv8aSQpSz3mDOfut4H68esPzxzWtXKC4-ZfCZCljqmjzdzt28hBmv9jXNNEyqa2m2xXB78UpYp0MAATS2o9AxyaUkCWkHxWD5HydctpwehVHzZ1RJq_Nj44sk3q15z7TrlOA3TU6LibsJ7z52lRz9KOgRAPVaVRu4mjYSpObO6RT2isPLFakCf8lSTE0RU3AAh_wsiqGaPEoovcAFYd31iw0rmMJQsxUbvNo33uTD2OcxXuZMAKQTomICEkA5hmbXZwH5kL9_AEAuYilwJ4JNkhAsYkOFiXHbIhD92GWon8SQZGdDXN8PyeE_jGllpKp6YBMFsPJ5igGGmIfSje25u7-MK5_Mr9e1bnszUGFOHzjrz-R0wPdSbdUwqtIKDp6iqYVGK9BgFGpIdhSRRDPVGTzUaHzi81t5dzC4ZD5oZnofQwuooqYpcIolrQScYkff0gslSeSubiwIcb6NRgS5en5vfm20ptE7TbSv0RWU3OEjXvVuTLVp6CiclGtPF_fO80m_RT7R37DjesOJ7eukAaDx79TIVq98s_lUC0W4TXHcBSDWV7wn2MiKZboOqy3j2h7wuj7HIOV_MhbQLemEv39m92x0VAVtc5zm8UuvAzlnzkm8s_YsQQ04qW7aBwdJKSPd7LG4WwQ-cFYp6YYQ2AVuX_6NFhLnJ8hpLNR_J2hsSWoqlvZzDx36wugULLY4zWIyZHTX6MFALUYw4sLodUtuTHgNED1NIuYwhX1hkYffllZkILDJDJyLMSl9LXxwfh8mijIm-7tiTZGPxYMkinmoBqc4WkyGl_n2nXuuw_tpRKqMTvqak6b0dJaUxSH7qGaq9w8vbUdQkqg4ad8ggFk1ZCir4taaefDFra1T_Wn259yPDA_DoS1mDWygUW_zQ2BqtkUzqia9uJvJ2xi4n8q_RF2ZmX1pK_uiZHs2NmkKJBlmWHIwIsCzD7MIkcXLciPavhAvLUMG2YY6fZp1OlMOX69Xprkx2vWM_p44b3yeLPjwxzvRhg9DY8pQ-GpQX7IFMtA_bKq2bLKEBodcNRgCYIFNvs9ZfPpqIZFhqknvxXSG4SVIf3VEiPE_yprXEb7ygLs2gOhQl6RNbHnrvQOdk4YtUZI4E1RWoVjHU4L8IRuoTRL4oAtufmklfAMIKygsWUIzL9aJLXewQTjmSNsLdfmm7JxITPsELlmjN8U0jxeNB7gzQVzKul-6CLSj1b9LFIclbgCRJh6YrVT_hEA7IR2nRKwjCSIHeL0JehG_S9mJWh4GH5AT3dtbQVnzf-HvySVk8v7JmiJI745monD3sOQjIinbAAQ_0asivRuYq6J9Uh6ZcsMZXUd8dQCfwWpklODwf6wougJ2VEyoChSszEf9sfWtWlWiI1RqAF-Ohl8cxDXytqCLBteOJwHligTw3NT0O0UP1bG4srgRgZUP3VP5aVWxYPfXsVE05axixfCCQliaXz3vzl0ky2JLvEnhJ4D63UI3FukwCfA-CKNyS-5EokTrhoX2GyA_XbQuH6DHlwA4r6HBA9gwDYzXFE48C5sv0ncZnpWR8c9fgQ7i2SMJknzPtviLa4SjO0zflqDz9jOoxo1xDy5_Jxz5hPKUlB9n9SDG0Pt0umc5KR-prZ9osgp86c0fe6iM3AFdbKn4v3IxGILu25HAtc6V692l95JJn8-g6BieYsN83LzAZRCdUkbM8gg-l5cbOAVgg6h9GJ7-NYaw2TwURl7Bd2JtfWO9NRXUTgr1WwhRyKTM3jEDAVaJUxblopn0yPwK32RVVwewkz2TfnxbU5XeEvy8v1kBafvAyaMzNXS7Hx2fqNEqh0TNFRDyR6WQcKt9H1dZyl9FKANelSiXLkLaeoPfA0ieVcenUVAS0vn_SNMAxmpN6eGdi-zHaxCfxzxUWarhMdbx86_6Cypt3cMVsYGUk7bNg-TJQQ7X2AA95OjNF_zhOhAdkcQElS7mXFTQ4WmkObAUONJzxjQCEkiWPMFKgrJaQo946qM0FufrOeT_dsfpl_Mpd9g_cueCXiF8tB_999DXV6Rzn1Pu4qEB_aJ1Th6yl6Xj2pzrXZLN29MW6tjGbETskPRpgMcq5X9zNEj46fY0QwUfcBkfeWZWZs51mwhjs7UeVJHsOwFaQN0B1zWoCPKdKPE4_KbLWD_zV3B_pNnOvB1IcWds5e3ixjtSKnzppUyNQ3VaMKf6nir7gQg-1kV6PG8Yu8cAdDlyrgmycey0c6mwmhJGzBjSBomHZBfcVAOqDwPClVoQnVdfKJxa7eGa2GK-XAZnZQUpcaQNQeP6aW-jM4JsbTBP-YXUW1VdpgBcB1sfHBIcdut6LYuwyPMfGW6JtwFH0-7HZcqsPOarbdiX6irWc8J1qnK53JjCPAw5h4GVOYBUJVcP_CspL4T60iGr92DAXrEhk9d0OxWKg4E9j-pYT-kl0BeFVnpAHp3V4lMbcGXVR25-CkvGgZARPgLyBL2yRak7wOKOHYbBXCMdOipW-VOFF6LAd2tdXsaH6aUgrFzw9F7_NmhxQ1ZO-d8csHwfKpZjJhnit_DDan0kfIS6slVOAgzqJx2klKCoIZhmJKwyCHWCov5Z4bTBv7CXI79XaMcxIhfmwRHYzX4Scw_5EuT0DRLUTMj3noIcIHp7zvXGLzlgjJ9wPPSEgb0jJDQkvXPqa-fxF3mXmVNxpw4niVGJ2GW3JrHaLvi4p2o7EgV9S3FtiOVOQ_eUeNgcJfKsvf4IYd9VOy7m24QxM7Y1h6EhTQUrvQrN6p3mFjcUg-obqu4a6TqDzLipRw724GasXz1cjJVnYMA1iMLUPAbgSJ6hwdRHPaFdF9ebEymcxcZKBG1XX8zwFYjktUIEXyHEyszr_uBQ-JlTvEwjuu97W584kZ3Eedne8kH8XKlG0AFnh2JmOaBqeVg4oyYsgrrkV9s2_OJzEX1j7cyrdI1kf6gmYsLSMn_5oOAM7VnsoN2iWKyw2Xf1Pn5cX7sJRn9KJfJokts4nys6K1jjcy18CdjnZiz_gx86mXfZ1q9-lndeFwlp5Gs9yAhlZ9M607OUCqew2X4WVZj8HwjnkejWLHPrzEfi2d3EjEUP7PoQL93T8sbpIBC3nQBKTYLuD6HEHqY_9pWclAGG1RniO7J_XUKtgMjwLqpjLCs977jCGhxsXeYvLOAGTE1inFgIud21-W5IgTPhiAC49HbiQL8yEyGdZP6f2hajtDxkgSvRBM4O-yPj44Caouub-eT32kBeDmLGIHBpw7lQz6AmDZ25mckPbgZqbtv2X5iHEbLLU_bB8lcJCU5tYfrZV2uxK6apVyDgv_-R4f8nBLVSxMmVYNsMLrJ4chsR_DAP05QMskHLC1Y1XaWLxNxWNsNMHbuM17odxf-XLn3wdpBaSks3985iaJeKRVmjxVrCluen8bW6AcwrRtMOr-SMB3TSWzlZiKMc3WlGwmDvVty6U-AZWHAdF_IJvEL2WecKQardY1l7t_z0HulSghBlhe3W1Qnxpw088X5QqMoOdFcl0_Q00L27ySsaWkjT-VDmxi9m6YnZ3A9UIL8BM59SOgEID89s8p49mv-8DQuq_5Z3xj8t5DN7JJ8R9oVdhh6bnMZZKGTlstoIWYodv2F3EeV8sA73B1c718N7UWS4kI7NZfxp1cI7ATgEhMiR2Pf1z5-o70NcnOuLSVk8Fo0K8BQgxl2s2gftuIhL5FKQA5TFUaI9npUkIi-bRr79gr_rBr3SXsHnqo_QLG8ZEJo0DO0MjaxsySJHbLnZfde5wJtf2R8pS4A_9jEEY446I0aNGx-u_6izQ2KGPGsGrvhagWILx2JXTVG4eNBlhAAesLng5lVWQlCaZ7ZIh1Vo78dZIqV4XcTYjtvRTcQPU9KZ5D6EPXfSG-wkX5Akc7nSxw3RMor5YNjJGyxMLrRukwAWRrnmfCBW5U9d-JLV-HuUWa291S-HPoUDruUOPReoNy6rFzFgLT5M8nF0i7xVGZHP7lSic30JT7iwLwxi6816x7frOm_m5QwLhCgOzGdHKThUoXZUPugbqKNOoiGKixNi-sADkqykIzXVSaCJC8IJdO3-TbY09NvMx2x-rKOLvTDQKftTcO8w5E2QfHy6YIXhwjlRg9_73MUm7hdAr9-C0QIRfASZ_26rXQi5I74cXt7YqvuLy4uBUlPfOP_2WPJ80h550J2HIfR5Eq5DZrqiOSyHFTEcbcaBaDZpRI6kYMv4UYHcWnK1dUhapp8Nothh2DT2JF58mHEtEhC53D0NGoLEMZTyePt5pqJRQ-xY53nTLSEyCNI0m35ry55fbJ_RoLhpTRrux5td39T-Qt6xtKCXU6_l-LwAjBOyCSTUVV28i9uYWktP_kf2qx6_0VQ_BTE-nADLFGd9XDvq5giVU5kBMwBvgiB4MlcJPz4vsAadWqQLBhrn8KHbE8rHEguuZ1IE88Ev5PSZ9xUcCMOIs-nGtK-SJrBKgB-VjiQqmb4qFHtD_qkVDfvlYib3nEUDrhq35ICya2VZfCEwGYuPtvmkboqok5v_bIR_52nIRA5bfS-sWM-DG48McfQX5H-n7XCZzbDy_j8CBVAv_yL9dMaCLJDUzPML5pamrNuKucf0YjAv51WBtjgnhLK26zQ-cxOD96wND6lonGWS2pRJbq7aao2q8zpeh9XPdFkaENWsPZj_kEiurhnn1HDqkRaSCRoEJYPyP07BZWTPMoya29-WdoSNA195aAbl183jiqsDQq34K9nWCy1NKQ7oqhI_27EdEQSSbUYcIzUB2MI60uUxs9AtM6Hr8bjXZjbm0gnt-3ruzqbUFi6dYevUvraLxR7vX438QK8p1cfMLBMDN5DHET5DEazVrPP0Qkmpg-2jwHbvSZcYarEYbMBQoWQfs51BQeNudnBjZYnEBQNU-espJmDwShCZ4EIk8-twcKsPqGmAAmMUpad4HDFO1hkAPf9c2aaWLb0oKvPW_2OX28mrHg7Nv__tZ2RJr0_j6-EDJSv0l1bC1wyPZmm_xJwBywKbu_mh71VLkSDx4ZBt_EM51vL0DE__RIk8a7g7loV7t36D5IKMA_wzyGx2QdlHCvQFRM0mowMqCT_b0Pf2s0RP9SxLDs-C_M3bnyR0acuFdcxLBYaVuC1qliQlz_myXQWakttKvRYj_3GSHfJv-hi3KaSEnSE6qXgvFLphC2jGN2iRA1qvAJFDunvMngIMcs3sB1zLEHQ3fm6IHgNQvDDgsjfez_n0KwnFPYR5pEr2-wqIA9gdhCRDCl4hmu7Q0lfQ8MOHQinfk0bi6Yikb-Rlv3UEGEUEtakmJrRswNw0ivn-C_x9yxbx4YFmoh2-UAwzqjlPWWs7J40YXH9vg9r3kaIO9k5Kf-ObjlPtUPUT0oXl2lYe3LqYrNIpIYpcrEkBte5xD8TkNjkcJEb4VkuM5qv5KXJeK9ztBxWap-Tg_PsKIn2-QA-f"
+          },
+          "time": {
+            "created": 1798699145573,
+            "completed": 1798699145575
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_f2c14eb67ab94a88b93579f676bbad3d",
+          "name": "glob",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bbf9ff4391d7e18016b35f889348c87d2965bf49691c8e407"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "pattern": "drizzle-orm/src/d1/**/*.ts",
+              "limit": 30
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/d1/driver.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/d1/migrator.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/d1/index.ts\n/home/loki/Code/OntoGraph/Testing/drizzle-orm/drizzle-orm/src/d1/session.ts"
+              }
+            ],
+            "metadata": {
+              "count": 4,
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798699145577,
+            "ran": 1798699145622,
+            "completed": 1798699145634
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "end": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0bbf9ff4391d7e18016b35f87fe35887d29a15349dfc11cace",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 565,
+        "output": 31,
+        "reasoning": 328,
+        "cache": {
+          "read": 21033,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cad2dd84001MWFe6t31GKJ6tU",
+      "time": {
+        "created": 1798699146634,
+        "firstToken": 1798699148555,
+        "streamed": 1798699155377,
+        "completed": 1798699155388
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Citing D1 transaction behavior**",
+          "native": {
+            "itemId": "rs_0bbf9ff4391d7e18016b35f88c3fe087d29a83973f92aa9959",
+            "reasoningEncryptedContent": "gAAAAABrNfiRcOcwp2soIYOlUGv5Xy43YfV2WQ5fE8cOSS6XF2vBPjWCDPF1rekuYrYuFMj3FTUryvC7T_RpTwhjTuM3Rc5ks9LzpTpxR0c6DeqePmrK0mkd5V0inYYrLk7s3W0-L7eZWz-VwaEeStLAkSlL9D1BkkU6nEKZFBK3UzkczkjL7lOUrNqZYjZ3kJ9Tuof5a2NVH2l7vVEQB3Ayr9y3_ZV7wkSdwLr6eYiz3u6kqvu59MxXV0gj0nf6ekNERoqhB_Qg3RC0RjZcbagO5ISYdeGfztUcd67Qz2EJJ8f6t3m4bXR4trMRCklsZV4xLFq8IIWr3rG8458_20PBSj4aSesLWfmHCvKR28oD6bWvtDUaL7lWW2jw7wX7eZDrwB26mpRAU4g5JukA_t_Az0_EOzU_3WNsHTIPJHYNp6KSnkGM0zTRBkCB9AMNBkkALEpIZTMtIemDsDTfNK-Qp4OyprCM0R5euSm9Ih3XS9f_TipRKXyUqL2tPIbrlOiFVT9x_s2xMT7mIwC8geJkFAZNtRuMO8zT5GKgc3zCXxp6lZ7meWlY6MuhAT_p-LDMtwLnmEQAa98MIwPyDY0lFBWHgQcOFSxnumtYaWj7PZGGjP02lfoThbpi5GL0lcuRf3MFD6Kgj6yDUI6R2uy5q_2QnZ-TTLOGFX_OoKXtJdkSodL7sNM4DJp-SSqDcq8DkEHuOaTYRdW7TyFmyZgWO-xvGMpdg2H5CCiRteQbf4jKi8Eu6KOMFlL-PSZgCvB8q3WQ9JRn114fO0Ls8H93iF3qt2lMBZyx_0bzvBVl8sSosN1_JpLW-2mdRxsrnhXBxKiy94NS44XMHpE6pxDRl7tUrjnWLKJO7B91kyOHmaF6tjlj8t1hM7y2HC4ohihoNrVUlxa2VvmVJHcz7Ju5Qu1pzDG97UbywTeYHyEvtlr-PzpbeZQ83RGpftzIaHVzdSpFWIlkKKwkZyWr4qjnZ31lkZWTPa0YXzq6NfV1jExk8mhLqk6FCwkz1TfXCwgacx12SQdj0Dfri-RX1gY6C_I1WBwbOe-OlbD--ItI3ZHaeQeRxVtXbE6sbaWLDZPHS2gFOv27BsQH9A6m5v53mkH5OTil3ZiEnbxRSWbMwu7X0WzkStuiWjc-NnefrG1fqskPuvGFsiP8Wf867SFE0PLPdW6GlIduIPv14IbLddt_gG9fsu2zlQ9Jcz0904UKBhzwqJRMeX8W6Aqliwy8kHnMwC2b1R7-yo7S_xPc2YjuLpDsSTPmK9dbxHYLs916uvvzjxYTTsxTIy0YmopSkmadLQxvevrsjMTB1QOo__ihh45sajfhcI7i0DIYsHWLNe77WE1Roz0gXUqx6zO_pO9_YP2t37V8Twmbe73sRSDzdafmmEZ5nJ4ul64v105t7klvz6NidPtUPmTeXldR8bkVsumhaXLOy6mlNEB_ZY_bmqf8xs2dncEecp7gQeraqUZV-xggBOgwr_S9jDhq0bQcjKCl6DyGw19_CQVVXK0Z0CgWsksL8tySzHBHWL2fhG2FknlrnzMirPRAqDzmcDeKZZMTB8zlt7T_3a9ecBhc361j8Uly1pHO6wl6SOSKkdv64H1By-Lha5xc9QNILvBbtOUuw-U1_H1BRVZWRLnK-Qvfx_mf3seJbFVwe_RZGJHuVaRrIT-EIL3nHkNyUEfq0nhdJPWv6cY2zL_L7KnPYneI30gKdXb0BjJdGMYDhIyjHLPxUUdJ6QwaMie3ocfch45L_BLQ7HkSWBQ9h4iVDh5KPY-pq7eiyvG1SgV3nFVrLS4T221xPwIUkRunUNfBJ2Gf5gzKnxn9JAmNPb9f0yiQ2grY0wsfSFv4XDwWlwTVg9VLTBamAlNRMNOTgu6FH68vcwJsbFhlHyRFcfTEafkkl60x2179-J0x1M1iQhWmsjj9ZBqeTUBMxrjTm-5jV27wYmOjLMCJKuvShJqIgfw-LJqR2YD--RCPQtwq0XBesoFptRhRIpCaT4q6xuggHYV_2YBl0WH8U7MsJKg03wfqA2520hFfh1seqMRzs6yYUm52QN3psIxMV8XXQqPtTFwJAJUQ6GlN_Bg2-aSv_1GpPkNDVnbaT8e9eJbV0X8mA1vf7W-LluLM91e_-cJui6vJolZEbEymh8dZHSKDBPtcjoHAFduQPyn7pj1QkKPTomzX0vAiqpjYVnQp9mygjYpoHCZMQi1F4rYywNPwzFVzaGXSKBIM_Wv6ch_q7VA9TisAcyMy717Sum0h79XolrEueCPS2OYjv3KN5R57_Kk-sAd4hQKn_dglmrOUi8PwPmXgLl9VQdbqEtin3MSsP1IugnGdZq0Wlk6jg5V_xX0LWHI84cYohK-dnp-hntSBIRzdtx24Qsdy7EdIJ8wVMmrrwmTGG9VDEOUXHp-tzf2zFTmdXuBy_w60d3-i2ZDHh8-MvMmdqn7upuxbCToKLVBQXpZJUh-dKIkZNI6V6VA4WNZcOQelQ58022noZBx_WtzGNWIWQJ8dRwD76kZ4U60bZfaNcwgSE4Gfxr0aaCxGn0EH2fNnZhgp-kYp8NUyjKN4dQ4ELS6q6WwCr2F1YfBrhiskQ8oWNfUdorCtz6VEAUKi6BHmmHyQtih1A_1mnsSk4HpqniVRXXUXt3aLJGnoKoK6-luVsPu1Flfvs_4URV3cuvgVd0AvhHtSig3I7EBWtG-VG6ls3DkK7oUO_Cn1xpxML_eLW8YbGL6Rlq-9XcQPoAhry6M-NaqBPkOAqWlwFynfZEdDNlx5Vu6OcMW_6N2QY-QxMiLWyKOOcIghtRuHFFGXr_RRzJ5GaBMegMezERvuNSd54U08YbK8qur8NMObj3q4awWtqPu5PMsvHcTPKiXhLaahCcuSJvRGRDlzHHOvdfLp0a9dgM5otc2Quz9m_lvhSws3Cpn69y9iyteEGg_i5mjLnu0xZbEeVfcWqbbLT9evkw5UzFHjN7NMHlYcFb7cFMBFqEaHdfrDmmll9u1BmD2fz9HRJGm3DGvaV5l4n9BW1A0pxNSgnr9ZsDH6v1OLBY5_3L0svLqbLNJ4RerxrJ0yP_A9NaqAlrT6MHbyuZ4u_PCmbkZ-jK7w7FEglJsL0vC0nn1dsPVBPJcp-M6zc2oFBCqggn3SEUfdrzdAo-PwyHHK7fqiKWwWYPQOWb7jvOvcyX8Xqk2xOecqBmFcxlXl6M3h6-UEpPq5eFo65CIuB3FLTqiDuND_dbyVkW8WJ354Jsz2nNpMSCJJpnb7GgC--c3jBradKyOhImlJsO2poEZB37a2bOXuvI5Jha_5IWFxr1L5KecE8OrLCnDVTlGR2SulKWTZkYg4oxrZI3Y3fmu70Wyb0wCJ_me67RGG6q6WOt9hDOLxvJF8zrozb-YVZN36VAmqV1IFdCS0rjjov2_TR2PY3v2Hl3_zT8aGLuZ0X33u4u9HkYhFOGigtY8EI_FpQynN2F0kLmpij94TBLzcE9ueCgZ1VnZDOTJQHJeKB7XjuleJs1XDHhlmNOa72KA5hhPp9Lkw4oP49nCl4RFuDtB1o0BEM9DjRYzuMAknHed3sdMNUjwESR_qZNUJ-UrWRYqBDLhpRgN9riyAeNq_dzEV6gRJ4ldiGLpyOoPXPnpZ40RxILGn-s3ofWS4R754Dr0zabjFjlzjMFP4RhEoCs0O1jkVkcKmJo_dVHYBCDbuKA3MtwS9IBPjLSqYmYSPm5DcCJF_pGvErRAZwgTzfvuipSETzknAuRTSY6_iQUD_5iyrr-z311ucv3-zAvqx5u9h_uQ-xMH-7Io37612rzvV3H6vNHOC9YJQsUW-o2BSHEogU0VVlICxMoNZnT0kzYeOrURvVgMDnHbGq8r2RKXCdRQM91mC_nekSUECm2DSRcKu1uTs4RwP8kbRpvoNucbwhfd_tyCbctN7Pl3fSkfjbOAGoo0cJSjOobJ3Tnj2Zpeqsmx9e9YRMvrhnR389UhIIABdPgjHde5S9HWKhvXu-6X-t1CWoaB9AIVUzws3SanwM-NIrGaXiffW9Ey-Zk8qY4ufn29b88vZ9JM6vnFqEqrDPOeUfmFzbt6Xue-ACLJWcRXBwm8Cgm0gk3-nw0etpTZLUVr2BZI6JEd9tKXPpP61FGkG-yWWde6bz0vViRoTaWEelUOuudv1naEdayzmMGcGw9IykRkcs12UGRcuuYNhN9_Z2FeBF2ivQPuYvkJu3BI6XDCfA4-UGCdahZyl5NkMjmJblXbHdP_fMdl9irkuZiUM744xz5ta2y0RVrnCfezLNi4ZxK-XRxPPWhbJPPmm8Wodu709Xgs9DQIcwG1o8VMln6VAotl_ToTddC_GWRD4WdlBTIRFHyPNeUSjGSnebNTVpyl5f8MhtKcGiQqThMDkkd4m3qgLN9NkxRyg1v8toglV-xC7gkwH1OLoLWWOUNrFnbjU3TX_L2IozA-kR0b3P9eTKndebX67HcTouJfyLhvdycNeT6EqMzOzb_PwJlq-Y_GUWOpPky7CFeycFwFBd7tLLL6rZLHsibsDyqXUe1F6ILjj3RChoTfwinEYd-v-xfT72fQkPyVnkJxi50Wa84-cJgItefVfBEMnJ4nGNvXvdrlkf1to0bfKLnFvroeTbXQo8xZ_ALLNsfavdNd8Kt8sD8yFSmCae4gsJKy0R3U2UbW2DoTqKIg5vyHAMWIuMlyNYEE9UFij7VSvnQtIR8c4kQ-oVFldNJmS0L9BcyB_fu09QmLA6NG4p_Zc5Q3ynTHjfvQ1CgrAsujc_52_Rynr_7CQTs_FY_FI6te2fRZw-haFWUyekzkc3wB4eIlMR9zWAuhBFVi-fgpvhjF7zA5nCagn5YQ4oXb4Kvg2i3FYGyly0RfBRoFnMblqyp2rg9Ct7XfuvYo6jhi4Yg=="
+          },
+          "time": {
+            "created": 1798699148556,
+            "completed": 1798699153766
+          }
+        },
+        {
+          "type": "text",
+          "text": "## Finding: D1 transactions use unsupported explicit transaction-control SQL\n\n**Affected file:** `drizzle-orm/src/d1/session.ts`  \n**Functions:** `SQLiteD1Session.transaction` (lines 111–125) and `D1Transaction.transaction` (lines 134–145)\n\nThe outer transaction method executes `BEGIN` before invoking the callback, then sends `COMMIT` on success or `ROLLBACK` on error:\n\n- `session.ts:116` — `await this.run(sql.raw(\\`begin...\\`))`\n- `session.ts:119` — runs `commit`\n- `session.ts:122` — runs `rollback`\n\nCloudflare D1 does not support user-managed transactions with explicit `BEGIN`/`COMMIT`/`ROLLBACK`; its supported atomic transaction mechanism is `D1Database.batch()`. Consequently, `db.transaction(...)` fails at the initial `BEGIN` rather than running its callback. This affects ordinary outer transactions as well as any nested transaction flow built on top of them.\n\n**Execution flow:** `DrizzleD1Database` inherits SQLite transaction behavior from the SQLite database layer, which dispatches to its session’s `transaction` method. For D1, that is `SQLiteD1Session.transaction`; its first database operation is the unsupported `BEGIN`, before the user callback is called. Nested transactions in `D1Transaction.transaction` also issue explicit savepoint SQL (`session.ts:137`, `140`, `143`), so they rely on manual transaction-control statements too.\n\nNo code was modified.",
+          "native": {
+            "itemId": "msg_0bbf9ff4391d7e18016b35f8918e9c87d2b66f1fc6e9e1bfd2",
+            "phase": "final_answer"
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "end": "4d8665b71361c8a855d7e61c662ce42c8e01acb9",
+        "files": []
+      },
+      "finish": "stop",
+      "native": {
+        "responseId": "resp_0bbf9ff4391d7e18016b35f88bd12087d291e24c40b8923d0a",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 474,
+        "output": 322,
+        "reasoning": 60,
+        "cache": {
+          "read": 21595,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cad2ffc2001MtGYGAl3UA4QID",
+      "time": {
+        "created": 1798699155394
+      },
+      "type": "idle",
+      "outcome": "succeeded"
+    }
+  ]
+}
