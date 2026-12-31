@@ -321,8 +321,19 @@ def cap_bug_markdown_doc(
         if len(cand.encode("utf-8", "replace")) <= eff_cap:
             return trimmed, cand
 
-    # Pass 1.9: when >= 2 files carry code bodies, drop remaining secondary sub-spans on primary
-    # before dropping a complete second file's primary function body.
+    # Pass 2: drop lower-ranked non-primary file bodies (#3, #4, ...) first
+    for idx in range(len(items) - 1, 1, -1):
+        it = items[idx]
+        if it.get("primary") or not it.get("ex"):
+            continue
+        _drop_item_body(it)
+        _mark_trimmed(trimmed, "secondary_files")
+        cand = _render(trimmed)
+        if len(cand.encode("utf-8", "replace")) <= eff_cap:
+            return trimmed, cand
+
+    # Pass 2a: after dropping #3+ decoys, drop remaining secondary sub-spans on primary
+    # before dropping a complete #1/#2 cross-file body.
     if sum(1 for it in items if it.get("ex")) >= 2:
         dropped_prim_sp = False
         for it in items:
@@ -341,17 +352,6 @@ def cap_bug_markdown_doc(
             cand = _render(trimmed)
             if len(cand.encode("utf-8", "replace")) <= eff_cap:
                 return trimmed, cand
-
-    # Pass 2: drop lower-ranked non-primary file bodies (#3, #4, ...) first
-    for idx in range(len(items) - 1, 1, -1):
-        it = items[idx]
-        if it.get("primary") or not it.get("ex"):
-            continue
-        _drop_item_body(it)
-        _mark_trimmed(trimmed, "secondary_files")
-        cand = _render(trimmed)
-        if len(cand.encode("utf-8", "replace")) <= eff_cap:
-            return trimmed, cand
 
     # Pass 2b: trim secondary spans then body of remaining non-primary files (e.g. #2)
     for it in reversed(items):
