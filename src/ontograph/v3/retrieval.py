@@ -1,0 +1,947 @@
+"""OntoGraph V3 multi-channel retrieval, intent parsing, RRF, and GNN file prior (Section 7B).
+
+Zero repository-specific heuristics:
+- Strips prompt-instruction filler ONLY in lexical channels while preserving exact literals.
+- Splits multi-symptom reports into independent symptom clauses so one symptom cannot starve
+  another during candidate discovery.
+- Runs independent File BM25, Symbol BM25 (`v3_symbol_fts`), exact anchors, protocol/route
+  matching, and optional bounded Pure-NumPy subword similarity with per-category quotas.
+- Uses Reciprocal Rank Fusion (`1 / (60 + rank)`) and blends the frozen file-level Rel-GATv2
+  GNN prior (`compact_typed_s42_full_v1`) additively when `v3_use_gnn=True` WITHOUT filtering
+  out independently justified symbol anchors.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+import threading
+import time
+from collections import defaultdict
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
+
+import numpy as np
+
+from ontograph.retrieval.lexical import run_fts_bm25, split_code_identifier
+from ontograph.retrieval.source_classifier import SourceCategory, classify_source_path
+from ontograph.snapshots import SnapshotHandle
+from ontograph.v3 import V3Config, active_v3_config
+from ontograph.v3.aux_store import V3AuxIndex
+from ontograph.v3.contracts import Intent, SymbolRef, TaskMode
+
+if TYPE_CHECKING:
+    from ontograph.inference.engine import InferenceEngine
+
+# Generic prompt-instruction sentences / boilerplate stripped ONLY in lexical channels.
+_INSTRUCTION_SENTENCE_RE = re.compile(
+    r"(?i)^(?:"
+    r"identify\s+the\s+mechanism\b"
+    r"|trace\s+(?:both|all|the)\s+failures?\b"
+    r"|explain\s+(?:a\s+suitable|the|what\s+each\s+layer)\b"
+    r"|work\s+read[- ]?only\b"
+    r"|do\s+not\s+(?:edit|modify|install|consult|use\s+prior)\b"
+    r"|use\s+(?:ontograph|native\s+repository\s+tools)\b"
+    r"|batch\s+independent\s+lookups\b"
+    r"|answer\s+once\s+every\s+requested\s+point\b"
+    r"|verify\s+missing\s+facts\b"
+    r")"
+)
+
+_LEXICAL_FILLER_WORDS: frozenset[str] = frozenset(
+    {
+        "the",
+        "and",
+        "for",
+        "with",
+        "that",
+        "this",
+        "from",
+        "into",
+        "when",
+        "where",
+        "what",
+        "which",
+        "while",
+        "still",
+        "even",
+        "only",
+        "same",
+        "time",
+        "both",
+        "each",
+        "also",
+        "can",
+        "could",
+        "would",
+        "should",
+        "does",
+        "did",
+        "are",
+        "was",
+        "were",
+        "been",
+        "being",
+        "have",
+        "has",
+        "had",
+        "not",
+        "but",
+        "its",
+        "their",
+        "they",
+        "them",
+        "through",
+        "before",
+        "after",
+        "about",
+        "at",
+        "be",
+        "by",
+        "if",
+        "in",
+        "is",
+        "it",
+        "of",
+        "on",
+        "or",
+        "to",
+        "as",
+        "an",
+        "no",
+        "so",
+        "do",
+        "identify",
+        "mechanism",
+        "affected",
+        "files",
+        "file",
+        "functions",
+        "function",
+        "execution",
+        "path",
+        "explain",
+        "suitable",
+        "fix",
+        "limitations",
+        "using",
+        "exact",
+        "source",
+        "evidence",
+        "work",
+        "read",
+        "readonly",
+        "edit",
+        "install",
+        "dependencies",
+        "consult",
+        "external",
+        "sources",
+        "prior",
+        "sessions",
+        "trace",
+        "failures",
+        "relevant",
+        "layer",
+        "citing",
+        "bug",
+        "issue",
+        "problem",
+        "error",
+        "multiple",
+        "clients",
+        "client",
+        "changes",
+        "change",
+        "fails",
+        "fail",
+        "cannot",
+        "without",
+        "configured",
+        "accepts",
+        "rejects",
+        "properly",
+        "correctly",
+    }
+)
+
+_EXPLICIT_PATH_RE = re.compile(
+    r"(?<![A-Za-z0-9_./-])([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+\.[A-Za-z0-9]{1,8}"
+    r"|[A-Za-z0-9_-]+\.(?:py|ts|tsx|js|jsx|go|java|rs|rb|php|cs|kt|cpp|cc|h|proto|sql))\b"
+)
+_EXPLICIT_SYM_RE = re.compile(
+    r"\b([A-Z][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*"
+    r"|[A-Z][a-z0-9]+[A-Z][A-Za-z0-9_]*"
+    r"|[a-z][a-z0-9]*(?:_[a-z0-9]+){1,})\b"
+)
+_EXPLICIT_ROUTE_RE = re.compile(r"(?<![A-Za-z0-9_])(/[a-zA-Z0-9_{}:-]+(?:/[a-zA-Z0-9_{}:-]+)+)")
+_QUOTED_LITERAL_RE = re.compile(r'["\'`]([^"\'`\n]{3,90})["\'`]')
+_WORD_RE = re.compile(r"[A-Za-z][A-Za-z0-9_-]{1,}")
+
+_OPERATION_KEYWORDS: dict[str, tuple[str, ...]] = {
+    "patch": ("patch", "partial", "description", "subset", "sparse"),
+    "update": ("update", "modify", "edit", "overwrite", "duplicate", "duplicated"),
+    "create": ("create", "save", "saved", "add", "insert", "register", "submit"),
+    "delete": ("delete", "remove", "drop", "purge", "orphan"),
+    "signin": ("signin", "sign-in", "sign_in", "login", "log-in", "sso", "authenticate", "auth"),
+    "exchange": ("exchange", "token", "callback", "authorize", "authorization", "oauth", "oauth2"),
+    "validate": ("validate", "validation", "reject", "rejects", "invalid", "required", "disabled"),
+    "query": ("query", "select", "filter", "search", "sql", "dialect", "join", "where"),
+    "render": ("render", "dialog", "form", "modal", "button", "ui", "interface", "component"),
+}
+
+_CONCURRENCY_CUES: tuple[str, ...] = (
+    "concurrent",
+    "simultaneous",
+    "same time",
+    "race condition",
+    "interleav",
+    "duplicat",
+    "lock",
+    "transaction",
+    "parallel",
+)
+_VALIDATION_CUES: tuple[str, ...] = (
+    "cannot be saved",
+    "can't be saved",
+    "validate",
+    "validation",
+    "reject",
+    "disabled",
+    "without a ",
+    "without ",
+    "missing ",
+    "empty ",
+    "required",
+    "invalid",
+)
+_SCHEMA_CUES: tuple[str, ...] = (
+    "schema definition",
+    "type definition",
+    "pydantic model",
+    "protobuf definition",
+    "interface definition",
+    "what fields",
+    "list fields",
+    "columns on",
+)
+_TEST_CUES: tuple[str, ...] = (
+    "unit test",
+    "integration test",
+    "pytest",
+    "jest",
+    "vitest",
+    "failing test",
+    "test suite",
+    "spec file",
+)
+
+
+def _clean_lexical_terms(text: str) -> list[str]:
+    """Extract informative domain/code lexical terms with prompt filler removed."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for m in _WORD_RE.finditer(text):
+        raw = m.group(0)
+        low = raw.lower()
+        # Keep hyphen/underscore-split subtokens as well (e.g. `sign-in` -> `sign`, `signin`).
+        pieces = [low]
+        if "-" in low or "_" in low:
+            pieces.extend(re.split(r"[-_]+", low))
+            joined = low.replace("-", "").replace("_", "")
+            if len(joined) >= 3:
+                pieces.append(joined)
+        for sub in split_code_identifier(raw):
+            sl = sub.lower()
+            if len(sl) >= 2:
+                pieces.append(sl)
+        for p in pieces:
+            p = p.strip("-_")
+            if len(p) < 2 or p in _LEXICAL_FILLER_WORDS or p in seen:
+                continue
+            seen.add(p)
+            out.append(p)
+    return out
+
+
+def _split_symptom_clauses(raw_query: str) -> list[str]:
+    """Split query into substantive non-instruction symptom sentences."""
+    # Split on sentence boundaries (period/question/exclamation/newline followed by space/EOL).
+    raw_parts = re.split(r"(?:(?<=[.!?])\s+|\n+)", raw_query.strip())
+    clauses: list[str] = []
+    for part in raw_parts:
+        s = part.strip()
+        if not s:
+            continue
+        if _INSTRUCTION_SENTENCE_RE.match(s):
+            continue
+        # Require at least 2 meaningful lexical terms so tiny stray fragments don't become clauses.
+        if len(_clean_lexical_terms(s)) >= 2:
+            clauses.append(s)
+    if not clauses:
+        return [raw_query.strip()] if raw_query.strip() else []
+    # Cap at 4 independent symptom clauses for bounded work.
+    return clauses[:4]
+
+
+def parse_intent(
+    query: str,
+    *,
+    log: str = "",
+    explicit_paths: tuple[str, ...] = (),
+    explicit_symbols: tuple[str, ...] = (),
+    explicit_routes: tuple[str, ...] = (),
+) -> Intent:
+    """Parse runtime query intent, anchors, operations, cues, and independent symptom clauses."""
+    combined = f"{query}\n{log}".strip() if log else query.strip()
+
+    paths = list(dict.fromkeys(p.strip().lstrip("./") for p in explicit_paths if p.strip()))
+    for mp in _EXPLICIT_PATH_RE.finditer(combined):
+        cand = mp.group(1).strip().lstrip("./")
+        if cand not in paths and not cand.startswith(("http://", "https://")):
+            paths.append(cand)
+
+    syms = list(dict.fromkeys(s.strip() for s in explicit_symbols if s.strip()))
+    for ms in _EXPLICIT_SYM_RE.finditer(combined):
+        cand = ms.group(1).strip()
+        # Avoid matching ordinary capitalized English sentence openers without dot/camel/underscore.
+        if (
+            ("." in cand or "_" in cand or any(ch.isupper() for ch in cand[1:]))
+            and cand not in syms
+            and cand.lower() not in ("oauth2", "http2", "utf8")
+        ):
+            syms.append(cand)
+
+    routes = list(dict.fromkeys(r.strip() for r in explicit_routes if r.strip()))
+    for mr in _EXPLICIT_ROUTE_RE.finditer(combined):
+        rc = mr.group(1).strip()
+        if rc not in routes and not any(rc.endswith(ext) for ext in (".py", ".ts", ".go", ".java")):
+            routes.append(rc)
+
+    literals = list(
+        dict.fromkeys(m.group(1).strip() for m in _QUOTED_LITERAL_RE.finditer(combined))
+    )
+
+    symptoms = _split_symptom_clauses(query)
+    symptom_text = " ".join(symptoms) if symptoms else query
+    sym_low = symptom_text.lower()
+    sym_word_tokens = set(re.findall(r"[a-z0-9]+", sym_low))
+    cleaned_terms = _clean_lexical_terms(symptom_text)
+    cleaned_query = " ".join(cleaned_terms[:24])
+
+    ops: list[str] = []
+    for op_name, kws in _OPERATION_KEYWORDS.items():
+        if any(
+            (kw in sym_word_tokens) if len(kw) <= 4 else (kw in sym_low)
+            for kw in kws
+        ):
+            ops.append(op_name)
+
+    constraints: list[str] = []
+    for cue in ("without ", "empty ", "missing ", "only ", "before ", "when ", "still "):
+        if cue in sym_low:
+            constraints.append(cue.strip())
+
+    has_conc = any(c in sym_low for c in _CONCURRENCY_CUES)
+    has_val = any(c in sym_low for c in _VALIDATION_CUES)
+    wants_schema = any(c in sym_low for c in _SCHEMA_CUES)
+    wants_tests = any(c in sym_low for c in _TEST_CUES)
+
+    anchors = tuple(dict.fromkeys([*paths, *syms, *routes, *literals]))
+
+    mode: TaskMode = "behavioral"
+    if wants_schema:
+        mode = "schema_or_contract"
+    elif (paths or syms) and len(cleaned_terms) <= 5 and not has_conc and not has_val:
+        mode = "exact"
+    elif len(symptoms) >= 2:
+        mode = "multi_symptom"
+
+    return Intent(
+        raw_query=query,
+        cleaned_query=cleaned_query,
+        anchors=anchors,
+        explicit_paths=tuple(paths),
+        explicit_symbols=tuple(syms),
+        explicit_routes=tuple(routes),
+        literals=tuple(literals),
+        operations=tuple(ops),
+        symptoms=tuple(symptoms),
+        constraints=tuple(constraints),
+        exclusions=(),
+        mode=mode,
+        has_concurrency_cue=has_conc,
+        has_validation_cue=has_val,
+        wants_schema_or_type=wants_schema,
+        wants_tests=wants_tests,
+    )
+
+
+@dataclass
+class RankedFileCandidate:
+    file_path: str
+    source_category: SourceCategory
+    rrf_score: float
+    gnn_prior: float = 0.0
+    combined_score: float = 0.0
+    channel_ranks: dict[str, int] = field(default_factory=dict)
+    symptom_hits: set[int] = field(default_factory=set)
+    is_anchor: bool = False
+
+
+@dataclass
+class RankedSymbolCandidate:
+    symbol: SymbolRef
+    source_category: SourceCategory
+    rrf_score: float
+    role_multiplier: float = 1.0
+    file_prior: float = 0.0
+    semantic_bonus: float = 0.0
+    combined_score: float = 0.0
+    channel_ranks: dict[str, int] = field(default_factory=dict)
+    symptom_hits: set[int] = field(default_factory=set)
+    is_anchor: bool = False
+
+
+@dataclass
+class RetrievalResult:
+    intent: Intent
+    file_candidates: list[RankedFileCandidate]
+    all_symbol_candidates: list[RankedSymbolCandidate]
+    symbol_seeds_by_symptom: dict[int, list[RankedSymbolCandidate]]
+    retrieval_ms: float
+    gnn_ms: float
+    gnn_active: bool
+    semantic_active: bool
+    stage_debug: dict[str, Any] = field(default_factory=dict)
+
+
+def _category_multiplier(cat: SourceCategory, intent: Intent) -> float:
+    """Consistent category prior respecting explicit intent (never blanket exclusion)."""
+    if cat == SourceCategory.PRODUCTION:
+        return 1.0
+    if cat == SourceCategory.TEST:
+        return 1.0 if intent.wants_tests else 0.28
+    if cat == SourceCategory.GENERATED:
+        return 0.70 if intent.wants_schema_or_type else 0.18
+    if cat == SourceCategory.CONFIG_MIGRATION:
+        return 0.22
+    if cat == SourceCategory.FIXTURE_MOCK:
+        return 0.20
+    if cat == SourceCategory.DOCS:
+        return 0.25
+    if cat == SourceCategory.EXAMPLE_TUTORIAL:
+        return 0.22
+    if cat == SourceCategory.TYPE_DECLARATION:
+        return 0.95 if intent.wants_schema_or_type else 0.55
+    if cat == SourceCategory.VENDOR:
+        return 0.05
+    return 0.5
+
+
+def _symbol_role_multiplier(role: str, intent: Intent) -> float:
+    """Soft structural role multiplier: executable mutations/validators beat passive DTOs."""
+    if intent.wants_schema_or_type:
+        if role in ("schema_dto", "schema_helper", "data_model", "declaration", "container"):
+            return 1.35
+        return 0.90
+    if role == "repo_mutation":
+        is_mut_q = (
+            intent.has_concurrency_cue
+            or "update" in intent.operations
+            or "patch" in intent.operations
+        )
+        return 1.45 if is_mut_q else 1.20
+    if role in ("route_handler", "mutation_or_flow"):
+        return 1.35
+    if role in ("validator", "constructor_validator"):
+        return 1.45 if intent.has_validation_cue else 1.20
+    if role == "ui_handler":
+        return 1.35 if ("render" in intent.operations or intent.has_validation_cue) else 1.10
+    if role == "model_init":
+        return 1.30 if intent.has_concurrency_cue else 1.05
+    if role == "executable":
+        return 1.05
+    if role == "data_model":
+        return 0.95
+    if role in ("schema_dto", "schema_helper"):
+        # Softly demote passive schemas/search helpers on behavioral reports!
+        return 0.48
+    if role in ("declaration", "container"):
+        return 0.55
+    if role == "test":
+        return 1.0 if intent.wants_tests else 0.25
+    if role in ("generated", "generated_const"):
+        return 0.15
+    return 0.85
+
+
+def _char_trigram_vec(text: str, dim: int = 256) -> np.ndarray:
+    """Deterministic hashed character 3-gram vector in Pure NumPy (zero external encoder)."""
+    vec = np.zeros(dim, dtype=np.float32)
+    clean = re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
+    if len(clean) < 3:
+        return vec
+    padded = f" {clean} "
+    for i in range(len(padded) - 2):
+        tri = padded[i : i + 3]
+        h = (ord(tri[0]) * 131 + ord(tri[1]) * 17 + ord(tri[2])) % dim
+        vec[h] += 1.0
+    norm = float(np.linalg.norm(vec))
+    if norm > 0.0:
+        vec /= norm
+    return vec
+
+
+def _compute_gnn_file_prior(
+    snap: SnapshotHandle,
+    intent: Intent,
+    *,
+    engine: InferenceEngine | None,
+    deadline_monotonic: float | None,
+    cancel_event: threading.Event | None,
+) -> tuple[dict[str, float], float, bool]:
+    """Run the frozen file-level Rel-GATv2 GNN prior without touching trained weights/schema."""
+    t0 = time.perf_counter()
+    try:
+        from ontograph.inference.config import RankingMode
+        from ontograph.inference.engine import InferenceEngine as _IE
+
+        eng = engine if engine is not None else _IE()
+        loc = eng.locate(
+            snap.workspace_root,
+            query=intent.cleaned_query or intent.raw_query,
+            mode=RankingMode.GRAPH,
+            cache_dir=snap.cache_dir,
+            explicit_paths=intent.explicit_paths,
+            explicit_symbols=intent.explicit_symbols,
+            explicit_routes=intent.explicit_routes,
+            include_tests=intent.wants_tests,
+            include_docs=False,
+            limit=32,
+            deadline_monotonic=deadline_monotonic,
+            cancel_event=cancel_event,
+        )
+        priors: dict[str, float] = {}
+        if loc.candidates:
+            max_s = max((float(c.score) for c in loc.candidates), default=1.0)
+            min_s = min((float(c.score) for c in loc.candidates), default=0.0)
+            span = max(max_s - min_s, 1e-6)
+            for idx, cand in enumerate(loc.candidates):
+                # Combine normalized GNN score and reciprocal rank cleanly into [0, 1].
+                norm_s = (float(cand.score) - min_s) / span
+                rr = 1.0 / (1.0 + 0.15 * idx)
+                priors[cand.path] = 0.5 * norm_s + 0.5 * rr
+        ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        return priors, ms, True
+    except Exception:
+        ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        return {}, ms, False
+
+
+def retrieve_candidates(
+    snap: SnapshotHandle,
+    aux: V3AuxIndex,
+    intent: Intent,
+    *,
+    config: V3Config | None = None,
+    engine: InferenceEngine | None = None,
+    deadline_monotonic: float | None = None,
+    cancel_event: threading.Event | None = None,
+    file_pool_limit: int = 144,
+    symbol_pool_limit: int = 80,
+) -> RetrievalResult:
+    """Execute Section 7B multi-channel retrieval, RRF fusion, and optional GNN file prior."""
+    t0 = time.perf_counter()
+    cfg = config if config is not None else active_v3_config()
+    rrf_k = 60.0
+
+    file_scores: dict[str, float] = defaultdict(float)
+    file_channels: dict[str, dict[str, int]] = defaultdict(dict)
+    file_symptoms: dict[str, set[int]] = defaultdict(set)
+    anchor_files: set[str] = set()
+
+    sym_by_id: dict[int, SymbolRef] = {}
+    sym_scores: dict[int, float] = defaultdict(float)
+    sym_channels: dict[int, dict[str, int]] = defaultdict(dict)
+    sym_symptoms: dict[int, set[int]] = defaultdict(set)
+    anchor_syms: set[int] = set()
+
+    def _add_file_hit(
+        fp: str, channel: str, rank: int, weight: float, s_idx: int | None = None
+    ) -> None:
+        if not fp:
+            return
+        if channel not in file_channels[fp] or rank < file_channels[fp][channel]:
+            file_channels[fp][channel] = rank
+        file_scores[fp] += weight / (rrf_k + rank)
+        if s_idx is not None:
+            file_symptoms[fp].add(s_idx)
+
+    def _add_sym_hit(
+        sym: SymbolRef, channel: str, rank: int, weight: float, s_idx: int | None = None
+    ) -> None:
+        sym_by_id[sym.node_id] = sym
+        if channel not in sym_channels[sym.node_id] or rank < sym_channels[sym.node_id][channel]:
+            sym_channels[sym.node_id][channel] = rank
+        sym_scores[sym.node_id] += weight / (rrf_k + rank)
+        if s_idx is not None:
+            sym_symptoms[sym.node_id].add(s_idx)
+
+    # ------------------------------------------------------------------
+    # Channel 1: Exact Anchors (paths, symbols, quoted literals, routes)
+    # ------------------------------------------------------------------
+    for idx_p, ep in enumerate(intent.explicit_paths, start=1):
+        matched_rows = aux.conn.execute(
+            "SELECT file_path FROM v3_files WHERE file_path = ? OR file_path LIKE ? LIMIT 6",
+            (ep, f"%/{ep}"),
+        ).fetchall()
+        for r in matched_rows:
+            fp = str(r["file_path"])
+            anchor_files.add(fp)
+            _add_file_hit(fp, "exact_path", idx_p, 4.0)
+            for sref in aux.conn.execute(
+                "SELECT * FROM v3_symbols_meta WHERE file_path = ? ORDER BY line_start LIMIT 12",
+                (fp,),
+            ).fetchall():
+                sym = aux._row_to_symbol_ref(sref)
+                _add_sym_hit(sym, "exact_path_sym", idx_p, 1.5)
+
+    for idx_s, es in enumerate(intent.explicit_symbols, start=1):
+        hits = aux.find_symbol_refs(es, limit=8)
+        for h_i, sym in enumerate(hits, start=1):
+            anchor_syms.add(sym.node_id)
+            anchor_files.add(sym.file_path)
+            _add_sym_hit(sym, "exact_symbol", idx_s + h_i - 1, 5.0)
+            _add_file_hit(sym.file_path, "exact_symbol_file", idx_s + h_i - 1, 3.0)
+
+    for idx_l, lit in enumerate(intent.literals, start=1):
+        lit_terms = _clean_lexical_terms(lit)
+        if lit_terms:
+            for r_i, (sym, _sc) in enumerate(aux.search_symbol_fts(lit_terms, limit=10), start=1):
+                _add_sym_hit(sym, f"literal_{idx_l}", r_i, 2.2)
+                _add_file_hit(sym.file_path, f"literal_file_{idx_l}", r_i, 1.5)
+
+    # ------------------------------------------------------------------
+    # Channel 2: File BM25 (global cleaned query + per-symptom clauses)
+    # ------------------------------------------------------------------
+    symptom_list = (
+        list(intent.symptoms) if intent.symptoms else [intent.cleaned_query or intent.raw_query]
+    )
+    file_queries: list[tuple[str, str, float, int | None]] = []
+    if intent.cleaned_query:
+        file_queries.append(("file_bm25_all", intent.cleaned_query, 1.4, None))
+    for s_idx, clause in enumerate(symptom_list):
+        c_terms = _clean_lexical_terms(clause)
+        if c_terms:
+            file_queries.append((f"file_bm25_s{s_idx}", " ".join(c_terms[:14]), 1.6, s_idx))
+
+    for ch_name, q_str, w_f, s_idx_f in file_queries:
+        if cancel_event is not None and cancel_event.is_set():
+            break
+        lex_out = run_fts_bm25(
+            snap,
+            q_str,
+            limit=max(60, file_pool_limit),
+            include_tests=True,
+            include_docs=False,
+            deadline_monotonic=deadline_monotonic,
+            cancel_event=cancel_event,
+        )
+        # Apply independent per-category quotas so generated/test files never drown production!
+        cat_counts: dict[SourceCategory, int] = defaultdict(int)
+        cat_caps: dict[SourceCategory, int] = {
+            SourceCategory.PRODUCTION: 64,
+            SourceCategory.TYPE_DECLARATION: 12,
+            SourceCategory.TEST: 16 if intent.wants_tests else 6,
+            SourceCategory.GENERATED: 4,
+            SourceCategory.CONFIG_MIGRATION: 4,
+            SourceCategory.FIXTURE_MOCK: 4,
+            SourceCategory.DOCS: 4,
+            SourceCategory.EXAMPLE_TUTORIAL: 4,
+            SourceCategory.VENDOR: 0,
+        }
+        kept_rank = 0
+        for hit in lex_out.hits:
+            cat = classify_source_path(hit.path)
+            if cat_counts[cat] >= cat_caps.get(cat, 6):
+                continue
+            cat_counts[cat] += 1
+            kept_rank += 1
+            _add_file_hit(hit.path, ch_name, kept_rank, w_f, s_idx=s_idx_f)
+
+    # ------------------------------------------------------------------
+    # Channel 3: Independent Symbol BM25 (`v3_symbol_fts`) + Symptom Split
+    # ------------------------------------------------------------------
+    sym_queries: list[tuple[str, list[str], float, int | None]] = []
+    all_terms = _clean_lexical_terms(intent.cleaned_query or intent.raw_query)
+    if all_terms:
+        sym_queries.append(("sym_bm25_all", all_terms, 1.8, None))
+    for s_idx, clause in enumerate(symptom_list):
+        c_terms = _clean_lexical_terms(clause)
+        if c_terms:
+            # Also include operation keywords explicitly implied by this symptom clause!
+            c_low = clause.lower()
+            extra_ops = [
+                op
+                for op, kws in _OPERATION_KEYWORDS.items()
+                if any(kw in c_low for kw in kws) and op not in c_terms
+            ]
+            sym_queries.append((f"sym_bm25_s{s_idx}", [*c_terms[:12], *extra_ops[:4]], 2.2, s_idx))
+
+    for ch_name, q_terms, w_s, s_idx_s in sym_queries:
+        if cancel_event is not None and cancel_event.is_set():
+            break
+        excl = ("vendor",) if intent.wants_tests else ("vendor", "generated")
+        sym_hits = aux.search_symbol_fts(q_terms, limit=56, exclude_categories=excl)
+        # Per-file quota inside symbol channel prevents one noisy file from taking 20 slots.
+        per_file_cnt: dict[str, int] = defaultdict(int)
+        kept = 0
+        for sym, _score in sym_hits:
+            if per_file_cnt[sym.file_path] >= 5:
+                continue
+            per_file_cnt[sym.file_path] += 1
+            kept += 1
+            _add_sym_hit(sym, ch_name, kept, w_s, s_idx=s_idx_s)
+            _add_file_hit(sym.file_path, f"{ch_name}_file", kept, w_s * 0.45, s_idx=s_idx_s)
+
+    # ------------------------------------------------------------------
+    # Channel 4: Protocol / Route / UI-Action Structural Matching
+    # ------------------------------------------------------------------
+    proto_terms = [t for t in all_terms if len(t) >= 4][:10]
+    if proto_terms or intent.explicit_routes:
+        proto_rows = aux.conn.execute(
+            "SELECT DISTINCT file_path, symbol_qualname, protocol, method, endpoint, role "
+            "FROM v3_protocols LIMIT 600"
+        ).fetchall()
+        p_scored: list[tuple[float, str, str, int | None]] = []
+        for pr in proto_rows:
+            fp = str(pr["file_path"])
+            sq = str(pr["symbol_qualname"])
+            ep = str(pr["endpoint"]).lower()
+            meth = str(pr["method"]).lower()
+            fp_low = fp.lower()
+            sc = 0.0
+            if any(rt.lower() in ep for rt in intent.explicit_routes):
+                sc += 4.0
+            for t in proto_terms:
+                if t in ep or t in sq.lower():
+                    sc += 1.2
+                elif t in fp_low:
+                    sc += 0.4
+            if meth in intent.operations:
+                sc += 1.5
+            if sc >= 1.5:
+                # Attribute protocol match to whichever symptom clause overlaps best
+                best_si: int | None = None
+                best_ov = 0
+                for s_idx, clause in enumerate(symptom_list):
+                    c_low = clause.lower()
+                    ov = sum(
+                        1
+                        for tok in split_code_identifier(f"{sq} {ep}")
+                        if len(tok) >= 3 and tok.lower() in c_low
+                    )
+                    if ov > best_ov:
+                        best_ov = ov
+                        best_si = s_idx
+                p_scored.append((sc, fp, sq, best_si))
+        p_scored.sort(key=lambda x: (-x[0], x[1], x[2]))
+        for p_rank, (_sc, fp, sq, best_si) in enumerate(p_scored[:20], start=1):
+            hits = aux.find_symbol_refs(sq, file_path=fp, limit=1)
+            for sym in hits:
+                _add_sym_hit(sym, "protocol_match", p_rank, 1.9, s_idx=best_si)
+                _add_file_hit(fp, "protocol_file", p_rank, 1.3, s_idx=best_si)
+
+    # Also promote high-signal executable symbols in top-ranked production files so entry points
+    # like `patch_one` or `allowConfirmAction` inside a relevant file always join symbol seeds!
+    prelim_files = sorted(
+        file_scores.items(),
+        key=lambda kv: (
+            -(kv[1] * _category_multiplier(classify_source_path(kv[0]), intent)),
+            kv[0],
+        ),
+    )[:18]
+    for f_rank, (fp, _fs) in enumerate(prelim_files, start=1):
+        f_cat = classify_source_path(fp)
+        if f_cat not in (SourceCategory.PRODUCTION, SourceCategory.TYPE_DECLARATION):
+            continue
+        f_syms = aux.conn.execute(
+            "SELECT * FROM v3_symbols_meta WHERE file_path = ? "
+            "AND symbol_role IN ("
+            "'route_handler','repo_mutation','mutation_or_flow','validator',"
+            "'constructor_validator','ui_handler','model_init'"
+            ") ORDER BY line_start ASC LIMIT 12",
+            (fp,),
+        ).fetchall()
+        for r in f_syms:
+            sym = aux._row_to_symbol_ref(r)
+            s_low = f"{sym.qualname} {sym.short_name}".lower()
+            op_match = any(op in s_low for op in intent.operations)
+            term_match = sum(1 for t in all_terms if len(t) >= 3 and t in s_low)
+            if (
+                op_match
+                or term_match >= 1
+                or sym.symbol_role in ("validator", "constructor_validator")
+            ):
+                w_boost = 1.4 if op_match else 0.85
+                matched_sis = [
+                    si
+                    for si, cl in enumerate(symptom_list)
+                    if any(
+                        tok.lower() in cl.lower()
+                        for tok in split_code_identifier(sym.short_name)
+                        if len(tok) >= 3
+                    )
+                    or any(
+                        op in s_low
+                        and any(kw in cl.lower() for kw in _OPERATION_KEYWORDS.get(op, ()))
+                        for op in intent.operations
+                    )
+                ]
+                if not matched_sis:
+                    matched_sis = sorted(file_symptoms.get(fp, set()))
+                for si in matched_sis or [0]:
+                    _add_sym_hit(sym, "file_role_promote", f_rank, w_boost, s_idx=si)
+
+    # ------------------------------------------------------------------
+    # Optional Frozen GNN File Prior (`v3_use_gnn=True`, trained file granularity!)
+    # ------------------------------------------------------------------
+    gnn_priors: dict[str, float] = {}
+    gnn_ms = 0.0
+    gnn_active = False
+    if cfg.v3_use_gnn and (cancel_event is None or not cancel_event.is_set()):
+        gnn_priors, gnn_ms, gnn_active = _compute_gnn_file_prior(
+            snap,
+            intent,
+            engine=engine,
+            deadline_monotonic=deadline_monotonic,
+            cancel_event=cancel_event,
+        )
+        for g_rank, (fp, _gp) in enumerate(
+            sorted(gnn_priors.items(), key=lambda kv: (-kv[1], kv[0]))[:24], start=1
+        ):
+            if fp not in file_scores:
+                _add_file_hit(fp, "gnn_prior_add", g_rank, 0.75)
+
+    # ------------------------------------------------------------------
+    # Final File Ranking (bounded pool, default 144)
+    # ------------------------------------------------------------------
+    ranked_files: list[RankedFileCandidate] = []
+    for fp, rrf_s in file_scores.items():
+        cat = classify_source_path(fp)
+        is_anc = fp in anchor_files
+        cat_mult = 1.0 if is_anc else _category_multiplier(cat, intent)
+        gp = gnn_priors.get(fp, 0.0)
+        # Blend GNN file prior additively so exact/symbol anchors are NEVER suppressed!
+        comb = (rrf_s * cat_mult) + (0.012 * gp * cat_mult)
+        if is_anc:
+            comb += 0.25
+        ranked_files.append(
+            RankedFileCandidate(
+                file_path=fp,
+                source_category=cat,
+                rrf_score=round(rrf_s, 6),
+                gnn_prior=round(gp, 6),
+                combined_score=round(comb, 6),
+                channel_ranks=dict(file_channels[fp]),
+                symptom_hits=set(file_symptoms[fp]),
+                is_anchor=is_anc,
+            )
+        )
+    ranked_files.sort(key=lambda c: (-c.combined_score, -c.rrf_score, c.file_path))
+    ranked_files = ranked_files[:file_pool_limit]
+    file_prior_map = {c.file_path: c.combined_score for c in ranked_files}
+
+    # ------------------------------------------------------------------
+    # Optional Bounded Local Subword Semantic Channel (`v3_semantic=True`)
+    # ------------------------------------------------------------------
+    sem_active = False
+    q_vec: np.ndarray | None = None
+    if cfg.v3_semantic and sym_by_id:
+        q_vec = _char_trigram_vec(intent.cleaned_query or intent.raw_query)
+        sem_active = float(np.linalg.norm(q_vec)) > 0.0
+
+    # ------------------------------------------------------------------
+    # Final Symbol Ranking & Per-Symptom Seed Partitioning
+    # ------------------------------------------------------------------
+    ranked_syms: list[RankedSymbolCandidate] = []
+    for nid, sym in sym_by_id.items():
+        cat = classify_source_path(sym.file_path)
+        is_anc = nid in anchor_syms
+        cat_mult = 1.0 if is_anc else _category_multiplier(cat, intent)
+        role_mult = 1.0 if is_anc else _symbol_role_multiplier(sym.symbol_role, intent)
+        f_prior = file_prior_map.get(sym.file_path, 0.0)
+        sem_bonus = 0.0
+        if sem_active and q_vec is not None:
+            s_vec = _char_trigram_vec(f"{sym.file_path} {sym.qualname} {sym.signature}")
+            cos = float(np.dot(q_vec, s_vec))
+            if not math.isnan(cos) and cos > 0.0:
+                sem_bonus = 0.015 * cos
+
+        base_rrf = sym_scores[nid]
+        comb = (base_rrf * cat_mult * role_mult) + (0.35 * f_prior * role_mult) + sem_bonus
+        if is_anc:
+            comb += 0.30
+        ranked_syms.append(
+            RankedSymbolCandidate(
+                symbol=sym,
+                source_category=cat,
+                rrf_score=round(base_rrf, 6),
+                role_multiplier=round(role_mult, 4),
+                file_prior=round(f_prior, 6),
+                semantic_bonus=round(sem_bonus, 6),
+                combined_score=round(comb, 6),
+                channel_ranks=dict(sym_channels[nid]),
+                symptom_hits=set(sym_symptoms[nid]),
+                is_anchor=is_anc,
+            )
+        )
+    ranked_syms.sort(
+        key=lambda c: (-c.combined_score, -c.rrf_score, c.symbol.file_path, c.symbol.line_start)
+    )
+    ranked_syms = ranked_syms[:symbol_pool_limit]
+
+    # Partition seeds per independent symptom clause (guaranteeing fair slots per symptom!)
+    n_symptoms = max(1, len(symptom_list))
+    seeds_by_symptom: dict[int, list[RankedSymbolCandidate]] = {i: [] for i in range(n_symptoms)}
+    for sym_cand in ranked_syms:
+        if sym_cand.symptom_hits:
+            for si in sorted(sym_cand.symptom_hits):
+                if si < n_symptoms:
+                    seeds_by_symptom[si].append(sym_cand)
+        else:
+            seeds_by_symptom[0].append(sym_cand)
+    for si in range(n_symptoms):
+        if not seeds_by_symptom[si]:
+            seeds_by_symptom[si] = list(ranked_syms[:8])
+        else:
+            seeds_by_symptom[si] = seeds_by_symptom[si][:16]
+
+    retrieval_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+    return RetrievalResult(
+        intent=intent,
+        file_candidates=ranked_files,
+        all_symbol_candidates=ranked_syms,
+        symbol_seeds_by_symptom=seeds_by_symptom,
+        retrieval_ms=retrieval_ms,
+        gnn_ms=gnn_ms,
+        gnn_active=gnn_active,
+        semantic_active=sem_active,
+        stage_debug={
+            "symptom_count": n_symptoms,
+            "file_pool": len(ranked_files),
+            "symbol_pool": len(ranked_syms),
+            "anchor_files": len(anchor_files),
+            "anchor_symbols": len(anchor_syms),
+        },
+    )
+
+
+__all__ = [
+    "RankedFileCandidate",
+    "RankedSymbolCandidate",
+    "RetrievalResult",
+    "parse_intent",
+    "retrieve_candidates",
+]
