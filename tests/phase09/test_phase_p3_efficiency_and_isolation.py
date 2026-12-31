@@ -826,8 +826,8 @@ def test_p3_4_passive_struct_excluded_and_folded_line_range_preserved() -> None:
         _is_behavioral_rank1_floor,
     )
     from ontograph.inference.engine import (
-        BugCandidate,
-        BugLocalizationResult,
+        LocateResult,
+        RankedCandidate,
         RankingMetadata,
     )
 
@@ -890,29 +890,55 @@ def test_p3_4_passive_struct_excluded_and_folded_line_range_preserved() -> None:
         partial=True,
         folded=True,
     )
-    loc = BugLocalizationResult(
-        workspace_id="w_fold",
+    loc = LocateResult(
         snapshot_id="s_fold",
         generation=1,
+        workspace_id="w_fold",
         retrieval_status="OK",
         evidence_strength="strong",
-        total_pool_size=1,
+        regime="lexical_graph",
+        degraded_reasons=(),
         candidates=(
-            BugCandidate(
-                path="ui/Dialog.tsx",
+            RankedCandidate(
                 rank=1,
+                file_id=1,
+                path="ui/Dialog.tsx",
                 score=0.95,
+                base_score=0.95,
                 c1_rank=1,
+                is_direct_anchor=False,
+                anchor_retained_in_pool=True,
+                in_projected_graph=True,
                 channels=("lexical",),
+                protection=None,
+                parse_status="ok",
                 sha256="a" * 64,
             ),
         ),
         ranking=RankingMetadata(
             requested_mode="light",
             actual_ranker="light_c1",
+            model_id="light_c1",
+            model_version="1",
+            health_status="ok",
             degraded=False,
+            fallback_reason=None,
+            protect_direct_anchors=True,
+            anchor_retention_enforced=True,
+            schema_digest="",
+            ontology_schema_hash="",
+            dataset_digest="",
+            ranking_ms=1.0,
+            weights_load_ms=0.0,
+            artifact_size_bytes=0,
             selection_reason="explicit_light",
         ),
+        retrieval_ms=1.0,
+        total_ms=2.0,
+        projected_nodes=1,
+        projected_edges=0,
+        total_pool_size=1,
+        query_compacted=False,
     )
     pol = resolve_budget_policy("minimal")
     doc, _raw, _est = pack_bug_localization(
