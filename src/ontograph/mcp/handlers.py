@@ -532,7 +532,7 @@ def _attach_continuation(
     *,
     cont_meta: list[dict[str, Any]] | None = None,
 ) -> tuple[dict[str, Any], bytes]:
-    """Attach bounded opaque continuation handles (plus optional labels) with exact `tok`."""
+    """Attach bounded opaque continuation handles (plus index-keyed labels) with exact `tok`."""
     if not cont:
         return doc, raw
     existing = list(doc.get("cont", [])) if isinstance(doc.get("cont"), list) else []
@@ -543,18 +543,26 @@ def _attach_continuation(
     meta_by_h: dict[str, dict[str, Any]] = {}
     if isinstance(doc.get("cont_meta"), list):
         for cm in doc["cont_meta"]:
-            if isinstance(cm, dict) and cm.get("h"):
-                meta_by_h[str(cm["h"])] = cm
+            if not isinstance(cm, dict):
+                continue
+            if cm.get("h"):
+                meta_by_h[str(cm["h"])] = {k: v for k, v in cm.items() if k != "h"}
+            elif isinstance(cm.get("i"), int) and 0 <= cm["i"] < len(existing):
+                meta_by_h[existing[cm["i"]]] = {k: v for k, v in cm.items() if k != "i"}
     if cont_meta:
         for cm in cont_meta:
             if isinstance(cm, dict) and cm.get("h"):
-                meta_by_h[str(cm["h"])] = cm
+                meta_by_h[str(cm["h"])] = {k: v for k, v in cm.items() if k != "h"}
     for n in range(min(8, len(merged)), 0, -1):
         cand = dict(doc)
         chosen_h = merged[:n]
         cand["cont"] = chosen_h
         if meta_by_h:
-            ordered_meta = [meta_by_h[h] for h in chosen_h if h in meta_by_h]
+            ordered_meta = [
+                {"i": idx, **meta_by_h[h]}
+                for idx, h in enumerate(chosen_h)
+                if h in meta_by_h
+            ]
             if ordered_meta:
                 cand["cont_meta"] = ordered_meta
                 new_doc, new_raw, _est, fits = finalize_with_accounting(cand, pol)
@@ -3012,12 +3020,7 @@ def handle_locate_bug(
             else []
         )
         cont_meta_loc: list[dict[str, Any]] | None = None
-        if (
-            state.config.wire_format == "markdown"
-            and p3_loc.mcp_ergonomics
-            and cont
-            and len(cont) == len(entry_meta_rows)
-        ):
+        if p3_loc.mcp_ergonomics and cont and len(cont) == len(entry_meta_rows):
             cont_meta_loc = [
                 {"h": tok, **row} for tok, row in zip(cont, entry_meta_rows, strict=False)
             ]
@@ -3471,16 +3474,7 @@ def handle_find_symbol(
             raw,
             cont,
             pol,
-            cont_meta=(
-                cont_meta_fs
-                if (
-                    state.config.wire_format == "markdown"
-                    and res.snapshot_id
-                    and res.matches
-                    and cont
-                )
-                else None
-            ),
+            cont_meta=cont_meta_fs if (res.snapshot_id and res.matches and cont) else None,
         )
         res_fs = format_call_tool_result(
             doc,
@@ -3711,12 +3705,7 @@ def handle_trace_dependencies(
                         "r": "more dependency edges",
                     }
                 ]
-                if (
-                    state.config.wire_format == "markdown"
-                    and p3_td.mcp_ergonomics
-                    and cont
-                    and tr.seed_matches
-                )
+                if (p3_td.mcp_ergonomics and cont and tr.seed_matches)
                 else None
             )
             doc, raw = _attach_continuation(doc, raw, cont, pol, cont_meta=cont_meta_td)

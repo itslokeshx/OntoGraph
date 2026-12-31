@@ -685,12 +685,18 @@ def _render_bug_localization_raw(
     if doc.get("lim"):
         out.append(f"\nNotes: {', '.join(str(x) for x in doc['lim'])}")
     if doc.get("cont"):
-        handles_s = ", ".join(str(c) for c in doc["cont"][:6])
+        cont_list_b = [str(c) for c in doc["cont"][:6]]
+        handles_s = ", ".join(cont_list_b)
         out.append(f'Expand handles (pass handle="..."): {handles_s}')
         cmeta = doc.get("cont_meta")
         if isinstance(cmeta, list) and cmeta:
             for cm in cmeta[:6]:
-                if not isinstance(cm, dict) or not cm.get("h"):
+                if not isinstance(cm, dict):
+                    continue
+                h_tok = str(cm.get("h") or "")
+                if not h_tok and isinstance(cm.get("i"), int) and 0 <= cm["i"] < len(cont_list_b):
+                    h_tok = cont_list_b[cm["i"]]
+                if not h_tok:
                     continue
                 hk = str(cm.get("k") or "src")
                 hp = str(cm.get("p") or "")
@@ -704,7 +710,7 @@ def _render_bug_localization_raw(
                 )
                 hsym = f" {cm['sym']}" if cm.get("sym") else ""
                 hr = f" ({cm['r']})" if cm.get("r") else ""
-                out.append(f"- {cm['h']} [{hk}] {hp}{lr}{hsym}{hr}".rstrip())
+                out.append(f"- {h_tok} [{hk}] {hp}{lr}{hsym}{hr}".rstrip())
     return "\n".join(out)
 
 
@@ -918,16 +924,23 @@ def _render_dependency_trace(doc: dict[str, Any]) -> str:
     if doc.get("note"):
         out.append(f"\nNote: {doc['note']}")
     if doc.get("cont"):
-        out.append(f"Handles: {', '.join(str(c) for c in doc['cont'][:4])}")
+        cont_list_d = [str(c) for c in doc["cont"][:4]]
+        out.append(f"Handles: {', '.join(cont_list_d)}")
         cmeta = doc.get("cont_meta")
         if isinstance(cmeta, list) and cmeta:
             for cm in cmeta[:4]:
-                if isinstance(cm, dict) and cm.get("h"):
-                    hk = str(cm.get("k") or "deps")
-                    hp = str(cm.get("p") or "")
-                    hsym = f" {cm['sym']}" if cm.get("sym") else ""
-                    hr = f" ({cm['r']})" if cm.get("r") else ""
-                    out.append(f"- {cm['h']} [{hk}] {hp}{hsym}{hr}".rstrip())
+                if not isinstance(cm, dict):
+                    continue
+                h_tok = str(cm.get("h") or "")
+                if not h_tok and isinstance(cm.get("i"), int) and 0 <= cm["i"] < len(cont_list_d):
+                    h_tok = cont_list_d[cm["i"]]
+                if not h_tok:
+                    continue
+                hk = str(cm.get("k") or "deps")
+                hp = str(cm.get("p") or "")
+                hsym = f" {cm['sym']}" if cm.get("sym") else ""
+                hr = f" ({cm['r']})" if cm.get("r") else ""
+                out.append(f"- {h_tok} [{hk}] {hp}{hsym}{hr}".rstrip())
     return "\n".join(out)
 
 
