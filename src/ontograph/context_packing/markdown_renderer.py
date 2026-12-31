@@ -238,10 +238,22 @@ def cap_bug_markdown_doc(
     items = [dict(it) for it in doc.get("items", ()) if isinstance(it, dict)]
     trimmed["items"] = items
 
-    # Pass 0: drop optional ## Impact footer first when tight
+    # Pass 0: progressively trim verbose continuation labels and optional ## Impact footer
+    if isinstance(trimmed.get("cont_meta"), list) and len(trimmed["cont_meta"]) > 3:
+        trimmed["cont_meta"] = trimmed["cont_meta"][:3]
+        _mark_trimmed(trimmed, "cont_labels")
+        cand = _render(trimmed)
+        if len(cand.encode("utf-8", "replace")) <= eff_cap:
+            return trimmed, cand
     if trimmed.get("impact"):
         trimmed.pop("impact", None)
         _mark_trimmed(trimmed, "impact")
+        cand = _render(trimmed)
+        if len(cand.encode("utf-8", "replace")) <= eff_cap:
+            return trimmed, cand
+    if trimmed.get("cont_meta"):
+        trimmed.pop("cont_meta", None)
+        _mark_trimmed(trimmed, "cont_labels")
         cand = _render(trimmed)
         if len(cand.encode("utf-8", "replace")) <= eff_cap:
             return trimmed, cand
@@ -258,6 +270,57 @@ def cap_bug_markdown_doc(
         if len(cand.encode("utf-8", "replace")) <= eff_cap:
             return trimmed, cand
 
+    # Pass 1.5: drop folded secondary spans across all items BEFORE dropping complete
+    # cross-file bodies (#2/#3) so coverage-critical target files are preserved first.
+    dropped_folded_sp = False
+    for it in reversed(items):
+        spans = it.get("spans")
+        if isinstance(spans, list) and any(isinstance(s, dict) and s.get("folded") for s in spans):
+            it["spans"] = [s for s in spans if not (isinstance(s, dict) and s.get("folded"))]
+            dropped_folded_sp = True
+    if dropped_folded_sp:
+        _mark_trimmed(trimmed, "folded_subspans")
+        cand = _render(trimmed)
+        if len(cand.encode("utf-8", "replace")) <= eff_cap:
+            return trimmed, cand
+
+    # Pass 1.6: if >= 2 files carry complete bodies, trim trailing sub-spans beyond the first
+    # sub-span on primary (#1) before dropping a complete #2/#3 cross-file body.
+    if sum(1 for it in items if it.get("ex")) >= 2:
+        trimmed_prim_extra = False
+        for it in items:
+            if not it.get("primary"):
+                continue
+            spans = it.get("spans")
+            while isinstance(spans, list) and len(spans) > 1:
+                it["spans"] = list(spans[:-1])
+                spans = it["spans"]
+                trimmed_prim_extra = True
+                _mark_trimmed(trimmed, "primary_extra_subspans")
+                cand = _render(trimmed)
+                if len(cand.encode("utf-8", "replace")) <= eff_cap:
+                    return trimmed, cand
+        if trimmed_prim_extra:
+            cand = _render(trimmed)
+            if len(cand.encode("utf-8", "replace")) <= eff_cap:
+                return trimmed, cand
+
+    # Pass 1.7: drop optional ## Verification footer before dropping primary/secondary code
+    if trimmed.get("ver"):
+        trimmed.pop("ver", None)
+        _mark_trimmed(trimmed, "verification")
+        cand = _render(trimmed)
+        if len(cand.encode("utf-8", "replace")) <= eff_cap:
+            return trimmed, cand
+
+    # Pass 1.8: trim excess graph links (keep top 2) before dropping any cross-file code body
+    if isinstance(trimmed.get("edges"), list) and len(trimmed["edges"]) > 2:
+        trimmed["edges"] = list(trimmed["edges"][:2])
+        _mark_trimmed(trimmed, "edges")
+        cand = _render(trimmed)
+        if len(cand.encode("utf-8", "replace")) <= eff_cap:
+            return trimmed, cand
+
     # Pass 2: drop lower-ranked non-primary file bodies (#3, #4, ...) first
     for idx in range(len(items) - 1, 1, -1):
         it = items[idx]
@@ -268,6 +331,27 @@ def cap_bug_markdown_doc(
         cand = _render(trimmed)
         if len(cand.encode("utf-8", "replace")) <= eff_cap:
             return trimmed, cand
+
+    # Pass 2a: after dropping #3+ decoys, drop remaining secondary sub-spans on primary
+    # before dropping a complete #1/#2 cross-file body.
+    if sum(1 for it in items if it.get("ex")) >= 2:
+        dropped_prim_sp = False
+        for it in items:
+            if not it.get("primary"):
+                continue
+            spans = it.get("spans")
+            while isinstance(spans, list) and spans:
+                it["spans"] = list(spans[:-1])
+                spans = it["spans"]
+                dropped_prim_sp = True
+                _mark_trimmed(trimmed, "primary_subspans")
+                cand = _render(trimmed)
+                if len(cand.encode("utf-8", "replace")) <= eff_cap:
+                    return trimmed, cand
+        if dropped_prim_sp:
+            cand = _render(trimmed)
+            if len(cand.encode("utf-8", "replace")) <= eff_cap:
+                return trimmed, cand
 
     # Pass 2b: trim secondary spans then body of remaining non-primary files (e.g. #2)
     for it in reversed(items):
@@ -408,13 +492,13 @@ def _render_bug_localization_raw(
     )
     if prim_complete_verified:
         out.append(
-            "> Complete code included below. Reuse delivered line ranges without re-reading; "
-            "fetch any still-missing lines in ONE parallel batch."
+            "> Verified code below; reuse delivered line ranges without re-reading."
         )
     elif prim_it is not None:
         out.append(
             "> Partial, compacted, redacted, or stale evidence below; "
-            "verify or expand missing lines via expand_context before editing."
+            "expand missing lines via expand_context if needed to verify root cause "
+            "or before editing."
         )
 
     if doc.get("errs"):
@@ -608,9 +692,19 @@ def _render_bug_localization_raw(
                     op = _resolve_path(paths, o[0])
                     out.append(f"- {op}:{o[2]}-{o[3]} {o[1]}")
 
+    if doc.get("ver") and not omit_tests:
+        from ontograph.intelligence.verification import format_verification_markdown
+
+        ver_lines = format_verification_markdown(doc.get("ver"))
+        if ver_lines:
+            out.extend(ver_lines)
+
     impact_lines = _render_impact_footer(doc, paths, omit_tests=omit_tests)
-    if doc.get("tests") and not omit_tests and not any(
-        ln.startswith("Tests: ") for ln in impact_lines
+    if (
+        doc.get("tests")
+        and not omit_tests
+        and not doc.get("ver")
+        and not any(ln.startswith("Tests: ") for ln in impact_lines)
     ):
         out.append("\n## Tests")
         out.append(
@@ -626,7 +720,32 @@ def _render_bug_localization_raw(
     if doc.get("lim"):
         out.append(f"\nNotes: {', '.join(str(x) for x in doc['lim'])}")
     if doc.get("cont"):
-        out.append(f"Expand handles: {', '.join(str(c) for c in doc['cont'][:6])}")
+        cont_list_b = [str(c) for c in doc["cont"][:6]]
+        handles_s = ", ".join(cont_list_b)
+        out.append(f'Expand handles (pass handle="..."): {handles_s}')
+        cmeta = doc.get("cont_meta")
+        if isinstance(cmeta, list) and cmeta:
+            for cm in cmeta[:6]:
+                if not isinstance(cm, dict):
+                    continue
+                h_tok = str(cm.get("h") or "")
+                if not h_tok and isinstance(cm.get("i"), int) and 0 <= cm["i"] < len(cont_list_b):
+                    h_tok = cont_list_b[cm["i"]]
+                if not h_tok:
+                    continue
+                hk = str(cm.get("k") or "src")
+                hp = str(cm.get("p") or "")
+                if omit_tests and hp and is_test_path(hp):
+                    continue
+                hl = cm.get("l")
+                lr = (
+                    f":L{hl[0]}-{hl[1]}"
+                    if isinstance(hl, list) and len(hl) == 2
+                    else ""
+                )
+                hsym = f" {cm['sym']}" if cm.get("sym") else ""
+                hr = f" ({cm['r']})" if cm.get("r") else ""
+                out.append(f"- {h_tok} [{hk}] {hp}{lr}{hsym}{hr}".rstrip())
     return "\n".join(out)
 
 
@@ -840,7 +959,23 @@ def _render_dependency_trace(doc: dict[str, Any]) -> str:
     if doc.get("note"):
         out.append(f"\nNote: {doc['note']}")
     if doc.get("cont"):
-        out.append(f"Handles: {', '.join(str(c) for c in doc['cont'][:4])}")
+        cont_list_d = [str(c) for c in doc["cont"][:4]]
+        out.append(f"Handles: {', '.join(cont_list_d)}")
+        cmeta = doc.get("cont_meta")
+        if isinstance(cmeta, list) and cmeta:
+            for cm in cmeta[:4]:
+                if not isinstance(cm, dict):
+                    continue
+                h_tok = str(cm.get("h") or "")
+                if not h_tok and isinstance(cm.get("i"), int) and 0 <= cm["i"] < len(cont_list_d):
+                    h_tok = cont_list_d[cm["i"]]
+                if not h_tok:
+                    continue
+                hk = str(cm.get("k") or "deps")
+                hp = str(cm.get("p") or "")
+                hsym = f" {cm['sym']}" if cm.get("sym") else ""
+                hr = f" ({cm['r']})" if cm.get("r") else ""
+                out.append(f"- {h_tok} [{hk}] {hp}{hsym}{hr}".rstrip())
     return "\n".join(out)
 
 
@@ -915,8 +1050,13 @@ def _render_expansion(doc: dict[str, Any]) -> str:
         p = str(data.get("path") or doc.get("key") or "")
         lns = data.get("lines", [1, 1])
         ls, le = (lns[0], lns[1]) if isinstance(lns, list) and len(lns) == 2 else (1, 1)
-        eof_tag = " [EOF]" if data.get("eof") else ""
-        out = [f"# {p}:{ls}-{le}{eof_tag}", *_code_fence(data["excerpt"], _lang_for_path(p))]
+        ex_flags: list[str] = []
+        if data.get("eof"):
+            ex_flags.append("EOF")
+        if doc.get("red") or "[REDACTED" in data["excerpt"]:
+            ex_flags.append("REDACTED")
+        ftag_e = f" [{', '.join(ex_flags)}]" if ex_flags else ""
+        out = [f"# {p}:{ls}-{le}{ftag_e}", *_code_fence(data["excerpt"], _lang_for_path(p))]
         return "\n".join(out)
     import json
 

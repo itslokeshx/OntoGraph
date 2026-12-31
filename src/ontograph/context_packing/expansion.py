@@ -160,7 +160,7 @@ class BudgetedExpansionStore:
         ] = OrderedDict()
         self._scope_symbols: OrderedDict[
             tuple[str, str, str, str],
-            tuple[dict[tuple[str, str, str], tuple[int, int]], float],
+            tuple[dict[tuple[str, str, str], list[tuple[int, int]]], float],
         ] = OrderedDict()
         self._lock = threading.Lock()
 
@@ -396,13 +396,27 @@ class BudgetedExpansionStore:
             rec = self._sent.get(key)
             if rec is None or rec[1] <= now:
                 return False, ""
+            merged: list[tuple[int, int]] = []
+            match_sha = ""
             for r_s, r_e, r_h, r_eof in rec[0]:
-                if (
-                    r_s <= ls <= r_e
-                    and (r_e >= le or r_eof)
-                    and (not sha12 or not r_h or r_h == sha12)
-                ):
-                    return True, r_h
+                if sha12 and r_h and r_h != sha12:
+                    continue
+                eff_e = max(r_e, le) if r_eof and r_s <= ls else r_e
+                if r_h and not match_sha:
+                    match_sha = r_h
+                merged.append((r_s, eff_e))
+            if not merged:
+                return False, ""
+            merged.sort(key=lambda t: (t[0], t[1]))
+            coalesced: list[tuple[int, int]] = []
+            for ms, me in merged:
+                if coalesced and ms <= coalesced[-1][1] + 1:
+                    coalesced[-1] = (coalesced[-1][0], max(coalesced[-1][1], me))
+                else:
+                    coalesced.append((ms, me))
+            for cs, ce in coalesced:
+                if cs <= ls and ce >= le:
+                    return True, match_sha
             return False, ""
 
     def _trim_uncovered_range(
@@ -525,10 +539,25 @@ class BudgetedExpansionStore:
         with self._lock:
             self._prune(now)
             prev = self._scope_symbols.get(skey)
-            smap = dict(prev[0]) if (prev is not None and prev[1] > now) else {}
+            smap: dict[tuple[str, str, str], list[tuple[int, int]]] = (
+                {k: list(v) for k, v in prev[0].items()}
+                if (prev is not None and prev[1] > now)
+                else {}
+            )
             if len(smap) >= 256 and sym_entry not in smap:
                 smap.pop(next(iter(smap)))
-            smap[sym_entry] = (int(line_start), int(line_end))
+            existing = list(smap.get(sym_entry, ()))
+            existing.append((int(line_start), int(line_end)))
+            existing.sort(key=lambda t: (t[0], t[1]))
+            merged_iv: list[tuple[int, int]] = []
+            for iv_s, iv_e in existing:
+                if merged_iv and iv_s <= merged_iv[-1][1] + 1:
+                    merged_iv[-1] = (merged_iv[-1][0], max(merged_iv[-1][1], iv_e))
+                else:
+                    merged_iv.append((iv_s, iv_e))
+            if len(merged_iv) > 16:
+                merged_iv = merged_iv[-16:]
+            smap[sym_entry] = merged_iv
             while len(self._scope_symbols) >= 128 and skey not in self._scope_symbols:
                 self._scope_symbols.popitem(last=False)
             self._scope_symbols[skey] = (smap, now + self._ttl_s)
@@ -552,21 +581,55 @@ class BudgetedExpansionStore:
         now = time.monotonic()
         skey = (workspace_id, snapshot_id, principal_id or "", session_scope)
         sha12 = (content_sha256 or "")[:12]
-        if qualname:
-            with self._lock:
-                self._prune(now)
-                rec = self._scope_symbols.get(skey)
-                if rec is not None and rec[1] > now:
-                    hit = rec[0].get((path, qualname, sha12))
-                    if hit is not None:
-                        return hit
-                    if not sha12:
-                        for (sp, sq, _sh), rng in rec[0].items():
-                            if sp == path and sq == qualname:
-                                return rng
+        req_bounded = line_start >= 1 and line_end >= line_start
+
+        def _match_intervals(ivs: list[tuple[int, int]]) -> tuple[int, int] | None:
+            if not ivs:
+                return None
+            if not req_bounded:
+                return max(ivs, key=lambda t: (t[1] - t[0], t[1]))
+            for rs, re_ in ivs:
+                if rs <= line_start and re_ >= line_end:
+                    return (rs, re_)
+            return None
+
+        with self._lock:
+            self._prune(now)
+            rec = self._scope_symbols.get(skey)
+            if rec is not None and rec[1] > now:
+                if qualname:
+                    hit_ivs = rec[0].get((path, qualname, sha12))
+                    if hit_ivs:
+                        matched = _match_intervals(hit_ivs)
+                        if matched is not None:
+                            return matched
+                # Coalesce all delivered intervals on the same path with compatible SHA
+                # (handles multi-symbol adjacent/overlapping ranges covering a requested span).
+                combined_ivs: list[tuple[int, int]] = []
+                for (sp, sq, sh), ivs in rec[0].items():
+                    if sp != path:
+                        continue
+                    if not req_bounded and qualname and sq != qualname:
+                        continue
+                    if sha12 and sh and sh != sha12:
+                        continue
+                    combined_ivs.extend(ivs)
+                if combined_ivs:
+                    combined_ivs.sort(key=lambda t: (t[0], t[1]))
+                    merged_all: list[tuple[int, int]] = []
+                    for rs, re_ in combined_ivs:
+                        if merged_all and rs <= merged_all[-1][1] + 1:
+                            merged_all[-1] = (
+                                merged_all[-1][0],
+                                max(merged_all[-1][1], re_),
+                            )
+                        else:
+                            merged_all.append((rs, re_))
+                    matched = _match_intervals(merged_all)
+                    if matched is not None:
+                        return matched
         if (
-            line_start >= 1
-            and line_end >= line_start
+            req_bounded
             and self.is_range_delivered(
                 workspace_id=workspace_id,
                 snapshot_id=snapshot_id,
@@ -580,6 +643,74 @@ class BudgetedExpansionStore:
         ):
             return (int(line_start), int(line_end))
         return None
+
+    def invalidate_path(self, workspace_id: str, path: str) -> int:
+        """Invalidate all cached delivery state for `path` within `workspace_id`."""
+        if not workspace_id or not path:
+            return 0
+        removed = 0
+        with self._lock:
+            sent_drop = [
+                k for k in self._sent if k[0] == workspace_id and k[4] == path
+            ]
+            for k in sent_drop:
+                del self._sent[k]
+                removed += 1
+            for skey, (smap, exp_t) in list(self._scope_symbols.items()):
+                if skey[0] != workspace_id:
+                    continue
+                keep = {ek: ivs for ek, ivs in smap.items() if ek[0] != path}
+                if len(keep) != len(smap):
+                    removed += len(smap) - len(keep)
+                    if keep:
+                        self._scope_symbols[skey] = (keep, exp_t)
+                    else:
+                        del self._scope_symbols[skey]
+            for qkey, (qlist, exp_t) in list(self._scope_queries.items()):
+                if qkey[0] != workspace_id:
+                    continue
+                new_q = [
+                    (tn, cs, qt, bb, frozenset(p for p in ps if p != path))
+                    for tn, cs, qt, bb, ps in qlist
+                ]
+                new_q = [row for row in new_q if row[4]]
+                if len(new_q) != len(qlist):
+                    removed += 1
+                if new_q:
+                    self._scope_queries[qkey] = (new_q, exp_t)
+                else:
+                    del self._scope_queries[qkey]
+        return removed
+
+    def invalidate_scope(self, workspace_id: str, session_scope: str) -> int:
+        """Invalidate all delivery state tied to `session_scope` (reset/fork/compaction)."""
+        if not workspace_id or not session_scope:
+            return 0
+        scope_fam = f"scope:{session_scope}"
+        scope_prefix = f"{session_scope}:"
+        fam_prefix = f"scope:{session_scope}:"
+        removed = 0
+        with self._lock:
+            sent_drop = [
+                k
+                for k in self._sent
+                if k[0] == workspace_id
+                and (k[3] == scope_fam or k[3].startswith(fam_prefix))
+            ]
+            for k in sent_drop:
+                del self._sent[k]
+                removed += 1
+            for store_map in (self._scope_symbols, self._scope_edges, self._scope_queries):
+                drop = [
+                    k_s
+                    for k_s in store_map
+                    if k_s[0] == workspace_id
+                    and (k_s[3] == session_scope or k_s[3].startswith(scope_prefix))
+                ]
+                for k_s in drop:
+                    del store_map[k_s]
+                    removed += 1
+        return removed
 
     def record_scope_edges(
         self,
@@ -927,6 +1058,11 @@ class BudgetedExpansionStore:
             if row is None:
                 return self._not_found(t0, token, workspace_id, snapshot, h, "file_not_in_snapshot")
             file_sha = str(row["sha256"] or "")
+            from ontograph.context_packing.p3_policy import active_p3_policy
+
+            p3_ex = active_p3_policy()
+            default_win = 79 if p3_ex.mcp_ergonomics else 39
+            max_win = 139 if p3_ex.mcp_ergonomics else 79
             explicit_range = (line_start is not None) or (line_end is not None)
             ls = max(1, int(line_start or entry.meta.get("line_start", 1)))
             if line_end is not None:
@@ -934,17 +1070,17 @@ class BudgetedExpansionStore:
             elif entry.meta.get("line_end") is not None and int(entry.meta["line_end"]) >= ls:
                 req_le = int(entry.meta["line_end"])
             else:
-                req_le = ls + 39
-                if explicit_range:
+                req_le = ls + default_win
+                if explicit_range or p3_ex.mcp_ergonomics:
                     srow = snapshot.conn.execute(
                         "SELECT n.line_end FROM files f JOIN nodes n ON n.file_id = f.file_id "
                         "WHERE f.path = ? AND n.kind = ? AND n.line_start <= ? AND n.line_end >= ? "
                         "ORDER BY (n.line_end - n.line_start) ASC LIMIT 1",
                         (h.target_key, int(NodeKind.SYMBOL), ls, ls),
                     ).fetchone()
-                    if srow is not None and ls <= int(srow[0]) <= ls + 79:
+                    if srow is not None and ls <= int(srow[0]) <= ls + max_win:
                         req_le = max(req_le, int(srow[0]))
-            le = max(ls, min(ls + 79, req_le))
+            le = max(ls, min(ls + max_win, req_le))
 
             covered, sent_sha = (False, "")
             trimmed_overlap = False

@@ -17,6 +17,36 @@ from typing import Any
 
 from ontograph.extractors.web import normalize_route
 from ontograph.graph.ontology import NodeKind
+from ontograph.retrieval.source_classifier import (
+    SourceCategory as SourceCategory,
+)
+from ontograph.retrieval.source_classifier import (
+    category_priority_rank as category_priority_rank,
+)
+from ontograph.retrieval.source_classifier import (
+    classify_source_path as classify_source_path,
+)
+from ontograph.retrieval.source_classifier import (
+    is_doc_path as is_doc_path,
+)
+from ontograph.retrieval.source_classifier import (
+    is_example_or_tutorial_path as is_example_or_tutorial_path,
+)
+from ontograph.retrieval.source_classifier import (
+    is_fixture_or_mock_path as is_fixture_or_mock_path,
+)
+from ontograph.retrieval.source_classifier import (
+    is_generated_path as is_generated_path,
+)
+from ontograph.retrieval.source_classifier import (
+    is_test_path as is_test_path,
+)
+from ontograph.retrieval.source_classifier import (
+    is_vendor_or_example_path as is_vendor_or_example_path,
+)
+from ontograph.retrieval.source_classifier import (
+    query_wants_category as query_wants_category,
+)
 from ontograph.snapshots import SnapshotHandle
 from ontograph.storage.source_store import line_starts_from_bytes
 
@@ -919,6 +949,12 @@ def _field_mask(
         possible = [(i, vs) for i, (_, vs) in enumerate(variants) if any(v in lowered for v in vs)]
         if not possible:
             mask = 0
+        elif value.isascii():
+            mask = sum(
+                1 << i
+                for i, vs in possible
+                if any(_variant_in_doc_fast(value, lowered, v) for v in vs)
+            )
         else:
             tokens = _extract_doc_tokens(value)
             mask = sum(1 << i for i, vs in possible if any(v in tokens for v in vs))
@@ -1204,55 +1240,9 @@ def run_fts_bm25(
     )
 
 
-def is_test_path(rel_path: str) -> bool:
-    low = rel_path.lower()
-    base = posixpath.basename(low)
-    return (
-        "/tests/" in f"/{low}"
-        or "/test/" in f"/{low}"
-        or "__tests__" in low
-        or ".test." in base
-        or ".spec." in base
-        or base.startswith("test_")
-        or base.endswith("_test.py")
-    )
-
-
-def is_doc_path(rel_path: str) -> bool:
-    low = rel_path.lower()
-    return (
-        low.endswith((".md", ".mdx", ".rst", ".txt", ".log"))
-        or "/docs/" in f"/{low}"
-        or "/doc/" in f"/{low}"
-    )
-
-
 _EXAMPLE_QUERY_TERMS: frozenset[str] = frozenset(
     {"docs_src", "example", "examples", "sample", "samples", "tutorial", "tutorials"}
 )
-
-
-def is_example_or_tutorial_path(rel_path: str) -> bool:
-    low = f"/{rel_path.lower()}"
-    return any(
-        seg in low
-        for seg in (
-            "/docs_src/",
-            "/examples/",
-            "/example/",
-            "/samples/",
-            "/sample/",
-            "/tutorials/",
-            "/tutorial/",
-        )
-    )
-
-
-def is_vendor_or_example_path(rel_path: str) -> bool:
-    if is_example_or_tutorial_path(rel_path):
-        return True
-    low = f"/{rel_path.lower()}"
-    return any(seg in low for seg in ("/vendor/", "/fixtures/"))
 
 
 _PATH_IDF_LOCK = threading.Lock()
@@ -1284,9 +1274,14 @@ def extract_dir_path_segments(rel_path: str) -> tuple[str, ...]:
 
 
 def extract_query_path_tokens(query_text: str) -> set[str]:
-    """Extract lowercase query tokens (including singularized forms) for path-segment matching."""
+    """Extract lowercase query tokens (whole, split, and singularized) for path-segment matching."""
     toks: set[str] = set()
     for raw in re.findall(r"[A-Za-z0-9_]+", query_text):
+        raw_low = raw.lower()
+        if len(raw_low) >= 3 and raw_low not in _STOPWORDS:
+            toks.add(raw_low)
+            if len(raw_low) >= 4 and raw_low.endswith("s") and not raw_low.endswith("ss"):
+                toks.add(raw_low[:-1])
         for sub in _CAMEL_RE.sub(" ", raw).replace("_", " ").split():
             low = sub.lower()
             if len(low) >= 2 and low not in _STOPWORDS:

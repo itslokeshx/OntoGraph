@@ -1,0 +1,2754 @@
+{
+  "schema_version": "phase_p3_offline_ablation_v1",
+  "measurement_scope": "offline_deterministic_eval_not_provider_billed_tokens",
+  "torch_loaded": false,
+  "repositories": {
+    "Testing/drizzle-orm": {
+      "path": "/home/loki/Code/OntoGraph/Testing/drizzle-orm",
+      "cache_dir": "/home/loki/.cache/ontograph/7c6c93e6dcb3a22a"
+    },
+    "Testing/gitea": {
+      "path": "/home/loki/Code/OntoGraph/Testing/gitea",
+      "cache_dir": "/home/loki/.cache/ontograph/a0bf03f4dc9e563a"
+    },
+    "Testing/httpx": {
+      "path": "/home/loki/Code/OntoGraph/Testing/httpx",
+      "cache_dir": "/home/loki/.cache/ontograph/389401292faad1a1"
+    },
+    "Testing/memos": {
+      "path": "/home/loki/Code/OntoGraph/Testing/memos",
+      "cache_dir": "/home/loki/.cache/ontograph/6891014178934543"
+    },
+    "Testing/unseen/commonmark-java": {
+      "path": "/home/loki/Code/OntoGraph/Testing/unseen/commonmark-java",
+      "cache_dir": "/home/loki/.cache/ontograph/3a2f765f58e8f100"
+    },
+    "Testing/unseen/kysely": {
+      "path": "/home/loki/Code/OntoGraph/Testing/unseen/kysely",
+      "cache_dir": "/home/loki/.cache/ontograph/bb3fd6424e4f7334"
+    },
+    "Testing/unseen/typer": {
+      "path": "/home/loki/Code/OntoGraph/Testing/unseen/typer",
+      "cache_dir": "/home/loki/.cache/ontograph/34d4d70025384878"
+    }
+  },
+  "java_repo_overlap_audit": {
+    "repository": "commonmark/commonmark-java",
+    "commit": "5f0760f6c85f8c5e80245d66069cdb4bed5df7ce",
+    "license": "BSD-2-Clause",
+    "git_history_stripped": true,
+    "training_and_eval_text_hits": 0,
+    "parquet_hits_across_30_files": 0
+  },
+  "ablations": {
+    "V0_p2_baseline": {
+      "variant": "V0_p2_baseline",
+      "bug_mode": "auto",
+      "actual_rankers": {
+        "compact_gnn": 11
+      },
+      "tasks_count": 11,
+      "file_recall_at_1": 0.8182,
+      "file_recall_at_3": 0.9091,
+      "file_recall_at_5": 0.9091,
+      "symbol_localization_accuracy": 1.0,
+      "mean_causal_evidence_completeness": 0.8106,
+      "first_response_sufficient_rate": 0.0,
+      "mean_evidence_bytes": 4102.5,
+      "duplicate_evidence_rate": 0.0,
+      "false_deduplication_rate": 0.9091,
+      "non_prod_inline_displacement_rate": 0.087,
+      "mean_expected_followup_ops": 2.636,
+      "mean_cold_latency_ms": 564.85,
+      "mean_warm_latency_ms": 408.87,
+      "peak_rss_mib": 489.3,
+      "per_task": [
+        {
+          "task_id": "memos_oauth2_config_signin",
+          "language": "mixed_go_ts",
+          "archetype": "cross_language_multi_file",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "provider/idp/oauth2/oauth2.go",
+            "provider/idp/oauth2/oauth2_test.go",
+            "web/src/components/CreateIdentityProviderDialog.tsx"
+          ],
+          "required_causal_paths": [
+            "provider/idp/oauth2/oauth2.go",
+            "web/src/components/CreateIdentityProviderDialog.tsx",
+            "server/api/idp_service.go"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 2,
+          "causal_completeness": 0.7833,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": true,
+          "non_prod_inline_slots": 1,
+          "evidence_bytes": 4624,
+          "expected_followup_ops": 3,
+          "symbol_probe_ok": true,
+          "cold_ms": 1241.49,
+          "warm_ms": 939.29
+        },
+        {
+          "task_id": "memos_auth_signin_provider",
+          "language": "go",
+          "archetype": "multi_file_backend",
+          "recall_at_1": false,
+          "recall_at_3": false,
+          "recall_at_5": false,
+          "inline_paths": [
+            "provider/idp/oauth2/oauth2_test.go"
+          ],
+          "required_causal_paths": [
+            "server/api/auth_service_sso.go",
+            "provider/idp/oauth2/oauth2.go"
+          ],
+          "inline_req_hits": 0,
+          "marker_hits": 2,
+          "causal_completeness": 0.35,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": true,
+          "non_prod_inline_slots": 1,
+          "evidence_bytes": 4287,
+          "expected_followup_ops": 4,
+          "symbol_probe_ok": true,
+          "cold_ms": 549.38,
+          "warm_ms": 487.09
+        },
+        {
+          "task_id": "httpx_redirect_auth_strip",
+          "language": "python",
+          "archetype": "multi_file",
+          "recall_at_1": false,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "httpx/_models.py",
+            "httpx/_client.py",
+            "httpx/_auth.py"
+          ],
+          "required_causal_paths": [
+            "httpx/_client.py"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": true,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4288,
+          "expected_followup_ops": 2,
+          "symbol_probe_ok": true,
+          "cold_ms": 434.43,
+          "warm_ms": 508.46
+        },
+        {
+          "task_id": "httpx_decoder_single",
+          "language": "python",
+          "archetype": "single_file",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "httpx/_decoders.py",
+            "httpx/_models.py",
+            "httpx/_exceptions.py"
+          ],
+          "required_causal_paths": [
+            "httpx/_decoders.py"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": true,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 2781,
+          "expected_followup_ops": 2,
+          "symbol_probe_ok": true,
+          "cold_ms": 424.61,
+          "warm_ms": 330.81
+        },
+        {
+          "task_id": "typer_command_group_dispatch",
+          "language": "python",
+          "archetype": "cross_module",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "typer/main.py"
+          ],
+          "required_causal_paths": [
+            "typer/main.py",
+            "typer/core.py"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 0.675,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": true,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4396,
+          "expected_followup_ops": 3,
+          "symbol_probe_ok": true,
+          "cold_ms": 977.49,
+          "warm_ms": 388.05
+        },
+        {
+          "task_id": "drizzle_inline_bigint_params",
+          "language": "typescript",
+          "archetype": "cross_module_monorepo",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "drizzle-orm/src/sql/sql.ts"
+          ],
+          "required_causal_paths": [
+            "drizzle-orm/src/sql/sql.ts",
+            "drizzle-orm/src/pg-core/columns/bigint.ts"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 0.675,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 2206,
+          "expected_followup_ops": 2,
+          "symbol_probe_ok": true,
+          "cold_ms": 471.17,
+          "warm_ms": 434.34
+        },
+        {
+          "task_id": "kysely_select_where_compile",
+          "language": "typescript",
+          "archetype": "cross_module",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "src/query-compiler/default-query-compiler.ts",
+            "src/query-builder/select-query-builder.ts"
+          ],
+          "required_causal_paths": [
+            "src/query-compiler/default-query-compiler.ts"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 1,
+          "causal_completeness": 0.825,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": true,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4782,
+          "expected_followup_ops": 3,
+          "symbol_probe_ok": true,
+          "cold_ms": 457.97,
+          "warm_ms": 248.27
+        },
+        {
+          "task_id": "gitea_oauth2_callback_register",
+          "language": "go",
+          "archetype": "large_repo_test_heavy",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "services/auth/source/oauth2/providers.go",
+            "services/auth/source/oauth2/providers_openid.go"
+          ],
+          "required_causal_paths": [
+            "services/auth/source/oauth2/source_callout.go",
+            "services/auth/source/oauth2/providers.go",
+            "services/auth/source/oauth2/providers_openid.go"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 1,
+          "causal_completeness": 0.6083,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": true,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4671,
+          "expected_followup_ops": 4,
+          "symbol_probe_ok": true,
+          "cold_ms": 584.72,
+          "warm_ms": 369.55
+        },
+        {
+          "task_id": "commonmark_inline_link_html",
+          "language": "java",
+          "archetype": "multi_file_unseen_java",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "commonmark/src/main/java/org/commonmark/internal/InlineParserImpl.java",
+            "commonmark/src/main/java/org/commonmark/internal/util/LinkScanner.java",
+            "commonmark/src/main/java/org/commonmark/renderer/html/CoreHtmlNodeRenderer.java"
+          ],
+          "required_causal_paths": [
+            "commonmark/src/main/java/org/commonmark/internal/InlineParserImpl.java",
+            "commonmark/src/main/java/org/commonmark/internal/util/LinkScanner.java",
+            "commonmark/src/main/java/org/commonmark/renderer/html/CoreHtmlNodeRenderer.java"
+          ],
+          "inline_req_hits": 3,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": true,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4756,
+          "expected_followup_ops": 2,
+          "symbol_probe_ok": true,
+          "cold_ms": 532.43,
+          "warm_ms": 337.63
+        },
+        {
+          "task_id": "commonmark_gfm_table_parser_render",
+          "language": "java",
+          "archetype": "cross_module_unseen_java",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableBlockParser.java",
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableHtmlNodeRenderer.java",
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableMarkdownNodeRenderer.java"
+          ],
+          "required_causal_paths": [
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableBlockParser.java",
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableHtmlNodeRenderer.java"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": true,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4670,
+          "expected_followup_ops": 2,
+          "symbol_probe_ok": true,
+          "cold_ms": 326.07,
+          "warm_ms": 253.92
+        },
+        {
+          "task_id": "commonmark_url_sanitizer_single",
+          "language": "java",
+          "archetype": "single_file_unseen_java",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "commonmark/src/main/java/org/commonmark/renderer/html/DefaultUrlSanitizer.java"
+          ],
+          "required_causal_paths": [
+            "commonmark/src/main/java/org/commonmark/renderer/html/DefaultUrlSanitizer.java"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": true,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 3666,
+          "expected_followup_ops": 2,
+          "symbol_probe_ok": true,
+          "cold_ms": 213.6,
+          "warm_ms": 200.19
+        }
+      ]
+    },
+    "V1_session_isolation": {
+      "variant": "V1_session_isolation",
+      "bug_mode": "auto",
+      "actual_rankers": {
+        "compact_gnn": 11
+      },
+      "tasks_count": 11,
+      "file_recall_at_1": 0.9091,
+      "file_recall_at_3": 1.0,
+      "file_recall_at_5": 1.0,
+      "symbol_localization_accuracy": 1.0,
+      "mean_causal_evidence_completeness": 0.8402,
+      "first_response_sufficient_rate": 0.4545,
+      "mean_evidence_bytes": 4112.1,
+      "duplicate_evidence_rate": 0.0,
+      "false_deduplication_rate": 0.0,
+      "non_prod_inline_displacement_rate": 0.0833,
+      "mean_expected_followup_ops": 0.727,
+      "mean_cold_latency_ms": 373.52,
+      "mean_warm_latency_ms": 322.46,
+      "peak_rss_mib": 489.3,
+      "per_task": [
+        {
+          "task_id": "memos_oauth2_config_signin",
+          "language": "mixed_go_ts",
+          "archetype": "cross_language_multi_file",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "provider/idp/oauth2/oauth2.go",
+            "provider/idp/oauth2/oauth2_test.go",
+            "web/src/components/CreateIdentityProviderDialog.tsx"
+          ],
+          "required_causal_paths": [
+            "provider/idp/oauth2/oauth2.go",
+            "web/src/components/CreateIdentityProviderDialog.tsx",
+            "server/api/idp_service.go"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 2,
+          "causal_completeness": 0.7833,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 1,
+          "evidence_bytes": 4624,
+          "expected_followup_ops": 1,
+          "symbol_probe_ok": true,
+          "cold_ms": 412.81,
+          "warm_ms": 422.77
+        },
+        {
+          "task_id": "memos_auth_signin_provider",
+          "language": "go",
+          "archetype": "multi_file_backend",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "provider/idp/oauth2/oauth2.go",
+            "provider/idp/oauth2/oauth2_test.go"
+          ],
+          "required_causal_paths": [
+            "server/api/auth_service_sso.go",
+            "provider/idp/oauth2/oauth2.go"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 0.675,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 1,
+          "evidence_bytes": 4365,
+          "expected_followup_ops": 1,
+          "symbol_probe_ok": true,
+          "cold_ms": 457.7,
+          "warm_ms": 359.32
+        },
+        {
+          "task_id": "httpx_redirect_auth_strip",
+          "language": "python",
+          "archetype": "multi_file",
+          "recall_at_1": false,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "httpx/_models.py",
+            "httpx/_client.py",
+            "httpx/_auth.py"
+          ],
+          "required_causal_paths": [
+            "httpx/_client.py"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4288,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 314.84,
+          "warm_ms": 258.74
+        },
+        {
+          "task_id": "httpx_decoder_single",
+          "language": "python",
+          "archetype": "single_file",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "httpx/_decoders.py",
+            "httpx/_models.py",
+            "httpx/_exceptions.py"
+          ],
+          "required_causal_paths": [
+            "httpx/_decoders.py"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 2781,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 309.8,
+          "warm_ms": 279.2
+        },
+        {
+          "task_id": "typer_command_group_dispatch",
+          "language": "python",
+          "archetype": "cross_module",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "typer/main.py"
+          ],
+          "required_causal_paths": [
+            "typer/main.py",
+            "typer/core.py"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 0.675,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4402,
+          "expected_followup_ops": 1,
+          "symbol_probe_ok": true,
+          "cold_ms": 425.3,
+          "warm_ms": 306.26
+        },
+        {
+          "task_id": "drizzle_inline_bigint_params",
+          "language": "typescript",
+          "archetype": "cross_module_monorepo",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "drizzle-orm/src/sql/sql.ts"
+          ],
+          "required_causal_paths": [
+            "drizzle-orm/src/sql/sql.ts",
+            "drizzle-orm/src/pg-core/columns/bigint.ts"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 0.675,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 2206,
+          "expected_followup_ops": 2,
+          "symbol_probe_ok": true,
+          "cold_ms": 395.19,
+          "warm_ms": 345.13
+        },
+        {
+          "task_id": "kysely_select_where_compile",
+          "language": "typescript",
+          "archetype": "cross_module",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "src/query-compiler/default-query-compiler.ts",
+            "src/query-builder/select-query-builder.ts"
+          ],
+          "required_causal_paths": [
+            "src/query-compiler/default-query-compiler.ts"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 1,
+          "causal_completeness": 0.825,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4782,
+          "expected_followup_ops": 1,
+          "symbol_probe_ok": true,
+          "cold_ms": 353.15,
+          "warm_ms": 278.98
+        },
+        {
+          "task_id": "gitea_oauth2_callback_register",
+          "language": "go",
+          "archetype": "large_repo_test_heavy",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "services/auth/source/oauth2/providers.go",
+            "services/auth/source/oauth2/providers_openid.go"
+          ],
+          "required_causal_paths": [
+            "services/auth/source/oauth2/source_callout.go",
+            "services/auth/source/oauth2/providers.go",
+            "services/auth/source/oauth2/providers_openid.go"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 1,
+          "causal_completeness": 0.6083,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4671,
+          "expected_followup_ops": 2,
+          "symbol_probe_ok": true,
+          "cold_ms": 562.19,
+          "warm_ms": 412.37
+        },
+        {
+          "task_id": "commonmark_inline_link_html",
+          "language": "java",
+          "archetype": "multi_file_unseen_java",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "commonmark/src/main/java/org/commonmark/internal/InlineParserImpl.java",
+            "commonmark/src/main/java/org/commonmark/internal/util/LinkScanner.java",
+            "commonmark/src/main/java/org/commonmark/renderer/html/CoreHtmlNodeRenderer.java"
+          ],
+          "required_causal_paths": [
+            "commonmark/src/main/java/org/commonmark/internal/InlineParserImpl.java",
+            "commonmark/src/main/java/org/commonmark/internal/util/LinkScanner.java",
+            "commonmark/src/main/java/org/commonmark/renderer/html/CoreHtmlNodeRenderer.java"
+          ],
+          "inline_req_hits": 3,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4778,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 377.65,
+          "warm_ms": 433.24
+        },
+        {
+          "task_id": "commonmark_gfm_table_parser_render",
+          "language": "java",
+          "archetype": "cross_module_unseen_java",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableBlockParser.java",
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableHtmlNodeRenderer.java",
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableMarkdownNodeRenderer.java"
+          ],
+          "required_causal_paths": [
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableBlockParser.java",
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableHtmlNodeRenderer.java"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4670,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 322.62,
+          "warm_ms": 239.95
+        },
+        {
+          "task_id": "commonmark_url_sanitizer_single",
+          "language": "java",
+          "archetype": "single_file_unseen_java",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "commonmark/src/main/java/org/commonmark/renderer/html/DefaultUrlSanitizer.java"
+          ],
+          "required_causal_paths": [
+            "commonmark/src/main/java/org/commonmark/renderer/html/DefaultUrlSanitizer.java"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 3666,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 177.51,
+          "warm_ms": 211.05
+        }
+      ]
+    },
+    "V2_source_and_symbols": {
+      "variant": "V2_source_and_symbols",
+      "bug_mode": "auto",
+      "actual_rankers": {
+        "compact_gnn": 11
+      },
+      "tasks_count": 11,
+      "file_recall_at_1": 0.9091,
+      "file_recall_at_3": 1.0,
+      "file_recall_at_5": 1.0,
+      "symbol_localization_accuracy": 1.0,
+      "mean_causal_evidence_completeness": 0.8341,
+      "first_response_sufficient_rate": 0.5455,
+      "mean_evidence_bytes": 4054.1,
+      "duplicate_evidence_rate": 0.0,
+      "false_deduplication_rate": 0.0,
+      "non_prod_inline_displacement_rate": 0.0,
+      "mean_expected_followup_ops": 0.818,
+      "mean_cold_latency_ms": 421.11,
+      "mean_warm_latency_ms": 336.89,
+      "peak_rss_mib": 489.3,
+      "per_task": [
+        {
+          "task_id": "memos_oauth2_config_signin",
+          "language": "mixed_go_ts",
+          "archetype": "cross_language_multi_file",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "web/src/components/CreateIdentityProviderDialog.tsx"
+          ],
+          "required_causal_paths": [
+            "provider/idp/oauth2/oauth2.go",
+            "web/src/components/CreateIdentityProviderDialog.tsx",
+            "server/api/idp_service.go"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 1,
+          "causal_completeness": 0.3917,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 2410,
+          "expected_followup_ops": 3,
+          "symbol_probe_ok": true,
+          "cold_ms": 621.57,
+          "warm_ms": 433.46
+        },
+        {
+          "task_id": "memos_auth_signin_provider",
+          "language": "go",
+          "archetype": "multi_file_backend",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "provider/idp/oauth2/oauth2.go",
+            "server/api/auth_service_sso.go"
+          ],
+          "required_causal_paths": [
+            "server/api/auth_service_sso.go",
+            "provider/idp/oauth2/oauth2.go"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4435,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 424.06,
+          "warm_ms": 393.41
+        },
+        {
+          "task_id": "httpx_redirect_auth_strip",
+          "language": "python",
+          "archetype": "multi_file",
+          "recall_at_1": false,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "httpx/_models.py",
+            "httpx/_client.py",
+            "httpx/_auth.py"
+          ],
+          "required_causal_paths": [
+            "httpx/_client.py"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4288,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 294.93,
+          "warm_ms": 256.66
+        },
+        {
+          "task_id": "httpx_decoder_single",
+          "language": "python",
+          "archetype": "single_file",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "httpx/_decoders.py",
+            "httpx/_models.py"
+          ],
+          "required_causal_paths": [
+            "httpx/_decoders.py"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4233,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 273.09,
+          "warm_ms": 256.72
+        },
+        {
+          "task_id": "typer_command_group_dispatch",
+          "language": "python",
+          "archetype": "cross_module",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "typer/main.py"
+          ],
+          "required_causal_paths": [
+            "typer/main.py",
+            "typer/core.py"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 0.675,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4396,
+          "expected_followup_ops": 1,
+          "symbol_probe_ok": true,
+          "cold_ms": 471.33,
+          "warm_ms": 348.57
+        },
+        {
+          "task_id": "drizzle_inline_bigint_params",
+          "language": "typescript",
+          "archetype": "cross_module_monorepo",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "drizzle-orm/src/sql/sql.ts"
+          ],
+          "required_causal_paths": [
+            "drizzle-orm/src/sql/sql.ts",
+            "drizzle-orm/src/pg-core/columns/bigint.ts"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 0.675,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 2206,
+          "expected_followup_ops": 2,
+          "symbol_probe_ok": true,
+          "cold_ms": 320.11,
+          "warm_ms": 304.2
+        },
+        {
+          "task_id": "kysely_select_where_compile",
+          "language": "typescript",
+          "archetype": "cross_module",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "src/query-compiler/default-query-compiler.ts",
+            "src/query-builder/select-query-builder.ts"
+          ],
+          "required_causal_paths": [
+            "src/query-compiler/default-query-compiler.ts"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 1,
+          "causal_completeness": 0.825,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4782,
+          "expected_followup_ops": 1,
+          "symbol_probe_ok": true,
+          "cold_ms": 406.36,
+          "warm_ms": 259.57
+        },
+        {
+          "task_id": "gitea_oauth2_callback_register",
+          "language": "go",
+          "archetype": "large_repo_test_heavy",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "services/auth/source/oauth2/providers.go",
+            "services/auth/source/oauth2/providers_openid.go"
+          ],
+          "required_causal_paths": [
+            "services/auth/source/oauth2/source_callout.go",
+            "services/auth/source/oauth2/providers.go",
+            "services/auth/source/oauth2/providers_openid.go"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 1,
+          "causal_completeness": 0.6083,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4793,
+          "expected_followup_ops": 2,
+          "symbol_probe_ok": true,
+          "cold_ms": 661.53,
+          "warm_ms": 424.03
+        },
+        {
+          "task_id": "commonmark_inline_link_html",
+          "language": "java",
+          "archetype": "multi_file_unseen_java",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "commonmark/src/main/java/org/commonmark/internal/util/LinkScanner.java",
+            "commonmark/src/main/java/org/commonmark/internal/InlineParserImpl.java",
+            "commonmark/src/main/java/org/commonmark/renderer/html/CoreHtmlNodeRenderer.java"
+          ],
+          "required_causal_paths": [
+            "commonmark/src/main/java/org/commonmark/internal/InlineParserImpl.java",
+            "commonmark/src/main/java/org/commonmark/internal/util/LinkScanner.java",
+            "commonmark/src/main/java/org/commonmark/renderer/html/CoreHtmlNodeRenderer.java"
+          ],
+          "inline_req_hits": 3,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4726,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 611.54,
+          "warm_ms": 449.46
+        },
+        {
+          "task_id": "commonmark_gfm_table_parser_render",
+          "language": "java",
+          "archetype": "cross_module_unseen_java",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableBlockParser.java",
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableHtmlNodeRenderer.java",
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableMarkdownNodeRenderer.java"
+          ],
+          "required_causal_paths": [
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableBlockParser.java",
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableHtmlNodeRenderer.java"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4660,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 317.34,
+          "warm_ms": 325.61
+        },
+        {
+          "task_id": "commonmark_url_sanitizer_single",
+          "language": "java",
+          "archetype": "single_file_unseen_java",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "commonmark/src/main/java/org/commonmark/renderer/html/DefaultUrlSanitizer.java"
+          ],
+          "required_causal_paths": [
+            "commonmark/src/main/java/org/commonmark/renderer/html/DefaultUrlSanitizer.java"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 3666,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 230.31,
+          "warm_ms": 254.05
+        }
+      ]
+    },
+    "V3_causal_evidence": {
+      "variant": "V3_causal_evidence",
+      "bug_mode": "auto",
+      "actual_rankers": {
+        "compact_gnn": 11
+      },
+      "tasks_count": 11,
+      "file_recall_at_1": 0.9091,
+      "file_recall_at_3": 1.0,
+      "file_recall_at_5": 1.0,
+      "symbol_localization_accuracy": 1.0,
+      "mean_causal_evidence_completeness": 0.8795,
+      "first_response_sufficient_rate": 0.7273,
+      "mean_evidence_bytes": 4537.8,
+      "duplicate_evidence_rate": 0.0,
+      "false_deduplication_rate": 0.0,
+      "non_prod_inline_displacement_rate": 0.0,
+      "mean_expected_followup_ops": 0.636,
+      "mean_cold_latency_ms": 458.02,
+      "mean_warm_latency_ms": 385.22,
+      "peak_rss_mib": 489.3,
+      "per_task": [
+        {
+          "task_id": "memos_oauth2_config_signin",
+          "language": "mixed_go_ts",
+          "archetype": "cross_language_multi_file",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "web/src/components/CreateIdentityProviderDialog.tsx",
+            "store/idp.go",
+            "store/db/mysql/idp.go"
+          ],
+          "required_causal_paths": [
+            "provider/idp/oauth2/oauth2.go",
+            "web/src/components/CreateIdentityProviderDialog.tsx",
+            "server/api/idp_service.go"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 1,
+          "causal_completeness": 0.3917,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4644,
+          "expected_followup_ops": 3,
+          "symbol_probe_ok": true,
+          "cold_ms": 628.75,
+          "warm_ms": 459.7
+        },
+        {
+          "task_id": "memos_auth_signin_provider",
+          "language": "go",
+          "archetype": "multi_file_backend",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "provider/idp/oauth2/oauth2.go",
+            "server/api/auth_service_sso.go"
+          ],
+          "required_causal_paths": [
+            "server/api/auth_service_sso.go",
+            "provider/idp/oauth2/oauth2.go"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4352,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 429.81,
+          "warm_ms": 416.75
+        },
+        {
+          "task_id": "httpx_redirect_auth_strip",
+          "language": "python",
+          "archetype": "multi_file",
+          "recall_at_1": false,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "httpx/_models.py",
+            "httpx/_client.py",
+            "httpx/_auth.py"
+          ],
+          "required_causal_paths": [
+            "httpx/_client.py"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4791,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 349.96,
+          "warm_ms": 296.4
+        },
+        {
+          "task_id": "httpx_decoder_single",
+          "language": "python",
+          "archetype": "single_file",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "httpx/_decoders.py",
+            "httpx/_models.py",
+            "httpx/_exceptions.py"
+          ],
+          "required_causal_paths": [
+            "httpx/_decoders.py"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4606,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 509.84,
+          "warm_ms": 341.57
+        },
+        {
+          "task_id": "typer_command_group_dispatch",
+          "language": "python",
+          "archetype": "cross_module",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "typer/main.py",
+            "typer/completion.py"
+          ],
+          "required_causal_paths": [
+            "typer/main.py",
+            "typer/core.py"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 0.675,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4720,
+          "expected_followup_ops": 1,
+          "symbol_probe_ok": true,
+          "cold_ms": 414.94,
+          "warm_ms": 319.93
+        },
+        {
+          "task_id": "drizzle_inline_bigint_params",
+          "language": "typescript",
+          "archetype": "cross_module_monorepo",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "drizzle-orm/src/sql/sql.ts",
+            "drizzle-orm/src/pg-core/columns/bigint.ts"
+          ],
+          "required_causal_paths": [
+            "drizzle-orm/src/sql/sql.ts",
+            "drizzle-orm/src/pg-core/columns/bigint.ts"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4448,
+          "expected_followup_ops": 1,
+          "symbol_probe_ok": true,
+          "cold_ms": 417.51,
+          "warm_ms": 430.7
+        },
+        {
+          "task_id": "kysely_select_where_compile",
+          "language": "typescript",
+          "archetype": "cross_module",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "src/query-compiler/default-query-compiler.ts",
+            "src/query-builder/select-query-builder.ts"
+          ],
+          "required_causal_paths": [
+            "src/query-compiler/default-query-compiler.ts"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4695,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 483.61,
+          "warm_ms": 379.38
+        },
+        {
+          "task_id": "gitea_oauth2_callback_register",
+          "language": "go",
+          "archetype": "large_repo_test_heavy",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "services/auth/source/oauth2/providers.go",
+            "services/auth/source/oauth2/providers_openid.go"
+          ],
+          "required_causal_paths": [
+            "services/auth/source/oauth2/source_callout.go",
+            "services/auth/source/oauth2/providers.go",
+            "services/auth/source/oauth2/providers_openid.go"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 1,
+          "causal_completeness": 0.6083,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4644,
+          "expected_followup_ops": 2,
+          "symbol_probe_ok": true,
+          "cold_ms": 656.22,
+          "warm_ms": 545.86
+        },
+        {
+          "task_id": "commonmark_inline_link_html",
+          "language": "java",
+          "archetype": "multi_file_unseen_java",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "commonmark/src/main/java/org/commonmark/internal/InlineParserImpl.java",
+            "commonmark/src/main/java/org/commonmark/internal/util/LinkScanner.java",
+            "commonmark/src/main/java/org/commonmark/renderer/html/CoreHtmlNodeRenderer.java"
+          ],
+          "required_causal_paths": [
+            "commonmark/src/main/java/org/commonmark/internal/InlineParserImpl.java",
+            "commonmark/src/main/java/org/commonmark/internal/util/LinkScanner.java",
+            "commonmark/src/main/java/org/commonmark/renderer/html/CoreHtmlNodeRenderer.java"
+          ],
+          "inline_req_hits": 3,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4653,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 427.96,
+          "warm_ms": 412.2
+        },
+        {
+          "task_id": "commonmark_gfm_table_parser_render",
+          "language": "java",
+          "archetype": "cross_module_unseen_java",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableBlockParser.java",
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableHtmlNodeRenderer.java",
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableMarkdownNodeRenderer.java"
+          ],
+          "required_causal_paths": [
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableBlockParser.java",
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableHtmlNodeRenderer.java"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4675,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 439.82,
+          "warm_ms": 391.36
+        },
+        {
+          "task_id": "commonmark_url_sanitizer_single",
+          "language": "java",
+          "archetype": "single_file_unseen_java",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "commonmark/src/main/java/org/commonmark/renderer/html/DefaultUrlSanitizer.java"
+          ],
+          "required_causal_paths": [
+            "commonmark/src/main/java/org/commonmark/renderer/html/DefaultUrlSanitizer.java"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 3688,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 279.81,
+          "warm_ms": 243.61
+        }
+      ]
+    },
+    "V4_request_cost_planner": {
+      "variant": "V4_request_cost_planner",
+      "bug_mode": "auto",
+      "actual_rankers": {
+        "compact_gnn": 11
+      },
+      "tasks_count": 11,
+      "file_recall_at_1": 0.9091,
+      "file_recall_at_3": 1.0,
+      "file_recall_at_5": 1.0,
+      "symbol_localization_accuracy": 1.0,
+      "mean_causal_evidence_completeness": 0.8598,
+      "first_response_sufficient_rate": 0.6364,
+      "mean_evidence_bytes": 4463.5,
+      "duplicate_evidence_rate": 0.0,
+      "false_deduplication_rate": 0.0,
+      "non_prod_inline_displacement_rate": 0.0,
+      "mean_expected_followup_ops": 0.727,
+      "mean_cold_latency_ms": 507.96,
+      "mean_warm_latency_ms": 444.25,
+      "peak_rss_mib": 489.3,
+      "per_task": [
+        {
+          "task_id": "memos_oauth2_config_signin",
+          "language": "mixed_go_ts",
+          "archetype": "cross_language_multi_file",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "web/src/components/CreateIdentityProviderDialog.tsx",
+            "store/idp.go",
+            "store/db/mysql/idp.go"
+          ],
+          "required_causal_paths": [
+            "provider/idp/oauth2/oauth2.go",
+            "web/src/components/CreateIdentityProviderDialog.tsx",
+            "server/api/idp_service.go"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 1,
+          "causal_completeness": 0.3917,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4644,
+          "expected_followup_ops": 3,
+          "symbol_probe_ok": true,
+          "cold_ms": 555.38,
+          "warm_ms": 439.4
+        },
+        {
+          "task_id": "memos_auth_signin_provider",
+          "language": "go",
+          "archetype": "multi_file_backend",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "provider/idp/oauth2/oauth2.go",
+            "server/api/auth_service_sso.go"
+          ],
+          "required_causal_paths": [
+            "server/api/auth_service_sso.go",
+            "provider/idp/oauth2/oauth2.go"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4352,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 667.96,
+          "warm_ms": 555.64
+        },
+        {
+          "task_id": "httpx_redirect_auth_strip",
+          "language": "python",
+          "archetype": "multi_file",
+          "recall_at_1": false,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "httpx/_models.py",
+            "httpx/_client.py",
+            "httpx/_auth.py"
+          ],
+          "required_causal_paths": [
+            "httpx/_client.py"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4572,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 479.39,
+          "warm_ms": 438.62
+        },
+        {
+          "task_id": "httpx_decoder_single",
+          "language": "python",
+          "archetype": "single_file",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "httpx/_decoders.py",
+            "httpx/_models.py",
+            "httpx/_exceptions.py"
+          ],
+          "required_causal_paths": [
+            "httpx/_decoders.py"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4636,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 227.15,
+          "warm_ms": 264.34
+        },
+        {
+          "task_id": "typer_command_group_dispatch",
+          "language": "python",
+          "archetype": "cross_module",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "typer/main.py",
+            "typer/completion.py"
+          ],
+          "required_causal_paths": [
+            "typer/main.py",
+            "typer/core.py"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 0.675,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4720,
+          "expected_followup_ops": 1,
+          "symbol_probe_ok": true,
+          "cold_ms": 510.52,
+          "warm_ms": 471.7
+        },
+        {
+          "task_id": "drizzle_inline_bigint_params",
+          "language": "typescript",
+          "archetype": "cross_module_monorepo",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "drizzle-orm/src/sql/sql.ts",
+            "drizzle-orm/src/pg-core/columns/bigint.ts"
+          ],
+          "required_causal_paths": [
+            "drizzle-orm/src/sql/sql.ts",
+            "drizzle-orm/src/pg-core/columns/bigint.ts"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4558,
+          "expected_followup_ops": 1,
+          "symbol_probe_ok": true,
+          "cold_ms": 604.17,
+          "warm_ms": 403.82
+        },
+        {
+          "task_id": "kysely_select_where_compile",
+          "language": "typescript",
+          "archetype": "cross_module",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "src/query-compiler/default-query-compiler.ts",
+            "src/query-builder/select-query-builder.ts"
+          ],
+          "required_causal_paths": [
+            "src/query-compiler/default-query-compiler.ts"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4488,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 427.08,
+          "warm_ms": 474.56
+        },
+        {
+          "task_id": "gitea_oauth2_callback_register",
+          "language": "go",
+          "archetype": "large_repo_test_heavy",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "services/auth/source/oauth2/providers.go",
+            "services/auth/source/oauth2/providers_openid.go"
+          ],
+          "required_causal_paths": [
+            "services/auth/source/oauth2/source_callout.go",
+            "services/auth/source/oauth2/providers.go",
+            "services/auth/source/oauth2/providers_openid.go"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 1,
+          "causal_completeness": 0.6083,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4644,
+          "expected_followup_ops": 2,
+          "symbol_probe_ok": true,
+          "cold_ms": 760.43,
+          "warm_ms": 620.96
+        },
+        {
+          "task_id": "commonmark_inline_link_html",
+          "language": "java",
+          "archetype": "multi_file_unseen_java",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "commonmark/src/main/java/org/commonmark/internal/util/LinkScanner.java",
+            "commonmark/src/main/java/org/commonmark/internal/InlineParserImpl.java"
+          ],
+          "required_causal_paths": [
+            "commonmark/src/main/java/org/commonmark/internal/InlineParserImpl.java",
+            "commonmark/src/main/java/org/commonmark/internal/util/LinkScanner.java",
+            "commonmark/src/main/java/org/commonmark/renderer/html/CoreHtmlNodeRenderer.java"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 2,
+          "causal_completeness": 0.7833,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4121,
+          "expected_followup_ops": 1,
+          "symbol_probe_ok": true,
+          "cold_ms": 677.59,
+          "warm_ms": 596.5
+        },
+        {
+          "task_id": "commonmark_gfm_table_parser_render",
+          "language": "java",
+          "archetype": "cross_module_unseen_java",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableBlockParser.java",
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableHtmlNodeRenderer.java",
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableMarkdownNodeRenderer.java"
+          ],
+          "required_causal_paths": [
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableBlockParser.java",
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableHtmlNodeRenderer.java"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4675,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 397.67,
+          "warm_ms": 342.29
+        },
+        {
+          "task_id": "commonmark_url_sanitizer_single",
+          "language": "java",
+          "archetype": "single_file_unseen_java",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "commonmark/src/main/java/org/commonmark/renderer/html/DefaultUrlSanitizer.java"
+          ],
+          "required_causal_paths": [
+            "commonmark/src/main/java/org/commonmark/renderer/html/DefaultUrlSanitizer.java"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 3688,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 280.21,
+          "warm_ms": 278.94
+        }
+      ]
+    },
+    "V5_mcp_ergonomics": {
+      "variant": "V5_mcp_ergonomics",
+      "bug_mode": "auto",
+      "actual_rankers": {
+        "compact_gnn": 11
+      },
+      "tasks_count": 11,
+      "file_recall_at_1": 0.9091,
+      "file_recall_at_3": 1.0,
+      "file_recall_at_5": 1.0,
+      "symbol_localization_accuracy": 1.0,
+      "mean_causal_evidence_completeness": 0.8439,
+      "first_response_sufficient_rate": 0.6364,
+      "mean_evidence_bytes": 4629.9,
+      "duplicate_evidence_rate": 0.0,
+      "false_deduplication_rate": 0.0,
+      "non_prod_inline_displacement_rate": 0.0,
+      "mean_expected_followup_ops": 0.727,
+      "mean_cold_latency_ms": 421.12,
+      "mean_warm_latency_ms": 402.93,
+      "peak_rss_mib": 489.3,
+      "per_task": [
+        {
+          "task_id": "memos_oauth2_config_signin",
+          "language": "mixed_go_ts",
+          "archetype": "cross_language_multi_file",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "web/src/components/CreateIdentityProviderDialog.tsx",
+            "store/idp.go"
+          ],
+          "required_causal_paths": [
+            "provider/idp/oauth2/oauth2.go",
+            "web/src/components/CreateIdentityProviderDialog.tsx",
+            "server/api/idp_service.go"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 1,
+          "causal_completeness": 0.3917,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4761,
+          "expected_followup_ops": 3,
+          "symbol_probe_ok": true,
+          "cold_ms": 571.68,
+          "warm_ms": 515.49
+        },
+        {
+          "task_id": "memos_auth_signin_provider",
+          "language": "go",
+          "archetype": "multi_file_backend",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "provider/idp/oauth2/oauth2.go",
+            "server/api/auth_service_sso.go"
+          ],
+          "required_causal_paths": [
+            "server/api/auth_service_sso.go",
+            "provider/idp/oauth2/oauth2.go"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4696,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 408.21,
+          "warm_ms": 539.38
+        },
+        {
+          "task_id": "httpx_redirect_auth_strip",
+          "language": "python",
+          "archetype": "multi_file",
+          "recall_at_1": false,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "httpx/_models.py",
+            "httpx/_client.py",
+            "httpx/_auth.py"
+          ],
+          "required_causal_paths": [
+            "httpx/_client.py"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4594,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 329.12,
+          "warm_ms": 278.63
+        },
+        {
+          "task_id": "httpx_decoder_single",
+          "language": "python",
+          "archetype": "single_file",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "httpx/_decoders.py",
+            "httpx/_models.py",
+            "httpx/_exceptions.py"
+          ],
+          "required_causal_paths": [
+            "httpx/_decoders.py"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4732,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 203.47,
+          "warm_ms": 270.98
+        },
+        {
+          "task_id": "typer_command_group_dispatch",
+          "language": "python",
+          "archetype": "cross_module",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "typer/main.py"
+          ],
+          "required_causal_paths": [
+            "typer/main.py",
+            "typer/core.py"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 0.675,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4681,
+          "expected_followup_ops": 1,
+          "symbol_probe_ok": true,
+          "cold_ms": 362.58,
+          "warm_ms": 323.56
+        },
+        {
+          "task_id": "drizzle_inline_bigint_params",
+          "language": "typescript",
+          "archetype": "cross_module_monorepo",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "drizzle-orm/src/sql/sql.ts",
+            "drizzle-orm/src/pg-core/columns/bigint.ts"
+          ],
+          "required_causal_paths": [
+            "drizzle-orm/src/sql/sql.ts",
+            "drizzle-orm/src/pg-core/columns/bigint.ts"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4587,
+          "expected_followup_ops": 1,
+          "symbol_probe_ok": true,
+          "cold_ms": 391.79,
+          "warm_ms": 346.9
+        },
+        {
+          "task_id": "kysely_select_where_compile",
+          "language": "typescript",
+          "archetype": "cross_module",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "src/query-compiler/default-query-compiler.ts",
+            "src/query-builder/select-query-builder.ts"
+          ],
+          "required_causal_paths": [
+            "src/query-compiler/default-query-compiler.ts"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4488,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 368.83,
+          "warm_ms": 392.27
+        },
+        {
+          "task_id": "gitea_oauth2_callback_register",
+          "language": "go",
+          "archetype": "large_repo_test_heavy",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "services/auth/source/oauth2/providers.go",
+            "services/auth/source/oauth2/providers_openid.go"
+          ],
+          "required_causal_paths": [
+            "services/auth/source/oauth2/source_callout.go",
+            "services/auth/source/oauth2/providers.go",
+            "services/auth/source/oauth2/providers_openid.go"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 0,
+          "causal_completeness": 0.4333,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4750,
+          "expected_followup_ops": 2,
+          "symbol_probe_ok": true,
+          "cold_ms": 904.78,
+          "warm_ms": 568.23
+        },
+        {
+          "task_id": "commonmark_inline_link_html",
+          "language": "java",
+          "archetype": "multi_file_unseen_java",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "commonmark/src/main/java/org/commonmark/internal/InlineParserImpl.java",
+            "commonmark/src/main/java/org/commonmark/internal/util/LinkScanner.java"
+          ],
+          "required_causal_paths": [
+            "commonmark/src/main/java/org/commonmark/internal/InlineParserImpl.java",
+            "commonmark/src/main/java/org/commonmark/internal/util/LinkScanner.java",
+            "commonmark/src/main/java/org/commonmark/renderer/html/CoreHtmlNodeRenderer.java"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 2,
+          "causal_completeness": 0.7833,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4602,
+          "expected_followup_ops": 1,
+          "symbol_probe_ok": true,
+          "cold_ms": 417.11,
+          "warm_ms": 389.79
+        },
+        {
+          "task_id": "commonmark_gfm_table_parser_render",
+          "language": "java",
+          "archetype": "cross_module_unseen_java",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableBlockParser.java",
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableHtmlNodeRenderer.java"
+          ],
+          "required_causal_paths": [
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableBlockParser.java",
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableHtmlNodeRenderer.java"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4600,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 339.25,
+          "warm_ms": 363.25
+        },
+        {
+          "task_id": "commonmark_url_sanitizer_single",
+          "language": "java",
+          "archetype": "single_file_unseen_java",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "commonmark/src/main/java/org/commonmark/renderer/html/DefaultUrlSanitizer.java"
+          ],
+          "required_causal_paths": [
+            "commonmark/src/main/java/org/commonmark/renderer/html/DefaultUrlSanitizer.java"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4438,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 335.5,
+          "warm_ms": 443.74
+        }
+      ]
+    },
+    "V6_task_guidance": {
+      "variant": "V6_task_guidance",
+      "bug_mode": "auto",
+      "actual_rankers": {
+        "compact_gnn": 11
+      },
+      "tasks_count": 11,
+      "file_recall_at_1": 0.9091,
+      "file_recall_at_3": 1.0,
+      "file_recall_at_5": 1.0,
+      "symbol_localization_accuracy": 1.0,
+      "mean_causal_evidence_completeness": 0.8439,
+      "first_response_sufficient_rate": 0.6364,
+      "mean_evidence_bytes": 4619.5,
+      "duplicate_evidence_rate": 0.0,
+      "false_deduplication_rate": 0.0,
+      "non_prod_inline_displacement_rate": 0.0,
+      "mean_expected_followup_ops": 0.727,
+      "mean_cold_latency_ms": 454.45,
+      "mean_warm_latency_ms": 428.5,
+      "peak_rss_mib": 489.3,
+      "per_task": [
+        {
+          "task_id": "memos_oauth2_config_signin",
+          "language": "mixed_go_ts",
+          "archetype": "cross_language_multi_file",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "web/src/components/CreateIdentityProviderDialog.tsx",
+            "store/idp.go"
+          ],
+          "required_causal_paths": [
+            "provider/idp/oauth2/oauth2.go",
+            "web/src/components/CreateIdentityProviderDialog.tsx",
+            "server/api/idp_service.go"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 1,
+          "causal_completeness": 0.3917,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4761,
+          "expected_followup_ops": 3,
+          "symbol_probe_ok": true,
+          "cold_ms": 762.33,
+          "warm_ms": 569.46
+        },
+        {
+          "task_id": "memos_auth_signin_provider",
+          "language": "go",
+          "archetype": "multi_file_backend",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "provider/idp/oauth2/oauth2.go",
+            "server/api/auth_service_sso.go"
+          ],
+          "required_causal_paths": [
+            "server/api/auth_service_sso.go",
+            "provider/idp/oauth2/oauth2.go"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4696,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 467.88,
+          "warm_ms": 570.74
+        },
+        {
+          "task_id": "httpx_redirect_auth_strip",
+          "language": "python",
+          "archetype": "multi_file",
+          "recall_at_1": false,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "httpx/_models.py",
+            "httpx/_client.py",
+            "httpx/_auth.py"
+          ],
+          "required_causal_paths": [
+            "httpx/_client.py"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4594,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 508.39,
+          "warm_ms": 367.84
+        },
+        {
+          "task_id": "httpx_decoder_single",
+          "language": "python",
+          "archetype": "single_file",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "httpx/_decoders.py",
+            "httpx/_models.py",
+            "httpx/_exceptions.py"
+          ],
+          "required_causal_paths": [
+            "httpx/_decoders.py"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4732,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 315.03,
+          "warm_ms": 325.6
+        },
+        {
+          "task_id": "typer_command_group_dispatch",
+          "language": "python",
+          "archetype": "cross_module",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "typer/main.py"
+          ],
+          "required_causal_paths": [
+            "typer/main.py",
+            "typer/core.py"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 0.675,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4566,
+          "expected_followup_ops": 1,
+          "symbol_probe_ok": true,
+          "cold_ms": 569.77,
+          "warm_ms": 437.34
+        },
+        {
+          "task_id": "drizzle_inline_bigint_params",
+          "language": "typescript",
+          "archetype": "cross_module_monorepo",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "drizzle-orm/src/sql/sql.ts",
+            "drizzle-orm/src/pg-core/columns/bigint.ts"
+          ],
+          "required_causal_paths": [
+            "drizzle-orm/src/sql/sql.ts",
+            "drizzle-orm/src/pg-core/columns/bigint.ts"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4587,
+          "expected_followup_ops": 1,
+          "symbol_probe_ok": true,
+          "cold_ms": 367.51,
+          "warm_ms": 413.29
+        },
+        {
+          "task_id": "kysely_select_where_compile",
+          "language": "typescript",
+          "archetype": "cross_module",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "src/query-compiler/default-query-compiler.ts",
+            "src/query-builder/select-query-builder.ts"
+          ],
+          "required_causal_paths": [
+            "src/query-compiler/default-query-compiler.ts"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4488,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 367.6,
+          "warm_ms": 331.47
+        },
+        {
+          "task_id": "gitea_oauth2_callback_register",
+          "language": "go",
+          "archetype": "large_repo_test_heavy",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "services/auth/source/oauth2/providers.go",
+            "services/auth/source/oauth2/providers_openid.go"
+          ],
+          "required_causal_paths": [
+            "services/auth/source/oauth2/source_callout.go",
+            "services/auth/source/oauth2/providers.go",
+            "services/auth/source/oauth2/providers_openid.go"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 0,
+          "causal_completeness": 0.4333,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4750,
+          "expected_followup_ops": 2,
+          "symbol_probe_ok": true,
+          "cold_ms": 666.83,
+          "warm_ms": 580.81
+        },
+        {
+          "task_id": "commonmark_inline_link_html",
+          "language": "java",
+          "archetype": "multi_file_unseen_java",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "commonmark/src/main/java/org/commonmark/internal/InlineParserImpl.java",
+            "commonmark/src/main/java/org/commonmark/internal/util/LinkScanner.java"
+          ],
+          "required_causal_paths": [
+            "commonmark/src/main/java/org/commonmark/internal/InlineParserImpl.java",
+            "commonmark/src/main/java/org/commonmark/internal/util/LinkScanner.java",
+            "commonmark/src/main/java/org/commonmark/renderer/html/CoreHtmlNodeRenderer.java"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 2,
+          "causal_completeness": 0.7833,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4602,
+          "expected_followup_ops": 1,
+          "symbol_probe_ok": true,
+          "cold_ms": 433.38,
+          "warm_ms": 539.5
+        },
+        {
+          "task_id": "commonmark_gfm_table_parser_render",
+          "language": "java",
+          "archetype": "cross_module_unseen_java",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableBlockParser.java",
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableHtmlNodeRenderer.java"
+          ],
+          "required_causal_paths": [
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableBlockParser.java",
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableHtmlNodeRenderer.java"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4600,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 324.59,
+          "warm_ms": 360.0
+        },
+        {
+          "task_id": "commonmark_url_sanitizer_single",
+          "language": "java",
+          "archetype": "single_file_unseen_java",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "commonmark/src/main/java/org/commonmark/renderer/html/DefaultUrlSanitizer.java"
+          ],
+          "required_causal_paths": [
+            "commonmark/src/main/java/org/commonmark/renderer/html/DefaultUrlSanitizer.java"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4438,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 215.59,
+          "warm_ms": 217.48
+        }
+      ]
+    },
+    "V7_combined_p3": {
+      "variant": "V7_combined_p3",
+      "bug_mode": "auto",
+      "actual_rankers": {
+        "compact_gnn": 11
+      },
+      "tasks_count": 11,
+      "file_recall_at_1": 0.9091,
+      "file_recall_at_3": 1.0,
+      "file_recall_at_5": 1.0,
+      "symbol_localization_accuracy": 1.0,
+      "mean_causal_evidence_completeness": 0.8439,
+      "first_response_sufficient_rate": 0.6364,
+      "mean_evidence_bytes": 4629.9,
+      "duplicate_evidence_rate": 0.0,
+      "false_deduplication_rate": 0.0,
+      "non_prod_inline_displacement_rate": 0.0,
+      "mean_expected_followup_ops": 0.727,
+      "mean_cold_latency_ms": 403.84,
+      "mean_warm_latency_ms": 374.97,
+      "peak_rss_mib": 489.3,
+      "per_task": [
+        {
+          "task_id": "memos_oauth2_config_signin",
+          "language": "mixed_go_ts",
+          "archetype": "cross_language_multi_file",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "web/src/components/CreateIdentityProviderDialog.tsx",
+            "store/idp.go"
+          ],
+          "required_causal_paths": [
+            "provider/idp/oauth2/oauth2.go",
+            "web/src/components/CreateIdentityProviderDialog.tsx",
+            "server/api/idp_service.go"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 1,
+          "causal_completeness": 0.3917,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4761,
+          "expected_followup_ops": 3,
+          "symbol_probe_ok": true,
+          "cold_ms": 700.28,
+          "warm_ms": 505.51
+        },
+        {
+          "task_id": "memos_auth_signin_provider",
+          "language": "go",
+          "archetype": "multi_file_backend",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "provider/idp/oauth2/oauth2.go",
+            "server/api/auth_service_sso.go"
+          ],
+          "required_causal_paths": [
+            "server/api/auth_service_sso.go",
+            "provider/idp/oauth2/oauth2.go"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4696,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 575.4,
+          "warm_ms": 637.94
+        },
+        {
+          "task_id": "httpx_redirect_auth_strip",
+          "language": "python",
+          "archetype": "multi_file",
+          "recall_at_1": false,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "httpx/_models.py",
+            "httpx/_client.py",
+            "httpx/_auth.py"
+          ],
+          "required_causal_paths": [
+            "httpx/_client.py"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4594,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 315.45,
+          "warm_ms": 278.94
+        },
+        {
+          "task_id": "httpx_decoder_single",
+          "language": "python",
+          "archetype": "single_file",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "httpx/_decoders.py",
+            "httpx/_models.py",
+            "httpx/_exceptions.py"
+          ],
+          "required_causal_paths": [
+            "httpx/_decoders.py"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4732,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 236.08,
+          "warm_ms": 245.21
+        },
+        {
+          "task_id": "typer_command_group_dispatch",
+          "language": "python",
+          "archetype": "cross_module",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "typer/main.py"
+          ],
+          "required_causal_paths": [
+            "typer/main.py",
+            "typer/core.py"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 0.675,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4681,
+          "expected_followup_ops": 1,
+          "symbol_probe_ok": true,
+          "cold_ms": 337.12,
+          "warm_ms": 328.74
+        },
+        {
+          "task_id": "drizzle_inline_bigint_params",
+          "language": "typescript",
+          "archetype": "cross_module_monorepo",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "drizzle-orm/src/sql/sql.ts",
+            "drizzle-orm/src/pg-core/columns/bigint.ts"
+          ],
+          "required_causal_paths": [
+            "drizzle-orm/src/sql/sql.ts",
+            "drizzle-orm/src/pg-core/columns/bigint.ts"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4587,
+          "expected_followup_ops": 1,
+          "symbol_probe_ok": true,
+          "cold_ms": 398.83,
+          "warm_ms": 295.73
+        },
+        {
+          "task_id": "kysely_select_where_compile",
+          "language": "typescript",
+          "archetype": "cross_module",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "src/query-compiler/default-query-compiler.ts",
+            "src/query-builder/select-query-builder.ts"
+          ],
+          "required_causal_paths": [
+            "src/query-compiler/default-query-compiler.ts"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4488,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 330.9,
+          "warm_ms": 276.47
+        },
+        {
+          "task_id": "gitea_oauth2_callback_register",
+          "language": "go",
+          "archetype": "large_repo_test_heavy",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "services/auth/source/oauth2/providers.go",
+            "services/auth/source/oauth2/providers_openid.go"
+          ],
+          "required_causal_paths": [
+            "services/auth/source/oauth2/source_callout.go",
+            "services/auth/source/oauth2/providers.go",
+            "services/auth/source/oauth2/providers_openid.go"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 0,
+          "causal_completeness": 0.4333,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4750,
+          "expected_followup_ops": 2,
+          "symbol_probe_ok": true,
+          "cold_ms": 517.33,
+          "warm_ms": 510.37
+        },
+        {
+          "task_id": "commonmark_inline_link_html",
+          "language": "java",
+          "archetype": "multi_file_unseen_java",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "commonmark/src/main/java/org/commonmark/internal/InlineParserImpl.java",
+            "commonmark/src/main/java/org/commonmark/internal/util/LinkScanner.java"
+          ],
+          "required_causal_paths": [
+            "commonmark/src/main/java/org/commonmark/internal/InlineParserImpl.java",
+            "commonmark/src/main/java/org/commonmark/internal/util/LinkScanner.java",
+            "commonmark/src/main/java/org/commonmark/renderer/html/CoreHtmlNodeRenderer.java"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 2,
+          "causal_completeness": 0.7833,
+          "first_response_sufficient": false,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4602,
+          "expected_followup_ops": 1,
+          "symbol_probe_ok": true,
+          "cold_ms": 411.5,
+          "warm_ms": 442.83
+        },
+        {
+          "task_id": "commonmark_gfm_table_parser_render",
+          "language": "java",
+          "archetype": "cross_module_unseen_java",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableBlockParser.java",
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableHtmlNodeRenderer.java"
+          ],
+          "required_causal_paths": [
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableBlockParser.java",
+            "commonmark-ext-gfm-tables/src/main/java/org/commonmark/ext/gfm/tables/internal/TableHtmlNodeRenderer.java"
+          ],
+          "inline_req_hits": 2,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4600,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 359.49,
+          "warm_ms": 341.18
+        },
+        {
+          "task_id": "commonmark_url_sanitizer_single",
+          "language": "java",
+          "archetype": "single_file_unseen_java",
+          "recall_at_1": true,
+          "recall_at_3": true,
+          "recall_at_5": true,
+          "inline_paths": [
+            "commonmark/src/main/java/org/commonmark/renderer/html/DefaultUrlSanitizer.java"
+          ],
+          "required_causal_paths": [
+            "commonmark/src/main/java/org/commonmark/renderer/html/DefaultUrlSanitizer.java"
+          ],
+          "inline_req_hits": 1,
+          "marker_hits": 2,
+          "causal_completeness": 1.0,
+          "first_response_sufficient": true,
+          "false_dedup_on_fresh_conv": false,
+          "non_prod_inline_slots": 0,
+          "evidence_bytes": 4438,
+          "expected_followup_ops": 0,
+          "symbol_probe_ok": true,
+          "cold_ms": 259.82,
+          "warm_ms": 261.77
+        }
+      ]
+    }
+  },
+  "ranker_mode_comparison": {
+    "auto": {
+      "variant": "V7_auto",
+      "bug_mode": "auto",
+      "actual_rankers": {
+        "compact_gnn": 11
+      },
+      "tasks_count": 11,
+      "file_recall_at_1": 0.9091,
+      "file_recall_at_3": 1.0,
+      "file_recall_at_5": 1.0,
+      "symbol_localization_accuracy": 1.0,
+      "mean_causal_evidence_completeness": 0.8439,
+      "first_response_sufficient_rate": 0.6364,
+      "mean_evidence_bytes": 4629.9,
+      "duplicate_evidence_rate": 0.0,
+      "false_deduplication_rate": 0.0,
+      "non_prod_inline_displacement_rate": 0.0,
+      "mean_expected_followup_ops": 0.727,
+      "mean_cold_latency_ms": 432.39,
+      "mean_warm_latency_ms": 417.28,
+      "peak_rss_mib": 489.3
+    },
+    "light": {
+      "variant": "V7_light",
+      "bug_mode": "light",
+      "actual_rankers": {
+        "light_c1": 11
+      },
+      "tasks_count": 11,
+      "file_recall_at_1": 1.0,
+      "file_recall_at_3": 1.0,
+      "file_recall_at_5": 1.0,
+      "symbol_localization_accuracy": 1.0,
+      "mean_causal_evidence_completeness": 0.828,
+      "first_response_sufficient_rate": 0.6364,
+      "mean_evidence_bytes": 4624.1,
+      "duplicate_evidence_rate": 0.0,
+      "false_deduplication_rate": 0.0,
+      "non_prod_inline_displacement_rate": 0.0,
+      "mean_expected_followup_ops": 0.818,
+      "mean_cold_latency_ms": 280.21,
+      "mean_warm_latency_ms": 275.99,
+      "peak_rss_mib": 489.3
+    }
+  },
+  "budget_profile_ablation": {
+    "minimal": {
+      "mean_bytes": 2204.2,
+      "mean_causal_completeness": 0.5614,
+      "first_response_sufficient_rate": 0.0909
+    },
+    "balanced": {
+      "mean_bytes": 4638.0,
+      "mean_causal_completeness": 0.8439,
+      "first_response_sufficient_rate": 0.6364
+    },
+    "deep": {
+      "mean_bytes": 8378.2,
+      "mean_causal_completeness": 0.8659,
+      "first_response_sufficient_rate": 0.6364
+    }
+  },
+  "language_cohort_v0_vs_v7": {
+    "go": {
+      "tasks": [
+        "memos_auth_signin_provider",
+        "gitea_oauth2_callback_register"
+      ],
+      "v0_causal_completeness": 0.4791,
+      "v7_causal_completeness": 0.7167,
+      "v0_first_resp_sufficient_rate": 0.0,
+      "v7_first_resp_sufficient_rate": 0.5,
+      "v0_expected_followups": 4.0,
+      "v7_expected_followups": 1.0,
+      "v0_false_dedup_rate": 1.0,
+      "v7_false_dedup_rate": 0.0
+    },
+    "java": {
+      "tasks": [
+        "commonmark_inline_link_html",
+        "commonmark_gfm_table_parser_render",
+        "commonmark_url_sanitizer_single"
+      ],
+      "v0_causal_completeness": 1.0,
+      "v7_causal_completeness": 0.9278,
+      "v0_first_resp_sufficient_rate": 0.0,
+      "v7_first_resp_sufficient_rate": 0.6667,
+      "v0_expected_followups": 2.0,
+      "v7_expected_followups": 0.333,
+      "v0_false_dedup_rate": 1.0,
+      "v7_false_dedup_rate": 0.0
+    },
+    "mixed_go_ts": {
+      "tasks": [
+        "memos_oauth2_config_signin"
+      ],
+      "v0_causal_completeness": 0.7833,
+      "v7_causal_completeness": 0.3917,
+      "v0_first_resp_sufficient_rate": 0.0,
+      "v7_first_resp_sufficient_rate": 0.0,
+      "v0_expected_followups": 3.0,
+      "v7_expected_followups": 3.0,
+      "v0_false_dedup_rate": 1.0,
+      "v7_false_dedup_rate": 0.0
+    },
+    "python": {
+      "tasks": [
+        "httpx_redirect_auth_strip",
+        "httpx_decoder_single",
+        "typer_command_group_dispatch"
+      ],
+      "v0_causal_completeness": 0.8917,
+      "v7_causal_completeness": 0.8917,
+      "v0_first_resp_sufficient_rate": 0.0,
+      "v7_first_resp_sufficient_rate": 0.6667,
+      "v0_expected_followups": 2.333,
+      "v7_expected_followups": 0.333,
+      "v0_false_dedup_rate": 1.0,
+      "v7_false_dedup_rate": 0.0
+    },
+    "typescript": {
+      "tasks": [
+        "drizzle_inline_bigint_params",
+        "kysely_select_where_compile"
+      ],
+      "v0_causal_completeness": 0.75,
+      "v7_causal_completeness": 1.0,
+      "v0_first_resp_sufficient_rate": 0.0,
+      "v7_first_resp_sufficient_rate": 1.0,
+      "v0_expected_followups": 2.5,
+      "v7_expected_followups": 0.5,
+      "v0_false_dedup_rate": 0.5,
+      "v7_false_dedup_rate": 0.0
+    }
+  },
+  "edge_probes": {
+    "generated_heavy_prod_rank1": true,
+    "stale_edit_invalidates_dedup": true
+  }
+}

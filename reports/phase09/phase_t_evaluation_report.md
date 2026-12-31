@@ -1,6 +1,6 @@
 # Phase T — Numerical Parity, Causal Proof & Held-Out Evaluation Report
 
-Source receipt: [phase_t_numerical_parity.json](file:///home/loki/Code/OntoGraph/reports/phase09/phase_t_numerical_parity.json) (script: [verify_gnn_parity_and_eval.py](file:///home/loki/Code/OntoGraph/scripts/verify_gnn_parity_and_eval.py)).
+Source receipt: [phase_t_numerical_parity.json](phase_t_numerical_parity.json) (script: [verify_gnn_parity_and_eval.py](../../scripts/verify_gnn_parity_and_eval.py)).
 
 ## T.1 Frozen vs Bundled Numerical Parity (`atol=1e-5, rtol=1e-4`)
 - **Frozen `artifacts/models/` vs Bundled `src/ontograph/data/models/`:** `max_abs_error = 0.0`, `mean_abs_error = 0.0`, `max_rel_error = 0.0`, `exact_match = true`, `torch_loaded = false`.

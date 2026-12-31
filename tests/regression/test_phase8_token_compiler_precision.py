@@ -477,17 +477,46 @@ def test_session_dedup_reallocates_budget_and_impact_footer_drops_first(tmp_path
                 tools_res.model_dump_json(by_alias=True, exclude_none=True).encode("utf-8")
             )
             assert wire_b <= 1_900, f"compact tools/list exceeded 1900B: {wire_b}B"
-            r1 = await client.call_tool("inspect_symbol", {"symbol": "calculate_tax_cents"})
+            # Without verified conversation metadata, STDIO transport fails open (no false
+            # cross-conversation suppression across shared MCP connections).
+            r_unverified_1 = await client.call_tool(
+                "inspect_symbol", {"symbol": "calculate_tax_cents"}
+            )
+            assert "def calculate_tax_cents" in r_unverified_1.content[0].text
+            r_unverified_2 = await client.call_tool(
+                "inspect_symbol",
+                {"symbols": ["calculate_tax_cents", "build_invoice_total"]},
+            )
+            assert "def calculate_tax_cents" in r_unverified_2.content[0].text
+            assert "def build_invoice_total" in r_unverified_2.content[0].text
+
+            # With verified per-conversation metadata, same-conversation repeat deduplicates
+            # cleanly and reallocates freed bytes to unseen symbols; a second conversation on
+            # the same transport remains fully isolated.
+            conv_a = {"conversation_id": "conv-phase8-a"}
+            conv_b = {"conversation_id": "conv-phase8-b"}
+            r1 = await client.call_tool(
+                "inspect_symbol", {"symbol": "calculate_tax_cents"}, meta=conv_a  # type: ignore[arg-type]
+            )
             assert "def calculate_tax_cents" in r1.content[0].text
             r2 = await client.call_tool(
                 "inspect_symbol",
                 {"symbols": ["calculate_tax_cents", "build_invoice_total"]},
+                meta=conv_a,  # type: ignore[arg-type]
             )
             t2 = r2.content[0].text
             assert len(t2.encode("utf-8")) <= MAX_INLINE_MARKDOWN_BYTES
             assert _fences_balanced(t2)
             assert "Already in context: billing.py:calculate_tax_cents" in t2
             assert "def build_invoice_total" in t2
+
+            r_b = await client.call_tool(
+                "inspect_symbol",
+                {"symbol": "calculate_tax_cents"},
+                meta=conv_b,  # type: ignore[arg-type]
+            )
+            assert "def calculate_tax_cents" in r_b.content[0].text
+            assert "Already in context" not in r_b.content[0].text
 
     try:
         asyncio.run(_run_mcp())

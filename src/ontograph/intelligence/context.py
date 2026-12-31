@@ -495,6 +495,7 @@ def _register_handle(
     target_key: str,
     label: str,
     principal_id: str | None,
+    family_id: str | None = None,
 ) -> ExpansionHandle:
     if hasattr(expansion_store, "expand"):
         return expansion_store.register(  # type: ignore[no-any-return]
@@ -505,6 +506,7 @@ def _register_handle(
             target_key=target_key,
             label=label,
             principal_id=principal_id,
+            family_id=family_id,
         )
     return expansion_store.register(  # type: ignore[no-any-return]
         workspace_id=workspace_id,
@@ -530,6 +532,7 @@ def retrieve_task_context(
     include_excerpts: bool = False,
     force: bool = False,
     principal_id: str | None = None,
+    session_scope: str = "",
     degraded_reasons: tuple[str, ...] = (),
     deadline_monotonic: float | None = None,
 ) -> TaskContextResult:
@@ -884,6 +887,10 @@ def retrieve_task_context(
         ):
             selected_by_path.setdefault(sp_sel.path, sp_sel)
 
+    tc_family_id = (
+        expansion_store.new_family_id() if hasattr(expansion_store, "new_family_id") else None
+    )
+    scope_fam = f"scope:{session_scope}" if session_scope else ""
     for idx, (fp, sc) in enumerate(ranked_paths[:cap], start=1):
         _fid, lang, _ps, fsha = file_meta[fp]
         role = _infer_file_role(fp, lang)
@@ -903,6 +910,7 @@ def retrieve_task_context(
                 )
                 already_delivered = (
                     not force
+                    and bool(scope_fam)
                     and bool(r_txt)
                     and hasattr(expansion_store, "_was_sent")
                     and bool(
@@ -914,6 +922,7 @@ def retrieve_task_context(
                             r_le,
                             principal_id,
                             fsha,
+                            family_id=scope_fam,
                         )
                     )
                 )
@@ -929,6 +938,7 @@ def retrieve_task_context(
                 fallback_end = 60 if idx == 1 else 30
                 already_delivered = (
                     not force
+                    and bool(scope_fam)
                     and hasattr(expansion_store, "_was_sent")
                     and bool(
                         expansion_store._was_sent(
@@ -939,6 +949,7 @@ def retrieve_task_context(
                             fallback_end,
                             principal_id,
                             fsha,
+                            family_id=scope_fam,
                         )
                     )
                 )
@@ -966,6 +977,7 @@ def retrieve_task_context(
             target_key=fp,
             label=f"Details for {fp}",
             principal_id=principal_id,
+            family_id=tc_family_id,
         )
         handles.append(handle)
         items.append(

@@ -116,7 +116,7 @@ class ProductionRedactor:
         ):
             def _mask_env(m: re.Match[str]) -> str:
                 sep = m.group(2)
-                if is_benign_secret_or_type(sep, m.group(3)):
+                if is_benign_secret_or_type(sep, m.group(3), key_name=m.group(1)):
                     return m.group(0)
                 self.extra_redaction_count += 1
                 self.categories.add("env_secret")

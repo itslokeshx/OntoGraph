@@ -753,7 +753,8 @@ def test_f3_f6_rules_no_hardcoded_deep_and_compact_catalog_under_1900b(tmp_path:
         assert "COMPLETE FILE" in r.content
         assert "PARTIAL" in r.content and "STALE" in r.content
 
-    assert "never stop on [PARTIAL]" in SERVER_INSTRUCTIONS
+    assert "never stop on [PARTIAL]" not in SERVER_INSTRUCTIONS
+    assert "expand [PARTIAL] before editing" in SERVER_INSTRUCTIONS
     assert "minimal" in SERVER_INSTRUCTIONS.lower() and "balanced" in SERVER_INSTRUCTIONS.lower()
 
     repo, cache = _make_fullstack_repo(tmp_path)

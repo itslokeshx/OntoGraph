@@ -1,0 +1,112 @@
+{
+  "schema_version": "phase_p2_gnn_ablation.v1",
+  "repository": "drizzle-orm@3bcb6a27ec1f4f1602aeeb0af2f5aec61010d72d",
+  "results": {
+    "T1": {
+      "fast": {
+        "actual_backend": "light_c1",
+        "latency_ms": 764.36,
+        "response_bytes": 4378,
+        "hit_at_1": 1,
+        "target_coverage_top3": "1/1",
+        "inline_files": [
+          "drizzle-orm/src/pg-core/utils/array.ts"
+        ]
+      },
+      "light": {
+        "actual_backend": "light_c1",
+        "latency_ms": 170.16,
+        "response_bytes": 4358,
+        "hit_at_1": 1,
+        "target_coverage_top3": "1/1",
+        "inline_files": [
+          "drizzle-orm/src/pg-core/utils/array.ts"
+        ]
+      },
+      "auto": {
+        "actual_backend": "compact_gnn",
+        "latency_ms": 364.05,
+        "response_bytes": 4367,
+        "hit_at_1": 1,
+        "target_coverage_top3": "1/1",
+        "inline_files": [
+          "drizzle-orm/src/pg-core/utils/array.ts"
+        ]
+      }
+    },
+    "T2": {
+      "fast": {
+        "actual_backend": "light_c1",
+        "latency_ms": 334.46,
+        "response_bytes": 2917,
+        "hit_at_1": 1,
+        "target_coverage_top3": "3/3",
+        "inline_files": [
+          "drizzle-orm/src/sql/sql.ts",
+          "drizzle-orm/src/mysql-core/dialect.ts",
+          "drizzle-orm/src/singlestore-core/dialect.ts"
+        ]
+      },
+      "light": {
+        "actual_backend": "light_c1",
+        "latency_ms": 209.74,
+        "response_bytes": 3067,
+        "hit_at_1": 1,
+        "target_coverage_top3": "3/3",
+        "inline_files": [
+          "drizzle-orm/src/sql/sql.ts",
+          "drizzle-orm/src/singlestore-core/dialect.ts",
+          "drizzle-orm/src/mysql-core/dialect.ts"
+        ]
+      },
+      "auto": {
+        "actual_backend": "compact_gnn",
+        "latency_ms": 332.78,
+        "response_bytes": 2896,
+        "hit_at_1": 1,
+        "target_coverage_top3": "3/3",
+        "inline_files": [
+          "drizzle-orm/src/sql/sql.ts",
+          "drizzle-orm/src/mysql-core/dialect.ts",
+          "drizzle-orm/src/singlestore-core/dialect.ts"
+        ]
+      }
+    },
+    "T5_vague": {
+      "fast": {
+        "actual_backend": "unknown",
+        "latency_ms": 260.42,
+        "response_bytes": 4169,
+        "hit_at_1": 0,
+        "target_coverage_top3": "0/1",
+        "inline_files": [
+          "drizzle-orm/src/gel-core/columns/common.ts",
+          "drizzle-orm/src/neon-http/migrator.ts"
+        ]
+      },
+      "light": {
+        "actual_backend": "unknown",
+        "latency_ms": 249.98,
+        "response_bytes": 3810,
+        "hit_at_1": 0,
+        "target_coverage_top3": "0/1",
+        "inline_files": [
+          "drizzle-kit/src/index.ts",
+          "drizzle-orm/src/neon-http/migrator.ts"
+        ]
+      },
+      "auto": {
+        "actual_backend": "unknown",
+        "latency_ms": 276.02,
+        "response_bytes": 3154,
+        "hit_at_1": 0,
+        "target_coverage_top3": "1/1",
+        "inline_files": [
+          "drizzle-orm/src/gel-core/columns/common.ts",
+          "drizzle-orm/src/casing.ts",
+          "drizzle-orm/src/xata-http/driver.ts"
+        ]
+      }
+    }
+  }
+}

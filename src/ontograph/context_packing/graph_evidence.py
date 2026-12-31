@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import re
 import time
 from collections import deque
 from dataclasses import dataclass
@@ -8,13 +9,27 @@ from typing import Any, Literal
 
 import numpy as np
 
+from ontograph.context_packing.p3_policy import active_p3_policy
+from ontograph.context_packing.selection import _fast_doc_tokens
 from ontograph.graph.ontology import RelationFamily
 from ontograph.graph.traversal import neighbors_for_node
 from ontograph.mcp.auth import is_secret_relative_path
-from ontograph.retrieval.lexical import (
+from ontograph.retrieval.source_classifier import (
+    SourceCategory,
+    classify_source_path,
     is_test_path,
     is_vendor_or_example_path,
-    tokenize_query_terms,
+)
+
+_SYNTH_CALLBACK_RE = re.compile(r"<[A-Za-z_][A-Za-z0-9_]*@\d+>")
+_LOW_PRIORITY_CATS: frozenset[SourceCategory] = frozenset(
+    {
+        SourceCategory.GENERATED,
+        SourceCategory.FIXTURE_MOCK,
+        SourceCategory.VENDOR,
+        SourceCategory.EXAMPLE_TUTORIAL,
+        SourceCategory.DOCS,
+    }
 )
 
 GraphEvidenceMode = Literal["one_hop", "typed_bfs", "local_ppr", "none"]
@@ -81,6 +96,7 @@ class GraphEvidenceBundle:
     ppr_iterations: int = 0
     timed_out: bool = False
     direct_callers: tuple[tuple[str, str, int], ...] = ()
+    direct_callees: tuple[tuple[str, str, int], ...] = ()
 
 
 def run_local_ppr(
@@ -294,8 +310,9 @@ def collect_graph_evidence(
                 continue
             rw = _RELATION_WEIGHTS.get(rname, 0.3)
             w_val = rw * max(0.05, dw) * max(0.5, conf)
-            if is_vendor_or_example_path(node_meta[v][1]):
-                w_val *= 0.4
+            v_cat = classify_source_path(node_meta[v][1])
+            if is_vendor_or_example_path(node_meta[v][1]) or v_cat in _LOW_PRIORITY_CATS:
+                w_val *= 0.35
             w_edges.append((u, v, w_val))
         ppr_res = run_local_ppr(sub_nodes, w_edges, seed_w, damping=0.75, max_iters=12, tol=1e-5)
         ppr_scores = ppr_res.scores
@@ -307,12 +324,13 @@ def collect_graph_evidence(
             continue
         rw = _RELATION_WEIGHTS.get(rname, 0.3)
         vq, vp, _vln = node_meta[v]
-        q_hit = 1.35 if ({t.lower() for t in tokenize_query_terms(vq)} & query_terms) else 1.0
+        q_hit = 1.35 if (_fast_doc_tokens(vq) & query_terms) else 1.0
         pool_b = 1.25 if vp in pool_paths else 1.0
         hop_d = 1.0 if hop == 1 else 0.55
         sc_add = rw * dw * conf * q_hit * pool_b * hop_d
-        if is_vendor_or_example_path(vp):
-            sc_add *= 0.4
+        vp_cat = classify_source_path(vp)
+        if is_vendor_or_example_path(vp) or vp_cat in _LOW_PRIORITY_CATS:
+            sc_add *= 0.35
         bfs_scores[v] = max(bfs_scores.get(v, 0.0), sc_add)
 
     seed_set = set(seed_list)
@@ -345,6 +363,7 @@ def collect_graph_evidence(
         key=lambda n: (0 if n.is_seed else 1, -n.score, n.path, n.qualname, n.line_start, n.node_id)
     )
 
+    p3 = active_p3_policy()
     scored_edges: list[tuple[float, str, str, str, str, str, str]] = []
     seen_canon: set[tuple[str, str, str, str, str]] = set()
     for u, v, rname, conf, ev, hop, dw in filtered_edges:
@@ -354,24 +373,50 @@ def collect_graph_evidence(
         vq, vp, _ = node_meta[v]
         if up == vp and uq == vq:
             continue
+        is_anon_edge = "<anon" in uq or "<anon" in vq
+        is_synth_cb = bool(
+            is_anon_edge
+            or (
+                p3.causal_evidence
+                and (_SYNTH_CALLBACK_RE.search(uq) or _SYNTH_CALLBACK_RE.search(vq))
+            )
+        )
+        is_same_file_ctor = up == vp and vq.endswith(".constructor")
+        if is_synth_cb and is_same_file_ctor:
+            continue
+        is_ui_http = rname in ("UI_LINK", "REV_UI_LINK", "HTTP_LINK", "REV_HTTP_LINK")
+        has_q_overlap = bool(_fast_doc_tokens(f"{uq} {vq}") & query_terms)
         e_sc = _RELATION_WEIGHTS.get(rname, 0.3) * 6.0 * conf
         if up != vp:
-            e_sc += 2.0
+            e_sc += 2.5 if p3.causal_evidence else 2.0
         if vp in pool_paths:
             e_sc += 6.0
         if hop == 1:
             e_sc += 2.0
-        if ({t.lower() for t in tokenize_query_terms(f"{uq} {vq}")} & query_terms):
+        if has_q_overlap:
             e_sc += 3.0
         if mode == "local_ppr" and ppr_scores:
             e_sc += 8.0 * ppr_scores.get(v, 0.0)
         else:
             e_sc += 2.0 * dw
-        if is_vendor_or_example_path(vp):
-            e_sc -= 3.0
+        if is_synth_cb:
+            if up == vp and not has_q_overlap and not is_ui_http:
+                # Selectively demote irrelevant same-file boilerplate callback noise without
+                # deleting cross-file, query-relevant, or UI/HTTP callback relationships.
+                e_sc -= 8.0 if p3.causal_evidence else 5.0
+            elif not has_q_overlap and not is_ui_http:
+                e_sc -= 2.0
+        if is_same_file_ctor:
+            e_sc -= 6.0
+        vp_cat = classify_source_path(vp)
+        if is_vendor_or_example_path(vp) or (
+            p3.source_classification and vp_cat in _LOW_PRIORITY_CATS and vp not in pool_paths
+        ):
+            e_sc -= 4.5 if p3.source_classification else 3.0
         scored_edges.append((-e_sc, uq, up, rname, vq, vp, ev))
     scored_edges.sort()
 
+    edge_limit = 12 if p3.causal_evidence else 8
     out_edges: list[tuple[str, str, str, str, str, str]] = []
     for _neg, uq, up, rname, vq, vp, ev in scored_edges:
         canon = (vp, vq, rname[4:], up, uq) if rname.startswith("REV_") else (up, uq, rname, vp, vq)
@@ -379,10 +424,10 @@ def collect_graph_evidence(
             continue
         seen_canon.add(canon)
         out_edges.append((uq, up, rname, vq, vp, ev))
-        if len(out_edges) >= 8:
+        if len(out_edges) >= edge_limit:
             break
 
-    if len(out_edges) < 8 and not timed_out:
+    if len(out_edges) < edge_limit and not timed_out:
         from ontograph.resolve.literals import find_shared_literal_links
 
         seed_paths = list(dict.fromkeys(node_meta[nid][1] for nid in seed_list if nid in node_meta))
@@ -390,7 +435,7 @@ def collect_graph_evidence(
             snap,
             seed_paths=seed_paths,
             pool_paths=pool_paths,
-            max_links=min(3, 8 - len(out_edges)),
+            max_links=min(4 if p3.causal_evidence else 3, edge_limit - len(out_edges)),
             deadline=deadline,
         )
         for le in lit_edges:
@@ -400,7 +445,7 @@ def collect_graph_evidence(
             if canon_l not in seen_canon:
                 seen_canon.add(canon_l)
                 out_edges.append(le)
-                if len(out_edges) >= 8:
+                if len(out_edges) >= edge_limit:
                     break
 
     primary_seed_path = (
@@ -442,6 +487,39 @@ def collect_graph_evidence(
     caller_cands.sort(key=lambda t: (t[0], t[2], t[3], t[1]))
     direct_callers = tuple((cq, cp, cln) for _sc, cq, cp, cln in caller_cands[:3])
 
+    callee_cands: list[tuple[float, str, str, int]] = []
+    seen_callees: set[tuple[str, str, int]] = set()
+    for u, v, rname, conf, _ev, hop, dw in filtered_edges:
+        if hop != 1 or rname not in ("CALLS", "REV_CALLS"):
+            continue
+        if rname == "CALLS" and u in primary_seed_ids and v not in primary_seed_ids:
+            callee_meta = node_meta.get(v)
+        elif rname == "REV_CALLS" and v in primary_seed_ids and u not in primary_seed_ids:
+            callee_meta = node_meta.get(u)
+        else:
+            continue
+        if callee_meta is None:
+            continue
+        dq, dp, dln = callee_meta
+        if not dp or dln <= 0 or (not include_tests and is_test_path(dp)):
+            continue
+        if dp == primary_seed_path and _SYNTH_CALLBACK_RE.search(dq):
+            continue
+        dkey_c = (dq, dp, dln)
+        if dkey_c in seen_callees:
+            continue
+        seen_callees.add(dkey_c)
+        d_sc = conf * max(0.2, dw)
+        if dp != primary_seed_path:
+            d_sc += 1.5
+        if dp in pool_paths:
+            d_sc += 2.0
+        if is_vendor_or_example_path(dp) or classify_source_path(dp) in _LOW_PRIORITY_CATS:
+            d_sc -= 3.5
+        callee_cands.append((-d_sc, dq, dp, dln))
+    callee_cands.sort(key=lambda t: (t[0], t[2], t[3], t[1]))
+    direct_callees = tuple((dq, dp, dln) for _sc, dq, dp, dln in callee_cands[:4])
+
     return GraphEvidenceBundle(
         mode=mode,
         edges=tuple(out_edges),
@@ -454,6 +532,7 @@ def collect_graph_evidence(
         ppr_iterations=ppr_iters,
         timed_out=timed_out,
         direct_callers=direct_callers,
+        direct_callees=direct_callees,
     )
 
 

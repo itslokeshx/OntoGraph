@@ -330,6 +330,7 @@ class CodebaseIntelligenceService:
         include_excerpts: bool = False,
         force: bool = False,
         principal_id: str | None = None,
+        session_scope: str = "",
         limit: int = 10,
         deadline_ms: float = 1500.0,
         cache_dir: str | Path | None = None,
@@ -734,6 +735,11 @@ class CodebaseIntelligenceService:
 
                     ex_items: list[TaskContextItem] = []
                     ex_handles = []
+                    ex_fam_id = (
+                        self._expansions.new_family_id()
+                        if hasattr(self._expansions, "new_family_id")
+                        else None
+                    )
                     seen_p: set[str] = set()
                     for m in ex_res.matches:
                         if m.path in seen_p:
@@ -749,6 +755,7 @@ class CodebaseIntelligenceService:
                             target_key=m.path,
                             label=f"Details for {m.path}",
                             principal_id=principal_id,
+                            family_id=ex_fam_id,
                         )
                         ex_handles.append(h_e)
                         syms_here = tuple(
@@ -834,6 +841,7 @@ class CodebaseIntelligenceService:
                 include_excerpts=include_excerpts,
                 force=force,
                 principal_id=principal_id,
+                session_scope=session_scope,
                 degraded_reasons=deg_s,
                 deadline_monotonic=dl,
             )

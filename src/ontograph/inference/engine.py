@@ -1271,35 +1271,63 @@ class InferenceEngine:
                 scores, inputs.is_direct_anchor
             ).astype(scores.dtype, copy=False)
         order = deterministic_rank_order(scores)
-        if not diagnostic_input.include_docs and len(order) > 1:
-            from ontograph.retrieval.lexical import (
-                is_doc_path,
-                is_example_or_tutorial_path,
-                tokenize_query_terms,
+        if len(order) > 3 and req_mode != RankingMode.LIGHT:
+            order = self._diversify_top_candidates(
+                order=order,
+                scores=scores,
+                inputs=inputs,
+                pool_by_fid=pool_by_fid,
+                normalized_query=processed.normalized_query,
+                snapshot_id=resp.snapshot_id,
+                workspace_id=resp.workspace_id,
+            )
+        from ontograph.context_packing.p3_policy import active_p3_policy
+
+        if len(order) > 1 and active_p3_policy().source_classification:
+            from ontograph.retrieval.lexical import tokenize_query_terms
+            from ontograph.retrieval.source_classifier import (
+                SourceCategory,
+                classify_source_path,
+                query_wants_category,
             )
 
             q_toks = {t.lower() for t in tokenize_query_terms(processed.normalized_query)}
-            explicit_wants_ex = bool(
-                q_toks
-                & {"docs_src", "example", "examples", "sample", "samples", "tutorial", "tutorials"}
-            ) or any(
-                is_example_or_tutorial_path(ep) or is_doc_path(ep)
-                for ep in processed.user_assertions.explicit_paths
+            exp_paths = processed.user_assertions.explicit_paths
+            wants_ex = query_wants_category(q_toks, exp_paths, SourceCategory.EXAMPLE_TUTORIAL)
+            wants_docs = diagnostic_input.include_docs or query_wants_category(
+                q_toks, exp_paths, SourceCategory.DOCS
             )
-            if not explicit_wants_ex:
-                primary_idx: list[int] = []
-                demoted_idx: list[int] = []
-                for orig_idx in order.tolist():
-                    p_str = inputs.paths[orig_idx]
-                    is_anc_i = bool(inputs.is_direct_anchor[orig_idx] > 0.5)
-                    if not is_anc_i and (
-                        is_example_or_tutorial_path(p_str) or is_doc_path(p_str)
-                    ):
-                        demoted_idx.append(orig_idx)
-                    else:
-                        primary_idx.append(orig_idx)
-                if primary_idx and demoted_idx:
-                    order = np.asarray(primary_idx + demoted_idx, dtype=order.dtype)
+            wants_gen = query_wants_category(q_toks, exp_paths, SourceCategory.GENERATED)
+            wants_fix = query_wants_category(q_toks, exp_paths, SourceCategory.FIXTURE_MOCK)
+            wants_test = query_wants_category(q_toks, exp_paths, SourceCategory.TEST)
+
+            primary_idx: list[int] = []
+            test_demoted_idx: list[int] = []
+            other_demoted_idx: list[int] = []
+            for orig_idx in order.tolist():
+                p_str = inputs.paths[orig_idx]
+                is_anc_i = bool(inputs.is_direct_anchor[orig_idx] > 0.5)
+                if is_anc_i:
+                    primary_idx.append(orig_idx)
+                    continue
+                cat = classify_source_path(p_str)
+                if cat == SourceCategory.TEST and not wants_test:
+                    test_demoted_idx.append(orig_idx)
+                elif (
+                    (cat == SourceCategory.EXAMPLE_TUTORIAL and not wants_ex)
+                    or (cat == SourceCategory.DOCS and not wants_docs)
+                    or (cat == SourceCategory.GENERATED and not wants_gen)
+                    or (cat == SourceCategory.FIXTURE_MOCK and not wants_fix)
+                    or cat == SourceCategory.VENDOR
+                ):
+                    other_demoted_idx.append(orig_idx)
+                else:
+                    primary_idx.append(orig_idx)
+            if primary_idx and (test_demoted_idx or other_demoted_idx):
+                order = np.asarray(
+                    primary_idx + test_demoted_idx + other_demoted_idx,
+                    dtype=order.dtype,
+                )
 
         ranked_out: list[RankedCandidate] = []
         top_n = max(1, min(200, int(diagnostic_input.limit)))
@@ -1347,6 +1375,153 @@ class InferenceEngine:
             query_compacted=processed.query_compacted,
             input_summary=summary,
         )
+
+    @staticmethod
+    def _diversify_top_candidates(
+        *,
+        order: np.ndarray,
+        scores: np.ndarray,
+        inputs: CandidateGraphInputs,
+        pool_by_fid: dict[int, Any],
+        normalized_query: str,
+        snapshot_id: str,
+        workspace_id: str,
+        top_window_n: int = 30,
+        diversify_k: int = 5,
+    ) -> np.ndarray:
+        """Promote strong lexical hits covering uncovered high-IDF query aspects.
+
+        Strictly preserves rank #1 and all direct anchors; zero repo/symbol hardcoding.
+        """
+        from ontograph.retrieval.lexical import (
+            extract_dir_path_segments,
+            extract_query_path_tokens,
+            get_cached_repo_path_segment_idf,
+        )
+
+        win = [int(i) for i in order[: min(top_window_n, len(order))].tolist()]
+        if len(win) <= 3:
+            return order
+        q_path_toks = extract_query_path_tokens(normalized_query)
+        path_idf = get_cached_repo_path_segment_idf(snapshot_id, workspace_id=workspace_id)
+
+        # Infer distinguishing directory cluster prefix dynamically from the candidate window.
+        dir_parts_list: list[tuple[str, ...]] = []
+        for idx in win:
+            parts = tuple(p for p in inputs.paths[idx].replace("\\", "/").split("/")[:-1] if p)
+            dir_parts_list.append(parts)
+        prefix_depth = 0
+        while True:
+            segs_at_d = [dp[prefix_depth] for dp in dir_parts_list if len(dp) > prefix_depth]
+            if not segs_at_d:
+                break
+            top_seg = max(set(segs_at_d), key=segs_at_d.count)
+            if segs_at_d.count(top_seg) / len(win) >= 0.60:
+                prefix_depth += 1
+            else:
+                break
+
+        def _cluster_of(idx: int) -> str:
+            parts = [p for p in inputs.paths[idx].replace("\\", "/").split("/")[:-1] if p]
+            if len(parts) > prefix_depth:
+                return "/".join(parts[: prefix_depth + 1])
+            return "/".join(parts)
+
+        # Build distinctive path aspects (explicit query tokens matching high-IDF dir segments)
+        # and rare lexical aspects across the top window.
+        lex_df: dict[str, int] = {}
+        cand_lex: dict[int, set[str]] = {}
+        cand_path_asp: dict[int, set[str]] = {}
+        for idx in win:
+            fid = inputs.file_ids[idx]
+            cand = pool_by_fid.get(fid)
+            mterms = set(getattr(cand, "matched_terms", ()) or ())
+            cand_lex[idx] = mterms
+            for t in mterms:
+                lex_df[t] = lex_df.get(t, 0) + 1
+            p_asp: set[str] = set()
+            if q_path_toks and path_idf:
+                for seg in extract_dir_path_segments(inputs.paths[idx]):
+                    if path_idf.get(seg, 0.0) < 0.35:
+                        continue
+                    seg_sing = (
+                        seg[:-1]
+                        if (len(seg) >= 4 and seg.endswith("s") and not seg.endswith("ss"))
+                        else seg
+                    )
+                    if seg in q_path_toks or seg_sing in q_path_toks:
+                        p_asp.add(seg_sing if seg_sing in q_path_toks else seg)
+            cand_path_asp[idx] = p_asp
+
+        rare_cut = max(2, int(len(win) * 0.25))
+        cand_rare_lex = {
+            idx: {t for t in mterms if lex_df.get(t, 0) <= rare_cut}
+            for idx, mterms in cand_lex.items()
+        }
+
+        has_any_distinct_aspect = len(set().union(*cand_path_asp.values())) >= 2
+        if not has_any_distinct_aspect:
+            return order
+
+        s_vals = np.asarray([float(scores[idx]) for idx in win], dtype=np.float64)
+        s_min = float(np.min(s_vals))
+        s_span = max(1e-6, float(np.max(s_vals) - s_min))
+
+        # Preserve rank #1 and all direct anchors in their exact order.
+        selected: list[int] = [win[0]]
+        selected_set: set[int] = {win[0]}
+        for idx in win[1:]:
+            if bool(inputs.is_direct_anchor[idx] > 0.5):
+                selected.append(idx)
+                selected_set.add(idx)
+
+        covered_path: set[str] = set()
+        covered_lex: set[str] = set()
+        cluster_counts: dict[str, int] = {}
+        for idx in selected:
+            covered_path |= cand_path_asp[idx]
+            covered_lex |= cand_rare_lex[idx]
+            ck = _cluster_of(idx)
+            if ck:
+                cluster_counts[ck] = cluster_counts.get(ck, 0) + 1
+
+        remaining = [idx for idx in win if idx not in selected_set]
+        target_k = min(diversify_k, len(win))
+        while len(selected) < target_k and remaining:
+            best_idx = remaining[0]
+            best_key = (-1e9, -1e9, -1)
+            for pos, idx in enumerate(remaining):
+                s_norm = (float(scores[idx]) - s_min) / s_span
+                fid = inputs.file_ids[idx]
+                cand = pool_by_fid.get(fid)
+                bm25_rk = getattr(cand, "bm25_rank", None)
+                strong_lex = bm25_rk is not None and int(bm25_rk) <= 10
+                novel_p = cand_path_asp[idx] - covered_path
+                novel_l = cand_rare_lex[idx] - covered_lex
+                cov_bonus = 0.0
+                if strong_lex:
+                    cov_bonus = 0.30 * min(2, len(novel_p)) + 0.06 * min(2, len(novel_l))
+                ck = _cluster_of(idx)
+                c_cnt = cluster_counts.get(ck, 0) if ck else 0
+                cluster_pen = 0.0
+                if c_cnt >= 1 and not novel_p:
+                    cluster_pen = (0.06 if strong_lex else 0.24) * c_cnt
+                mmr_val = s_norm + cov_bonus - cluster_pen
+                cand_key = (mmr_val, float(scores[idx]), -pos)
+                if cand_key > best_key:
+                    best_key = cand_key
+                    best_idx = idx
+            selected.append(best_idx)
+            selected_set.add(best_idx)
+            remaining.remove(best_idx)
+            covered_path |= cand_path_asp[best_idx]
+            covered_lex |= cand_rare_lex[best_idx]
+            ck = _cluster_of(best_idx)
+            if ck:
+                cluster_counts[ck] = cluster_counts.get(ck, 0) + 1
+
+        rest = [int(i) for i in order.tolist() if int(i) not in selected_set]
+        return np.asarray(selected + rest, dtype=order.dtype)
 
     def locate(
         self,

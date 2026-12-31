@@ -197,12 +197,33 @@ class TraceDependenciesArgs(_StrictInput):
 
 
 class ExpandContextArgs(_StrictInput):
-    handle: str = Field(..., min_length=4, max_length=128)
+    handle: str | None = Field(default=None, min_length=4, max_length=128)
+    id: str | None = Field(default=None, min_length=4, max_length=128)
+    ids: list[str] | None = Field(default=None, max_length=6)
     line_start: int | None = Field(default=None, ge=1)
     line_end: int | None = Field(default=None, ge=1)
     max_items: int = Field(default=20, ge=1, le=50)
     force: bool = Field(default=False)
     budget: BudgetArg | None = Field(default=None)
+
+    @model_validator(mode="after")
+    def _chk_handle_or_alias(self) -> ExpandContextArgs:
+        h = self.handle.strip() if isinstance(self.handle, str) else ""
+        if not h and isinstance(self.id, str):
+            h = self.id.strip()
+        if not h and self.ids:
+            first = next((str(x).strip() for x in self.ids if str(x).strip()), "")
+            h = first
+        if not h or len(h) < 4:
+            raise ValueError(
+                "Provide 'handle' (or alias 'ids'). Example: {\"handle\": \"exp_...\"}"
+            )
+        self.handle = h
+        return self
+
+    @property
+    def resolved_handle(self) -> str:
+        return self.handle or ""
 
     @field_validator("budget")
     @classmethod

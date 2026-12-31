@@ -1,0 +1,159 @@
+{
+  "schema_version": "phase_p2_heldout_task_manifest.v1",
+  "generated_date": "2026-12-30",
+  "overlap_audit": {
+    "parquets_scanned": 29,
+    "corpus_data_and_reports_scanned": true,
+    "owner_repo_hits_for_all_heldout_repos": 0,
+    "deepseek_pretraining_note": "Selected commits landed Dec 16-30, 2026; zero OntoGraph training/eval overlap verified."
+  },
+  "repositories": [
+    {
+      "repo": "fastapi/typer",
+      "language": "Python",
+      "size_bucket": "small_medium",
+      "url": "https://github.com/fastapi/typer.git",
+      "parquet_hits": 0,
+      "report_hits": 0
+    },
+    {
+      "repo": "kysely-org/kysely",
+      "language": "TypeScript",
+      "size_bucket": "medium",
+      "url": "https://github.com/kysely-org/kysely.git",
+      "parquet_hits": 0,
+      "report_hits": 0
+    },
+    {
+      "repo": "pmndrs/jotai",
+      "language": "TypeScript",
+      "size_bucket": "small_medium",
+      "url": "https://github.com/pmndrs/jotai.git",
+      "parquet_hits": 0,
+      "report_hits": 0
+    },
+    {
+      "repo": "typeorm/typeorm",
+      "language": "TypeScript",
+      "size_bucket": "large",
+      "url": "https://github.com/typeorm/typeorm.git",
+      "parquet_hits": 0,
+      "report_hits": 0
+    }
+  ],
+  "frozen_tasks": [
+    {
+      "id": "TY1",
+      "repo": "fastapi/typer",
+      "fix_sha": "ea36e5a",
+      "parent_sha": "555dd7d11dc4c200f1572481d8199f1315092edc",
+      "source_files_changed": 8,
+      "category": "cross_layer_multi_file",
+      "live_runnable": true,
+      "baseline_verified": "10 failed, 22 passed -> 32 passed"
+    },
+    {
+      "id": "TY2",
+      "repo": "fastapi/typer",
+      "fix_sha": "3b67593",
+      "parent_sha": "6841296f69502be90e89a63072934c2eab69a832",
+      "source_files_changed": 2,
+      "category": "cross_layer_2_file",
+      "live_runnable": true,
+      "baseline_verified": "2 failed -> 2 passed"
+    },
+    {
+      "id": "TY3",
+      "repo": "fastapi/typer",
+      "fix_sha": "82d8d05",
+      "parent_sha": "d5ca68f21770cee31e99562ac0e5210914371632",
+      "source_files_changed": 1,
+      "category": "symptom_bug_custom_parser",
+      "live_runnable": true,
+      "baseline_verified": "1 failed, 2 passed -> 3 passed"
+    },
+    {
+      "id": "TY4",
+      "repo": "fastapi/typer",
+      "fix_sha": "d9034be",
+      "parent_sha": "371946b2e2de36f765b4ba0d55191ede39b95be0",
+      "source_files_changed": 1,
+      "category": "pydantic_decimal_constraints",
+      "live_runnable": false,
+      "note": "Excluded from live run due to Pydantic 2.14.4 error-format difference on fix commit"
+    },
+    {
+      "id": "KY1",
+      "repo": "kysely-org/kysely",
+      "fix_sha": "2a9a6da",
+      "parent_sha": "90b92623187a72a07b30d6e4dc8600a96cbed862",
+      "source_files_changed": 10,
+      "category": "cross_layer_10_file_security_validation",
+      "live_runnable": false,
+      "note": "Frozen for offline/future JS harness (pnpm not installed locally)"
+    },
+    {
+      "id": "KY2",
+      "repo": "kysely-org/kysely",
+      "fix_sha": "3d57eb3",
+      "parent_sha": "26ecb37a06c1d8c89a52f3c84e27d184fdab357d",
+      "source_files_changed": 1,
+      "category": "transaction_state_machine",
+      "live_runnable": false
+    },
+    {
+      "id": "KY3",
+      "repo": "kysely-org/kysely",
+      "fix_sha": "26ecb37",
+      "parent_sha": "2a9a6da08887ef1c111ade0a27c0b6b76d5fac97",
+      "source_files_changed": 1,
+      "category": "transaction_concurrency",
+      "live_runnable": false
+    },
+    {
+      "id": "KY4",
+      "repo": "kysely-org/kysely",
+      "fix_sha": "f2478c3",
+      "parent_sha": "c1bcf3e2ca23324a64df4ef7e7e83f3d64995372",
+      "source_files_changed": 1,
+      "category": "callback_tx_serialization",
+      "live_runnable": false
+    },
+    {
+      "id": "JO1",
+      "repo": "pmndrs/jotai",
+      "fix_sha": "f207240",
+      "parent_sha": "438018aa697910860849257e12ee58f4e3a973df",
+      "source_files_changed": 1,
+      "category": "reactive_dep_pruning_on_throw",
+      "live_runnable": false
+    },
+    {
+      "id": "JO2",
+      "repo": "pmndrs/jotai",
+      "fix_sha": "49d91d5",
+      "parent_sha": "facce0d4dda47a1ebb36a04266aee546efc55bd0",
+      "source_files_changed": 1,
+      "category": "store_epoch_change_detection",
+      "live_runnable": false
+    },
+    {
+      "id": "JO3",
+      "repo": "pmndrs/jotai",
+      "fix_sha": "9f4992c",
+      "parent_sha": "9de9377d10a5ac01388764b89458e2d7091d29d4",
+      "source_files_changed": 1,
+      "category": "superseded_promise_race",
+      "live_runnable": false
+    },
+    {
+      "id": "JO4",
+      "repo": "pmndrs/jotai",
+      "fix_sha": "c4e3bc3",
+      "parent_sha": "eb81bc40d8b923ab740d7f9826bf03cadbea1b8c",
+      "source_files_changed": 1,
+      "category": "dependency_unmount_lifecycle",
+      "live_runnable": false
+    }
+  ]
+}

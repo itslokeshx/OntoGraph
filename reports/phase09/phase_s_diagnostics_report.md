@@ -1,8 +1,8 @@
 # Phase S — GNN Observability, Setup Receipt & Self-Test Report
 
 - **Two-command setup preserved:** `uv tool install ontograph-mcp` + `ontograph setup` requires zero third command, zero env vars, zero downloads, and zero API keys.
-- **Truthful setup summary:** `_detect_active_ranker_summary()` in [setup_ux.py](file:///home/loki/Code/OntoGraph/src/ontograph/setup_ux.py) now reports `compact_gnn (Pure-NumPy Rel-GATv2, source=bundled_package)` when verified.
-- **New diagnostic CLI (`ontograph doctor --gnn [--json]`):** Implemented via [selftest.py](file:///home/loki/Code/OntoGraph/src/ontograph/inference/selftest.py) and [cli.py](file:///home/loki/Code/OntoGraph/src/ontograph/cli.py):
+- **Truthful setup summary:** `_detect_active_ranker_summary()` in [setup_ux.py](../../src/ontograph/setup_ux.py) now reports `compact_gnn (Pure-NumPy Rel-GATv2, source=bundled_package)` when verified.
+- **New diagnostic CLI (`ontograph doctor --gnn [--json]`):** Implemented via [selftest.py](../../src/ontograph/inference/selftest.py) and [cli.py](../../src/ontograph/cli.py):
   - Executes real zero-mock Pure-NumPy inference on a 5-node, 6-edge typed graph.
   - Reports lifecycle booleans: `AVAILABLE`, `VERIFIED`, `LOADED`, `EXECUTED`, `APPLIED`, `BYPASSED`, `DEGRADED`, `FAILED`.
   - Verifies output shape `(3,)`, `np.isfinite()`, `delta_from_c1_max_abs = 1.455305`, pinned reference match (`max_abs_diff_vs_reference = 6e-08` across isolated wheel/sdist/rebuilt installs), and `torch_loaded = false`.

@@ -1,0 +1,956 @@
+{
+  "schema_version": "phase_p2_cumulative_token_attribution.v1",
+  "note": "Distinguishes provider-reported cumulative tokens from empirically calibrated observation replay estimates E_i = sum_{t>i} V_{i,t} * tau(O_i). Estimates are diagnostic attribution only, never reported as measured provider savings.",
+  "sessions": {
+    "R1A": {
+      "trial_id": "R1A",
+      "task_id": "T1",
+      "arm": "native",
+      "provider_reported": {
+        "total_normalized_tokens": 193680,
+        "fresh_input": 17010,
+        "cache_read": 170624,
+        "output": 2845,
+        "reasoning": 3201,
+        "turn1_prompt_tokens": 6310,
+        "turns": 13
+      },
+      "empirical_calibration": {
+        "tokens_per_utf8_byte": 0.5116,
+        "bytes_per_token": 1.95
+      },
+      "fixed_turn1_prefix_replay_tokens": 82030,
+      "fixed_prefix_share_pct": 42.35,
+      "observation_replay_share_est_pct": 46.66,
+      "by_category_est_replay": {
+        "native_read": {
+          "count": 4,
+          "total_bytes": 13652,
+          "est_replay_tokens": 70123.3
+        },
+        "native_grep": {
+          "count": 1,
+          "total_bytes": 1229,
+          "est_replay_tokens": 7545.6
+        },
+        "shell_test": {
+          "count": 5,
+          "total_bytes": 3295,
+          "est_replay_tokens": 6959.9
+        },
+        "shell_search": {
+          "count": 1,
+          "total_bytes": 488,
+          "est_replay_tokens": 2497.0
+        },
+        "shell_repo_meta": {
+          "count": 2,
+          "total_bytes": 360,
+          "est_replay_tokens": 2185.8
+        },
+        "edit_write": {
+          "count": 5,
+          "total_bytes": 305,
+          "est_replay_tokens": 1060.8
+        }
+      },
+      "top_10_cumulative_contributors": [
+        {
+          "turn": 2,
+          "remaining_turns": 11,
+          "tool": "read",
+          "obs_category": "native_read",
+          "delivered_bytes": 5312,
+          "est_single_turn_tokens": 2717.6,
+          "est_cumulative_replay_tokens": 29893.6,
+          "command_or_path": "/home/loki/Desktop/Testing/benchmark-artifacts/phase-p1-verification/worktree/drizzle-orm/tests/makePgArray.test.ts"
+        },
+        {
+          "turn": 2,
+          "remaining_turns": 11,
+          "tool": "read",
+          "obs_category": "native_read",
+          "delivered_bytes": 4216,
+          "est_single_turn_tokens": 2156.9,
+          "est_cumulative_replay_tokens": 23725.9,
+          "command_or_path": "/home/loki/Desktop/Testing/benchmark-artifacts/phase-p1-verification/worktree/drizzle-orm/tests/parsePgArray.test.ts"
+        },
+        {
+          "turn": 2,
+          "remaining_turns": 11,
+          "tool": "read",
+          "obs_category": "native_read",
+          "delivered_bytes": 2486,
+          "est_single_turn_tokens": 1271.8,
+          "est_cumulative_replay_tokens": 13989.8,
+          "command_or_path": "/home/loki/Desktop/Testing/benchmark-artifacts/phase-p1-verification/worktree/drizzle-orm/src/pg-core/utils/array.ts"
+        },
+        {
+          "turn": 1,
+          "remaining_turns": 12,
+          "tool": "grep",
+          "obs_category": "native_grep",
+          "delivered_bytes": 1229,
+          "est_single_turn_tokens": 628.8,
+          "est_cumulative_replay_tokens": 7545.6,
+          "command_or_path": "parsePgArray|makePgArray"
+        },
+        {
+          "turn": 9,
+          "remaining_turns": 4,
+          "tool": "shell",
+          "obs_category": "shell_test",
+          "delivered_bytes": 2279,
+          "est_single_turn_tokens": 1165.9,
+          "est_cumulative_replay_tokens": 4663.6,
+          "command_or_path": "./node_modules/.bin/vitest run tests/parsePgArray.test.ts tests/makePgArray.test.ts"
+        },
+        {
+          "turn": 10,
+          "remaining_turns": 3,
+          "tool": "read",
+          "obs_category": "native_read",
+          "delivered_bytes": 1638,
+          "est_single_turn_tokens": 838.0,
+          "est_cumulative_replay_tokens": 2514.0,
+          "command_or_path": "/home/loki/Desktop/Testing/benchmark-artifacts/phase-p1-verification/worktree/drizzle-orm/src/pg-core/utils/array.ts"
+        },
+        {
+          "turn": 3,
+          "remaining_turns": 10,
+          "tool": "shell",
+          "obs_category": "shell_search",
+          "delivered_bytes": 488,
+          "est_single_turn_tokens": 249.7,
+          "est_cumulative_replay_tokens": 2497.0,
+          "command_or_path": "cat drizzle-orm/package.json | grep -A15 '\"scripts\"'"
+        },
+        {
+          "turn": 1,
+          "remaining_turns": 12,
+          "tool": "shell",
+          "obs_category": "shell_repo_meta",
+          "delivered_bytes": 336,
+          "est_single_turn_tokens": 171.9,
+          "est_cumulative_replay_tokens": 2062.8,
+          "command_or_path": "ls"
+        },
+        {
+          "turn": 7,
+          "remaining_turns": 6,
+          "tool": "shell",
+          "obs_category": "shell_test",
+          "delivered_bytes": 383,
+          "est_single_turn_tokens": 195.9,
+          "est_cumulative_replay_tokens": 1175.4,
+          "command_or_path": "./node_modules/.bin/vitest run tests/parsePgArray.test.ts tests/makePgArray.test.ts"
+        },
+        {
+          "turn": 6,
+          "remaining_turns": 7,
+          "tool": "shell",
+          "obs_category": "shell_test",
+          "delivered_bytes": 192,
+          "est_single_turn_tokens": 98.2,
+          "est_cumulative_replay_tokens": 687.4,
+          "command_or_path": "which node npm npx; ls node_modules/.bin/vitest drizzle-orm/node_modules/.bin/vitest 2>/dev/null"
+        }
+      ]
+    },
+    "R1C": {
+      "trial_id": "R1C",
+      "task_id": "T1",
+      "arm": "p1",
+      "provider_reported": {
+        "total_normalized_tokens": 156598,
+        "fresh_input": 13669,
+        "cache_read": 137984,
+        "output": 2052,
+        "reasoning": 2893,
+        "turn1_prompt_tokens": 6709,
+        "turns": 11
+      },
+      "empirical_calibration": {
+        "tokens_per_utf8_byte": 0.5044,
+        "bytes_per_token": 1.98
+      },
+      "fixed_turn1_prefix_replay_tokens": 73799,
+      "fixed_prefix_share_pct": 47.13,
+      "observation_replay_share_est_pct": 42.87,
+      "by_category_est_replay": {
+        "native_read": {
+          "count": 4,
+          "total_bytes": 13458,
+          "est_replay_tokens": 56861.8
+        },
+        "shell_search": {
+          "count": 1,
+          "total_bytes": 1118,
+          "est_replay_tokens": 5639.0
+        },
+        "shell_test": {
+          "count": 2,
+          "total_bytes": 1053,
+          "est_replay_tokens": 2028.2
+        },
+        "shell_repo_meta": {
+          "count": 1,
+          "total_bytes": 2336,
+          "est_replay_tokens": 1178.3
+        },
+        "shell_script_runtime": {
+          "count": 1,
+          "total_bytes": 291,
+          "est_replay_tokens": 734.0
+        },
+        "edit_write": {
+          "count": 3,
+          "total_bytes": 183,
+          "est_replay_tokens": 585.2
+        },
+        "shell_source_inspect": {
+          "count": 1,
+          "total_bytes": 35,
+          "est_replay_tokens": 106.2
+        }
+      },
+      "top_10_cumulative_contributors": [
+        {
+          "turn": 2,
+          "remaining_turns": 9,
+          "tool": "read",
+          "obs_category": "native_read",
+          "delivered_bytes": 5234,
+          "est_single_turn_tokens": 2640.0,
+          "est_cumulative_replay_tokens": 23760.0,
+          "command_or_path": "drizzle-orm/tests/makePgArray.test.ts"
+        },
+        {
+          "turn": 2,
+          "remaining_turns": 9,
+          "tool": "read",
+          "obs_category": "native_read",
+          "delivered_bytes": 4138,
+          "est_single_turn_tokens": 2087.2,
+          "est_cumulative_replay_tokens": 18784.8,
+          "command_or_path": "drizzle-orm/tests/parsePgArray.test.ts"
+        },
+        {
+          "turn": 2,
+          "remaining_turns": 9,
+          "tool": "read",
+          "obs_category": "native_read",
+          "delivered_bytes": 2408,
+          "est_single_turn_tokens": 1214.6,
+          "est_cumulative_replay_tokens": 10931.4,
+          "command_or_path": "drizzle-orm/src/pg-core/utils/array.ts"
+        },
+        {
+          "turn": 1,
+          "remaining_turns": 10,
+          "tool": "shell",
+          "obs_category": "shell_search",
+          "delivered_bytes": 1118,
+          "est_single_turn_tokens": 563.9,
+          "est_cumulative_replay_tokens": 5639.0,
+          "command_or_path": "git status --short && rg -n \"parsePgArray|makePgArray\" --glob '!**/node_modules/**' | head -80"
+        },
+        {
+          "turn": 7,
+          "remaining_turns": 4,
+          "tool": "read",
+          "obs_category": "native_read",
+          "delivered_bytes": 1678,
+          "est_single_turn_tokens": 846.4,
+          "est_cumulative_replay_tokens": 3385.6,
+          "command_or_path": "drizzle-orm/src/pg-core/utils/array.ts"
+        },
+        {
+          "turn": 4,
+          "remaining_turns": 7,
+          "tool": "shell",
+          "obs_category": "shell_test",
+          "delivered_bytes": 383,
+          "est_single_turn_tokens": 193.2,
+          "est_cumulative_replay_tokens": 1352.4,
+          "command_or_path": "cd drizzle-orm && npx vitest run tests/parsePgArray.test.ts tests/makePgArray.test.ts"
+        },
+        {
+          "turn": 10,
+          "remaining_turns": 1,
+          "tool": "shell",
+          "obs_category": "shell_repo_meta",
+          "delivered_bytes": 2336,
+          "est_single_turn_tokens": 1178.3,
+          "est_cumulative_replay_tokens": 1178.3,
+          "command_or_path": "git diff -- drizzle-orm/src/pg-core/utils/array.ts"
+        },
+        {
+          "turn": 6,
+          "remaining_turns": 5,
+          "tool": "shell",
+          "obs_category": "shell_script_runtime",
+          "delivered_bytes": 291,
+          "est_single_turn_tokens": 146.8,
+          "est_cumulative_replay_tokens": 734.0,
+          "command_or_path": "cd drizzle-orm && npx tsx -e \"import { parsePgArray, makePgArray } from './src/pg-core/utils/array.ts'; const a=['a\\\\\\\\b','c\\\"d','e,f','']; "
+        },
+        {
+          "turn": 9,
+          "remaining_turns": 2,
+          "tool": "shell",
+          "obs_category": "shell_test",
+          "delivered_bytes": 670,
+          "est_single_turn_tokens": 337.9,
+          "est_cumulative_replay_tokens": 675.8,
+          "command_or_path": "cd drizzle-orm && npx tsx -e \"import { parsePgArray, makePgArray } from './src/pg-core/utils/array.ts'; const a=['a\\\\\\\\b','c\\\"d','e,f','']; "
+        },
+        {
+          "turn": 3,
+          "remaining_turns": 8,
+          "tool": "edit",
+          "obs_category": "edit_write",
+          "delivered_bytes": 61,
+          "est_single_turn_tokens": 30.8,
+          "est_cumulative_replay_tokens": 246.4,
+          "command_or_path": "drizzle-orm/src/pg-core/utils/array.ts"
+        }
+      ]
+    },
+    "R2A": {
+      "trial_id": "R2A",
+      "task_id": "T2",
+      "arm": "native",
+      "provider_reported": {
+        "total_normalized_tokens": 244964,
+        "fresh_input": 20109,
+        "cache_read": 220928,
+        "output": 2755,
+        "reasoning": 1172,
+        "turn1_prompt_tokens": 6437,
+        "turns": 15
+      },
+      "empirical_calibration": {
+        "tokens_per_utf8_byte": 0.3753,
+        "bytes_per_token": 2.66
+      },
+      "fixed_turn1_prefix_replay_tokens": 96555,
+      "fixed_prefix_share_pct": 39.42,
+      "observation_replay_share_est_pct": 50.8,
+      "by_category_est_replay": {
+        "native_read": {
+          "count": 6,
+          "total_bytes": 14444,
+          "est_replay_tokens": 68622.2
+        },
+        "shell_search": {
+          "count": 8,
+          "total_bytes": 7368,
+          "est_replay_tokens": 26128.6
+        },
+        "native_grep": {
+          "count": 2,
+          "total_bytes": 1847,
+          "est_replay_tokens": 9703.4
+        },
+        "shell_source_inspect": {
+          "count": 1,
+          "total_bytes": 2258,
+          "est_replay_tokens": 9321.4
+        },
+        "shell_test": {
+          "count": 3,
+          "total_bytes": 6807,
+          "est_replay_tokens": 5867.2
+        },
+        "shell_repo_meta": {
+          "count": 2,
+          "total_bytes": 2125,
+          "est_replay_tokens": 3138.8
+        },
+        "shell_script_runtime": {
+          "count": 2,
+          "total_bytes": 478,
+          "est_replay_tokens": 930.4
+        },
+        "edit_write": {
+          "count": 4,
+          "total_bytes": 228,
+          "est_replay_tokens": 730.6
+        }
+      },
+      "top_10_cumulative_contributors": [
+        {
+          "turn": 2,
+          "remaining_turns": 13,
+          "tool": "read",
+          "obs_category": "native_read",
+          "delivered_bytes": 5855,
+          "est_single_turn_tokens": 2197.4,
+          "est_cumulative_replay_tokens": 28566.2,
+          "command_or_path": "/home/loki/Desktop/Testing/benchmark-artifacts/phase-p1-verification/worktree/drizzle-orm/src/sql/sql.ts"
+        },
+        {
+          "turn": 3,
+          "remaining_turns": 12,
+          "tool": "read",
+          "obs_category": "native_read",
+          "delivered_bytes": 4928,
+          "est_single_turn_tokens": 1849.5,
+          "est_cumulative_replay_tokens": 22194.0,
+          "command_or_path": "/home/loki/Desktop/Testing/benchmark-artifacts/phase-p1-verification/worktree/drizzle-orm/src/sql/sql.ts"
+        },
+        {
+          "turn": 4,
+          "remaining_turns": 11,
+          "tool": "shell",
+          "obs_category": "shell_search",
+          "delivered_bytes": 2722,
+          "est_single_turn_tokens": 1021.6,
+          "est_cumulative_replay_tokens": 11237.6,
+          "command_or_path": "find drizzle-orm -path '*test*' -name '*.ts' | grep -E 'sql|mysql|singlestore|pg|sqlite' | head -80"
+        },
+        {
+          "turn": 7,
+          "remaining_turns": 8,
+          "tool": "shell",
+          "obs_category": "shell_search",
+          "delivered_bytes": 3333,
+          "est_single_turn_tokens": 1250.9,
+          "est_cumulative_replay_tokens": 10007.2,
+          "command_or_path": "grep -rn \"new (PgDialect\\|MySqlDialect\\|SingleStoreDialect\\|SQLiteSyncDialect\\|SQLiteAsyncDialect)\" drizzle-orm/tests drizzle-orm/src | head"
+        },
+        {
+          "turn": 4,
+          "remaining_turns": 11,
+          "tool": "shell",
+          "obs_category": "shell_source_inspect",
+          "delivered_bytes": 2258,
+          "est_single_turn_tokens": 847.4,
+          "est_cumulative_replay_tokens": 9321.4,
+          "command_or_path": "cat drizzle-orm/package.json | head -100"
+        },
+        {
+          "turn": 1,
+          "remaining_turns": 14,
+          "tool": "grep",
+          "obs_category": "native_grep",
+          "delivered_bytes": 1658,
+          "est_single_turn_tokens": 622.2,
+          "est_cumulative_replay_tokens": 8710.8,
+          "command_or_path": "escapeString"
+        },
+        {
+          "turn": 2,
+          "remaining_turns": 13,
+          "tool": "read",
+          "obs_category": "native_read",
+          "delivered_bytes": 1032,
+          "est_single_turn_tokens": 387.3,
+          "est_cumulative_replay_tokens": 5034.9,
+          "command_or_path": "/home/loki/Desktop/Testing/benchmark-artifacts/phase-p1-verification/worktree/drizzle-orm/src/mysql-core/dialect.ts"
+        },
+        {
+          "turn": 2,
+          "remaining_turns": 13,
+          "tool": "read",
+          "obs_category": "native_read",
+          "delivered_bytes": 1014,
+          "est_single_turn_tokens": 380.6,
+          "est_cumulative_replay_tokens": 4947.8,
+          "command_or_path": "/home/loki/Desktop/Testing/benchmark-artifacts/phase-p1-verification/worktree/drizzle-orm/src/singlestore-core/dialect.ts"
+        },
+        {
+          "turn": 13,
+          "remaining_turns": 2,
+          "tool": "shell",
+          "obs_category": "shell_test",
+          "delivered_bytes": 6411,
+          "est_single_turn_tokens": 2406.0,
+          "est_cumulative_replay_tokens": 4812.0,
+          "command_or_path": "node_modules/.bin/vitest run"
+        },
+        {
+          "turn": 2,
+          "remaining_turns": 13,
+          "tool": "read",
+          "obs_category": "native_read",
+          "delivered_bytes": 827,
+          "est_single_turn_tokens": 310.4,
+          "est_cumulative_replay_tokens": 4035.2,
+          "command_or_path": "/home/loki/Desktop/Testing/benchmark-artifacts/phase-p1-verification/worktree/drizzle-orm/src/pg-core/dialect.ts"
+        }
+      ]
+    },
+    "R2C": {
+      "trial_id": "R2C",
+      "task_id": "T2",
+      "arm": "p1",
+      "provider_reported": {
+        "total_normalized_tokens": 281339,
+        "fresh_input": 28760,
+        "cache_read": 247552,
+        "output": 2805,
+        "reasoning": 2222,
+        "turn1_prompt_tokens": 6802,
+        "turns": 13
+      },
+      "empirical_calibration": {
+        "tokens_per_utf8_byte": 0.3636,
+        "bytes_per_token": 2.75
+      },
+      "fixed_turn1_prefix_replay_tokens": 88426,
+      "fixed_prefix_share_pct": 31.43,
+      "observation_replay_share_est_pct": 63.13,
+      "by_category_est_replay": {
+        "shell_search": {
+          "count": 11,
+          "total_bytes": 24255,
+          "est_replay_tokens": 79978.2
+        },
+        "native_read": {
+          "count": 2,
+          "total_bytes": 10401,
+          "est_replay_tokens": 40004.3
+        },
+        "shell_source_inspect": {
+          "count": 3,
+          "total_bytes": 10218,
+          "est_replay_tokens": 31177.8
+        },
+        "mcp_ontograph": {
+          "count": 1,
+          "total_bytes": 3073,
+          "est_replay_tokens": 13407.6
+        },
+        "shell_script_runtime": {
+          "count": 3,
+          "total_bytes": 6389,
+          "est_replay_tokens": 6801.4
+        },
+        "shell_test": {
+          "count": 1,
+          "total_bytes": 1685,
+          "est_replay_tokens": 3063.5
+        },
+        "shell_repo_meta": {
+          "count": 2,
+          "total_bytes": 2214,
+          "est_replay_tokens": 2728.9
+        },
+        "edit_write": {
+          "count": 3,
+          "total_bytes": 175,
+          "est_replay_tokens": 445.2
+        }
+      },
+      "top_10_cumulative_contributors": [
+        {
+          "turn": 3,
+          "remaining_turns": 10,
+          "tool": "shell",
+          "obs_category": "shell_search",
+          "delivered_bytes": 10489,
+          "est_single_turn_tokens": 3813.8,
+          "est_cumulative_replay_tokens": 38138.0,
+          "command_or_path": "rg -n \"mapToDriverValue|class Param|BigInt|bigint\" drizzle-orm/src/sql drizzle-orm/src/*/columns | head -100"
+        },
+        {
+          "turn": 2,
+          "remaining_turns": 11,
+          "tool": "read",
+          "obs_category": "native_read",
+          "delivered_bytes": 6013,
+          "est_single_turn_tokens": 2186.3,
+          "est_cumulative_replay_tokens": 24049.3,
+          "command_or_path": "drizzle-orm/src/sql/sql.ts"
+        },
+        {
+          "turn": 5,
+          "remaining_turns": 8,
+          "tool": "shell",
+          "obs_category": "shell_search",
+          "delivered_bytes": 6495,
+          "est_single_turn_tokens": 2361.6,
+          "est_cumulative_replay_tokens": 18892.8,
+          "command_or_path": "rg -n \"toQuery\\(\" drizzle-orm/src/*-core/dialect.ts | head -50; rg -n \"sqlToQuery\" drizzle-orm/src | head -50"
+        },
+        {
+          "turn": 4,
+          "remaining_turns": 9,
+          "tool": "shell",
+          "obs_category": "shell_source_inspect",
+          "delivered_bytes": 4901,
+          "est_single_turn_tokens": 1782.0,
+          "est_cumulative_replay_tokens": 16038.0,
+          "command_or_path": "sed -n '340,520p' drizzle-orm/src/sql/sql.ts"
+        },
+        {
+          "turn": 3,
+          "remaining_turns": 10,
+          "tool": "read",
+          "obs_category": "native_read",
+          "delivered_bytes": 4388,
+          "est_single_turn_tokens": 1595.5,
+          "est_cumulative_replay_tokens": 15955.0,
+          "command_or_path": "drizzle-orm/src/sql/sql.ts"
+        },
+        {
+          "turn": 1,
+          "remaining_turns": 12,
+          "tool": "execute",
+          "obs_category": "mcp_ontograph",
+          "delivered_bytes": 3073,
+          "est_single_turn_tokens": 1117.3,
+          "est_cumulative_replay_tokens": 13407.6,
+          "command_or_path": ""
+        },
+        {
+          "turn": 3,
+          "remaining_turns": 10,
+          "tool": "shell",
+          "obs_category": "shell_source_inspect",
+          "delivered_bytes": 2434,
+          "est_single_turn_tokens": 885.0,
+          "est_cumulative_replay_tokens": 8850.0,
+          "command_or_path": "sed -n '55,80p' drizzle-orm/src/sqlite-core/dialect.ts; sed -n '115,130p' drizzle-orm/src/pg-core/dialect.ts; sed -n '105,120p' drizzle-orm/"
+        },
+        {
+          "turn": 2,
+          "remaining_turns": 11,
+          "tool": "shell",
+          "obs_category": "shell_search",
+          "delivered_bytes": 1856,
+          "est_single_turn_tokens": 674.8,
+          "est_cumulative_replay_tokens": 7422.8,
+          "command_or_path": "rg -n \"inlineParams|mapInlineParam|Unexpected param value\" drizzle-orm/src drizzle-orm/tests | head -100"
+        },
+        {
+          "turn": 10,
+          "remaining_turns": 3,
+          "tool": "shell",
+          "obs_category": "shell_script_runtime",
+          "delivered_bytes": 5862,
+          "est_single_turn_tokens": 2131.4,
+          "est_cumulative_replay_tokens": 6394.2,
+          "command_or_path": "./node_modules/.bin/tsx -e '\nimport { sql } from \"./drizzle-orm/src/sql/sql.ts\";\nimport { PgDialect } from \"./drizzle-orm/src/pg-core/dialec"
+        },
+        {
+          "turn": 7,
+          "remaining_turns": 6,
+          "tool": "shell",
+          "obs_category": "shell_source_inspect",
+          "delivered_bytes": 2883,
+          "est_single_turn_tokens": 1048.3,
+          "est_cumulative_replay_tokens": 6289.8,
+          "command_or_path": "cat drizzle-orm/package.json | sed -n '1,140p'"
+        }
+      ]
+    },
+    "R5A": {
+      "trial_id": "R5A",
+      "task_id": "T5_vague",
+      "arm": "native",
+      "provider_reported": {
+        "total_normalized_tokens": 91530,
+        "fresh_input": 11118,
+        "cache_read": 78336,
+        "output": 1344,
+        "reasoning": 732,
+        "turn1_prompt_tokens": 6381,
+        "turns": 9
+      },
+      "empirical_calibration": {
+        "tokens_per_utf8_byte": 0.3886,
+        "bytes_per_token": 2.57
+      },
+      "fixed_turn1_prefix_replay_tokens": 57429,
+      "fixed_prefix_share_pct": 62.74,
+      "observation_replay_share_est_pct": 28.14,
+      "by_category_est_replay": {
+        "shell_search": {
+          "count": 4,
+          "total_bytes": 5834,
+          "est_replay_tokens": 12886.3
+        },
+        "native_read": {
+          "count": 2,
+          "total_bytes": 3747,
+          "est_replay_tokens": 9696.8
+        },
+        "shell_test": {
+          "count": 3,
+          "total_bytes": 6323,
+          "est_replay_tokens": 2558.3
+        },
+        "shell_repo_meta": {
+          "count": 1,
+          "total_bytes": 144,
+          "est_replay_tokens": 448.0
+        },
+        "edit_write": {
+          "count": 2,
+          "total_bytes": 110,
+          "est_replay_tokens": 171.2
+        }
+      },
+      "top_10_cumulative_contributors": [
+        {
+          "turn": 2,
+          "remaining_turns": 7,
+          "tool": "read",
+          "obs_category": "native_read",
+          "delivered_bytes": 2471,
+          "est_single_turn_tokens": 960.2,
+          "est_cumulative_replay_tokens": 6721.4,
+          "command_or_path": "/home/loki/Desktop/Testing/benchmark-artifacts/phase-p1-verification/worktree/drizzle-orm/src/casing.ts"
+        },
+        {
+          "turn": 4,
+          "remaining_turns": 5,
+          "tool": "shell",
+          "obs_category": "shell_search",
+          "delivered_bytes": 3379,
+          "est_single_turn_tokens": 1313.1,
+          "est_cumulative_replay_tokens": 6565.5,
+          "command_or_path": "grep -rn \"toCamelCase\\|camelCase\" drizzle-orm/tests drizzle-orm/src/casing.ts | head -50; sed -n '1,80p' drizzle-orm/tests/casing/pg-to-came"
+        },
+        {
+          "turn": 3,
+          "remaining_turns": 6,
+          "tool": "shell",
+          "obs_category": "shell_search",
+          "delivered_bytes": 1459,
+          "est_single_turn_tokens": 567.0,
+          "est_cumulative_replay_tokens": 3402.0,
+          "command_or_path": "cat package.json | head -60; cat drizzle-orm/package.json | grep -n \"test\\|vitest\" | head -20"
+        },
+        {
+          "turn": 3,
+          "remaining_turns": 6,
+          "tool": "read",
+          "obs_category": "native_read",
+          "delivered_bytes": 1276,
+          "est_single_turn_tokens": 495.9,
+          "est_cumulative_replay_tokens": 2975.4,
+          "command_or_path": "/home/loki/Desktop/Testing/benchmark-artifacts/phase-p1-verification/worktree/drizzle-orm/tests/casing/casing.test.ts"
+        },
+        {
+          "turn": 8,
+          "remaining_turns": 1,
+          "tool": "shell",
+          "obs_category": "shell_test",
+          "delivered_bytes": 6120,
+          "est_single_turn_tokens": 2378.2,
+          "est_cumulative_replay_tokens": 2378.2,
+          "command_or_path": "./node_modules/.bin/vitest run tests/casing --reporter=dot"
+        },
+        {
+          "turn": 1,
+          "remaining_turns": 8,
+          "tool": "shell",
+          "obs_category": "shell_search",
+          "delivered_bytes": 538,
+          "est_single_turn_tokens": 209.1,
+          "est_cumulative_replay_tokens": 1672.8,
+          "command_or_path": "ls && grep -rn \"camelCase\\|camel-case\\|camel\" --include=\"*.ts\" drizzle-orm/src | head -50"
+        },
+        {
+          "turn": 2,
+          "remaining_turns": 7,
+          "tool": "shell",
+          "obs_category": "shell_search",
+          "delivered_bytes": 458,
+          "est_single_turn_tokens": 178.0,
+          "est_cumulative_replay_tokens": 1246.0,
+          "command_or_path": "ls drizzle-orm/src/*casing* drizzle-orm/tests/*casing* 2>/dev/null; grep -rn \"casing\" --include=\"*.ts\" drizzle-orm/src/sql/ | head -30"
+        },
+        {
+          "turn": 1,
+          "remaining_turns": 8,
+          "tool": "shell",
+          "obs_category": "shell_repo_meta",
+          "delivered_bytes": 144,
+          "est_single_turn_tokens": 56.0,
+          "est_cumulative_replay_tokens": 448.0,
+          "command_or_path": "git log --oneline -5 && git status"
+        },
+        {
+          "turn": 7,
+          "remaining_turns": 2,
+          "tool": "shell",
+          "obs_category": "shell_test",
+          "delivered_bytes": 145,
+          "est_single_turn_tokens": 56.3,
+          "est_cumulative_replay_tokens": 112.6,
+          "command_or_path": "ls node_modules/.bin/vitest 2>/dev/null; ls drizzle-orm/node_modules/.bin/vitest 2>/dev/null; which node npx corepack"
+        },
+        {
+          "turn": 5,
+          "remaining_turns": 4,
+          "tool": "edit",
+          "obs_category": "edit_write",
+          "delivered_bytes": 62,
+          "est_single_turn_tokens": 24.1,
+          "est_cumulative_replay_tokens": 96.4,
+          "command_or_path": "/home/loki/Desktop/Testing/benchmark-artifacts/phase-p1-verification/worktree/drizzle-orm/tests/casing/casing.test.ts"
+        }
+      ]
+    },
+    "R5C": {
+      "trial_id": "R5C",
+      "task_id": "T5_vague",
+      "arm": "p1",
+      "provider_reported": {
+        "total_normalized_tokens": 114936,
+        "fresh_input": 14304,
+        "cache_read": 98560,
+        "output": 1549,
+        "reasoning": 523,
+        "turn1_prompt_tokens": 6746,
+        "turns": 9
+      },
+      "empirical_calibration": {
+        "tokens_per_utf8_byte": 0.3792,
+        "bytes_per_token": 2.64
+      },
+      "fixed_turn1_prefix_replay_tokens": 60714,
+      "fixed_prefix_share_pct": 52.82,
+      "observation_replay_share_est_pct": 41.66,
+      "by_category_est_replay": {
+        "native_grep": {
+          "count": 1,
+          "total_bytes": 7059,
+          "est_replay_tokens": 21414.4
+        },
+        "native_read": {
+          "count": 4,
+          "total_bytes": 8256,
+          "est_replay_tokens": 20842.8
+        },
+        "shell_search": {
+          "count": 1,
+          "total_bytes": 889,
+          "est_replay_tokens": 2022.6
+        },
+        "shell_test": {
+          "count": 4,
+          "total_bytes": 2492,
+          "est_replay_tokens": 1793.9
+        },
+        "shell_repo_meta": {
+          "count": 1,
+          "total_bytes": 526,
+          "est_replay_tokens": 1596.0
+        },
+        "edit_write": {
+          "count": 2,
+          "total_bytes": 110,
+          "est_replay_tokens": 208.5
+        }
+      },
+      "top_10_cumulative_contributors": [
+        {
+          "turn": 1,
+          "remaining_turns": 8,
+          "tool": "grep",
+          "obs_category": "native_grep",
+          "delivered_bytes": 7059,
+          "est_single_turn_tokens": 2676.8,
+          "est_cumulative_replay_tokens": 21414.4,
+          "command_or_path": "camelCase|camel"
+        },
+        {
+          "turn": 2,
+          "remaining_turns": 7,
+          "tool": "read",
+          "obs_category": "native_read",
+          "delivered_bytes": 2471,
+          "est_single_turn_tokens": 937.0,
+          "est_cumulative_replay_tokens": 6559.0,
+          "command_or_path": "/home/loki/Desktop/Testing/benchmark-artifacts/phase-p1-verification/worktree/drizzle-orm/src/casing.ts"
+        },
+        {
+          "turn": 3,
+          "remaining_turns": 6,
+          "tool": "read",
+          "obs_category": "native_read",
+          "delivered_bytes": 2829,
+          "est_single_turn_tokens": 1072.8,
+          "est_cumulative_replay_tokens": 6436.8,
+          "command_or_path": "/home/loki/Desktop/Testing/benchmark-artifacts/phase-p1-verification/worktree/drizzle-orm/package.json"
+        },
+        {
+          "turn": 2,
+          "remaining_turns": 7,
+          "tool": "read",
+          "obs_category": "native_read",
+          "delivered_bytes": 1680,
+          "est_single_turn_tokens": 637.1,
+          "est_cumulative_replay_tokens": 4459.7,
+          "command_or_path": "/home/loki/Desktop/Testing/benchmark-artifacts/phase-p1-verification/worktree/drizzle-kit/src/serializer/utils.ts"
+        },
+        {
+          "turn": 2,
+          "remaining_turns": 7,
+          "tool": "read",
+          "obs_category": "native_read",
+          "delivered_bytes": 1276,
+          "est_single_turn_tokens": 483.9,
+          "est_cumulative_replay_tokens": 3387.3,
+          "command_or_path": "/home/loki/Desktop/Testing/benchmark-artifacts/phase-p1-verification/worktree/drizzle-orm/tests/casing/casing.test.ts"
+        },
+        {
+          "turn": 3,
+          "remaining_turns": 6,
+          "tool": "shell",
+          "obs_category": "shell_search",
+          "delivered_bytes": 889,
+          "est_single_turn_tokens": 337.1,
+          "est_cumulative_replay_tokens": 2022.6,
+          "command_or_path": "ls drizzle-orm/tests/casing && grep -rn \"toCamelCase\\|toSnakeCase\" drizzle-orm/tests drizzle-kit/tests | head -50"
+        },
+        {
+          "turn": 1,
+          "remaining_turns": 8,
+          "tool": "shell",
+          "obs_category": "shell_repo_meta",
+          "delivered_bytes": 526,
+          "est_single_turn_tokens": 199.5,
+          "est_cumulative_replay_tokens": 1596.0,
+          "command_or_path": "ls && git status --short && ls drizzle-orm 2>/dev/null | head"
+        },
+        {
+          "turn": 7,
+          "remaining_turns": 2,
+          "tool": "shell",
+          "obs_category": "shell_test",
+          "delivered_bytes": 1681,
+          "est_single_turn_tokens": 637.4,
+          "est_cumulative_replay_tokens": 1274.8,
+          "command_or_path": "./node_modules/.bin/vitest run tests/casing"
+        },
+        {
+          "turn": 6,
+          "remaining_turns": 3,
+          "tool": "shell",
+          "obs_category": "shell_test",
+          "delivered_bytes": 192,
+          "est_single_turn_tokens": 72.8,
+          "est_cumulative_replay_tokens": 218.4,
+          "command_or_path": "ls node_modules/.bin/vitest drizzle-orm/node_modules/.bin/vitest 2>/dev/null; which npm node npx corepack"
+        },
+        {
+          "turn": 8,
+          "remaining_turns": 1,
+          "tool": "shell",
+          "obs_category": "shell_test",
+          "delivered_bytes": 561,
+          "est_single_turn_tokens": 212.7,
+          "est_cumulative_replay_tokens": 212.7,
+          "command_or_path": "./node_modules/.bin/vitest run tests/casing/casing.test.ts tests/casing/pg-to-camel.test.ts tests/casing/mysql-to-camel.test.ts tests/casing"
+        }
+      ]
+    }
+  }
+}

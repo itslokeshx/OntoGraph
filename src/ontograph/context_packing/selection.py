@@ -105,7 +105,78 @@ _GENERIC_SYMPTOM_CONCEPTS: frozenset[str] = frozenset(
 )
 
 
+_READ_PARSE_VERBS: frozenset[str] = frozenset(
+    {
+        "parse",
+        "parser",
+        "parsing",
+        "decode",
+        "decoder",
+        "decoding",
+        "deserialize",
+        "deserializer",
+        "unmarshal",
+        "read",
+        "reader",
+        "load",
+        "loader",
+        "extract",
+        "scan",
+        "tokenize",
+        "lex",
+        "unpack",
+    }
+)
+_WRITE_FORMAT_VERBS: frozenset[str] = frozenset(
+    {
+        "make",
+        "format",
+        "formatter",
+        "formatting",
+        "encode",
+        "encoder",
+        "encoding",
+        "serialize",
+        "serializer",
+        "serializing",
+        "marshal",
+        "stringify",
+        "write",
+        "writer",
+        "dump",
+        "pack",
+        "emit",
+        "render",
+        "generate",
+    }
+)
+_LINE_TOK_RE = re.compile(r"[0-9A-Za-z_]+", re.UNICODE)
+_LINE_CAMEL_RE = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+
+
+def _fast_doc_tokens(text: str) -> set[str]:
+    """Fast line/identifier tokenizer matching camelCase & snake_case without log-noise passes."""
+    toks: set[str] = set()
+    for raw in _LINE_TOK_RE.findall(text):
+        low = raw.lower()
+        toks.add(low)
+        if "_" in raw:
+            for part in raw.split("_"):
+                if part:
+                    toks.add(part.lower())
+        if low != raw:
+            for sub in _LINE_CAMEL_RE.sub(" ", raw.replace("_", " ")).split():
+                if sub:
+                    toks.add(sub.lower())
+    return toks
+
+
 def _strip_inline_comment(line: str, *, hash_comments: bool) -> str:
+    if hash_comments:
+        if "#" not in line:
+            return line
+    elif "//" not in line:
+        return line
     quote = ""
     i = 0
     n = len(line)
@@ -821,7 +892,7 @@ class Selection:
         span_len = self.end - self.start + 1
         raw_est = sum(len(s.encode()) + 1 for s in lines[self.start - 1 : self.end]) - 1
         hash_comments = self.path.lower().endswith(_HASH_COMMENT_SUFFIXES)
-        if span_len > 60 and not self.wide_container:
+        if span_len > 60 and raw_est > cap and not self.wide_container:
             c_ls, c_le, c_txt, c_red, did_c = compress_long_span(
                 lines,
                 self.start,
@@ -882,6 +953,7 @@ def select_spans(
     frames: dict[str, int],
     *,
     identifiers: set[str] | None = None,
+    compound_identifiers: set[str] | None = None,
     deadline: float | None = None,
     metrics: dict[str, int] | None = None,
     ranks: dict[str, int] | None = None,
@@ -900,11 +972,19 @@ def select_spans(
     for eid in error_idents:
         error_concepts.add(eid.lower())
 
+    variant_re = (
+        re.compile("|".join(re.escape(v) for v in sorted(variants, key=len, reverse=True)))
+        if variants
+        else None
+    )
+
     def matches(value: str) -> set[str]:
-        lowered = value.lower()
-        if not any(v in lowered for v in variants):
+        if not value or variant_re is None:
             return set()
-        return {variants[t.lower()] for t in tokenize_query_terms(value) if t.lower() in variants}
+        lowered = value.lower()
+        if variant_re.search(lowered) is None:
+            return set()
+        return {variants[t] for t in _fast_doc_tokens(value) if t in variants}
 
     vocabulary = sorted(set(variants.values()))
     bits = {v: 1 << i for i, v in enumerate(vocabulary)}
@@ -1064,6 +1144,16 @@ def select_spans(
     results: list[Selection] = []
     q_concept_set = set(vocabulary)
     raw_q_terms_low = {t.lower() for t in terms}
+    q_wants_read_parse = bool(raw_q_terms_low & _READ_PARSE_VERBS)
+    q_wants_write_fmt = bool(raw_q_terms_low & _WRITE_FORMAT_VERBS)
+    # Detect explicit compound query identifiers (camelCase/snake_case >= 6 chars).
+    compound_q_idents = {
+        t.lower()
+        for t in terms
+        if len(t) >= 6 and ("_" in t or any(ch.isupper() for ch in t[1:]))
+    }
+    if compound_identifiers:
+        compound_q_idents |= {c.lower() for c in compound_identifiers if len(c) >= 6}
 
     for fdata in staged_files:
         path = fdata["path"]
@@ -1188,11 +1278,28 @@ def select_spans(
             explicit_sc = 100.0 if direct else 0.0
             beh_sc = (2.0 if has_logic else 0.0) + (0.5 if has_guard else 0.0)
             pen = 0.0
-            if "<anon" in short:
+            is_anon_sym = "<anon" in short
+            enclosing_named_len: int | None = None
+            if is_anon_sym:
+                for other in file_cands:
+                    if (
+                        other is not rec
+                        and not other["is_container"]
+                        and "<anon" not in other["short"]
+                        and other["start"] <= start
+                        and other["end"] >= end
+                        and (other["end"] - other["start"]) > (end - start)
+                    ):
+                        olen = other["end"] - other["start"] + 1
+                        if enclosing_named_len is None or olen < enclosing_named_len:
+                            enclosing_named_len = olen
                 if raw_trivial or not _is_behavioral_call_handler(
                     lines, start, end, hash_comments=hash_comments
                 ):
                     pen -= 8.0
+                elif enclosing_named_len is not None:
+                    # Named enclosing function owns signature/context; prefer over inner callback.
+                    pen -= 6.0 if enclosing_named_len <= 80 else 3.0
             elif contains and end - start < 3 and not direct:
                 pen -= 8.0
             if trivial_stub:
@@ -1219,8 +1326,41 @@ def select_spans(
             ):
                 pen -= 2.0
 
+            # Calibrated exact compound-identifier match and action-verb role alignment.
+            role_adj = 0.0
+            if not is_container and not trivial_stub and not is_anon_sym:
+                short_low = short.lower()
+                sym_parts = _fast_doc_tokens(short)
+                sym_is_read = bool(sym_parts & _READ_PARSE_VERBS)
+                sym_is_write = bool(sym_parts & _WRITE_FORMAT_VERBS)
+                prose_read = bool(
+                    raw_q_terms_low & {"parsing", "decoding", "deserializing", "reading"}
+                )
+                prose_write = bool(
+                    raw_q_terms_low & {"formatting", "encoding", "serializing", "writing"}
+                )
+                want_read = (q_wants_read_parse and not q_wants_write_fmt) or (
+                    q_wants_read_parse and q_wants_write_fmt and prose_read and not prose_write
+                )
+                want_write = (q_wants_write_fmt and not q_wants_read_parse) or (
+                    q_wants_read_parse and q_wants_write_fmt and prose_write and not prose_read
+                )
+                is_aligned = (want_read and sym_is_read and not sym_is_write) or (
+                    want_write and sym_is_write and not sym_is_read
+                )
+                is_opposing = (want_read and sym_is_write and not sym_is_read) or (
+                    want_write and sym_is_read and not sym_is_write
+                )
+                if short_low in compound_q_idents and not is_opposing:
+                    role_adj += 6.5
+                if is_aligned:
+                    role_adj += 5.0
+                elif is_opposing:
+                    role_adj -= 5.0
+            qual_sc += role_adj
+
             enc_bonus = 0.0
-            if not is_container and not trivial_stub and body_concepts:
+            if not is_container and not trivial_stub and not is_anon_sym and body_concepts:
                 for other in file_cands:
                     if (
                         other is not rec

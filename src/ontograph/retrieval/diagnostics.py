@@ -110,20 +110,128 @@ _TYPE_GENERIC_PREFIXES: tuple[str, ...] = (
 )
 
 
-def is_benign_secret_or_type(prefix_or_sep: str, val: str) -> bool:
-    """Return True for benign sentinel words or unquoted colon type annotations."""
+_CODE_DOTTED_EXPR_RE = re.compile(
+    r"^[A-Za-z_][A-Za-z0-9_]{0,28}(?:\.[A-Za-z_][A-Za-z0-9_]{1,32}){1,5}(?:\(\))?$"
+)
+_CODE_RECEIVER_ROOTS: frozenset[str] = frozenset(
+    {
+        "self",
+        "this",
+        "cls",
+        "req",
+        "ctx",
+        "cfg",
+        "config",
+        "opts",
+        "options",
+        "props",
+        "state",
+        "params",
+        "args",
+        "form",
+        "settings",
+        "model",
+        "dto",
+        "entity",
+        "record",
+        "row",
+        "obj",
+        "item",
+        "data",
+    }
+)
+_SECRET_SEGMENT_PREFIXES: tuple[str, ...] = (
+    "eyj",
+    "akia",
+    "asia",
+    "ghp_",
+    "gho_",
+    "ghu_",
+    "ghs_",
+    "ghr_",
+    "sk_",
+    "rk_",
+    "pk_",
+    "xox",
+    "glpat",
+    "aiza",
+)
+_LHS_KEY_TAIL_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_-]{2,48})\s*[:=]")
+
+
+def _is_safe_code_member_access(prefix_or_sep: str, val: str, *, key_name: str = "") -> bool:
+    """Return True only for unquoted dotted member-access code paths matching the LHS field stem.
+
+    Strictly refuses quoted values, ALL_CAPS env assignments, JWT/provider prefixes,
+    high-entropy/digit-heavy tokens, and mismatched property names so real credentials
+    are never exempted.
+    """
+    if "'" in prefix_or_sep or '"' in prefix_or_sep:
+        return False
+    lhs_raw = key_name.strip()
+    if not lhs_raw:
+        m_lhs = _LHS_KEY_TAIL_RE.search(prefix_or_sep)
+        if m_lhs is None:
+            return False
+        lhs_raw = m_lhs.group(1)
+    # Never exempt ALL_CAPS environment-style keys (e.g. DB_PASSWORD=..., CLIENT_SECRET=...).
+    alpha_lhs = [ch for ch in lhs_raw if ch.isalpha()]
+    if not alpha_lhs or all(ch.isupper() for ch in alpha_lhs):
+        return False
+    stripped = val.rstrip("),}];:")
+    if val.rstrip(",}];:").endswith("()"):
+        stripped = val.rstrip(",}];:")
+    if len(stripped) > 96 or not _CODE_DOTTED_EXPR_RE.match(stripped):
+        return False
+    is_call = stripped.endswith("()")
+    body = stripped[:-2] if is_call else stripped
+    segs = body.split(".")
+    if len(segs) < 2:
+        return False
+    total_digits = sum(1 for ch in body if ch.isdigit())
+    if total_digits > 3:
+        return False
+    for seg in segs:
+        seg_low = seg.lower()
+        if seg_low.startswith(_SECRET_SEGMENT_PREFIXES):
+            return False
+        seg_digits = sum(1 for ch in seg if ch.isdigit())
+        if seg_digits > 2:
+            return False
+        if len(seg) >= 8 and seg_digits >= 1 and all(ch in "0123456789abcdef" for ch in seg_low):
+            return False
+    lhs_norm = re.sub(r"[^a-z0-9]", "", lhs_raw.lower())
+    last_seg = segs[-1]
+    last_norm = re.sub(r"[^a-z0-9]", "", last_seg.lower())
+    if is_call:
+        for gpref in ("get", "fetch", "read", "load"):
+            if last_norm.startswith(gpref) and len(last_norm) > len(gpref) + 2:
+                last_norm = last_norm[len(gpref) :]
+                break
+    if not lhs_norm or last_norm != lhs_norm:
+        return False
+    has_camel = any(
+        body[i].islower() and body[i + 1].isupper() for i in range(len(body) - 1)
+    )
+    return is_call or has_camel or segs[0].lower() in _CODE_RECEIVER_ROOTS
+
+
+def is_benign_secret_or_type(prefix_or_sep: str, val: str, *, key_name: str = "") -> bool:
+    """Return True for benign sentinels, unquoted type annotations, or symmetric field copies."""
     if val.startswith("[REDACTED"):
         return True
     core = val.rstrip("),}];:").lower()
     if core in BENIGN_SECRET_SENTINELS:
         return True
-    return (
+    if (
         ":" in prefix_or_sep
         and "=" not in prefix_or_sep
         and "'" not in prefix_or_sep
         and '"' not in prefix_or_sep
         and (core in _TYPE_ANNOTATION_TOKENS or core.startswith(_TYPE_GENERIC_PREFIXES))
-    )
+    ):
+        return True
+    return _is_safe_code_member_access(prefix_or_sep, val, key_name=key_name)
 
 
 _DB_URL_RE = re.compile(r"([a-z][a-z0-9+.-]{1,16}://[^:\s/@]{1,64}:)([^@\s/]{1,128})(@)")

@@ -14,7 +14,7 @@ Inspected directly via `np.load(..., allow_pickle=False)` and regex scans across
 - Excluded from the production bundle: `ontograph_compact.safetensors` (`510,524 B` duplicate format), `gnn_training_history.json` (`14,601 B`), `gnn_validation_metrics.json` (`85,640 B`), LightGBM bundles, PyTorch checkpoints, and raw training shards.
 
 ## P.3 Upstream Dataset License Summary
-See [phase_p_source_matrix.json](file:///home/loki/Code/OntoGraph/reports/phase09/phase_p_source_matrix.json) for full per-source rows, revisions, and URLs:
+See [phase_p_source_matrix.json](phase_p_source_matrix.json) for full per-source rows, revisions, and URLs:
 - `nebius/SWE-rebench-V2`, `ibragim-bad/SWE-rebench-V2.1`, `nebius/SWE-rebench-V2-PRs`, `PrimeIntellect/SWE-rebench-V2-Filtered-Verified`: `CC-BY-4.0` (`ATTRIBUTION_REQUIRED`).
 - `ByteDance-Seed/Multi-SWE-RL` & `PrimeIntellect/Multi-SWE-RL-Verified`: `CC0-1.0` with ByteDance IP notice (`ATTRIBUTION_REQUIRED`).
 - `Logics-MLLM/Logics-SWE-Env-2.5K`: `ODC-BY-1.0` (`ATTRIBUTION_REQUIRED`).
@@ -26,4 +26,4 @@ See [phase_p_source_matrix.json](file:///home/loki/Code/OntoGraph/reports/phase0
 - **Hugging Face (`itslokeshx/OntoGraph-20K`, rev `1438dd5`):** Hosts `train.parquet` + `validation.parquet` + metadata (`15,278` rows); isolated held-out test split and graph shards are not publicly uploaded.
 - **Sensitive records check:** Historical `1` expired `2021-06-14` presigned S3 URL hit lives inside isolated upstream test metadata only (never in `src/ontograph/` or the model bundle).
 
-*Factual findings above are distinct from formal legal advice. See [phase_p_model_distribution_decision.md](file:///home/loki/Code/OntoGraph/reports/phase09/phase_p_model_distribution_decision.md) for the exact release gate decision.*
+*Factual findings above are distinct from formal legal advice. See [phase_p_model_distribution_decision.md](phase_p_model_distribution_decision.md) for the exact release gate decision.*

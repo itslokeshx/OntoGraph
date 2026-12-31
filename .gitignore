@@ -69,3 +69,9 @@ Thumbs.db
 *.bak
 .vscode/
 .idea/
+
+# Release candidate wheel directories
+dist-*/
+
+# Local benchmark/testing workspaces and cloned third-party repos
+/Testing/
