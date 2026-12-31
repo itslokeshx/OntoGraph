@@ -1,8 +1,9 @@
 # OntoGraph Documentation Index
 
 ## Start Here
-- [`../README.md`](../README.md) — Concise overview, 2-step `uv` setup, compact MCP toolset, and calibrated v1 results.
-- [`TECHNICAL_OVERVIEW.md`](TECHNICAL_OVERVIEW.md) — Complete A–Z technical breakdown: stack, architecture, Pure-NumPy inference, context compiler, ontology, `features-v1`, datasets, held-out & live A/B benchmarks, limitations, and repo layout.
+- [`../README.md`](../README.md) — Concise overview, 2-step `uv` setup, compact MCP toolset, and calibrated results (published `ontograph-mcp==2.1.0` + current `main`).
+- [`../CHANGELOG.md`](../CHANGELOG.md) — Release notes for `2.0.0`, `2.1.0`, and post-`2.1.0` `main` changes.
+- [`TECHNICAL_OVERVIEW.md`](TECHNICAL_OVERVIEW.md) — Complete A–Z technical breakdown: stack, architecture, Pure-NumPy inference, context compiler, Phase P–P.3 isolation/classification/packing, ontology, `features-v1`, datasets, held-out & live benchmarks, limitations, and repo layout.
 - [`DATASET_AND_TRAINING.md`](DATASET_AND_TRAINING.md) — Complete `OntoGraph-20K` v1.1 dataset documentation ([Hugging Face](https://huggingface.co/datasets/itslokeshx/OntoGraph-20K)), graph generation, `compact_gnn` training setup, held-out evaluation, and provenance.
 
 ## MCP & Agent Integration
@@ -10,10 +11,15 @@
 - [`mcp/clients.md`](mcp/clients.md) — Setup snippets for all 13 client config generators (`compact` / `full`, `markdown`, `--install-rules`).
 - [`mcp/AGENT_INSTRUCTIONS.md`](mcp/AGENT_INSTRUCTIONS.md) — Optional marked rules snippet (`--install-rules`).
 
-## Verified Reports
+## Verified Reports & Live Results
+- [`../reports/phase_p3/acceptance_report.md`](../reports/phase_p3/acceptance_report.md) — Phase P.3 acceptance scorecard (`PARTIAL`), verified session isolation, universal source classifier, and post-merge `results/` summary.
+- [`../reports/phase_p3/generalization_report.md`](../reports/phase_p3/generalization_report.md) — Phase P.3 controlled `V0`–`V7` multi-language ablations (7 repos, 5 languages, zero-overlap Java).
+- [`../reports/phase_p2/acceptance_report.md`](../reports/phase_p2/acceptance_report.md) — Phase P.2 direct MCP exposure vs Code Mode and unseen `fastapi/typer` validation.
+- [`../reports/phase08/final_release_checklist.md`](../reports/phase08/final_release_checklist.md) — `ontograph-mcp` V2 release readiness, Phase J/K live OpenCode evaluations, and security gates.
 - [`../reports/phase07_universal/phase07_final_report.md`](../reports/phase07_universal/phase07_final_report.md) — Phase 7 Universal Token Compiler & 3-scale live headless `agy` A/B results.
 - [`../reports/phase06_research/frontier_upgrade_final_report.md`](../reports/phase06_research/frontier_upgrade_final_report.md) — Phase 6 Pure-NumPy `compact_gnn`, 50K fast sync, `poly10k` calls, and `R0`/`R1` ablations.
 - [`../reports/phase03/test_final_evaluation.md`](../reports/phase03/test_final_evaluation.md) — Frozen held-out bug-localization benchmark (`n = 1,892`, seed `42`).
+- [`../results/`](../results/) — Archived paired live OpenCode (`openai/gpt-6-luna (medium)`) session JSON receipts (`drizzle-orm`, `memos`, `mealine`).
 
 ## Release & Licensing
 - [`release/release_notes_v1.0.0.md`](release/release_notes_v1.0.0.md) — `1.0.0` release highlights and scope notes.
