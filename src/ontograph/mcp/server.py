@@ -1087,10 +1087,15 @@ def build_mcp_server(
             raw_handles = raw_handles[:max_batch_handles]
             if not raw_handles:
                 pol_e = target_state.budget_policy(budget)
-                doc_e, raw_e, _ = _errors().pack_error_response(
-                    ValueError('Provide "handle" (or "ids"). Example: {"handle": "exp_..."}'),
-                    pol_e,
-                )
+                if text and text.strip():
+                    err_msg = (
+                        'expand_context requires an opaque "handle" (e.g. "exp_...") '
+                        'or handle="compress" with text. For queries or file paths, call '
+                        'locate_bug(query=...) or inspect_symbol(symbol=...).'
+                    )
+                else:
+                    err_msg = 'Provide "handle" (or "ids"). Example: {"handle": "exp_..."}'
+                doc_e, raw_e, _ = _errors().pack_error_response(ValueError(err_msg), pol_e)
                 err_exp: CallToolResult = _handlers().format_call_tool_result(
                     doc_e,
                     raw_e,
@@ -1130,13 +1135,26 @@ def build_mcp_server(
                 )
             sscope = _session_scope(ctx, target_state)
             if len(raw_handles) == 1:
-                e_args = ExpandContextArgs(
-                    handle=first_h,
-                    line_start=line_start,
-                    line_end=line_end,
-                    force=force,
-                    budget=budget,
-                )
+                try:
+                    e_args = ExpandContextArgs(
+                        handle=first_h,
+                        line_start=line_start,
+                        line_end=line_end,
+                        force=force,
+                        budget=budget,
+                    )
+                except Exception as exc:
+                    pol_iv = target_state.budget_policy(None)
+                    doc_iv, raw_iv, _ = _errors().pack_error_response(exc, pol_iv)
+                    err_iv: CallToolResult = _handlers().format_call_tool_result(
+                        doc_iv,
+                        raw_iv,
+                        output_mode=out_mode,
+                        protocol_version=proto,
+                        is_error=True,
+                        wire_format=target_state.config.wire_format,
+                    )
+                    return err_iv
                 return await _run_bounded(
                     target_state,
                     ctx,
@@ -1166,13 +1184,35 @@ def build_mcp_server(
                     rem_h = max(1, len(raw_handles) - idx_h)
                     rem_b = max(1_200, total_batch_b - used_batch_b)
                     per_h_bytes = max(1_200, rem_b // rem_h)
-                    ea = ExpandContextArgs(
-                        handle=h_cur,
-                        line_start=line_start,
-                        line_end=line_end,
-                        force=force,
-                        budget=budget,
-                    )
+                    try:
+                        ea = ExpandContextArgs(
+                            handle=h_cur,
+                            line_start=line_start,
+                            line_end=line_end,
+                            force=force,
+                            budget=budget,
+                        )
+                    except Exception as exc:
+                        pol_item = target_state.budget_policy(None)
+                        doc_it, raw_it, _ = _errors().pack_error_response(exc, pol_item)
+                        res_h = _handlers().format_call_tool_result(
+                            doc_it,
+                            raw_it,
+                            output_mode=out_mode,
+                            protocol_version=proto,
+                            is_error=True,
+                            wire_format=target_state.config.wire_format,
+                        )
+                        if res_h.content:
+                            txt_err = str(getattr(res_h.content[0], "text", "")).strip()
+                            ch_err = (
+                                f"Handle: {h_cur[:48]}\n{txt_err}"
+                                if txt_err
+                                else f"# Status: INVALID_INPUT\nHandle: {h_cur[:48]}"
+                            )
+                            chunks.append(ch_err)
+                            used_batch_b += len(ch_err.encode("utf-8", "replace")) + 8
+                        continue
                     res_h = _handlers().handle_expand_context(
                         target_state,
                         ea,

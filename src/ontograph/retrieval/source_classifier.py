@@ -145,6 +145,10 @@ _TEST_STEM_SUFFIX_RE = re.compile(
 _PASCAL_TEST_FILE_RE = re.compile(
     r"(?:Test|Tests|TestCase|IT|ITCase|Spec|Specs)\.(?:java|kt|kts|cs|php|scala|swift|groovy)$"
 )
+# Case-sensitive Maven Surefire / JUnit prefix `Test*.java` / `Test*.kt` (requires uppercase next).
+_PASCAL_PREFIX_TEST_FILE_RE = re.compile(
+    r"^Test[A-Z][A-Za-z0-9_]*\.(?:java|kt|kts|cs|php|scala|swift|groovy)$"
+)
 
 # Case-sensitive Mock/Fake/Stub helper files inside test/mock modules.
 _MOCK_FILE_RE = re.compile(
@@ -338,8 +342,10 @@ def classify_source_path(
         or ".test." in base_low
         or ".spec." in base_low
         or base_low.startswith("test_")
+        or base_low in ("conftest.py", "tests.py")
         or _TEST_STEM_SUFFIX_RE.search(base_low) is not None
         or _PASCAL_TEST_FILE_RE.search(base_orig) is not None
+        or _PASCAL_PREFIX_TEST_FILE_RE.search(base_orig) is not None
     ):
         return SourceCategory.TEST
 

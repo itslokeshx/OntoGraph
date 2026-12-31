@@ -1058,6 +1058,27 @@ class BudgetedExpansionStore:
             if row is None:
                 return self._not_found(t0, token, workspace_id, snapshot, h, "file_not_in_snapshot")
             file_sha = str(row["sha256"] or "")
+            if file_sha:
+                from ontograph.intelligence.session_ledger import verify_file_freshness
+
+                ok_live, live_sha, _ = verify_file_freshness(
+                    snapshot.workspace_root, h.target_key
+                )
+                if not ok_live or live_sha != file_sha:
+                    self.invalidate_path(workspace_id, h.target_key)
+                    return ExpandedContextResult(
+                        status="STALE_HANDLE",
+                        handle_token=token,
+                        workspace_id=workspace_id,
+                        generation=snapshot.generation,
+                        snapshot_id=snapshot.snapshot_id,
+                        target_kind=h.target_kind,
+                        target_key=h.target_key,
+                        payload={},
+                        redacted=False,
+                        reason="source_changed_on_disk_since_handle_issued",
+                        elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+                    )
             from ontograph.context_packing.p3_policy import active_p3_policy
 
             p3_ex = active_p3_policy()

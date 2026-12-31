@@ -218,6 +218,14 @@ class ExpandContextArgs(_StrictInput):
             raise ValueError(
                 "Provide 'handle' (or alias 'ids'). Example: {\"handle\": \"exp_...\"}"
             )
+        if (
+            self.line_start is not None
+            and self.line_end is not None
+            and self.line_end < self.line_start
+        ):
+            raise ValueError(
+                f"line_end ({self.line_end}) must be >= line_start ({self.line_start})."
+            )
         self.handle = h
         return self
 

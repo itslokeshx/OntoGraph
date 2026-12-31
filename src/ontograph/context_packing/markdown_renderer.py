@@ -1036,8 +1036,20 @@ def _render_expansion(doc: dict[str, Any]) -> str:
     st = str(doc.get("st", "OK"))
     kind = str(doc.get("kind", ""))
     data = doc.get("data")
-    if not isinstance(data, dict):
-        return f"# Expand ({st}, {kind})\n{doc.get('err') or doc.get('hint') or ''}".strip()
+    if not isinstance(data, dict) or not data:
+        hdr_kind = f", {kind}" if kind else ""
+        parts = [f"# Expand ({st}{hdr_kind})"]
+        if doc.get("h"):
+            parts.append(f"Handle: {doc['h']}")
+        detail = doc.get("reason") or doc.get("err")
+        if detail:
+            parts.append(f"Reason: {detail}")
+        hint = doc.get("hint")
+        if not hint and st in ("INVALID_HANDLE", "STALE_HANDLE"):
+            hint = "Re-run locate_bug or inspect_symbol to obtain a fresh handle."
+        if hint:
+            parts.append(f"Hint: {hint}")
+        return "\n".join(parts)
     if data.get("already_sent"):
         p = data.get("path") or doc.get("key") or ""
         lns = data.get("lines", [])

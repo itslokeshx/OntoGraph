@@ -61,6 +61,77 @@ def _escape_like(s: str) -> str:
     return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
+def _split_qualified_symbol(q: str) -> tuple[str, str] | None:
+    """Split `Owner.member` or `Owner::member` into `(owner, member)` if qualified."""
+    if "::" in q:
+        owner, member = q.rsplit("::", 1)
+        if owner.strip() and member.strip():
+            return owner.strip(), member.strip()
+    if "." in q:
+        owner, member = q.rsplit(".", 1)
+        if owner.strip() and member.strip():
+            return owner.strip(), member.strip()
+    return None
+
+
+def _is_valid_partial_match(query: str, cand_qualname: str, cand_short_name: str) -> bool:
+    """Reject prefix/inflection collisions like `update -> updated_at` in partial fallback."""
+    from ontograph.retrieval.lexical import split_code_identifier
+
+    q = query.strip()
+    if not q:
+        return False
+    c_short = cand_short_name.strip()
+    c_qual = cand_qualname.strip()
+    q_split = _split_qualified_symbol(q)
+    if q_split is not None:
+        q_owner, q_member = q_split
+        q_m_low = q_member.lower()
+        c_s_low = c_short.lower()
+        q_m_toks = [t.lower() for t in split_code_identifier(q_member) if t]
+        c_s_toks = [t.lower() for t in split_code_identifier(c_short) if t]
+        member_ok = (c_s_low == q_m_low) or (bool(q_m_toks) and q_m_toks == c_s_toks)
+        if not member_ok:
+            return False
+        c_split = _split_qualified_symbol(c_qual)
+        if c_split is None:
+            return False
+        c_owner = c_split[0]
+        q_o_toks = [t.lower() for t in split_code_identifier(q_owner) if t]
+        c_o_toks = [t.lower() for t in split_code_identifier(c_owner) if t]
+        if c_owner.lower() == q_owner.lower() or c_owner.lower().endswith(f".{q_owner.lower()}"):
+            return True
+        return bool(
+            q_o_toks
+            and c_o_toks
+            and (
+                q_o_toks == c_o_toks[-len(q_o_toks) :]
+                or set(q_o_toks).issubset(set(c_o_toks))
+            )
+        )
+
+    q_toks = [t.lower() for t in split_code_identifier(q) if t]
+    c_toks = [t.lower() for t in split_code_identifier(c_short) if t]
+    if not q_toks or not c_toks:
+        return c_short.lower() == q.lower()
+    if q_toks == c_toks:
+        return True
+    if len(q_toks) == 1:
+        # Single-word query (e.g. `update`): require whole identifier token match, never
+        # mid-word inflection like `updated_at` (`['updated', 'at']`).
+        return q_toks[0] in c_toks
+    # Multi-token partial query (e.g. `authServ` -> `authService`): allow prefix on final token.
+    for start in range(len(c_toks)):
+        if start + len(q_toks) > len(c_toks):
+            break
+        if (
+            c_toks[start : start + len(q_toks) - 1] == q_toks[:-1]
+            and c_toks[start + len(q_toks) - 1].startswith(q_toks[-1])
+        ):
+            return True
+    return False
+
+
 def _node_meta_map(snapshot: SnapshotHandle, node_ids: list[int]) -> dict[int, dict[str, Any]]:
     if not node_ids:
         return {}
@@ -204,6 +275,7 @@ def find_symbols_detailed(
     notes: list[str] = []
 
     raw_rows: list[tuple[Any, str]] = []
+    rejected_partial_hints: list[str] = []
     if exact:
         for m in exact:
             mk = (
@@ -267,8 +339,18 @@ def find_symbols_detailed(
                     prows = snapshot.conn.execute(sql_a, p_a).fetchall()
                     if prows:
                         break
-        truncated = len(prows) > cap
-        prows = prows[:cap]
+        valid_prows = []
+        for r in prows:
+            rq = str(r["qualname"])
+            rs = str(r["short_name"])
+            if _is_valid_partial_match(q, rq, rs):
+                valid_prows.append(r)
+            elif len(rejected_partial_hints) < 5:
+                lbl = f"{rq}@L{int(r['line_start'])}"
+                if lbl not in rejected_partial_hints:
+                    rejected_partial_hints.append(lbl)
+        truncated = len(valid_prows) > cap
+        prows = valid_prows[:cap]
         if prows:
             match_mode = "partial"
             notes.append("no_exact_match_used_partial_substring")
@@ -371,7 +453,13 @@ def find_symbols_detailed(
                     )
                     notes.append(f"path_hint_symbols:{sym_list}")
             else:
-                notes.append("path_hint_not_indexed_exact_match")
+                dir_pref = path_hint.rstrip("/") + "/"
+                dir_exists = snapshot.conn.execute(
+                    "SELECT 1 FROM files WHERE path LIKE ? ESCAPE '\\' LIMIT 1",
+                    (f"{_escape_like(dir_pref)}%",),
+                ).fetchone()
+                if dir_exists is None:
+                    notes.append("path_hint_not_indexed_exact_match")
             elsewhere = _p1_find_symbol(snapshot, q, kind=kind, path_hint=None, limit=3)
             if elsewhere:
                 other_paths = sorted(
@@ -385,6 +473,37 @@ def find_symbols_detailed(
                     notes.append(
                         f"exists_outside_path_hint:{','.join(other_paths)}"
                     )
+        # Surface bounded, clearly labeled suggestions for qualified misses (e.g. token-reordered
+        # owner like RecipeRepository.update -> RepositoryRecipes.update) strictly inside scope.
+        q_split_miss = _split_qualified_symbol(q)
+        if q_split_miss is not None and len(rejected_partial_hints) < 5:
+            from ontograph.retrieval.lexical import split_code_identifier
+
+            q_own_toks = {t.lower() for t in split_code_identifier(q_split_miss[0]) if len(t) >= 2}
+            q_mem = q_split_miss[1]
+            s_sql = (
+                "SELECT qualname, line_start FROM nodes "
+                "WHERE lower(short_name) = ? AND kind = ?"
+            )
+            s_params: list[Any] = [q_mem.lower(), int(NodeKind.SYMBOL)]
+            if path_hint is not None:
+                s_sql += " AND instr(file_path, ?) > 0"
+                s_params.append(path_hint)
+            s_sql += " ORDER BY file_path ASC, line_start ASC LIMIT 40"
+            for sr in snapshot.conn.execute(s_sql, s_params).fetchall():
+                sq = str(sr["qualname"])
+                sp_parts = _split_qualified_symbol(sq)
+                if sp_parts is None:
+                    continue
+                c_own_toks = {t.lower() for t in split_code_identifier(sp_parts[0]) if len(t) >= 2}
+                if q_own_toks and c_own_toks and (q_own_toks & c_own_toks):
+                    lbl = f"{sq}@L{int(sr['line_start'])}"
+                    if lbl not in rejected_partial_hints:
+                        rejected_partial_hints.append(lbl)
+                    if len(rejected_partial_hints) >= 5:
+                        break
+        if rejected_partial_hints:
+            notes.append(f"similar_symbols:{','.join(rejected_partial_hints[:5])}")
         if any(ch.isspace() for ch in q):
             notes.append("multi_term_query_use_single_symbol_or_get_task_context")
         else:

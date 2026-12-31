@@ -3298,11 +3298,20 @@ def handle_find_symbol(
                         state.authorizer.root, m0.file_path
                     )
                     m0_live_fresh = bool(ok_m0_l and m0_sha and live_m0_sha == m0_sha)
+                    m0_disk_stale = bool(m0_sha and not m0_live_fresh)
                     if not m0_live_fresh:
                         state.session_ledger.invalidate_path(
                             res.workspace_id, m0.file_path, mark_recently_edited=False
                         )
                         state.expansions.invalidate_path(res.workspace_id, m0.file_path)
+                    if m0_disk_stale:
+                        stale_note = "source_changed_on_disk_refresh_needed"
+                        new_notes = (
+                            res.coverage_notes
+                            if stale_note in res.coverage_notes
+                            else (*res.coverage_notes, stale_note)
+                        )
+                        res = dc_replace(res, freshness="stale", coverage_notes=new_notes)
                     if (
                         not args.force
                         and eff_sym_scope
@@ -3380,8 +3389,12 @@ def handle_find_symbol(
                                                 line_start=m0.line_start + c_ls - 1,
                                                 line_end=m0.line_start + c_le - 1,
                                                 text=c_txt,
-                                                complete=not c_cut and not c_inc,
-                                                partial=c_cut or c_inc,
+                                                complete=(
+                                                    not c_cut
+                                                    and not c_inc
+                                                    and not m0_disk_stale
+                                                ),
+                                                partial=c_cut or c_inc or m0_disk_stale,
                                                 redacted=c_red,
                                                 incomplete_line=c_inc,
                                             )

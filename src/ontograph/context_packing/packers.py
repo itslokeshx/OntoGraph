@@ -992,7 +992,8 @@ def pack_symbol_lookup(
             env["paths"] = pt.values
         env["matches"] = matches_out
         if res.coverage_notes:
-            env["notes"] = list(res.coverage_notes[:2])
+            note_cap = 4 if (keep_sig or k >= 5 or not all_m) else 2
+            env["notes"] = list(res.coverage_notes[:note_cap])
         cand = _finish(
             env,
             trunc=res.truncated or k < len(all_m) or ex_clipped_any,
@@ -1299,6 +1300,8 @@ def pack_expansion_result(
         )
         env["kind"] = res.target_kind
         env["key"] = res.target_key
+        if res.handle_token:
+            env["h"] = res.handle_token[:48]
         if redacted_flag:
             env["red"] = True
         if res.reason:
