@@ -1,8 +1,8 @@
 # Phase P.3 — Implementation Changes Summary
 
-Branch: `perf/bug-localization-efficiency` (in-place; no new branches created, no merge/push/tag/publish).
-Production global installation (`/home/loki/.local/bin/ontograph`, `v2.1.0`) untouched.
-Frozen artifacts (`reports/phase03/`, `docs/contracts/phase03*`, `artifacts/models/compact_typed_s42_full_v1/`, 40-slot `FEATURE_SCHEMA_V1` / `FEATURE_SCHEMA_DIGEST`, `ONTOLOGY_SCHEMA_HASH`, `website/`, `install_manifest.json` parity) untouched (`0` changed files).
+Origin branch: `perf/bug-localization-efficiency` (merged into `main` via PR #13, `b2f007f`, followed on `main`/`v2.1.1` by Stage 1 commit `ac39e76`).
+Published PyPI package remains `ontograph-mcp==2.1.0`; post-`v2.1.0` changes on `main` are unreleased.
+Frozen artifacts (`reports/phase03/`, `docs/contracts/phase03*`, `artifacts/models/compact_typed_s42_full_v1/`, 40-slot `FEATURE_SCHEMA_V1` / `FEATURE_SCHEMA_DIGEST`, `ONTOLOGY_SCHEMA_HASH`, `install_manifest.json` parity) untouched (`0` changed files).
 
 ## Core Source Files Added / Modified (`src/ontograph/`)
 
@@ -35,3 +35,7 @@ Frozen artifacts (`reports/phase03/`, `docs/contracts/phase03*`, `artifacts/mode
   - [test_phase8_token_compiler_precision.py](file:///home/loki/Code/OntoGraph/tests/regression/test_phase8_token_compiler_precision.py)
   - [test_phase74_compact_profile_and_rules.py](file:///home/loki/Code/OntoGraph/tests/phase07/test_phase74_compact_profile_and_rules.py)
   - [test_phase5a_intelligence.py](file:///home/loki/Code/OntoGraph/tests/phase05/test_phase5a_intelligence.py)
+
+## Follow-Up Post-Merge Commit (`ac39e76`)
+
+- Added `scripts/eval_ontograph.py`, `tests/phase09/test_eval_ontograph.py`, and `tests/phase09/test_v3_isolated_defects.py`, plus isolated fixes in `symbols.py`, `expansion.py`, `markdown_renderer.py`, `packers.py`, `handlers.py`, `schemas.py`, `server.py`, and `source_classifier.py`.
