@@ -1,15 +1,15 @@
 # OntoGraph — Technical Overview (A–Z)
 
-Complete engineering reference for OntoGraph `main`: stack, architecture, Phase 6 Pure-NumPy inference & fast sync, Phase 7 universal cross-IDE context compiler, canonical `6/9/18` ontology, frozen `features-v1` schema, `OntoGraph-20K v1.1` dataset statistics, held-out & live agent benchmarks, validation gates (`G1`–`G5`), known limitations, operations, and repository layout.
+Complete engineering reference for OntoGraph `main` (published PyPI release `ontograph-mcp==2.1.0` plus merged post-`v2.1.0` changes): stack, architecture, bundled Pure-NumPy inference & fast sync, Phase 7–9 universal context compiler, Phase P–P.3 session isolation/source classification/causal evidence packing, canonical `6/9/18` ontology, frozen `features-v1` schema, `OntoGraph-20K v1.1` dataset statistics, held-out & live agent benchmarks, validation gates (`G1`–`G5`), known limitations, operations, and repository layout.
 
 For quick installation and minimal client setup, see the root [`README.md`](../README.md).
 
-- **Version:** `1.0.0` on `main` (pre-PyPI publication)
-- **License:** MIT ([`LICENSE`](../LICENSE)) for source code *(raw datasets `Corpus/`, `data/phase03*` stay private; trained weights stay outside the wheel pending upstream dataset-term review — [`release/licensing_review.md`](release/licensing_review.md))*
+- **Published Package:** `ontograph-mcp==2.1.0` on PyPI ([`pypi.org/project/ontograph-mcp/2.1.0/`](https://pypi.org/project/ontograph-mcp/2.1.0/)) with bundled Pure-NumPy `compact_gnn` (`compact_typed_s42_full_v1`, zero PyTorch). Current `main` / branch `v2.1.1` includes unreleased post-`2.1.0` PR #12, PR #13 (Phases P–P.3), and Stage 1 (`ac39e76`).
+- **License:** MIT ([`LICENSE`](../LICENSE)) for source code *(raw datasets `Corpus/`, `data/phase03*` stay private; owner-authorized minimal NPZ `compact_typed_s42_full_v1` weights bundle under Path B since `2.1.0` — [`release/licensing_review.md`](release/licensing_review.md))*
 - **Binding v1 spec:** [`blueprints/v1-final-architecture.pdf`](blueprints/v1-final-architecture.pdf)
 - **Dataset & training reference:** [`DATASET_AND_TRAINING.md`](DATASET_AND_TRAINING.md) · [`OntoGraph-20K` on Hugging Face](https://huggingface.co/datasets/itslokeshx/OntoGraph-20K)
 - **Frozen held-out evaluation:** [`../reports/phase03/test_evaluation_protocol.md`](../reports/phase03/test_evaluation_protocol.md) · [`../reports/phase03/test_final_evaluation.md`](../reports/phase03/test_final_evaluation.md)
-- **Phase 6 & Phase 7 reports:** [`../reports/phase06_research/frontier_upgrade_final_report.md`](../reports/phase06_research/frontier_upgrade_final_report.md) · [`../reports/phase07_universal/phase07_final_report.md`](../reports/phase07_universal/phase07_final_report.md)
+- **Phase 6–P.3 reports:** [`../reports/phase06_research/frontier_upgrade_final_report.md`](../reports/phase06_research/frontier_upgrade_final_report.md) · [`../reports/phase07_universal/phase07_final_report.md`](../reports/phase07_universal/phase07_final_report.md) · [`../reports/phase_p2/acceptance_report.md`](../reports/phase_p2/acceptance_report.md) · [`../reports/phase_p3/acceptance_report.md`](../reports/phase_p3/acceptance_report.md) · [`../reports/phase_p3/generalization_report.md`](../reports/phase_p3/generalization_report.md)
 - **ADRs & security:** [`adr/README.md`](adr/README.md) · [`security/threat_model.md`](security/threat_model.md)
 
 ---
@@ -23,9 +23,9 @@ For quick installation and minimal client setup, see the root [`README.md`](../R
 | **Storage, Cache & Graph** | SQLite `WAL` + external-content `FTS5`, SHA-256 `CAS` (`pack_cas_blobs`), directory-Merkle + git dirty-path sync, Linux `ctypes` `inotify` watcher, `mmap` **`OGCSR v1`** | Atomic snapshot indexing, byte-exact source recovery, fast incremental updates |
 | **Math & Default Inference** | `numpy>=1.26`, `scipy>=1.13`, `pathspec>=0.12` | Deterministic `C1` retrieval, frozen 40-slot `features-v1`, **Pure-NumPy float32 `compact_gnn`** (`torch_imported = false`) |
 | **Optional ML / Training** | `lightgbm` (`4.7.0`), CPU/CUDA `torch`, `safetensors` | Optional `fast` (`lgb_tuned`) ranker, PyTorch parity backend (`ONTOGRAPH_GNN_BACKEND=torch`), offline model training |
-| **Context Compiler** | `selection.py`, `excerpts.py`, `planner.py`, `graph_evidence.py`, `markdown_renderer.py`, `delivery.py`, `expansion.py` | Behavioral handler selection, 3-pass AST branch folding, docstring compaction, concave knapsack, `<= 9,800 B` Token-Native Markdown, cross-tool anti-churn |
-| **MCP Server (`[mcp]`)** | Official Python SDK `mcp==2.4.0` (`2026-07-28` + `2025-11-25`), `starlette`, `uvicorn` (`proxy_headers=False`), `PyJWT`, `cryptography` | Read-only `stdio` and loopback `streamable-http`; `compact` (3 tools) & `full` (7 tools) profiles |
-| **Testing & Quality** | `pytest`, `hypothesis`, `ruff`, `mypy --strict`, `@modelcontextprotocol/conformance@0.2.0`, `scripts/run_agy_ab_eval.py` | Unit, property, security, parity, conformance, 50K scale, and automated headless A/B evaluation |
+| **Context Compiler** | `selection.py`, `excerpts.py`, `planner.py`, `graph_evidence.py`, `markdown_renderer.py`, `delivery.py`, `expansion.py`, `p3_policy.py` | Behavioral handler selection, 3-pass AST branch folding, folded-primary budget sharing, concave knapsack, `4,800 B` balanced / `<= 9,800 B` inline Markdown, verified conversation-scope anti-churn, semantic continuation labels |
+| **MCP Server (`[mcp]`)** | Official Python SDK `mcp==2.4.0` (`2026-07-28` + `2025-11-25`), `starlette`, `uvicorn` (`proxy_headers=False`), `PyJWT`, `cryptography` | Read-only `stdio` and loopback `streamable-http`; `compact` (3 tools, `1,636 B` result / `1,670 B` env) & `full` (7 tools, `4,135 B` result / `4,169 B` env) profiles; `155 B` `SERVER_INSTRUCTIONS` |
+| **Testing & Quality** | `pytest`, `hypothesis`, `ruff`, `mypy --strict`, `@modelcontextprotocol/conformance@0.2.0`, `scripts/run_agy_ab_eval.py`, `scripts/eval_ontograph.py` | Unit, property, security, parity, conformance, 50K–73K scale, Phase P.3 multi-language ablations, and live paired agent benchmarks |
 
 ---
 
@@ -76,8 +76,8 @@ Repository (read-only)                                 User Query / Stack Trace 
                  │
                  ▼
           Stage 5: Universal Read-Only MCP Server (`mcp==2.4.0`)
-            • `compact` (3 tools: 2,101 B) or `full` (7 tools: 5,017 B)
-            • `stdio` (default) & loopback `streamable-http` • 32/32 conformance
+            • `compact` (3 tools: 1,636 B result / 1,670 B env) or `full` (7 tools: 4,135 B result / 4,169 B env)
+            • `stdio` (default) & loopback `streamable-http` • 32/32 conformance • `expand_context` batch up to 6
 ```
 
 ### Ranking Modes
@@ -121,13 +121,15 @@ Implements exact float32 `RelGATv2Reranker.forward` directly from verified `onto
 - **Folding & compaction (`excerpts.py`):** 3-pass stopword-aware AST branch folding for oversized functions (retains signature, guards, concept-matching blocks, return/throw; collapses unrelated `>= 8`-line siblings into line-numbered markers with `complete=False, folded=True` + `expand_context` handle) and lossless `compact_verbose_docstrings()`.
 - **Joint packing (`planner.py`):** Concave knapsack (`cost**0.35`) with second-pass fill, 1-hop intra-file callee + cross-file caller/callee auto-bundling, `deep`-mode 3-tier `COMPLETE FILE` + skeleton delivery, and strict `include_tests=False` suppression across spans, paths, and unexpanded lists.
 - **Token-Native Markdown (`markdown_renderer.py`):** Cuts BPE overhead vs escaped JSON and enforces `MAX_INLINE_MARKDOWN_BYTES = 9_800` so responses stay strictly below `10 KiB` MCP client disk-spill thresholds (preventing extra `read_file(output.txt)` turns).
-- **Cross-tool session memory (`delivery.py`, `expansion.py`):** Post-pack accounting with `ALREADY DELIVERED`, duplicate-edge, and repeat-query Jaccard guards; STDIO scope isolated via `stdio:{id(state)}`.
+- **Cross-tool session memory (`delivery.py`, `expansion.py`):** Post-render, post-clamp accounting (`_span_survived_final_text()`) with verified conversation-scope isolation (`_transport_scope()` vs `_session_scope()` rejecting bare STDIO, connection IDs, and bare HTTP `mcp-session-id`), interval-list `_scope_symbols` coalescing, disk-edit invalidation, and `ALREADY DELIVERED` / duplicate-edge / repeat-query Jaccard guards.
+- **Universal source classification & causal planner (`retrieval/source_classifier.py`, `context_packing/p3_policy.py`):** 9-category, 12-language path/header classifier with JVM `src/main/` guard (zero non-production inline displacement in `V0`–`V7`), request-cost-aware causal evidence planning, passive field-only struct exclusion, selective demotion of same-file synthetic `<name@line>` callbacks, folded-primary budget sharing (`1,850 B` balanced / `3,200 B` deep), progressive Markdown shedding order (#3+ decoy bodies before primary sub-spans), index-keyed semantic continuation labels with `>8`-handle `cont_meta` alignment, and strict unquoted symmetric dotted code-member exemption in secret redaction (`_is_safe_code_member_access()`).
 - **High-speed 75K retrieval (`retrieval/`, `storage/`):** Single-scan FTS5 (`all_bm25_by_id`), `O(1)` boundary `_field_mask` + `sha256` cache + `skip_bits`, cached OGCSR reuse, indexed intra-file callee `CROSS JOIN` (`265.6 ms → 0.12 ms`), `symbol_key` `FILE`-node lookup (`6.4×` faster), and cached `.gitignore` specs.
 - **MCP surface & IDE rules (`mcp/server.py`, `client_configs.py`, `setup_ux.py`):**
-  - **`full` profile (7 tools, `5,017 B`):** `get_codebase_context`, `get_task_context`, `locate_bug`, `find_symbol`, `trace_dependencies`, `expand_context`, `get_index_status`.
-  - **`compact` profile (3 tools, `2,101 B`, `-58.1%`):** `locate_bug` (supports `task_type='task'|'architecture'`), `inspect_symbol` (batched up to 8 via `symbols=[...]`), `expand_context` (supports `handle='status'`).
+  - **`full` profile (7 tools, `4,135 B` result / `4,169 B` envelope):** `get_codebase_context`, `get_task_context`, `locate_bug`, `find_symbol`, `trace_dependencies`, `expand_context`, `get_index_status`.
+  - **`compact` profile (3 tools, `1,636 B` result / `1,670 B` envelope `<= 1,900 B`):** `locate_bug` (supports `task_type='task'|'architecture'`), `inspect_symbol` (batched up to 8 via `symbols=[...]`, preserves `path_hint`, unique-production auto-inlining), `expand_context` (batched up to **6** handles via `ids=[...]`, supports `handle='status'`).
+  - **`SERVER_INSTRUCTIONS`:** `155 B <= 160 B`; `generate_ide_rules("opencode")` renders `405 B <= 450 B`.
   - **`--wire-format markdown`:** Default in `ontograph setup` (note: `ontograph serve` defaults to `json` unless `--wire-format markdown` is passed for backwards compatibility).
-  - **`--install-rules`:** Safely inserts/updates a marked universal rules block (`<!-- ontograph:rules:start/end -->`) for all 13 clients (e.g., `GEMINI.md`, `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/ontograph.mdc`, `.github/copilot-instructions.md`), instructing single-schema-read Call-1 `locate_bug`, trusting `[COMPLETE FILE]`/`[COMPLETE]` blocks, and batching gap fills.
+  - **`--install-rules`:** Safely inserts/updates a marked universal rules block (`<!-- ontograph:rules:start/end -->`) for all 13 clients (e.g., `GEMINI.md`, `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/ontograph.mdc`, `.github/copilot-instructions.md`), instructing Call-1 `locate_bug`, trusting `[COMPLETE FILE]`/`[COMPLETE]` blocks, expanding `[PARTIAL]` before editing, and batching gap fills.
 
 ---
 
@@ -165,6 +167,12 @@ Digest: `1347d8e6ea62edae0af02394c5b8e55cfff2b26488c85db3ce6ce3fb95552bb2` · On
 | **Phase 7.1–7.6** | Universal Cross-IDE Token Compiler: concave knapsack, 3-pass folding, docstring compaction, Token-Native Markdown (`<= 9,800 B` zero-spill), `compact` 3-tool profile, batched `inspect_symbol`, cross-tool anti-churn, `--install-rules`, sub-second 75K SQLite, live headless `agy` A/B across 3 scales | **PASS** ([`phase07_final_report.md`](../reports/phase07_universal/phase07_final_report.md)) |
 | **Phase 8** | Core Token-Compiler & Call-1 Precision Upgrade: executable body vs docstring hit weighting (`0.25×` docstring discount), `#1`-file primary floor, universal `compress_long_span()`, session-dedup budget reallocation, compact `## Impact` caller/test footer, and `tools/list` schema stripping (`1,754 B` wire / `1,613 B` compact JSON) | **PASS** (`pytest` regression suite) |
 | **Phase 9** | All-Scale (`10` to `75K` files) & Polyglot Hardening: bounded-RAM streaming cold index (`forkserver` MP, zero multi-threaded `fork()` warnings), slim SQLite (`contentless_delete=1` FTS5 on SQLite `>= 3.43` with pre-`3.43` fallback, `4.72×` smaller `fts_docs`; zlib `extraction_cache`; internal-only `refs`), confidence-gated adaptive packing, all-language comment/docstring compaction, universal `< 5%` AST error-ratio parse gating, repo-adaptive path-segment IDF, and structural import/call resolution for Go (`go.mod`), Rust (`crate::`/`super::`/`self::`/`mod`), Java/Kotlin, and C/C++. Measured on `17,705`-file `langgenius/dify`: `115.6 s` cold (`1,155 MiB` peak RSS), `261–268 ms` 1-file sync, `-52.6%` BPE payload tokens across 6 tasks (`7/7` responses `<= 9,800 B`). | **PASS** (`374 passed, 11 skipped`) |
+| **V2.0.0 (`Phase J–M`)** | Published `ontograph-mcp` on PyPI, terminal output compressor (`ontograph run` + OpenCode `execute.after` plugin), adaptive routing (`Phase C`–`F`), `is_forbidden_workspace_root()` hardening, cross-platform CI. Phase J (`48` matched / `96` scheduled `OpenCode v2.6.6` trials): `-27.65%` TPST, `-48.29%` fresh, `-89.1%` terminal bytes (`-3.80%` across all `96`). | **PASS** ([`final_release_checklist.md`](../reports/phase08/final_release_checklist.md)) |
+| **V2.1.0 (`Phase Q–X`)** | Bundled minimal NPZ Pure-NumPy `compact_typed_s42_full_v1` (`126,151` params, `511.6 KB`), pinned SHA-256 `importlib.resources` loader, `ontograph doctor --gnn [--json]`, cross-platform wheel/sdist E2E (`publish.yml` `52012766191`). | **PASS** (published on PyPI) |
+| **PR #12 (`9ae5661`)** | Incremental delta sync refresh for unchanged dependents when imported definitions change (`delta.py`, `pipeline.py`). | **PASS** (`test_incremental_importer_refresh.py`) |
+| **Phase P–P.2 (`PR #13`)** | Search/crash compaction (`terminal.py`, `verification.py`, `adapters.py`, `session_ledger.py`), direct MCP exposure vs Code Mode, `SERVER_INSTRUCTIONS` slimming (`155 B`), unseen `fastapi/typer` evaluation (`-11.20%` total, `-12.60%` solved `TY2+TY3`). | **PARTIAL** ([`phase_p2/acceptance_report.md`](../reports/phase_p2/acceptance_report.md)) |
+| **Phase P.3 (`PR #13`)** | Verified conversation-scope isolation (`90.9% -> 0.0%` false dedup), 9-category 12-language `source_classifier.py` (`8.7% -> 0.0%` non-prod displacement), causal planner, folded-primary budget sharing, 6-handle batched `expand_context`, labeled continuations, `PhaseP3Policy` `V0`–`V7` ablations across 7 repos / 5 languages (`542 passed, 0 failed, 11 skipped`). | **PARTIAL** ([`phase_p3/acceptance_report.md`](../reports/phase_p3/acceptance_report.md)) |
+| **Stage 1 (`ac39e76`)** | Isolated symbol/stale/expand/classifier fixes and offline evaluation runner (`scripts/eval_ontograph.py`). | **PASS** (`test_v3_isolated_defects.py`, `test_eval_ontograph.py`) |
 
 | Gate | Criteria | Status |
 | --- | --- | --- |
@@ -235,7 +243,7 @@ Full report: [`../reports/phase06_research/frontier_upgrade_final_report.md`](..
 | 50K 1-file body `dirty_paths` sync | `5,561 ms` | **`61.64–107.30 ms`** (`87.46–131.60 ms` wall) | PASS (`< 150 ms`) |
 | 50K `graph_compile` (body-only edit) | `448 ms` | **`1.32–1.43 ms`** (`payload_reused=True`) | PASS |
 | `poly10k` trusted call edges (`10,000` files) | `0` | **`5,000`** (`1,000` each: C++, Go, Java, PHP, Rust) | PASS |
-| MCP `tools/list` (`full` 7-tool slimming) | `10,098 B` | **`5,022 B`** (`5,017 B` in Phase 7; `compact`: **`2,101 B`**) | PASS |
+| MCP `tools/list` (`full` 7-tool slimming) | `10,098 B` | **`4,135 B` result / `4,169 B` env** (`compact`: **`1,636 B` result / `1,670 B` env**) | PASS |
 
 - **`R0` inference-time causal controls (`nDCG@10`, `n=1,892`):** `compact_gnn` (`0.6117` torch) beats `homogenized_infer` (`0.5888`, **`+0.0229 [+0.0163, +0.0297]`**), `edge_shuffled_infer` (`0.5977`, **`+0.0139 [+0.0085, +0.0190]`**), and `drop_edges_infer` (`0.5833`, **`+0.0284 [+0.0217, +0.0354]`**). Retrained 3-seed + retrained controls remain **`PENDING_GPU_TRAINING`**: `python scripts/run_phase06_r0_r1.py --all --device cuda`.
 - **`R1` fusion ablation (`0.35 * gnn + 0.65 * lgb`):** Scored `0.6117` `nDCG@10` — neutral vs standalone `compact_gnn` (`+0.0001 [-0.0039, +0.0038]`), so **not promoted**. Standalone Pure-NumPy `compact_gnn` remains the default.
@@ -264,18 +272,36 @@ All runs executed sequentially on `.git`-stripped workspaces (`gemini-helium-med
 ### 9B. Natural Ablation: Real Markdown vs Escaped JSON (`compact` + rules)
 Fixing `WorkspaceStateRegistry.get_or_create` (`28e51a8`) switched `--workspace auto` from escaped JSON (`4a4f972`) to real Markdown under the identical compact profile and IDE rules, cutting live `guided` cumulative input by **`-37.0%`** on NestJS and **`-34.8%`** on SQLAlchemy. On 75K PostHog, warm `locate_bug` dropped from `3,681–4,952 ms` to **`647–1,010 ms`** (`4.6×–7.7×` faster), and intra-file callee SQL dropped from `265.6 ms` to **`0.12 ms`**.
 
+### 9C. Post-`v2.1.0` Phase P.3 Offline Ablations (`V0`–`V7`, 7 Repos / 5 Languages) & Archived Paired Live Receipts
+
+Latest `reports/phase_p3/offline_ablation_results.json` (`e3cd000`, `torch_loaded = False`, balanced profile, `compact_gnn` default):
+- **`V0` (P.2 baseline) → `V7` (combined P.3):** File R@1 `0.818 → 0.909`, R@3/R@5 `0.909 → 1.000`, Symbol Acc `1.000`, Causal Completeness `0.811 → 0.844`, 1st-Response Sufficient `0.0% → 63.6%` (`7/11`), Mean Follow-Up Ops `2.636 → 0.727` (`-72.4%`), False Dedup `90.9% → 0.0%`, Non-Prod Inline Displacement `8.7% → 0.0%`, Mean Evidence Bytes `4,103 → 4,630 B`, Cold/Warm `404 / 375 ms`, Peak RSS `489.3 MiB`.
+- **Ranker isolation (`V7`):** `auto` (`compact_gnn`, 11/11) `0.8439` causal / `0.727` follow-ups vs `light` (`light_c1`, 11/11) `0.8280` causal / `0.818` follow-ups (`+1.59 pp` causal, `-11.1%` follow-ups).
+- **Budget sensitivity (`V7`):** `minimal` (`2,204 B`, `0.5614` causal, `9.1%` suff), `balanced` (`4,638 B`, `0.8439` causal, `63.6%` suff), `deep` (`8,378 B`, `0.8659` causal, `63.6%` suff).
+- **Adversarial edge probes:** `generated_heavy_prod_rank1 = True`, `stale_edit_invalidates_dedup = True`.
+
+Archived paired live OpenCode receipts under `results/` (`openai/gpt-6-luna (medium)`, all runs `outcome = "succeeded"`):
+
+| Repository (Suite) | Runs | Total Tokens (Nat → OG) | Fresh Input (Nat → OG) | Mean Requests (Nat → OG) | Mean Duration (Nat → OG) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `drizzle-orm` | `4v4` | `238,875.0 → 142,953.5` (**`-40.16%`**) | `27,641.8 → 14,598.0` (**`-47.19%`**) | `14.0 → 12.0` (`-14.29%`) | `252.2 s → 118.4 s` (**`-53.04%`**) |
+| `usememos/memos` *(Phase P.2 baseline)* | `5v5` | `211,399.2 → 226,670.0` (`+7.22%`) | `34,365.6 → 20,162.8` (**`-41.33%`**) | `8.4 → 13.6` (`+61.90%`) | `81.8 s → 187.6 s` (`+129.29%`) |
+| `mealie` issue #2808 *(Phase P.3, `results/mealine/`)* | `5v5` | `208,218.4 → 192,289.0` (**`-7.65%`**) | `25,076.6 → 21,454.0` (`-14.45%`) | `12.0 → 12.8` (`+6.67%`) | `68.3 s → 101.8 s` (`+49.03%`) |
+
+*(See also Phase P.2 unseen `fastapi/typer` on `opencode/deepseek-v4.1-flash-free`: `-11.20%` total across 3 tasks; `-12.60%` total / `-36.43%` fresh / `-37.29%` wall-clock on solved `TY2+TY3` in [`../reports/phase_p2/acceptance_report.md`](../reports/phase_p2/acceptance_report.md).)*
+
 ---
 
 ## 10. Explicit Limitations
 
 1. **Single training seed (`seed=42`):** Frozen Gate G3 (`≥ 3` seeds) requires running `scripts/run_phase06_r0_r1.py --all --device cuda`. Inference-time `homogenized_infer` / `edge_shuffled_infer` are not retrained controls.
 2. **Sample size on final `bed55b4` unseen checks:** `n=1` repeat per task (2 tasks per repo) on SQLAlchemy and NestJS; single-task variance still occurs (e.g., `sqlalchemy_task2` `unguided` took `9` steps).
-3. **Lazy-schema CLI tax:** `agy` CLI reads `locate_bug.json` on Turn 1 (`sch=1`). Eager MCP clients (OpenCode, Claude Code, Cursor, VS Code) inject the `2,101 B` compact schema directly at Turn 0 with zero extra turn.
+3. **Lazy-schema CLI tax:** `agy` CLI reads `locate_bug.json` on Turn 1 (`sch=1`). Eager MCP clients (OpenCode, Claude Code, Cursor, VS Code) inject the `1,636 B` compact schema directly at Turn 0 with zero extra turn.
 4. **Anchor-protection asymmetry in frozen Phase 3:** Native LightGBM bundles use `protect_direct_anchors=False`; neural bundles use `True`.
-5. **Dataset provenance & private files:** `OntoGraph-20K v1.1` carries `license_commit_verified=False` on upstream rows; keep `Corpus/`, `data/`, and model redistribution private until cleared.
-6. **Platform & transport scope:** Non-loopback remote HTTP/OAuth IdP, macOS CI, and native Windows NTFS reparse-point/TOCTOU parity remain unverified (use WSL2 on Windows).
-7. **Tracked `artifacts/`:** `93` files (`~156 MB`) remain tracked in Git history despite `.gitignore` excluding `/artifacts/` (wheels omit weights).
-8. **Static analysis:** Static call/import resolution never proves zero dynamic/runtime callers.
+5. **Dataset provenance & private files:** `OntoGraph-20K v1.1` carries `license_commit_verified=False` on historical upstream rows; `Corpus/` and `data/` remain private. Minimal NPZ `compact_typed_s42_full_v1` weights are bundled in `ontograph-mcp>=2.1.0` under owner authorization with `MODEL_CARD.md`, `LICENSE_MODEL`, and `NOTICE` (`docs/release/licensing_review.md`).
+6. **Platform & transport scope:** Native `ubuntu-latest`, `windows-latest`, and `macos-latest` CI smoke and isolated wheel/sdist E2E passed in `publish.yml` (`52012766191`); WSL2 is still recommended on Windows for full POSIX symlink/TOCTOU parity, and interactive Windows/macOS desktop IDE sessions and remote OAuth IdP remain untested.
+7. **Live Phase P.3 target gap (`PARTIAL`):** While `drizzle-orm` hit `-40.16%` total / `-47.19%` fresh / `-53.04%` wall time, `mealie` issue #2808 saved `-7.65%` total / `-14.45%` fresh at `+49.03%` mean duration, and `memos` Phase P.2 regressed `+7.22%` total due to cross-session dedup poisoning (fixed in P.3 offline, live re-run pending).
+8. **Static analysis:** Static call/import resolution never proves zero dynamic/runtime callers or exhaustive cross-language RPC links.
 
 ---
 
@@ -308,35 +334,38 @@ cd website && npm run typecheck && npm run build
 OntoGraph/
 ├── LICENSE                          # MIT License (source code only)
 ├── README.md                        # Concise overview, quickstart & verified highlights
-├── pyproject.toml                   # 1.0.0, PEP 639 MIT, [grammars]/[mcp]/[dev]
+├── pyproject.toml                   # 2.1.0 (PyPI ontograph-mcp), PEP 639 MIT, [grammars]/[mcp]/[watch]/[semantic]/[dev]
 ├── uv.lock                          # Locked dependencies
 ├── requirements-ml-cpu.txt          # Optional isolated CPU ML tier
-├── .github/workflows/               # CI (ruff, mypy, pytest, website) & mcp-compat matrix
+├── .github/workflows/               # CI (ruff, mypy, pytest, website) & publish.yml PyPI matrix
 ├── src/ontograph/
 │   ├── api.py, cli.py, config.py, errors.py, snapshots.py, workspace.py
 │   ├── runtime_manager.py, setup_ux.py, tray.py, ui_server.py
 │   ├── context_packing/             # budget, contracts, delivery, excerpts, expansion,
-│   │                                # graph_evidence, markdown_renderer, packers, planner, selection
+│   │                                # graph_evidence, markdown_renderer, p3_policy, packers, planner, selection
+│   ├── data/models/                 # Bundled minimal NPZ compact_typed_s42_full_v1
 │   ├── extractors/                  # Tree-sitter (JS/JSX/TS/TSX/Python), web, universal_tags
 │   ├── graph/                       # 6/9/18 ontology, OGCSR v1 compiler, reader, traversal, validation
-│   ├── index/                       # delta, git_cochange, hashing, incremental, inventory,
+│   ├── index/                       # delta (importer refresh), git_cochange, hashing, incremental, inventory,
 │   │                                # languages, lifecycle, pipeline (parallel), watcher (inotify)
 │   ├── inference/                   # numpy_gnn (default), gnn_ranker, lightgbm_ranker, artifacts, engine
 │   ├── inputs/                      # streaming diagnostic processor & ProductionRedactor
-│   ├── intelligence/                # 9-intent router, architecture, context, symbols, service
+│   ├── intelligence/                # 9-intent router, adapters, architecture, context, session_ledger,
+│   │                                # symbols, service, terminal, verification
 │   ├── mcp/                         # mcp==2.4.0 server (compact/full), handlers, schemas, auth,
 │   │                                # client_configs (13 clients + --install-rules), jsonc, workspace_resolver
 │   ├── resolve/                     # calls, data, imports, literals, receivers, routes, scip, symbols
 │   ├── retrieval/                   # baseline, diagnostics, discovery, features (v1), lexical,
-│   │                                # policy, query_compaction, semantic, service
+│   │                                # policy, query_compaction, semantic, service, source_classifier
 │   ├── storage/                     # SQLite WAL/FTS5, migrations, quotas, schema, source_store (CAS)
 │   └── training/                    # dataset, batching, losses, LightGBM & sparse Rel-GATv2
 ├── benchmarks/                      # generate_repository, level_a, posthog & unseen task manifests
 ├── eval/, configs/, notebooks/      # Eval harnesses, Phase 3 YAML configs, Colab notebooks
-├── scripts/                         # Installers, Phase 1–7 ops, R0/R1 trainer, run_agy_ab_eval.py
+├── results/                         # Archived paired live OpenCode receipts (drizzle-orm, memos, mealie)
+├── scripts/                         # Installers, Phase 1–9 ops, eval_ontograph.py, run_agy_ab_eval.py
 ├── docs/                            # TECHNICAL_OVERVIEW (this file), ADRs, contracts, MCP, security, design
-├── reports/                         # phase01–phase07 verified JSON & Markdown receipts
-├── tests/                           # Unit, property, security, parity & Phase 2–7 test suites
+├── reports/                         # phase01–phase09, phase_p, phase_p2, phase_p3 verified receipts
+├── tests/                           # Unit, property, security, parity & Phase 2–9 test suites
 ├── website/                         # Static Astro marketing/docs site (data-driven from metrics/manifest)
 ├── Corpus/, data/, artifacts/       # Private corpora, graph releases & local model bundles (gitignored)
 ```
