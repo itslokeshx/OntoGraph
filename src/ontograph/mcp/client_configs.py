@@ -115,8 +115,9 @@ def generate_ide_rules(
         _RULES_MARKER_START,
         f"## Code Intelligence ({server_name})",
         first_bullet,
-        "- Edit directly from `[COMPLETE FILE]`/`[EDIT-READY]` code & run `## Verification` "
-        "cmds; expand `[PARTIAL]`/`[STALE]` via `expand_context`.",
+        "- Stop once verified evidence explains root cause; edit directly from "
+        "`[COMPLETE FILE]`/`[EDIT-READY]` code & run `## Verification` cmds; "
+        "expand `[PARTIAL]`/`[STALE]` via `expand_context` before editing.",
         _RULES_MARKER_END,
     ]
     body = "\n".join(lines)

@@ -1281,7 +1281,9 @@ class InferenceEngine:
                 snapshot_id=resp.snapshot_id,
                 workspace_id=resp.workspace_id,
             )
-        if len(order) > 1:
+        from ontograph.context_packing.p3_policy import active_p3_policy
+
+        if len(order) > 1 and active_p3_policy().source_classification:
             from ontograph.retrieval.lexical import tokenize_query_terms
             from ontograph.retrieval.source_classifier import (
                 SourceCategory,

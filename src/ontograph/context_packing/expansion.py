@@ -696,13 +696,13 @@ class BudgetedExpansionStore:
                 removed += 1
             for store_map in (self._scope_symbols, self._scope_edges, self._scope_queries):
                 drop = [
-                    k
-                    for k in store_map
-                    if k[0] == workspace_id
-                    and (k[3] == session_scope or k[3].startswith(scope_prefix))
+                    k_s
+                    for k_s in store_map
+                    if k_s[0] == workspace_id
+                    and (k_s[3] == session_scope or k_s[3].startswith(scope_prefix))
                 ]
-                for k in drop:
-                    del store_map[k]
+                for k_s in drop:
+                    del store_map[k_s]
                     removed += 1
         return removed
 
@@ -1052,6 +1052,11 @@ class BudgetedExpansionStore:
             if row is None:
                 return self._not_found(t0, token, workspace_id, snapshot, h, "file_not_in_snapshot")
             file_sha = str(row["sha256"] or "")
+            from ontograph.context_packing.p3_policy import active_p3_policy
+
+            p3_ex = active_p3_policy()
+            default_win = 79 if p3_ex.mcp_ergonomics else 39
+            max_win = 139 if p3_ex.mcp_ergonomics else 79
             explicit_range = (line_start is not None) or (line_end is not None)
             ls = max(1, int(line_start or entry.meta.get("line_start", 1)))
             if line_end is not None:
@@ -1059,17 +1064,17 @@ class BudgetedExpansionStore:
             elif entry.meta.get("line_end") is not None and int(entry.meta["line_end"]) >= ls:
                 req_le = int(entry.meta["line_end"])
             else:
-                req_le = ls + 39
-                if explicit_range:
+                req_le = ls + default_win
+                if explicit_range or p3_ex.mcp_ergonomics:
                     srow = snapshot.conn.execute(
                         "SELECT n.line_end FROM files f JOIN nodes n ON n.file_id = f.file_id "
                         "WHERE f.path = ? AND n.kind = ? AND n.line_start <= ? AND n.line_end >= ? "
                         "ORDER BY (n.line_end - n.line_start) ASC LIMIT 1",
                         (h.target_key, int(NodeKind.SYMBOL), ls, ls),
                     ).fetchone()
-                    if srow is not None and ls <= int(srow[0]) <= ls + 79:
+                    if srow is not None and ls <= int(srow[0]) <= ls + max_win:
                         req_le = max(req_le, int(srow[0]))
-            le = max(ls, min(ls + 79, req_le))
+            le = max(ls, min(ls + max_win, req_le))
 
             covered, sent_sha = (False, "")
             trimmed_overlap = False

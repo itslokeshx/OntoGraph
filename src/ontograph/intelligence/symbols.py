@@ -143,11 +143,12 @@ def _symbol_behavioral_rank(
 ) -> tuple[int, int, int, int, str, int]:
     """Prefer exact production implementations over tests/generated/stubs unless requested."""
     mk_pri = {"exact_key": 0, "exact_qualname": 1, "exact_short": 2, "partial": 3}.get(mk, 4)
-    cat = classify_source_path(str(m.file_path or ""))
+    m_path = str(m.file_path or "")
+    cat = classify_source_path(m_path)
     cat_pri = (
         0
         if (hint_category is not None and cat == hint_category)
-        else category_priority_rank(cat, prefer_tests=prefer_tests)
+        else category_priority_rank(m_path, prefer_tests=prefer_tests)
     )
     sub = str(m.subtype or "").lower()
     span = max(0, int(m.line_end) - int(m.line_start))
@@ -374,7 +375,11 @@ def find_symbols_detailed(
             elsewhere = _p1_find_symbol(snapshot, q, kind=kind, path_hint=None, limit=3)
             if elsewhere:
                 other_paths = sorted(
-                    {str(em.file_path) for em in elsewhere if em.file_path and em.file_path != path_hint}
+                    {
+                        str(em.file_path)
+                        for em in elsewhere
+                        if em.file_path and em.file_path != path_hint
+                    }
                 )[:3]
                 if other_paths:
                     notes.append(

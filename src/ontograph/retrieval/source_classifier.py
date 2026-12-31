@@ -318,7 +318,7 @@ def classify_source_path(
     ):
         return SourceCategory.FIXTURE_MOCK
 
-    # 4. Unit and integration tests across Python, JS/TS, Go, Java, Rust, C/C++, C#, Kotlin, PHP, Ruby.
+    # 4. Unit and integration tests across Python, JS/TS, Go, Java, Rust, C/C++, C#, Kt, PHP, Rb.
     if (
         any(seg in padded for seg in _TEST_SEGMENTS)
         or ".test." in base_low
@@ -359,6 +359,28 @@ def classify_source_path(
 
 def is_test_path(rel_path: str) -> bool:
     """Return True for unit/integration test files across supported languages."""
+    from ontograph.context_packing.p3_policy import active_p3_policy
+
+    if not active_p3_policy().source_classification:
+        low = "/" + rel_path.replace("\\", "/").lower()
+        base = low.rsplit("/", 1)[-1]
+        return (
+            any(
+                seg in low
+                for seg in (
+                    "/tests/",
+                    "/test/",
+                    "/__tests__/",
+                    "/spec/",
+                    "/specs/",
+                    "/testing/",
+                )
+            )
+            or base.startswith("test_")
+            or ".test." in base
+            or ".spec." in base
+            or base.endswith("_test.py")
+        )
     return classify_source_path(rel_path) == SourceCategory.TEST
 
 
@@ -411,12 +433,15 @@ def category_priority_rank(
     *,
     header_sample: str | None = None,
     prefer_types: bool = False,
+    prefer_tests: bool = False,
 ) -> int:
     """Return sort priority (lower is better) for disambiguation and ranking."""
     if not rel_path:
         return 4
     cat = classify_source_path(rel_path, header_sample=header_sample)
     if cat == SourceCategory.PRODUCTION:
+        return 0
+    if cat == SourceCategory.TEST and prefer_tests:
         return 0
     if cat == SourceCategory.TYPE_DECLARATION:
         return 0 if prefer_types else 1

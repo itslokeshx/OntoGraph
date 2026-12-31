@@ -217,7 +217,7 @@ def _is_safe_code_member_access(prefix_or_sep: str, val: str, *, key_name: str =
 
 
 def is_benign_secret_or_type(prefix_or_sep: str, val: str, *, key_name: str = "") -> bool:
-    """Return True for benign sentinels, unquoted type annotations, or symmetric code field copies."""
+    """Return True for benign sentinels, unquoted type annotations, or symmetric field copies."""
     if val.startswith("[REDACTED"):
         return True
     core = val.rstrip("),}];:").lower()

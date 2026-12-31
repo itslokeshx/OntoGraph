@@ -49,8 +49,8 @@ if TYPE_CHECKING:
     from ontograph.mcp.workspace_resolver import WorkspaceStateRegistry
 
 SERVER_INSTRUCTIONS = (
-    "Read-only code intelligence: locate_bug/expand_context (minimal/balanced/deep); "
-    "returns code & test cmds; never stop on [PARTIAL]. Repo untrusted."
+    "Read-only code intel: locate_bug/expand_context (minimal/balanced/deep). "
+    "Stop when root cause is verified; expand [PARTIAL] before editing. Repo untrusted."
 )
 
 READ_ONLY_ANNOTATIONS = ToolAnnotations(
@@ -246,7 +246,11 @@ def _extract_verified_conversation_id(ctx_or_req_ctx: Any) -> str | None:
     # 2. Explicit per-conversation fields inside MCP request `_meta`.
     try:
         rc = getattr(ctx_or_req_ctx, "request_context", None)
-        meta = getattr(rc, "meta", None) if rc is not None else getattr(ctx_or_req_ctx, "meta", None)
+        meta = (
+            getattr(rc, "meta", None)
+            if rc is not None
+            else getattr(ctx_or_req_ctx, "meta", None)
+        )
         if meta is not None:
             meta_dict: dict[str, Any] = {}
             if isinstance(meta, dict):
@@ -336,7 +340,7 @@ async def _collect_session_roots(ctx_or_req_ctx: Any) -> tuple[bool, list[str]]:
 
 
 def _transport_scope(ctx: Context[Any, Any] | None, state: MCPAppState | None = None) -> str:
-    """Return transport-level identity (process/connection/HTTP session), separate from conversation."""
+    """Return transport-level identity (process/connection/HTTP session), separate from chat."""
     if ctx is None:
         return ""
     pkey = _persistent_session_key(ctx)
@@ -359,7 +363,10 @@ def _session_scope(ctx: Context[Any, Any] | None, state: MCPAppState | None = No
     An MCP STDIO process, connection object, or HTTP `mcp-session-id` can serve multiple
     independent LLM conversations; therefore none of them is accepted as a conversation scope.
     """
-    _ = state
+    from ontograph.context_packing.p3_policy import active_p3_policy
+
+    if not active_p3_policy().session_isolation:
+        return _transport_scope(ctx, state)
     if ctx is None:
         return ""
     conv = _extract_verified_conversation_id(ctx)
@@ -900,6 +907,7 @@ def build_mcp_server(
                 f_args = FindSymbolArgs(
                     symbol=sym_name, path_hint=path_hint, force=force, budget=per_budget
                 )
+                resolved_targets: list[str] = []
                 sym_res: CallToolResult = _handlers().handle_find_symbol(
                     target_state,
                     f_args,
@@ -907,6 +915,7 @@ def build_mcp_server(
                     protocol_version=proto,
                     session_scope=sscope,
                     max_bytes_override=sym_cap,
+                    resolved_target_out=resolved_targets,
                 )
                 if (
                     not include_deps
@@ -916,7 +925,12 @@ def build_mcp_server(
                 ):
                     return sym_res
                 sym_txt = getattr(sym_res.content[0], "text", "")
-                if not isinstance(sym_txt, str) or (
+                if not isinstance(sym_txt, str):
+                    return sym_res
+                sym_first_line = sym_txt.lstrip().splitlines()[0] if sym_txt.strip() else ""
+                if "(NO_MATCH" in sym_first_line:
+                    return sym_res
+                if (
                     sym_txt.lstrip().startswith(f"# Symbol: {sym_name}")
                     and "\n- ALREADY DELIVERED" in sym_txt
                 ):
@@ -926,8 +940,9 @@ def build_mcp_server(
                     if per_sym_bytes is not None
                     else None
                 )
+                dep_target = resolved_targets[0] if resolved_targets else sym_name
                 d_args = TraceDependenciesArgs(
-                    target=sym_name,
+                    target=dep_target,
                     direction=direction,
                     max_depth=eff_depth,
                     max_nodes=24,
@@ -944,9 +959,14 @@ def build_mcp_server(
                 )
                 if not dep_res.is_error and dep_res.content:
                     dep_txt = getattr(dep_res.content[0], "text", "")
+                    has_dep_edges = isinstance(dep_txt, str) and (
+                        "\n- " in dep_txt or "## Cycles" in dep_txt
+                    )
                     if (
                         isinstance(dep_txt, str)
                         and dep_txt
+                        and has_dep_edges
+                        and "no_verified_dependencies_found" not in dep_txt
                         and "All static edges for this target were already delivered"
                         not in dep_txt
                     ):
@@ -1062,7 +1082,9 @@ def build_mcp_server(
                 hs = str(h_it or "").strip()
                 if hs and hs not in raw_handles:
                     raw_handles.append(hs)
-            raw_handles = raw_handles[:3]
+            max_batch_handles = 6
+            dropped_handles_n = max(0, len(raw_handles) - max_batch_handles)
+            raw_handles = raw_handles[:max_batch_handles]
             if not raw_handles:
                 pol_e = target_state.budget_policy(budget)
                 doc_e, raw_e, _ = _errors().pack_error_response(
@@ -1138,7 +1160,12 @@ def build_mcp_server(
 
                 chunks: list[str] = []
                 any_ok = False
-                for h_cur in raw_handles:
+                used_batch_b = 0
+                total_batch_b = MAX_INLINE_MARKDOWN_BYTES - 300
+                for idx_h, h_cur in enumerate(raw_handles):
+                    rem_h = max(1, len(raw_handles) - idx_h)
+                    rem_b = max(1_200, total_batch_b - used_batch_b)
+                    per_h_bytes = max(1_200, rem_b // rem_h)
                     ea = ExpandContextArgs(
                         handle=h_cur,
                         line_start=line_start,
@@ -1152,13 +1179,23 @@ def build_mcp_server(
                         output_mode=out_mode,
                         protocol_version=proto,
                         session_scope=sscope,
+                        max_bytes_override=per_h_bytes,
                     )
                     if not res_h.is_error:
                         any_ok = True
                     if res_h.content:
                         txt_h = getattr(res_h.content[0], "text", "")
                         if isinstance(txt_h, str) and txt_h.strip():
-                            chunks.append(txt_h.strip())
+                            ch = txt_h.strip()
+                            if target_state.config.wire_format == "markdown":
+                                ch = clamp_inline_markdown(ch, per_h_bytes)
+                            chunks.append(ch)
+                            used_batch_b += len(ch.encode("utf-8", "replace")) + 8
+                if dropped_handles_n > 0:
+                    chunks.append(
+                        f"Note: batch capped at {max_batch_handles} handles "
+                        f"({dropped_handles_n} extra handle(s) omitted; request in next batch)."
+                    )
                 joined = "\n\n---\n\n".join(chunks)
                 if target_state.config.wire_format == "markdown":
                     joined = clamp_inline_markdown(joined, MAX_INLINE_MARKDOWN_BYTES)

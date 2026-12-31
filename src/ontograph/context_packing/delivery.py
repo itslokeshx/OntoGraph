@@ -50,7 +50,18 @@ def _span_survived_final_text(
     hdr_line = (
         final_rendered_text[idx:line_end_idx] if line_end_idx >= 0 else final_rendered_text[idx:]
     )
-    degraded_tags = ("[COMPACTED", "[FOLDED", "[REDACTED", "[PARTIAL", "[STALE", ", COMPACTED", ", FOLDED", ", REDACTED", ", PARTIAL", ", STALE")
+    degraded_tags = (
+        "[COMPACTED",
+        "[FOLDED",
+        "[REDACTED",
+        "[PARTIAL",
+        "[STALE",
+        ", COMPACTED",
+        ", FOLDED",
+        ", REDACTED",
+        ", PARTIAL",
+        ", STALE",
+    )
     if any(tag in hdr_line for tag in degraded_tags):
         return True, True
     # Confirm the span was not truncated mid-block by clamp_inline_markdown.
@@ -65,7 +76,11 @@ def _span_survived_final_text(
     if fence_close < 0:
         return False, True
     rendered_body = tail_block[after_open + 1 : fence_close]
-    if "... [truncated;" in rendered_body or "/* ... " in rendered_body or "# ... " in rendered_body:
+    if (
+        "... [truncated;" in rendered_body
+        or "/* ... " in rendered_body
+        or "# ... " in rendered_body
+    ):
         return True, True
     raw_lines = raw_excerpt.splitlines()
     if len(rendered_body.splitlines()) != len(raw_lines):

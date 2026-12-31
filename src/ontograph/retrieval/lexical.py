@@ -17,6 +17,36 @@ from typing import Any
 
 from ontograph.extractors.web import normalize_route
 from ontograph.graph.ontology import NodeKind
+from ontograph.retrieval.source_classifier import (
+    SourceCategory as SourceCategory,
+)
+from ontograph.retrieval.source_classifier import (
+    category_priority_rank as category_priority_rank,
+)
+from ontograph.retrieval.source_classifier import (
+    classify_source_path as classify_source_path,
+)
+from ontograph.retrieval.source_classifier import (
+    is_doc_path as is_doc_path,
+)
+from ontograph.retrieval.source_classifier import (
+    is_example_or_tutorial_path as is_example_or_tutorial_path,
+)
+from ontograph.retrieval.source_classifier import (
+    is_fixture_or_mock_path as is_fixture_or_mock_path,
+)
+from ontograph.retrieval.source_classifier import (
+    is_generated_path as is_generated_path,
+)
+from ontograph.retrieval.source_classifier import (
+    is_test_path as is_test_path,
+)
+from ontograph.retrieval.source_classifier import (
+    is_vendor_or_example_path as is_vendor_or_example_path,
+)
+from ontograph.retrieval.source_classifier import (
+    query_wants_category as query_wants_category,
+)
 from ontograph.snapshots import SnapshotHandle
 from ontograph.storage.source_store import line_starts_from_bytes
 
@@ -1209,19 +1239,6 @@ def run_fts_bm25(
         all_bm25_by_id=all_bm25_by_id,
     )
 
-
-from ontograph.retrieval.source_classifier import (
-    SourceCategory,
-    category_priority_rank,
-    classify_source_path,
-    is_doc_path,
-    is_example_or_tutorial_path,
-    is_fixture_or_mock_path,
-    is_generated_path,
-    is_test_path,
-    is_vendor_or_example_path,
-    query_wants_category,
-)
 
 _EXAMPLE_QUERY_TERMS: frozenset[str] = frozenset(
     {"docs_src", "example", "examples", "sample", "samples", "tutorial", "tutorials"}

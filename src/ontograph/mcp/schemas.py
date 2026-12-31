@@ -199,7 +199,7 @@ class TraceDependenciesArgs(_StrictInput):
 class ExpandContextArgs(_StrictInput):
     handle: str | None = Field(default=None, min_length=4, max_length=128)
     id: str | None = Field(default=None, min_length=4, max_length=128)
-    ids: list[str] | None = Field(default=None, max_length=4)
+    ids: list[str] | None = Field(default=None, max_length=6)
     line_start: int | None = Field(default=None, ge=1)
     line_end: int | None = Field(default=None, ge=1)
     max_items: int = Field(default=20, ge=1, le=50)

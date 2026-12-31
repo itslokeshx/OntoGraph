@@ -529,8 +529,10 @@ def _attach_continuation(
     raw: bytes,
     cont: list[str],
     pol: BudgetPolicy,
+    *,
+    cont_meta: list[dict[str, Any]] | None = None,
 ) -> tuple[dict[str, Any], bytes]:
-    """Attach bounded opaque continuation handles while keeping `tok.b`/`tok.t` exact."""
+    """Attach bounded opaque continuation handles (plus optional labels) with exact `tok`."""
     if not cont:
         return doc, raw
     existing = list(doc.get("cont", [])) if isinstance(doc.get("cont"), list) else []
@@ -538,9 +540,28 @@ def _attach_continuation(
     for tok in [*existing, *cont]:
         if tok not in merged:
             merged.append(tok)
+    meta_by_h: dict[str, dict[str, Any]] = {}
+    if isinstance(doc.get("cont_meta"), list):
+        for cm in doc["cont_meta"]:
+            if isinstance(cm, dict) and cm.get("h"):
+                meta_by_h[str(cm["h"])] = cm
+    if cont_meta:
+        for cm in cont_meta:
+            if isinstance(cm, dict) and cm.get("h"):
+                meta_by_h[str(cm["h"])] = cm
     for n in range(min(8, len(merged)), 0, -1):
         cand = dict(doc)
-        cand["cont"] = merged[:n]
+        chosen_h = merged[:n]
+        cand["cont"] = chosen_h
+        if meta_by_h:
+            ordered_meta = [meta_by_h[h] for h in chosen_h if h in meta_by_h]
+            if ordered_meta:
+                cand["cont_meta"] = ordered_meta
+                new_doc, new_raw, _est, fits = finalize_with_accounting(cand, pol)
+                if fits:
+                    return new_doc, new_raw
+                cand = dict(doc)
+                cand["cont"] = chosen_h
         new_doc, new_raw, _est, fits = finalize_with_accounting(cand, pol)
         if fits:
             return new_doc, new_raw
@@ -584,9 +605,12 @@ def _effective_session_scope(
     state: MCPAppState, session_scope: str, workspace_id: str, principal_id: str | None
 ) -> str:
     """Bind verified MCP conversation scope to the current ledger visibility epoch (P.3.1)."""
+    from ontograph.context_packing.p3_policy import active_p3_policy
     from ontograph.mcp.server import is_verified_conversation_scope
 
-    if not is_verified_conversation_scope(session_scope) or not workspace_id:
+    if not workspace_id or not session_scope:
+        return ""
+    if active_p3_policy().session_isolation and not is_verified_conversation_scope(session_scope):
         return ""
     try:
         from ontograph.intelligence.session_ledger import resolve_session_identity
@@ -1025,15 +1049,9 @@ def _build_bug_evidence_bundle(
             q_terms
             & {"docs_src", "example", "examples", "sample", "samples", "tutorial", "tutorials"}
         ) or any(is_example_or_tutorial_path(ep) for ep in explicit_paths)
-        wants_tests = query_wants_category(q_terms, SourceCategory.TEST) or any(
-            is_test_path(ep) for ep in explicit_paths
-        )
-        wants_gen = query_wants_category(q_terms, SourceCategory.GENERATED) or any(
-            classify_source_path(ep) == SourceCategory.GENERATED for ep in explicit_paths
-        )
-        wants_fix = query_wants_category(q_terms, SourceCategory.FIXTURE_MOCK) or any(
-            classify_source_path(ep) == SourceCategory.FIXTURE_MOCK for ep in explicit_paths
-        )
+        wants_tests = query_wants_category(q_terms, explicit_paths, SourceCategory.TEST)
+        wants_gen = query_wants_category(q_terms, explicit_paths, SourceCategory.GENERATED)
+        wants_fix = query_wants_category(q_terms, explicit_paths, SourceCategory.FIXTURE_MOCK)
         rank_pool_cap = 10 if p3.causal_evidence else 5
         raw_paths = [
             state.authorizer.validate_relative_path(c.path)
@@ -1266,7 +1284,11 @@ def _build_bug_evidence_bundle(
                 and cand_rank_map.get(choice.path, 99) > (4 if p3.causal_evidence else 2)
                 and idx_c >= (3 if p3.causal_evidence else 2)
                 and choice.score
-                < (primary_choice.score * (0.30 if p3.causal_evidence else 0.45) if primary_choice else 0.0)
+                < (
+                    primary_choice.score * (0.30 if p3.causal_evidence else 0.45)
+                    if primary_choice
+                    else 0.0
+                )
             ):
                 continue
             if scopes is not None and choice.path not in scopes:
@@ -1677,7 +1699,11 @@ def _build_bug_evidence_bundle(
 
             seed_set_p = set(top_paths[: (3 if p3.causal_evidence else 2)])
             existing_keys = {pc.key for pc in plan_candidates}
-            max_xfile = (4 if deep_budget else 3) if p3.causal_evidence else (2 if deep_budget else 1)
+            max_xfile = (
+                (4 if deep_budget else 3)
+                if p3.causal_evidence
+                else (2 if deep_budget else 1)
+            )
             xfile_added = 0
             xfile_seen: set[tuple[str, str]] = set()
             for sq, sp, rname, dq, dp, ev_kind in ctx_edges:
@@ -1970,7 +1996,10 @@ def _build_bug_evidence_bundle(
             other_rank_lim = 6 if p3.request_cost_planner else 3
             other_adds_novel = any(
                 bool((c.concepts & non_gen_q) - prim_cand_obj.concepts)
-                and (not p3.request_cost_planner or c.source_category == SourceCategory.PRODUCTION.value)
+                and (
+                    not p3.request_cost_planner
+                    or c.source_category == SourceCategory.PRODUCTION.value
+                )
                 for c in plan_candidates
                 if c.path != prim_cand_obj.path and c.file_rank <= other_rank_lim
             )
@@ -2883,19 +2912,37 @@ def handle_locate_bug(
                             )
                         )
 
+        from ontograph.context_packing.p3_policy import active_p3_policy
+
+        p3_loc = active_p3_policy()
         fam_id = state.expansions.new_family_id()
         entries: list[tuple[str, str, str, dict[str, Any] | None]] = []
-        for path in dict.fromkeys([*scopes, *[c.path for c in loc.candidates[:4]]]):
+        entry_meta_rows: list[dict[str, Any]] = []
+        win_span = 79 if p3_loc.mcp_ergonomics else 39
+        cand_lim_cont = 6 if p3_loc.mcp_ergonomics else 4
+        for path in dict.fromkeys([*scopes, *[c.path for c in loc.candidates[:cand_lim_cont]]]):
             if not path or is_secret_relative_path(path):
                 continue
-            start, end = scopes.get(path, (1, 20))
+            start, end = scopes.get(path, (1, 1 + win_span))
+            prim_span = extra_spans.get(path, [None])[0]
+            sym_nm = prim_span.qualname if prim_span is not None and prim_span.qualname else ""
+            reason_lbl = "unexpanded ranked file"
             if path in delivered:
                 first, last = delivered[path]
                 if path in delivered_folded:
-                    meta_f = {"line_start": first, "line_end": min(first + 79, last)}
+                    fold_span = 119 if p3_loc.mcp_ergonomics else 79
+                    meta_f = {"line_start": first, "line_end": min(first + fold_span, last)}
                     entries.append(("source_excerpt", path, f"folded:{path}", meta_f))
+                    entry_meta_rows.append(
+                        {
+                            "k": "src",
+                            "p": path,
+                            "l": [meta_f["line_start"], meta_f["line_end"]],
+                            **({"sym": sym_nm[:48]} if sym_nm else {}),
+                            "r": "unfold omitted lines",
+                        }
+                    )
                     continue
-                prim_span = extra_spans.get(path, [None])[0]
                 if (
                     path in eof_paths
                     and first == 1
@@ -2904,15 +2951,28 @@ def handle_locate_bug(
                 ):
                     continue
                 if first > start:
-                    start, end = max(start, first - 40), first - 1
+                    start, end = max(start, first - (win_span + 1)), first - 1
+                    reason_lbl = "earlier lines"
                 elif last < end:
                     start = last + 1
+                    reason_lbl = "remaining lines"
                 elif delivered_complete.get(path):
                     continue
                 else:
-                    start, end = last + 1, last + 12
-            meta = {"line_start": start, "line_end": min(start + 39, end)}
+                    start, end = last + 1, last + (40 if p3_loc.mcp_ergonomics else 12)
+                    reason_lbl = "following lines"
+            req_le = min(start + win_span, end) if end >= start else start + win_span
+            meta = {"line_start": start, "line_end": req_le}
             entries.append(("source_excerpt", path, f"suspect:{path}", meta))
+            entry_meta_rows.append(
+                {
+                    "k": "src",
+                    "p": path,
+                    "l": [start, req_le],
+                    **({"sym": sym_nm[:48]} if sym_nm else {}),
+                    "r": reason_lbl,
+                }
+            )
         if isinstance(loc.input_summary, dict) and (
             loc.input_summary.get("is_bug_diagnostic") or not entries
         ):
@@ -2923,6 +2983,9 @@ def handle_locate_bug(
                     "diagnostic summary",
                     {"evidence": loc.input_summary},
                 )
+            )
+            entry_meta_rows.append(
+                {"k": "diag", "p": "diagnostic", "r": "parsed diagnostic summary"}
             )
         cont = (
             state.register_handles(
@@ -2936,12 +2999,17 @@ def handle_locate_bug(
             if loc.snapshot_id
             else []
         )
+        cont_meta_loc: list[dict[str, Any]] | None = None
+        if p3_loc.mcp_ergonomics and cont and len(cont) == len(entry_meta_rows):
+            cont_meta_loc = [
+                {"h": tok, **row} for tok, row in zip(cont, entry_meta_rows, strict=False)
+            ]
 
         if eff_loc_scope and loc.snapshot_id and loc.generation > 0:
             state.pin_session_generation(
                 eff_loc_scope, generation=loc.generation, snapshot_id=loc.snapshot_id
             )
-        doc, raw = _attach_continuation(doc, raw, cont, pack_pol)
+        doc, raw = _attach_continuation(doc, raw, cont, pack_pol, cont_meta=cont_meta_loc)
         res_tool = format_call_tool_result(
             doc,
             raw,
@@ -3069,6 +3137,7 @@ def handle_find_symbol(
     protocol_version: str | None = None,
     session_scope: str = "",
     max_bytes_override: int | None = None,
+    resolved_target_out: list[str] | None = None,
 ) -> CallToolResult:
     t0 = time.perf_counter()
     pol = state.budget_policy(args.budget)
@@ -3110,11 +3179,46 @@ def handle_find_symbol(
 
         if res.snapshot_id and res.matches:
             from ontograph.context_packing.excerpts import clip_lines_preserving_boundaries
+            from ontograph.context_packing.p3_policy import active_p3_policy
             from ontograph.context_packing.selection import _CONTAINER_SUBTYPES
             from ontograph.graph.ontology import NodeKind
+            from ontograph.graph.traversal import neighbors_for_node
+            from ontograph.intelligence.symbols import SEMANTIC_DEPENDENCY_RELATIONS
+            from ontograph.retrieval.source_classifier import SourceCategory, classify_source_path
 
+            p3_fs = active_p3_policy()
+            inline_target: Any | None = None
             if len(res.matches) == 1 and not res.ambiguous:
-                m0 = res.matches[0]
+                inline_target = res.matches[0]
+            elif p3_fs.symbol_correctness and len(res.matches) > 1:
+                # If exactly one executable production implementation exists alongside
+                # tests/generated/fixtures/mocks, inline that unique production body while
+                # still listing all matches honestly for transparency.
+                prod_exec = [
+                    m
+                    for m in res.matches
+                    if m.file_path
+                    and classify_source_path(m.file_path) == SourceCategory.PRODUCTION
+                    and m.subtype.lower()
+                    in ("function", "method", "async_function", "constructor")
+                ]
+                prod_any = [
+                    m
+                    for m in res.matches
+                    if m.file_path
+                    and classify_source_path(m.file_path) == SourceCategory.PRODUCTION
+                ]
+                if len(prod_exec) == 1 and len(prod_any) == 1:
+                    inline_target = prod_exec[0]
+            if resolved_target_out is not None:
+                tgt_m = inline_target or (res.matches[0] if len(res.matches) == 1 else None)
+                if tgt_m is None and safe_hint and res.matches:
+                    tgt_m = res.matches[0]
+                if tgt_m is not None and tgt_m.symbol_key:
+                    resolved_target_out.append(str(tgt_m.symbol_key))
+
+            if inline_target is not None:
+                m0 = inline_target
                 if (
                     m0.file_path
                     and not is_secret_relative_path(m0.file_path)
@@ -3199,7 +3303,12 @@ def handle_find_symbol(
                                     raw_lines = (sl.text or "").splitlines()
                                     if raw_lines:
                                         sym_shas[m0.file_path] = sl.sha256
-                                        ex_cap = min(2400, max(256, pol.max_bytes - 450))
+                                        sym_ceiling = (
+                                            (4200 if pol.max_bytes >= 8000 else 3400)
+                                            if p3_fs.mcp_ergonomics
+                                            else 2400
+                                        )
+                                        ex_cap = min(sym_ceiling, max(256, pol.max_bytes - 450))
                                         c_ls, c_le, c_txt, c_red, c_cut, c_inc = (
                                             clip_lines_preserving_boundaries(
                                                 raw_lines, 1, len(raw_lines), ex_cap
@@ -3224,56 +3333,112 @@ def handle_find_symbol(
                         finally:
                             snap_s.close()
 
-            for m in res.matches[:4]:
-                if m.file_path and is_secret_relative_path(m.file_path):
-                    continue
-                mh: dict[str, str] = {}
-                if m.symbol_key:
-                    ref_toks = state.register_handles(
-                        workspace_id=res.workspace_id,
-                        generation=res.generation,
-                        snapshot_id=res.snapshot_id,
-                        principal_id=principal,
-                        entries=[
-                            ("symbol_neighbors", m.symbol_key, f"neighbors:{m.qualname}", None)
-                        ],
-                        family_id=fam_id,
-                    )
-                    if ref_toks:
-                        mh["refs_exp"] = ref_toks[0]
-                        cont.append(ref_toks[0])
-                sp_del = match_excerpts.get(m.node_id)
-                need_src = (
-                    m.file_path is not None
-                    and m.node_id not in already_delivered_ids
-                    and (sp_del is None or not sp_del.complete)
-                )
-                if need_src and m.file_path is not None:
-                    if sp_del is not None and sp_del.line_end < m.line_end:
-                        s_ls = sp_del.line_end + 1
-                        s_le = min(m.line_end, s_ls + 39)
-                    else:
-                        s_ls = max(1, m.line_start)
-                        s_le = max(s_ls, min(m.line_end or (s_ls + 39), s_ls + 39))
-                    src_toks = state.register_handles(
-                        workspace_id=res.workspace_id,
-                        generation=res.generation,
-                        snapshot_id=res.snapshot_id,
-                        principal_id=principal,
-                        entries=[
-                            (
-                                "source_excerpt",
-                                m.file_path,
-                                f"source:{m.qualname}",
-                                {"line_start": s_ls, "line_end": s_le},
+            snap_nb: Any | None = None
+            if p3_fs.mcp_ergonomics:
+                try:
+                    snap_nb, _ = state.open_snapshot(check_live=False)
+                except Exception:
+                    snap_nb = None
+            try:
+                cont_meta_fs: list[dict[str, Any]] = []
+                sym_win_step = 119 if p3_fs.mcp_ergonomics else 39
+                for m in res.matches[:4]:
+                    if m.file_path and is_secret_relative_path(m.file_path):
+                        continue
+                    mh: dict[str, str] = {}
+                    has_neighbors = True
+                    if (
+                        p3_fs.mcp_ergonomics
+                        and snap_nb is not None
+                        and snap_nb.snapshot_id == res.snapshot_id
+                        and snap_nb.graph is not None
+                    ):
+                        try:
+                            nbr_probe = neighbors_for_node(
+                                snap_nb.graph,
+                                int(m.node_id),
+                                direction="both",
+                                relations=set(SEMANTIC_DEPENDENCY_RELATIONS),
+                                limit=1,
                             )
-                        ],
-                        family_id=fam_id,
+                            has_neighbors = bool(nbr_probe)
+                        except Exception:
+                            has_neighbors = True
+                    if m.symbol_key and has_neighbors:
+                        ref_toks = state.register_handles(
+                            workspace_id=res.workspace_id,
+                            generation=res.generation,
+                            snapshot_id=res.snapshot_id,
+                            principal_id=principal,
+                            entries=[
+                                ("symbol_neighbors", m.symbol_key, f"neighbors:{m.qualname}", None)
+                            ],
+                            family_id=fam_id,
+                        )
+                        if ref_toks:
+                            mh["refs_exp"] = ref_toks[0]
+                            cont.append(ref_toks[0])
+                            cont_meta_fs.append(
+                                {
+                                    "h": ref_toks[0],
+                                    "k": "deps",
+                                    "p": m.file_path or "",
+                                    "sym": m.qualname[:48],
+                                    "r": "callers/callees",
+                                }
+                            )
+                    sp_del = match_excerpts.get(m.node_id)
+                    need_src = (
+                        m.file_path is not None
+                        and m.node_id not in already_delivered_ids
+                        and (sp_del is None or not sp_del.complete)
                     )
-                    if src_toks:
-                        mh["src_exp"] = src_toks[0]
-                if mh:
-                    match_handles[m.node_id] = mh
+                    if need_src and m.file_path is not None:
+                        if sp_del is not None and sp_del.line_end < m.line_end:
+                            s_ls = sp_del.line_end + 1
+                            s_le = min(m.line_end, s_ls + sym_win_step)
+                        else:
+                            s_ls = max(1, m.line_start)
+                            s_le = max(
+                                s_ls,
+                                min(m.line_end or (s_ls + sym_win_step), s_ls + sym_win_step),
+                            )
+                        src_toks = state.register_handles(
+                            workspace_id=res.workspace_id,
+                            generation=res.generation,
+                            snapshot_id=res.snapshot_id,
+                            principal_id=principal,
+                            entries=[
+                                (
+                                    "source_excerpt",
+                                    m.file_path,
+                                    f"source:{m.qualname}",
+                                    {"line_start": s_ls, "line_end": s_le},
+                                )
+                            ],
+                            family_id=fam_id,
+                        )
+                        if src_toks:
+                            mh["src_exp"] = src_toks[0]
+                            cont_meta_fs.append(
+                                {
+                                    "h": src_toks[0],
+                                    "k": "src",
+                                    "p": m.file_path,
+                                    "l": [s_ls, s_le],
+                                    "sym": m.qualname[:48],
+                                    "r": (
+                                        "remaining body"
+                                        if sp_del is not None
+                                        else "definition body"
+                                    ),
+                                }
+                            )
+                    if mh:
+                        match_handles[m.node_id] = mh
+            finally:
+                if snap_nb is not None:
+                    snap_nb.close()
 
         doc, raw, _ = pack_symbol_lookup(
             res,
@@ -3283,7 +3448,13 @@ def handle_find_symbol(
             match_handles=match_handles,
             already_delivered_ids=already_delivered_ids,
         )
-        doc, raw = _attach_continuation(doc, raw, cont, pol)
+        doc, raw = _attach_continuation(
+            doc,
+            raw,
+            cont,
+            pol,
+            cont_meta=cont_meta_fs if (res.snapshot_id and res.matches and cont) else None,
+        )
         res_fs = format_call_tool_result(
             doc,
             raw,
@@ -3438,28 +3609,7 @@ def handle_trace_dependencies(
                 check_live=args.check_live,
             )
             principal = _authorize_caller(state, tr.workspace_id)
-            edge_meta: dict[str, Any] | None = (
-                {"relations": [r.name for r in rels]} if rels else None
-            )
-            edge_entries: list[tuple[str, str, str, dict[str, Any] | None]] = [
-                ("dependency_edges", str(sm["symbol_key"]), "extra edges", edge_meta)
-                for sm in tr.seed_matches[:1]
-                if sm.get("symbol_key")
-                and not (sm.get("file_path") and is_secret_relative_path(str(sm["file_path"])))
-            ]
             fam_id = state.expansions.new_family_id()
-            cont = (
-                state.register_handles(
-                    workspace_id=tr.workspace_id,
-                    generation=tr.generation,
-                    snapshot_id=tr.snapshot_id,
-                    principal_id=principal,
-                    entries=edge_entries,
-                    family_id=fam_id,
-                )
-                if tr.snapshot_id
-                else []
-            )
             all_edges_sent = False
             eff_td_scope = _effective_session_scope(
                 state, session_scope, tr.workspace_id, principal
@@ -3490,23 +3640,54 @@ def handle_trace_dependencies(
             doc, raw, _ = pack_dependency_trace(
                 tr, pol, all_edges_already_sent=all_edges_sent
             )
-            doc, raw = _attach_continuation(doc, raw, cont, pol)
-            if tr.snapshot_id:
-                record_packed_delivery(
-                    state.expansions,
-                    doc,
-                    raw,
+            from ontograph.context_packing.p3_policy import active_p3_policy
+
+            p3_td = active_p3_policy()
+            packed_edge_n = len(doc.get("edges", ())) if isinstance(doc.get("edges"), list) else 0
+            need_dep_cont = (
+                bool(tr.truncated or len(tr.edges) > packed_edge_n)
+                if p3_td.mcp_ergonomics
+                else True
+            )
+            edge_meta: dict[str, Any] | None = (
+                {"relations": [r.name for r in rels]} if rels else None
+            )
+            edge_entries: list[tuple[str, str, str, dict[str, Any] | None]] = (
+                [
+                    ("dependency_edges", str(sm["symbol_key"]), "extra edges", edge_meta)
+                    for sm in tr.seed_matches[:1]
+                    if sm.get("symbol_key")
+                    and not (sm.get("file_path") and is_secret_relative_path(str(sm["file_path"])))
+                ]
+                if need_dep_cont
+                else []
+            )
+            cont = (
+                state.register_handles(
                     workspace_id=tr.workspace_id,
+                    generation=tr.generation,
                     snapshot_id=tr.snapshot_id,
                     principal_id=principal,
+                    entries=edge_entries,
                     family_id=fam_id,
-                    mirror_default_scope=False,
-                    session_scope=eff_td_scope,
-                    ledger_session_scope=session_scope if eff_td_scope else "",
-                    session_ledger=state.session_ledger,
-                    workspace_root=state.authorizer.root,
-                    snapshot_gen=tr.generation,
                 )
+                if (tr.snapshot_id and edge_entries)
+                else []
+            )
+            cont_meta_td = (
+                [
+                    {
+                        "h": cont[0],
+                        "k": "deps",
+                        "p": str(tr.seed_matches[0].get("file_path") or ""),
+                        "sym": str(tr.seed_matches[0].get("qualname") or target)[:48],
+                        "r": "more dependency edges",
+                    }
+                ]
+                if (p3_td.mcp_ergonomics and cont and tr.seed_matches)
+                else None
+            )
+            doc, raw = _attach_continuation(doc, raw, cont, pol, cont_meta=cont_meta_td)
 
         log_event(
             state.logger,
@@ -3525,6 +3706,28 @@ def handle_trace_dependencies(
             wire_format=state.config.wire_format,
             max_bytes=pol.max_bytes,
         )
+        if args.mode != "impact" and tr.snapshot_id:
+            td_final_txt = (
+                str(getattr(res_td.content[0], "text", ""))
+                if (res_td.content and state.config.wire_format == "markdown")
+                else None
+            )
+            record_packed_delivery(
+                state.expansions,
+                doc,
+                raw,
+                workspace_id=tr.workspace_id,
+                snapshot_id=tr.snapshot_id,
+                principal_id=principal,
+                family_id=fam_id,
+                mirror_default_scope=False,
+                session_scope=eff_td_scope,
+                ledger_session_scope=session_scope if eff_td_scope else "",
+                session_ledger=state.session_ledger,
+                workspace_root=state.authorizer.root,
+                snapshot_gen=tr.generation,
+                final_rendered_text=td_final_txt,
+            )
         deliv_td = (
             len(str(getattr(res_td.content[0], "text", "")).encode("utf-8", "replace"))
             if res_td.content
@@ -3559,9 +3762,17 @@ def handle_expand_context(
     output_mode: OutputMode | None = None,
     protocol_version: str | None = None,
     session_scope: str = "",
+    max_bytes_override: int | None = None,
 ) -> CallToolResult:
     t0 = time.perf_counter()
     pol = state.budget_policy(args.budget)
+    if max_bytes_override is not None:
+        from ontograph.context_packing.budget import resolve_budget_policy
+
+        pol = resolve_budget_policy(
+            args.budget if args.budget is not None else state.config.default_budget,
+            max_bytes=min(pol.max_bytes, max(600, int(max_bytes_override))),
+        )
     mode = output_mode or state.config.output_mode
     try:
         principal: str | None = None

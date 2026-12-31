@@ -238,7 +238,13 @@ def cap_bug_markdown_doc(
     items = [dict(it) for it in doc.get("items", ()) if isinstance(it, dict)]
     trimmed["items"] = items
 
-    # Pass 0: drop optional ## Impact footer first when tight
+    # Pass 0: drop optional ## Impact footer and verbose continuation labels first when tight
+    if trimmed.get("cont_meta"):
+        trimmed.pop("cont_meta", None)
+        _mark_trimmed(trimmed, "cont_labels")
+        cand = _render(trimmed)
+        if len(cand.encode("utf-8", "replace")) <= eff_cap:
+            return trimmed, cand
     if trimmed.get("impact"):
         trimmed.pop("impact", None)
         _mark_trimmed(trimmed, "impact")
@@ -456,7 +462,8 @@ def _render_bug_localization_raw(
     elif prim_it is not None:
         out.append(
             "> Partial, compacted, redacted, or stale evidence below; "
-            "expand missing lines via expand_context before editing."
+            "expand missing lines via expand_context if needed to verify root cause "
+            "or before editing."
         )
 
     if doc.get("errs"):
@@ -680,6 +687,22 @@ def _render_bug_localization_raw(
     if doc.get("cont"):
         handles_s = ", ".join(str(c) for c in doc["cont"][:6])
         out.append(f'Expand handles (pass handle="..."): {handles_s}')
+        cmeta = doc.get("cont_meta")
+        if isinstance(cmeta, list) and cmeta:
+            for cm in cmeta[:6]:
+                if not isinstance(cm, dict) or not cm.get("h"):
+                    continue
+                hk = str(cm.get("k") or "src")
+                hp = str(cm.get("p") or "")
+                hl = cm.get("l")
+                lr = (
+                    f":L{hl[0]}-{hl[1]}"
+                    if isinstance(hl, list) and len(hl) == 2
+                    else ""
+                )
+                hsym = f" {cm['sym']}" if cm.get("sym") else ""
+                hr = f" ({cm['r']})" if cm.get("r") else ""
+                out.append(f"- {cm['h']} [{hk}] {hp}{lr}{hsym}{hr}".rstrip())
     return "\n".join(out)
 
 
@@ -894,6 +917,15 @@ def _render_dependency_trace(doc: dict[str, Any]) -> str:
         out.append(f"\nNote: {doc['note']}")
     if doc.get("cont"):
         out.append(f"Handles: {', '.join(str(c) for c in doc['cont'][:4])}")
+        cmeta = doc.get("cont_meta")
+        if isinstance(cmeta, list) and cmeta:
+            for cm in cmeta[:4]:
+                if isinstance(cm, dict) and cm.get("h"):
+                    hk = str(cm.get("k") or "deps")
+                    hp = str(cm.get("p") or "")
+                    hsym = f" {cm['sym']}" if cm.get("sym") else ""
+                    hr = f" ({cm['r']})" if cm.get("r") else ""
+                    out.append(f"- {cm['h']} [{hk}] {hp}{hsym}{hr}".rstrip())
     return "\n".join(out)
 
 
@@ -968,8 +1000,13 @@ def _render_expansion(doc: dict[str, Any]) -> str:
         p = str(data.get("path") or doc.get("key") or "")
         lns = data.get("lines", [1, 1])
         ls, le = (lns[0], lns[1]) if isinstance(lns, list) and len(lns) == 2 else (1, 1)
-        eof_tag = " [EOF]" if data.get("eof") else ""
-        out = [f"# {p}:{ls}-{le}{eof_tag}", *_code_fence(data["excerpt"], _lang_for_path(p))]
+        ex_flags: list[str] = []
+        if data.get("eof"):
+            ex_flags.append("EOF")
+        if doc.get("red") or "[REDACTED" in data["excerpt"]:
+            ex_flags.append("REDACTED")
+        ftag_e = f" [{', '.join(ex_flags)}]" if ex_flags else ""
+        out = [f"# {p}:{ls}-{le}{ftag_e}", *_code_fence(data["excerpt"], _lang_for_path(p))]
         return "\n".join(out)
     import json
 
