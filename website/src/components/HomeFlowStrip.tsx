@@ -34,8 +34,8 @@ const FLOW_STEPS = [
     code: "05",
     label: "Agent",
     sub: "Compact inline delivery",
-    detail: "Streams grounded evidence over a 3-tool compact MCP schema alongside automatic terminal log compression.",
-    metric: "1,605 B tool catalog",
+    detail: "Streams grounded evidence over a 3-tool compact MCP schema alongside 6-handle batched expansion and terminal log compression.",
+    metric: "1,636 B tool catalog",
   },
 ];
 

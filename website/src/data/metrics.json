@@ -6,7 +6,12 @@
     "reports/phase06_research/r0_multiseed_and_controls.json",
     "reports/phase06_research/r1_gnn_lgb_fusion.json",
     "reports/phase06_research/frontier_upgrade_final_report.md",
-    "reports/phase07_universal/phase07_final_report.md"
+    "reports/phase07_universal/phase07_final_report.md",
+    "reports/phase_p2/acceptance_report.md",
+    "reports/phase_p3/acceptance_report.md",
+    "reports/phase_p3/generalization_report.md",
+    "reports/phase_p3/offline_ablation_results.json",
+    "results/"
   ],
   "held_out": {
     "denominator": 1892,
@@ -1079,13 +1084,102 @@
     },
     {
       "label": "Full profile (7 tools)",
-      "bytes": 5017,
-      "pct": 49.7
+      "bytes": 4135,
+      "pct": 40.9
     },
     {
       "label": "Compact profile (3 tools)",
-      "bytes": 2101,
-      "pct": 20.8
+      "bytes": 1636,
+      "pct": 16.2
+    }
+  ],
+  "phase_p3_offline_ablations": {
+    "source": "reports/phase_p3/offline_ablation_results.json",
+    "torch_loaded": false,
+    "tasks_count": 11,
+    "repos_count": 7,
+    "languages_count": 5,
+    "v0_baseline": {
+      "file_recall_at_1": 0.8182,
+      "file_recall_at_3": 0.9091,
+      "file_recall_at_5": 0.9091,
+      "causal_completeness": 0.8106,
+      "first_response_sufficient_rate": 0.0,
+      "mean_expected_followup_ops": 2.636,
+      "false_deduplication_rate": 0.9091,
+      "non_prod_inline_displacement_rate": 0.087,
+      "mean_evidence_bytes": 4102.5
+    },
+    "v7_combined": {
+      "file_recall_at_1": 0.9091,
+      "file_recall_at_3": 1.0,
+      "file_recall_at_5": 1.0,
+      "causal_completeness": 0.8439,
+      "first_response_sufficient_rate": 0.6364,
+      "mean_expected_followup_ops": 0.727,
+      "false_deduplication_rate": 0.0,
+      "non_prod_inline_displacement_rate": 0.0,
+      "mean_evidence_bytes": 4629.9,
+      "mean_cold_latency_ms": 403.84,
+      "mean_warm_latency_ms": 374.97,
+      "peak_rss_mib": 489.3
+    },
+    "ranker_isolation_v7": {
+      "compact_gnn_causal": 0.8439,
+      "compact_gnn_followups": 0.727,
+      "light_c1_causal": 0.828,
+      "light_c1_followups": 0.818
+    },
+    "edge_probes": {
+      "generated_heavy_prod_rank1": true,
+      "stale_edit_invalidates_dedup": true
+    }
+  },
+  "live_paired_gpt6_luna": [
+    {
+      "repo": "drizzle-orm",
+      "suite": "PR #13 paired (4v4)",
+      "native_total": 238875.0,
+      "ontograph_total": 142953.5,
+      "total_delta_pct": -40.16,
+      "native_fresh": 27641.8,
+      "ontograph_fresh": 14598.0,
+      "fresh_delta_pct": -47.19,
+      "native_requests": 14.0,
+      "ontograph_requests": 12.0,
+      "native_duration_s": 252.2,
+      "ontograph_duration_s": 118.4,
+      "duration_delta_pct": -53.04
+    },
+    {
+      "repo": "usememos/memos",
+      "suite": "Phase P.2 baseline (5v5)",
+      "native_total": 211399.2,
+      "ontograph_total": 226670.0,
+      "total_delta_pct": 7.22,
+      "native_fresh": 34365.6,
+      "ontograph_fresh": 20162.8,
+      "fresh_delta_pct": -41.33,
+      "native_requests": 8.4,
+      "ontograph_requests": 13.6,
+      "native_duration_s": 81.8,
+      "ontograph_duration_s": 187.6,
+      "duration_delta_pct": 129.29
+    },
+    {
+      "repo": "mealie #2808",
+      "suite": "Phase P.3 (5v5, results/mealine/)",
+      "native_total": 208218.4,
+      "ontograph_total": 192289.0,
+      "total_delta_pct": -7.65,
+      "native_fresh": 25076.6,
+      "ontograph_fresh": 21454.0,
+      "fresh_delta_pct": -14.45,
+      "native_requests": 12.0,
+      "ontograph_requests": 12.8,
+      "native_duration_s": 68.3,
+      "ontograph_duration_s": 101.8,
+      "duration_delta_pct": 49.03
     }
   ]
 }

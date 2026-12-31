@@ -23,15 +23,15 @@ const PAIRS = [
   {
     id: "repeat",
     problem: "Repeated investigation across turns re-reads code already seen earlier.",
-    solution: "Session-aware context reuse tracks delivered ranges and deduplicates follow-up queries.",
-    proof: "88.7% cache",
+    solution: "Verified conversation-scoped context reuse tracks delivered ranges and deduplicates follow-up queries without cross-session poisoning.",
+    proof: "0% false dedup",
   },
 ];
 
 const INVARIANTS = [
   { metric: "0", label: "External LLM calls or API keys" },
   { metric: "≤ 9.8 KiB", label: "Inline Markdown ceiling" },
-  { metric: "1,605 B", label: "Compact 3-tool MCP result" },
+  { metric: "1,636 B", label: "Compact 3-tool MCP result" },
   { metric: "0", label: "PyTorch imports on read path" },
 ];
 
