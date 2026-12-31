@@ -771,20 +771,22 @@ def retrieve_candidates(
             "AND symbol_role IN ("
             "'route_handler','repo_mutation','mutation_or_flow','validator',"
             "'constructor_validator','ui_handler','model_init'"
-            ") ORDER BY line_start ASC LIMIT 12",
+            ") ORDER BY line_start ASC",
             (fp,),
         ).fetchall()
+        # Keep only the highest-relevance role matches per file (never truncate by line number!).
+        file_promos: list[tuple[float, SymbolRef, list[int]]] = []
         for r in f_syms:
             sym = aux._row_to_symbol_ref(r)
             s_low = f"{sym.qualname} {sym.short_name}".lower()
-            op_match = any(op in s_low for op in intent.operations)
+            op_match = sum(1 for op in intent.operations if op in s_low)
             term_match = sum(1 for t in all_terms if len(t) >= 3 and t in s_low)
             if (
-                op_match
+                op_match > 0
                 or term_match >= 1
                 or sym.symbol_role in ("validator", "constructor_validator")
             ):
-                w_boost = 1.4 if op_match else 0.85
+                w_boost = 1.65 if op_match > 0 else 0.85
                 matched_sis = [
                     si
                     for si, cl in enumerate(symptom_list)
@@ -801,8 +803,17 @@ def retrieve_candidates(
                 ]
                 if not matched_sis:
                     matched_sis = sorted(file_symptoms.get(fp, set()))
-                for si in matched_sis or [0]:
-                    _add_sym_hit(sym, "file_role_promote", f_rank, w_boost, s_idx=si)
+                file_promos.append(
+                    (
+                        w_boost + 0.35 * op_match + 0.20 * term_match,
+                        sym,
+                        matched_sis or [0],
+                    )
+                )
+        file_promos.sort(key=lambda x: (-x[0], x[1].line_start))
+        for w_boost, sym, sis in file_promos[:6]:
+            for si in sis:
+                _add_sym_hit(sym, "file_role_promote", f_rank, w_boost, s_idx=si)
 
     # ------------------------------------------------------------------
     # Optional Frozen GNN File Prior (`v3_use_gnn=True`, trained file granularity!)
@@ -902,21 +913,48 @@ def retrieve_candidates(
     )
     ranked_syms = ranked_syms[:symbol_pool_limit]
 
-    # Partition seeds per independent symptom clause (guaranteeing fair slots per symptom!)
+    # Partition seeds per independent symptom clause (strictly respecting per-symptom hits!).
     n_symptoms = max(1, len(symptom_list))
+    symptom_term_sets = [set(_clean_lexical_terms(cl)) for cl in symptom_list]
     seeds_by_symptom: dict[int, list[RankedSymbolCandidate]] = {i: [] for i in range(n_symptoms)}
-    for sym_cand in ranked_syms:
-        if sym_cand.symptom_hits:
-            for si in sorted(sym_cand.symptom_hits):
-                if si < n_symptoms:
-                    seeds_by_symptom[si].append(sym_cand)
-        else:
-            seeds_by_symptom[0].append(sym_cand)
-    for si in range(n_symptoms):
-        if not seeds_by_symptom[si]:
-            seeds_by_symptom[si] = list(ranked_syms[:8])
-        else:
-            seeds_by_symptom[si] = seeds_by_symptom[si][:16]
+    if n_symptoms == 1:
+        seeds_by_symptom[0] = list(ranked_syms[:16])
+    else:
+        for si in range(n_symptoms):
+            s_terms = symptom_term_sets[si]
+            cl_low = symptom_list[si].lower()
+            s_ops = {
+                op
+                for op, kws in _OPERATION_KEYWORDS.items()
+                if any((kw in cl_low.split()) if len(kw) <= 4 else (kw in cl_low) for kw in kws)
+            }
+            scored_si: list[tuple[float, RankedSymbolCandidate]] = []
+            for sym_cand in ranked_syms:
+                ch_hit = f"sym_bm25_s{si}" in sym_cand.channel_ranks or (
+                    si in sym_cand.symptom_hits and len(sym_cand.symptom_hits) == 1
+                )
+                hay = f"{sym_cand.symbol.file_path} {sym_cand.symbol.qualname}".lower()
+                ov_t = sum(1 for t in s_terms if len(t) >= 3 and t in hay)
+                ov_op = sum(1 for op in s_ops if op in sym_cand.symbol.short_name.lower())
+                if not ch_hit and si not in sym_cand.symptom_hits and ov_t == 0 and ov_op == 0:
+                    continue
+                # Prefer symbols specifically matching THIS symptom clause over other clauses!
+                spec = sym_cand.combined_score
+                if f"sym_bm25_s{si}" in sym_cand.channel_ranks:
+                    spec += 0.08 / (1.0 + 0.1 * sym_cand.channel_ranks[f"sym_bm25_s{si}"])
+                spec += 0.025 * min(ov_t, 4) + 0.04 * min(ov_op, 2)
+                # Boost UI handlers/validators when this specific symptom mentions web/form/save!
+                ui_cues = ("web", "ui", "interface", "dialog", "form", "button", "saved")
+                if any(k in cl_low for k in ui_cues) and sym_cand.symbol.symbol_role in (
+                    "ui_handler",
+                    "validator",
+                ):
+                    spec += 0.08
+                scored_si.append((spec, sym_cand))
+            scored_si.sort(
+                key=lambda x: (-x[0], x[1].symbol.file_path, x[1].symbol.line_start)
+            )
+            seeds_by_symptom[si] = [c for _, c in scored_si[:16]] or list(ranked_syms[:8])
 
     retrieval_ms = round((time.perf_counter() - t0) * 1000.0, 2)
     return RetrievalResult(

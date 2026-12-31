@@ -1,0 +1,1093 @@
+"""OntoGraph V3 receiver-aware frontier tracing & local value/branch slicing (Section 7C).
+
+Key invariants:
+- Keeps concrete receiver and generic substitutions strictly separate from declaring scope.
+- Caches per-query callsite resolutions by `(workspace_id, snapshot_id, node_id, declaring_scope,
+  concrete_receiver, type_args)` so two subclasses inheriting the same method NEVER pollute
+  each other's dispatch cache, even under alternating or concurrent queries.
+- Enforces round-robin multi-symptom fairness so a structural hub in symptom 0 cannot starve
+  symptom 1.
+- Enforces hard monotonic deadline, cancellation, state, edge, body, and byte budgets, returning
+  honest partial/cancelled results with explicit `limit_reasons` instead of fabricated proof.
+- Reuses OntoGraph's production secret redactor (`redact_production_text`) on every verbatim slice.
+"""
+
+from __future__ import annotations
+
+import heapq
+import re
+import threading
+import time
+from collections import defaultdict
+from dataclasses import dataclass, field
+from typing import Literal
+
+from ontograph.inputs.security import redact_production_text
+from ontograph.mcp.auth import is_secret_relative_path
+from ontograph.retrieval.source_classifier import SourceCategory, classify_source_path
+from ontograph.snapshots import SnapshotHandle
+from ontograph.v3.aux_store import V3AuxIndex
+from ontograph.v3.contracts import (
+    Binding,
+    BindingStatus,
+    CausalFact,
+    Intent,
+    SlicedSpan,
+    SymbolRef,
+    TraversalState,
+)
+from ontograph.v3.retrieval import RankedSymbolCandidate, RetrievalResult
+
+_BRANCH_OR_EFFECT_RE = re.compile(
+    r"(?:\b(?:if|elif|else|switch|case|for|while|try|except|catch|raise|throw|return)\b"
+    r"|\.(?:commit|flush|save|update|patch|delete|remove|merge|model_dump|execute|exchange)\s*\("
+    r"|\b(?:setattr|getattr|hasattr|errors\.New|errors\.Errorf|status\.Errorf|disabled)\b"
+    r"|cascade\s*=|delete-orphan|with_for_update|FOR\s+UPDATE|Mutex|Lock\()"
+)
+_LOCK_OR_TX_RE = re.compile(
+    r"\b(?:with_for_update|FOR\s+UPDATE|Mutex|RLock|Lock|atomic|version_id_col|"
+    r"optimistic|isolation_level|begin_nested|SELECT\s+.*FOR\s+UPDATE)\b",
+    re.IGNORECASE,
+)
+_PERSIST_RE = re.compile(
+    r"(?:\.(?:commit|flush|save|update|delete|merge)\s*\(|cascade\s*=\s*['\"][^'\"]*delete-orphan"
+    r"|\bsetattr\s*\(|\bself\.__init__\s*\()",
+    re.IGNORECASE,
+)
+_ASSIGN_LHS_RE = re.compile(r"^\s*(?:const|let|var)?\s*([A-Za-z_]\w*)\s*(?::=|=)(?!=)")
+_IDENT_RE = re.compile(r"\b([A-Za-z_]\w*)\b")
+
+# Generic low-signal utility member names that should not dominate traversal fan-out.
+_LOW_SIGNAL_MEMBERS: frozenset[str] = frozenset(
+    {
+        "get",
+        "items",
+        "keys",
+        "values",
+        "append",
+        "extend",
+        "strip",
+        "lower",
+        "upper",
+        "split",
+        "join",
+        "format",
+        "len",
+        "str",
+        "int",
+        "bool",
+        "isinstance",
+        "hasattr",
+        "getattr",
+        "print",
+        "log",
+        "debug",
+        "info",
+        "warn",
+        "warning",
+        "error",
+        "t",
+        "translate",
+        "Errorf",
+        "New",
+        "Wrap",
+        "TrimSpace",
+        "Compile",
+        "MatchString",
+        "toString",
+        "valueOf",
+        "push",
+        "map",
+        "filter",
+        "forEach",
+        "useState",
+        "useEffect",
+        "useMemo",
+        "useCallback",
+        "useRef",
+        "useTranslate",
+    }
+)
+
+
+@dataclass(frozen=True)
+class TraceBudgets:
+    """Explicit bounded resource caps for query-time causal traversal (Section 7C)."""
+
+    max_paths: int = 8
+    max_depth: int = 6
+    max_states: int = 256
+    max_edges: int = 600
+    max_bodies_parsed: int = 64
+    max_bytes_read: int = 256_000
+    max_fanout_per_state: int = 10
+    deadline_ms: float = 400.0
+
+
+@dataclass
+class TracedStep:
+    symbol: SymbolRef
+    concrete_receiver: str
+    role: str
+    relation_from_prev: str
+    binding_status: BindingStatus
+    callsite_line: int = 0
+    note: str = ""
+    spans: list[SlicedSpan] = field(default_factory=list)
+
+
+@dataclass
+class TracedBranch:
+    branch_id: str
+    symptom_idx: int
+    steps: list[TracedStep]
+    bindings: list[Binding]
+    facts: list[CausalFact]
+    limitations: list[str]
+    score: float
+    status: BindingStatus
+    has_entry: bool = False
+    has_mutation_or_effect: bool = False
+    has_guard_or_validator: bool = False
+
+
+@dataclass
+class TraceResult:
+    branches: list[TracedBranch]
+    unresolved_items: list[str]
+    limit_reasons: list[str]
+    states_explored: int
+    edges_scanned: int
+    bodies_parsed: int
+    bytes_read: int
+    trace_ms: float
+    cancelled: bool = False
+    timed_out: bool = False
+
+
+def _read_snapshot_file_cached(
+    snap: SnapshotHandle,
+    file_path: str,
+    file_cache: dict[str, tuple[list[str], str]],
+    budget_state: dict[str, int],
+    max_bytes: int,
+) -> tuple[list[str], str] | None:
+    if is_secret_relative_path(file_path):
+        return None
+    if file_path in file_cache:
+        return file_cache[file_path]
+    try:
+        sl = snap.read_source(file_path)
+    except Exception:
+        return None
+    raw = sl.text or ""
+    raw_bytes = len(raw.encode("utf-8", errors="ignore"))
+    if budget_state["bytes_read"] + raw_bytes > max_bytes and budget_state["bytes_read"] > 0:
+        # Still allow small slices when under hard cap, otherwise signal byte limit
+        budget_state["byte_limit_hit"] = 1
+        return None
+    budget_state["bytes_read"] += raw_bytes
+    lines = raw.splitlines()
+    entry = (lines, str(sl.sha256 or ""))
+    file_cache[file_path] = entry
+    return entry
+
+
+def slice_symbol_body(
+    snap: SnapshotHandle,
+    sym: SymbolRef,
+    *,
+    focus_lines: tuple[int, ...] = (),
+    file_cache: dict[str, tuple[list[str], str]],
+    budget_state: dict[str, int],
+    max_bytes_read: int = 256_000,
+    enable_slicer: bool = True,
+    max_full_lines: int = 28,
+    max_full_bytes: int = 1150,
+    max_slice_lines: int = 26,
+) -> list[SlicedSpan]:
+    """Extract verbatim complete body (when compact) or coherent value/branch-sliced windows."""
+    loaded = _read_snapshot_file_cached(
+        snap, sym.file_path, file_cache, budget_state, max_bytes_read
+    )
+    if loaded is None:
+        return []
+    lines, fsha = loaded
+    if not lines:
+        return []
+
+    ls = max(1, min(sym.line_start, len(lines)))
+    le = max(ls, min(sym.line_end, len(lines)))
+    # Include immediate decorator line above Python/Java route handlers if present!
+    if ls > 1 and lines[ls - 2].lstrip().startswith("@"):
+        ls = ls - 1
+    body_lines = lines[ls - 1 : le]
+    full_text = "\n".join(body_lines)
+    red_full, red_cnt, _ = redact_production_text(full_text)
+    full_bytes = len(red_full.encode("utf-8", errors="ignore"))
+
+    budget_state["bodies_parsed"] += 1
+    if (not enable_slicer) or (len(body_lines) <= max_full_lines and full_bytes <= max_full_bytes):
+        return [
+            SlicedSpan(
+                file_path=sym.file_path,
+                symbol_qualname=sym.qualname,
+                line_start=ls,
+                line_end=le,
+                text=red_full,
+                file_sha256=fsha,
+                is_complete_body=True,
+                is_excerpt=False,
+                role=sym.symbol_role,
+                redacted=red_cnt > 0,
+            )
+        ]
+
+    # Local value/branch/guard slicing for large bodies (> 28 lines or > 1150 B):
+    n = len(body_lines)
+    keep: set[int] = set()
+    # Always keep declaration signature lines (first 3 lines of symbol)
+    for off in range(min(4, n)):
+        keep.add(off)
+
+    # Mark focus callsites (from traversed bindings!) with +-2 lines of guard/context
+    focus_offs: set[int] = set()
+    for fl in focus_lines:
+        if ls <= fl <= le:
+            off = fl - ls
+            focus_offs.add(off)
+            for d in range(-2, 3):
+                if 0 <= off + d < n:
+                    keep.add(off + d)
+
+    # Mark controlling branches, guards, mutations, returns, errors
+    anchor_vars: set[str] = set()
+    for off, ln_txt in enumerate(body_lines):
+        if _BRANCH_OR_EFFECT_RE.search(ln_txt):
+            keep.add(off)
+            if off + 1 < n and ln_txt.rstrip().endswith((":", "{")):
+                keep.add(off + 1)
+            for ident in _IDENT_RE.findall(ln_txt):
+                if len(ident) >= 2 and ident not in ("self", "this", "None", "True", "False"):
+                    anchor_vars.add(ident)
+        if off in focus_offs:
+            for ident in _IDENT_RE.findall(ln_txt):
+                if len(ident) >= 2:
+                    anchor_vars.add(ident)
+
+    # Backward reaching definitions for variables referenced at focus/effect lines
+    if anchor_vars:
+        for off, ln_txt in enumerate(body_lines):
+            m_as = _ASSIGN_LHS_RE.match(ln_txt)
+            if m_as and m_as.group(1) in anchor_vars:
+                keep.add(off)
+
+    # Always include final return/commit lines of the function
+    for off in range(max(0, n - 4), n):
+        keep.add(off)
+
+    # Merge kept offsets into contiguous coherent windows (fill small gaps <= 2 lines)
+    sorted_offs = sorted(keep)
+    windows: list[list[int]] = []
+    for off in sorted_offs:
+        if not windows or off > windows[-1][1] + 3:
+            windows.append([off, off])
+        else:
+            windows[-1][1] = off
+
+    # Prioritize header window + window containing focus_lines or persistence/last lines, cap lines!
+    def _win_priority(w: list[int]) -> tuple[int, int, int]:
+        has_focus = 1 if any(w[0] <= fo <= w[1] for fo in focus_offs) else 0
+        has_header = 1 if w[0] == 0 else 0
+        has_persist = (
+            1 if any(_PERSIST_RE.search(body_lines[i]) for i in range(w[0], w[1] + 1)) else 0
+        )
+        return (has_focus * 3 + has_persist * 2 + has_header, -(w[1] - w[0]), -w[0])
+
+    # Keep at most 2 windows within `max_slice_lines` total lines
+    chosen_wins: list[list[int]] = []
+    used_lines = 0
+    for w in sorted(windows, key=_win_priority, reverse=True):
+        w_len = w[1] - w[0] + 1
+        if used_lines + w_len > max_slice_lines and chosen_wins:
+            # Trim window around focus/end if it's the focus window
+            rem = max(0, max_slice_lines - used_lines)
+            if rem >= 6:
+                chosen_wins.append([w[0], min(w[1], w[0] + rem - 1)])
+                used_lines += rem
+            continue
+        if w_len > max_slice_lines:
+            # Prioritize focus offset if inside this single huge window
+            in_focus = [fo for fo in sorted(focus_offs) if w[0] <= fo <= w[1]]
+            if in_focus:
+                c = in_focus[0]
+                lo = max(w[0], c - (max_slice_lines // 2))
+                hi = min(w[1], lo + max_slice_lines - 1)
+                chosen_wins.append([lo, hi])
+                used_lines += hi - lo + 1
+            else:
+                chosen_wins.append([w[0], w[0] + max_slice_lines - 1])
+                used_lines += max_slice_lines
+        else:
+            chosen_wins.append(w)
+            used_lines += w_len
+        if len(chosen_wins) >= 2:
+            break
+
+    chosen_wins.sort(key=lambda w: w[0])
+    spans: list[SlicedSpan] = []
+    for w0, w1 in chosen_wins:
+        w_ls = ls + w0
+        w_le = ls + w1
+        seg = "\n".join(body_lines[w0 : w1 + 1])
+        red_seg, r_cnt, _ = redact_production_text(seg)
+        is_full = w_ls == ls and w_le == le
+        spans.append(
+            SlicedSpan(
+                file_path=sym.file_path,
+                symbol_qualname=sym.qualname,
+                line_start=w_ls,
+                line_end=w_le,
+                text=red_seg,
+                file_sha256=fsha,
+                is_complete_body=is_full,
+                is_excerpt=not is_full,
+                role=sym.symbol_role,
+                redacted=r_cnt > 0,
+            )
+        )
+    return spans
+
+
+def _extract_model_relationship_span(
+    snap: SnapshotHandle,
+    sym: SymbolRef,
+    file_cache: dict[str, tuple[list[str], str]],
+    budget_state: dict[str, int],
+    max_bytes_read: int,
+) -> SlicedSpan | None:
+    """For a model `__init__` under concurrency queries, capture nearby ORM cascade declarations."""
+    if "." not in sym.qualname or sym.short_name != "__init__":
+        return None
+    loaded = _read_snapshot_file_cached(
+        snap, sym.file_path, file_cache, budget_state, max_bytes_read
+    )
+    if loaded is None:
+        return None
+    lines, fsha = loaded
+    scan_end = min(len(lines), max(1, sym.line_start - 1))
+    scan_start = max(1, scan_end - 140)
+    hit_lines: list[int] = []
+    for ln_no in range(scan_start, scan_end + 1):
+        low = lines[ln_no - 1].lower()
+        if "cascade" in low and ("delete-orphan" in low or "relationship(" in low):
+            hit_lines.append(ln_no)
+    if not hit_lines:
+        return None
+    w_ls = max(scan_start, hit_lines[0] - 2)
+    w_le = min(scan_end, min(hit_lines[-1] + 2, w_ls + 22))
+    seg = "\n".join(lines[w_ls - 1 : w_le])
+    red_seg, r_cnt, _ = redact_production_text(seg)
+    owner_cls = sym.qualname.rsplit(".", 1)[0]
+    return SlicedSpan(
+        file_path=sym.file_path,
+        symbol_qualname=f"{owner_cls} (relationships)",
+        line_start=w_ls,
+        line_end=w_le,
+        text=red_seg,
+        file_sha256=fsha,
+        is_complete_body=False,
+        is_excerpt=True,
+        role="data_model",
+        redacted=r_cnt > 0,
+    )
+
+
+def _binding_priority(binding: Binding, intent: Intent) -> float:
+    """Rank outgoing/incoming bindings toward causal operations, overrides, and validators."""
+    if binding.member_name in _LOW_SIGNAL_MEMBERS:
+        return -1.0
+    score = 1.0
+    if binding.status == "verified":
+        score += 1.5
+    elif binding.status == "ambiguous":
+        score += 0.2
+    if binding.relation == "override_dispatch":
+        score += 1.8
+    elif binding.relation == "inherited_dispatch":
+        score += 1.5
+    elif binding.relation == "protocol_bridge":
+        score += 1.6
+    m_low = binding.member_name.lower()
+    if any(op in m_low for op in intent.operations):
+        score += 1.4
+    if binding.target_options:
+        t0 = binding.target_options[0]
+        if t0.symbol_role in (
+            "repo_mutation",
+            "mutation_or_flow",
+            "validator",
+            "constructor_validator",
+            "model_init",
+            "route_handler",
+            "ui_handler",
+        ):
+            score += 1.0
+        cat = classify_source_path(t0.file_path)
+        if cat != SourceCategory.PRODUCTION:
+            score -= 1.2
+    return score
+
+
+def _classify_fact_kind(sym: SymbolRef, relation: str, text_joined: str) -> str:
+    low = text_joined.lower()
+    if sym.symbol_role in ("route_handler", "ui_handler"):
+        return "entry"
+    if sym.symbol_role in ("validator", "constructor_validator") or any(
+        k in low for k in ("errors.new", "errors.errorf", "raise ", "disabled", "allowconfirm")
+    ):
+        return "guard"
+    if _PERSIST_RE.search(text_joined):
+        return "persistence"
+    if relation in ("override_dispatch", "inherited_dispatch", "protocol_bridge"):
+        return "dispatch"
+    return "transformation"
+
+
+def trace_causal_evidence(
+    snap: SnapshotHandle,
+    aux: V3AuxIndex,
+    retrieval: RetrievalResult,
+    *,
+    budgets: TraceBudgets | None = None,
+    enable_trace: bool = True,
+    enable_slicer: bool = True,
+    deadline_monotonic: float | None = None,
+    cancel_event: threading.Event | None = None,
+) -> TraceResult:
+    """Run receiver-aware bidirectional frontier search with round-robin multi-symptom fairness."""
+    t0 = time.perf_counter()
+    cfg_b = budgets if budgets is not None else TraceBudgets()
+    eff_deadline = (
+        deadline_monotonic
+        if deadline_monotonic is not None
+        else (time.monotonic() + cfg_b.deadline_ms / 1000.0)
+    )
+    intent = retrieval.intent
+    n_symptoms = max(1, len(retrieval.symbol_seeds_by_symptom))
+
+    file_cache: dict[str, tuple[list[str], str]] = {}
+    budget_state = {"bodies_parsed": 0, "bytes_read": 0, "byte_limit_hit": 0}
+    limit_reasons: list[str] = []
+    unresolved_items: list[str] = []
+    cancelled = False
+    timed_out = False
+
+    # Strictly per-call resolution cache keyed by
+    # `(workspace_id, snapshot_id, node_id, declaring_scope, concrete_receiver, type_args)`!
+    # NEVER shared across calls or different concrete receivers!
+    fwd_cache: dict[tuple[str, str, int, str, str, tuple[str, ...]], list[Binding]] = {}
+    rev_cache: dict[tuple[str, str, int], list[Binding]] = {}
+
+    def _get_forward_bindings(st: TraversalState) -> list[Binding]:
+        ckey = (
+            st.symbol.workspace_id,
+            st.symbol.snapshot_id,
+            st.symbol.node_id,
+            st.declaring_scope,
+            st.concrete_receiver,
+            st.type_args,
+        )
+        if ckey not in fwd_cache:
+            calls = aux.resolve_callsites_from(
+                st.symbol, active_receiver=st.concrete_receiver, limit=64
+            )
+            protos = aux.find_protocol_bridges(st.symbol, direction="forward")
+            sib_guards: list[Binding] = []
+            if st.symbol.symbol_role == "ui_handler" and "." in st.symbol.qualname:
+                comp_prefix = st.symbol.qualname.rsplit(".", 1)[0] + "."
+                g_rows = aux.conn.execute(
+                    "SELECT * FROM v3_symbols_meta WHERE file_path = ? "
+                    "AND qualname LIKE ? AND symbol_role = 'validator' LIMIT 3",
+                    (st.symbol.file_path, f"{comp_prefix}%"),
+                ).fetchall()
+                for gr in g_rows:
+                    g_ref = aux._row_to_symbol_ref(gr)
+                    if g_ref.node_id != st.symbol.node_id:
+                        sib_guards.append(
+                            Binding(
+                                callsite_file=st.symbol.file_path,
+                                callsite_line=g_ref.line_start,
+                                caller_qualname=st.symbol.qualname,
+                                receiver_expr=comp_prefix.rstrip("."),
+                                member_name=g_ref.short_name,
+                                target_options=(g_ref,),
+                                relation="calls",
+                                evidence_spans=(
+                                    (st.symbol.file_path, g_ref.line_start, g_ref.line_end),
+                                ),
+                                status="verified",
+                                note="component_sibling_guard",
+                            )
+                        )
+            fwd_cache[ckey] = [*sib_guards, *calls, *protos]
+        return fwd_cache[ckey]
+
+    def _get_reverse_bindings(sym: SymbolRef) -> list[Binding]:
+        ckey = (sym.workspace_id, sym.snapshot_id, sym.node_id)
+        if ckey not in rev_cache:
+            callers = aux.find_callers_of(sym, limit=12)
+            protos = aux.find_protocol_bridges(sym, direction="backward")
+            rev_cache[ckey] = [*callers, *protos]
+        return rev_cache[ckey]
+
+    # When tracing is toggled off (ablation `v3_trace=False`), build 1-hop seed branches directly!
+    if not enable_trace:
+        flat_branches: list[TracedBranch] = []
+        for si in range(n_symptoms):
+            seeds = retrieval.symbol_seeds_by_symptom.get(si, [])[:4]
+            for idx_s, sc in enumerate(seeds):
+                spans = slice_symbol_body(
+                    snap,
+                    sc.symbol,
+                    file_cache=file_cache,
+                    budget_state=budget_state,
+                    max_bytes_read=cfg_b.max_bytes_read,
+                    enable_slicer=enable_slicer,
+                )
+                step = TracedStep(
+                    symbol=sc.symbol,
+                    concrete_receiver=(
+                        sc.symbol.qualname.rsplit(".", 1)[0] if "." in sc.symbol.qualname else ""
+                    ),
+                    role=sc.symbol.symbol_role,
+                    relation_from_prev="seed",
+                    binding_status="verified",
+                    spans=spans,
+                )
+                txt = "\n".join(sp.text for sp in spans)
+                fk = _classify_fact_kind(sc.symbol, "seed", txt)
+                fact = CausalFact(
+                    statement_kind=fk,
+                    related_symbols=(sc.symbol.qualname,),
+                    supporting_spans=tuple(spans),
+                    constraints=(),
+                    status="verified",
+                    symptom_idx=si,
+                    path_label=f"S{si}.seed{idx_s}",
+                )
+                flat_branches.append(
+                    TracedBranch(
+                        branch_id=f"s{si}_seed{idx_s}",
+                        symptom_idx=si,
+                        steps=[step],
+                        bindings=[],
+                        facts=[fact],
+                        limitations=[],
+                        score=sc.combined_score,
+                        status="verified",
+                        has_entry=fk == "entry",
+                        has_mutation_or_effect=fk in ("persistence", "transformation"),
+                        has_guard_or_validator=fk == "guard",
+                    )
+                )
+        return TraceResult(
+            branches=flat_branches[: cfg_b.max_paths],
+            unresolved_items=[],
+            limit_reasons=["trace_disabled"],
+            states_explored=len(flat_branches),
+            edges_scanned=0,
+            bodies_parsed=budget_state["bodies_parsed"],
+            bytes_read=budget_state["bytes_read"],
+            trace_ms=round((time.perf_counter() - t0) * 1000.0, 2),
+        )
+
+    # ------------------------------------------------------------------
+    # Round-Robin Multi-Symptom Receiver-Aware Frontier Exploration
+    # ------------------------------------------------------------------
+    # Priority heap per symptom:
+    # (-priority, seq, root_seed_id, drift_streak, TraversalState, path_steps, path_bindings)
+    from ontograph.v3.retrieval import _clean_lexical_terms
+
+    HeapItem = tuple[
+        float, int, int, int, TraversalState, tuple[TracedStep, ...], tuple[Binding, ...]
+    ]
+    heaps: dict[int, list[HeapItem]] = {si: [] for si in range(n_symptoms)}
+    seq_counter = 0
+    global_terms = {t.lower() for t in intent.cleaned_query.split() if len(t) >= 3}
+    symptom_terms: dict[int, set[str]] = {}
+    for si in range(n_symptoms):
+        if si < len(intent.symptoms):
+            st_set = {t.lower() for t in _clean_lexical_terms(intent.symptoms[si]) if len(t) >= 3}
+            symptom_terms[si] = st_set or global_terms
+        else:
+            symptom_terms[si] = global_terms
+
+    def _is_step_grounded(sym: SymbolRef, relation: str, concrete_recv: str, si: int) -> bool:
+        if relation in ("override_dispatch", "inherited_dispatch"):
+            return True
+        q_set = symptom_terms.get(si, global_terms)
+        hay = f"{sym.file_path} {sym.qualname} {concrete_recv}".lower()
+        if any(t in hay for t in q_set):
+            return True
+        if sym.symbol_role in ("validator", "constructor_validator", "repo_mutation"):
+            return True
+        return any(op in sym.short_name.lower() for op in intent.operations)
+
+    for si in range(n_symptoms):
+        # Cap at 2 seeds per file so one noun-heavy file cannot monopolize all seed slots!
+        raw_seeds = retrieval.symbol_seeds_by_symptom.get(si, [])
+        sym_seeds: list[RankedSymbolCandidate] = []
+        per_file_seed: dict[str, int] = defaultdict(int)
+        for sc in raw_seeds:
+            if per_file_seed[sc.symbol.file_path] >= 2:
+                continue
+            per_file_seed[sc.symbol.file_path] += 1
+            sym_seeds.append(sc)
+            if len(sym_seeds) >= 14:
+                break
+        for sc in sym_seeds:
+            sym = sc.symbol
+            decl_cls = sym.qualname.rsplit(".", 1)[0] if "." in sym.qualname else ""
+            dirs: list[Literal["forward", "backward"]] = ["forward"]
+            if sym.symbol_role in (
+                "constructor_validator",
+                "validator",
+                "repo_mutation",
+            ):
+                dirs.append("backward")
+            role_seed_adj = (
+                0.08
+                if sym.symbol_role
+                in (
+                    "route_handler",
+                    "ui_handler",
+                    "repo_mutation",
+                    "validator",
+                    "constructor_validator",
+                )
+                else (0.04 if sym.symbol_role == "mutation_or_flow" else 0.0)
+            )
+            for direction in dirs:
+                seed_step = TracedStep(
+                    symbol=sym,
+                    concrete_receiver=decl_cls,
+                    role=sym.symbol_role,
+                    relation_from_prev="seed",
+                    binding_status="verified",
+                )
+                st = TraversalState(
+                    symbol=sym,
+                    declaring_scope=sym.file_path,
+                    concrete_receiver=decl_cls,
+                    type_args=(),
+                    callsite_line=sym.line_start,
+                    direction=direction,
+                    role=sym.symbol_role,
+                    symptom_idx=si,
+                    depth=0,
+                    score=sc.combined_score
+                    + role_seed_adj
+                    + (0.05 if direction == "forward" else 0.02),
+                )
+                seq_counter += 1
+                heapq.heappush(
+                    heaps[si], (-st.score, seq_counter, sym.node_id, 0, st, (seed_step,), ())
+                )
+
+    # Semantic dominance table: `(symptom_idx, node_id, concrete_receiver, direction)` -> depth
+    visited: dict[tuple[int, int, str, str], int] = {}
+    seed_expansions: dict[tuple[int, int], int] = defaultdict(int)
+    max_states_per_seed = max(12, cfg_b.max_states // max(4, n_symptoms * 5))
+    completed_raw: list[tuple[float, int, int, tuple[TracedStep, ...], tuple[Binding, ...]]] = []
+
+    states_explored = 0
+    edges_scanned = 0
+    rr_cursor = 0
+
+    while any(heaps[si] for si in range(n_symptoms)):
+        if cancel_event is not None and cancel_event.is_set():
+            cancelled = True
+            limit_reasons.append("cancelled")
+            break
+        if time.monotonic() >= eff_deadline:
+            timed_out = True
+            limit_reasons.append("deadline_exceeded")
+            break
+        if states_explored >= cfg_b.max_states:
+            limit_reasons.append("state_budget")
+            break
+        if edges_scanned >= cfg_b.max_edges:
+            limit_reasons.append("edge_budget")
+            break
+
+        picked_si: int | None = None
+        for offset in range(n_symptoms):
+            cand_si = (rr_cursor + offset) % n_symptoms
+            if heaps[cand_si]:
+                picked_si = cand_si
+                rr_cursor = (cand_si + 1) % n_symptoms
+                break
+        if picked_si is None:
+            break
+
+        neg_prio, _seq, root_sid, drift_streak, st, path_steps, path_bindings = heapq.heappop(
+            heaps[picked_si]
+        )
+        prio = -neg_prio
+
+        if seed_expansions[(st.symptom_idx, root_sid)] >= max_states_per_seed:
+            continue
+        dom_key = (st.symptom_idx, st.symbol.node_id, st.concrete_receiver, st.direction)
+        if dom_key in visited and visited[dom_key] <= st.depth:
+            continue
+        visited[dom_key] = st.depth
+        seed_expansions[(st.symptom_idx, root_sid)] += 1
+        states_explored += 1
+
+        # Score branch by GROUNDED causal hops vs ungrounded utility drift!
+        ambig_hops = sum(1 for b in path_bindings if b.status == "ambiguous")
+        dispatch_hops = sum(
+            1
+            for b in path_bindings
+            if b.relation in ("override_dispatch", "inherited_dispatch", "protocol_bridge")
+            and b.status == "verified"
+        )
+        grounded_count = 0
+        ungrounded_count = 0
+        grounded_files: set[str] = set()
+        for step_i in path_steps:
+            if _is_step_grounded(
+                step_i.symbol, step_i.relation_from_prev, step_i.concrete_receiver, st.symptom_idx
+            ):
+                grounded_count += 1
+                grounded_files.add(step_i.symbol.file_path)
+            else:
+                ungrounded_count += 1
+        roles_hit = {s.role for s in path_steps}
+
+        # Check explicit lexical overlap with THIS specific symptom clause!
+        si_terms = symptom_terms.get(st.symptom_idx, global_terms)
+        si_overlap_steps = sum(
+            1
+            for s in path_steps
+            if any(t in f"{s.symbol.file_path} {s.symbol.qualname}".lower() for t in si_terms)
+        )
+        chain_bonus = 0.0
+        chain_bonus += 0.14 * min(grounded_count - 1, 5) if grounded_count > 1 else 0.0
+        chain_bonus += 0.09 * min(max(0, len(grounded_files) - 1), 4)
+        chain_bonus += 0.16 * min(dispatch_hops, 3)
+        chain_bonus += 0.06 * min(si_overlap_steps, 4)
+        chain_bonus -= 0.18 * ungrounded_count
+        # Only lightly penalize ambiguous protocol bridges (e.g., connect wrapper + service impl).
+        non_proto_ambig = sum(
+            1 for b in path_bindings if b.status == "ambiguous" and b.relation != "protocol_bridge"
+        )
+        chain_bonus -= 0.20 * non_proto_ambig
+        chain_bonus -= 0.04 * (ambig_hops - non_proto_ambig)
+        if roles_hit & {"route_handler", "ui_handler"}:
+            chain_bonus += 0.14
+        if roles_hit & {"repo_mutation", "model_init"}:
+            chain_bonus += 0.16
+        if roles_hit & {"validator", "constructor_validator"}:
+            chain_bonus += 0.22
+        completed_raw.append(
+            (prio + chain_bonus, st.symptom_idx, root_sid, path_steps, path_bindings)
+        )
+
+        # Do not keep wandering after 2 consecutive ungrounded utility/cache hops!
+        if st.depth >= cfg_b.max_depth or drift_streak >= 2:
+            continue
+
+        already_bridged = any(b.relation == "protocol_bridge" for b in path_bindings)
+        raw_bindings = (
+            _get_forward_bindings(st)
+            if st.direction == "forward"
+            else _get_reverse_bindings(st.symbol)
+        )
+        scored_bindings: list[tuple[float, Binding]] = []
+        for b in raw_bindings:
+            edges_scanned += 1
+            if edges_scanned > cfg_b.max_edges:
+                break
+            if b.relation == "protocol_bridge" and already_bridged:
+                continue
+            if b.status in ("ambiguous", "unresolved"):
+                if b.note and len(unresolved_items) < 8:
+                    u_msg = (
+                        f"{b.callsite_file}:{b.callsite_line} "
+                        f"{b.receiver_expr}.{b.member_name} ({b.status}: {b.note})"
+                    )
+                    if u_msg not in unresolved_items:
+                        unresolved_items.append(u_msg)
+                if b.status == "unresolved":
+                    continue
+            bp = _binding_priority(b, intent)
+            if bp <= 0.0:
+                continue
+            scored_bindings.append((bp, b))
+
+        scored_bindings.sort(key=lambda x: (-x[0], x[1].callsite_line, x[1].member_name))
+        pushed_targets: set[tuple[int, str]] = set()
+        for bp, b in scored_bindings:
+            if len(pushed_targets) >= cfg_b.max_fanout_per_state:
+                break
+            for tgt in b.target_options[:2]:
+                if any(ps.symbol.node_id == tgt.node_id for ps in path_steps):
+                    continue
+                if classify_source_path(tgt.file_path) == SourceCategory.VENDOR:
+                    continue
+
+                tgt_decl_cls = tgt.qualname.rsplit(".", 1)[0] if "." in tgt.qualname else ""
+                if st.direction == "forward":
+                    if b.resolved_receiver_type:
+                        child_recv = b.resolved_receiver_type
+                    elif b.receiver_expr in ("self", "this") and st.concrete_receiver:
+                        child_recv = st.concrete_receiver
+                    else:
+                        child_recv = tgt_decl_cls
+                else:
+                    child_recv = tgt_decl_cls
+
+                tk = (tgt.node_id, child_recv)
+                if tk in pushed_targets:
+                    continue
+                pushed_targets.add(tk)
+
+                rel_step = b.relation if st.direction == "forward" else "called_by"
+                is_g = _is_step_grounded(tgt, rel_step, child_recv, st.symptom_idx)
+                next_drift = 0 if is_g else (drift_streak + 1)
+                if next_drift >= 2 and not is_g:
+                    # Prune 2nd consecutive ungrounded utility hop (e.g. cache.Set -> SetWithTTL)
+                    continue
+
+                same_file_pen = 0.03 if tgt.file_path == st.symbol.file_path else 0.0
+                amb_pen = (
+                    0.03
+                    if b.status == "ambiguous" and b.relation == "protocol_bridge"
+                    else (0.14 if b.status == "ambiguous" else 0.0)
+                )
+                drift_pen = 0.0 if is_g else 0.12
+                child_prio = max(
+                    0.01, prio * 0.92 + 0.06 * bp - same_file_pen - amb_pen - drift_pen
+                )
+
+                child_step = TracedStep(
+                    symbol=tgt,
+                    concrete_receiver=child_recv,
+                    role=tgt.symbol_role,
+                    relation_from_prev=rel_step,
+                    binding_status=b.status,
+                    callsite_line=b.callsite_line,
+                    note=b.note,
+                )
+                next_steps = (
+                    (*path_steps, child_step)
+                    if st.direction == "forward"
+                    else (child_step, *path_steps)
+                )
+                next_bindings = (*path_bindings, b)
+                child_state = TraversalState(
+                    symbol=tgt,
+                    declaring_scope=tgt.file_path,
+                    concrete_receiver=child_recv,
+                    type_args=st.type_args,
+                    callsite_line=b.callsite_line,
+                    direction=st.direction,
+                    role=tgt.symbol_role,
+                    symptom_idx=st.symptom_idx,
+                    depth=st.depth + 1,
+                    score=child_prio,
+                )
+                seq_counter += 1
+                heapq.heappush(
+                    heaps[st.symptom_idx],
+                    (
+                        -child_prio,
+                        seq_counter,
+                        root_sid,
+                        next_drift,
+                        child_state,
+                        next_steps,
+                        next_bindings,
+                    ),
+                )
+
+    # ------------------------------------------------------------------
+    # Select Diverse Top Branches Per Symptom, Slice Verbatim Bodies, & Audit Concurrency
+    # ------------------------------------------------------------------
+    by_symptom: dict[
+        int, list[tuple[float, int, tuple[TracedStep, ...], tuple[Binding, ...]]]
+    ] = defaultdict(list)
+    for sc_val, si, root_sid, steps_t, binds_t in completed_raw:
+        by_symptom[si].append((sc_val, root_sid, steps_t, binds_t))
+
+    selected_raw: list[tuple[float, int, tuple[TracedStep, ...], tuple[Binding, ...]]] = []
+    per_sym_quota = max(3, cfg_b.max_paths // n_symptoms)
+    for si in range(n_symptoms):
+        cands = sorted(
+            by_symptom.get(si, []),
+            key=lambda x: (-x[0], -len(x[2]), x[2][0].symbol.file_path, x[2][0].symbol.line_start),
+        )
+        kept_si: list[tuple[float, int, tuple[TracedStep, ...], tuple[Binding, ...]]] = []
+        root_counts: dict[int, int] = defaultdict(int)
+        for sc_val, root_sid, steps_t, binds_t in cands:
+            if root_counts[root_sid] >= 2:
+                continue
+            cur_ids = {s.symbol.node_id for s in steps_t}
+            # Drop strict subsets or near-duplicate branches (Jaccard >= 0.65)
+            is_dup = False
+            for _, _, k_steps, _ in kept_si:
+                k_ids = {ks.symbol.node_id for ks in k_steps}
+                if cur_ids.issubset(k_ids):
+                    is_dup = True
+                    break
+                union_sz = len(cur_ids | k_ids)
+                if union_sz > 0 and (len(cur_ids & k_ids) / union_sz) >= 0.65:
+                    is_dup = True
+                    break
+            if is_dup:
+                continue
+            kept_si.append((sc_val, root_sid, steps_t, binds_t))
+            root_counts[root_sid] += 1
+            if len(kept_si) >= per_sym_quota:
+                break
+        for sc_val, _rs, steps_t, binds_t in kept_si:
+            selected_raw.append((sc_val, si, steps_t, binds_t))
+
+    # Materialize verbatim slices + CausalFacts + Concurrency Scrutiny for selected branches
+    branches: list[TracedBranch] = []
+    for b_idx, (b_score, si, steps_t, binds_t) in enumerate(selected_raw[: cfg_b.max_paths]):
+        # Collect focus callsite lines per symbol so the local slicer always keeps traversed calls!
+        focus_by_sym: dict[tuple[str, str], list[int]] = defaultdict(list)
+        for b in binds_t:
+            focus_by_sym[(b.callsite_file, b.caller_qualname)].append(b.callsite_line)
+
+        mat_steps: list[TracedStep] = []
+        facts: list[CausalFact] = []
+        all_texts: list[str] = []
+        has_entry = False
+        has_mut = False
+        has_guard = False
+        branch_status: BindingStatus = "verified"
+
+        for st_item in steps_t:
+            if budget_state["bodies_parsed"] >= cfg_b.max_bodies_parsed:
+                if "body_budget" not in limit_reasons:
+                    limit_reasons.append("body_budget")
+                break
+            flines = tuple(
+                focus_by_sym.get((st_item.symbol.file_path, st_item.symbol.qualname), [])
+            )
+            spans = slice_symbol_body(
+                snap,
+                st_item.symbol,
+                focus_lines=flines,
+                file_cache=file_cache,
+                budget_state=budget_state,
+                max_bytes_read=cfg_b.max_bytes_read,
+                enable_slicer=enable_slicer,
+            )
+            # If concurrency query reaches a model `__init__`, also capture ORM cascade declaration!
+            if intent.has_concurrency_cue and st_item.symbol.short_name == "__init__":
+                rel_sp = _extract_model_relationship_span(
+                    snap, st_item.symbol, file_cache, budget_state, cfg_b.max_bytes_read
+                )
+                if rel_sp is not None:
+                    spans = [*spans, rel_sp]
+
+            mat_step = TracedStep(
+                symbol=st_item.symbol,
+                concrete_receiver=st_item.concrete_receiver,
+                role=st_item.role,
+                relation_from_prev=st_item.relation_from_prev,
+                binding_status=st_item.binding_status,
+                callsite_line=st_item.callsite_line,
+                note=st_item.note,
+                spans=spans,
+            )
+            mat_steps.append(mat_step)
+            if st_item.binding_status == "ambiguous":
+                branch_status = "ambiguous"
+            elif st_item.binding_status == "inferred" and branch_status == "verified":
+                branch_status = "inferred"
+
+            joined = "\n".join(sp.text for sp in spans)
+            all_texts.append(joined)
+            fk = _classify_fact_kind(st_item.symbol, st_item.relation_from_prev, joined)
+            if fk == "entry":
+                has_entry = True
+            if fk in ("persistence", "transformation"):
+                has_mut = True
+            if fk == "guard":
+                has_guard = True
+            facts.append(
+                CausalFact(
+                    statement_kind=fk,
+                    related_symbols=(st_item.symbol.qualname,),
+                    supporting_spans=tuple(spans),
+                    constraints=(),
+                    status=st_item.binding_status,
+                    symptom_idx=si,
+                    path_label=f"S{si}.B{b_idx}",
+                )
+            )
+
+        # Concurrency scrutiny: report ONLY observed source cues & honest limitations!
+        limitations: list[str] = []
+        if intent.has_concurrency_cue:
+            combined_src = "\n".join(all_texts)
+            has_lock = bool(_LOCK_OR_TX_RE.search(combined_src))
+            has_persist = bool(_PERSIST_RE.search(combined_src))
+            if has_persist and not has_lock:
+                limitations.append(
+                    "No row lock (FOR UPDATE), mutex, or optimistic version guard observed in "
+                    "traced snippets; database isolation level and external serialization require "
+                    "separate runtime/config verification."
+                )
+        if timed_out:
+            limitations.append("Traversal reached monotonic time budget; deeper paths unverified.")
+        if cancelled:
+            limitations.append("Traversal cancelled before frontier completion.")
+
+        branches.append(
+            TracedBranch(
+                branch_id=f"s{si}_b{b_idx}",
+                symptom_idx=si,
+                steps=mat_steps,
+                bindings=list(binds_t),
+                facts=facts,
+                limitations=limitations,
+                score=round(b_score, 6),
+                status=branch_status,
+                has_entry=has_entry,
+                has_mutation_or_effect=has_mut,
+                has_guard_or_validator=has_guard,
+            )
+        )
+
+    if budget_state["byte_limit_hit"] and "byte_budget" not in limit_reasons:
+        limit_reasons.append("byte_budget")
+
+    return TraceResult(
+        branches=branches,
+        unresolved_items=unresolved_items,
+        limit_reasons=limit_reasons,
+        states_explored=states_explored,
+        edges_scanned=edges_scanned,
+        bodies_parsed=budget_state["bodies_parsed"],
+        bytes_read=budget_state["bytes_read"],
+        trace_ms=round((time.perf_counter() - t0) * 1000.0, 2),
+        cancelled=cancelled,
+        timed_out=timed_out,
+    )
+
+
+__all__ = [
+    "TraceBudgets",
+    "TraceResult",
+    "TracedBranch",
+    "TracedStep",
+    "slice_symbol_body",
+    "trace_causal_evidence",
+]

@@ -2865,41 +2865,31 @@ class V3AuxIndex:
             recv_expr = str(r["receiver_expr"] or "")
             if recv_expr:
                 rt, rst, _ = self.resolve_receiver_chain(c_file, c_qual, recv_expr)
-                if rst == "verified" and rt:
-                    if rt.startswith("module:"):
-                        mod_p = _resolve_relative_module_prefix(
-                            c_file, rt.removeprefix("module:")
-                        )
-                        mod_tail = mod_p.rsplit("/", 1)[-1]
-                        if (
-                            mod_p not in target.file_path
-                            and f"/{mod_tail}/" not in f"/{target.file_path}"
-                        ):
-                            continue
-                    elif target_owner:
-                        mro, _ = self.resolve_class_mro(rt, context_file=c_file)
-                        mro_names = {str(c["short_name"]) for c in mro} | {
-                            str(c["qualname"]) for c in mro
-                        }
-                        if (
-                            target_owner not in mro_names
-                            and target_owner.split(".")[-1] not in mro_names
-                        ):
-                            continue
-                else:
-                    common_short = {
-                        "get",
-                        "set",
-                        "update",
-                        "patch",
-                        "save",
-                        "create",
-                        "delete",
-                        "run",
-                        "init",
-                    }
-                    if target.short_name.lower() in common_short:
+                if rst != "verified" or not rt:
+                    # Never fabricate a reverse callsite link when the receiver is unverified!
+                    continue
+                if rt.startswith("module:"):
+                    mod_p = _resolve_relative_module_prefix(
+                        c_file, rt.removeprefix("module:")
+                    )
+                    mod_tail = mod_p.rsplit("/", 1)[-1]
+                    if (
+                        mod_p not in target.file_path
+                        and f"/{mod_tail}/" not in f"/{target.file_path}"
+                    ):
                         continue
+                elif target_owner:
+                    mro, _ = self.resolve_class_mro(rt, context_file=c_file)
+                    mro_names = {str(c["short_name"]) for c in mro} | {
+                        str(c["qualname"]) for c in mro
+                    }
+                    if (
+                        target_owner not in mro_names
+                        and target_owner.split(".")[-1] not in mro_names
+                    ):
+                        continue
+            elif target.short_name.startswith("__"):
+                continue
             out.append(
                 Binding(
                     callsite_file=c_file,
@@ -2916,8 +2906,13 @@ class V3AuxIndex:
             )
         return out
 
-    def find_protocol_bridges(self, sym: SymbolRef) -> list[Binding]:
-        """Connect HTTP / ConnectRPC / gRPC client calls, IDL declarations, and handlers."""
+    def find_protocol_bridges(
+        self,
+        sym: SymbolRef,
+        *,
+        direction: str = "both",
+    ) -> list[Binding]:
+        """Connect HTTP / ConnectRPC / gRPC client calls and handlers directionally."""
         rows = self.conn.execute(
             "SELECT * FROM v3_protocols WHERE file_path = ? AND symbol_qualname = ?",
             (sym.file_path, sym.qualname),
@@ -2929,10 +2924,16 @@ class V3AuxIndex:
             endpoint = str(r["endpoint"])
             role = str(r["role"])
             proto = str(r["protocol"])
+            # Enforce directionality: forward = client_call -> handler; backward = handler -> client
+            if direction == "forward" and role != "client_call":
+                continue
+            if direction == "backward" and role != "handler":
+                continue
+            want_role = "handler" if role == "client_call" else "client_call"
             peers = self.conn.execute(
                 "SELECT * FROM v3_protocols "
-                "WHERE protocol = ? AND endpoint = ? AND role != ? LIMIT 8",
-                (proto, endpoint, role),
+                "WHERE protocol = ? AND endpoint = ? AND role = ? LIMIT 8",
+                (proto, endpoint, want_role),
             ).fetchall()
             targets: list[SymbolRef] = []
             for pr in peers:
@@ -2950,9 +2951,11 @@ class V3AuxIndex:
                         member_name=endpoint,
                         target_options=tuple(targets[:3]),
                         relation="protocol_bridge",
-                        evidence_spans=((sym.file_path, int(r["line_start"]), int(r["line_end"])),),
+                        evidence_spans=(
+                            (sym.file_path, int(r["line_start"]), int(r["line_end"])),
+                        ),
                         status="verified" if len(targets) == 1 else "ambiguous",
-                        note=f"{proto}_{role}_to_peer",
+                        note=f"{proto}_{role}_to_{want_role}",
                     )
                 )
         return bridges
