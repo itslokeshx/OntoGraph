@@ -238,9 +238,9 @@ def cap_bug_markdown_doc(
     items = [dict(it) for it in doc.get("items", ()) if isinstance(it, dict)]
     trimmed["items"] = items
 
-    # Pass 0: drop optional ## Impact footer and verbose continuation labels first when tight
-    if trimmed.get("cont_meta"):
-        trimmed.pop("cont_meta", None)
+    # Pass 0: progressively trim verbose continuation labels and optional ## Impact footer
+    if isinstance(trimmed.get("cont_meta"), list) and len(trimmed["cont_meta"]) > 3:
+        trimmed["cont_meta"] = trimmed["cont_meta"][:3]
         _mark_trimmed(trimmed, "cont_labels")
         cand = _render(trimmed)
         if len(cand.encode("utf-8", "replace")) <= eff_cap:
@@ -248,6 +248,12 @@ def cap_bug_markdown_doc(
     if trimmed.get("impact"):
         trimmed.pop("impact", None)
         _mark_trimmed(trimmed, "impact")
+        cand = _render(trimmed)
+        if len(cand.encode("utf-8", "replace")) <= eff_cap:
+            return trimmed, cand
+    if trimmed.get("cont_meta"):
+        trimmed.pop("cont_meta", None)
+        _mark_trimmed(trimmed, "cont_labels")
         cand = _render(trimmed)
         if len(cand.encode("utf-8", "replace")) <= eff_cap:
             return trimmed, cand
@@ -306,6 +312,35 @@ def cap_bug_markdown_doc(
         cand = _render(trimmed)
         if len(cand.encode("utf-8", "replace")) <= eff_cap:
             return trimmed, cand
+
+    # Pass 1.8: trim excess graph links (keep top 2) before dropping any cross-file code body
+    if isinstance(trimmed.get("edges"), list) and len(trimmed["edges"]) > 2:
+        trimmed["edges"] = list(trimmed["edges"][:2])
+        _mark_trimmed(trimmed, "edges")
+        cand = _render(trimmed)
+        if len(cand.encode("utf-8", "replace")) <= eff_cap:
+            return trimmed, cand
+
+    # Pass 1.9: when >= 2 files carry code bodies, drop remaining secondary sub-spans on primary
+    # before dropping a complete second file's primary function body.
+    if sum(1 for it in items if it.get("ex")) >= 2:
+        dropped_prim_sp = False
+        for it in items:
+            if not it.get("primary"):
+                continue
+            spans = it.get("spans")
+            while isinstance(spans, list) and spans:
+                it["spans"] = list(spans[:-1])
+                spans = it["spans"]
+                dropped_prim_sp = True
+                _mark_trimmed(trimmed, "primary_subspans")
+                cand = _render(trimmed)
+                if len(cand.encode("utf-8", "replace")) <= eff_cap:
+                    return trimmed, cand
+        if dropped_prim_sp:
+            cand = _render(trimmed)
+            if len(cand.encode("utf-8", "replace")) <= eff_cap:
+                return trimmed, cand
 
     # Pass 2: drop lower-ranked non-primary file bodies (#3, #4, ...) first
     for idx in range(len(items) - 1, 1, -1):

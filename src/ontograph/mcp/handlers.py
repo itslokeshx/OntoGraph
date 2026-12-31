@@ -2851,9 +2851,29 @@ def handle_locate_bug(
             except Exception:
                 ver_hint_dict = None
 
+        from ontograph.context_packing.p3_policy import active_p3_policy
+
+        p3_loc = active_p3_policy()
+        # JSON escaping (\n, \t, \") and envelope keys inflate intermediate JSON ~25% over
+        # rendered Markdown; grant intermediate packing headroom in Markdown mode while
+        # cap_bug_markdown_doc and format_call_tool_result still strictly cap final Markdown
+        # to pack_pol.max_bytes.
+        md_pack_pol = (
+            dc_replace(
+                pack_pol,
+                max_bytes=int(pack_pol.max_bytes * 1.25),
+                max_tokens=int(pack_pol.max_tokens * 1.25),
+            )
+            if (
+                state.config.wire_format == "markdown"
+                and (p3_loc.causal_evidence or p3_loc.mcp_ergonomics)
+                and pack_pol.max_bytes >= 3000
+            )
+            else pack_pol
+        )
         doc, raw, _ = pack_bug_localization(
             loc,
-            pack_pol,
+            md_pack_pol,
             extra_spans=extra_spans,
             context_edges=ctx_edges,
             related_tests=rel_tests,
@@ -2871,12 +2891,17 @@ def handle_locate_bug(
                 cap_bug_markdown_doc,
             )
 
+            pre_cont_reserve = (
+                320 if (p3_loc.mcp_ergonomics and pack_pol.max_bytes >= 3000) else 0
+            )
             doc, _pre_md = cap_bug_markdown_doc(
                 doc,
                 omit_tests=explicit_opt_out_tests,
                 edit_ready=True,
                 line_numbers=True,
-                max_bytes=min(MAX_INLINE_MARKDOWN_BYTES, pack_pol.max_bytes),
+                max_bytes=max(
+                    1200, min(MAX_INLINE_MARKDOWN_BYTES, pack_pol.max_bytes) - pre_cont_reserve
+                ),
             )
         cand_sha = {c.path: c.sha256 for c in loc.candidates}
         delivered: dict[str, tuple[int, int]] = {}
@@ -2925,10 +2950,8 @@ def handle_locate_bug(
                             )
                         )
 
-        from ontograph.context_packing.p3_policy import active_p3_policy
         from ontograph.retrieval.source_classifier import is_test_path as _is_test_cont
 
-        p3_loc = active_p3_policy()
         fam_id = state.expansions.new_family_id()
         entries: list[tuple[str, str, str, dict[str, Any] | None]] = []
         entry_meta_rows: list[dict[str, Any]] = []
@@ -3008,6 +3031,8 @@ def handle_locate_bug(
             entry_meta_rows.append(
                 {"k": "diag", "p": "diagnostic", "r": "parsed diagnostic summary"}
             )
+        entries = entries[:8]
+        entry_meta_rows = entry_meta_rows[:8]
         cont = (
             state.register_handles(
                 workspace_id=loc.workspace_id,
@@ -3030,7 +3055,16 @@ def handle_locate_bug(
             state.pin_session_generation(
                 session_scope, generation=loc.generation, snapshot_id=loc.snapshot_id
             )
-        doc, raw = _attach_continuation(doc, raw, cont, pack_pol, cont_meta=cont_meta_loc)
+        cont_pack_pol = (
+            dc_replace(
+                md_pack_pol,
+                max_bytes=md_pack_pol.max_bytes + 1200,
+                max_tokens=md_pack_pol.max_tokens + 320,
+            )
+            if (state.config.wire_format == "markdown" and p3_loc.mcp_ergonomics)
+            else md_pack_pol
+        )
+        doc, raw = _attach_continuation(doc, raw, cont, cont_pack_pol, cont_meta=cont_meta_loc)
         res_tool = format_call_tool_result(
             doc,
             raw,

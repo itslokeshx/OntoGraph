@@ -814,3 +814,167 @@ def test_p3_1_expand_context_direct_budget_override(tmp_path: Path) -> None:
         assert len(res.content[0].text.encode("utf-8")) <= 850
     finally:
         st.close()
+
+
+def test_p3_4_passive_struct_excluded_and_folded_line_range_preserved() -> None:
+    """Tiny field-only structs fail behavioral floor; clipped folded spans keep honest lines."""
+    from ontograph.context_packing.budget import resolve_budget_policy
+    from ontograph.context_packing.excerpts import EvidenceSpan
+    from ontograph.context_packing.packers import pack_bug_localization
+    from ontograph.context_packing.planner import (
+        PlanCandidate,
+        _is_behavioral_rank1_floor,
+    )
+    from ontograph.inference.engine import (
+        BugCandidate,
+        BugLocalizationResult,
+        RankingMetadata,
+    )
+
+    passive_struct = PlanCandidate(
+        key="pkg/a.go:Provider:10",
+        path="pkg/a.go",
+        span=EvidenceSpan(
+            path="pkg/a.go",
+            qualname="Provider",
+            kind="class",
+            line_start=10,
+            line_end=12,
+            text="type Provider struct {\n\tcfg *Config\n}",
+            complete=True,
+        ),
+        concepts=frozenset({"provider"}),
+        file_rank=1,
+        base_score=20.0,
+    )
+    behavioral_cls = PlanCandidate(
+        key="pkg/b.ts:BigIntColumn:80",
+        path="pkg/b.ts",
+        span=EvidenceSpan(
+            path="pkg/b.ts",
+            qualname="BigIntColumn",
+            kind="class",
+            line_start=80,
+            line_end=88,
+            text=(
+                "export class BigIntColumn {\n"
+                "  getSQLType(): string {\n"
+                "    return 'bigint';\n"
+                "  }\n"
+                "}"
+            ),
+            complete=True,
+        ),
+        concepts=frozenset({"bigint"}),
+        file_rank=1,
+        base_score=20.0,
+    )
+    assert not _is_behavioral_rank1_floor(passive_struct)
+    assert _is_behavioral_rank1_floor(behavioral_cls)
+
+    folded_lines = [
+        "function bigComponent() {",
+        "  /* ... folded L102-L200 (99 lines) ... */",
+        *[f"  const step_{i} = computeValue({i}) + extraPaddingTextForBudget;" for i in range(45)],
+        "}",
+    ]
+    folded_span = EvidenceSpan(
+        path="ui/Dialog.tsx",
+        qualname="bigComponent",
+        kind="component",
+        line_start=100,
+        line_end=350,
+        focus_line=220,
+        text="\n".join(folded_lines),
+        complete=False,
+        partial=True,
+        folded=True,
+    )
+    loc = BugLocalizationResult(
+        workspace_id="w_fold",
+        snapshot_id="s_fold",
+        generation=1,
+        retrieval_status="OK",
+        evidence_strength="strong",
+        total_pool_size=1,
+        candidates=(
+            BugCandidate(
+                path="ui/Dialog.tsx",
+                rank=1,
+                score=0.95,
+                c1_rank=1,
+                channels=("lexical",),
+                sha256="a" * 64,
+            ),
+        ),
+        ranking=RankingMetadata(
+            requested_mode="light",
+            actual_ranker="light_c1",
+            degraded=False,
+            selection_reason="explicit_light",
+        ),
+    )
+    pol = resolve_budget_policy("minimal")
+    doc, _raw, _est = pack_bug_localization(
+        loc, pol, extra_spans={"ui/Dialog.tsx": [folded_span]}
+    )
+    it0 = doc["items"][0]
+    assert it0.get("folded") is True
+    assert it0["ls"] == 100
+    assert it0["le"] == 350
+
+
+def test_p3_5_folded_primary_multifile_budget_and_cont_meta_alignment(tmp_path: Path) -> None:
+    """Folded large primary does not starve secondary files, and >8 handles keep cont_meta."""
+    big_body = "\n".join(
+        [
+            "def validate_payment_gateway(amount: int, token: str, mode: str) -> bool:",
+            "    if amount <= 0:",
+            "        raise ValueError('invalid payment gateway amount')",
+            *[
+                f"    check_{i} = amount + {i}  # payment gateway validation step {i}"
+                for i in range(1, 135)
+            ],
+            "    return bool(token and mode == 'public_gateway')",
+        ]
+    )
+    files: dict[str, str] = {
+        "frontend/gateway_form.py": big_body + "\n",
+        "backend/gateway_provider.py": (
+            "def exchange_gateway_token(client_id: str, secret: str) -> str:\n"
+            "    if not client_id:\n"
+            "        raise ValueError('missing gateway client_id')\n"
+            "    if secret == '':\n"
+            "        return 'public_gateway_token'\n"
+            "    return f'{client_id}:{secret}'\n"
+        ),
+    }
+    for idx in range(1, 10):
+        files[f"modules/extra_{idx}.py"] = (
+            f"def gateway_helper_{idx}(val: str) -> str:\n"
+            f"    return f'gateway_step_{idx}:{{val}}'\n"
+        )
+    repo, cache = _build_repo(tmp_path, "fold_multi_repo", files)
+    st = _make_state(repo, cache)
+    try:
+        res = handle_locate_bug(
+            st,
+            LocateBugArgs(
+                query=(
+                    "public_gateway validate_payment_gateway and exchange_gateway_token "
+                    "fail with missing secret in gateway_form and gateway_provider"
+                ),
+                budget="balanced",
+            ),
+            session_scope="",
+        )
+        assert not res.is_error
+        txt = res.content[0].text
+        assert len(txt.encode("utf-8")) <= 4800
+        assert "frontend/gateway_form.py" in txt
+        assert "backend/gateway_provider.py" in txt
+        assert "def exchange_gateway_token" in txt
+        if "Expand handles" in txt:
+            assert "[src]" in txt
+    finally:
+        st.close()
