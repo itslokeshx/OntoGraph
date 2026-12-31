@@ -1,0 +1,118 @@
+{
+  "schema_version": "phase_p3_live_benchmark_results_v1",
+  "execution_mode": "option_b_offline_only_no_live_quota_spent",
+  "live_phase_p3_status": "pending_manual_execution",
+  "notes": [
+    "Per explicit user approval under Option B, no live GPT-6 Luna Medium API calls were executed during Phase P.3 implementation.",
+    "Phase P.2 and Native baseline numbers below are exact provider-reported receipts reconciled directly from results/memos/ and results/drizzle-orm/ (see reports/phase_p3/session_forensics.json).",
+    "Isolated sibling workspaces (/home/loki/memos-native, /home/loki/memos-ontograph, /home/loki/memos-ontograph-unguided) are provisioned, indexed, and verified for manual live execution."
+  ],
+  "verified_historical_baselines": {
+    "memos_oauth2_localization": {
+      "repository": "usememos/memos",
+      "commit": "2f20b8d2c69dcdf4d52ca38eeb8afeee3dda84a5",
+      "model": "openai/gpt-6-luna",
+      "reasoning": "medium",
+      "host": "opencode",
+      "task_type": "localization_only",
+      "native_without_ontograph": {
+        "workspace": "/home/loki/memos-native",
+        "trials": 5,
+        "total_tokens_provider_info": 1056996,
+        "mean_total_tokens": 211399.2,
+        "fresh_input_tokens": 171828,
+        "cached_input_tokens": 876670,
+        "output_and_reasoning_tokens": 8445,
+        "model_requests": 42,
+        "mean_model_requests": 8.4,
+        "tool_calls": 109,
+        "native_file_reads": 63,
+        "tool_response_bytes": 455647,
+        "mean_llm_latency_s": 54.59,
+        "mean_wall_latency_s": 81.83,
+        "primary_bug_identified": "5/5",
+        "complete_5of5_findings": "5/5",
+        "turn1_prompt_tokens": 8508
+      },
+      "phase_p2_with_ontograph_guided": {
+        "workspace": "/home/loki/Code/OntoGraph/Testing/memos",
+        "confounds_documented": [
+          "Cross-session STDIO deduplication poisoning on Trials #2-#5 (20 false 'Already in context' responses, 44 force=true retries, 11 dead turns = 180,639 wasted tokens)",
+          "Inherited ancestor /home/loki/Code/OntoGraph/AGENTS.md (6,655 chars ~= +1,606 tok/turn ~= +21,842 tok/trial)",
+          "4 concurrent session launches within 6 seconds inflating wall-clock latency (solo Trial #5 wall=72.3s vs 5-trial mean 187.62s)"
+        ],
+        "trials": 5,
+        "total_tokens_provider_info": 1133350,
+        "mean_total_tokens": 226670.0,
+        "fresh_input_tokens": 100814,
+        "cached_input_tokens": 1024620,
+        "output_and_reasoning_tokens": 7865,
+        "model_requests": 68,
+        "mean_model_requests": 13.6,
+        "tool_calls": 85,
+        "ontograph_mcp_calls": 71,
+        "native_file_reads": 6,
+        "tool_response_bytes": 187614,
+        "force_true_calls": 44,
+        "false_already_in_context_responses": 20,
+        "mean_llm_latency_s": 64.55,
+        "mean_wall_latency_s": 187.62,
+        "primary_bug_identified": "5/5",
+        "complete_5of5_findings": "1/5",
+        "clean_trial1_total_tokens_msg": 168526,
+        "poisoned_trials2to5_mean_tokens_msg": 240538,
+        "turn1_prompt_tokens": 10619,
+        "deltas_vs_native": {
+          "total_token_pct": 7.22,
+          "fresh_input_reduction_pct": 41.33,
+          "tool_response_bytes_reduction_pct": 58.82,
+          "native_read_reduction_pct": 90.48,
+          "model_request_increase_pct": 61.9
+        }
+      }
+    }
+  },
+  "phase_p3_ready_environments": {
+    "native": {
+      "path": "/home/loki/memos-native",
+      "commit": "2f20b8d2c69dcdf4d52ca38eeb8afeee3dda84a5",
+      "agents_md_bytes": 14610,
+      "ontograph_mcp": false,
+      "ontograph_plugin": false
+    },
+    "phase_p3_guided": {
+      "path": "/home/loki/memos-ontograph",
+      "commit": "2f20b8d2c69dcdf4d52ca38eeb8afeee3dda84a5",
+      "agents_md_bytes": 15010,
+      "ancestor_ontograph_agents_inherited": false,
+      "ontograph_executable": "/home/loki/Code/OntoGraph/.venv/bin/ontograph",
+      "codemode": false,
+      "wire_format": "markdown",
+      "tool_profile": "compact",
+      "bug_mode": "auto",
+      "active_ranker_verified": "compact_gnn",
+      "tools_list_wire_bytes": 1858,
+      "stdio_cross_session_false_dedup_verified": 0,
+      "index_generation": "gen:1:255bf3b53cc5",
+      "indexed_files": 1512,
+      "live_trials_completed": 0,
+      "live_results": null
+    },
+    "phase_p3_unguided": {
+      "path": "/home/loki/memos-ontograph-unguided",
+      "commit": "2f20b8d2c69dcdf4d52ca38eeb8afeee3dda84a5",
+      "agents_md_bytes": 14610,
+      "agents_md_byte_identical_to_native": true,
+      "ancestor_ontograph_agents_inherited": false,
+      "ontograph_executable": "/home/loki/Code/OntoGraph/.venv/bin/ontograph",
+      "codemode": false,
+      "wire_format": "markdown",
+      "tool_profile": "compact",
+      "bug_mode": "auto",
+      "index_generation": "gen:1:255bf3b53cc5",
+      "indexed_files": 1512,
+      "live_trials_completed": 0,
+      "live_results": null
+    }
+  }
+}
