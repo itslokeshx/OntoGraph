@@ -35,7 +35,7 @@ const LIVE_V2: TabDataset = {
   heading: "Live coding-agent evaluation (V2 Hybrid)",
   scope: "OpenCode v2.6.6 · MiMo V2.6 Flash Free · 48 matched trials · Lower is better (except Solved)",
   footnote:
-    "Matched cohort (48/96 trials; 37 free-tier provider rate-limit exits; -3.80% TPST across all 96). Phase K checks also observed +14.3% on a 38-file bug fix and -57.4% on a multi-file trace.",
+    "Phase J matched cohort (48/96 trials; 37 rate-limit exits; -3.80% TPST across all 96). Post-v2.1.0 paired gpt-6-luna receipts under results/: drizzle-orm -40.16% total, mealie #2808 -7.65% total (+49.03% wall), memos P.2 +7.22% (fixed offline in P.3).",
   metrics: [
     {
       id: "tpst",
