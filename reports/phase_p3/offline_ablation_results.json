@@ -54,13 +54,13 @@
       "symbol_localization_accuracy": 1.0,
       "mean_causal_evidence_completeness": 0.8106,
       "first_response_sufficient_rate": 0.0,
-      "mean_evidence_bytes": 4104.9,
+      "mean_evidence_bytes": 4102.5,
       "duplicate_evidence_rate": 0.0,
       "false_deduplication_rate": 0.9091,
       "non_prod_inline_displacement_rate": 0.087,
       "mean_expected_followup_ops": 2.636,
-      "mean_cold_latency_ms": 394.24,
-      "mean_warm_latency_ms": 295.62,
+      "mean_cold_latency_ms": 564.85,
+      "mean_warm_latency_ms": 408.87,
       "peak_rss_mib": 489.3,
       "per_task": [
         {
@@ -86,11 +86,11 @@
           "first_response_sufficient": false,
           "false_dedup_on_fresh_conv": true,
           "non_prod_inline_slots": 1,
-          "evidence_bytes": 4629,
+          "evidence_bytes": 4624,
           "expected_followup_ops": 3,
           "symbol_probe_ok": true,
-          "cold_ms": 529.52,
-          "warm_ms": 399.35
+          "cold_ms": 1241.49,
+          "warm_ms": 939.29
         },
         {
           "task_id": "memos_auth_signin_provider",
@@ -115,8 +115,8 @@
           "evidence_bytes": 4287,
           "expected_followup_ops": 4,
           "symbol_probe_ok": true,
-          "cold_ms": 481.05,
-          "warm_ms": 392.17
+          "cold_ms": 549.38,
+          "warm_ms": 487.09
         },
         {
           "task_id": "httpx_redirect_auth_strip",
@@ -142,8 +142,8 @@
           "evidence_bytes": 4288,
           "expected_followup_ops": 2,
           "symbol_probe_ok": true,
-          "cold_ms": 350.8,
-          "warm_ms": 203.19
+          "cold_ms": 434.43,
+          "warm_ms": 508.46
         },
         {
           "task_id": "httpx_decoder_single",
@@ -169,8 +169,8 @@
           "evidence_bytes": 2781,
           "expected_followup_ops": 2,
           "symbol_probe_ok": true,
-          "cold_ms": 292.32,
-          "warm_ms": 331.69
+          "cold_ms": 424.61,
+          "warm_ms": 330.81
         },
         {
           "task_id": "typer_command_group_dispatch",
@@ -195,8 +195,8 @@
           "evidence_bytes": 4396,
           "expected_followup_ops": 3,
           "symbol_probe_ok": true,
-          "cold_ms": 430.89,
-          "warm_ms": 420.94
+          "cold_ms": 977.49,
+          "warm_ms": 388.05
         },
         {
           "task_id": "drizzle_inline_bigint_params",
@@ -221,8 +221,8 @@
           "evidence_bytes": 2206,
           "expected_followup_ops": 2,
           "symbol_probe_ok": true,
-          "cold_ms": 471.52,
-          "warm_ms": 302.52
+          "cold_ms": 471.17,
+          "warm_ms": 434.34
         },
         {
           "task_id": "kysely_select_where_compile",
@@ -247,8 +247,8 @@
           "evidence_bytes": 4782,
           "expected_followup_ops": 3,
           "symbol_probe_ok": true,
-          "cold_ms": 471.38,
-          "warm_ms": 237.38
+          "cold_ms": 457.97,
+          "warm_ms": 248.27
         },
         {
           "task_id": "gitea_oauth2_callback_register",
@@ -275,8 +275,8 @@
           "evidence_bytes": 4671,
           "expected_followup_ops": 4,
           "symbol_probe_ok": true,
-          "cold_ms": 425.56,
-          "warm_ms": 312.53
+          "cold_ms": 584.72,
+          "warm_ms": 369.55
         },
         {
           "task_id": "commonmark_inline_link_html",
@@ -301,11 +301,11 @@
           "first_response_sufficient": false,
           "false_dedup_on_fresh_conv": true,
           "non_prod_inline_slots": 0,
-          "evidence_bytes": 4778,
+          "evidence_bytes": 4756,
           "expected_followup_ops": 2,
           "symbol_probe_ok": true,
-          "cold_ms": 371.34,
-          "warm_ms": 253.32
+          "cold_ms": 532.43,
+          "warm_ms": 337.63
         },
         {
           "task_id": "commonmark_gfm_table_parser_render",
@@ -332,8 +332,8 @@
           "evidence_bytes": 4670,
           "expected_followup_ops": 2,
           "symbol_probe_ok": true,
-          "cold_ms": 327.78,
-          "warm_ms": 223.33
+          "cold_ms": 326.07,
+          "warm_ms": 253.92
         },
         {
           "task_id": "commonmark_url_sanitizer_single",
@@ -357,8 +357,8 @@
           "evidence_bytes": 3666,
           "expected_followup_ops": 2,
           "symbol_probe_ok": true,
-          "cold_ms": 184.5,
-          "warm_ms": 175.35
+          "cold_ms": 213.6,
+          "warm_ms": 200.19
         }
       ]
     },
@@ -375,13 +375,13 @@
       "symbol_localization_accuracy": 1.0,
       "mean_causal_evidence_completeness": 0.8402,
       "first_response_sufficient_rate": 0.4545,
-      "mean_evidence_bytes": 4111.5,
+      "mean_evidence_bytes": 4112.1,
       "duplicate_evidence_rate": 0.0,
       "false_deduplication_rate": 0.0,
       "non_prod_inline_displacement_rate": 0.0833,
       "mean_expected_followup_ops": 0.727,
-      "mean_cold_latency_ms": 265.32,
-      "mean_warm_latency_ms": 256.84,
+      "mean_cold_latency_ms": 373.52,
+      "mean_warm_latency_ms": 322.46,
       "peak_rss_mib": 489.3,
       "per_task": [
         {
@@ -410,8 +410,8 @@
           "evidence_bytes": 4624,
           "expected_followup_ops": 1,
           "symbol_probe_ok": true,
-          "cold_ms": 344.55,
-          "warm_ms": 330.81
+          "cold_ms": 412.81,
+          "warm_ms": 422.77
         },
         {
           "task_id": "memos_auth_signin_provider",
@@ -437,8 +437,8 @@
           "evidence_bytes": 4365,
           "expected_followup_ops": 1,
           "symbol_probe_ok": true,
-          "cold_ms": 279.65,
-          "warm_ms": 280.61
+          "cold_ms": 457.7,
+          "warm_ms": 359.32
         },
         {
           "task_id": "httpx_redirect_auth_strip",
@@ -464,8 +464,8 @@
           "evidence_bytes": 4288,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 237.82,
-          "warm_ms": 207.17
+          "cold_ms": 314.84,
+          "warm_ms": 258.74
         },
         {
           "task_id": "httpx_decoder_single",
@@ -491,8 +491,8 @@
           "evidence_bytes": 2781,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 189.06,
-          "warm_ms": 187.51
+          "cold_ms": 309.8,
+          "warm_ms": 279.2
         },
         {
           "task_id": "typer_command_group_dispatch",
@@ -514,11 +514,11 @@
           "first_response_sufficient": false,
           "false_dedup_on_fresh_conv": false,
           "non_prod_inline_slots": 0,
-          "evidence_bytes": 4396,
+          "evidence_bytes": 4402,
           "expected_followup_ops": 1,
           "symbol_probe_ok": true,
-          "cold_ms": 282.3,
-          "warm_ms": 321.3
+          "cold_ms": 425.3,
+          "warm_ms": 306.26
         },
         {
           "task_id": "drizzle_inline_bigint_params",
@@ -543,8 +543,8 @@
           "evidence_bytes": 2206,
           "expected_followup_ops": 2,
           "symbol_probe_ok": true,
-          "cold_ms": 292.06,
-          "warm_ms": 252.65
+          "cold_ms": 395.19,
+          "warm_ms": 345.13
         },
         {
           "task_id": "kysely_select_where_compile",
@@ -569,8 +569,8 @@
           "evidence_bytes": 4782,
           "expected_followup_ops": 1,
           "symbol_probe_ok": true,
-          "cold_ms": 257.8,
-          "warm_ms": 221.16
+          "cold_ms": 353.15,
+          "warm_ms": 278.98
         },
         {
           "task_id": "gitea_oauth2_callback_register",
@@ -597,8 +597,8 @@
           "evidence_bytes": 4671,
           "expected_followup_ops": 2,
           "symbol_probe_ok": true,
-          "cold_ms": 362.42,
-          "warm_ms": 325.73
+          "cold_ms": 562.19,
+          "warm_ms": 412.37
         },
         {
           "task_id": "commonmark_inline_link_html",
@@ -626,8 +626,8 @@
           "evidence_bytes": 4778,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 319.09,
-          "warm_ms": 276.67
+          "cold_ms": 377.65,
+          "warm_ms": 433.24
         },
         {
           "task_id": "commonmark_gfm_table_parser_render",
@@ -654,8 +654,8 @@
           "evidence_bytes": 4670,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 228.78,
-          "warm_ms": 218.29
+          "cold_ms": 322.62,
+          "warm_ms": 239.95
         },
         {
           "task_id": "commonmark_url_sanitizer_single",
@@ -679,8 +679,8 @@
           "evidence_bytes": 3666,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 125.02,
-          "warm_ms": 203.34
+          "cold_ms": 177.51,
+          "warm_ms": 211.05
         }
       ]
     },
@@ -695,15 +695,15 @@
       "file_recall_at_3": 1.0,
       "file_recall_at_5": 1.0,
       "symbol_localization_accuracy": 1.0,
-      "mean_causal_evidence_completeness": 0.8182,
+      "mean_causal_evidence_completeness": 0.8341,
       "first_response_sufficient_rate": 0.5455,
-      "mean_evidence_bytes": 3867.7,
+      "mean_evidence_bytes": 4054.1,
       "duplicate_evidence_rate": 0.0,
       "false_deduplication_rate": 0.0,
       "non_prod_inline_displacement_rate": 0.0,
       "mean_expected_followup_ops": 0.818,
-      "mean_cold_latency_ms": 332.5,
-      "mean_warm_latency_ms": 283.97,
+      "mean_cold_latency_ms": 421.11,
+      "mean_warm_latency_ms": 336.89,
       "peak_rss_mib": 489.3,
       "per_task": [
         {
@@ -727,11 +727,11 @@
           "first_response_sufficient": false,
           "false_dedup_on_fresh_conv": false,
           "non_prod_inline_slots": 0,
-          "evidence_bytes": 2427,
+          "evidence_bytes": 2410,
           "expected_followup_ops": 3,
           "symbol_probe_ok": true,
-          "cold_ms": 357.19,
-          "warm_ms": 324.52
+          "cold_ms": 621.57,
+          "warm_ms": 433.46
         },
         {
           "task_id": "memos_auth_signin_provider",
@@ -757,8 +757,8 @@
           "evidence_bytes": 4435,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 367.54,
-          "warm_ms": 278.76
+          "cold_ms": 424.06,
+          "warm_ms": 393.41
         },
         {
           "task_id": "httpx_redirect_auth_strip",
@@ -784,8 +784,8 @@
           "evidence_bytes": 4288,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 215.0,
-          "warm_ms": 298.96
+          "cold_ms": 294.93,
+          "warm_ms": 256.66
         },
         {
           "task_id": "httpx_decoder_single",
@@ -796,8 +796,7 @@
           "recall_at_5": true,
           "inline_paths": [
             "httpx/_decoders.py",
-            "httpx/_models.py",
-            "httpx/_exceptions.py"
+            "httpx/_models.py"
           ],
           "required_causal_paths": [
             "httpx/_decoders.py"
@@ -808,11 +807,11 @@
           "first_response_sufficient": true,
           "false_dedup_on_fresh_conv": false,
           "non_prod_inline_slots": 0,
-          "evidence_bytes": 2781,
+          "evidence_bytes": 4233,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 239.96,
-          "warm_ms": 226.41
+          "cold_ms": 273.09,
+          "warm_ms": 256.72
         },
         {
           "task_id": "typer_command_group_dispatch",
@@ -837,8 +836,8 @@
           "evidence_bytes": 4396,
           "expected_followup_ops": 1,
           "symbol_probe_ok": true,
-          "cold_ms": 360.91,
-          "warm_ms": 396.72
+          "cold_ms": 471.33,
+          "warm_ms": 348.57
         },
         {
           "task_id": "drizzle_inline_bigint_params",
@@ -863,8 +862,8 @@
           "evidence_bytes": 2206,
           "expected_followup_ops": 2,
           "symbol_probe_ok": true,
-          "cold_ms": 393.39,
-          "warm_ms": 276.04
+          "cold_ms": 320.11,
+          "warm_ms": 304.2
         },
         {
           "task_id": "kysely_select_where_compile",
@@ -889,8 +888,8 @@
           "evidence_bytes": 4782,
           "expected_followup_ops": 1,
           "symbol_probe_ok": true,
-          "cold_ms": 277.05,
-          "warm_ms": 208.07
+          "cold_ms": 406.36,
+          "warm_ms": 259.57
         },
         {
           "task_id": "gitea_oauth2_callback_register",
@@ -909,16 +908,16 @@
             "services/auth/source/oauth2/providers_openid.go"
           ],
           "inline_req_hits": 2,
-          "marker_hits": 0,
-          "causal_completeness": 0.4333,
+          "marker_hits": 1,
+          "causal_completeness": 0.6083,
           "first_response_sufficient": false,
           "false_dedup_on_fresh_conv": false,
           "non_prod_inline_slots": 0,
-          "evidence_bytes": 4126,
+          "evidence_bytes": 4793,
           "expected_followup_ops": 2,
           "symbol_probe_ok": true,
-          "cold_ms": 435.75,
-          "warm_ms": 364.29
+          "cold_ms": 661.53,
+          "warm_ms": 424.03
         },
         {
           "task_id": "commonmark_inline_link_html",
@@ -928,8 +927,8 @@
           "recall_at_3": true,
           "recall_at_5": true,
           "inline_paths": [
-            "commonmark/src/main/java/org/commonmark/internal/InlineParserImpl.java",
             "commonmark/src/main/java/org/commonmark/internal/util/LinkScanner.java",
+            "commonmark/src/main/java/org/commonmark/internal/InlineParserImpl.java",
             "commonmark/src/main/java/org/commonmark/renderer/html/CoreHtmlNodeRenderer.java"
           ],
           "required_causal_paths": [
@@ -943,11 +942,11 @@
           "first_response_sufficient": true,
           "false_dedup_on_fresh_conv": false,
           "non_prod_inline_slots": 0,
-          "evidence_bytes": 4778,
+          "evidence_bytes": 4726,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 378.08,
-          "warm_ms": 276.62
+          "cold_ms": 611.54,
+          "warm_ms": 449.46
         },
         {
           "task_id": "commonmark_gfm_table_parser_render",
@@ -974,8 +973,8 @@
           "evidence_bytes": 4660,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 237.37,
-          "warm_ms": 295.58
+          "cold_ms": 317.34,
+          "warm_ms": 325.61
         },
         {
           "task_id": "commonmark_url_sanitizer_single",
@@ -999,8 +998,8 @@
           "evidence_bytes": 3666,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 395.22,
-          "warm_ms": 177.74
+          "cold_ms": 230.31,
+          "warm_ms": 254.05
         }
       ]
     },
@@ -1015,15 +1014,15 @@
       "file_recall_at_3": 1.0,
       "file_recall_at_5": 1.0,
       "symbol_localization_accuracy": 1.0,
-      "mean_causal_evidence_completeness": 0.8992,
+      "mean_causal_evidence_completeness": 0.8795,
       "first_response_sufficient_rate": 0.7273,
-      "mean_evidence_bytes": 4501.8,
+      "mean_evidence_bytes": 4537.8,
       "duplicate_evidence_rate": 0.0,
       "false_deduplication_rate": 0.0,
       "non_prod_inline_displacement_rate": 0.0,
-      "mean_expected_followup_ops": 0.545,
-      "mean_cold_latency_ms": 325.83,
-      "mean_warm_latency_ms": 333.39,
+      "mean_expected_followup_ops": 0.636,
+      "mean_cold_latency_ms": 458.02,
+      "mean_warm_latency_ms": 385.22,
       "peak_rss_mib": 489.3,
       "per_task": [
         {
@@ -1034,25 +1033,26 @@
           "recall_at_3": true,
           "recall_at_5": true,
           "inline_paths": [
-            "provider/idp/oauth2/oauth2.go",
-            "web/src/components/CreateIdentityProviderDialog.tsx"
+            "web/src/components/CreateIdentityProviderDialog.tsx",
+            "store/idp.go",
+            "store/db/mysql/idp.go"
           ],
           "required_causal_paths": [
             "provider/idp/oauth2/oauth2.go",
             "web/src/components/CreateIdentityProviderDialog.tsx",
             "server/api/idp_service.go"
           ],
-          "inline_req_hits": 2,
+          "inline_req_hits": 1,
           "marker_hits": 1,
-          "causal_completeness": 0.6083,
+          "causal_completeness": 0.3917,
           "first_response_sufficient": false,
           "false_dedup_on_fresh_conv": false,
           "non_prod_inline_slots": 0,
-          "evidence_bytes": 4406,
-          "expected_followup_ops": 2,
+          "evidence_bytes": 4644,
+          "expected_followup_ops": 3,
           "symbol_probe_ok": true,
-          "cold_ms": 468.45,
-          "warm_ms": 359.96
+          "cold_ms": 628.75,
+          "warm_ms": 459.7
         },
         {
           "task_id": "memos_auth_signin_provider",
@@ -1078,8 +1078,8 @@
           "evidence_bytes": 4352,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 356.64,
-          "warm_ms": 331.92
+          "cold_ms": 429.81,
+          "warm_ms": 416.75
         },
         {
           "task_id": "httpx_redirect_auth_strip",
@@ -1105,8 +1105,8 @@
           "evidence_bytes": 4791,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 249.35,
-          "warm_ms": 293.65
+          "cold_ms": 349.96,
+          "warm_ms": 296.4
         },
         {
           "task_id": "httpx_decoder_single",
@@ -1132,8 +1132,8 @@
           "evidence_bytes": 4606,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 253.28,
-          "warm_ms": 444.96
+          "cold_ms": 509.84,
+          "warm_ms": 341.57
         },
         {
           "task_id": "typer_command_group_dispatch",
@@ -1159,8 +1159,8 @@
           "evidence_bytes": 4720,
           "expected_followup_ops": 1,
           "symbol_probe_ok": true,
-          "cold_ms": 369.46,
-          "warm_ms": 319.75
+          "cold_ms": 414.94,
+          "warm_ms": 319.93
         },
         {
           "task_id": "drizzle_inline_bigint_params",
@@ -1183,11 +1183,11 @@
           "first_response_sufficient": true,
           "false_dedup_on_fresh_conv": false,
           "non_prod_inline_slots": 0,
-          "evidence_bytes": 4439,
+          "evidence_bytes": 4448,
           "expected_followup_ops": 1,
           "symbol_probe_ok": true,
-          "cold_ms": 403.38,
-          "warm_ms": 478.37
+          "cold_ms": 417.51,
+          "warm_ms": 430.7
         },
         {
           "task_id": "kysely_select_where_compile",
@@ -1212,8 +1212,8 @@
           "evidence_bytes": 4695,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 302.76,
-          "warm_ms": 255.6
+          "cold_ms": 483.61,
+          "warm_ms": 379.38
         },
         {
           "task_id": "gitea_oauth2_callback_register",
@@ -1237,11 +1237,11 @@
           "first_response_sufficient": false,
           "false_dedup_on_fresh_conv": false,
           "non_prod_inline_slots": 0,
-          "evidence_bytes": 4495,
+          "evidence_bytes": 4644,
           "expected_followup_ops": 2,
           "symbol_probe_ok": true,
-          "cold_ms": 436.77,
-          "warm_ms": 412.61
+          "cold_ms": 656.22,
+          "warm_ms": 545.86
         },
         {
           "task_id": "commonmark_inline_link_html",
@@ -1269,8 +1269,8 @@
           "evidence_bytes": 4653,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 342.19,
-          "warm_ms": 328.69
+          "cold_ms": 427.96,
+          "warm_ms": 412.2
         },
         {
           "task_id": "commonmark_gfm_table_parser_render",
@@ -1297,8 +1297,8 @@
           "evidence_bytes": 4675,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 245.37,
-          "warm_ms": 230.45
+          "cold_ms": 439.82,
+          "warm_ms": 391.36
         },
         {
           "task_id": "commonmark_url_sanitizer_single",
@@ -1322,8 +1322,8 @@
           "evidence_bytes": 3688,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 156.51,
-          "warm_ms": 211.38
+          "cold_ms": 279.81,
+          "warm_ms": 243.61
         }
       ]
     },
@@ -1338,15 +1338,15 @@
       "file_recall_at_3": 1.0,
       "file_recall_at_5": 1.0,
       "symbol_localization_accuracy": 1.0,
-      "mean_causal_evidence_completeness": 0.8992,
-      "first_response_sufficient_rate": 0.7273,
-      "mean_evidence_bytes": 4496.3,
+      "mean_causal_evidence_completeness": 0.8598,
+      "first_response_sufficient_rate": 0.6364,
+      "mean_evidence_bytes": 4463.5,
       "duplicate_evidence_rate": 0.0,
       "false_deduplication_rate": 0.0,
       "non_prod_inline_displacement_rate": 0.0,
-      "mean_expected_followup_ops": 0.545,
-      "mean_cold_latency_ms": 362.42,
-      "mean_warm_latency_ms": 309.68,
+      "mean_expected_followup_ops": 0.727,
+      "mean_cold_latency_ms": 507.96,
+      "mean_warm_latency_ms": 444.25,
       "peak_rss_mib": 489.3,
       "per_task": [
         {
@@ -1357,25 +1357,26 @@
           "recall_at_3": true,
           "recall_at_5": true,
           "inline_paths": [
-            "provider/idp/oauth2/oauth2.go",
-            "web/src/components/CreateIdentityProviderDialog.tsx"
+            "web/src/components/CreateIdentityProviderDialog.tsx",
+            "store/idp.go",
+            "store/db/mysql/idp.go"
           ],
           "required_causal_paths": [
             "provider/idp/oauth2/oauth2.go",
             "web/src/components/CreateIdentityProviderDialog.tsx",
             "server/api/idp_service.go"
           ],
-          "inline_req_hits": 2,
+          "inline_req_hits": 1,
           "marker_hits": 1,
-          "causal_completeness": 0.6083,
+          "causal_completeness": 0.3917,
           "first_response_sufficient": false,
           "false_dedup_on_fresh_conv": false,
           "non_prod_inline_slots": 0,
-          "evidence_bytes": 4406,
-          "expected_followup_ops": 2,
+          "evidence_bytes": 4644,
+          "expected_followup_ops": 3,
           "symbol_probe_ok": true,
-          "cold_ms": 521.16,
-          "warm_ms": 425.67
+          "cold_ms": 555.38,
+          "warm_ms": 439.4
         },
         {
           "task_id": "memos_auth_signin_provider",
@@ -1401,8 +1402,8 @@
           "evidence_bytes": 4352,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 344.4,
-          "warm_ms": 362.67
+          "cold_ms": 667.96,
+          "warm_ms": 555.64
         },
         {
           "task_id": "httpx_redirect_auth_strip",
@@ -1428,8 +1429,8 @@
           "evidence_bytes": 4572,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 312.64,
-          "warm_ms": 227.15
+          "cold_ms": 479.39,
+          "warm_ms": 438.62
         },
         {
           "task_id": "httpx_decoder_single",
@@ -1455,8 +1456,8 @@
           "evidence_bytes": 4636,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 257.99,
-          "warm_ms": 266.96
+          "cold_ms": 227.15,
+          "warm_ms": 264.34
         },
         {
           "task_id": "typer_command_group_dispatch",
@@ -1479,11 +1480,11 @@
           "first_response_sufficient": false,
           "false_dedup_on_fresh_conv": false,
           "non_prod_inline_slots": 0,
-          "evidence_bytes": 4742,
+          "evidence_bytes": 4720,
           "expected_followup_ops": 1,
           "symbol_probe_ok": true,
-          "cold_ms": 382.68,
-          "warm_ms": 311.59
+          "cold_ms": 510.52,
+          "warm_ms": 471.7
         },
         {
           "task_id": "drizzle_inline_bigint_params",
@@ -1506,11 +1507,11 @@
           "first_response_sufficient": true,
           "false_dedup_on_fresh_conv": false,
           "non_prod_inline_slots": 0,
-          "evidence_bytes": 4534,
+          "evidence_bytes": 4558,
           "expected_followup_ops": 1,
           "symbol_probe_ok": true,
-          "cold_ms": 344.57,
-          "warm_ms": 325.29
+          "cold_ms": 604.17,
+          "warm_ms": 403.82
         },
         {
           "task_id": "kysely_select_where_compile",
@@ -1535,8 +1536,8 @@
           "evidence_bytes": 4488,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 412.16,
-          "warm_ms": 269.35
+          "cold_ms": 427.08,
+          "warm_ms": 474.56
         },
         {
           "task_id": "gitea_oauth2_callback_register",
@@ -1560,11 +1561,11 @@
           "first_response_sufficient": false,
           "false_dedup_on_fresh_conv": false,
           "non_prod_inline_slots": 0,
-          "evidence_bytes": 4713,
+          "evidence_bytes": 4644,
           "expected_followup_ops": 2,
           "symbol_probe_ok": true,
-          "cold_ms": 502.9,
-          "warm_ms": 386.58
+          "cold_ms": 760.43,
+          "warm_ms": 620.96
         },
         {
           "task_id": "commonmark_inline_link_html",
@@ -1574,26 +1575,25 @@
           "recall_at_3": true,
           "recall_at_5": true,
           "inline_paths": [
-            "commonmark/src/main/java/org/commonmark/internal/InlineParserImpl.java",
             "commonmark/src/main/java/org/commonmark/internal/util/LinkScanner.java",
-            "commonmark/src/main/java/org/commonmark/renderer/html/CoreHtmlNodeRenderer.java"
+            "commonmark/src/main/java/org/commonmark/internal/InlineParserImpl.java"
           ],
           "required_causal_paths": [
             "commonmark/src/main/java/org/commonmark/internal/InlineParserImpl.java",
             "commonmark/src/main/java/org/commonmark/internal/util/LinkScanner.java",
             "commonmark/src/main/java/org/commonmark/renderer/html/CoreHtmlNodeRenderer.java"
           ],
-          "inline_req_hits": 3,
+          "inline_req_hits": 2,
           "marker_hits": 2,
-          "causal_completeness": 1.0,
-          "first_response_sufficient": true,
+          "causal_completeness": 0.7833,
+          "first_response_sufficient": false,
           "false_dedup_on_fresh_conv": false,
           "non_prod_inline_slots": 0,
-          "evidence_bytes": 4653,
-          "expected_followup_ops": 0,
+          "evidence_bytes": 4121,
+          "expected_followup_ops": 1,
           "symbol_probe_ok": true,
-          "cold_ms": 342.46,
-          "warm_ms": 286.72
+          "cold_ms": 677.59,
+          "warm_ms": 596.5
         },
         {
           "task_id": "commonmark_gfm_table_parser_render",
@@ -1620,8 +1620,8 @@
           "evidence_bytes": 4675,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 288.4,
-          "warm_ms": 335.97
+          "cold_ms": 397.67,
+          "warm_ms": 342.29
         },
         {
           "task_id": "commonmark_url_sanitizer_single",
@@ -1645,8 +1645,8 @@
           "evidence_bytes": 3688,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 277.23,
-          "warm_ms": 208.55
+          "cold_ms": 280.21,
+          "warm_ms": 278.94
         }
       ]
     },
@@ -1661,15 +1661,15 @@
       "file_recall_at_3": 1.0,
       "file_recall_at_5": 1.0,
       "symbol_localization_accuracy": 1.0,
-      "mean_causal_evidence_completeness": 0.8636,
+      "mean_causal_evidence_completeness": 0.8439,
       "first_response_sufficient_rate": 0.6364,
-      "mean_evidence_bytes": 4615.5,
+      "mean_evidence_bytes": 4629.9,
       "duplicate_evidence_rate": 0.0,
       "false_deduplication_rate": 0.0,
       "non_prod_inline_displacement_rate": 0.0,
-      "mean_expected_followup_ops": 0.636,
-      "mean_cold_latency_ms": 328.81,
-      "mean_warm_latency_ms": 303.8,
+      "mean_expected_followup_ops": 0.727,
+      "mean_cold_latency_ms": 421.12,
+      "mean_warm_latency_ms": 402.93,
       "peak_rss_mib": 489.3,
       "per_task": [
         {
@@ -1680,25 +1680,25 @@
           "recall_at_3": true,
           "recall_at_5": true,
           "inline_paths": [
-            "provider/idp/oauth2/oauth2.go",
-            "web/src/components/CreateIdentityProviderDialog.tsx"
+            "web/src/components/CreateIdentityProviderDialog.tsx",
+            "store/idp.go"
           ],
           "required_causal_paths": [
             "provider/idp/oauth2/oauth2.go",
             "web/src/components/CreateIdentityProviderDialog.tsx",
             "server/api/idp_service.go"
           ],
-          "inline_req_hits": 2,
+          "inline_req_hits": 1,
           "marker_hits": 1,
-          "causal_completeness": 0.6083,
+          "causal_completeness": 0.3917,
           "first_response_sufficient": false,
           "false_dedup_on_fresh_conv": false,
           "non_prod_inline_slots": 0,
-          "evidence_bytes": 4730,
-          "expected_followup_ops": 2,
+          "evidence_bytes": 4761,
+          "expected_followup_ops": 3,
           "symbol_probe_ok": true,
-          "cold_ms": 423.74,
-          "warm_ms": 427.38
+          "cold_ms": 571.68,
+          "warm_ms": 515.49
         },
         {
           "task_id": "memos_auth_signin_provider",
@@ -1724,8 +1724,8 @@
           "evidence_bytes": 4696,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 407.16,
-          "warm_ms": 358.72
+          "cold_ms": 408.21,
+          "warm_ms": 539.38
         },
         {
           "task_id": "httpx_redirect_auth_strip",
@@ -1751,8 +1751,8 @@
           "evidence_bytes": 4594,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 260.39,
-          "warm_ms": 233.69
+          "cold_ms": 329.12,
+          "warm_ms": 278.63
         },
         {
           "task_id": "httpx_decoder_single",
@@ -1778,8 +1778,8 @@
           "evidence_bytes": 4732,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 202.18,
-          "warm_ms": 183.26
+          "cold_ms": 203.47,
+          "warm_ms": 270.98
         },
         {
           "task_id": "typer_command_group_dispatch",
@@ -1804,8 +1804,8 @@
           "evidence_bytes": 4681,
           "expected_followup_ops": 1,
           "symbol_probe_ok": true,
-          "cold_ms": 321.84,
-          "warm_ms": 296.48
+          "cold_ms": 362.58,
+          "warm_ms": 323.56
         },
         {
           "task_id": "drizzle_inline_bigint_params",
@@ -1828,11 +1828,11 @@
           "first_response_sufficient": true,
           "false_dedup_on_fresh_conv": false,
           "non_prod_inline_slots": 0,
-          "evidence_bytes": 4578,
+          "evidence_bytes": 4587,
           "expected_followup_ops": 1,
           "symbol_probe_ok": true,
-          "cold_ms": 320.15,
-          "warm_ms": 281.26
+          "cold_ms": 391.79,
+          "warm_ms": 346.9
         },
         {
           "task_id": "kysely_select_where_compile",
@@ -1857,8 +1857,8 @@
           "evidence_bytes": 4488,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 265.74,
-          "warm_ms": 247.45
+          "cold_ms": 368.83,
+          "warm_ms": 392.27
         },
         {
           "task_id": "gitea_oauth2_callback_register",
@@ -1882,11 +1882,11 @@
           "first_response_sufficient": false,
           "false_dedup_on_fresh_conv": false,
           "non_prod_inline_slots": 0,
-          "evidence_bytes": 4631,
+          "evidence_bytes": 4750,
           "expected_followup_ops": 2,
           "symbol_probe_ok": true,
-          "cold_ms": 542.4,
-          "warm_ms": 524.24
+          "cold_ms": 904.78,
+          "warm_ms": 568.23
         },
         {
           "task_id": "commonmark_inline_link_html",
@@ -1913,8 +1913,8 @@
           "evidence_bytes": 4602,
           "expected_followup_ops": 1,
           "symbol_probe_ok": true,
-          "cold_ms": 353.46,
-          "warm_ms": 332.38
+          "cold_ms": 417.11,
+          "warm_ms": 389.79
         },
         {
           "task_id": "commonmark_gfm_table_parser_render",
@@ -1940,8 +1940,8 @@
           "evidence_bytes": 4600,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 325.49,
-          "warm_ms": 271.0
+          "cold_ms": 339.25,
+          "warm_ms": 363.25
         },
         {
           "task_id": "commonmark_url_sanitizer_single",
@@ -1965,8 +1965,8 @@
           "evidence_bytes": 4438,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 194.33,
-          "warm_ms": 185.88
+          "cold_ms": 335.5,
+          "warm_ms": 443.74
         }
       ]
     },
@@ -1981,15 +1981,15 @@
       "file_recall_at_3": 1.0,
       "file_recall_at_5": 1.0,
       "symbol_localization_accuracy": 1.0,
-      "mean_causal_evidence_completeness": 0.8636,
+      "mean_causal_evidence_completeness": 0.8439,
       "first_response_sufficient_rate": 0.6364,
-      "mean_evidence_bytes": 4617.6,
+      "mean_evidence_bytes": 4619.5,
       "duplicate_evidence_rate": 0.0,
       "false_deduplication_rate": 0.0,
       "non_prod_inline_displacement_rate": 0.0,
-      "mean_expected_followup_ops": 0.636,
-      "mean_cold_latency_ms": 341.9,
-      "mean_warm_latency_ms": 326.54,
+      "mean_expected_followup_ops": 0.727,
+      "mean_cold_latency_ms": 454.45,
+      "mean_warm_latency_ms": 428.5,
       "peak_rss_mib": 489.3,
       "per_task": [
         {
@@ -2000,25 +2000,25 @@
           "recall_at_3": true,
           "recall_at_5": true,
           "inline_paths": [
-            "provider/idp/oauth2/oauth2.go",
-            "web/src/components/CreateIdentityProviderDialog.tsx"
+            "web/src/components/CreateIdentityProviderDialog.tsx",
+            "store/idp.go"
           ],
           "required_causal_paths": [
             "provider/idp/oauth2/oauth2.go",
             "web/src/components/CreateIdentityProviderDialog.tsx",
             "server/api/idp_service.go"
           ],
-          "inline_req_hits": 2,
+          "inline_req_hits": 1,
           "marker_hits": 1,
-          "causal_completeness": 0.6083,
+          "causal_completeness": 0.3917,
           "first_response_sufficient": false,
           "false_dedup_on_fresh_conv": false,
           "non_prod_inline_slots": 0,
-          "evidence_bytes": 4730,
-          "expected_followup_ops": 2,
+          "evidence_bytes": 4761,
+          "expected_followup_ops": 3,
           "symbol_probe_ok": true,
-          "cold_ms": 450.42,
-          "warm_ms": 404.91
+          "cold_ms": 762.33,
+          "warm_ms": 569.46
         },
         {
           "task_id": "memos_auth_signin_provider",
@@ -2044,8 +2044,8 @@
           "evidence_bytes": 4696,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 388.95,
-          "warm_ms": 383.12
+          "cold_ms": 467.88,
+          "warm_ms": 570.74
         },
         {
           "task_id": "httpx_redirect_auth_strip",
@@ -2071,8 +2071,8 @@
           "evidence_bytes": 4594,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 268.13,
-          "warm_ms": 285.38
+          "cold_ms": 508.39,
+          "warm_ms": 367.84
         },
         {
           "task_id": "httpx_decoder_single",
@@ -2098,8 +2098,8 @@
           "evidence_bytes": 4732,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 207.0,
-          "warm_ms": 201.17
+          "cold_ms": 315.03,
+          "warm_ms": 325.6
         },
         {
           "task_id": "typer_command_group_dispatch",
@@ -2121,11 +2121,11 @@
           "first_response_sufficient": false,
           "false_dedup_on_fresh_conv": false,
           "non_prod_inline_slots": 0,
-          "evidence_bytes": 4681,
+          "evidence_bytes": 4566,
           "expected_followup_ops": 1,
           "symbol_probe_ok": true,
-          "cold_ms": 329.68,
-          "warm_ms": 366.2
+          "cold_ms": 569.77,
+          "warm_ms": 437.34
         },
         {
           "task_id": "drizzle_inline_bigint_params",
@@ -2148,11 +2148,11 @@
           "first_response_sufficient": true,
           "false_dedup_on_fresh_conv": false,
           "non_prod_inline_slots": 0,
-          "evidence_bytes": 4602,
+          "evidence_bytes": 4587,
           "expected_followup_ops": 1,
           "symbol_probe_ok": true,
-          "cold_ms": 387.64,
-          "warm_ms": 330.18
+          "cold_ms": 367.51,
+          "warm_ms": 413.29
         },
         {
           "task_id": "kysely_select_where_compile",
@@ -2177,8 +2177,8 @@
           "evidence_bytes": 4488,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 334.29,
-          "warm_ms": 294.59
+          "cold_ms": 367.6,
+          "warm_ms": 331.47
         },
         {
           "task_id": "gitea_oauth2_callback_register",
@@ -2202,11 +2202,11 @@
           "first_response_sufficient": false,
           "false_dedup_on_fresh_conv": false,
           "non_prod_inline_slots": 0,
-          "evidence_bytes": 4631,
+          "evidence_bytes": 4750,
           "expected_followup_ops": 2,
           "symbol_probe_ok": true,
-          "cold_ms": 561.04,
-          "warm_ms": 396.31
+          "cold_ms": 666.83,
+          "warm_ms": 580.81
         },
         {
           "task_id": "commonmark_inline_link_html",
@@ -2233,8 +2233,8 @@
           "evidence_bytes": 4602,
           "expected_followup_ops": 1,
           "symbol_probe_ok": true,
-          "cold_ms": 353.75,
-          "warm_ms": 316.77
+          "cold_ms": 433.38,
+          "warm_ms": 539.5
         },
         {
           "task_id": "commonmark_gfm_table_parser_render",
@@ -2260,8 +2260,8 @@
           "evidence_bytes": 4600,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 269.11,
-          "warm_ms": 279.68
+          "cold_ms": 324.59,
+          "warm_ms": 360.0
         },
         {
           "task_id": "commonmark_url_sanitizer_single",
@@ -2285,8 +2285,8 @@
           "evidence_bytes": 4438,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 210.89,
-          "warm_ms": 333.66
+          "cold_ms": 215.59,
+          "warm_ms": 217.48
         }
       ]
     },
@@ -2301,15 +2301,15 @@
       "file_recall_at_3": 1.0,
       "file_recall_at_5": 1.0,
       "symbol_localization_accuracy": 1.0,
-      "mean_causal_evidence_completeness": 0.8636,
+      "mean_causal_evidence_completeness": 0.8439,
       "first_response_sufficient_rate": 0.6364,
-      "mean_evidence_bytes": 4615.5,
+      "mean_evidence_bytes": 4629.9,
       "duplicate_evidence_rate": 0.0,
       "false_deduplication_rate": 0.0,
       "non_prod_inline_displacement_rate": 0.0,
-      "mean_expected_followup_ops": 0.636,
-      "mean_cold_latency_ms": 331.62,
-      "mean_warm_latency_ms": 306.56,
+      "mean_expected_followup_ops": 0.727,
+      "mean_cold_latency_ms": 403.84,
+      "mean_warm_latency_ms": 374.97,
       "peak_rss_mib": 489.3,
       "per_task": [
         {
@@ -2320,25 +2320,25 @@
           "recall_at_3": true,
           "recall_at_5": true,
           "inline_paths": [
-            "provider/idp/oauth2/oauth2.go",
-            "web/src/components/CreateIdentityProviderDialog.tsx"
+            "web/src/components/CreateIdentityProviderDialog.tsx",
+            "store/idp.go"
           ],
           "required_causal_paths": [
             "provider/idp/oauth2/oauth2.go",
             "web/src/components/CreateIdentityProviderDialog.tsx",
             "server/api/idp_service.go"
           ],
-          "inline_req_hits": 2,
+          "inline_req_hits": 1,
           "marker_hits": 1,
-          "causal_completeness": 0.6083,
+          "causal_completeness": 0.3917,
           "first_response_sufficient": false,
           "false_dedup_on_fresh_conv": false,
           "non_prod_inline_slots": 0,
-          "evidence_bytes": 4730,
-          "expected_followup_ops": 2,
+          "evidence_bytes": 4761,
+          "expected_followup_ops": 3,
           "symbol_probe_ok": true,
-          "cold_ms": 466.53,
-          "warm_ms": 383.85
+          "cold_ms": 700.28,
+          "warm_ms": 505.51
         },
         {
           "task_id": "memos_auth_signin_provider",
@@ -2364,8 +2364,8 @@
           "evidence_bytes": 4696,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 361.86,
-          "warm_ms": 333.34
+          "cold_ms": 575.4,
+          "warm_ms": 637.94
         },
         {
           "task_id": "httpx_redirect_auth_strip",
@@ -2391,8 +2391,8 @@
           "evidence_bytes": 4594,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 310.21,
-          "warm_ms": 237.5
+          "cold_ms": 315.45,
+          "warm_ms": 278.94
         },
         {
           "task_id": "httpx_decoder_single",
@@ -2418,8 +2418,8 @@
           "evidence_bytes": 4732,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 210.0,
-          "warm_ms": 231.24
+          "cold_ms": 236.08,
+          "warm_ms": 245.21
         },
         {
           "task_id": "typer_command_group_dispatch",
@@ -2444,8 +2444,8 @@
           "evidence_bytes": 4681,
           "expected_followup_ops": 1,
           "symbol_probe_ok": true,
-          "cold_ms": 353.24,
-          "warm_ms": 322.48
+          "cold_ms": 337.12,
+          "warm_ms": 328.74
         },
         {
           "task_id": "drizzle_inline_bigint_params",
@@ -2468,11 +2468,11 @@
           "first_response_sufficient": true,
           "false_dedup_on_fresh_conv": false,
           "non_prod_inline_slots": 0,
-          "evidence_bytes": 4578,
+          "evidence_bytes": 4587,
           "expected_followup_ops": 1,
           "symbol_probe_ok": true,
-          "cold_ms": 330.31,
-          "warm_ms": 322.57
+          "cold_ms": 398.83,
+          "warm_ms": 295.73
         },
         {
           "task_id": "kysely_select_where_compile",
@@ -2497,8 +2497,8 @@
           "evidence_bytes": 4488,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 317.51,
-          "warm_ms": 292.7
+          "cold_ms": 330.9,
+          "warm_ms": 276.47
         },
         {
           "task_id": "gitea_oauth2_callback_register",
@@ -2522,11 +2522,11 @@
           "first_response_sufficient": false,
           "false_dedup_on_fresh_conv": false,
           "non_prod_inline_slots": 0,
-          "evidence_bytes": 4631,
+          "evidence_bytes": 4750,
           "expected_followup_ops": 2,
           "symbol_probe_ok": true,
-          "cold_ms": 488.06,
-          "warm_ms": 447.42
+          "cold_ms": 517.33,
+          "warm_ms": 510.37
         },
         {
           "task_id": "commonmark_inline_link_html",
@@ -2553,8 +2553,8 @@
           "evidence_bytes": 4602,
           "expected_followup_ops": 1,
           "symbol_probe_ok": true,
-          "cold_ms": 370.17,
-          "warm_ms": 323.83
+          "cold_ms": 411.5,
+          "warm_ms": 442.83
         },
         {
           "task_id": "commonmark_gfm_table_parser_render",
@@ -2580,8 +2580,8 @@
           "evidence_bytes": 4600,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 266.32,
-          "warm_ms": 262.39
+          "cold_ms": 359.49,
+          "warm_ms": 341.18
         },
         {
           "task_id": "commonmark_url_sanitizer_single",
@@ -2605,8 +2605,8 @@
           "evidence_bytes": 4438,
           "expected_followup_ops": 0,
           "symbol_probe_ok": true,
-          "cold_ms": 173.62,
-          "warm_ms": 214.86
+          "cold_ms": 259.82,
+          "warm_ms": 261.77
         }
       ]
     }
@@ -2623,15 +2623,15 @@
       "file_recall_at_3": 1.0,
       "file_recall_at_5": 1.0,
       "symbol_localization_accuracy": 1.0,
-      "mean_causal_evidence_completeness": 0.8636,
+      "mean_causal_evidence_completeness": 0.8439,
       "first_response_sufficient_rate": 0.6364,
-      "mean_evidence_bytes": 4615.5,
+      "mean_evidence_bytes": 4629.9,
       "duplicate_evidence_rate": 0.0,
       "false_deduplication_rate": 0.0,
       "non_prod_inline_displacement_rate": 0.0,
-      "mean_expected_followup_ops": 0.636,
-      "mean_cold_latency_ms": 351.88,
-      "mean_warm_latency_ms": 303.07,
+      "mean_expected_followup_ops": 0.727,
+      "mean_cold_latency_ms": 432.39,
+      "mean_warm_latency_ms": 417.28,
       "peak_rss_mib": 489.3
     },
     "light": {
@@ -2645,32 +2645,32 @@
       "file_recall_at_3": 1.0,
       "file_recall_at_5": 1.0,
       "symbol_localization_accuracy": 1.0,
-      "mean_causal_evidence_completeness": 0.8477,
+      "mean_causal_evidence_completeness": 0.828,
       "first_response_sufficient_rate": 0.6364,
-      "mean_evidence_bytes": 4605.3,
+      "mean_evidence_bytes": 4624.1,
       "duplicate_evidence_rate": 0.0,
       "false_deduplication_rate": 0.0,
       "non_prod_inline_displacement_rate": 0.0,
-      "mean_expected_followup_ops": 0.727,
-      "mean_cold_latency_ms": 226.2,
-      "mean_warm_latency_ms": 202.56,
+      "mean_expected_followup_ops": 0.818,
+      "mean_cold_latency_ms": 280.21,
+      "mean_warm_latency_ms": 275.99,
       "peak_rss_mib": 489.3
     }
   },
   "budget_profile_ablation": {
     "minimal": {
-      "mean_bytes": 2193.0,
+      "mean_bytes": 2204.2,
       "mean_causal_completeness": 0.5614,
       "first_response_sufficient_rate": 0.0909
     },
     "balanced": {
-      "mean_bytes": 4616.3,
-      "mean_causal_completeness": 0.8636,
+      "mean_bytes": 4638.0,
+      "mean_causal_completeness": 0.8439,
       "first_response_sufficient_rate": 0.6364
     },
     "deep": {
-      "mean_bytes": 8504.5,
-      "mean_causal_completeness": 0.9015,
+      "mean_bytes": 8378.2,
+      "mean_causal_completeness": 0.8659,
       "first_response_sufficient_rate": 0.6364
     }
   },
@@ -2709,11 +2709,11 @@
         "memos_oauth2_config_signin"
       ],
       "v0_causal_completeness": 0.7833,
-      "v7_causal_completeness": 0.6083,
+      "v7_causal_completeness": 0.3917,
       "v0_first_resp_sufficient_rate": 0.0,
       "v7_first_resp_sufficient_rate": 0.0,
       "v0_expected_followups": 3.0,
-      "v7_expected_followups": 2.0,
+      "v7_expected_followups": 3.0,
       "v0_false_dedup_rate": 1.0,
       "v7_false_dedup_rate": 0.0
     },
