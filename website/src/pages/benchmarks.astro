@@ -30,10 +30,49 @@ import metrics from "../data/metrics.json";
     >
       <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem; min-width: 0;">
         <h2 style="margin: 0; font-size: var(--text-h3);">
+          Post-v2.1.0 Paired Live Receipts &amp; Phase P.3 Ablations
+        </h2>
+        <p style="margin: 0; font-size: 0.86rem; color: var(--text-muted);">
+          Paired OpenCode runs on <code class="font-mono">openai/gpt-6-luna (medium)</code> archived under <code class="font-mono">results/</code> (all trials succeeded). Phase P.3 offline ablations (<code class="font-mono">V0</code>–<code class="font-mono">V7</code>, 11 tasks across 7 repos / 5 languages, <code class="font-mono">torch_loaded=false</code>) cut false cross-session dedup from 90.9% to 0.0%, non-production inline displacement from 8.7% to 0.0%, and expected follow-ups from 2.636 to 0.727 (-72.4%) while raising 1st-response sufficiency from 0.0% to 63.6%.
+        </p>
+      </div>
+
+      <div class="og-table-wrap">
+        <table class="og-table">
+          <thead>
+            <tr>
+              <th>Repository</th>
+              <th>Suite</th>
+              <th class="num">Total (Nat &rarr; OG)</th>
+              <th class="num">Fresh Delta</th>
+              <th class="num">Mean Wall</th>
+            </tr>
+          </thead>
+          <tbody>
+            {metrics.live_paired_gpt6_luna.map((row) => (
+              <tr>
+                <td class="font-mono">{row.repo}</td>
+                <td style="color: var(--text-muted);">{row.suite}</td>
+                <td class="num font-mono">{row.total_delta_pct > 0 ? `+${row.total_delta_pct.toFixed(2)}%` : `${row.total_delta_pct.toFixed(2)}%`}</td>
+                <td class="num font-mono">{row.fresh_delta_pct > 0 ? `+${row.fresh_delta_pct.toFixed(2)}%` : `${row.fresh_delta_pct.toFixed(2)}%`}</td>
+                <td class="num font-mono">{row.duration_delta_pct > 0 ? `+${row.duration_delta_pct.toFixed(2)}%` : `${row.duration_delta_pct.toFixed(2)}%`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div
+      class="og-glass"
+      style="padding: clamp(1.1rem, 3vw, 1.85rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem;"
+    >
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem; min-width: 0;">
+        <h2 style="margin: 0; font-size: var(--text-h3);">
           Large-Repository Indexing &amp; Payload Receipts
         </h2>
         <p style="margin: 0; font-size: 0.86rem; color: var(--text-muted);">
-          Measured locally on CPU with streaming cold index, packed CAS, and <code class="font-mono">1,605 B</code> compact MCP <code class="font-mono">tools/list</code> result (1,639 B envelope). Local payload bytes differ from provider-billed tokens.
+          Measured locally on CPU with streaming cold index, packed CAS, and <code class="font-mono">1,636 B</code> compact MCP <code class="font-mono">tools/list</code> result (1,670 B envelope). Local payload bytes differ from provider-billed tokens.
         </p>
       </div>
 
@@ -135,7 +174,7 @@ import metrics from "../data/metrics.json";
         <li>All five Phase 3 neural and GBDT models use a single random seed (seed = 42); multi-seed variance across 3 or more seeds remains open.</li>
         <li><code class="font-mono">compact_gnn</code> significantly beats <code class="font-mono">mlp_control</code> (+0.0103), <code class="font-mono">graph_assisted_c1</code> (+0.0626), and <code class="font-mono">weighted_bm25</code> (+0.0630), while its +0.0065 margin over <code class="font-mono">lgb_tuned</code> (95% CI [-0.0001, +0.0129]) is not statistically significant; <code class="font-mono">ontograph-mcp&gt;=2.1.0</code> bundles <code class="font-mono">compact_gnn</code> (Pure-NumPy, zero PyTorch) with <code class="font-mono">light_c1</code> fallback.</li>
         <li>Historical <code class="font-mono">bed55b4</code> live headless A/B checks on SQLAlchemy (unseen) and NestJS (later found to overlap the OntoGraph-20K training split in Phase J.5) use <code class="font-mono">n = 1</code> repeat per task (2 tasks per repo, 6/6 runs OK).</li>
-        <li>Phase J live comparisons reflect 48 matched trials (96 scheduled, 37 free-tier provider rate-limit exits) on one model (<code class="font-mono">opencode/mimo-v2.6-flash-free</code>); Phase K live checks also observed +14.3% tokens on a small 38-file bug fix and -57.4% on a multi-file trace. External competitors were not benchmarked head-to-head.</li>
+        <li>Phase J live comparisons reflect 48 matched trials (96 scheduled, 37 free-tier provider rate-limit exits) on <code class="font-mono">opencode/mimo-v2.6-flash-free</code>; Phase K observed +14.3% tokens on a 38-file bug fix and -57.4% on a multi-file trace; Phase P.3 verdict remains <code class="font-mono">PARTIAL</code> because <code class="font-mono">mealie</code> #2808 saved -7.65% total at +49.03% mean wall time and <code class="font-mono">memos</code> P.2 regressed +7.22% prior to the P.3 session-isolation fix (live re-run pending). External competitors were not benchmarked head-to-head.</li>
         <li>Primary live verification is Linux; native Windows and macOS CI smoke plus isolated wheel/sdist E2E passed in <code class="font-mono">publish.yml</code> (interactive Windows/macOS desktop IDE sessions untested). Deep Tree-sitter AST extraction covers Python, JavaScript, JSX, TypeScript, and TSX; Go, Rust, Java/Kotlin, and C/C++ add structural import/call resolution via bundled grammars.</li>
       </ul>
     </div>
