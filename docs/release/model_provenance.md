@@ -1,8 +1,8 @@
-# OntoGraph Model Provenance & Checksum Manifest (v1.0.0)
+# OntoGraph Model Provenance & Checksum Manifest (`ontograph-mcp==2.1.0` / `main`)
 
-Starting with **`ontograph-mcp==2.1.0`**, the minimal NPZ Pure-NumPy `compact_typed_s42_full_v1` Rel-GATv2 bundle (plus `MODEL_CARD.md`, `LICENSE_MODEL`, and `NOTICE`) is packaged under `src/ontograph/data/models/compact_typed_s42_full_v1/` via `scripts/sync_bundled_gnn.py` (zero PyTorch required; duplicate `.safetensors`, LightGBM, and raw datasets remain excluded). General codebase intelligence (`get_codebase_context`, `get_task_context`, `find_symbol`, `trace_dependencies`, `expand_context`, `get_index_status`) and deterministic bug localization (`mode="light"`) require zero model files and zero ML dependencies.
+Starting with **`ontograph-mcp==2.1.0`**, the minimal NPZ Pure-NumPy `compact_typed_s42_full_v1` Rel-GATv2 bundle (plus `MODEL_CARD.md`, `LICENSE_MODEL`, and `NOTICE`) is packaged under `src/ontograph/data/models/compact_typed_s42_full_v1/` via `scripts/sync_bundled_gnn.py` (zero PyTorch required; duplicate `.safetensors`, LightGBM, and raw datasets remain excluded). Post-`2.1.0` changes on `main` (PR #12, PR #13 Phases P–P.3, Stage 1 `ac39e76`) preserve these exact frozen weights, 40-slot feature schema, and ontology hash untouched. General codebase intelligence and deterministic bug localization (`mode="light"`) require zero model files and zero ML dependencies.
 
-To enable learned ranking (`fast` or `graph`), point `--model-dir` (or `artifacts/models/`) at the verified bundles below. All bundles are checked with SHA-256, `O_NOFOLLOW`, schema/ontology compatibility, and pickle rejection before loading.
+To enable optional learned overrides (`fast` or local reprovisioned `graph`), point `--model-dir` (or `artifacts/models/` with dev opt-in) at the verified bundles below. All bundles are checked with SHA-256, `O_NOFOLLOW`, schema/ontology compatibility, and pickle rejection before loading.
 
 ## Shared Frozen Provenance
 
@@ -25,7 +25,7 @@ To enable learned ranking (`fast` or `graph`), point `--model-dir` (or `artifact
 
 - **Format:** Pickle-free `.npz` (`allow_pickle=False`, `523,908` B) & `.safetensors` (`510,524` B); `126,151` params (`RelGATv2Reranker`, `2L, H=64, 4h`)
 - **Runtime dep:** **`numpy` + `scipy` (Pure-NumPy default, zero PyTorch on read path)**; optional `ONTOGRAPH_GNN_BACKEND=torch` for training/parity; single-seed `seed=42` (Gate G3 multi-seed pending)
-- Verify locally: `ontograph doctor --mcp --model-dir artifacts/models`
+- Verify bundled model & Pure-NumPy runtime: `ontograph doctor --gnn` (or `--mcp --model-dir artifacts/models` for local overrides)
 
 ## Frozen Phase 3 Release SHA-256 Receipts
 

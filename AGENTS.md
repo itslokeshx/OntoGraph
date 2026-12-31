@@ -36,10 +36,11 @@ OntoGraph is a **local-first, read-only, CPU-only MCP code intelligence engine**
 | `src/ontograph/` | Core Python package (`index/`, `extractors/`, `resolve/`, `graph/`, `retrieval/`, `inference/`, `context_packing/`, `mcp/`, `storage/`, `inputs/`, `intelligence/`, `training/`, `cli.py`, `setup_ux.py`, `ui_server.py`, `tray.py`) |
 | `src/ontograph/data/install_manifest.json` | Single source of truth for OS/editor install metadata |
 | `website/` | Astro 5 + React 19 static site (`src/pages/`, `src/components/`, `src/styles/`, `src/data/`) deployed from `website/` |
-| `tests/` | Pytest suites (`unit/`, `integration/`, `property/`, `regression/`, `security/`, `phase02/`–`phase07/`) |
-| `scripts/` | Install, demo export (`export_demo_trace.py`, `export_website_demo_data.py`), and eval runners |
+| `tests/` | Pytest suites (`unit/`, `integration/`, `property/`, `regression/`, `security/`, `phase02/`–`phase09/`) |
+| `scripts/` | Install, demo export (`export_demo_trace.py`, `export_website_demo_data.py`), offline eval (`eval_ontograph.py`), and benchmark runners |
 | `docs/` | Technical overview (`docs/TECHNICAL_OVERVIEW.md`), MCP client guides (`docs/mcp/clients.md`), contracts, ADRs |
-| `reports/` | Measured evaluation receipts (`phase03/` is frozen) |
+| `reports/` | Measured evaluation receipts (`phase01/`–`phase09/`, `phase_p/`, `phase_p2/`, `phase_p3/`; `phase03/` is frozen) |
+| `results/` | Archived paired live OpenCode (`openai/gpt-6-luna (medium)`) session JSON receipts (`drizzle-orm`, `memos`, `mealine`) |
 | `eval/`, `benchmarks/` | Evaluation harness and task manifests |
 
 ## Using OntoGraph V2
@@ -49,7 +50,7 @@ After running `ontograph setup`, use ordinary prompts (for example, *"Fix the ch
 Guidelines when calling OntoGraph MCP tools directly:
 - Call `locate_bug(query=...)` **first** for multi-file bugs, error logs, or unfamiliar modules; skip it for trivial single-file reads.
 - If lazy-loading MCP schemas, read **only** `locate_bug.json` first.
-- Trust verified `[COMPLETE]`, `[COMPLETE FILE]`, and `[EDIT-READY]` spans without re-reading delivered ranges; expand `[PARTIAL]` / `[FOLDED]` / `[COMPACTED]` spans via `expand_context`.
+- Trust verified `[COMPLETE]`, `[COMPLETE FILE]`, and `[EDIT-READY]` spans without re-reading delivered ranges; expand `[PARTIAL]` / `[FOLDED]` / `[COMPACTED]` spans via batched `expand_context(ids=[...])` (up to `6` handles) before editing.
 - Stop exploring as soon as the returned evidence explains the root cause and fix.
 
 ## Environment & Key Commands
