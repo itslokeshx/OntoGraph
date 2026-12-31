@@ -1,0 +1,1225 @@
+{
+  "info": {
+    "id": "ses_d34ec15e8ffd9amEZL3moZzeLK",
+    "projectID": "2f20b8d2c69dcdf4d52ca38eeb8afeee3dda84a5",
+    "agent": "build",
+    "model": {
+      "id": "gpt-6-luna",
+      "providerID": "openai",
+      "variant": "medium"
+    },
+    "cost": 0,
+    "tokens": {
+      "input": 35492,
+      "output": 1350,
+      "reasoning": 314,
+      "cache": {
+        "read": 253152,
+        "write": 0
+      }
+    },
+    "outcome": "succeeded",
+    "time": {
+      "created": 1798703409702,
+      "updated": 1798703517461,
+      "busy": 1798703409744,
+      "idle": 1798703476801,
+      "viewed": 1798703476801
+    },
+    "title": "Public OAuth2 configuration failures",
+    "permissions": [
+      {
+        "action": "browser",
+        "resource": "*",
+        "effect": "allow"
+      },
+      {
+        "action": "skill",
+        "resource": "browser",
+        "effect": "allow"
+      }
+    ],
+    "location": {
+      "directory": "/home/loki/memos-native"
+    }
+  },
+  "messages": [
+    {
+      "id": "msg_2cb13ea17001ozNcvlLMYGVZba",
+      "metadata": {
+        "agent": "build",
+        "model": {
+          "providerID": "openai",
+          "modelID": "gpt-6-luna",
+          "variant": "medium"
+        }
+      },
+      "time": {
+        "created": 1798703409752
+      },
+      "text": "Users configuring a public OAuth2 identity provider without a client secret or scopes report that the web interface refuses to save the configuration. When the provider is configured through the API instead, SSO sign-in still fails before exchanging the authorization code.\n\nInvestigate the root cause, trace the frontend-to-backend execution flow, and identify the affected files and functions with supporting evidence. Do not modify code or consult external sources.",
+      "type": "user"
+    },
+    {
+      "id": "msg_2cb13ea65001cD5UtJScMkMbiw",
+      "time": {
+        "created": 1798703409769,
+        "firstToken": 1798703411549,
+        "streamed": 1798703414854,
+        "completed": 1798703414867
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Searching code terms**",
+          "native": {
+            "itemId": "rs_0bc7b80a1270c788016b3609332b6487d2b77ff00c0a9d7f44",
+            "reasoningEncryptedContent": "gAAAAABrNgk2JBIgDgeRAuK5mUeE4DG6oCCmiuHk5QsLQxMnAtnsog_uyeqzGAV-P2pj2GAIGm2XWYJ9KCW9jmk1aEu6gZevB9nVIrgOhCzQVkZA9B28RaCzmtD8mhpCB6pa3xXkHkPcqZOjKMVM5PDkrQITa5ApSe7nK71lQ8b3otJ9Y5GLzX6GYdt-wOp2d2WFFFY-mDUQd970oha26fv5H3sJu9DLknYVvRKU9BnMAWBpX9B0tYpfTVw6_cbjucy-2luZ8O8TCGlWV6TY8LaXFue_pyhmb4pjnYtQ4vMcP75q9q_TNjqKW2gSTcDgKjdfWuMr6s3LoMc9ABkPIwWQJo88nAY91DPZPpLAgrIsZDDjDQ_eTGx66x_igli7pGbgfGvovUZ3iHygGxjq5khSnx0wr-uNLx2sDJs_qB-xru99j7PwvYN07neSUF9AtARVQe90mGVVeLJcurZm1vZ7iIHE19-ZTsmg1UZ2IIocI-oNjbQJmTK_N6LiEAnzLYqX8H_Bb6i2hZ1ge5pudgE68Wk3Y5Gb2aqF7HWBU7pjE5tjCfbdFkMMs8CGfSvQP5FcEzxobfn1dse_w40GCZGzbl01Iz_nkvzBEmgmemgmqJntMsuNY0qnxtCALHYJsMPFp5fA4y75omONklI7Sme_U4o7jgmCYbC30l_Ma0V7ZCUuD93Wt0nQQiBpurkc-a51ZotuLrdlN8YdSOJvGp3gS0Bn2s_Pwq-LXbfKTE2orEZtAjNoAgKFtprGv3kQv2vhNu5zo9HU6xZ8ch5u1_g6n-5CfycpkRdEbkZQ3zg5xTXEyJnh7DTRUGMgJV7HjCtwr5089yZoK0C7TIeh2v5b4queE-PuAjr15TibRSygYRR3JwDIcUQCcgthb4foUVDKeetRUxl1R_tgoIdBkDa-OzQ3yPSUcG6jLD-swJNj6d0XLZTJGlL4hgBesLXaw6rlVePzRMlCBPqjyDi7pal4ABUq66JPK1DqY-1GSnP6WnOkBzDLyMKmH3bDn6Ey35zjhlo7qkzhJbzl8PfgArezSad2KcpJ07AXDhL_pokXePDOOcbhfN1rBJEjlOENNqj_hm_HFWzFrhQzpiDxgeRtYPBtfTtorrUfB5Q2dm1J6ApcKMQLPH9nlEZaKXGLu3W1JIsYWH2soC6-IQPSSoN_cKicW3dqt6_0SRIEpDK3V1THQNaxGmLCbbMMpSVGoILTv2h7oVTTx4YkdJngIvXC8E0y1A5Rw-v3m2xAxk8-QDlApbqP617yQDO1PCyrgLt0Idad2BiSFmmxu9y6sKdcMojDDcoL4n5U5S5mQp3ycrv5DQmAgxOxmYxJ3OZpfnZ5vRElg4PpNDowr6NKUGYE7e2wE8Ofc2vHnAqCaFRgjuVPrRJLCeybKABpE4YOcYSGZ4LkO44iNWzb8jGyov0MmgWYFrf6fhHMN3YbW615GQNnoGQoZJtEXX2vU4FoMwGWnCtGyybHxRWvFH9Q0OXqnZRTaaIR8Ebs_kWd-RHZIDVM1WF-qR8UYshH2EwrF_JZ8Ku69fiWk0wWb8c-9yIvvD_D08xSW6aZMg2U-IsAmT1oF70F3oUHT0fxsNI0qoiGthWRJcRli4CSsXDub_zX4KhbFTybocRmf2PWW1S4nnej9qtbRCok4leGY-s4j0lfTa9H0TnkaU6XRPYYeR6tBZ4P2QSBs_l7g4YQfer9WQjgJpYSuiZWwHk8NqcFyGwP8mkLMfONGGpO_ZSbwnzd9b9Q1TgqA5BL1-A84beVGeshbAbqYYVKQrzj9C5WFamEYLP4jHztY_dHI--DKA4j3cZYGFKExNcS7AZSguUuZfBKDflP2GukqtnyBa6dP3N5BdI0J0PjqkoOlIHzbsnn0yQxxexj_h2NoIGwDHtMmVl2j3wvmfuRjIIpidf3AHNDbpsRXz0VqaZDp57KOuJ3I8vhOIzaKY2J2beLkwv6uQwr9lN7MTNJgG2pWHDpDZNdmqQgZQHOtPRZhEAnaK68V1v8VG2sXTPYAz5AU3H22STGwpEQPDB0myRHwItCVu844M7uraXSMy6tURHU0-3YEU5qsOyagRsaGPw0eLT2ex6uik5VlO_4P4qi-FhXGWOcmWHXmMV6OpKWmyKcOdFML-x-pgaQ0okPPteAjm-5FdP_ryPhfUS31R3fVkHwmisJLO-guu-4CTKHXjOUtcrt9tR9RxhAKXCVXK_7cByX_FpUmZUl58AjPbNluEo4L5R3ftsur3CnsbLLraKNHlQ7XGrZcMInbM_aVyaRbuaFznVmg_ISQ5RFKWqw7RzKdej7BqAcH7zMbjy7tutglrpwsbxxOK703kTPJ3EcY1r-5zByP5ZwfpV9WnnODNZnhrr14FHe6BmRgHjxWRlqunOw-ZtRAFwGC0fcRLSCl6zB1tJB99mNjrcSm6O0AQU_1uKdb7b5T-CO0jy7KQtThQgylBOHhaIA6P-RWb4tD9Q_Vlq2nChDtfzSycbVWfakuo2DMiXzk4bJi8eb9GlCgafBC3ENemTHccTr5dz4icffFEzVQexTlaNMafNyf3DKzKEzf8g4pmOGi8-G4xlSMl6T_UJiJd2JrUYen3Xdz5ZOGVdNYp9J4ehncjAPp6Jgu51Uh7ArvZvFMT05qdOXAAwtGZ2oX2ZHyZDKByPlDoSi8BR2WkLfuNOCQ3JAKL7RPgLOsAX11wS6trLp7LD_l8ImzNFmRZXVdn0T0Xcoce6qGka1HyVB_AklY0B0IKkpFo5gEoQ8bFImj6pqEAULUZ4pNACo2vjZyOFS89OVnLVpYWsUn6BSdTGMRDs5isSANM-aBC57gAWdKCd2RHOLvfrzTh-OLEZRp40qdGXRMcrJX1rCddbV5NBSJ_ZxdWCritGA2KsS3PSPxYRmUI8HpdvWEBcpMK5YCw=="
+          },
+          "time": {
+            "created": 1798703411551,
+            "completed": 1798703414756
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_17eced8c972d413d800dfe4a4621e90d",
+          "name": "grep",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bc7b80a1270c788016b360936b41087d2b754f2cf689743af"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "pattern": "clientSecret|client_secret|scopes|OAuth2|OAuth",
+              "path": "web/src",
+              "include": "*.{ts,tsx}",
+              "limit": 100
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Found 100 matches\n/home/loki/memos-native/web/src/pages/AuthCallback.tsx:\n  Line 15: import { validateOAuthState } from \"@/utils/oauth\";\n\n  Line 40:     // Check for OAuth error response first (e.g., user denied access)\n\n  Line 47:       const validatedState = oauthState ? validateOAuthState(oauthState) : null;\n\n  Line 67:     // Validate OAuth state (CSRF protection) and retrieve PKCE code_verifier\n\n  Line 68:     const validatedState = validateOAuthState(state);\n\n  Line 119:         // stored (see storeOAuthState in SignIn), re-validate on the way out so\n\n\n/home/loki/memos-native/web/src/App.tsx:\n  Line 11: import { cleanupExpiredOAuthState } from \"./utils/oauth\";\n\n  Line 21:   // Clean up expired OAuth states on app initialization\n\n  Line 23:     cleanupExpiredOAuthState();\n\n\n/home/loki/memos-native/web/src/router/guards.tsx:\n  Line 42:  * The OAuth callback route (`/auth/callback`) intentionally opts out of this guard:\n\n  Line 44:  * consuming its one-time OAuth state and completing the in-flight sign-in.\n\n\n/home/loki/memos-native/web/src/router/index.tsx:\n  Line 71:           // The OAuth callback must run regardless of the current session — an\n\n  Line 73:           // one-time OAuth state. Keep it outside the guest-only subtree.\n\n\n/home/loki/memos-native/web/src/utils/sso.ts:\n  Line 5: import { storeOAuthState } from \"@/utils/oauth\";\n\n  Line 15: /** Prepares the same OAuth state and PKCE parameters for automatic and manual sign-in. */\n\n  Line 25:   const { state, codeChallenge } = await storeOAuthState(identityProvider.name, \"signin\", getSafeRedirectPath(redirectTarget));\n\n  Line 30:   authUrl.searchParams.set(\"scope\", config.scopes.join(\" \"));\n\n\n/home/loki/memos-native/web/src/utils/redirect-safety.ts:\n  Line 49:   // bounce the user in a guest/auth guard loop or hijack the OAuth callback.\n\n\n/home/loki/memos-native/web/src/types/proto/api/configuration_pb.ts:\n  Line 349:    * The field path, in JSON names from the resource, such as config.oauth2Config.scopes.\n\n\n/home/loki/memos-native/web/src/utils/oauth.ts:\n  Line 4: export type OAuthFlowMode = \"signin\" | \"link\";\n\n  Line 6: interface OAuthState {\n\n  Line 9:   flowMode: OAuthFlowMode;\n\n  Line 46: // Store OAuth state and PKCE parameters in sessionStorage\n\n  Line 48: // PKCE is optional - if crypto APIs are unavailable (HTTP context), falls back to standard OAuth\n\n  Line 49: export async function storeOAuthState(\n\n  Line 51:   flowMode: OAuthFlowMode,\n\n  Line 58:   // Falls back to standard OAuth flow if unavailable (HTTP context)\n\n  Line 69:         \"PKCE not available: crypto.subtle requires HTTPS. Falling back to standard OAuth flow without PKCE. \" +\n\n  Line 74:     // If PKCE generation fails for any reason, fall back to standard OAuth\n\n  Line 75:     console.warn(\"Failed to generate PKCE parameters, falling back to standard OAuth:\", error);\n\n  Line 80:   const stateData: OAuthState = {\n\n  Line 93:     console.error(\"Failed to store OAuth state:\", error);\n\n  Line 94:     throw new Error(\"Failed to initialize OAuth flow\");\n\n  Line 100: // Validate and retrieve OAuth state from storage (CSRF protection)\n\n  Line 102: export function validateOAuthState(\n\n  Line 104: ): { identityProviderName: string; flowMode: OAuthFlowMode; returnUrl?: string; linkingUserName?: string; codeVerifier?: string } | null {\n\n  Line 108:       console.error(\"No OAuth state found in storage\");\n\n  Line 112:     const stateData: OAuthState = JSON.parse(storedData);\n\n  Line 116:       console.error(\"OAuth state has expired\");\n\n  Line 123:       console.error(\"OAuth state mismatch - possible CSRF attack\");\n\n  Line 138:     console.error(\"Failed to validate OAuth state:\", error);\n\n  Line 144: // Clean up expired OAuth states (call on app init)\n\n  Line 145: export function cleanupExpiredOAuthState(): void {\n\n  Line 152:     const stateData: OAuthState = JSON.parse(storedData);\n\n\n/home/loki/memos-native/web/src/types/proto/google/api/client_pb.ts:\n  Line 907:  * OAuth scopes needed for the client.\n\n  Line 912:  *     option (google.api.oauth_scopes) = \\\n\n  Line 922:  *     option (google.api.oauth_scopes) = \\\n\n  Line 928:  * @generated from extension: string oauth_scopes = 1050;\n\n  Line 930: export const oauth_scopes: GenExtension<ServiceOptions, string> = /*@__PURE__*/\n\n\n/home/loki/memos-native/web/src/types/proto/api/user_service_pb.ts:\n  Line 2260:    * Required. The redirect URI used in the OAuth flow.\n\n  Line 2268:    * Optional. The PKCE code verifier used in the OAuth flow.\n\n  Line 3205:    * CreateLinkedIdentity completes an OAuth flow and links the resulting SSO\n\n\n/home/loki/memos-native/web/src/types/proto/api/auth_service_pb.ts:\n  Line 43:      * SSO credentials from an OAuth2 authorization code flow.\n\n  Line 89:  * SsoCredentials are the result of an OAuth2 authorization code flow with an identity provider.\n\n\n/home/loki/memos-native/web/src/types/proto/api/idp_service_pb.ts:\n  Line 83:    * OAuth2 identity provider.\n\n  Line 199:    * An empty OAuth2 client secret in config keeps the stored secret.\n\n  Line 248:      * The configuration of an OAuth2 identity provider.\n\n  Line 250:      * @generated from field: memos.api.OAuth2Config oauth2_config = 1;\n\n  Line 252:     value: OAuth2Config;\n\n  Line 265:  * OAuth2Config is the configuration of an OAuth2 identity provider.\n\n  Line 267:  * @generated from message memos.api.OAuth2Config\n\n  Line 269: export type OAuth2Config = Message<\"memos.api.OAuth2Config\"> & {\n\n  Line 271:    * The OAuth2 client ID.\n\n  Line 278:    * The OAuth2 client secret. Write-only: it is never returned in responses.\n\n  Line 280:    * @generated from field: string client_secret = 2;\n\n  Line 282:   clientSecret: string;\n\n  Line 306:    * The scopes to request.\n\n  Line 308:    * @generated from field: repeated string scopes = 6;\n\n  Line 310:   scopes: string[];\n\n  Line 321:  * Describes the message memos.api.OAuth2Config.\n\n  Line 322:  * Use `create(OAuth2ConfigSchema)` to create a new message.\n\n  Line 324: export const OAuth2ConfigSchema: GenMessage<OAuth2Config> = /*@__PURE__*/\n\n  Line 328:  * FieldMapping maps user info claims of an OAuth2 identity provider to user fields.\n\n\n/home/loki/memos-native/web/src/components/Settings/SSOSection.tsx:\n  Line 8:   getOAuth2SummaryItems,\n\n  Line 67:         summaryItems: getOAuth2SummaryItems(provider, t),\n\n\n/home/loki/memos-native/web/src/components/Settings/sso-display.ts:\n  Line 2: import { type FieldMapping, type IdentityProvider, IdentityProvider_Type, type OAuth2Config } from \"@/types/proto/api/idp_service_pb\";\n\n  Line 22:       return \"OAuth2\";\n\n  Line 67: export function getOAuth2SummaryItems(provider: IdentityProvider, t: Translate): SummaryItem[] {\n\n  Line 73:   return buildOAuth2SummaryItems(oauth2Config, provider.identifierFilter, t);\n\n  Line 76: export function buildOAuth2SummaryItems(oauth2Config: OAuth2Config, identifierFilter: string, t: Translate): SummaryItem[] {\n\n  Line 94:       key: \"scopes\",\n\n  Line 95:       label: t(\"setting.sso.scopes\"),\n\n  Line 96:       value: t(\"setting.sso.scope-count\", { count: oauth2Config.scopes.length }),\n\n  Line 97:       tooltip: oauth2Config.scopes.length > 0 ? oauth2Config.scopes.join(\"\\n\") : undefined,\n\n\n/home/loki/memos-native/web/src/components/Settings/LinkedIdentitySection.tsx:\n  Line 15: import { storeOAuthState } from \"@/utils/oauth\";\n\n  Line 109:       const { state, codeChallenge } = await storeOAuthState(identityProvider.name, \"link\", returnUrl, currentUser.name);\n\n  Line 114:         oauth2Config.scopes.join(\" \"),\n\n  Line 124:         context: \"Failed to initiate OAuth flow\",\n\n\n/home/loki/memos-native/web/src/components/IdentityProviderButtons.tsx:\n  Line 44:           context: \"Failed to initiate OAuth flow\",\n\n\n/home/loki/memos-native/web/src/components/CreateIdentityProviderDialog.tsx:\n  Line 16:   OAuth2Config,\n\n  Line 17:   OAuth2ConfigSchema,\n\n  Line 32:         value: create(OAuth2ConfigSchema, {\n\n  Line 34:           clientSecret: \"\",\n\n  Line 38:           scopes: [\"read:user\"],\n\n  Line 56:         value: create(OAuth2ConfigSchema, {\n\n  Line 58:           clientSecret: \"\",\n\n  Line 62:           scopes: [\"openid\"],\n\n  Line 80:         value: create(OAuth2ConfigSchema, {\n\n  Line 82:           clientSecret: \"\",\n\n  Line 86:           scopes: [\"https://www.googleapis.com/auth/userinfo.email\", \"https://www.googleapis.com/auth/userinfo.profile\"],\n\n\n(Results are truncated: showing first 100 results. Consider using a more specific path or pattern.)"
+              }
+            ],
+            "metadata": {
+              "matches": 100,
+              "truncated": true
+            }
+          },
+          "time": {
+            "created": 1798703414825,
+            "ran": 1798703414827,
+            "completed": 1798703414849
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_dd56d66eeafa455b9c7b87481d9c8b79",
+          "name": "grep",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bc7b80a1270c788016b360936b56887d29c9dbb69e836bcb4"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "pattern": "IdentityProvider|identityprovider|client_secret|ClientSecret|Scopes",
+              "path": "core/identityprovider",
+              "include": "*.go",
+              "limit": 120
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Found 47 matches\n/home/loki/memos-native/core/identityprovider/convert.go:\n  Line 1: package identityprovider\n\n  Line 15: func ToStore(provider *apipb.IdentityProvider) *storepb.IdentityProvider {\n\n  Line 19: \treturn &storepb.IdentityProvider{\n\n  Line 23: \t\tType:             storepb.IdentityProvider_Type(storepb.IdentityProvider_Type_value[provider.Type.String()]),\n\n  Line 30: func ConfigToStore(providerType apipb.IdentityProvider_Type, config *apipb.IdentityProviderConfig) *storepb.IdentityProviderConfig {\n\n  Line 31: \tif providerType != apipb.IdentityProvider_OAUTH2 {\n\n  Line 36: \t\treturn &storepb.IdentityProviderConfig{}\n\n  Line 39: \treturn &storepb.IdentityProviderConfig{\n\n  Line 40: \t\tConfig: &storepb.IdentityProviderConfig_Oauth2Config{\n\n  Line 43: \t\t\t\tClientSecret: oauth2Config.ClientSecret,\n\n  Line 47: \t\t\t\tScopes:       oauth2Config.Scopes,\n\n  Line 61: func FromStore(provider *storepb.IdentityProvider) *apipb.IdentityProvider {\n\n  Line 65: \tresult := &apipb.IdentityProvider{\n\n  Line 69: \t\tType:             apipb.IdentityProvider_Type(apipb.IdentityProvider_Type_value[provider.Type.String()]),\n\n  Line 71: \tif provider.Type == storepb.IdentityProvider_OAUTH2 {\n\n  Line 74: \t\tresult.Config = &apipb.IdentityProviderConfig{\n\n  Line 75: \t\t\tConfig: &apipb.IdentityProviderConfig_Oauth2Config{\n\n  Line 78: \t\t\t\t\tClientSecret: oauth2Config.GetClientSecret(),\n\n  Line 82: \t\t\t\t\tScopes:       oauth2Config.GetScopes(),\n\n\n/home/loki/memos-native/core/identityprovider/identityprovider.go:\n  Line 1: // Package identityprovider holds the rules an identity provider must meet\n\n  Line 3: package identityprovider\n\n  Line 19: func Validate(provider *storepb.IdentityProvider) error {\n\n  Line 35: \tcase storepb.IdentityProvider_OAUTH2:\n\n  Line 61: \tfor i, scope := range config.Scopes {\n\n\n/home/loki/memos-native/core/identityprovider/identityprovider_test.go:\n  Line 1: package identityprovider\n\n  Line 12: func validProvider() *storepb.IdentityProvider {\n\n  Line 13: \treturn &storepb.IdentityProvider{\n\n  Line 16: \t\tType: storepb.IdentityProvider_OAUTH2,\n\n  Line 17: \t\tConfig: &storepb.IdentityProviderConfig{\n\n  Line 18: \t\t\tConfig: &storepb.IdentityProviderConfig_Oauth2Config{\n\n  Line 21: \t\t\t\t\tClientSecret: \"secret\",\n\n  Line 25: \t\t\t\t\tScopes:       []string{\"openid\"},\n\n  Line 37: \tpublic.Config.GetOauth2Config().ClientSecret = \"\"\n\n  Line 38: \tpublic.Config.GetOauth2Config().Scopes = nil\n\n  Line 42: \t\tmutate func(*storepb.IdentityProvider)\n\n  Line 45: \t\t\"invalid uid\":        {func(p *storepb.IdentityProvider) { p.Uid = \"-sso\" }, \"uid must be\"},\n\n  Line 46: \t\t\"blank title\":        {func(p *storepb.IdentityProvider) { p.Name = \"  \" }, \"title is required\"},\n\n  Line 47: \t\t\"unspecified type\":   {func(p *storepb.IdentityProvider) { p.Type = storepb.IdentityProvider_TYPE_UNSPECIFIED }, \"type must be OAUTH2\"},\n\n  Line 48: \t\t\"invalid filter\":     {func(p *storepb.IdentityProvider) { p.IdentifierFilter = \"(\" }, \"identifier_filter\"},\n\n  Line 49: \t\t\"missing config\":     {func(p *storepb.IdentityProvider) { p.Config = nil }, \"config.oauth2_config is required\"},\n\n  Line 50: \t\t\"missing client id\":  {func(p *storepb.IdentityProvider) { p.Config.GetOauth2Config().ClientId = \"\" }, \"client_id is required\"},\n\n  Line 51: \t\t\"relative auth url\":  {func(p *storepb.IdentityProvider) { p.Config.GetOauth2Config().AuthUrl = \"/authorize\" }, \"auth_url must be\"},\n\n  Line 52: \t\t\"non-http token url\": {func(p *storepb.IdentityProvider) { p.Config.GetOauth2Config().TokenUrl = \"ftp://idp/token\" }, \"token_url must be\"},\n\n  Line 53: \t\t\"empty scope\":        {func(p *storepb.IdentityProvider) { p.Config.GetOauth2Config().Scopes = []string{\"openid\", \" \"} }, \"scopes[1]\"},\n\n  Line 54: \t\t\"missing mapping\":    {func(p *storepb.IdentityProvider) { p.Config.GetOauth2Config().FieldMapping = nil }, \"field_mapping.identifier\"},\n\n  Line 55: \t\t\"missing identifier\": {func(p *storepb.IdentityProvider) { p.Config.GetOauth2Config().FieldMapping.Identifier = \"\" }, \"field_mapping.identifier\"},\n\n  Line 77: \trequire.Equal(t, \"secret\", api.GetConfig().GetOauth2Config().GetClientSecret(), \"FromStore keeps the secret; responses clear it\")\n"
+              }
+            ],
+            "metadata": {
+              "matches": 47,
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798703414828,
+            "ran": 1798703414830,
+            "completed": 1798703414857
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_a36bcb3cd2dd48d380b128b9f83e6da0",
+          "name": "grep",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bc7b80a1270c788016b360936b56887d2a44315f5afa1f389"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "pattern": "OAuth|oauth|identityprovider",
+              "path": "server",
+              "include": "*.go",
+              "limit": 120
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Found 120 matches\n/home/loki/memos-native/server/test/startup_test.go:\n  Line 335: \tt.Run(\"oauth discovery is not advertised\", func(t *testing.T) {\n\n  Line 339: \t\tfor _, requestPath := range []string{\"/.well-known/oauth-protected-resource\", \"/.well-known/oauth-protected-resource/mcp\"} {\n\n\n/home/loki/memos-native/server/frontend/frontend_test.go:\n  Line 175: \t// OAuth Protected Resource Metadata discovery (RFC 9728) probes these\n\n  Line 178: \t\t\"/.well-known/oauth-protected-resource\",\n\n  Line 179: \t\t\"/.well-known/oauth-protected-resource/mcp\",\n\n  Line 180: \t\t\"/.well-known/oauth-authorization-server\",\n\n  Line 247: \t\t\"/.well-known/oauth-protected-resource\",\n\n  Line 248: \t\t\"/.well-known/oauth-protected-resource/mcp\",\n\n  Line 249: \t\t\"/.well-known/oauth-authorization-server\",\n\n\n/home/loki/memos-native/server/api/auth_service_sso.go:\n  Line 16: \t\"github.com/usememos/memos/provider/idp/oauth2\"\n\n  Line 210: \t\toauth2IdentityProvider, err := oauth2.NewIdentityProvider(identityProvider.Config.GetOauth2Config())\n\n  Line 212: \t\t\treturn nil, nil, status.Errorf(codes.Internal, \"failed to create oauth2 identity provider, error: %v\", err)\n\n  Line 215: \t\ttoken, err := oauth2IdentityProvider.ExchangeToken(ctx, redirectURI, code, codeVerifier)\n\n  Line 219: \t\tuserInfo, err = oauth2IdentityProvider.UserInfo(ctx, token)\n\n  Line 243: // OAuth callback. The identity provider compares the URI named in the token\n\n\n/home/loki/memos-native/server/api/test/instance_service_configuration_test.go:\n  Line 50: const managedProvider = `{\"name\":\"identity-providers/sso\",\"type\":\"OAUTH2\",\"title\":\"SSO\",\"config\":{\"oauth2Config\":{\"clientId\":\"memos\",\"clientSecret\":\"secret\",\n\n\n/home/loki/memos-native/server/api/test/auth_service_sso_username_test.go:\n  Line 38: \t\t\tmockIDP := newMockOAuthServer(t, \"valid-code\", \"valid-token\", map[string]any{\n\n  Line 45: \t\t\tidpName := createTestingOAuthIdentityProvider(ctx, t, ts, mockIDP.URL, \"valid-identifier\")\n\n  Line 75: \t\t\tmockIDP := newMockOAuthServer(t, \"invalid-code\", \"invalid-token\", map[string]any{\n\n  Line 81: \t\t\tidpName := createTestingOAuthIdentityProvider(ctx, t, ts, mockIDP.URL, \"invalid-identifier\")\n\n  Line 101: \tmockIDP := newMockOAuthServer(t, \"collision-code\", \"collision-token\", map[string]any{\n\n  Line 108: \tidpName := createTestingOAuthIdentityProvider(ctx, t, ts, mockIDP.URL, \"username-collision\")\n\n  Line 135: \t\t\tmockIDP := newMockOAuthServer(t, \"role-like-code\", \"role-like-token\", map[string]any{\"sub\": identifier})\n\n  Line 138: \t\t\tidpName := createTestingOAuthIdentityProvider(ctx, t, ts, mockIDP.URL, \"role-like-provider\")\n\n  Line 161: \t\t\tmockIDP := newMockOAuthServer(t, \"repeat-code\", \"repeat-token\", map[string]any{\n\n  Line 167: \t\t\tidpName := createTestingOAuthIdentityProvider(ctx, t, ts, mockIDP.URL, \"repeat-provider\")\n\n  Line 188: \tfirstMockIDP := newMockOAuthServer(t, \"first-code\", \"first-token\", map[string]any{\"sub\": \"alice\"})\n\n  Line 190: \tsecondMockIDP := newMockOAuthServer(t, \"second-code\", \"second-token\", map[string]any{\"sub\": \"alice\"})\n\n  Line 193: \tfirstIDPName := createTestingOAuthIdentityProvider(ctx, t, ts, firstMockIDP.URL, \"provider-one\")\n\n  Line 194: \tsecondIDPName := createTestingOAuthIdentityProvider(ctx, t, ts, secondMockIDP.URL, \"provider-two\")\n\n  Line 218: \tmockIDP := newMockOAuthServer(t, \"concurrent-code\", \"concurrent-token\", map[string]any{\n\n  Line 223: \tidpName := createTestingOAuthIdentityProvider(ctx, t, ts, mockIDP.URL, \"concurrent-provider\")\n\n  Line 268: \tmockIDP := newMockOAuthServer(t, \"empty-code\", \"empty-token\", map[string]any{\"sub\": \"\"})\n\n  Line 270: \tidpName := createTestingOAuthIdentityProvider(ctx, t, ts, mockIDP.URL, \"empty-identifier\")\n\n  Line 272: \t// An empty subject must never provision an account. The OAuth2 layer rejects it\n\n  Line 301: \tmockIDP := newMockOAuthServer(t, \"blocked-code\", \"blocked-token\", map[string]any{\"sub\": \"alice\"})\n\n  Line 303: \tidpName := createTestingOAuthIdentityProvider(ctx, t, ts, mockIDP.URL, \"blocked-provider\")\n\n  Line 319: \tmockIDP := newMockOAuthServer(t, \"linked-code\", \"linked-token\", map[string]any{\"sub\": \"alice\"})\n\n  Line 321: \tidpName := createTestingOAuthIdentityProvider(ctx, t, ts, mockIDP.URL, \"linked-provider\")\n\n\n/home/loki/memos-native/server/api/test/user_service_unique_email_test.go:\n  Line 138: \t\tmockIDP := newMockOAuthServer(t, \"valid-code\", \"valid-token\", map[string]any{\n\n  Line 145: \t\tidpName := createTestingOAuthIdentityProvider(ctx, t, ts, mockIDP.URL, \"email-canonical\")\n\n  Line 159: \t\tmockIDP := newMockOAuthServer(t, \"valid-code\", \"valid-token\", map[string]any{\n\n  Line 166: \t\tidpName := createTestingOAuthIdentityProvider(ctx, t, ts, mockIDP.URL, \"email-collision\")\n\n  Line 187: \t\tmockIDP := newMockOAuthServer(t, \"valid-code\", \"valid-token\", map[string]any{\n\n  Line 194: \t\tidpName := createTestingOAuthIdentityProvider(ctx, t, ts, mockIDP.URL, \"email-malformed\")\n\n\n/home/loki/memos-native/server/api/auth_service.go:\n  Line 49: // 2. SSO authentication (OAuth2 authorization code).\n\n  Line 98: \t\t// Authentication Method 2: SSO (OAuth2) authentication\n\n\n/home/loki/memos-native/server/api/test/auth_service_sso_redirect_test.go:\n  Line 44: \t\t\tmockIDP := newRecordingOAuthServer(t, \"redirect-sub\")\n\n  Line 46: \t\t\tidpName := createTestingOAuthIdentityProvider(ctx, t, ts, mockIDP.URL, \"redirect-reject\")\n\n  Line 77: \t\t\tmockIDP := newRecordingOAuthServer(t, \"redirect-sub\")\n\n  Line 79: \t\t\tidpName := createTestingOAuthIdentityProvider(ctx, t, ts, mockIDP.URL, \"redirect-accept\")\n\n  Line 95: \tmockIDP := newRecordingOAuthServer(t, \"redirect-sub\")\n\n  Line 97: \tidpName := createTestingOAuthIdentityProvider(ctx, t, ts, mockIDP.URL, \"redirect-unpinned\")\n\n  Line 114: \t\t\tmockIDP := newRecordingOAuthServer(t, \"redirect-sub\")\n\n  Line 116: \t\t\tidpName := createTestingOAuthIdentityProvider(ctx, t, ts, mockIDP.URL, \"redirect-no-origin\")\n\n  Line 133: \tmockIDP := newRecordingOAuthServer(t, \"redirect-sub\")\n\n  Line 135: \tidpName := createTestingOAuthIdentityProvider(ctx, t, ts, mockIDP.URL, \"redirect-link\")\n\n  Line 161: // recordingOAuthServer is an identity provider that accepts every code and\n\n  Line 163: type recordingOAuthServer struct {\n\n  Line 170: func newRecordingOAuthServer(t *testing.T, subject string) *recordingOAuthServer {\n\n  Line 173: \tserver := &recordingOAuthServer{}\n\n  Line 175: \tmux.HandleFunc(\"/oauth2/token\", func(w http.ResponseWriter, r *http.Request) {\n\n  Line 191: \tmux.HandleFunc(\"/oauth2/userinfo\", func(w http.ResponseWriter, _ *http.Request) {\n\n  Line 199: func (s *recordingOAuthServer) exchangedRedirectURIs() []string {\n\n\n/home/loki/memos-native/server/api/test/auth_service_test.go:\n  Line 35: \tmockIDP := newMockOAuthServer(t, \"bind-code\", \"bind-access-token\", map[string]any{\n\n  Line 42: \tidpName := createTestingOAuthIdentityProvider(ctx, t, ts, mockIDP.URL, \"google-bind\")\n\n  Line 86: \tmockIDP := newMockOAuthServer(t, \"conflict-code\", \"conflict-access-token\", map[string]any{\n\n  Line 93: \tidpName := createTestingOAuthIdentityProvider(ctx, t, ts, mockIDP.URL, \"google-conflict\")\n\n  Line 194: \tmockIDP := newMockOAuthServer(t, \"second-code\", \"second-access-token\", map[string]any{\n\n  Line 201: \tidpName := createTestingOAuthIdentityProvider(ctx, t, ts, mockIDP.URL, \"google-provider\")\n\n  Line 214: func createTestingOAuthIdentityProvider(ctx context.Context, t *testing.T, ts *TestService, serverURL, uid string) string {\n\n  Line 223: \t\t\t\tOauth2Config: &storepb.OAuth2Config{\n\n  Line 226: \t\t\t\t\tAuthUrl:      serverURL + \"/oauth2/authorize\",\n\n  Line 227: \t\t\t\t\tTokenUrl:     serverURL + \"/oauth2/token\",\n\n  Line 228: \t\t\t\t\tUserInfoUrl:  serverURL + \"/oauth2/userinfo\",\n\n  Line 242: func newMockOAuthServer(t *testing.T, code, accessToken string, userInfo map[string]any) *httptest.Server {\n\n  Line 249: \tmux.HandleFunc(\"/oauth2/token\", func(w http.ResponseWriter, r *http.Request) {\n\n  Line 267: \tmux.HandleFunc(\"/oauth2/userinfo\", func(w http.ResponseWriter, _ *http.Request) {\n\n\n/home/loki/memos-native/server/api/test/user_service_password_test.go:\n  Line 70: \tcreateTestingOAuthIdentityProvider(ctx, t, ts, \"https://example.com\", \"company\")\n\n\n/home/loki/memos-native/server/api/test/idp_service_test.go:\n  Line 31: \t\t// Create OAuth2 identity provider\n\n  Line 34: \t\t\t\tTitle:            \"Test OAuth2 Provider\",\n\n  Line 39: \t\t\t\t\t\tOauth2Config: &apipb.OAuth2Config{\n\n  Line 42: \t\t\t\t\t\t\tAuthUrl:      \"https://example.com/oauth/authorize\",\n\n  Line 43: \t\t\t\t\t\t\tTokenUrl:     \"https://example.com/oauth/token\",\n\n  Line 44: \t\t\t\t\t\t\tUserInfoUrl:  \"https://example.com/oauth/userinfo\",\n\n  Line 61: \t\trequire.Equal(t, \"Test OAuth2 Provider\", resp.Title)\n\n  Line 140: \t\t\t\t\t\tOauth2Config: &apipb.OAuth2Config{\n\n  Line 160: \t\t\t\t\t\tOauth2Config: &apipb.OAuth2Config{\n\n  Line 214: \t\t\t\t\t\tOauth2Config: &apipb.OAuth2Config{\n\n  Line 310: \t\t\t\t\t\tOauth2Config: &apipb.OAuth2Config{\n\n  Line 336: \t\t\t\t\t\tOauth2Config: &apipb.OAuth2Config{\n\n  Line 381: \t\t\t\t\t\tOauth2Config: &apipb.OAuth2Config{\n\n  Line 403: \t\t\t\t\t\tOauth2Config: &apipb.OAuth2Config{\n\n  Line 486: \t\t\t\tTitle: \"OAuth Provider\",\n\n  Line 490: \t\t\t\t\t\tOauth2Config: &apipb.OAuth2Config{\n\n  Line 510: \t\t\t\t\t\tOauth2Config: &apipb.OAuth2Config{\n\n  Line 535: \t\t\t\t\t\tOauth2Config: &apipb.OAuth2Config{\n\n  Line 564: \t\t\t\tTitle: \"OAuth Provider\",\n\n  Line 568: \t\t\t\t\t\tOauth2Config: &apipb.OAuth2Config{\n\n  Line 612: \t\t\t\t\t\tOauth2Config: &apipb.OAuth2Config{\n\n  Line 739: \toauth2 := func(mutate func(*apipb.OAuth2Config)) *apipb.IdentityProvider {\n\n  Line 740: \t\tconfig := &apipb.OAuth2Config{\n\n  Line 759: \t\t\"missing field mapping\": oauth2(func(c *apipb.OAuth2Config) { c.FieldMapping = nil }),\n\n  Line 760: \t\t\"relative token url\":    oauth2(func(c *apipb.OAuth2Config) { c.TokenUrl = \"/token\" }),\n\n  Line 761: \t\t\"missing client id\":     oauth2(func(c *apipb.OAuth2Config) { c.ClientId = \"\" }),\n\n  Line 770: \tcreated, err := ts.Service.CreateIdentityProvider(adminCtx, &apipb.CreateIdentityProviderRequest{IdentityProvider: oauth2(nil)})\n\n\n/home/loki/memos-native/server/api/idp_service.go:\n  Line 13: \t\"github.com/usememos/memos/core/identityprovider\"\n\n  Line 38: \tif err := s.checkManagedExistence(ctx, identityprovider.NamePrefix+idpUID); err != nil {\n\n  Line 41: \tstoreIdp := identityprovider.ToStore(request.IdentityProvider)\n\n  Line 43: \tif err := identityprovider.Validate(storeIdp); err != nil {\n\n  Line 131: \t\t\tupdate.Config = identityprovider.ConfigToStore(existingAPIType, request.IdentityProvider.Config)\n\n  Line 139: \t\tif oauth2Config := update.Config.GetOauth2Config(); oauth2Config != nil && oauth2Config.ClientSecret == \"\" {\n\n  Line 140: \t\t\tif existingOAuth := existing.Config.GetOauth2Config(); existingOAuth != nil {\n\n  Line 141: \t\t\t\toauth2Config.ClientSecret = existingOAuth.ClientSecret\n\n  Line 157: \tif err := identityprovider.Validate(merged); err != nil {\n\n  Line 160: \tchanged := configuration.ChangedPaths(identityprovider.FromStore(existing), identityprovider.FromStore(merged))\n\n  Line 161: \tif err := s.checkManagedChange(ctx, identityprovider.NamePrefix+uid, changed); err != nil {\n\n  Line 188: \tif err := s.checkManagedExistence(ctx, identityprovider.NamePrefix+uid); err != nil {\n\n  Line 191: \tif err := s.checkManagedReference(ctx, identityprovider.NamePrefix+uid); err != nil {\n\n  Line 215: \tresult := identityprovider.FromStore(provider)\n\n\n(Results are truncated: showing first 120 results. Consider using a more specific path or pattern.)"
+              }
+            ],
+            "metadata": {
+              "matches": 120,
+              "truncated": true
+            }
+          },
+          "time": {
+            "created": 1798703414832,
+            "ran": 1798703414835,
+            "completed": 1798703414860
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "a2113da1c0714dab2fb428b4fd8cbaa2f4ad58bf",
+        "end": "a2113da1c0714dab2fb428b4fd8cbaa2f4ad58bf",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0bc7b80a1270c788016b360932a20487d2a899a33d8e2668f0",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 8508,
+        "output": 140,
+        "reasoning": 17,
+        "cache": {
+          "read": 0,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cb13fe5d00166Ykv5IPiWzWua",
+      "time": {
+        "created": 1798703414880,
+        "firstToken": 1798703418615,
+        "streamed": 1798703422740,
+        "completed": 1798703422764
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Inspecting frontend files**",
+          "native": {
+            "itemId": "rs_0bc7b80a1270c788016b36093a696487d2b36922046d5e9b26",
+            "reasoningEncryptedContent": "gAAAAABrNgk-oA5Hkoa08yyhYBICc6iwuwWMAK-1gT8iTWxHRVOehDThNJOl8Lt0wbK9CHKENEvmeTOiRw4VsDglGWGv8qD965ksvQYZr7UMA__1vGbyoNggwKfQ6A_1xhjyJzT9aIAwjnfoOGxh4zIQZ-QvM5v1W5WR1iOac_CGjhxirpCTOC8HI7zmYWeGBC_7ufapV-RCnLHyZnOifePdbbJz95Sfnb1rsy_OCq6VTHbyq25wqBkAoRWM2T3pK538hYrNKJWGIrqiCXvgSVq77vzQPqqlN2LuVFTH5zmvSnX6Tzr9ey7roMOCen-xnGBR--tfLasAXt-z1V2Lc_iE-6Wa2_zkWw6mUlYa_z7t2fJOzJ6IVIK0zXAvij4kqAjnmnqLZFvos-exT2953ehrph-tbVBRGxbuYu3WQadQyCDsWXPzuWQJiuCuq28uj-Bta6LnKEFR8QqM8CH9p5rtuA4EyxN1vkBiK9eiHL9kIzhZwdoDWTePdc5OM-L4c9MPxK_SJk-ka1O2EXrp6ps4A90PeAkLivkRnY36LtvkrLbAx3_S8PeLgItAFopfH-_vqd1zE8_HBo-9Y-lp2s1PXe6gIJ6ETlyYxxa3FBA1AWkZZpZkOdfjV1xpHlhpoW4zngThxboTTywk15wqPNFuZ3Q1CF8Kcu8lLtVJNmBMrkY2LMuJeg6qPobx8vp4_AG-tlmcqqy3Dly213zRy9sS5biEblO9xuzxGkzpUc1uTI6-CPX0yVLDyRW4zwG-9WdD9-Q2-M2yuAiGbtCZpJQ8K6crXR9ss3tyxrh3my7MDhhC_fXRHqaSbmYeCVZ2wRaHrj5_IGUrICsueFaguddvYTzVdqjOvhyoW6_7a2-dQxM9fGT9kyHsxJeK1oSz4rjwqbvnfKAbHENBcxecuGHoJx5Azoh-CwXm3ybJv6aBf_F2JZuMsjUCu9kXo-9Nbfxu10n4zpn5ch0nIT9mZ0DtocAteN3e8GnG4bHaiiKLXBOZxqCYZli4Ei62h0d794kkIF4-E1RUcmiIRQXjMAQ3U_gOHzM0QB8mkVemjw1Wx0qXd91fXPsLbnA7n6MNjhIHB5zUWRtdC5r_2fbo6yQXMZPeeDYLDP5IGBm6KTnZq-1yQAdZWZhIJN8Ltm2BqGHgkACWQiY8zMOK43Igo1QRCyou8AZY5RhevqIjeXWQW_9Ku_kpCz0SAkVNxRSvu-59n9yjwldpKA42xE_ogNgynXhmTeBIWUbq46oHtC5sLHBy-H2ytUOMThUJZm2K2rmUTAAlwNFwVQ2nMpPg_0TGFRU-BzKWRHOuGa9fIkuhlSpEC5UVHlysLaSefDkmRnGUA2z3-4ZmxrVLvE6DDZoaXTuCLNaxedI4ecA1ery63bYfeGXGHcn3qKbaFiw3ktQU-ruqiC82GCoj4QhwYBLUwXesi1PZ_33m8DweKp7Lv-XwtE9XfufoaYqESy2vb0uShnRNScQviY2s7c8_PJJtJNyRTjNhARbVd3BvOueU1W_VVxf1b-2wlLRZk_OzGDDAGSXDR8zl4eIC-WLZLhxwR-e7ote2J4EySHx2fz7LZ8xvSnnDQFPZWcB4ysxV3wjLjWhhDPU1_XStn2u2_kfpbscxSWIlIbH8kiA5fiPUd0BhqUWcUt6ILo2aHGTfltpcKsJ4Jq8RE3yLIo3qSyLI5J71qFkzyaUI5Ar_gwt17k3AGNgjQ181zCQPGogcx11qQ94tdizGmWa_52NhbaPvujANdynpAIE6VKxvJgWM9xwnuB_-fVAVyDCMWFGhpLNiHeouQxOujgnAacrdvlFZx8kIvqNDJlO_1kz62KEVEk-yfpVQTjkNxfbroGTuh2wp_siv4LffnI-U4vsmPaxG3pUh-rZ41noBczPScGgQwaFAeUGh4cFkM9ac9hikxJkVJEpAfRDco_omwdmQpz53nc8VSVzQJzjV3AMozyX56kl3sgrsRvSxi-gE8AFU29WlhEimhyz3SxWziVlL75KQCkE1B0Ylr98A2MBcZB-7IvUDa2pJwru1qtsvSq4YQODP8UaVF4AMQ3XqGNx1ZWE1vCrQ4lKabBVAoS2u5vC1kEg9avPPuaZkot7CWtS008gIr1edz9pdjqBz_gATFSwv54hS10088iE8Tct92T9hmPTLulinm6Ig3WiOTHo0K8eIMgJjkX5NgJfBTVWO7tkkJ3l3TlMg-j8r_19Yn4LPkvuE3gRsuz6WAMzmuSlg9hCVyeZQhFlaD5ZhTzujzZvxbZvn4wL4rTzDDmszbkY2Xke1gdGWrs7Qqs8F0HUhoCWL0349Dlr1Ybm-y64995TifmFfQRpx2gMa5DlPZYKP1SIkYETDXYqdzKvdBENHgOemzeFzvQwN_VocHNye-z1Pg7TkgOFDYkw8-b91pTNJpA4ocr-C0vHOJ5fwqma-XyC9v9DlNB-rpjL15XfkcS3pfVkHlGOFbTr9TEk3L5yPGyQmnQueyKUVt6K1m9FiMV6vCgsltmL2Vztr955MHDLNe3qq25hB0FPg4y4NWvUiq1fSTOd7gs36tl17Kqfb1zuNTAN4WqYIeHjipYy0Aa1xFKsEAYrqx1dgDmOaK-i2wC8e0Tx8tKbG2HPeZt_2CbwxBH844Z0OgnoEOpxlAEb_j_j45iHYnx4w63UsPqrQEO9IObH947X3saDgZkpX_qDBF0KCMc11bhm5kXQUm3bW_A1cOmj9mroHfk_yUfBNhE-LHmeiJzx1EBhN28hyLnJaJ14qXGgaHBS-s4-E54kvJsiGLL03DGyPyGk3gvQ7d0RfffiARsRfoUDHLX7cWXPx2gWG6eHXmxdFUOzJJ7U3Tmo7_fP3y3fZ-Yq4-omBz5RYAL5CQUHG1fFsxQG-UuiOrneigE1-8gVp1ERElPJToEjqELj4d-EvcPg7SL0Z7oBH1OpcGPoP4Zv74A39F31B1kqEIF2R7gAehoM7VwxyijvaWNFJat33mmQhwlplji9ur0vqM7DKjfqE_annJJZ-UgIiJgFBkHZ1OeGhIqBfvdQBAplSK-HNrFEZ-EMY7hqsNQUOgin5pZcimrPfOc6O_bLgMcX-hFiwc8YatvoCCGdT1idJt4gvH4jUJufKp9xfJOx-oQ38jq0Lcx4yUrv_TOgiTB0T4c1kj5dvBgQwsiqOZFRQsPq9V8LybC697kzszperjGF_b8IApuRcvgYpCKOcfkeWRFW-QRHuZOfG0pAVs5abKWPKpp7Sg8isLZwQriwdu8dgfayQZMnEV2oHQmaudJSmmiLbcJvq6iyngKRs3qiMB7Bkh_pMzWGrCxRRLKKvlRS9Fh3sodG_iZwzmujwAEhVIug9L2fhpLWUTBPp7kBSGC9zLhBeUCkTzqwyBrmcSHNz2wIeAo8AzCBgpMXiKpzFesqDCBpNUUtMrEeAw1i_djztXZb7coC_71UYVLM2qm4LnYInLuOkTe7v5cysJULo"
+          },
+          "time": {
+            "created": 1798703418616,
+            "completed": 1798703422710
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_39dbf30c78bc49198cb353fff3a6f479",
+          "name": "read",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bc7b80a1270c788016b36093e948087d28788a9c3d22a893e"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "path": "web/src/utils/sso.ts"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Read file web/src/utils/sso.ts, lines 1-40\n1: import { absolutifyLink } from \"@/lib/browser\";\n2: import { ROUTES } from \"@/router/routes\";\n3: import { IdentityProvider, IdentityProvider_Type } from \"@/types/proto/api/idp_service_pb\";\n4: import { getSafeRedirectPath } from \"@/utils/auth-redirect\";\n5: import { storeOAuthState } from \"@/utils/oauth\";\n6: \n7: export function getSSOConfig(identityProvider: IdentityProvider) {\n8:   if (identityProvider.type !== IdentityProvider_Type.OAUTH2 || identityProvider.config?.config.case !== \"oauth2Config\") {\n9:     return undefined;\n10:   }\n11:   const config = identityProvider.config.config.value;\n12:   return config.authUrl && config.clientId ? config : undefined;\n13: }\n14: \n15: /** Prepares the same OAuth state and PKCE parameters for automatic and manual sign-in. */\n16: export async function prepareSSOSignIn(identityProvider: IdentityProvider, redirectTarget?: string): Promise<string> {\n17:   const config = getSSOConfig(identityProvider);\n18:   if (!config) {\n19:     throw new Error(\"Identity provider configuration is invalid.\");\n20:   }\n21:   const authUrl = new URL(config.authUrl);\n22:   if (authUrl.protocol !== \"https:\" && authUrl.protocol !== \"http:\") {\n23:     throw new Error(\"Identity provider configuration is invalid.\");\n24:   }\n25:   const { state, codeChallenge } = await storeOAuthState(identityProvider.name, \"signin\", getSafeRedirectPath(redirectTarget));\n26:   authUrl.searchParams.set(\"client_id\", config.clientId);\n27:   authUrl.searchParams.set(\"redirect_uri\", absolutifyLink(ROUTES.AUTH_CALLBACK));\n28:   authUrl.searchParams.set(\"state\", state);\n29:   authUrl.searchParams.set(\"response_type\", \"code\");\n30:   authUrl.searchParams.set(\"scope\", config.scopes.join(\" \"));\n31:   if (codeChallenge) {\n32:     authUrl.searchParams.set(\"code_challenge\", codeChallenge);\n33:     authUrl.searchParams.set(\"code_challenge_method\", \"S256\");\n34:   }\n35:   return authUrl.toString();\n36: }\n37: \n38: export async function signInWithSSO(identityProvider: IdentityProvider, redirectTarget?: string): Promise<void> {\n39:   window.location.assign(await prepareSSOSignIn(identityProvider, redirectTarget));\n40: }"
+              }
+            ],
+            "metadata": {
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798703422712,
+            "ran": 1798703422715,
+            "completed": 1798703422745
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_32cc35cd5a5a4058ae394acadbbdc0aa",
+          "name": "read",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bc7b80a1270c788016b36093e95ac87d28d66141a3d8bf53c"
+          },
+          "state": {
+            "status": "error",
+            "input": {
+              "path": "web/src/components/IdentityProviderForm.tsx"
+            },
+            "error": {
+              "type": "tool.execution",
+              "message": "File not found: web/src/components/IdentityProviderForm.tsx"
+            }
+          },
+          "time": {
+            "created": 1798703422717,
+            "ran": 1798703422720,
+            "completed": 1798703422743
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_eb0c1eb739b04558a30e90e6337d45de",
+          "name": "read",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bc7b80a1270c788016b36093e95ac87d2bd978199def1aa3a"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "path": "core/identityprovider/identityprovider.go"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Read file core/identityprovider/identityprovider.go, lines 1-78\n1: // Package identityprovider holds the rules an identity provider must meet\n2: // before it is stored, whichever path writes it.\n3: package identityprovider\n4: \n5: import (\n6: \t\"net/url\"\n7: \t\"regexp\"\n8: \t\"strings\"\n9: \n10: \t\"github.com/pkg/errors\"\n11: \n12: \t\"github.com/usememos/memos/internal/identifier\"\n13: \tstorepb \"github.com/usememos/memos/proto/gen/store\"\n14: )\n15: \n16: // Validate reports the first rule the provider breaks, or nil. It checks the\n17: // complete provider as it would be stored, so an update is validated after it\n18: // is merged with the stored provider.\n19: func Validate(provider *storepb.IdentityProvider) error {\n20: \tif provider == nil {\n21: \t\treturn errors.New(\"identity provider is required\")\n22: \t}\n23: \tif !identifier.UIDMatcher.MatchString(provider.Uid) {\n24: \t\treturn errors.New(\"uid must be 1-36 characters, contain only letters, digits, or hyphens, and start and end with a letter or digit\")\n25: \t}\n26: \tif strings.TrimSpace(provider.Name) == \"\" {\n27: \t\treturn errors.New(\"title is required\")\n28: \t}\n29: \tif provider.IdentifierFilter != \"\" {\n30: \t\tif _, err := regexp.Compile(provider.IdentifierFilter); err != nil {\n31: \t\t\treturn errors.Wrap(err, \"identifier_filter must be a valid regular expression\")\n32: \t\t}\n33: \t}\n34: \tswitch provider.Type {\n35: \tcase storepb.IdentityProvider_OAUTH2:\n36: \t\treturn validateOAuth2Config(provider.GetConfig().GetOauth2Config())\n37: \tdefault:\n38: \t\treturn errors.New(\"type must be OAUTH2\")\n39: \t}\n40: }\n41: \n42: func validateOAuth2Config(config *storepb.OAuth2Config) error {\n43: \tif config == nil {\n44: \t\treturn errors.New(\"config.oauth2_config is required\")\n45: \t}\n46: \tif strings.TrimSpace(config.ClientId) == \"\" {\n47: \t\treturn errors.New(\"config.oauth2_config.client_id is required\")\n48: \t}\n49: \tfor _, field := range []struct {\n50: \t\tname  string\n51: \t\tvalue string\n52: \t}{\n53: \t\t{name: \"auth_url\", value: config.AuthUrl},\n54: \t\t{name: \"token_url\", value: config.TokenUrl},\n55: \t\t{name: \"user_info_url\", value: config.UserInfoUrl},\n56: \t} {\n57: \t\tif !isAbsoluteHTTPURL(field.value) {\n58: \t\t\treturn errors.Errorf(\"config.oauth2_config.%s must be an absolute HTTP(S) URL\", field.name)\n59: \t\t}\n60: \t}\n61: \tfor i, scope := range config.Scopes {\n62: \t\tif strings.TrimSpace(scope) == \"\" {\n63: \t\t\treturn errors.Errorf(\"config.oauth2_config.scopes[%d] must not be empty\", i)\n64: \t\t}\n65: \t}\n66: \tif strings.TrimSpace(config.GetFieldMapping().GetIdentifier()) == \"\" {\n67: \t\treturn errors.New(\"config.oauth2_config.field_mapping.identifier is required\")\n68: \t}\n69: \treturn nil\n70: }\n71: \n72: func isAbsoluteHTTPURL(value string) bool {\n73: \tparsed, err := url.ParseRequestURI(value)\n74: \tif err != nil {\n75: \t\treturn false\n76: \t}\n77: \treturn (parsed.Scheme == \"http\" || parsed.Scheme == \"https\") && parsed.Host != \"\"\n78: }"
+              }
+            ],
+            "metadata": {
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798703422721,
+            "ran": 1798703422726,
+            "completed": 1798703422749
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_cd3565a1e8ce48829451fdf03c851d57",
+          "name": "read",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bc7b80a1270c788016b36093e95ac87d2af745aff41179fa3"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "path": "provider/idp/oauth2/oauth2.go"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Read file provider/idp/oauth2/oauth2.go, lines 1-205\n1: // Package oauth2 implements the OAuth2 identity provider integration.\n2: package oauth2\n3: \n4: import (\n5: \t\"context\"\n6: \t\"encoding/json\"\n7: \t\"fmt\"\n8: \t\"io\"\n9: \t\"net/http\"\n10: \t\"regexp\"\n11: \t\"strings\"\n12: \t\"time\"\n13: \n14: \t\"github.com/pkg/errors\"\n15: \t\"golang.org/x/oauth2\"\n16: \n17: \tstorepb \"github.com/usememos/memos/proto/gen/store\"\n18: \t\"github.com/usememos/memos/provider/idp\"\n19: )\n20: \n21: // IdentityProvider represents an OAuth2 Identity Provider.\n22: type IdentityProvider struct {\n23: \tconfig *storepb.OAuth2Config\n24: }\n25: \n26: const userInfoRequestTimeout = 10 * time.Second\n27: \n28: // Some providers reject Go's default User-Agent on token and user info requests.\n29: type userAgentTransport struct{}\n30: \n31: func (userAgentTransport) RoundTrip(req *http.Request) (*http.Response, error) {\n32: \tclone := req.Clone(req.Context())\n33: \tclone.Header.Set(\"User-Agent\", \"usememos/memos (+https://github.com/usememos/memos)\")\n34: \treturn http.DefaultTransport.RoundTrip(clone)\n35: }\n36: \n37: // NewIdentityProvider initializes a new OAuth2 Identity Provider with the given configuration.\n38: func NewIdentityProvider(config *storepb.OAuth2Config) (*IdentityProvider, error) {\n39: \tif config == nil {\n40: \t\treturn nil, errors.New(\"oauth2 config is required\")\n41: \t}\n42: \n43: \trequiredFields := []struct {\n44: \t\tfield string\n45: \t\tvalue string\n46: \t}{\n47: \t\t{\"clientId\", config.ClientId},\n48: \t\t{\"clientSecret\", config.ClientSecret},\n49: \t\t{\"tokenUrl\", config.TokenUrl},\n50: \t\t{\"userInfoUrl\", config.UserInfoUrl},\n51: \t\t{\"fieldMapping.identifier\", config.GetFieldMapping().GetIdentifier()},\n52: \t}\n53: \tfor _, item := range requiredFields {\n54: \t\tif item.value == \"\" {\n55: \t\t\treturn nil, errors.Errorf(`the field \"%s\" is empty but required`, item.field)\n56: \t\t}\n57: \t}\n58: \n59: \treturn &IdentityProvider{\n60: \t\tconfig: config,\n61: \t}, nil\n62: }\n63: \n64: // ExchangeToken returns the exchanged OAuth2 token using the given authorization code.\n65: // If codeVerifier is provided, it will be used for PKCE (Proof Key for Code Exchange) validation.\n66: func (p *IdentityProvider) ExchangeToken(ctx context.Context, redirectURL, code, codeVerifier string) (string, error) {\n67: \tconf := &oauth2.Config{\n68: \t\tClientID:     p.config.ClientId,\n69: \t\tClientSecret: p.config.ClientSecret,\n70: \t\tRedirectURL:  redirectURL,\n71: \t\tScopes:       p.config.Scopes,\n72: \t\tEndpoint: oauth2.Endpoint{\n73: \t\t\tAuthURL:   p.config.AuthUrl,\n74: \t\t\tTokenURL:  p.config.TokenUrl,\n75: \t\t\tAuthStyle: oauth2.AuthStyleAutoDetect,\n76: \t\t},\n77: \t}\n78: \n79: \t// Prepare token exchange options\n80: \topts := []oauth2.AuthCodeOption{}\n81: \n82: \t// Add PKCE code_verifier if provided\n83: \tif codeVerifier != \"\" {\n84: \t\topts = append(opts, oauth2.SetAuthURLParam(\"code_verifier\", codeVerifier))\n85: \t}\n86: \n87: \tctx = context.WithValue(ctx, oauth2.HTTPClient, &http.Client{Transport: userAgentTransport{}})\n88: \ttoken, err := conf.Exchange(ctx, code, opts...)\n89: \tif err != nil {\n90: \t\treturn \"\", errors.Wrap(err, \"failed to exchange access token\")\n91: \t}\n92: \n93: \t// Use the standard AccessToken field instead of Extra()\n94: \t// This is more reliable across different OAuth providers\n95: \tif token.AccessToken == \"\" {\n96: \t\treturn \"\", errors.New(\"missing access token from authorization response\")\n97: \t}\n98: \n99: \treturn token.AccessToken, nil\n100: }\n101: \n102: // UserInfo returns the parsed user information using the given OAuth2 token.\n103: func (p *IdentityProvider) UserInfo(ctx context.Context, token string) (*idp.IdentityProviderUserInfo, error) {\n104: \tclient := &http.Client{Timeout: userInfoRequestTimeout, Transport: userAgentTransport{}}\n105: \treq, err := http.NewRequestWithContext(ctx, http.MethodGet, p.config.UserInfoUrl, nil)\n106: \tif err != nil {\n107: \t\treturn nil, errors.Wrap(err, \"failed to create http request\")\n108: \t}\n109: \treq.Header.Set(\"Content-Type\", \"application/json\")\n110: \treq.Header.Set(\"Authorization\", fmt.Sprintf(\"Bearer %s\", token))\n111: \tresp, err := client.Do(req)\n112: \tif err != nil {\n113: \t\treturn nil, errors.Wrap(err, \"failed to get user information\")\n114: \t}\n115: \tdefer resp.Body.Close()\n116: \n117: \tif resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {\n118: \t\tbody, readErr := io.ReadAll(io.LimitReader(resp.Body, 4096))\n119: \t\tif readErr != nil {\n120: \t\t\treturn nil, errors.Wrap(readErr, \"failed to read error response body\")\n121: \t\t}\n122: \t\treturn nil, errors.Errorf(\"userinfo request failed with status %d: %s\", resp.StatusCode, string(body))\n123: \t}\n124: \n125: \tvar claims map[string]any\n126: \tdecoder := json.NewDecoder(resp.Body)\n127: \t// A float64 cannot hold every numeric user ID exactly.\n128: \tdecoder.UseNumber()\n129: \tif err := decoder.Decode(&claims); err != nil {\n130: \t\treturn nil, errors.Wrap(err, \"failed to unmarshal response body\")\n131: \t}\n132: \t// Decode stops after the first value, so make sure the response ends there.\n133: \tif _, err := decoder.Token(); !errors.Is(err, io.EOF) {\n134: \t\tif err == nil {\n135: \t\t\terr = errors.New(\"unexpected data after the claims\")\n136: \t\t}\n137: \t\treturn nil, errors.Wrap(err, \"failed to unmarshal response body\")\n138: \t}\n139: \tuserInfo := &idp.IdentityProviderUserInfo{\n140: \t\tIdentifier: claimIdentifier(claims, p.config.FieldMapping.Identifier),\n141: \t}\n142: \tif userInfo.Identifier == \"\" {\n143: \t\treturn nil, errors.Errorf(\"the field %q is not found in claims or has empty value\", p.config.FieldMapping.Identifier)\n144: \t}\n145: \n146: \t// Best effort to map optional fields.\n147: \tif p.config.FieldMapping.DisplayName != \"\" {\n148: \t\tuserInfo.DisplayName = claimString(claims, p.config.FieldMapping.DisplayName)\n149: \t}\n150: \tif userInfo.DisplayName == \"\" {\n151: \t\tuserInfo.DisplayName = userInfo.Identifier\n152: \t}\n153: \tif p.config.FieldMapping.Email != \"\" {\n154: \t\tuserInfo.Email = claimString(claims, p.config.FieldMapping.Email)\n155: \t}\n156: \tif p.config.FieldMapping.AvatarUrl != \"\" {\n157: \t\tuserInfo.AvatarURL = claimString(claims, p.config.FieldMapping.AvatarUrl)\n158: \t}\n159: \treturn userInfo, nil\n160: }\n161: \n162: // numericIdentifierPattern matches a positive integer as written in JSON. Zero\n163: // is left out because it usually stands for an unset ID.\n164: var numericIdentifierPattern = regexp.MustCompile(`^[1-9][0-9]*$`)\n165: \n166: // claimIdentifier resolves the claim that identifies the user. Some providers,\n167: // such as GitHub and GitLab, send the user ID as a JSON number.\n168: func claimIdentifier(claims map[string]any, path string) string {\n169: \tif number, ok := claimValue(claims, path).(json.Number); ok {\n170: \t\tif numericIdentifierPattern.MatchString(number.String()) {\n171: \t\t\treturn number.String()\n172: \t\t}\n173: \t\treturn \"\"\n174: \t}\n175: \treturn claimString(claims, path)\n176: }\n177: \n178: // claimString resolves a claim path to a string, or \"\" for any other value.\n179: func claimString(claims map[string]any, path string) string {\n180: \tif value, ok := claimValue(claims, path).(string); ok {\n181: \t\treturn value\n182: \t}\n183: \treturn \"\"\n184: }\n185: \n186: // claimValue resolves a claim path, or returns nil when there is no such claim.\n187: // Exact keys win so claim names containing dots keep working; otherwise\n188: // dot-separated segments descend into nested objects.\n189: func claimValue(claims map[string]any, path string) any {\n190: \tvalue, ok := claims[path]\n191: \tif !ok {\n192: \t\tvalue = any(claims)\n193: \t\tfor segment := range strings.SplitSeq(path, \".\") {\n194: \t\t\tobject, ok := value.(map[string]any)\n195: \t\t\tif !ok {\n196: \t\t\t\treturn nil\n197: \t\t\t}\n198: \t\t\tvalue, ok = object[segment]\n199: \t\t\tif !ok {\n200: \t\t\t\treturn nil\n201: \t\t\t}\n202: \t\t}\n203: \t}\n204: \treturn value\n205: }"
+              }
+            ],
+            "metadata": {
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798703422727,
+            "ran": 1798703422730,
+            "completed": 1798703422751
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_87dff3b776ad47498a21b8f60f18440a",
+          "name": "read",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bc7b80a1270c788016b36093e95ac87d2b32a81520cc8ee38"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "path": "server/api/auth_service_sso.go"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Read file server/api/auth_service_sso.go, lines 1-346\n1: package api\n2: \n3: import (\n4: \t\"context\"\n5: \t\"log/slog\"\n6: \t\"net/url\"\n7: \t\"regexp\"\n8: \n9: \t\"github.com/pkg/errors\"\n10: \t\"google.golang.org/grpc/codes\"\n11: \t\"google.golang.org/grpc/status\"\n12: \n13: \tcoreuser \"github.com/usememos/memos/core/user\"\n14: \tstorepb \"github.com/usememos/memos/proto/gen/store\"\n15: \t\"github.com/usememos/memos/provider/idp\"\n16: \t\"github.com/usememos/memos/provider/idp/oauth2\"\n17: \t\"github.com/usememos/memos/store\"\n18: )\n19: \n20: func (s *APIService) resolveSSOUser(ctx context.Context, currentUser *store.User, identityProvider *storepb.IdentityProvider, userInfo *idp.IdentityProviderUserInfo) (*store.User, error) {\n21: \tprovider := identityProvider.Uid\n22: \texternUID := userInfo.Identifier\n23: \t// Defense in depth: an empty subject must never key a lookup or provision an\n24: \t// account, regardless of whether the IdP layer already rejected it.\n25: \tif externUID == \"\" {\n26: \t\treturn nil, status.Errorf(codes.InvalidArgument, \"identity provider returned an empty subject identifier\")\n27: \t}\n28: \n29: \tuser, err := s.getLinkedSSOUser(ctx, provider, externUID)\n30: \tif err != nil {\n31: \t\treturn nil, err\n32: \t}\n33: \tif user != nil {\n34: \t\tif currentUser != nil && currentUser.ID != user.ID {\n35: \t\t\treturn nil, status.Errorf(codes.AlreadyExists, \"identity provider account is already linked to another user\")\n36: \t\t}\n37: \t\treturn user, nil\n38: \t}\n39: \n40: \tif currentUser != nil {\n41: \t\treturn s.bindSSOIdentityToUser(ctx, currentUser, provider, externUID)\n42: \t}\n43: \n44: \t// Miss path: enforce the registration gate before creating anything.\n45: \tinstanceGeneralSetting, err := s.Store.GetInstanceGeneralSetting(ctx)\n46: \tif err != nil {\n47: \t\treturn nil, status.Errorf(codes.Internal, \"failed to get instance general setting, error: %v\", err)\n48: \t}\n49: \tif instanceGeneralSetting.DisallowUserRegistration {\n50: \t\treturn nil, status.Errorf(codes.PermissionDenied, \"user registration is not allowed\")\n51: \t}\n52: \n53: \tpasswordHash, err := coreuser.RandomPasswordHash()\n54: \tif err != nil {\n55: \t\treturn nil, status.Errorf(codes.Internal, \"%v\", err)\n56: \t}\n57: \temail := s.resolveSSOEmail(ctx, userInfo.Email, provider, externUID)\n58: \tuser, err = s.createSSOUser(ctx, userInfo, email, passwordHash, provider, externUID)\n59: \tif err != nil {\n60: \t\treturn nil, status.Errorf(codes.Internal, \"failed to create user, error: %v\", err)\n61: \t}\n62: \treturn user, nil\n63: }\n64: \n65: // resolveSSOEmail decides which address a newly provisioned SSO user gets. A\n66: // malformed address, or one another account already holds, yields no address\n67: // at all: an identity provider's claim is not proof of ownership on this\n68: // instance, so the new account is never linked to the existing holder. The\n69: // database index remains the guarantee; a concurrent claim between this check\n70: // and the insert is handled by createSSOUser.\n71: func (s *APIService) resolveSSOEmail(ctx context.Context, rawEmail, provider, externUID string) string {\n72: \temail, err := store.NormalizeEmail(rawEmail)\n73: \tif err != nil {\n74: \t\tslog.Warn(\"ignoring malformed email from identity provider\",\n75: \t\t\tslog.String(\"provider\", provider),\n76: \t\t\tslog.String(\"externUID\", externUID),\n77: \t\t\tslog.String(\"error\", err.Error()))\n78: \t\treturn \"\"\n79: \t}\n80: \tif email == \"\" {\n81: \t\treturn \"\"\n82: \t}\n83: \tholder, err := s.Store.GetUser(ctx, &store.FindUser{Email: &email})\n84: \tif err != nil {\n85: \t\tslog.Warn(\"unable to check identity provider email; provisioning without one\",\n86: \t\t\tslog.String(\"provider\", provider),\n87: \t\t\tslog.String(\"externUID\", externUID),\n88: \t\t\tslog.String(\"error\", err.Error()))\n89: \t\treturn \"\"\n90: \t}\n91: \tif holder != nil {\n92: \t\tslog.Warn(\"identity provider email already belongs to another account; provisioning without one\",\n93: \t\t\tslog.String(\"provider\", provider),\n94: \t\t\tslog.String(\"externUID\", externUID),\n95: \t\t\tslog.String(\"holder\", holder.Username))\n96: \t\treturn \"\"\n97: \t}\n98: \treturn email\n99: }\n100: \n101: // createSSOUser prefers the mapped external identifier as the initial local\n102: // username when it satisfies the local username rules. A database uniqueness\n103: // conflict falls back to a generated UUID instead of linking the SSO identity to\n104: // the existing same-named account. User and identity creation are committed\n105: // atomically so a concurrent UUID fallback cannot win after another request has\n106: // claimed the preferred username.\n107: //\n108: // tryUsername returns a non-nil user when the identity is resolved (either newly\n109: // created or reconciled to a concurrent winner) and (nil, nil) when the username\n110: // is already taken and the caller should retry with a different one.\n111: func (s *APIService) createSSOUser(\n112: \tctx context.Context,\n113: \tuserInfo *idp.IdentityProviderUserInfo,\n114: \temail string,\n115: \tpasswordHash string,\n116: \tprovider string,\n117: \texternUID string,\n118: ) (*store.User, error) {\n119: \ttryUsername := func(username string) (*store.User, error) {\n120: \t\tcreate := func(email string) (*store.User, error) {\n121: \t\t\treturn s.Store.CreateUserWithIdentity(ctx, &store.User{\n122: \t\t\t\tUsername:     username,\n123: \t\t\t\tRole:         store.RoleUser,\n124: \t\t\t\tNickname:     userInfo.DisplayName,\n125: \t\t\t\tEmail:        email,\n126: \t\t\t\tAvatarURL:    userInfo.AvatarURL,\n127: \t\t\t\tPasswordHash: passwordHash,\n128: \t\t\t}, &store.UserIdentity{\n129: \t\t\t\tProvider:  provider,\n130: \t\t\t\tExternUID: externUID,\n131: \t\t\t})\n132: \t\t}\n133: \t\tuser, err := create(email)\n134: \t\tif errors.Is(err, store.ErrEmailTaken) {\n135: \t\t\t// Another account claimed the address between the pre-check and the\n136: \t\t\t// insert. The address is dropped, never the account.\n137: \t\t\tslog.Warn(\"identity provider email was claimed concurrently; provisioning without one\",\n138: \t\t\t\tslog.String(\"provider\", provider),\n139: \t\t\t\tslog.String(\"externUID\", externUID))\n140: \t\t\temail = \"\"\n141: \t\t\tuser, err = create(email)\n142: \t\t}\n143: \t\tif err == nil {\n144: \t\t\treturn user, nil\n145: \t\t}\n146: \t\tswitch {\n147: \t\tcase errors.Is(err, store.ErrUserIdentityTaken):\n148: \t\t\t// A concurrent first login won; reconcile to its user. Supported\n149: \t\t\t// databases only report the competing unique-key violation after the\n150: \t\t\t// winner commits, so its identity linkage is visible to this read.\n151: \t\t\treturn s.getLinkedSSOUser(ctx, provider, externUID)\n152: \t\tcase errors.Is(err, store.ErrUsernameTaken):\n153: \t\t\t// The username is in use by another account; signal a retry with a\n154: \t\t\t// fresh username.\n155: \t\t\treturn nil, nil\n156: \t\tdefault:\n157: \t\t\treturn nil, err\n158: \t\t}\n159: \t}\n160: \n161: \t// Adopt any valid external identifier. Invalid names fall back to an opaque UUID.\n162: \tif err := coreuser.ValidateUsername(userInfo.Identifier); err == nil {\n163: \t\tuser, err := tryUsername(userInfo.Identifier)\n164: \t\tif err != nil {\n165: \t\t\treturn nil, err\n166: \t\t}\n167: \t\tif user != nil {\n168: \t\t\treturn user, nil\n169: \t\t}\n170: \t}\n171: \n172: \tfor range ssoUsernameFallbackAttempts {\n173: \t\tusername, err := deriveSSOUsername()\n174: \t\tif err != nil {\n175: \t\t\treturn nil, err\n176: \t\t}\n177: \t\tuser, err := tryUsername(username)\n178: \t\tif err != nil {\n179: \t\t\treturn nil, err\n180: \t\t}\n181: \t\tif user != nil {\n182: \t\t\treturn user, nil\n183: \t\t}\n184: \t}\n185: \n186: \treturn nil, errors.Errorf(\"exhausted %d UUID username attempts\", ssoUsernameFallbackAttempts)\n187: }\n188: \n189: func (s *APIService) resolveSSOIdentity(ctx context.Context, idpName, code, redirectURI, codeVerifier string) (*storepb.IdentityProvider, *idp.IdentityProviderUserInfo, error) {\n190: \tidpUID, err := ExtractIdentityProviderUIDFromName(idpName)\n191: \tif err != nil {\n192: \t\treturn nil, nil, status.Errorf(codes.InvalidArgument, \"invalid identity provider name: %v\", err)\n193: \t}\n194: \tidentityProvider, err := s.Store.GetIdentityProvider(ctx, &store.FindIdentityProvider{\n195: \t\tUID: &idpUID,\n196: \t})\n197: \tif err != nil {\n198: \t\treturn nil, nil, status.Errorf(codes.Internal, \"failed to get identity provider, error: %v\", err)\n199: \t}\n200: \tif identityProvider == nil {\n201: \t\treturn nil, nil, status.Errorf(codes.InvalidArgument, \"identity provider not found\")\n202: \t}\n203: \n204: \tif err := s.validateSSORedirectURI(redirectURI); err != nil {\n205: \t\treturn nil, nil, err\n206: \t}\n207: \n208: \tvar userInfo *idp.IdentityProviderUserInfo\n209: \tif identityProvider.Type == storepb.IdentityProvider_OAUTH2 {\n210: \t\toauth2IdentityProvider, err := oauth2.NewIdentityProvider(identityProvider.Config.GetOauth2Config())\n211: \t\tif err != nil {\n212: \t\t\treturn nil, nil, status.Errorf(codes.Internal, \"failed to create oauth2 identity provider, error: %v\", err)\n213: \t\t}\n214: \t\t// Pass code_verifier for PKCE support (empty string if not provided for backward compatibility)\n215: \t\ttoken, err := oauth2IdentityProvider.ExchangeToken(ctx, redirectURI, code, codeVerifier)\n216: \t\tif err != nil {\n217: \t\t\treturn nil, nil, status.Errorf(codes.Internal, \"failed to exchange token, error: %v\", err)\n218: \t\t}\n219: \t\tuserInfo, err = oauth2IdentityProvider.UserInfo(ctx, token)\n220: \t\tif err != nil {\n221: \t\t\treturn nil, nil, status.Errorf(codes.Internal, \"failed to get user info, error: %v\", err)\n222: \t\t}\n223: \t}\n224: \n225: \tidentifierFilter := identityProvider.IdentifierFilter\n226: \tif identifierFilter != \"\" {\n227: \t\tidentifierFilterRegex, err := regexp.Compile(identifierFilter)\n228: \t\tif err != nil {\n229: \t\t\treturn nil, nil, status.Errorf(codes.Internal, \"failed to compile identifier filter regex, error: %v\", err)\n230: \t\t}\n231: \t\tif !identifierFilterRegex.MatchString(userInfo.Identifier) {\n232: \t\t\treturn nil, nil, status.Errorf(codes.PermissionDenied, \"identifier %s is not allowed\", userInfo.Identifier)\n233: \t\t}\n234: \t}\n235: \n236: \treturn identityProvider, userInfo, nil\n237: }\n238: \n239: // ssoCallbackPath is the route an identity provider sends the browser back to.\n240: const ssoCallbackPath = \"/auth/callback\"\n241: \n242: // validateSSORedirectURI rejects a redirect URI that is not this instance's own\n243: // OAuth callback. The identity provider compares the URI named in the token\n244: // exchange with the one the code was issued for, so forwarding a caller-chosen\n245: // value would let the holder of a code issued for another site redeem it here.\n246: // Without a configured instance URL there is no origin to compare against and\n247: // the URI is passed through unchanged.\n248: func (s *APIService) validateSSORedirectURI(redirectURI string) error {\n249: \tif s.Profile == nil || s.Profile.InstanceURL == \"\" {\n250: \t\treturn nil\n251: \t}\n252: \tinstanceURL, err := url.Parse(s.Profile.InstanceURL)\n253: \tif err != nil || !instanceURL.IsAbs() || instanceURL.Host == \"\" {\n254: \t\treturn status.Errorf(codes.Internal, \"invalid configured instance URL\")\n255: \t}\n256: \tcallback, err := url.Parse(redirectURI)\n257: \tif err != nil ||\n258: \t\t!sameURLOrigin(callback, instanceURL) ||\n259: \t\tcallback.EscapedPath() != ssoCallbackPath ||\n260: \t\tcallback.User != nil || callback.RawQuery != \"\" || callback.Fragment != \"\" {\n261: \t\treturn status.Errorf(codes.InvalidArgument, \"redirect_uri must be %s://%s%s\", instanceURL.Scheme, instanceURL.Host, ssoCallbackPath)\n262: \t}\n263: \treturn nil\n264: }\n265: \n266: func (s *APIService) getLinkedSSOUser(ctx context.Context, provider, externUID string) (*store.User, error) {\n267: \tidentity, err := s.Store.GetUserIdentity(ctx, &store.FindUserIdentity{\n268: \t\tProvider:  &provider,\n269: \t\tExternUID: &externUID,\n270: \t})\n271: \tif err != nil {\n272: \t\treturn nil, status.Errorf(codes.Internal, \"failed to get user identity, error: %v\", err)\n273: \t}\n274: \tif identity == nil {\n275: \t\treturn nil, nil\n276: \t}\n277: \tuser, err := s.Store.GetUser(ctx, &store.FindUser{ID: &identity.UserID})\n278: \tif err != nil {\n279: \t\treturn nil, status.Errorf(codes.Internal, \"failed to get user, error: %v\", err)\n280: \t}\n281: \tif user == nil {\n282: \t\treturn nil, status.Errorf(codes.Internal, \"linked user %d not found for identity %d\", identity.UserID, identity.ID)\n283: \t}\n284: \treturn user, nil\n285: }\n286: \n287: func (s *APIService) bindSSOIdentityToUser(ctx context.Context, currentUser *store.User, provider, externUID string) (*store.User, error) {\n288: \texistingForProvider, err := s.Store.GetUserIdentity(ctx, &store.FindUserIdentity{\n289: \t\tUserID:   &currentUser.ID,\n290: \t\tProvider: &provider,\n291: \t})\n292: \tif err != nil {\n293: \t\treturn nil, status.Errorf(codes.Internal, \"failed to get existing linked identity, error: %v\", err)\n294: \t}\n295: \tif existingForProvider != nil {\n296: \t\tif existingForProvider.ExternUID == externUID {\n297: \t\t\treturn currentUser, nil\n298: \t\t}\n299: \t\treturn nil, status.Errorf(codes.AlreadyExists, \"identity provider is already linked to another external account for this user\")\n300: \t}\n301: \n302: \tif _, err := s.Store.CreateUserIdentity(ctx, &store.UserIdentity{\n303: \t\tUserID:    currentUser.ID,\n304: \t\tProvider:  provider,\n305: \t\tExternUID: externUID,\n306: \t}); err != nil {\n307: \t\tif errors.Is(err, store.ErrUserIdentityTaken) {\n308: \t\t\twinner, getErr := s.getLinkedSSOUser(ctx, provider, externUID)\n309: \t\t\tif getErr != nil {\n310: \t\t\t\treturn nil, getErr\n311: \t\t\t}\n312: \t\t\tif winner != nil {\n313: \t\t\t\tif winner.ID != currentUser.ID {\n314: \t\t\t\t\treturn nil, status.Errorf(codes.AlreadyExists, \"identity provider account is already linked to another user\")\n315: \t\t\t\t}\n316: \t\t\t\treturn currentUser, nil\n317: \t\t\t}\n318: \n319: \t\t\texistingForProvider, getErr := s.Store.GetUserIdentity(ctx, &store.FindUserIdentity{\n320: \t\t\t\tUserID:   &currentUser.ID,\n321: \t\t\t\tProvider: &provider,\n322: \t\t\t})\n323: \t\t\tif getErr != nil {\n324: \t\t\t\treturn nil, status.Errorf(codes.Internal, \"failed to reload linked identity after race, error: %v\", getErr)\n325: \t\t\t}\n326: \t\t\tif existingForProvider != nil {\n327: \t\t\t\tif existingForProvider.ExternUID == externUID {\n328: \t\t\t\t\treturn currentUser, nil\n329: \t\t\t\t}\n330: \t\t\t\treturn nil, status.Errorf(codes.AlreadyExists, \"identity provider is already linked to another external account for this user\")\n331: \t\t\t}\n332: \n333: \t\t\treturn nil, status.Errorf(codes.Internal, \"user identity conflict reported but no winning row found\")\n334: \t\t}\n335: \t\treturn nil, status.Errorf(codes.Internal, \"failed to create user identity, error: %v\", err)\n336: \t}\n337: \treturn currentUser, nil\n338: }\n339: \n340: // doSignIn performs the actual sign-in operation by creating a session and setting the cookie.\n341: //\n342: // This function:\n343: // 1. Generates refresh token and access token.\n344: // 2. Stores refresh token metadata in user_setting.\n345: // 3. Sets refresh token as HttpOnly cookie.\n346: // 4. Returns access token and its expiry time."
+              }
+            ],
+            "metadata": {
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798703422731,
+            "ran": 1798703422735,
+            "completed": 1798703422756
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_28ae85d434864f4dbcfe91ea5db745b5",
+          "name": "read",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bc7b80a1270c788016b36093e95ac87d293b6c580da2bf47f"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "path": "server/api/idp_service.go"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Read file server/api/idp_service.go, lines 1-220\n1: package api\n2: \n3: import (\n4: \t\"context\"\n5: \n6: \t\"github.com/pkg/errors\"\n7: \t\"google.golang.org/grpc/codes\"\n8: \t\"google.golang.org/grpc/status\"\n9: \t\"google.golang.org/protobuf/proto\"\n10: \t\"google.golang.org/protobuf/types/known/emptypb\"\n11: \n12: \t\"github.com/usememos/memos/core/configuration\"\n13: \t\"github.com/usememos/memos/core/identityprovider\"\n14: \tapipb \"github.com/usememos/memos/proto/gen/api\"\n15: \tstorepb \"github.com/usememos/memos/proto/gen/store\"\n16: \t\"github.com/usememos/memos/store\"\n17: )\n18: \n19: func (s *APIService) CreateIdentityProvider(ctx context.Context, request *apipb.CreateIdentityProviderRequest) (*apipb.IdentityProvider, error) {\n20: \tcurrentUser, err := s.fetchCurrentUser(ctx)\n21: \tif err != nil {\n22: \t\treturn nil, status.Errorf(codes.Internal, \"failed to get user: %v\", err)\n23: \t}\n24: \tif currentUser == nil {\n25: \t\treturn nil, status.Errorf(codes.Unauthenticated, \"user not authenticated\")\n26: \t}\n27: \tif currentUser.Role != store.RoleAdmin {\n28: \t\treturn nil, status.Errorf(codes.PermissionDenied, \"permission denied\")\n29: \t}\n30: \n31: \tif request.IdentityProvider == nil {\n32: \t\treturn nil, status.Errorf(codes.InvalidArgument, \"identity provider is required\")\n33: \t}\n34: \tidpUID, err := ValidateAndGenerateUID(request.IdentityProviderId)\n35: \tif err != nil {\n36: \t\treturn nil, err\n37: \t}\n38: \tif err := s.checkManagedExistence(ctx, identityprovider.NamePrefix+idpUID); err != nil {\n39: \t\treturn nil, err\n40: \t}\n41: \tstoreIdp := identityprovider.ToStore(request.IdentityProvider)\n42: \tstoreIdp.Uid = idpUID\n43: \tif err := identityprovider.Validate(storeIdp); err != nil {\n44: \t\treturn nil, status.Errorf(codes.InvalidArgument, \"invalid identity provider: %v\", err)\n45: \t}\n46: \n47: \tidentityProvider, err := s.Store.CreateIdentityProvider(ctx, storeIdp)\n48: \tif err != nil {\n49: \t\treturn nil, status.Errorf(codes.Internal, \"failed to create identity provider, error: %+v\", err)\n50: \t}\n51: \treturn convertIdentityProviderFromStore(identityProvider), nil\n52: }\n53: \n54: func (s *APIService) ListIdentityProviders(ctx context.Context, _ *apipb.ListIdentityProvidersRequest) (*apipb.ListIdentityProvidersResponse, error) {\n55: \tidentityProviders, err := s.Store.ListIdentityProviders(ctx, &store.FindIdentityProvider{})\n56: \tif err != nil {\n57: \t\treturn nil, status.Errorf(codes.Internal, \"failed to list identity providers, error: %+v\", err)\n58: \t}\n59: \n60: \tresponse := &apipb.ListIdentityProvidersResponse{\n61: \t\tIdentityProviders: []*apipb.IdentityProvider{},\n62: \t}\n63: \tfor _, identityProvider := range identityProviders {\n64: \t\tresponse.IdentityProviders = append(response.IdentityProviders, convertIdentityProviderFromStore(identityProvider))\n65: \t}\n66: \treturn response, nil\n67: }\n68: \n69: func (s *APIService) GetIdentityProvider(ctx context.Context, request *apipb.GetIdentityProviderRequest) (*apipb.IdentityProvider, error) {\n70: \tuid, err := ExtractIdentityProviderUIDFromName(request.Name)\n71: \tif err != nil {\n72: \t\treturn nil, status.Errorf(codes.InvalidArgument, \"invalid identity provider name: %v\", err)\n73: \t}\n74: \tidentityProvider, err := s.Store.GetIdentityProvider(ctx, &store.FindIdentityProvider{\n75: \t\tUID: &uid,\n76: \t})\n77: \tif err != nil {\n78: \t\treturn nil, status.Errorf(codes.Internal, \"failed to get identity provider, error: %+v\", err)\n79: \t}\n80: \tif identityProvider == nil {\n81: \t\treturn nil, status.Errorf(codes.NotFound, \"identity provider not found\")\n82: \t}\n83: \n84: \treturn convertIdentityProviderFromStore(identityProvider), nil\n85: }\n86: \n87: func (s *APIService) UpdateIdentityProvider(ctx context.Context, request *apipb.UpdateIdentityProviderRequest) (*apipb.IdentityProvider, error) {\n88: \tcurrentUser, err := s.fetchCurrentUser(ctx)\n89: \tif err != nil {\n90: \t\treturn nil, status.Errorf(codes.Internal, \"failed to get user: %v\", err)\n91: \t}\n92: \tif currentUser == nil {\n93: \t\treturn nil, status.Errorf(codes.Unauthenticated, \"user not authenticated\")\n94: \t}\n95: \tif currentUser.Role != store.RoleAdmin {\n96: \t\treturn nil, status.Errorf(codes.PermissionDenied, \"permission denied\")\n97: \t}\n98: \n99: \tif request.IdentityProvider == nil {\n100: \t\treturn nil, status.Errorf(codes.InvalidArgument, \"identity provider is required\")\n101: \t}\n102: \tif request.UpdateMask == nil || len(request.UpdateMask.Paths) == 0 {\n103: \t\treturn nil, status.Errorf(codes.InvalidArgument, \"update_mask is required\")\n104: \t}\n105: \n106: \tuid, err := ExtractIdentityProviderUIDFromName(request.IdentityProvider.Name)\n107: \tif err != nil {\n108: \t\treturn nil, status.Errorf(codes.InvalidArgument, \"invalid identity provider name: %v\", err)\n109: \t}\n110: \t// Look up the IdP by UID to get the internal ID for update.\n111: \texisting, err := s.Store.GetIdentityProvider(ctx, &store.FindIdentityProvider{UID: &uid})\n112: \tif err != nil {\n113: \t\treturn nil, status.Errorf(codes.Internal, \"failed to get identity provider, error: %+v\", err)\n114: \t}\n115: \tif existing == nil {\n116: \t\treturn nil, status.Errorf(codes.NotFound, \"identity provider not found\")\n117: \t}\n118: \n119: \texistingAPIType := apipb.IdentityProvider_Type(apipb.IdentityProvider_Type_value[existing.Type.String()])\n120: \tupdate := &store.UpdateIdentityProviderV1{\n121: \t\tID:   existing.Id,\n122: \t\tType: existing.Type,\n123: \t}\n124: \tfor _, field := range request.UpdateMask.Paths {\n125: \t\tswitch field {\n126: \t\tcase \"title\":\n127: \t\t\tupdate.Name = &request.IdentityProvider.Title\n128: \t\tcase \"identifier_filter\":\n129: \t\t\tupdate.IdentifierFilter = &request.IdentityProvider.IdentifierFilter\n130: \t\tcase \"config\":\n131: \t\t\tupdate.Config = identityprovider.ConfigToStore(existingAPIType, request.IdentityProvider.Config)\n132: \t\tdefault:\n133: \t\t\treturn nil, status.Errorf(codes.InvalidArgument, \"unsupported update mask path: %s\", field)\n134: \t\t}\n135: \t}\n136: \n137: \t// Preserve write-only credential when the caller sends an empty value.\n138: \tif update.Config != nil {\n139: \t\tif oauth2Config := update.Config.GetOauth2Config(); oauth2Config != nil && oauth2Config.ClientSecret == \"\" {\n140: \t\t\tif existingOAuth := existing.Config.GetOauth2Config(); existingOAuth != nil {\n141: \t\t\t\toauth2Config.ClientSecret = existingOAuth.ClientSecret\n142: \t\t\t}\n143: \t\t}\n144: \t}\n145: \n146: \t// Validate the provider as it will be stored, not the partial update.\n147: \tmerged := proto.CloneOf(existing)\n148: \tif update.Name != nil {\n149: \t\tmerged.Name = *update.Name\n150: \t}\n151: \tif update.IdentifierFilter != nil {\n152: \t\tmerged.IdentifierFilter = *update.IdentifierFilter\n153: \t}\n154: \tif update.Config != nil {\n155: \t\tmerged.Config = update.Config\n156: \t}\n157: \tif err := identityprovider.Validate(merged); err != nil {\n158: \t\treturn nil, status.Errorf(codes.InvalidArgument, \"invalid identity provider: %v\", err)\n159: \t}\n160: \tchanged := configuration.ChangedPaths(identityprovider.FromStore(existing), identityprovider.FromStore(merged))\n161: \tif err := s.checkManagedChange(ctx, identityprovider.NamePrefix+uid, changed); err != nil {\n162: \t\treturn nil, err\n163: \t}\n164: \n165: \tidentityProvider, err := s.Store.UpdateIdentityProvider(ctx, update)\n166: \tif err != nil {\n167: \t\treturn nil, status.Errorf(codes.Internal, \"failed to update identity provider, error: %+v\", err)\n168: \t}\n169: \treturn convertIdentityProviderFromStore(identityProvider), nil\n170: }\n171: \n172: func (s *APIService) DeleteIdentityProvider(ctx context.Context, request *apipb.DeleteIdentityProviderRequest) (*emptypb.Empty, error) {\n173: \tcurrentUser, err := s.fetchCurrentUser(ctx)\n174: \tif err != nil {\n175: \t\treturn nil, status.Errorf(codes.Internal, \"failed to get user: %v\", err)\n176: \t}\n177: \tif currentUser == nil {\n178: \t\treturn nil, status.Errorf(codes.Unauthenticated, \"user not authenticated\")\n179: \t}\n180: \tif currentUser.Role != store.RoleAdmin {\n181: \t\treturn nil, status.Errorf(codes.PermissionDenied, \"permission denied\")\n182: \t}\n183: \n184: \tuid, err := ExtractIdentityProviderUIDFromName(request.Name)\n185: \tif err != nil {\n186: \t\treturn nil, status.Errorf(codes.InvalidArgument, \"invalid identity provider name: %v\", err)\n187: \t}\n188: \tif err := s.checkManagedExistence(ctx, identityprovider.NamePrefix+uid); err != nil {\n189: \t\treturn nil, err\n190: \t}\n191: \tif err := s.checkManagedReference(ctx, identityprovider.NamePrefix+uid); err != nil {\n192: \t\treturn nil, err\n193: \t}\n194: \t// Look up the IdP by UID to get the internal ID for deletion.\n195: \tidentityProvider, err := s.Store.GetIdentityProvider(ctx, &store.FindIdentityProvider{UID: &uid})\n196: \tif err != nil {\n197: \t\treturn nil, status.Errorf(codes.Internal, \"failed to check identity provider existence: %v\", err)\n198: \t}\n199: \tif identityProvider == nil {\n200: \t\treturn nil, status.Errorf(codes.NotFound, \"identity provider not found\")\n201: \t}\n202: \n203: \tif err := s.Store.DeleteIdentityProviderSafely(ctx, &store.DeleteIdentityProvider{ID: identityProvider.Id}); err != nil {\n204: \t\tif errors.Is(err, store.ErrUnsafeAuthenticationConfiguration) {\n205: \t\t\treturn nil, status.Error(codes.FailedPrecondition, err.Error())\n206: \t\t}\n207: \t\treturn nil, status.Errorf(codes.Internal, \"failed to delete identity provider, error: %+v\", err)\n208: \t}\n209: \treturn &emptypb.Empty{}, nil\n210: }\n211: \n212: // convertIdentityProviderFromStore converts a stored provider for a response.\n213: // The client secret is write-only and never returned.\n214: func convertIdentityProviderFromStore(provider *storepb.IdentityProvider) *apipb.IdentityProvider {\n215: \tresult := identityprovider.FromStore(provider)\n216: \tif oauth2Config := result.GetConfig().GetOauth2Config(); oauth2Config != nil {\n217: \t\toauth2Config.ClientSecret = \"\"\n218: \t}\n219: \treturn result\n220: }"
+              }
+            ],
+            "metadata": {
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798703422736,
+            "ran": 1798703422738,
+            "completed": 1798703422754
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "a2113da1c0714dab2fb428b4fd8cbaa2f4ad58bf",
+        "end": "a2113da1c0714dab2fb428b4fd8cbaa2f4ad58bf",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0bc7b80a1270c788016b360937c56887d2a1c22bcaf1812d3e",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 6740,
+        "output": 138,
+        "reasoning": 21,
+        "cache": {
+          "read": 8505,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cb141d37001EZnyQV0cS157bl",
+      "time": {
+        "created": 1798703422778,
+        "firstToken": 1798703426607,
+        "streamed": 1798703429611,
+        "completed": 1798703429618
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Locating form components**",
+          "native": {
+            "itemId": "rs_0bc7b80a1270c788016b360942405c87d286704d7199d7089a",
+            "reasoningEncryptedContent": "gAAAAABrNglFH7GoS97qzEic9SNFkDTcpOxFQLATLu8QMf_oafnWK3ofvzjvqUSBiWJDFg0JiBnt-y3Q8iVHZx3BH34moMgNeDEtXSvByJFtMXNSjgTgJ__k8j5xKxGL9K606XTQDwz992-GUkCU9KQnJ5hxO5kapkQYlLYPiPKzZBhCQ_UtIaIWraJhFCJ4pzyC_7GW7RpS5XaeKlZ2wDt6Q62JWkIyE9Sid-orLcPuC2RCem7fundJpm9OWLmhBcuBt6T5IkgwXHzULW8MSsyYvL_l-F-NFFdFMGBJJQy-53L1UDPiDVKRzemTjOhtBfwGKZJZ50LlUbe5YPEWIDNbW_R26xk99YUQbJaaS2Fab8posvXYFVrpNI3dmchCXAWkSE2K-gFhmxQ5X8hnu3ivMi9v7lg_hg5F8TWObEihhZcDL3JwJusxa3iLyWtZSKrrOLgjRaE4VtKpBoNKv_7ffi-Tsu6X1wWeJI4lpjgE45xoJK9OOH_HfprR5zCb44FMchScSYbbBP67Fm21PWz-IPep6nZmtdhS0mKr307juwFLCFZEiCBJrPBZUei5_uwZzXetr4_rJZZSQYqN4TiRUoYMXub9cOUImQDuk8mVFtpcw1pYqRYmmjlHr0LpOE6u7RFM4HnyApgMB5IiCN1iNCCoIhd8U4ZOo21FxIdCHYQKxLDfcPIrkbEHMCsCB8q73J5c-JIDuWpef3vJG7tb7UwvZi5Vt-jROONY-VFd8aWn2UT-LCC5WOH6JL4eFrdHJ1ona9knXYgt37kmp_Dfp1nRJR3Z0QIhEkFitfL9Kk-oyCPj71R63Pp0GOXjDOHZJNyPfOm5evaVfdq169DqnL_spNH37Tc1g2b6DVjQaF5P2Ss8AuNf3VLH8EKSuMTHJHzYQRsctCHgE0nISAKEtVI2JJWExhy9Cx8WcQMB5Rbmaw2fUhoE7AyoAmCX1ojdzTz3kSzNHNhuoWe_lRf8OEd8id7REAxNycVe_aINt12ATdEScXDItESRg-XM90TzUIpZxkw7w5-rYDP6fGqqjCShch7wCvwm0duFRn3y3MzAy5mKUhj9elh9frzGfeRmrM69qGgaRO7TffyEIZ5LHUm8WPfRv5X7fpxEhFYnc6hB4Uhq1nQpZDPEN-Mu98ec2secgXCeMUgsPRBJOhWKxVzjAFulJzteBjkek72J2vE27frc8-MyIBeq0IifAJSJCE7gn8xosghI-DKbs5WpqqaGEWDoiK9yX1Nn4RVwusUHI9IKpIqK-CciOQLu9yCzPcXQOOBIM3rjI9ROgOS-nJGsYZj5c9C8ccTPJ2SIzFc6bKh5KHTztOz-wt7PNiqpJjnsqoSwpo9szg94PwBRhzzN4NFxx-rVK7ZkT5D6bg-K3MJm69F5E2ueZjU7ru9vE0A4cHeBD0UOaI4HZVG9bsBfpcPDke5RFvres3Pzhihqj8q11vgJJyHJL50K1BPCaligKe5s048iWPITZT_J83ovpEUOVezxTirgrwnbI4kLYhX_52GkEDzXC6Q1yjVPSmxUt3m_ghwUFAoX0D0D25QMJB5ohfy6-soluiu3QMka-K20HC-PmgSVGFbsw_WhFcnhzGzg3A39zbUrfjMZc9A0nH48pcH8PbbQSlpABmtExTwPG9RSNbkhoWSk2Mr8a9jYTy-IzauaYO7kAIlrC3whhsd6Jcrfhpej1G3mXLrGG_CGrSosu39QmNtxqnsBfKY3u7e-zFV6RoOn_W1IOslqSKRzf7Y5wMXgxrWfwOQTCPYCKeZBU7bUo1hrIgMQhzDmx9uO59mb-rVtFKxwPHtJLuNCka_eLTsPigSfRs4MmNV8JVHRWuF-scUlhHQZ0-ADtZu4AzoRA_PAYvZnsMbDE6VQTBCu2MPAeCTJHTa369zTmmXPUhnNK4khas7jXeJlXGuoFH2u8o-1w5DmHE1LIAdudxaz6j3y5XZ5FFNq_rzNou4PwmLSzxNH6YISfEC9ubWEU3wT-_NaduZBxZPCWGwH6zB4MEyzZUEmJykS80dXA7yczpzil2OavzJ7fLLeIXBCtsMX4hYApDZAUz5Oep1xrZPpbL3idemrRcONHq_72-LcxpOKwza-hsMNtM-aeHdhlTAvQjm-rxYp5kyPcKNi9nZEkAnQ7q25o-ZjnSBj8uRoIc3sCHH9UzcO8E9pn8FZe-cUojskZtREkVm_hsOB9it00G-vGEUpKUvcEKazuKvyOIXEAxPq9M0iER98xdaLeIvZg82SytPyHyiU4erRmeuRJg8_bbfl0W1qO2fyPs-i6exoUC5DSAF4vmiOKSwxVBYVN2Emex5Jqet-S1MuU0wzTqjhDuc2n5s5WuWNV5xpScMcYzFAXGQuC2_-sCaF6V8L6QJ2zyavKi-gSV3pqunPoks3qNAQsbP0decUfuJu3DGHJJEd-lppwJM4gLXysliUY6Pk-kdcZrKB7XlinbQivuVUmVH-suvZK2yf91blwZF1qD6u6IOSI-pvzTzovA_P0tNoaHoBBKVpOd5NWB6ieOzkSiL3qgp73HyotjRPaBdeAY9cQOOfIKB_xf9cWmNobjmS3vHefTBMXUSt9TfMEjF3V-rKmoGl9nMqxQEMBOlllA6zCdAnW0DT3MWJDaYHxoDE6HX7fsOPwgG5KM3Dzxwn3sfhZty6lvK3S_0H8ruMMm17bMUylfr8R7RySdw4ddrKOjiL1GilZilBcFT10ZwYZuHByTm1e8Cc8zd5dfzAg7yu9znnxDcrKjWgDMsn1qc_LBvKummj3i6c3ef7nKyCb7Cu9COPcX_s21Rdl-3vW9PId9CGNvNADwwYpLvX9j6h5YvO8bhsSdwFerJIo9GAUV8VZZudK5rrI_DKtbpvNMdmIbOts5KJPok9TFaL7tWmjpazDbLT-05j3C2T4JBevpU7q-kEY2l8BBJOXHlF_iLw7ZYNUpQggfxVWHiKOj3lKAnqK3oaFxVDgaPlwrWxa0L7WQtzF3m9Ui-1HRqlV3Vi6D393k1a041Do_vl2mmPMlxiqGOzhWSZdJbelJVoBAvnFlCLFuB7-qZM6LBWLzay9Kwrygg4jsBW3LJsnea9DV8d_sLzPZmmQeLxeVlOyrfNMYsIKob3n2Y4Ck-x5Ww4ZbaYxDi1QJ4pW3vhdlrtNbTMaD1p8kg1lJbF0xFZwtq62MsYpSV32QK-4uGVdeViATTFoge39PzH5l4733HURQ1E-V_9YrrZz6E8fL1eXbZ9pbpOkLLC9u2tUdHioBuMh6m6HA07QUtA2Ej-hd0gb5cF1SryJ1Dv9v5t_MwIZQl4xhrLBt-LRasRZjdODTH4QlkQ-5ZcXfCY3TAPRRCK91i-eFdLtMgSnzO34MzieYDLyuqrBakYBvOjj6R8yk-n5V-aMrSdxtMdfYL1FYZlwg45jJcB41mQNG9ggKGDK-svpK7Btdnq09wc7Phu5YKrmeJysEUUXS4RdGmYgN1ZiyPelIDs6CVigdpF0omDRe98FBSNHZb1FCJGidFciTKwgfltCFdOPUYmpVA70wGphupJSdocIFBsTqtcSwaOiBTPy873cChQcXLSRFz_28oID4G55wwbubszeEUoMEutd7xZhxFHsoWAg5Lpuv4hroFmGfVAEgiocN7ZhtybFLYArY-u9wVz9MvijI4COkcbl_aZRhU7xGmjVC7qQRBxizCFYMw7yBQUvnRP1LByEIyIZkJ5cfs0zZyOiAl4gCZXxMYtZnOTy95UD5VSMvGmcwTfB0lDIW8EF0J28NFSkUJoOhETsA0FbCxI5MP2Xu7DRdG80wyD2_FKvnKoIBMyFILvmvS6jHVjcHrOTEh-z6vCFTk0o-vNkwq6EsY29b_wc4q7Y14N3Ml-_6lVgOY-2B2879CCS8pxlbULXgm4htHH6w4TysBtPVm3PgSgTA194PtOg0EFaWBhBnQzvVU0LLv1Kew1pdT_LTJ8FIfBfMm7nLiXka6RGEil8CAXhxWauiHub7HsrBsOuDOFEYwgzoP3Xjy4A00Z410JmUT-wZa7wdJFTt74YBDqR8WhkRVYWPAK_0fqRSOEJBFDsjWEXfdncQ5NIZpT86oHSE2LJnLTiNWc92-KlIi4kGZyHPk7N8gDnGMYma8BfBGN_YXIJhu3cpRMWLtG9laijqqQtDw4UzaHPqiucueqDNCk-ZdcQ6J4p25sp3cvxioYMcfIA4B0csVLc9CV5luPcRIjMVX6UOkIchr_boj40-p6InsRgV3cpj4k_hkqHBfyGfHaedRegOk8-iqjSZ3HPAJgOTjb2kZa1AGOxP0PDJsOSQMuv3WB7BChcsgv3m48FMEa2--DpcHswK_6ZTQh1MX4j7o9UKPFrpdbyLAH"
+          },
+          "time": {
+            "created": 1798703426608,
+            "completed": 1798703429546
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_e5eec3dbc7a64616955ba7d57a13a705",
+          "name": "glob",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bc7b80a1270c788016b36094568d087d28faa4568a57bcb62"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "pattern": "web/src/components/**/*IdentityProvider*"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "/home/loki/memos-native/web/src/components/IdentityProviderButtons.tsx\n/home/loki/memos-native/web/src/components/CreateIdentityProviderDialog.tsx"
+              }
+            ],
+            "metadata": {
+              "count": 2,
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798703429547,
+            "ran": 1798703429549,
+            "completed": 1798703429557
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "a2113da1c0714dab2fb428b4fd8cbaa2f4ad58bf",
+        "end": "a2113da1c0714dab2fb428b4fd8cbaa2f4ad58bf",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0bc7b80a1270c788016b3609401c1887d28d754117a1d368e1",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 10531,
+        "output": 25,
+        "reasoning": 18,
+        "cache": {
+          "read": 15242,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cb1437fe001ItK4R1iCkYx4xO",
+      "time": {
+        "created": 1798703429634,
+        "firstToken": 1798703431413,
+        "streamed": 1798703431759,
+        "completed": 1798703431767
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "tool",
+          "id": "call_08939c249c0b41eabd915138eecaa8ec",
+          "name": "glob",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bc7b80a1270c788016b36094750d487d299cb56155a2da451"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "pattern": "web/src/components/Settings/**/*SSO*"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "/home/loki/memos-native/web/src/components/Settings/SSOSection.tsx"
+              }
+            ],
+            "metadata": {
+              "count": 1,
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798703431414,
+            "ran": 1798703431726,
+            "completed": 1798703431735
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "a2113da1c0714dab2fb428b4fd8cbaa2f4ad58bf",
+        "end": "a2113da1c0714dab2fb428b4fd8cbaa2f4ad58bf",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0bc7b80a1270c788016b360946c9c487d294f722dfeb06620a",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 87,
+        "output": 25,
+        "reasoning": 0,
+        "cache": {
+          "read": 25770,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cb144061001UHgz7wysl7nHm1",
+      "time": {
+        "created": 1798703431781,
+        "firstToken": 1798703434050,
+        "streamed": 1798703434734,
+        "completed": 1798703434742
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "tool",
+          "id": "call_6ba5fb77f7f841239ce64120cd75bfd3",
+          "name": "grep",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bc7b80a1270c788016b36094a020487d29862aaee8e739262"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "pattern": "clientSecret|scopes|fieldMapping|save|validation",
+              "path": "web/src/components/Settings",
+              "include": "*.tsx",
+              "limit": 100
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Found 100 matches\n/home/loki/memos-native/web/src/components/Settings/TagsSection.tsx:\n  Line 66:   const { userName, userTagsSetting, saving, save } = useTagSettings();\n\n  Line 78:     if (await save(key, patch)) close();\n\n\n/home/loki/memos-native/web/src/components/Settings/InstanceSection.tsx:\n  Line 32:   const saveInstanceSetting = useInstanceSettingUpdater();\n\n  Line 89:       const generalSettingSaved = await saveInstanceSetting({\n\n  Line 107:       await saveInstanceSetting({\n\n  Line 122:   const hasUnsavedChanges =\n\n  Line 264:           disabled={!hasUnsavedChanges}\n\n  Line 267:           {t(\"common.save\")}\n\n\n/home/loki/memos-native/web/src/components/Settings/TagRuleForm.tsx:\n  Line 186:           {editing ? t(\"common.save\") : t(\"setting.tags.add-tag\")}\n\n\n/home/loki/memos-native/web/src/components/Settings/UsageLimitsSection.tsx:\n  Line 51:   const save = useSaveUsageLimits();\n\n  Line 67:   const replace = async (next: UsageLimitEntry[], successKey: \"setting.usage-limits.saved\" | \"setting.usage-limits.removed\") => {\n\n  Line 69:       await save.mutateAsync(next);\n\n  Line 84:     void replace(next, \"setting.usage-limits.saved\");\n\n  Line 97:     if (await replace(next, \"setting.usage-limits.saved\")) {\n\n  Line 199:                               disabled={locked || isLoading || save.isPending}\n\n  Line 244:           saving={save.isPending}\n\n\n/home/loki/memos-native/web/src/components/Settings/StorageSection.tsx:\n  Line 153:   const saveInstanceSetting = useInstanceSettingUpdater();\n\n  Line 254:   const saveInstanceStorageSetting = async () => {\n\n  Line 255:     await saveInstanceSetting({\n\n  Line 435:           onClick={saveInstanceStorageSetting}\n\n  Line 437:           {t(\"common.save\")}\n\n\n/home/loki/memos-native/web/src/components/Settings/JoinedSpacesList.tsx:\n  Line 92:   const save = async () => {\n\n  Line 124:             <Button variant=\"primary\" size=\"sm\" loading={reorder.isPending} disabled={!changed} onClick={save}>\n\n  Line 125:               {t(\"common.save\")}\n\n\n/home/loki/memos-native/web/src/components/Settings/PlaygroundSource.tsx:\n  Line 3: /** Names the saved provider and model a playground runs on, and says so when the form on the page has unsaved changes. */\n\n  Line 4: const PlaygroundSource = ({ source, unsaved }: { source: string; unsaved: boolean }) => {\n\n  Line 9:       {unsaved && <span className=\"block\">{t(\"setting.ai.try-uses-saved\")}</span>}\n\n\n/home/loki/memos-native/web/src/components/Settings/SpacesSection.tsx:\n  Line 346:       toast.add({ title: t(\"setting.spaces.save-success\"), type: \"success\" });\n\n  Line 499:                   {t(\"setting.spaces.save-changes\")}\n\n\n/home/loki/memos-native/web/src/components/Settings/NotificationSection.tsx:\n  Line 81:   const saveInstanceSetting = useInstanceSettingUpdater();\n\n  Line 143:   const saveNotificationSetting = async () => {\n\n  Line 144:     await saveInstanceSetting({\n\n  Line 326:         <Button variant=\"primary\" disabled={!allowSave} onClick={saveNotificationSetting}>\n\n  Line 327:           {t(\"common.save\")}\n\n\n/home/loki/memos-native/web/src/components/Settings/SemanticSearchPlayground.tsx:\n  Line 18:   /** The saved provider and model, which every run uses. */\n\n  Line 20:   /** The form on the page differs from what is saved. */\n\n  Line 21:   unsaved: boolean;\n\n  Line 37: const SemanticSearchPlayground = ({ open, onOpenChange, source, unsaved, indexing }: Props) => {\n\n  Line 46:   // clears the results, which the next saved provider or model may not match.\n\n  Line 90:             <PlaygroundSource source={source} unsaved={unsaved} />\n\n\n/home/loki/memos-native/web/src/components/Settings/TagSuggestionsPlayground.tsx:\n  Line 16:   /** The saved provider and model, which every run uses. */\n\n  Line 18:   /** The form on the page differs from what is saved. */\n\n  Line 19:   unsaved: boolean;\n\n  Line 23: const TagSuggestionsPlayground = ({ open, onOpenChange, source, unsaved }: Props) => {\n\n  Line 83:             <PlaygroundSource source={source} unsaved={unsaved} />\n\n\n/home/loki/memos-native/web/src/components/Settings/UsageLimitDialog.tsx:\n  Line 69:   const savedValue = (metric: UsageMetric) => (inputs[metric] === sourceInputs[metric] ? source[metric] : (parsed(metric) ?? undefined));\n\n  Line 75:       ...Object.fromEntries(USAGE_METRICS.map((metric) => [metric, savedValue(metric)])),\n\n  Line 173:             {t(\"common.save\")}\n\n\n/home/loki/memos-native/web/src/components/Settings/PreferencesSection.tsx:\n  Line 68:   const handleSaveMediaMetadataChange = (saveMediaMetadata: boolean) => {\n\n  Line 70:       { generalSetting: { saveMediaMetadata }, updateMask: [\"save_media_metadata\"] },\n\n  Line 85:       saveMediaMetadata: false,\n\n  Line 142:             label={t(\"setting.preference.save-media-metadata\")}\n\n  Line 143:             description={t(\"setting.preference.save-media-metadata-description\")}\n\n  Line 146:               aria-label={t(\"setting.preference.save-media-metadata\")}\n\n  Line 147:               checked={setting.saveMediaMetadata}\n\n\n/home/loki/memos-native/web/src/components/Settings/TranscriptionPlayground.tsx:\n  Line 17:   /** The saved provider and model, which every run uses. */\n\n  Line 20:   /** The form on the page differs from what is saved. */\n\n  Line 21:   unsaved: boolean;\n\n  Line 25: const TranscriptionPlayground = ({ open, onOpenChange, source, audioFormats, unsaved }: Props) => {\n\n  Line 178:         <PlaygroundSource source={source} unsaved={unsaved} />\n\n\n/home/loki/memos-native/web/src/components/Settings/LinkedIdentitySection.tsx:\n  Line 114:         oauth2Config.scopes.join(\" \"),\n\n\n/home/loki/memos-native/web/src/components/Settings/AISection.tsx:\n  Line 200:   const saveInstanceSetting = useInstanceSettingUpdater();\n\n  Line 204:   const savedTranscriptionProvider = providers.find((provider) => provider.id === originalSetting.transcription?.providerId);\n\n  Line 206:     const saved = toLocalTranscription(originalSetting.transcription);\n\n  Line 208:     return usesFixedASR(savedTranscriptionProvider?.type) ? { ...saved, model: \"\" } : saved;\n\n  Line 209:   }, [originalSetting.transcription, savedTranscriptionProvider?.type]);\n\n  Line 220:   // provider-side saves (which keep transcription unchanged on the server) from\n\n  Line 231:   // Keep hidden fields in the draft so switching back restores them. Only send DeepSeek's fixed settings on save.\n\n  Line 237:   // The AI setting is replaced whole. Each section saves its own change on top of what is stored for\n\n  Line 238:   // the other two, so an unsaved draft elsewhere on the page is never committed along with it.\n\n  Line 254:       const saved = await saveInstanceSetting({\n\n  Line 272:       if (saved) void queryClient.invalidateQueries({ queryKey: aiKeys.embeddingIndexStatus });\n\n  Line 273:       return saved;\n\n  Line 314:   // The features a provider serves, as saved: what deleting it would turn off.\n\n  Line 460:           <FormActions canTry={!!savedTranscriptionProvider} onTry={() => setTryingTranscription(true)}>\n\n  Line 467:               {t(\"common.save\")}\n\n  Line 494:         source={`${savedTranscriptionProvider?.title ?? \"\"} · ${originalSetting.transcription?.model ?? \"\"}`}\n\n  Line 495:         audioFormats={usesFixedASR(savedTranscriptionProvider?.type) ? deepSeekAudio : undefined}\n\n  Line 496:         unsaved={transcriptionHasChanges}\n\n  Line 542:  * Whether the saved provider answers, from the model listing the slots use anyway. A refusal names\n\n  Line 577:       {/* A playground runs on the saved setting, so it is offered once there is one. */}\n\n  Line 655:  * A model ID, typed or picked from what the saved provider lists. The type's suggested model comes\n\n  Line 753:   // Follow the saved config when it changes, during render rather than by remounting: a remount\n\n  Line 754:   // would drop keyboard focus from the field or button that just saved.\n\n  Line 755:   const saved = JSON.stringify([config?.providerId ?? \"\", config?.model ?? \"\"]);\n\n  Line 756:   const [shown, setShown] = useState(saved);\n\n  Line 757:   if (shown !== saved) {\n\n  Line 758:     setShown(saved);\n\n  Line 766:   const savedProvider = providers.find((item) => item.id === config?.providerId);\n\n  Line 824:           <FormActions canTry={!!savedProvider} onTry={() => setTrying(true)}>\n\n  Line 826:               {t(\"common.save\")}\n\n  Line 831:       {/* Outside the form: React events bubble through the dialog's portal, so a nested submit would save this form. */}\n\n  Line 835:         source={`${savedProvider?.title ?? \"\"} · ${config?.model ?? \"\"}`}\n\n  Line 836:         unsaved={changed}\n\n  Line 890:   // Follow the saved config when it changes, during render rather than by remounting: a remount\n\n  Line 891:   // would drop keyboard focus from the field or button that just saved.\n\n  Line 892:   const saved = JSON.stringify([config?.providerId ?? \"\", config?.model ?? \"\"]);\n\n  Line 893:   const [shown, setShown] = useState(saved);\n\n  Line 894:   if (shown !== saved) {\n\n  Line 895:     setShown(saved);\n\n\n(Results are truncated: showing first 100 results. Consider using a more specific path or pattern.)"
+              }
+            ],
+            "metadata": {
+              "matches": 100,
+              "truncated": true
+            }
+          },
+          "time": {
+            "created": 1798703434051,
+            "ran": 1798703434650,
+            "completed": 1798703434659
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "a2113da1c0714dab2fb428b4fd8cbaa2f4ad58bf",
+        "end": "a2113da1c0714dab2fb428b4fd8cbaa2f4ad58bf",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0bc7b80a1270c788016b360949707c87d2a9b7dc93c72f1d14",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 55,
+        "output": 46,
+        "reasoning": 0,
+        "cache": {
+          "read": 25854,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cb144c0000163fKVeIqiGpcye",
+      "time": {
+        "created": 1798703434756,
+        "firstToken": 1798703438586,
+        "streamed": 1798703439140,
+        "completed": 1798703439149
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "tool",
+          "id": "call_cc731608ae6d4ee1afe5127c02b3a756",
+          "name": "grep",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bc7b80a1270c788016b36094e89e087d2a38244f355c2c0fe"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "pattern": "clientSecret|scopes",
+              "path": "web/src",
+              "include": "*.tsx",
+              "limit": 100
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Found 21 matches\n/home/loki/memos-native/web/src/components/CreateIdentityProviderDialog.tsx:\n  Line 34:           clientSecret: \"\",\n\n  Line 38:           scopes: [\"read:user\"],\n\n  Line 58:           clientSecret: \"\",\n\n  Line 62:           scopes: [\"openid\"],\n\n  Line 82:           clientSecret: \"\",\n\n  Line 86:           scopes: [\"https://www.googleapis.com/auth/userinfo.email\", \"https://www.googleapis.com/auth/userinfo.profile\"],\n\n  Line 106:           clientSecret: \"\",\n\n  Line 110:           scopes: [],\n\n  Line 147:     clientSecret: \"\",\n\n  Line 151:     scopes: [],\n\n  Line 194:     oauth2Scopes: oauth2Config.scopes.join(\" \"),\n\n  Line 212:     oauth2Scopes: oauth2Config.scopes.join(\" \"),\n\n  Line 320:       if (isCreating && oauth2Config.clientSecret.trim() === \"\") {\n\n  Line 345:                   scopes: normalizedScopes,\n\n  Line 364:                   scopes: normalizedScopes,\n\n  Line 527:                       value={oauth2Config.clientSecret}\n\n  Line 528:                       onChange={(e) => setPartialOAuth2Config({ clientSecret: e.target.value })}\n\n  Line 560:                   <FormField label={t(\"setting.sso.scopes\")} required description={t(\"setting.sso.scopes-description\")}>\n\n  Line 561:                     <Input placeholder={t(\"setting.sso.scopes\")} value={oauth2Scopes} onChange={(e) => setOAuth2Scopes(e.target.value)} />\n\n\n/home/loki/memos-native/web/src/components/Settings/LinkedIdentitySection.tsx:\n  Line 114:         oauth2Config.scopes.join(\" \"),\n\n\n/home/loki/memos-native/web/src/components/AppSidebar/SidebarRow.tsx:\n  Line 80:  * `current` is the place you are (nav pills, settings sections, list scopes) and fills the\n"
+              }
+            ],
+            "metadata": {
+              "matches": 21,
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798703438587,
+            "ran": 1798703439077,
+            "completed": 1798703439103
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "a2113da1c0714dab2fb428b4fd8cbaa2f4ad58bf",
+        "end": "a2113da1c0714dab2fb428b4fd8cbaa2f4ad58bf",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0bc7b80a1270c788016b36094c4bd087d29128681594392e26",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 2376,
+        "output": 36,
+        "reasoning": 0,
+        "cache": {
+          "read": 25906,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cb145d38001DAH3ta0gmBUz7P",
+      "time": {
+        "created": 1798703439163,
+        "firstToken": 1798703441605,
+        "streamed": 1798703442011,
+        "completed": 1798703442019
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "tool",
+          "id": "call_24d5a19c57c04a5d95e9caeee6d1dad2",
+          "name": "read",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bc7b80a1270c788016b3609518ff487d2933abe7d5b9652b3"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "path": "web/src/components/CreateIdentityProviderDialog.tsx",
+              "offset": 280,
+              "limit": 110
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Read file web/src/components/CreateIdentityProviderDialog.tsx, lines 280-389\n280: \n281:     const nextState = isCreating ? buildDialogStateFromTemplate(selectedTemplate) : buildDialogStateFromProvider(identityProvider!);\n282:     setBasicInfo(nextState.basicInfo);\n283:     setType(nextState.type);\n284:     setOAuth2Config(nextState.oauth2Config);\n285:     setOAuth2Scopes(nextState.oauth2Scopes);\n286:   }, [open, isCreating, identityProvider, selectedTemplate]);\n287: \n288:   const handleDialogClose = (nextOpen: boolean) => {\n289:     if (isSubmitting && !nextOpen) {\n290:       return;\n291:     }\n292:     onOpenChange(nextOpen);\n293:   };\n294: \n295:   const handleCloseBtnClick = () => {\n296:     if (isSubmitting) {\n297:       return;\n298:     }\n299:     handleDialogClose(false);\n300:   };\n301: \n302:   const allowConfirmAction = () => {\n303:     if (basicInfo.title.trim() === \"\") {\n304:       return false;\n305:     }\n306:     if (isCreating && basicInfo.identifier.trim() === \"\") {\n307:       return false;\n308:     }\n309:     if (type === IdentityProvider_Type.OAUTH2) {\n310:       if (\n311:         oauth2Config.clientId.trim() === \"\" ||\n312:         oauth2Config.authUrl.trim() === \"\" ||\n313:         oauth2Config.tokenUrl.trim() === \"\" ||\n314:         oauth2Config.userInfoUrl.trim() === \"\" ||\n315:         normalizeScopes(oauth2Scopes).length === 0 ||\n316:         oauth2FieldMapping.identifier.trim() === \"\"\n317:       ) {\n318:         return false;\n319:       }\n320:       if (isCreating && oauth2Config.clientSecret.trim() === \"\") {\n321:         return false;\n322:       }\n323:     }\n324: \n325:     return !isSubmitting;\n326:   };\n327: \n328:   const handleConfirmBtnClick = async () => {\n329:     setIsSubmitting(true);\n330:     const normalizedScopes = normalizeScopes(oauth2Scopes);\n331: \n332:     try {\n333:       if (isCreating) {\n334:         await identityProviderServiceClient.createIdentityProvider({\n335:           identityProviderId: basicInfo.identifier,\n336:           identityProvider: create(IdentityProviderSchema, {\n337:             title: basicInfo.title.trim(),\n338:             identifierFilter: basicInfo.identifierFilter.trim(),\n339:             type,\n340:             config: create(IdentityProviderConfigSchema, {\n341:               config: {\n342:                 case: \"oauth2Config\",\n343:                 value: {\n344:                   ...oauth2Config,\n345:                   scopes: normalizedScopes,\n346:                 },\n347:               },\n348:             }),\n349:           }),\n350:         });\n351:         toast.add({ title: t(\"setting.sso.sso-created\", { name: basicInfo.title }), type: \"success\" });\n352:       } else {\n353:         await identityProviderServiceClient.updateIdentityProvider({\n354:           identityProvider: create(IdentityProviderSchema, {\n355:             name: identityProvider!.name,\n356:             title: basicInfo.title.trim(),\n357:             identifierFilter: basicInfo.identifierFilter.trim(),\n358:             type,\n359:             config: create(IdentityProviderConfigSchema, {\n360:               config: {\n361:                 case: \"oauth2Config\",\n362:                 value: {\n363:                   ...oauth2Config,\n364:                   scopes: normalizedScopes,\n365:                 },\n366:               },\n367:             }),\n368:           }),\n369:           updateMask: create(FieldMaskSchema, { paths: [\"title\", \"identifier_filter\", \"config\"] }),\n370:         });\n371:         toast.add({ title: t(\"setting.sso.sso-updated\", { name: basicInfo.title }), type: \"success\" });\n372:       }\n373:     } catch (error: unknown) {\n374:       setIsSubmitting(false);\n375:       await handleError(error, showErrorToast, {\n376:         context: isCreating ? \"Create identity provider\" : \"Update identity provider\",\n377:       });\n378:       return;\n379:     }\n380: \n381:     setIsSubmitting(false);\n382:     onSuccess?.();\n383:     handleDialogClose(false);\n384:   };\n385: \n386:   const setPartialOAuth2Config = (state: Partial<OAuth2Config>) => {\n387:     setOAuth2Config((current) => ({\n388:       ...current,\n389:       ...state,\n[Output truncated. Continue reading with offset: 390]"
+              }
+            ],
+            "metadata": {
+              "truncated": true
+            }
+          },
+          "time": {
+            "created": 1798703441606,
+            "ran": 1798703441985,
+            "completed": 1798703441989
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "a2113da1c0714dab2fb428b4fd8cbaa2f4ad58bf",
+        "end": "a2113da1c0714dab2fb428b4fd8cbaa2f4ad58bf",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0bc7b80a1270c788016b3609510c0c87d29cf975f358c322dd",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 476,
+        "output": 33,
+        "reasoning": 0,
+        "cache": {
+          "read": 28279,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cb14686e001lsGQ4Ta212yxVX",
+      "time": {
+        "created": 1798703442034,
+        "firstToken": 1798703444845,
+        "streamed": 1798703445260,
+        "completed": 1798703445270
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "tool",
+          "id": "call_25ca74e7ff1a44389eaafa991a808d50",
+          "name": "read",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bc7b80a1270c788016b360954cd0c87d2a74039cb27ad6255"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "path": "web/src/components/CreateIdentityProviderDialog.tsx",
+              "offset": 510,
+              "limit": 100
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Read file web/src/components/CreateIdentityProviderDialog.tsx, lines 510-609\n510:                   <FormField label={t(\"setting.sso.client-id\")} required>\n511:                     <Input\n512:                       placeholder={t(\"setting.sso.client-id\")}\n513:                       value={oauth2Config.clientId}\n514:                       onChange={(e) => setPartialOAuth2Config({ clientId: e.target.value })}\n515:                     />\n516:                   </FormField>\n517: \n518:                   <FormField\n519:                     label={t(\"setting.sso.client-secret\")}\n520:                     required={isCreating}\n521:                     description={isCreating ? undefined : t(\"setting.sso.client-secret-optional-description\")}\n522:                   >\n523:                     <Input\n524:                       type=\"password\"\n525:                       autoComplete=\"off\"\n526:                       placeholder={t(\"setting.sso.client-secret\")}\n527:                       value={oauth2Config.clientSecret}\n528:                       onChange={(e) => setPartialOAuth2Config({ clientSecret: e.target.value })}\n529:                     />\n530:                   </FormField>\n531:                 </div>\n532: \n533:                 <div className=\"grid gap-4 md:grid-cols-2\">\n534:                   <FormField label={t(\"setting.sso.authorization-endpoint\")} required>\n535:                     <Input\n536:                       placeholder={t(\"setting.sso.authorization-endpoint\")}\n537:                       value={oauth2Config.authUrl}\n538:                       onChange={(e) => setPartialOAuth2Config({ authUrl: e.target.value })}\n539:                     />\n540:                   </FormField>\n541: \n542:                   <FormField label={t(\"setting.sso.token-endpoint\")} required>\n543:                     <Input\n544:                       placeholder={t(\"setting.sso.token-endpoint\")}\n545:                       value={oauth2Config.tokenUrl}\n546:                       onChange={(e) => setPartialOAuth2Config({ tokenUrl: e.target.value })}\n547:                     />\n548:                   </FormField>\n549:                 </div>\n550: \n551:                 <div className=\"grid gap-4 md:grid-cols-2\">\n552:                   <FormField label={t(\"setting.sso.user-endpoint\")} required>\n553:                     <Input\n554:                       placeholder={t(\"setting.sso.user-endpoint\")}\n555:                       value={oauth2Config.userInfoUrl}\n556:                       onChange={(e) => setPartialOAuth2Config({ userInfoUrl: e.target.value })}\n557:                     />\n558:                   </FormField>\n559: \n560:                   <FormField label={t(\"setting.sso.scopes\")} required description={t(\"setting.sso.scopes-description\")}>\n561:                     <Input placeholder={t(\"setting.sso.scopes\")} value={oauth2Scopes} onChange={(e) => setOAuth2Scopes(e.target.value)} />\n562:                   </FormField>\n563:                 </div>\n564:               </FormSection>\n565: \n566:               <FormSection title={t(\"setting.sso.field-mapping\")} description={t(\"setting.sso.field-mapping-description\")}>\n567:                 <div className=\"grid gap-4 md:grid-cols-2\">\n568:                   <FormField\n569:                     label={t(\"setting.sso.identifier\")}\n570:                     required\n571:                     description={t(\"setting.sso.field-mapping-identifier-description\")}\n572:                   >\n573:                     <Input\n574:                       placeholder={t(\"setting.sso.identifier\")}\n575:                       value={oauth2FieldMapping.identifier}\n576:                       onChange={(e) => setPartialFieldMapping({ identifier: e.target.value })}\n577:                     />\n578:                   </FormField>\n579: \n580:                   <FormField label={t(\"setting.sso.display-name\")}>\n581:                     <Input\n582:                       placeholder={t(\"setting.sso.display-name\")}\n583:                       value={oauth2FieldMapping.displayName}\n584:                       onChange={(e) => setPartialFieldMapping({ displayName: e.target.value })}\n585:                     />\n586:                   </FormField>\n587:                 </div>\n588: \n589:                 <div className=\"grid gap-4 md:grid-cols-2\">\n590:                   <FormField label={t(\"common.email\")}>\n591:                     <Input\n592:                       placeholder={t(\"common.email\")}\n593:                       value={oauth2FieldMapping.email}\n594:                       onChange={(e) => setPartialFieldMapping({ email: e.target.value })}\n595:                     />\n596:                   </FormField>\n597: \n598:                   <FormField label={t(\"setting.sso.avatar-url\")}>\n599:                     <Input\n600:                       placeholder={t(\"setting.sso.avatar-url\")}\n601:                       value={oauth2FieldMapping.avatarUrl}\n602:                       onChange={(e) => setPartialFieldMapping({ avatarUrl: e.target.value })}\n603:                     />\n604:                   </FormField>\n605:                 </div>\n606:               </FormSection>\n607:             </>\n608:           ) : null}\n609:         </div>\n[Output truncated. Continue reading with offset: 610]"
+              }
+            ],
+            "metadata": {
+              "truncated": true
+            }
+          },
+          "time": {
+            "created": 1798703444846,
+            "ran": 1798703445242,
+            "completed": 1798703445247
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "a2113da1c0714dab2fb428b4fd8cbaa2f4ad58bf",
+        "end": "a2113da1c0714dab2fb428b4fd8cbaa2f4ad58bf",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0bc7b80a1270c788016b360952ec5887d2974fcd4027f50f69",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 1053,
+        "output": 33,
+        "reasoning": 0,
+        "cache": {
+          "read": 28752,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cb147527001oDpEqb1Vr4Wajl",
+      "time": {
+        "created": 1798703445293,
+        "firstToken": 1798703448616,
+        "streamed": 1798703452775,
+        "completed": 1798703452798
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Tracing callback API**",
+          "native": {
+            "itemId": "rs_0bc7b80a1270c788016b36095839a887d2bbd00ced282247b8",
+            "reasoningEncryptedContent": "gAAAAABrNglc2oH5kAN2eEYB8r6CD_H1_mw_QW1hLBb_6fZbKFgAJL2dAdV9tPFZnL1UeA9gagBOQXNt6onYP3hZK2VEJDq7ixO3SsA2LEIT991rjleXrMQ0irRR8uOv7cpQJoXW6HgENqKiJjox1QSHav4fQxUOYQ9bcMhjMGzpegObusF8Ad47PBna-OpwpIWEJrmIrn7AO22ZToS_OA3lEKZ15zfxRMwrB0vPIU8W3qvnaRvC6cLKqYgS64jbB02IpnbOwHUteOdzvYuXlblcKL6HLeZYtwuGgfbMCF_xPH1O_BQbF7RgKA65SfJa4t-VelatU3_YqZFruqav4EfZcBZLp3Is2KnoaWNHnHhtqM3X0hXLkpoZPoRSG9zD5Htg7JD8XR9NYSIqFsv20ld3cWE0I_n-lruW1ADoPhEyn2QSR3ImrW-rGezP6P--sx6BGYkZ9eVdLfznekdITrhjjNm2V3mfz1ahE8h_SZWh3q4vRKir3u1qrzDploRcak4zy9a_eFHrCg_HCZsfe45-ZhGd_Xu6wrGPzsDZaexLWz7Eebj6jioZvF95q0XRFLnILSvppZr3dVGNwtL1MoSTS3LA1AVw0jHadiEfS8SMti0oCM84mKV6_57JnN6l5-rdzvWKWXXXO9gbgVLUdBzt_FiGi19ujOdPCtYuFwB-6FRg9rYc5Td9Z1NNv3-kvovJ6K76Aao0JziX2EsnYMrYrY-Msd61SGinmJuO_z-MjJAOdMk3J9bkin0aWEcBio8he7a9q5sDUxzks6bw8UxdLnm4KT6QHSj747PyZUHKqFD5lVordMeoCeXTfgyYqZWmQuMGEuwNiYFCL9ObVeoII3_AImBDyaqXLJpNeUMr2nlR0V1j6MQTxTIVjg28C31JhJyfcm4fb9j9y9SoGGrq-Rh9aIOyz2w98tkQJKlyRXDVjpouVTCMx6KKQ0kbmiUWn8kZiv4a8jfPfFFGvdhAPwZxaXgLXucDUD388csng-CFyNWDRZ0YBbO2Y47igrqZgbvKwdX7sI8vUmzX9s75Ida6BcNCbY160hXbQ4lwwR-TVudePG3J4V6ZzHcI6Pu0zIwOex8ffs3DeexBi0Ip6AO5fAlaNTwls_DmIdGjvr5FJEjg5LYBOEsyseqVsFns_mz8PsVe1ye8NxsLVZQ6f1TbE93kWnR_y1M4okdYb_0W7WYxWUt6z9cm9vqNywFwcCAeQjISrL1GJYYoZaa8aTmUuXCkx9d5Bv_ebSxn2_WsM_CmYbYYSxx9Q7ccmqtB49PkMDzEmnWkjHowWzWKzB-p0ClgZL9QAyL37DmGcdqcUM4PPnPlHZV_cMvo58R_4Q-ajlg5vLSyuwwclsYBXr04Vcw4N9XjlB4I8z-qrV_ChSO8c1v-trqcr8rTEt9Yi30oSck7QfoFs-X7Wh_v0yHUljJ35PK4qX1oxCHXjuNGtcOIMIN7iktNvsSq_MwkimkGV3iBhNI1bqStNyfT7JTVz2CZV6lnXwvPVcJgERLrvCwDib71Ail0-68fIwJ1TmPaEd9zj2bKWkZaqYHLDcsqq9W_jHfkM1VNcH23nOmTSC2-MkY_TC4n0upgIZt4iMMy_SNcxjVia2syANHix1KevKmIDJhuj3sXaBmfty3jip4QyHA4PniucIPe8Om_Y65bFk53QnQugACUGkqAO7XnCAQ1Y1PpD9QDjNUhHCzsNYcauQJSqhbsAWxl4PULsVBzmwgv3YsX6iC7GiVUHbjEb2l-3VtRNPKD32ywZQBcwhiCevaaKUWEC0a7BH5VH5jo0XjGLWMTueFjsJiWBf3-lNRPF9WqBR1zVOzgd3bwGK-AEPSEnD7rKivdLFi8BowE8bbmNWCx6nWB9jxJAUuJNrkJGIHM4b83_tK9u-hzAg00u7Cl9rHZXSEQFPbP4Yauvi_UHFkuVezomUpw0Bcrdi-u6gm_F_ienRRnIaGQXvu7eQIBWPW7nSWM8IBAIrnC_D_KmQI4nPbIARVddagmY34OFntbZFprlE-VgARvQ9pX8sjynaA58ckdlVfL_HBSCKhQgJKpLPszPuaKhsi7GAxQ2TOgdH1VTV0dbTVFJjaUwDFglnJshjYJgJriVaMQwuVKhw2k6nQhosLRlkT9SJ3yvlD3c3x0c7svrGI99rxA_K9G1pdcFriGR1bjiTRZrSHnWRcYn_zANRiGLsHpH4nyQxEj_t7ebFSmOKGvns2JTjfEeRr42gerkTGTCv-jTZQAt-lUecqSDieT-7_FwcHWh3UD712oqp9LrsAMOcfSCbgvnPaoIGzJSE-0Sc-uGLZRev-UAZ_K5OstFmJjB-_vS4yq6WKRGoOQQRr9F89lgfXGdW_qZ9IO960iCB2_erXww0Gy1A0kZihO5j4d4W82T9NADtfKHxsUMnBm96CFmLwjEjSYMbAm69KgcLLPjIGTZ2KwpVY1AD42GfYlHo68mRIy9JwEE14BBg9Fcv6QE0iW8iwAfTVmkdJ6f68i3WJWxVU6dpBHKpZnqqAfu0Re-51nFXL2ssI6t-Rcc1OGEUV_8RT3LsLiji2jkQff5qJARt4ic-KCR4mz-1sso_8QPmBoluRqq8-IPzRnXs6SLYxtlG7tDoGrPcNI0NOdU1xwSCSCQwpH-PxNtLwMJP2vTk1iSGxBwDKoWDuUcr5zbPfb7XAs_sOGWe5L0QcRX1_WnseDV7Jq_G98yE14K2R9P5sQePcG28d1gwUHj6g7bNYlIm0AKN_sfY8WH4QjM0LqFxyKGQCI0E2VQBCk-_1LB37jBl9lSqGwrzA9m8NzKwkgTzxRoR7IOY_WmYobYSdcmEroT7zl4Pnp9ZeBugA91zaucwYuRt_o4LG2uE_F7bFfrBesgmDuOf9ph3zP5HPIox8hA13-5WHyjR2M0SYZDbQdrz22vYbk5UZX0IY4Z0xSE2ND3yZDozKpASbQEVhNWMxwO19CVWiwXRj7uE2Et_1b056ETKF6icP1winLpKCPU5WJRlaNgBeWEWYZdPJyDPsOs7jga49xjpzWEs6bZRgCwvxEfEQ_PoVMMBhpxbbR9cI0DtAwH_VybJJpRG2aYj-vrVVtGP-4BIF4vUYaOUoAfC2JPGc5U2iBUYz_gmpETLXb1EbVeB6gRDHdRdgBweGo-ewCLIwrX4RqVgyY_Z_10NRVCZzkHbRcj1WhapAM-W9ApgvQNECr1jUvJwaIhCLgBfjL_jPEuW9__ZgUOoMvRKtY3v9iZQABJT7sAZ8b-zrrE1rGnpnRNrWdedzA5P5S6pEBiR6ocOLHuLbxd-msqrjIeS8gqJ1cfhFPej_d0LNOyg6FxUE8YOKQbpxgy51b_VlkYnN13kPGHOUxX6Znb-CkHc4J2srAsGoDPO6dDl2J8_BWvZQoB4zjJbi8w3HDyq0clH391SbVMPSjHCBxvDf-_NppBRN_KlcNE3aV6qA7Fd92X4rUrpRetaKvgZuMPNIAZLnvr037q3EcCO_yeKGNKf_bEtlEc7-2xAJLJT2oqOWmvHhLf5v8wUhPOVZJ7MEE8QyP1du7pXgi6DSsh8fKylYcYrlXPG_7iqGTupdte--2FtSnFYn8kgnGLqRQFptfI_FNjsdveSftiqShEtBa3Qwj3KHhwqq9NzxvqXhETXYovfBpF5Q7xiKqZdHz8geHVUVzLg7L42SNpEbzwXPCpdlpHoX7cafz4OeUqxFM6uriZN8iX9Er1XDyJ27CCXyNR0hEAdd3Q82ahiXK-HIud2OgIwW2t4EezQNJ242cp7W-edrL7TVTcTFTkE0P1-hKVT8sjLJqwKZKoX-jnXh9igOFUUFMkRe6WwLg9-nw8XkycQlNIfbzom-jFja3IBQm16yhtUponKVHT03oq3O9G0W6AZ9RwhpsIP5bBC6Cr7GaISMzrby14X7MO52s14TzqZcdbzo4HHXn_IDYk0TiClo_1uHJxLESKOR8fCv4ySa280OT-iOu_miM4j6eGr3uV7Poqz7J4sKWksGceucpUvYzFCHHYVqVh0d4wC69tMbYXecyogkj_MiY7KYEMsYoQZn6Tyj4ftrIuWAqskew2b-wy3d6uichVioW4JSv1viAaDpTDGkPAB840ufQOWM_ffsm6bLnHtrwCbdZBla_8ICnROGs0dCBiTuSsnJHeEFp_aV9PtX8ozvaOudzSt7YXPY6mhTtwe394yJ0QybOe5VeYJoYNP1k9h_VsD_vec3pUNYvutC_gXE5cks3LbodjxcR2fnNIvaaMGFYMwc_LJRUsORIcFKJ5CTI-F0YHpjCYF8JN-s4HxzTSzkZrPW1KEmg1LDgM6sgDvIN5eBHeHiYCYFtZx10GOjAO999GyKJ8LWWu1JIfH6jYFCo31Whdgob1n0dMW4vJ4cOsr9BmmzSsD_fLDoUSxHIdCuCoW8FRmssUuGuDFL5O43nmqe1qwi0FvHRpAvTVP4pdr7xrCe8D45cHFUj9vA6OBJtPexvxt9EwR5EHbFJgfZuZ845H_e0A_dlwn6ggi4CzH0Ku0IvWAdEbbZ0r5Zn0oIAgqysUC3GSmgQQ3-CQJ6wgQKHlou40-o434DKzX5TqMfHCiR-fZ37CUS4ryQPyTxniqQ0fuKVGPdvItzGBPQ3nFYF-2_dbNzKWxzxS_4JAEfNykAvwv-UyxPcU7KgTJxALyFCtuixZ2vPyedxdADWHpYhKxPQlQbN5BdmskNTQ2w_ucBgQ434FqRClpt5zya4HCHmFp0WykuW_gQZ7yVlWudELlQHSjE8f8Vu5q6RMoRz1FN38GtyJBG0Zc-w89DQ45AKco03TkQP98KQuvmRb22Cq7vEXNONxEjs7V75MFBLui1yOtv8q64GuAy6PqAsxG_NzWDCRSMDVKSXYl63LCAxLF0EQOWH7NKnGNmK4Ggrfmcqb1mBGXN8_tcA00pZpvjJDQ3qU2R63ooCH97iAJXtSVVywBYtXMW5UHYsryla7YMMDwT_g6lXUZbVFYdkdlwHJHBcYIbcJitpsGQzc-Qh_r5APeZ0KIW0F-nP5VHPw-HWCdhKVyIDHDXZOmuGkqswitYfoOK4ARF7MVjzKNtnhbF2R5tOOmJ8fLBHFWxpGaBEollCtRFcbjAzKJDgDE5kK0uqCmF0uNn4DQn2iEflWZzPgtW67amXfzyxuMBA7ISmp6o_tXdjLdqvKoceoi9LcRTCYvdlNvp4Q1FaFgQXi6q0FQ3aUNTGyw=="
+          },
+          "time": {
+            "created": 1798703448617,
+            "completed": 1798703452302
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_05cfdc604fb24701bfd0e9c7b519f666",
+          "name": "read",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bc7b80a1270c788016b36095c289487d2a67f6a62adf902b5"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "path": "web/src/pages/AuthCallback.tsx",
+              "offset": 55,
+              "limit": 90
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Read file web/src/pages/AuthCallback.tsx, lines 55-144\n55:     }\n56: \n57:     const code = searchParams.get(\"code\");\n58:     const state = searchParams.get(\"state\");\n59: \n60:     if (!code || !state) {\n61:       setState({\n62:         errorMessage: t(\"auth.callback-incomplete\"),\n63:       });\n64:       return;\n65:     }\n66: \n67:     // Validate OAuth state (CSRF protection) and retrieve PKCE code_verifier\n68:     const validatedState = validateOAuthState(state);\n69:     if (!validatedState) {\n70:       // Most often the sign-in took longer than the state lives, or the page was reloaded.\n71:       setState({\n72:         errorMessage: t(\"auth.callback-expired\"),\n73:       });\n74:       return;\n75:     }\n76: \n77:     const { flowMode, identityProviderName, returnUrl, linkingUserName, codeVerifier } = validatedState;\n78:     const redirectUri = absolutifyLink(\"/auth/callback\");\n79:     (async () => {\n80:       try {\n81:         if (flowMode === \"link\") {\n82:           // Signed out, or signed in as someone else, since linking started.\n83:           if (!currentUser?.name || (linkingUserName && currentUser.name !== linkingUserName)) {\n84:             setState({ errorMessage: t(\"error.link-identity-failed\"), returnUrl });\n85:             return;\n86:           }\n87:           await userServiceClient.createLinkedIdentity({\n88:             parent: currentUser.name,\n89:             identityProvider: identityProviderName,\n90:             code,\n91:             redirectUri,\n92:             codeVerifier: codeVerifier || \"\",\n93:           });\n94:         } else {\n95:           const response = await authServiceClient.signIn({\n96:             credentials: {\n97:               case: \"ssoCredentials\",\n98:               value: {\n99:                 identityProvider: identityProviderName,\n100:                 code,\n101:                 redirectUri,\n102:                 codeVerifier: codeVerifier || \"\", // Pass PKCE code_verifier for token exchange\n103:               },\n104:             },\n105:           });\n106:           // Store access token from login response\n107:           if (response.accessToken) {\n108:             setAccessToken(\n109:               response.accessToken,\n110:               response.accessTokenExpireTime ? timestampDate(response.accessTokenExpireTime) : undefined,\n111:             );\n112:           }\n113:         }\n114:         setState({\n115:           errorMessage: \"\",\n116:         });\n117:         await initialize();\n118:         // Defense-in-depth: even though `returnUrl` was sanitized before being\n119:         // stored (see storeOAuthState in SignIn), re-validate on the way out so\n120:         // a corrupted state entry can never be used for an open redirect.\n121:         navigateTo(getSafeRedirectPath(returnUrl) ?? ROUTES.HOME);\n122:       } catch (error: unknown) {\n123:         console.error(error);\n124:         // The server's message without its status code, or a translated one where there is one.\n125:         const fallback = flowMode === \"link\" ? t(\"error.link-identity-failed\") : t(\"error.authenticate-failed\");\n126:         setState({\n127:           errorMessage: getErrorMessage(error, fallback),\n128:           returnUrl,\n129:         });\n130:       }\n131:     })();\n132:   }, [currentUser?.name, initialize, isInitialized, navigateTo, searchParams]);\n133: \n134:   // A success navigates away, so without an error the page only ever shows the wait.\n135:   if (!state.errorMessage) {\n136:     return (\n137:       <AuthPageLayout>\n138:         <div className=\"flex justify-center py-6 text-mu-text-secondary\">\n139:           <Spinner />\n140:         </div>\n141:       </AuthPageLayout>\n142:     );\n143:   }\n144: \n[Output truncated. Continue reading with offset: 145]"
+              }
+            ],
+            "metadata": {
+              "truncated": true
+            }
+          },
+          "time": {
+            "created": 1798703452753,
+            "ran": 1798703452756,
+            "completed": 1798703452779
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_2fbcf86d725f4976be0210f4c23c8b9c",
+          "name": "read",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bc7b80a1270c788016b36095ca71887d28ad18a6f2a491f59"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "path": "web/src/components/IdentityProviderButtons.tsx",
+              "offset": 1,
+              "limit": 70
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Read file web/src/components/IdentityProviderButtons.tsx, lines 1-70\n1: import { Button } from \"@usememos/ui\";\n2: import { useCallback, useEffect, useRef, useState } from \"react\";\n3: import { useSearchParams } from \"react-router-dom\";\n4: import { handleError } from \"@/lib/error\";\n5: import { showErrorToast } from \"@/lib/toast\";\n6: import { IdentityProvider } from \"@/types/proto/api/idp_service_pb\";\n7: import { AUTH_AUTO_SIGN_IN_PARAM } from \"@/utils/auth-redirect\";\n8: import { useTranslate } from \"@/utils/i18n\";\n9: import { getSSOConfig, signInWithSSO } from \"@/utils/sso\";\n10: \n11: interface Props {\n12:   identityProviderList: IdentityProvider[];\n13:   redirectTarget?: string;\n14:   autoSignIn?: boolean;\n15: }\n16: \n17: const IdentityProviderButtons = ({ identityProviderList, redirectTarget, autoSignIn = false }: Props) => {\n18:   const t = useTranslate();\n19:   const [searchParams, setSearchParams] = useSearchParams();\n20:   const [pendingProvider, setPendingProvider] = useState<IdentityProvider>();\n21:   const pendingRef = useRef(false);\n22:   const automaticAttemptedRef = useRef(false);\n23: \n24:   const handleSignInWithIdentityProvider = useCallback(\n25:     async (identityProvider: IdentityProvider) => {\n26:       if (pendingRef.current) return;\n27:       pendingRef.current = true;\n28:       setPendingProvider(identityProvider);\n29:       try {\n30:         // Mark this history entry before leaving, so Back/reload offers manual sign-in.\n31:         setSearchParams(\n32:           (previous) => {\n33:             const next = new URLSearchParams(previous);\n34:             next.set(AUTH_AUTO_SIGN_IN_PARAM, \"false\");\n35:             return next;\n36:           },\n37:           { replace: true },\n38:         );\n39:         await signInWithSSO(identityProvider, redirectTarget);\n40:       } catch (error) {\n41:         pendingRef.current = false;\n42:         setPendingProvider(undefined);\n43:         handleError(error, showErrorToast, {\n44:           context: \"Failed to initiate OAuth flow\",\n45:           fallbackMessage: \"Failed to initiate sign-in. Please try again.\",\n46:         });\n47:       }\n48:     },\n49:     [redirectTarget, setSearchParams],\n50:   );\n51: \n52:   useEffect(() => {\n53:     const provider = identityProviderList[0];\n54:     if (\n55:       !autoSignIn ||\n56:       identityProviderList.length !== 1 ||\n57:       !provider ||\n58:       !getSSOConfig(provider) ||\n59:       searchParams.get(AUTH_AUTO_SIGN_IN_PARAM) === \"false\" ||\n60:       automaticAttemptedRef.current\n61:     ) {\n62:       return;\n63:     }\n64:     automaticAttemptedRef.current = true;\n65:     void handleSignInWithIdentityProvider(provider);\n66:   }, [autoSignIn, identityProviderList, searchParams, handleSignInWithIdentityProvider]);\n67: \n68:   useEffect(() => {\n69:     // Back may restore the page from bfcache with React's pending state intact.\n70:     const onPageShow = (event: PageTransitionEvent) => {\n[Output truncated. Continue reading with offset: 71]"
+              }
+            ],
+            "metadata": {
+              "truncated": true
+            }
+          },
+          "time": {
+            "created": 1798703452757,
+            "ran": 1798703452761,
+            "completed": 1798703452782
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_69d2d2821afd4245aaa695149f125a9a",
+          "name": "read",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bc7b80a1270c788016b36095ca71887d2b8aafe433aca30c1"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "path": "web/src/components/CreateIdentityProviderDialog.tsx",
+              "offset": 160,
+              "limit": 80
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Read file web/src/components/CreateIdentityProviderDialog.tsx, lines 160-239\n160:     identifierFilter: \"\",\n161:   };\n162: }\n163: \n164: function sanitizeIdentifier(value: string): string {\n165:   return value\n166:     .toLowerCase()\n167:     .replace(/[^a-z0-9-]/g, \"-\")\n168:     .replace(/--+/g, \"-\")\n169:     .replace(/^-+|-+$/g, \"\");\n170: }\n171: \n172: function normalizeScopes(value: string): string[] {\n173:   return value\n174:     .split(/\\s+/)\n175:     .map((scope) => scope.trim())\n176:     .filter(Boolean);\n177: }\n178: \n179: function buildDialogStateFromTemplate(templateName: string) {\n180:   const template = templateList.find((item) => item.title === templateName) ?? templateList[0];\n181:   const oauth2Config =\n182:     template.type === IdentityProvider_Type.OAUTH2 && template.config?.config.case === \"oauth2Config\"\n183:       ? create(OAuth2ConfigSchema, template.config.config.value)\n184:       : createEmptyOAuth2Config();\n185: \n186:   return {\n187:     basicInfo: {\n188:       title: template.title,\n189:       identifier: sanitizeIdentifier(template.title),\n190:       identifierFilter: template.identifierFilter,\n191:     },\n192:     type: template.type,\n193:     oauth2Config,\n194:     oauth2Scopes: oauth2Config.scopes.join(\" \"),\n195:   };\n196: }\n197: \n198: function buildDialogStateFromProvider(identityProvider: IdentityProvider) {\n199:   const oauth2Config =\n200:     identityProvider.type === IdentityProvider_Type.OAUTH2 && identityProvider.config?.config.case === \"oauth2Config\"\n201:       ? create(OAuth2ConfigSchema, identityProvider.config.config.value)\n202:       : createEmptyOAuth2Config();\n203: \n204:   return {\n205:     basicInfo: {\n206:       title: identityProvider.title,\n207:       identifier: \"\",\n208:       identifierFilter: identityProvider.identifierFilter,\n209:     },\n210:     type: identityProvider.type,\n211:     oauth2Config,\n212:     oauth2Scopes: oauth2Config.scopes.join(\" \"),\n213:   };\n214: }\n215: \n216: function FormSection({ title, description, children }: { title: string; description?: string; children: ReactNode }) {\n217:   return (\n218:     <section className=\"space-y-4 rounded-mu-lg border bg-mu-well/20 p-4\">\n219:       <div className=\"space-y-1\">\n220:         <h3 className=\"mu-label text-mu-text\">{title}</h3>\n221:         {description ? <p className=\"mu-caption text-mu-text-secondary\">{description}</p> : null}\n222:       </div>\n223:       <div className=\"space-y-4\">{children}</div>\n224:     </section>\n225:   );\n226: }\n227: \n228: function FormField({\n229:   label,\n230:   required = false,\n231:   description,\n232:   children,\n233: }: {\n234:   label: string;\n235:   required?: boolean;\n236:   description?: string;\n237:   children: ReactNode;\n238: }) {\n239:   return (\n[Output truncated. Continue reading with offset: 240]"
+              }
+            ],
+            "metadata": {
+              "truncated": true
+            }
+          },
+          "time": {
+            "created": 1798703452762,
+            "ran": 1798703452763,
+            "completed": 1798703452784
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_14e2c53bab574ec7bf8a481530ed0876",
+          "name": "read",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bc7b80a1270c788016b36095ca71887d2988f45a4fe94e801"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "path": "core/identityprovider/identityprovider_test.go",
+              "offset": 30,
+              "limit": 20
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Read file core/identityprovider/identityprovider_test.go, lines 30-49\n30: \t}\n31: }\n32: \n33: func TestValidate(t *testing.T) {\n34: \trequire.NoError(t, Validate(validProvider()))\n35: \n36: \tpublic := validProvider()\n37: \tpublic.Config.GetOauth2Config().ClientSecret = \"\"\n38: \tpublic.Config.GetOauth2Config().Scopes = nil\n39: \trequire.NoError(t, Validate(public), \"a public client without a secret or scopes is allowed\")\n40: \n41: \ttests := map[string]struct {\n42: \t\tmutate func(*storepb.IdentityProvider)\n43: \t\twant   string\n44: \t}{\n45: \t\t\"invalid uid\":        {func(p *storepb.IdentityProvider) { p.Uid = \"-sso\" }, \"uid must be\"},\n46: \t\t\"blank title\":        {func(p *storepb.IdentityProvider) { p.Name = \"  \" }, \"title is required\"},\n47: \t\t\"unspecified type\":   {func(p *storepb.IdentityProvider) { p.Type = storepb.IdentityProvider_TYPE_UNSPECIFIED }, \"type must be OAUTH2\"},\n48: \t\t\"invalid filter\":     {func(p *storepb.IdentityProvider) { p.IdentifierFilter = \"(\" }, \"identifier_filter\"},\n49: \t\t\"missing config\":     {func(p *storepb.IdentityProvider) { p.Config = nil }, \"config.oauth2_config is required\"},\n[Output truncated. Continue reading with offset: 50]"
+              }
+            ],
+            "metadata": {
+              "truncated": true
+            }
+          },
+          "time": {
+            "created": 1798703452764,
+            "ran": 1798703452768,
+            "completed": 1798703452787
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_47d502bef805467798c61285c4a714e6",
+          "name": "grep",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bc7b80a1270c788016b36095ca71887d2962a656b412583e7"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "pattern": "public|secretless|scopes.*empty|empty.*scopes|client secret|clientSecret",
+              "path": "provider/idp/oauth2",
+              "include": "*.go",
+              "limit": 50
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Found 7 matches\n/home/loki/memos-native/provider/idp/oauth2/oauth2_test.go:\n  Line 202: \t\tclientSecret = \"test-client-secret\"\n\n  Line 214: \t\t\tname:             \"client secret basic\",\n\n  Line 219: \t\t\tname:             \"client secret post fallback\",\n\n  Line 238: \t\t\t\t\trequire.Equal(t, clientSecret, password)\n\n  Line 246: \t\t\t\t\trequire.Equal(t, clientSecret, r.Form.Get(\"client_secret\"))\n\n  Line 259: \t\t\t\tClientSecret: clientSecret,\n\n\n/home/loki/memos-native/provider/idp/oauth2/oauth2.go:\n  Line 48: \t\t{\"clientSecret\", config.ClientSecret},\n"
+              }
+            ],
+            "metadata": {
+              "matches": 7,
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798703452769,
+            "ran": 1798703452771,
+            "completed": 1798703452791
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "a2113da1c0714dab2fb428b4fd8cbaa2f4ad58bf",
+        "end": "a2113da1c0714dab2fb428b4fd8cbaa2f4ad58bf",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0bc7b80a1270c788016b360956483487d2b2cc74f24402348f",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 1138,
+        "output": 186,
+        "reasoning": 65,
+        "cache": {
+          "read": 29802,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cb14928a001YKD9BeN2QZZmLb",
+      "time": {
+        "created": 1798703452813,
+        "firstToken": 1798703454167,
+        "streamed": 1798703463921,
+        "completed": 1798703463930
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Checking provider secret requirement**",
+          "native": {
+            "itemId": "rs_0bc7b80a1270c788016b36095e181c87d2bad1ca489696434b",
+            "reasoningEncryptedContent": "gAAAAABrNgleu7szMlk2Lsie2iP4myUAFL7l1aZ6A47iFKGa5v7_70IgSfgtWI0x_CG0bk7V6aKVOD4RXOvpPYtTHb3B9Hu4vmghIlYRzKoTH-KbFqJdBf3iIXYNVNHZcLQlZqvCk0C0ul-uFr4-JTJSG4Ns5ME0AOJDDxVds11DAE48ra7iGDH_qe3OwjX-l2RhfEDIQqiT8wLZ8RXP_AI3AZj2laFqagnh2TQdfwwGDW8h1FnvunlYvc-r3YM85fHwlEFYG-DShnx2xLvVLt53bmBJVDuapbFi6qQJemVIsB1y4DyT4jmuc_fed3VquEnd6oB05Fw6OSsOIBopMQGel0zOuSqPCsJbV-ShbsZgxZQpFJVFQF7p87Ds3cSSjNDK3SqwzCbAwwQSUlfZF9MMtIiRJHN9hpRDFY2Zv5EtWhyZlREx_tsdBuj9xlxJVgbpfyg5m5Uz0cuYycUIvXvOI8QEmDzUyp0AApV7zL4Efw_iRYOTA0MubqryZch-KqZ4yz7WdAUChnhD-WOIYPm-_PKadCEtfwcpMf8BSxsbfPHqF8mC5m2gajPEaaYIWYI9OBvOdmlfoFvj1Wwz-VCUxk9oXCyA5oHAi3We20J2Eq-Ziyly-HXEqbefaesmAXisS5qYu1sOW8DHEZlKrJiMh8fMs_5ZQFP3lHKueiGkTGnE_LJWqwykjzB5tVlclG-fptI7qb1Fg7ZehWESZyIdKL_pfxJTH8R9017_dqjzeDhhDuWGbiJM7z9OtNCHD_ishKPowOyGFeitKkiICwduq4SUovh9EFTzpve7bbRUX-_ZdlUgulwSlBiqWKI_E2sztQI15FBxNIj8vYVNIlHY0vqcNaKC4BAXZunAkLKlM7gwXjab_O33k07mX4iXyGEMfm1PzgB56zxOQPfgIW4P54dZUtJ9XmRdErOU2Qu2_ZCza7S9fi8Cb7-egvRFOLM_trFW0qXbBvLG4Fy4TIOhVq6kGGLHHnMGH6M_cbOoFuE_EO_jYaXxwWu_2vVAJgDVfeXgC_dXZyXKKMLp6pEI6p9kEjHZO0YY_81SKRUicpSwqGf17zOsyct7Yp4Q1LMhpazUKOuPMg8VNJjfc6ouO0lAbLbWgyVBw_M8IUBliisND07epv6LRnVXEsu5z3o7Zo3mgkLow7fJxD47EboIhSqaf26kDMLYxylaA50B-rmgpRPSCRHSmUywVrEp6pp8Kj3k2QHgj2__Lzi-U4NnO6kWq3kicKqUFHy1sG9eVdOvM89JeRY4k7DQzXJ2d-tWNhmr0l0rSCijO1Ew8aiaaKn136qiDEXjpzwz9LpTPS9Q_0hRIv__7j3ijZy1Tf9wzNiSyFNgcYsN1RjIeAtYzD-p5u4KK3ocUFs6VbBxxpIO1fNB-Lx1cForUjfJqyNHo5Yk0uNQ1zNaV4xwA-Ex8QbD2w18zJyJSbKm2Y9k8oOdLxk8cEfKtdy6l-bS15xvkJLf2WrtnNUWJoRKPJFKnTChnZYc7d_hoyDeVdi-6_mUVK4tKtIEb_Es2hGAX6m39TeAAwhl3vWbntnR3NWF6J0Y8JrUC--df_fY8cH6eKifOGcNzZ4="
+          },
+          "time": {
+            "created": 1798703454168,
+            "completed": 1798703463893
+          }
+        },
+        {
+          "type": "reasoning",
+          "text": "**Summarizing config validation flow**",
+          "native": {
+            "itemId": "rs_0bc7b80a1270c788016b36095e181c87d2bad1ca489696434b",
+            "reasoningEncryptedContent": "gAAAAABrNglnngcqsc2OQKsDAQ_0kakL7xHjwNfMNFpj6YHB9raB0ARZOPEiQcsxATam0ulPdaDIoqa8r50IuJjAJUnjd0Vx_RXDutX7eTgmdVTYu3GOG26PYAU-QMhaqzwIHDiNS2EoTjOfckWVueNSb6TfZtYbzqBUWIcs0A2N7q4QVj9YihxxmuncDQu8ir1iqQjRxpg5fOq6TprqX--PgOwR3x9ldbqr0cgG1dxF5zI_rHHYtNnwK9FMQQYfFI0zCsRfPs3F6pvHgYTe3bNdwAwgQeg18CU72K89Glj3njek84oPJvoU3YAdpzH0zZiz7bFQIQHnKmOlg5mUlVtkeuLaHgNoAi8X1kpRnfy2eTJrnTvU1UtQXV93kkRAmlTO5g1pg4Ryya7h_3259sY0wcXW-9WRRoJLpBlzsoiDdsoS7rcd8wtIidxpqppz_EHXULQTDYHiHfFT7hLgSZke3FeCk0igBNgrHpkh1fAqtncTszjSBlKok4eB4uCN0nLlqouQjE-nyqGRaQIoCqPHUJVEXEMMIbW41hUHAaplv4dfc7FUkOatVgT6PV1DkXDMkdR5BaCcwdId0NrcQ4HRF2pBU3Q75_dK8-P5jSne4kprCCQItf5ejaShJnLnr42QueYpEySxHHI0uVo4E_rXS0A5b50AO8NZx9cEut_vB_Sdsnn7aSTPrEdYfJRfSvIxE_OlrdT8WOv6RELGgeopWIrh1nm3jFjb8BSJgR_WzEhBHsjiJwXDQuXWCNCAVev8vBYGI9Z8wXI_PhHw39pMWf4ALJ6Wt0MQalAJnVsuJSfpbzUqS7JZrMeDAJhRbtb9HrNp-YBiftkHQCNeaPwl2xR-6789onjBS7w8lqX2DWJEu-F13yCtEYUyOBQJBi6vaFImSRr3BhTfhb1fV6XeZUdN_k8GSs1eEqAtcsXVJ4mGUgW8JGYKkFBVmzfwtH_oBJH_YGpgUcPG0qtA_j2-OCMPPwPs-DBl75ab0Yfod6qiXIAtlhXnKXDN1rnB0J2dP4h72KnAB3apcqkzEx7_zbGddaU_G0D2Yxd1pzIAjMglB67U1pyQ4uMxwVU4mY_vZ4nxtMQ3jELPnQGTbSLAW8awaqAWYzjv2Y3J1SfUF9l4KNSysY7BYLOvWrluHyzMkKhxWXbjYIG4EScHf3sSO2vPd7JEC9x7b66nGpNlHXZp1obOoMZ_xv08Gb1kyA0IZufKhING9uidY98g9GIW-LEyzPAwBLVsjQE8z_nsxV0U4uqRiLs6cWEM3efG4v2UPbTRsv66OP3bWSSKr5M4PeLInge_-Wbc8k94LS-wNU0yV-H8f7X0lYaJSp8pOFTx2HDWibQhPqU9dwG4MSi9dNezZ_cZcWTyrZSBDBoIy4GpXRArdsdKUTFzocAVCO0p1vJMC0kUeitWrnZk1nT-vzb3kTsS-9RphkA1PP-oyh2Q0h4NSncRerC4vAuF3HQ03Lm1OGeLhQfOR1BD-OpHWM45o4sUGtIr4jtn-IvrzrUV7BsYQ_Ogxs6YOJ4FjxEIQITDGn8C6EAAvwrt5goAweiwzFqtLYa301S6a6GBgO8Q4cCE3oymsk_lZqgnBpYcxmCfpFbfJJrM4jNmTYLxfUId29itchSlFCixkYbeZ48ahBSWTNC7BRRphDHxsS7z0jaJI5cAehLMwepKhZ2b8J7rzSFxQHqXgn0v5j--R8xmGnR6X8oLikJZgn7fL_gLPhHpHfITiqEyAn4zlEdI6ZiNQAveUUceBqGnlgOvkGQ0g7n4N0SFvZVZ4B9FlDmW640AZrmepmYREYHR9UqFXp_lRmCtp5WlsU6mqYZ0Uo4cmGfM2pZCfH1B4TJh_DrqJ-K24A_x8aDuWsYeur4xRydB9MvmKD3y5WmXUnwM6ntPwxYOBLi5KmK5GH-6-knohrxbfqGMlo3bsbGhw7o_rt8beBe-UewKw-QyzQ6FrhWuVJA1W8SVEiwOSycDkfo0BltXEZGKYKUU1ZlGLSyKSY5Wnyooe4_YnKTfR_LMJZnTupzQbWatyESmKYUqxUsjg9_ke2QcSDlBD4OpekDlGKsxJmTIkAf0EX8NNBk_jOabvC5uccSwE18N6F6afJDfUVIvdLx17gdU2qaskxGuX7O0ER4EGsGcwfqNMsHBMkzBYspthOpQBfHPuC_i4yEAj0LpNc3uTb-UmT5zOo-8bjmTHrt2q2YEWvHSo8a-Lv5qsyS-Ta92vqbVfJI4kFcf8Y6XTkT-nEqvMc7frlYDMkU-dzRyYw4cotaxOXEau_rI9HYT1oRvlXtBGLQcZxYi0xxBbw7jL6R1ZR0a2LHla0E2CyoewTglQiEr3-N1b7saB0ec9gtwV0Mehn5o0T9V1KVmAkVCwHtmmLw3EtFlbL79SrMxc5mScGcHSIEl1HYRrIjGBLudbjCec2Rrt6jKFl4sUB9Nw4TLnlmRsYjIAd3ZEC9prSJMWYzxRupKPYIJ4Gx3cHV1IbIqVNtkVOIw6GTmyZEgN57H6mkkYbMFQnwJAW14dk1exmKSPbqrOw2gHryp7XEaPM6EAgXg8bZPKxEjAWfw9Spbk5oFMQzBPH_uZL_Y0LP4oWtcuo8N65A2n-SBtiVcpaa7AWgI0StsLK9ztnwPfVAL1RbgnaLdcJHLp2u7ZNmzAewU0Fx_DC17GMnKgDnVKF_cWwwnX1aDdAlbWRw1BKeBQXByN2nrEjrkpGCgQZALzmZWi9ReGhfHi7a6h9Iop19TkSX3_omphJLYnVFfFueydtdyOI_fIQTWyaicSnrYjIjy523fdUlqvWqmZ6ivoyHfwFctTnTG85FOfAs8W3cJZ5cDvPcYDwL7r3CC2THZOv7FuaGefVJZ7R_RMl8T7fwuMmwPr44_6JFhShH1Da_Ep2areRBeBDkrv18Iyw1xfqeW0EEf4r4CeriOx9iQep6pdR5s5sYjC6TQ6LNBG1i9ehxjmJcqNcIZq10DO2v-KdPp1Szisa8YZhiGCrp9iTdxF1usycbM9c0NK1lyLhZf3MQSuwv87PYtwudXPPm1ZL-joLqF3Rro862KmqGIdCxmSdMq5Ngjm-dk2aWkvfnNN565grHsgf3CFbA_ywhgwQVAIZoE_384QR9ARy3QfCCgX1Ar9hR9yrET_NIVaNz90ZEQ4T1cbVGHgMwAGpK_VzC5GwxJ8MOCzaL8sft2zwUB8reeWDI_h0Dfdiu3gEWXT4OhC5lQUQXMTVHpy7lCAI10UwHAVtXwK6UYMx-TgnRlpAGjEMPcPLvd55LVPWgFRrlZIJHBv3Kor-VltP-DZe_-G09q2eN4j8kjPkYg4yNBrUJemCl8eBiIUz2XN_FAPpNV29toq_Ef5L8SA2LQQeS0F0NlHvfnsBzSWumpkoFiwPvtuVsgQDXf3J2Z6xTyzWCmEo5sts_JwFC4vqbdo2FPnesSrnu92zz6uGmmdkbtRDLheIjX42s7uQoO02rbersNGU7_pf9yc_CA-ATvQO_4PXQjlEdcJM83TYCVJMgo7Vuyee8tdXW7Aeps1P70X2qI2JlsME7dubOCr0xe-TvnaPVuBowUMtNAVczMyUO7pMNESugsc3F_cL32_LIr547ft-nJDUiiFqrovaOuZOG9FizzFzSAxJtw8_px0UDZ5zPUywMZbIudfGpduhwz0pqZkZSR3NOorR_qiZ5bHYFhQQaR1wfKuyUDfJLYC2W0TtAIIpEbk-OsJIkwyQVahGzX2umFigU9h8hulFMH9jIUSR2WOJwy7rRXwx1e3rN18lPAbLEIORXZQSHeFofMuJ7q7EjUvFLeovAWVOcHVSEODW9KBlTdGvgWruPqLYxgLs_vsVyXAiwcK_J19Vz84CyyRMj4ZmjBoBk62aCoOmx5eRpilr7J82kpnbm11dKzOsKI8wjBFAVBEmy0ABao9XoG9_lXHEHE5AQdUMXQ_WL3IzZ-mgVBnIeB4mH0vkPDhriKjcaM6LlfRSxOXw8qCsINvLE3nLD8wuoGz-mtIMsrjBHF4MEEGiuEDGGFWAqhfUWQJiGi_irgBqBdd4Vn1c1UkRosuEO66IZHjDnGODAisX5N3ofpWn15hRBaBySuD5uz9PgCMr6q4szUr_tNDeTxTn7CoQ-nskkBdaZV4dWWqGAlCia02ucQiIMykEy6YbnIiJSAxTW9UinbKoVShA4Aqd1x9nlBKBSW35nHrJPxPdkOsBQqB0D9DUlnzFTWHzlBDumzNhQX8OJuXa_1aPnZYTBsSGBmw9w11ZEKhSmddJYH-WuOqpQD8xsmhUUUDgL7OnumnBShAG8ojojV-Yw8zuHn7F2JMjvC6oSTBPzkRHzpuWOfiHawi2osgHt-PVjzMtSE9GkxwoZvbnQxWW6iILwVfPzJMNHMsuHW8rlr4IIGG93P-usvRyGbMScuOXNt91wiXOrl1JSRRuQI1P-BFn8o_y7u2fYtT40S8G6ycIuCjWhJMtC2ZQD0r1_3yx3h_fMWAva-df1H0ELUXGDf-dUoqwxBq5s5WBft1vWZF2vfZxsQinkLTrdzepdw3dk99BR6NTpPVn9bFHkqHBnynAgo0fUx86XVB5lANE_pOrb9qXvd2SQC-03IGJfAZEokw6v3y0mu1aqVdkJYjDck1t7zjEz_0Esz7tE-gSa4JbCa4D5duwkQX1-LHQSd6V-M0iNgiIIZZfxsmwl2OTGt_QQqqbAG4h5uNvcZSAgZVpizQPD5lK69K4P2PMrOET4UsYMBOShlDrEsreY98HMwLcrif2zCLkZKNQnTZQvHWJRzfosYQ_Wy9jPnWqslFwgK36j_F56FFCPZVf8UysUo6a337nwUQvs-LlITjiFeNVzct63aXKH2hO_4UKFHizpzkS8fOwzfT_-UkLe_rR4nNSJgnROtn8w-uBRuqHyImSi7-dxmYPZMF2i5yfnUknx05CaJSra4jLSaLeF7xlYvBcqKex7XgMBR7i9hiGRaeXxEWbfG6D2hbK2QZ44orcqd8BA8ZpL6WtXwX8J6IwOpwWHy4Tsfg0z4EAHHQ6JsqPNwCyigmxBB7XH3yHkqX9sa7uvZwgjfyhVOeyx3xhOdZnNaCOFvEB8BoF-16uE0XNw_4gKOI1qczKBBF6A6VexlTSEWVmNOICQv51eNkAhSvUtLxOxoxwT_FjzbVCNfwncuC0yoLHB7kUd9wQEYUy1k7HcZ26d1xV3DDD1PrJPSRPCxUWTcGHPj_veoZTjBMaTfxna7c9hqeY3p674VOVIQlCRJXMtQRaDvIAPwajMZfbt2OCik3AOFjKtN9i26e0blPGJZVFhdmtI941gJBJ0xjJ9ZMUan5xUDM2zbtQh-iUWE4bUygSDXHOxVzMDMl0bzsXQ7rSaq54uim1LDkNn516XbwtZ4kZtLQhfbnWAZ_g3ecfqMicQhjB9v65o5LW2kYm5PyBi8hbBNDMSLxM7BfZ9CdonjLa2NtJzbGMiESoGS4resyGWI_z1j2bF3M1r8N-wnPjmqMq5im2d6BgManMzPosCzfyqzK-3RDIct47WDKAMYLIug6ae824xmsAz561OlcOAtnRDI8Yo1hhJV6y-CEaTa93LuJQRnkVunCvt57972NeVYPe_7IbgTmiaNr2DhB76A38xFLGia2xfQmJIAwxoK5GazYOdVDoMVoONDQOcG3CJp0Rwob52F4VSSEyMVdTZ1Sed2YBiZ3Xzy9ZZrm6f7hy1kjf1to9N2MSId8KjzcuIB2s6FDoVRZCwRpc3DjsBAhhGrZfRt4Dh-X9iQ8r5nJBAud9w8Sve3iOke8Cdp50knbLi9Zmk5kmZUXEtSgmF0JRv3s1OAjvIDwJ3-X4SSTbBeBXxJuStk1w7bcYUkkf8J6sDsXcFW60VRGQi_PJK2-ENrrDDDyqbP_cX9YNsMFdIpzbawpaQI-_fXc8WOFZVTlpxW9IFWQS7fOZ-fcT6hZUhAYCvAfjN53muAl63GO9uINE1dIm1e5AETdZWYiF3I8Ww20bG7u75l-RXz8stSxGVYuI5-2e6g2K2c_VYXrUqA-DrtglxGnbayjlIw27zp_orUTf4sEAMHJjm0mJsQxM1jb5KddudZrqWrxufMMKJa40MDKs7gtkVV6vf3I6YkEMM7tMKcJA54QJUYeh-sLzwNduWO-mDSh5WzofjsjCLBnzaop2h63fNJMZqibqnK8zalXlE0r9PbJmN-bpBdVnG5t77cqa8hOL_Om8kkXQIdAqih4vkeewA88aEIfUT-bOpf7gzi8D9-vG06g8Ima76CMs_2vQkuyejgZBFxC1ibrm6Fj2BbG7sudOWrStWzWchEgZG5I43U6RE-pbbEQOPHo4wmYlCuRGcrcrMVJ3e5RAgPYcZJWwi6YZqbnJVH9xUnm_E_p7I0iHKgIxQCXO-Z71iRc7XjmGI_Tk-zYLmQlPrwD1QM5mYrgAYVPJCrmY3gbFvqmbGnfFFN4aD5hhPKzBUyZf7J2GX1vnzxtzC28OKKZNK3FeNjpPe697rBWMAj7vLbT-qupSowFnSE0SdWj5Im3fkoVgQ95l-lHpZc3U1kRPhNwFfdtk1JXhpF6S7R2Q0EROGVOmw1V1ShIAI5soZKZ4yTJ8Rklb-auJGcHbtUVx3_0NRzXeDVHhPXJTaQd4dFG641eNIrpN-DWtHH2TCSRYYfZphckqU-jI_igCpXCjTfnNHrhRWGtnuM2zaei2kITskuSkmdsd_DsK652unsn6zuK_Qoz0wwSWUPPNj9ar5MSkjAKFBa0Tk-jww1Cnvp1SyUAxdwgIMfZeAonk_5WptJIG_rV7wgkUlSKP3IMGrAW285sFw6F6xKWFKdPDldzYZiEeL9wE7VUu5uwVVT0JZ5BU8-GXRMm7ZrGFn3Rm5157ugZYrLd4Xnb-6s1HaorM_yLsGkYUByV9Xbd9VBogOG1dv0wueOuEEuVG0kvmUpQwHZ-RNnvbMByA=="
+          },
+          "time": {
+            "created": 1798703463895,
+            "completed": 1798703463897
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_f944d22a1119414a85fe0fa20a511d03",
+          "name": "read",
+          "executed": false,
+          "native": {
+            "itemId": "fc_0bc7b80a1270c788016b360967cd7487d2a7e718f73ad5bff3"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "path": "core/identityprovider/convert.go",
+              "offset": 30,
+              "limit": 48
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Read file core/identityprovider/convert.go, lines 30-77\n30: func ConfigToStore(providerType apipb.IdentityProvider_Type, config *apipb.IdentityProviderConfig) *storepb.IdentityProviderConfig {\n31: \tif providerType != apipb.IdentityProvider_OAUTH2 {\n32: \t\treturn nil\n33: \t}\n34: \toauth2Config := config.GetOauth2Config()\n35: \tif oauth2Config == nil {\n36: \t\treturn &storepb.IdentityProviderConfig{}\n37: \t}\n38: \tfieldMapping := oauth2Config.GetFieldMapping()\n39: \treturn &storepb.IdentityProviderConfig{\n40: \t\tConfig: &storepb.IdentityProviderConfig_Oauth2Config{\n41: \t\t\tOauth2Config: &storepb.OAuth2Config{\n42: \t\t\t\tClientId:     oauth2Config.ClientId,\n43: \t\t\t\tClientSecret: oauth2Config.ClientSecret,\n44: \t\t\t\tAuthUrl:      oauth2Config.AuthUrl,\n45: \t\t\t\tTokenUrl:     oauth2Config.TokenUrl,\n46: \t\t\t\tUserInfoUrl:  oauth2Config.UserInfoUrl,\n47: \t\t\t\tScopes:       oauth2Config.Scopes,\n48: \t\t\t\tFieldMapping: &storepb.FieldMapping{\n49: \t\t\t\t\tIdentifier:  fieldMapping.GetIdentifier(),\n50: \t\t\t\t\tDisplayName: fieldMapping.GetDisplayName(),\n51: \t\t\t\t\tEmail:       fieldMapping.GetEmail(),\n52: \t\t\t\t\tAvatarUrl:   fieldMapping.GetAvatarUrl(),\n53: \t\t\t\t},\n54: \t\t\t},\n55: \t\t},\n56: \t}\n57: }\n58: \n59: // FromStore converts a stored identity provider for the API. It keeps the\n60: // client secret; a response must clear it.\n61: func FromStore(provider *storepb.IdentityProvider) *apipb.IdentityProvider {\n62: \tif provider == nil {\n63: \t\treturn nil\n64: \t}\n65: \tresult := &apipb.IdentityProvider{\n66: \t\tName:             NamePrefix + provider.Uid,\n67: \t\tTitle:            provider.Name,\n68: \t\tIdentifierFilter: provider.IdentifierFilter,\n69: \t\tType:             apipb.IdentityProvider_Type(apipb.IdentityProvider_Type_value[provider.Type.String()]),\n70: \t}\n71: \tif provider.Type == storepb.IdentityProvider_OAUTH2 {\n72: \t\toauth2Config := provider.GetConfig().GetOauth2Config()\n73: \t\tfieldMapping := oauth2Config.GetFieldMapping()\n74: \t\tresult.Config = &apipb.IdentityProviderConfig{\n75: \t\t\tConfig: &apipb.IdentityProviderConfig_Oauth2Config{\n76: \t\t\t\tOauth2Config: &apipb.OAuth2Config{\n77: \t\t\t\t\tClientId:     oauth2Config.GetClientId(),\n[Output truncated. Continue reading with offset: 78]"
+              }
+            ],
+            "metadata": {
+              "truncated": true
+            }
+          },
+          "time": {
+            "created": 1798703463899,
+            "ran": 1798703463913,
+            "completed": 1798703463919
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "a2113da1c0714dab2fb428b4fd8cbaa2f4ad58bf",
+        "end": "a2113da1c0714dab2fb428b4fd8cbaa2f4ad58bf",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_0bc7b80a1270c788016b36095dabc087d2a262e19d5a63c2ca",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 3171,
+        "output": 33,
+        "reasoning": 193,
+        "cache": {
+          "read": 30937,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cb14be05001dSl0zrvcsDyrIu",
+      "time": {
+        "created": 1798703463945,
+        "firstToken": 1798703465555,
+        "streamed": 1798703476788,
+        "completed": 1798703476796
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "text",
+          "text": "## Root cause\n\nThere are two inconsistent validation layers:\n\n1. **The web form blocks valid public-client configurations.** In `web/src/components/CreateIdentityProviderDialog.tsx`, `allowConfirmAction` (lines 302–325) disables Save when normalized scopes are empty (line 315), and when creating, when the client secret is empty (lines 320–322). The secret field is also marked required during creation (lines 518–522), and the scopes field is marked required (line 560). So the UI cannot submit a provider with neither value.\n\n2. **The backend accepts the configuration, but rejects it when sign-in starts.** `core/identityprovider/identityprovider.go` validates the client ID and URLs and rejects only *blank scope entries*; it does not require a client secret or at least one scope (lines 42–69). The existing test explicitly confirms that an empty secret and nil scopes pass validation (`core/identityprovider/identityprovider_test.go`, lines 33–39). `CreateIdentityProvider` converts and validates the API request before storing it (`server/api/idp_service.go`, lines 41–51); `core/identityprovider/convert.go` carries the secret and scopes into storage (lines 39–53).\n\n   On callback, the frontend sends the authorization code to `SignIn` (`web/src/pages/AuthCallback.tsx`, lines 94–105). The backend resolves the provider and calls `oauth2.NewIdentityProvider` **before** `ExchangeToken` (`server/api/auth_service_sso.go`, lines 208–217). The constructor requires `clientSecret` and returns an error when it is empty (`provider/idp/oauth2/oauth2.go`, lines 43–56). Consequently, the request fails at provider construction, before the code is exchanged. Empty scopes are not the cause of that backend failure; the missing secret is.\n\n## Affected flow and files\n\n- `web/src/components/CreateIdentityProviderDialog.tsx` — `allowConfirmAction` prevents saving; the secret and scopes fields are presented as required.\n- `server/api/idp_service.go` — `CreateIdentityProvider` accepts the request if shared validation passes.\n- `core/identityprovider/identityprovider.go` — `Validate` permits an absent secret and empty scopes.\n- `core/identityprovider/identityprovider_test.go` — test evidence that public-client configuration passes validation.\n- `core/identityprovider/convert.go` — `ConfigToStore` carries both fields into the stored config.\n- `web/src/pages/AuthCallback.tsx` → `server/api/auth_service_sso.go` → `provider/idp/oauth2/oauth2.go` — callback submits the code; `resolveSSOUser` constructs the provider first; `NewIdentityProvider` rejects an empty secret before `ExchangeToken`.\n\nA related frontend path is `web/src/utils/sso.ts`: `prepareSSOSignIn` builds the authorization URL and joins scopes, so an empty list produces an empty `scope` parameter. That does not explain the backend’s pre-exchange failure, which is specifically the constructor’s mandatory-secret check.",
+          "native": {
+            "itemId": "msg_0bc7b80a1270c788016b3609697e5c87d29fe82e9b694955ec",
+            "phase": "final_answer"
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "a2113da1c0714dab2fb428b4fd8cbaa2f4ad58bf",
+        "end": "a2113da1c0714dab2fb428b4fd8cbaa2f4ad58bf",
+        "files": []
+      },
+      "finish": "stop",
+      "native": {
+        "responseId": "resp_0bc7b80a1270c788016b360968bf8887d28ebae81ae7fd0834",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 840,
+        "output": 646,
+        "reasoning": 0,
+        "cache": {
+          "read": 34105,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cb14f041001pZaGaHnxSYbUAZ",
+      "time": {
+        "created": 1798703476801
+      },
+      "type": "idle",
+      "outcome": "succeeded"
+    }
+  ]
+}
