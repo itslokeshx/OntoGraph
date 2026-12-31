@@ -198,6 +198,9 @@ _CONFIG_MIGRATION_SEGMENTS: tuple[str, ...] = (
     "/migrations/",
     "/migration/",
     "/migrate/",
+    "/alembic/",
+    "/flyway/",
+    "/liquibase/",
 )
 
 _CONFIG_EXTENSIONS: tuple[str, ...] = (
