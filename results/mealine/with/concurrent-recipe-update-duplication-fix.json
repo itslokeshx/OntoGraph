@@ -1,0 +1,1099 @@
+{
+  "info": {
+    "id": "ses_d341bb2acffdHmVjPriCSiMxw6",
+    "projectID": "af2e7a0789b6c893d0e19ed732206e1c3b112126",
+    "agent": "build",
+    "model": {
+      "id": "gpt-6-luna",
+      "providerID": "openai",
+      "variant": "medium"
+    },
+    "cost": 0,
+    "tokens": {
+      "input": 18659,
+      "output": 1086,
+      "reasoning": 505,
+      "cache": {
+        "read": 115715,
+        "write": 0
+      }
+    },
+    "outcome": "succeeded",
+    "time": {
+      "created": 1798717066608,
+      "updated": 1798717161648,
+      "busy": 1798717066657,
+      "idle": 1798717127597,
+      "viewed": 1798717127597
+    },
+    "title": "Concurrent recipe update duplication fix",
+    "permissions": [
+      {
+        "action": "browser",
+        "resource": "*",
+        "effect": "allow"
+      },
+      {
+        "action": "skill",
+        "resource": "browser",
+        "effect": "allow"
+      }
+    ],
+    "location": {
+      "directory": "/home/loki/mealie-ontograph"
+    }
+  },
+  "messages": [
+    {
+      "id": "msg_2cbe44d53001kN9pYON2cAjG6J",
+      "metadata": {
+        "agent": "build",
+        "model": {
+          "providerID": "openai",
+          "modelID": "gpt-6-luna",
+          "variant": "medium"
+        }
+      },
+      "time": {
+        "created": 1798717066673
+      },
+      "text": "Use OntoGraph to investigate this issue.\n\nWhen multiple clients update the same recipe simultaneously, its ingredients, cooking instructions, and notes become duplicated, even when the requests only modify the recipe description.\n\nIdentify the root cause, trace the affected execution path, and implement a robust fix while preserving existing functionality.\n\nAdd and run regression tests to verify the fix.\n\nWork entirely within the local codebase. Do not access external websites or remote repository history.",
+      "type": "user"
+    },
+    {
+      "id": "msg_2cbe44dc7001XI97uUlcoyJUPn",
+      "time": {
+        "created": 1798717066703,
+        "firstToken": 1798717067990,
+        "streamed": 1798717070376,
+        "completed": 1798717070970
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Locating the ontograph**",
+          "native": {
+            "itemId": "rs_02cccccd743d6811016b363e8bd32c87d0a46743e0d2239f61",
+            "reasoningEncryptedContent": "gAAAAABrNj6OdXeQkHmLA9zfxAcgpjXc0EU91WXQ_auTLHm1j0Unzg864z3QJcz799bmZ-ftKZdHchfs7J1TombD39khmoV3rVFvdoY7ah6IaQn2U_QVpNmUzlPc4O7pVH45Q5cxmfxbsbsW0GKaZAQdft64XBPUaEzRbO28L_cNzKsSDCeBfR5Tj4dWI6qXQr4KcKtIFHkWF5f_0jRyXobqVtfHcEWrPFRQmoq4MYzqS16LL3oa6XaLA7nyTOoGqcGb5t1lroe2bw_A8M5Eh6WXkTDB_AUmtJE_0fdHAj74tLB1pqRhHGtnLQ686I8QAmZzIDw9UpXzMvMOJ7MEzL4f4cGE8lzUiqJADAt3jbJx6-ogIbiInvu3F4VwDJLysXx0B_Phu9QZeWpYTPATKVwY1xZjbtUW1r3xgpg9uEh_CV9L9IN-FCL145AqcQ_XP1-HYgosCr_hXTrvkMHgcBqY_wr-bZgDEt37-zjaFhHF-Lve_dRidPNGHhyX_3NmzniV77L3EDxXl1Ud63_ES8GK3KHPCGwJDwTaG9J37f50Iuy6wCy2QguZEHGz34rm61eMrG1Dh931nCNV0YtxZcnRNcTptZvjV83di-PikHRlesXYnW6K5wbdRND1zEltz0ATxUvW_-1iuwvjKARaaOGSvhCaOdpqWXIJktF74ZH0ixswSPx29Qr2atB-oUaaVtIBezeKF8nbRhLuXmD5UISbuN3XZqnw-qsUi3tg4LTo-2BJafkiUXCgBdYCVE733e6wG1Tz_Fa-aynMJEfDzJzXHqoM68JlM_LQwdipSSxqWsmU3q0a6vfme5eQ13fuoNdkXcnPD98sXoomEqfw4vttPZHDCYM9gEmOloXmsvg_-AHSnSEWJ2spJxO2uJdBHKjlw85vlZ-FUznfu3-kMJpevwcmYemWdm5NBIuRW58O5L4b1yJWbzkNJWvMpsH0ek98HSfzbtxyCvrve34fEw8EvEeN2A98dgQ3x0O_NhRpilzv1SlhsONhq67_N9c3pWHrcdjmheciEfLm52aWDCNandNTh2mVp9Kn-yRQPJ4sB_hLDg-OXSgIUTjjy0VHG1zYfaJedw8cHd0pWeo87Od601yD4oWTDMjEstYJHOTlkp8WPYoaOGOF5RGTg74s7c2XPTO4FplnNJHeA3zWBSjGPG-A9t4J_j7gdJOfWt-NXalC0k83O5orsaRby9G78frroAbmbTTJBf2UOQ17wxWqT17WtQ17bRLT7d9LkwuEaqBo9Lu0aqLwiFzvJu_YyniW8MySVEhK8yoaB4nMioM1Qe_iDRbpG3XeqQB4dHqJq1sScRdZ1N0tS3lMLw9gfWndqZCwQ8fz3ErLVO31Z0qc3oF6hlXX9mVeHgtOgjfmtfIcb8NEo5ZKQC2TSVfSFvsWTYnJSjCnxyHfzVd1glDGTqlvRrANL0JXIUiABJPgXJ6qRHDjfrzMTyy2yDV9k_hJTTPVAr5jFvJqf9ezZqOe6RQazAX8tgvgY1kjAH47iU52H8pHfWL0B4uhSQHlfE8N_RW08Nz-1-6agW5_w3juPclLVGsM2LcJTeS7EW5K9qryfOiFaPW05r6KWui0u3Wjkj7gZW1XGBFhjJF8NdokSE_PmdSuhpP0-Wvu2hx02IGjEG6JrfRUHSiNm8QeyAhBIC2zOdu0ljrJkZBzSyc2DWQ70_wbv8s9I0KckmQNU2Z92V1IENEFq_gwUGpeeWAZyp3eed8E4hfyq1Wv_Anle5QTZHUYN5TEyHY7y5HOpT4l9nAw1CAl1bRzLCgw8giGC5LtvRpjoDJLaCf1jvqzA28UQUbO0QmIHAfkyX8rpr2dVqmPVQ574-FbkNjxEccyS7T1t8TpJFDWc3YAb2ZD3wiOhGDoUI_NStJrn4WY1Me4nkbPNbHjx3LC-8QxAcVXcKIFL7MYZunSJ3r_Tykw6i9mucdYVTZEXXRA6j2j1rpRU2QzYtBvxrXQhcecngI066YJzpDnyFSbvK8psHQn0d0zwc3qnZiVVCTyrQM0mB8L_vshigkHcdZN3ngMPYH7EZft73ITjht9Du-ry6Q_tX7Wd50RL7Yai60ohftx32CK7zBh-468KvaSxC3whpMj89ZyecFFrbvs4X9hXOhO177K6XwBNvEt3fjGEN-rhs6r0eGawfNgcdlYn2YhK4gtDvZ11RbkWw4vFF0Xl3asPSKF8m4hJBZKYnXLiv0dPnW-VwBntX5ZiaFdIewhpYrVkt6d6qhN8uKcdCH4l178gsZLRP3FfFU8llF4wfuOFYn8TyWxCPY1Tsjpmp78GKv_CwCD3GCH8e7NATqX22PWcmC6q_2PyfrbiIIG0Gm56ik7HEpjn_-MygJ2k2yRV-C3vbKFtZS04G7CWfUT7HPGt7FLeo6_QN4IHCyQZrH6mFl2dalYmYIqeQAbXOOyq1_k0NEFDI6LA1O5mQdK8KFjiPqY-vMdQKFNEss8OrW0Ktolm3vLOecy2faWgGBfrtIZhD6UHPi_hqZVSc_IQ5tMUPJYgDdlAaOH7fgydvR301bWvKcN8aByKKhl044Q2L3TWPLSUnYzDhnsE6x7OkPHgXGn8qnZ18PLgzHmoWGksifZlyhYiLwtxogy76m2NIxQZV5r53CzCMEfKuQkXqTjwezrSF44A2jltLbsB-j5kYs0w6X_SPA91KSiPwxNVmnJP--mPC88mZzrj-vL5j37R4oY6ltI3O8SESkbyrb5fLuGHZ597eOEMcEPPajzBagqdmNDzHoRxLRNGc4xEUpkbCdaMF17BtK5fY8LwSkR1szyGuZ6yFvyOOSSAVBVaTDYonFku5re"
+          },
+          "time": {
+            "created": 1798717067991,
+            "completed": 1798717070285
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_08862c3ae02344e3b3f7da311fd6c14c",
+          "name": "ontograph_locate_bug",
+          "executed": false,
+          "native": {
+            "itemId": "fc_02cccccd743d6811016b363e8e281887d0b6f4c083df2ec322"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "query": "Concurrent simultaneous recipe update requests that only change description cause ingredients, instructions, and notes duplicated. Find root cause, execution path, implement robust fix and regression tests.",
+              "task_type": "bug",
+              "include_tests": true
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "# Bug Localization (OK, compact_gnn)\n> Partial, compacted, redacted, or stale evidence below; expand missing lines via expand_context if needed to verify root cause or before editing.\n\n## #1 mealie/schema/recipe/recipe.py:401-464 [PRIMARY, PARTIAL, COMPACTED]\n```python\n    def filter_search_query(\n        cls, db_model, query: Select, session: Session, search_type: SearchType, search: str, search_list: list[str]\n    ) -> Select:\n        # ... doc L404-L409 (6 lines): 1. token search looks for any individual exact hit in name, description, ...\n\n        if search_type is SearchType.fuzzy:\n            # The threshold is a connection setting, so set it explicitly for each match rather than\n            # inheriting whatever an earlier query on this connection left behind.\n            session.execute(\n                text(f\"set pg_trgm.word_similarity_threshold = {cls._fuzzy_ingredient_similarity_threshold};\")\n            )\n            ingredient_recipe_ids = (\n                session.execute(\n                    select(RecipeIngredientModel.recipe_id)\n                    .filter(\n                        or_(\n                            RecipeIngredientModel.note_normalized.op(\"%>\")(search),\n                            RecipeIngredientModel.original_text_normalized.op(\"%>\")(search),\n                        )\n                    )\n                    .distinct()\n                )\n                .scalars()\n                .all()\n            )\n\n            session.execute(text(f\"set pg_trgm.word_similarity_threshold = {cls._fuzzy_similarity_threshold};\"))\n            # Match each column on its own and UNION the recipe ids: an OR across these columns and\n            # the ingredient matches can't use the GIN trigram indexes, so every search computed word\n            # similarity against every recipe's name and description.\n            matching_ids = union(\n                select(RecipeModel.id).filter(RecipeModel.name_normalized.op(\"%>\")(search)),\n                select(RecipeModel.id).filter(RecipeModel.description_normalized.op(\"%>\")(search)),\n                select(RecipeModel.id).filter(RecipeModel.id.in_(ingredient_recipe_ids)),\n            )\n            return query.filter(RecipeModel.id.in_(matching_ids)).order_by(\n                # trigram ordering could be too slow on million record db, but is fine with thousands.\n                func.least(\n                    RecipeModel.name_normalized.op(\"<->>\")(search),\n                )\n            )\n\n        else:\n            # An uncorrelated subquery, so the database scans the ingredients once. Fetching the matching\n            # ingredient ids first put thousands of bind parameters into a per-recipe EXISTS.\n            ingredient_recipe_ids = select(RecipeIngredientModel.recipe_id).filter(\n                or_(\n                    *[RecipeIngredientModel.note_normalized.like(f\"%{ns}%\") for ns in search_list],\n                    *[RecipeIngredientModel.original_text_normalized.like(f\"%{ns}%\") for ns in search_list],\n                )\n            )\n\n            return query.filter(\n                or_(\n                    *[RecipeModel.name_normalized.like(f\"%{ns}%\") for ns in search_list],\n                    *[RecipeModel.description_normalized.like(f\"%{ns}%\") for ns in search_list],\n                    RecipeModel.id.in_(ingredient_recipe_ids),\n                )\n            ).order_by(desc(RecipeModel.name_normalized.like(f\"%{search}%\")))\n```\n\n## Other Ranked Files\n#2 mealie/db/models/recipe/instruction.py, #3 mealie/schema/recipe/recipe_ingredient.py, #4 tests/integration_tests/user_recipe_tests/test_recipe_image_assets.py, #5 tests/unit_tests/services_tests/test_enrich_instructions.py\n\n## Links\n- RecipeOut.loader_options (mealie/schema/recipe/recipe.py) -[CALLS]-> IngredientFoodOut.loader_options (mealie/schema/recipe/recipe_ingredient.py)\n- RecipeOut.loader_options (mealie/schema/recipe/recipe.py) -[CALLS]-> IngredientUnitOut.loader_options (mealie/schema/recipe/recipe_ingredient.py)\n\n## Tests\ntests/unit_tests/services_tests/test_enrich_instructions.py, tests/utils/factories.py\n\nNotes: static_edges_only_not_exhaustive, budget_trimmed:impact, budget_trimmed:verification, budget_trimmed:edges\nExpand handles (pass handle=\"...\"): exp_G8wD1on_hQEFDrI2, exp_D-jtW-eYR-msxANE, exp_SkT_HsWPTk2h004u, exp_6_Rdznrzxwa1GqdP, exp__DuwO0Mry2_utuku, exp_VUMpB_042u0CtaHm\n- exp_G8wD1on_hQEFDrI2 [src] mealie/schema/recipe/recipe.py:L465-504 RecipeOut.filter_search_query (following lines)\n- exp_D-jtW-eYR-msxANE [src] tests/unit_tests/services_tests/test_enrich_instructions.py:L78-89 (unexpanded ranked file)\n- exp_SkT_HsWPTk2h004u [src] tests/integration_tests/user_recipe_tests/test_recipe_image_assets.py:L49-89 (unexpanded ranked file)"
+              }
+            ],
+            "metadata": {
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798717070288,
+            "ran": 1798717070326,
+            "completed": 1798717070949
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "52e02e1457cc7d9c30dc512d80a4e29025a94c07",
+        "end": "52e02e1457cc7d9c30dc512d80a4e29025a94c07",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_02cccccd743d6811016b363e8b603087d0b6211580344d71d1",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 8198,
+        "output": 64,
+        "reasoning": 11,
+        "cache": {
+          "read": 0,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cbe45e88001y4hp4zvPOPFGvJ",
+      "time": {
+        "created": 1798717070989,
+        "firstToken": 1798717072686,
+        "streamed": 1798717076674,
+        "completed": 1798717076694
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Expanding Ontograph context**",
+          "native": {
+            "itemId": "rs_02cccccd743d6811016b363e9079c887d0a3452f9deba08248",
+            "reasoningEncryptedContent": "gAAAAABrNj6UYvx_rWAvIKI2hS8Jvc2je5GDhtu2ZDIkqUuifJft3z-fNHwv3raHdIxlh4Mn0HvLJNoUixXOcYrkeevw3a0SB-4w_k_GBK8sT2DTPH3YCnDDR1oTVPXYSRk1XYKgkXugLP24KEdE7vclDMsKFxTZe2Y5ntO52msaXExdb3WEN4IdK6lfvgzZSj1QSjcJ1c-NljoAfItQJe0gxm2SLzRfj8gpzMJ4pVakqKBYE6PX6ZKl3DQHqu2pJSP8NhtKVzl2YcJF2gLoKQ8-pLyVejzDbew7P7XAtKYbBpH38TeMoYc66Rwi52VGkcXeuv18C5tVeziEkj3jCxZASGm2IbjY959Mz-yuwmKXDIWuUJDYwUCLGjqlPt8-2c_b5OXYue-F1zwR2anaK6922rgR-0h275rSd_LAoeepl2w9O2-67yqqcYQoaCJgc5KYA-DKNPfuRYBJE0xeYYSdOnhYp_GCuslPLwuAvSyCFNK9R4vZvVdmYaSw932-BE7YaM3mCEfp73uucPWAOlgFMtl_3aRaM7EFXs6jpRRTejGWtCtSUliqqBnbWGTPOwTEtzt3cUjBGBwp_5NwIJYg87-wDPlDqMp1F_cGzVdeLrD-2B-74nYVvaLb3awjpGw_VrZTZTp9xJjmf0mn_wboVZii1wJs9JBO10SMRG4iDSgTZdQDK1QUSSAaXRaK_BF8L8YeSn04jLPObv1fNwy1cBfqB_BxokyNmBgoipjSU3YKGQSWJeU9W02Q0DXWz9MeXI1-ugrFhU0Wkp7tkaMScGF6TiO06A7kUinLs_BW1RUT4edmAVt75X8dhqoY6AmV9SQRmyDclFpSR8Ew67SdRrt7ZFiUZiBi20Hzi1QQBTSZ5f3vWqiRo8FAMeYMTFuD1GDw-woQYtVBi4NpRNgPtL_fgCb8CS2pI5hqMmqSHQUhhxONWkiiof-PMTBki3ZyxAqV9FVt8iBbgbrNGKLdZB4bwWtn08aGlKp0BacNeCdWpXCGknW90YXXEiAu2ZdttuKq9boM239HRByg4f83s_ZNnz4hnTWAWr88m8lFrdCkPzVXFzFv3nETy9bX9kXhZYIgxJn3knQ0h3qDRJUXGJkexpZFVIJ-vPR4YggLP79iGUyIMgJxPTynR_DG2Fb7zbmuqrABhaY6K3H87FyFFCqQPflUMFYVs-Ix3qVRSx_gYKVohRfbC6TNfGzHwz6cKhS_SnnnkpuK009DqH91bAelqCRo0R5-s68c_OgPVaJsCIEuwr860VTV2viUDY8fsCriQWzv_ZK59D3PVYA10gZck-ZFQ6lRSpiAwodS4f4deUyz15HyJonfMmWDSyNVJfW_I1N0-6w2t3LOgsgMaQDzzVSokNMMj_f8a7uRgXnVV2dzoqQzwj9Qzoc7Hgw2G7K9hfKluU7I45Dlyk8i1cr8Q0BGlN_aY1L0XV5o_lhOxKiy6i4KHJB5PitkhALRCEWgf89vH6SPw2KOw_Q2wzTa0868vwITgS_bj8aJsBgJfJ3yrOK2RZVUOeCnYrHP2iHZO2uablaF5ImD1qDZ3Qjr3HKgA6DgxTFkm-rsjikiiaSu-FgGki_Rj-P3Hw56G5HvRIHNiPCuS6q0mJ_ey19BB4h4w8BxfgdH6_tJWr4R3f7gltojqFF-KkSS1hgJ5GEK90NkPlchBfxIq51Iom-6gCiPxVd-NCOrHJ8svvSimV1Kb8Hg76rerw4kSW7wlm4vTCV5F7NFlOXBITe0ORGUNaB7ya9sg_0K0kgMgKxZzUfLGAlJCCX11ZvfVXXb8LiiiXq0bhs4eWtTYPyhbr3wQOb_ZtSbjJOQXjPf9SxUeLCy0ZbKiNlUB9_aQYnAGD68nOipqLTuXSsUtQndrMDUZ-A9YqVufeeL0kWVDiVf0VW7ZTNs8iRhJS2B6dCPDax6CC34SR5KeK4GYdOk87veI0AjKuac7wMCy5RMRF6Z6YWKdxYQXK2c7jAvhXdRfHaR6Yzl_eZI3Tn8J2INPlPH2EqRx3Lam-ebMRw-nZWpHkBs4DKmI0q0hoUEpK67ierW9fLMS4eSO6_-hu6wV_5IXDs99Gh0e-y5qZlG6BDJGwGm-8j7ab2y54c5Z2RR5rNtcgwKyttFznIhl56yq_kwbCrtTmosyRM2dD3Lk3zYSZ_xzl-fDliACDDtwkRZxsqrljwNUPOBHc6ADujYDMy_qx_F8h0WNl2VXPnbzlTwruS2SuNsHSw-WKJtkij5Ag7Q1cq3m8y3DwtKb0sMCa-imLxWjZ40HBMugCoOjKrMDzC95jUjemhBW95a_1QEBM2w11NkgZEI7E7DLFZTcM6suWRTCD-O6YbIIJubNJC9RBZOAxbeTBdAPF7_lJuS8WvhrkTdab0D51hs4RUUbrnynbXokpLIsC5CqVIuZEb2S1MfA7mXQtA2AqJcL4omTOE4839gKLdktC0xGlQpJK-PAICm05yaNDFw26CigCQOho_VesYS24KyqQ5ivfLUERL4HtNlxFEpLTyKQdlt486zQ3BEzwaoC6YBaoJjjY360Oe0lx5r7jzzt3HjWihxH9_JVlpzXlD-L3tt8FTuJUOcFAahQha8jQ7ll4L9RV3n90I-Vgr0ZynA6WMpjZp0Vy6gXjHrNE1M5g8AE5xGMhIme4Dj82MTQQG3b5Fbvy12nlI94tvhqJmbl4RQbRcHbBdZlr0EaseXB1GutIuKQ0sueh1gNHCIaziUCiVI8kVdewH_UPD8ucd4Wlw7H-WwBAoYlU9vf2qHsdEHNQFx2y7WGbzx8giciy6qI5_B_lEO2dunq9w1kLnC3L5hh17N8Rd-BhYnjJpCTM4qp4FmFXV8-QaK_WouUBn72Lv64QszZCFvi9kb0ZZt_NSHaLR6sEeGt0audIdd0xnvtBYqaToEYPSDGJncwS2eKopUy1JSiZqyYNunOpJqfgxuRgPHsOe0he83vSrPAKndLoAntoul-aSBvIurgpcjhrzLMHPJ450CHhQF-Ug53s2WpJuDo_oHWG50puyWe74P3lGweSfV_GEsrshpH-YDdvCn-fmuFxj3ISumzEVGepArq7kppcCdkyKtXnkGwuM5kR7i87jsiSKcpEea3nhGFpDhGSAmZsA1qUcOnyKWT7d-3ozb2lbJvWnQaL7Dmr7gHARNcSX-IZFEtU7huHZ_20OqYOTgAv-ouIVRW4OgqAybh0g9uXfAYQ3Fzj0CluPCZA-aR7DXPShZDT4f43Ft67qZLiIsb0Pxh-xsBi6L_mhdgqwkwXitDoxUIG9i0tfhgw1evomv6vOZlLKzoxkVRDl-G35Do-uWEzarkB0DtLTlHjwm5W1jgAydxpaaGuwQA6pKrgo9Xw0jLFttNbcbBzwP1bfpBXXyVY5ZICnEAy9XiUxzpWcoy9llDKo_18JYw34lqZqrd2tl7T0CWPd5oF1UUbpjVY4L821h8VIR6ewxwXQ0bTzTS5brsKbvXxJnQdGVVP6ybuXJgJNVL9J0cuUCR-JFD4OcbEQOiqvbS0h3WRWirsj3wvOc072EGd52WuLVyjGsVPCf9kPWFDjVg63aUt_T5qjTo2AuRHwvQ3gGg3c5dQLBboDO"
+          },
+          "time": {
+            "created": 1798717072688,
+            "completed": 1798717076613
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_46fecfb330d74b18b4fd6352ece69c13",
+          "name": "ontograph_expand_context",
+          "executed": false,
+          "native": {
+            "itemId": "fc_02cccccd743d6811016b363e947d5487d0840f2e1ee1004ff2"
+          },
+          "state": {
+            "status": "error",
+            "input": {
+              "text": "recipe update API path persistence update ingredients instructions notes concurrent update duplicated",
+              "budget": "balanced"
+            },
+            "error": {
+              "type": "tool.execution",
+              "message": "# Status: INVALID_INPUT\nError: Provide \"handle\" (or \"ids\"). Example: {\"handle\": \"exp_...\"}\nHint: check required tool arguments and retry"
+            }
+          },
+          "time": {
+            "created": 1798717076615,
+            "ran": 1798717076627,
+            "completed": 1798717076635
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "52e02e1457cc7d9c30dc512d80a4e29025a94c07",
+        "end": "52e02e1457cc7d9c30dc512d80a4e29025a94c07",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_02cccccd743d6811016b363e8f862087d0bb6a6aad7d4d54b9",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 1154,
+        "output": 38,
+        "reasoning": 47,
+        "cache": {
+          "read": 8195,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cbe474e10012NtoSTf30PhOKn",
+      "time": {
+        "created": 1798717076709,
+        "firstToken": 1798717078158,
+        "streamed": 1798717081770,
+        "completed": 1798717081957
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Inspecting grep results**",
+          "native": {
+            "itemId": "rs_02cccccd743d6811016b363e960bbc87d0b311b9c47a0e02aa",
+            "reasoningEncryptedContent": "gAAAAABrNj6ZWJ7fZcSQxPe599JCViSmFTwIg5XVEVsYETYGVuAsCSzq3d2STA-szHYZ0MNvqypvE6P4KiI12OJSqRlwMYV3T0gFiFQ_RQtiOvS0J4_a1jydgHAAO92IeLNuEKF13Vfrg2PkeIDCoMV6V_Ydi5IvUFAa7RJMIKgL6iRnNDRcPNKBlr7_36UOIAbDjzLMawsZYNmviNPIF09cjPFw7Fjn-W2AROFkawQs7R4b7AJfv8FrO2TeLaWCr6-j5IAKdTSa8Mmw6VoPoOIWKN4SWeL6CBlQugpEzkkqIl3JZeNPAOCwV4Ngyz-dHvbEqWoISsysQQgFNhqP_oAj-6q9tYYDh562SiPF1aIrgA7kuncFnEnmYAyAIUgRrQneJO7hy5rz_LyqrHs2eCqK5SrLuXe7beVe37yIS5WFWMZbqZiyPPNtrRaDoePDO1SigD-0F8dHcvBsT7_21FoBBEYn-ni2Wo8P-o-sMv1b6pnkvk8i9TTpZBCbElbtV9e0jfwCgBS5YjWEniTipWfc_2FMvMARRmnSDrrILLII1zaJmHyW3j_uFPBfK1a4qRJWwflSea3SLk3IAV61QdDHJdLfuno6MtJ52wdVGKoMkMpdG_Kq2xYf14WfnirTsvhJcLd2uA-9FQfVz37Gd48pdq_nlJQz20sg1Us9yVkwJwKjAziy8I0UFB3ssX2fGv3j-jGqo2LszEJiQYD5ny5RqEmBNAgCSBUZcFXPXBQXOWqvPBjvbe_G6hjPftr94Q9gjJzP0UXK-QeSZ0scHYgXvWUz8Qw3PFtFwcR73yD5bisgzu5MgB4rYIsuYNbKMJQHDTjMnKFdWxQRK57NUjew-Nzd0TvfJ7S-dbqi5KpX7rq4K7GS7eYtZJ_H43Q9zeStiATZbYYjoR9L2Ozi3GC9N4j6Mk5bHX6gLvMjmYJCbB9dbL4KvR9Una7RuOwRokuTiaVYdFZpvbhkxeKUpXEO3LSLlF2WtL5tir9Idqj9fYMgNP2xrqtY6wDmtARcgQCAJYDRAjTkg6a81G2fz83dQQzR3FAY9qQ9tsR5zY4hweKrDwpZ8KsKBsClnbs5C-gecr4_Mpfwu7L4bAU9dLSD5ecUnvnTZw3GkXFxTPP7HVn8UaouIfuzWz7sC_O7wHCgYTCQLaO-9Mz4CST4Gc0qw5hmugtTstvahc5yrzHXp0PZLiRHXmsZqtWSZtC2uTw7pJuXnDq2rkD8M303Uunp6FYoYoDKvPThcXCOe8FYvVNIy52y0yfg6DnLvxPmrj3SlfjJAdpy2BMnMWaGm40YTy9yEB_Nzbv6YRd1lCZI59jW_EZKsJF3XNV8BW44jx5Xe14jhkaBqTcGh5tNwiULQop64yF4aLYzWZCbpxLfhXjnew0sSI955YpWar-i44cj4qPmmVfnNnqa5Ll3pnkbX4P9lNG07zQaQ9q_Hi5KTVTxcgXelSv5cE9Uwd4mHXD4_RSsRqycIM2KzDXsfx-S0zI-q6J8XCBHB-jOJIsecRxFiQYMMQcKKQXGAtYQg83i1EJgDJVZP5DiPYbDrcRSXlhb3t50TzQLAvny7f4x7FN4rr3Ch8WIN6WS3WVZGO8Ass7IQf2rSaaeSi0lc0tTr_FhD1iyh6JPVuXjT_AMHiFvIb41LWjsk-_RIXoYyl0eR-yM_GQIG75ty1-YyOEkzCx1GbEFFHrPDhDPjJ_tIjepFHLYo2MCu5Y92nVnST5kCFARwyP19DAAbzD_DRWw2YxOGPT2yvt02lERaGL6RAUkaqvOP31fR4G0iETQ25IJmAIqVFftvCmz65mw0539Qyrsh1qm4Ej8Dbbh4CXNMfea6joGOyPJfQ9wx2XOdmCsEqv7hiTcOX3k_0swuPSEwH1OkgtRLnERjyScLKsJXwwBmaToyyKmmUVbKw4MK1F5Ke0KRZy_fnB_XGnBAgAQTv0A_mHXaZrO3iX1wwZj60HBbk-llOBjPnjmM0M_BaujVpB9VTZz7ym5TBzwpOENrvn5ymQMUX4IjswfD64E8DcBUky4kA3qaYUMy9UK1jZ8HTCAgT_zeeBi5WnejWXapFhcF_-7WRt1ReZZzmFs5ANSrMNUiWG9AMCWWRbxz3xduSEfau63DpTDz04KevXn2iJLLPD6ZknzLOPGZBsA1iZVbieBNaYcjihEpQno0PLu9IM5USjROI4rCq2AYAcQg0zkdtL_cBvW0GY6QctO0lnNZ3tR5MUbf06f1elOI42mbmFMUM33OX7Z1cfwWw4hSaXtzTJI6bc6e8fMTHwF_MqUlzr5xXHGXZZOsuLAHmEnkxgvK8svBvpsl3a1qevH0fJxDGnuwi4AkYMaLBKCTW1Q3l-e631zncrPkseCOJznj4N0sflgSMoZfO8ZcwzPi1MWDiBNr674xyYrPNoCxIBBEl4lxxGLZpIVTwJt044CbF_RczwXExnIShqiMjC-AXWwNZ_wL4c0d0KHKaER7l-JOV85QN9Tq0lxkSm0DDUSDirwTH5POtZFjYNP9fT2CUcxluho4znloRhyWA_yhCIsYO_5qL5rVPIGk24H3RpgZj6kwRM366C4rwk0gy6nyIwBlreYQLDWvnkNjsNH07nyHb8T2QlNLr7jpQuGfRwnxQK2kBuQ7kjkYkRhfF-rAeCuvdyN5S3_VQ38Iipoz7kaatGThfvqW74jiH3R_wWjxzQsqlM3sqZwCaUW3S48q0OKg-usP_G71X7tAdR01QipLgP-1kPGrFmp1SrPSW9avAztectqN8zWDmItt9mKx2dal_RFiPon8iwBxrLZA-whfM_tokb5GkIIk_Y-RUMTki5DDzRiZsDaXa0Byqrk9uA-jGar1l9jTIN0sAGo5TgkQRw8qR0trq5sQGFVb7eoA54uPajai5i9ESQz8nTt24FPbPDpIDs_14329ozzt1u5Azf2v7ZQEm5jDP0cyPlzDmmy6mFvj72IyrxF0NHmh_ZQsvQx7c7-J9r12eSFV0LHF-dDcocic5ppyjcLq2Ll6CXpCSNTKyxjIipUMzlYA6ioWQIXh1_4evzv33WrnW5WzIna3rwn2ziNAMMRARPSHzhCw5BbKxWzHg3vzmtAkwQILKWfTx6uWg0OBxZU6ZAaA3JUz4zx7q6ICUDj9WrvINnmhpU-lI1u-TMBMAEnNzieAEyPvd-Rt_NSc9hlEdiUg9Mca2cVQ_j2naOGyDV5LJfyRid4zsk8BkprHJi5_c0H-UiIuDUw1bMPyROA-q6u9puf6GoBrCjR701BO4dEj9nU8s9OhevcXNoeFtho1bioVYvSoolhmNesDnuwImZe_pFiQmsMjX_Gyww3kxs7aGqL0uT6p2YXOLDZIiqacGv2-YpTr9tAgc1N5-jNNutakt_4fxg="
+          },
+          "time": {
+            "created": 1798717078160,
+            "completed": 1798717081698
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_f9affcbec985496d81b2449c3b822b8b",
+          "name": "grep",
+          "executed": false,
+          "native": {
+            "itemId": "fc_02cccccd743d6811016b363e998ad887d0adf09bc4ff3da900"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "pattern": "Recipe.*Update|update_recipe|def update",
+              "path": "mealie",
+              "include": "*.py",
+              "limit": 80
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "# Search Results (80 matches across 42 files query='Recipe.*Update|update_recipe|def update')\nmealie/services/recipe/recipe_service.py (6 hits, +3 more):\n  L769: def update_one(self, slug_or_id: str | UUID, update_data: RecipeDraft) -> RecipeOut:\n  L792: def update_recipe_image(self, slug: str, image: bytes, extension: str):\n  L822: def update_last_made(self, slug_or_id: str | UUID, timestamp: datetime | None) -> RecipeOut:\nmealie/routes/recipe/recipe_crud_routes.py (5 hits, +2 more):\n  L733: def update_one(self, slug: str, data: RecipeDraft):\n  L756: def update_many(self, data: list[RecipeDraft]):\n  L829: def update_last_made(self, slug: str, data: RecipeLastMade):\nmealie/routes/households/controller_shopping_lists.py (4 hits, +1 more):\n  L136: def update_many(self, data: list[ShoppingListItemUpdateBulk]):\n  L142: def update_one(self, item_id: UUID4, data: ShoppingListItemUpdate):\n  L207: def update_one(self, item_id: UUID4, data: ShoppingListUpdate):\nmealie/services/household_services/household_service.py (3 hits):\n  L9: from mealie.schema.household.household import HouseholdRecipeCreate, HouseholdRecipeUpdate\n  L82: def set_household_recipe(self, recipe_slug: str | UUID, data: HouseholdRecipeUpdate) -> HouseholdRecipeSummary...\n  L91: updated_data = existing_household_recipe.cast(HouseholdRecipeUpdate, **data.model_dump())\nmealie/db/models/users/user_to_recipe.py (3 hits, +2 more):\n  L36: def update_recipe_rating(session: Session, target: UserToRecipe):\n[OntoGraph: compacted 80 matches across 42 files -> showing top 13 in 5 files (37 files, 67 matches omitted); narrow pattern or pass path filter. Recovery: `ontograph recover trun_Urv76JMrOfI_02iRj9F9JQ --session ses_d341bb2acffdHmVjPriCSiMxw6` (full; no rerun)]"
+              }
+            ],
+            "metadata": {
+              "matches": 80,
+              "truncated": true,
+              "ontograph_compressed": true
+            }
+          },
+          "time": {
+            "created": 1798717081734,
+            "ran": 1798717081739,
+            "completed": 1798717081946
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_0109eb0f64384d379f22ae3fff1cfc1f",
+          "name": "glob",
+          "executed": false,
+          "native": {
+            "itemId": "fc_02cccccd743d6811016b363e998bfc87d0929264bcfddbcd57"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "pattern": "**/*recipe*test*.py",
+              "path": "tests",
+              "limit": 100
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "No files found"
+              }
+            ],
+            "metadata": {
+              "count": 0,
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798717081741,
+            "ran": 1798717081744,
+            "completed": 1798717081762
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "52e02e1457cc7d9c30dc512d80a4e29025a94c07",
+        "end": "52e02e1457cc7d9c30dc512d80a4e29025a94c07",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_02cccccd743d6811016b363e9597d487d097660c7e7bdebeb9",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 156,
+        "output": 85,
+        "reasoning": 19,
+        "cache": {
+          "read": 9346,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cbe4896f001g3YA0HnSipFecl",
+      "time": {
+        "created": 1798717081970,
+        "firstToken": 1798717085096,
+        "streamed": 1798717085144,
+        "completed": 1798717085351
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "tool",
+          "id": "call_81af9b53fb6242fdbf370575b0993c44",
+          "name": "read",
+          "executed": false,
+          "native": {
+            "itemId": "fc_02cccccd743d6811016b363e9b23c887d0856ac2f23d53117a"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "path": "mealie/services/recipe/recipe_service.py",
+              "offset": 730,
+              "limit": 130
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Read file mealie/services/recipe/recipe_service.py, lines 730-858\n730:                 ref for ref in instruction.ingredient_references if ref.reference_id in current_ingredient_reference_ids\n731:             ]\n732: \n733:         return update_data\n734: \n735:     def _remove_non_existent_note_references(self, update_data: RecipeDraft) -> RecipeDraft:\n736:         \"\"\"Removes the references to notes from steps when the note no longer exists on the recipe.\"\"\"\n737: \n738:         current_note_reference_ids = {note.reference_id for note in update_data.notes}\n739: \n740:         for instruction in update_data.recipe_instructions:\n741:             instruction.note_references = [\n742:                 ref for ref in instruction.note_references if ref.reference_id in current_note_reference_ids\n743:             ]\n744: \n745:         return update_data\n746: \n747:     def _resolve_ingredient_sub_recipes(self, update_data: RecipeDraft) -> RecipeDraft:\n748:         \"\"\"Resolve all referenced_recipe slugs to IDs within the current group.\"\"\"\n749:         if not update_data.recipe_ingredient:\n750:             return update_data\n751: \n752:         for ingredient in update_data.recipe_ingredient:\n753:             if ingredient.referenced_recipe:\n754:                 ref = ingredient.referenced_recipe\n755:                 # If no id, resolve by slug\n756:                 if not ref.id and ref.slug:\n757:                     recipe = self.group_recipes.get_by_slug(self.user.group_id, ref.slug)\n758:                     if not recipe:\n759:                         raise exceptions.NoEntryFound(f\"Referenced recipe '{ref.slug}' not found in this group\")\n760:                     ref.id = recipe.id\n761:                 # If id is provided, verify it belongs to this group\n762:                 elif ref.id:\n763:                     recipe = self.group_recipes.get_one(ref.id, key=\"id\")\n764:                     if not recipe:\n765:                         raise exceptions.NoEntryFound(f\"Referenced recipe with id '{ref.id}' not found in this group\")\n766: \n767:         return update_data\n768: \n769:     def update_one(self, slug_or_id: str | UUID, update_data: RecipeDraft) -> RecipeOut:\n770:         recipe = self._pre_update_check(slug_or_id, update_data)\n771: \n772:         # A PUT replaces the whole recipe, so a body that omits the name would blank it out.\n773:         # Nothing downstream can cope with that, so reject it before the update rather than\n774:         # failing deeper in. This runs after the checks above so that a missing or forbidden\n775:         # recipe still answers 404 or 403 regardless of what the body contains.\n776:         if not update_data.name:\n777:             raise exceptions.MissingRequiredData(\"Recipe name is required\")\n778: \n779:         update_data = self._preserve_omitted_image(recipe, update_data)\n780:         update_data = self._remove_non_existent_ingredient_references(update_data)\n781:         update_data = self._remove_non_existent_note_references(update_data)\n782:         update_data = self._resolve_ingredient_sub_recipes(update_data)\n783:         update_data = self._validate_reassignment(recipe, update_data)\n784: \n785:         # Only write fields sent by the client. RecipeDraft defaults omitted\n786:         # nested collections to [], and serializing all defaults rebuilds child\n787:         # rows on every scalar-only update (racing PUTs can duplicate them).\n788:         new_data = self.group_recipes.update(recipe.slug, update_data.model_dump(exclude_unset=True))\n789:         self.check_assets(new_data, recipe.slug)\n790:         return new_data\n791: \n792:     def update_recipe_image(self, slug: str, image: bytes, extension: str):\n793:         recipe = self.get_one(slug)\n794:         if not self.can_update([recipe.slug]):\n795:             raise exceptions.PermissionDenied(\"You do not have permission to edit this recipe.\")\n796: \n797:         data_service = RecipeDataService(recipe.id)\n798:         data_service.write_image(image, extension)\n799: \n800:         return self.group_recipes.update_image(slug, extension)\n801: \n802:     def delete_recipe_image(self, slug: str) -> None:\n803:         recipe = self.get_one(slug)\n804:         if not self.can_update([recipe.slug]):\n805:             raise exceptions.PermissionDenied(\"You do not have permission to edit this recipe.\")\n806: \n807:         data_service = RecipeDataService(recipe.id)\n808:         data_service.delete_image()\n809: \n810:         self.group_recipes.delete_image(slug)\n811:         return None\n812: \n813:     def patch_one(self, slug_or_id: str | UUID, patch_data: RecipeDraft) -> RecipeOut:\n814:         recipe = self._pre_update_check(slug_or_id, patch_data)\n815: \n816:         patch_data = self._validate_reassignment(recipe, patch_data)\n817:         new_data = self.group_recipes.patch(recipe.slug, patch_data.model_dump(exclude_unset=True))\n818: \n819:         self.check_assets(new_data, recipe.slug)\n820:         return new_data\n821: \n822:     def update_last_made(self, slug_or_id: str | UUID, timestamp: datetime | None) -> RecipeOut:\n823:         # we bypass the pre update check since any user can update a recipe's last made date, even if it's locked,\n824:         # or if the user belongs to a different household\n825: \n826:         household_service = HouseholdService(self.user.group_id, self.user.household_id, self.repos)\n827:         household_service.set_household_recipe(slug_or_id, HouseholdRecipeUpdate(last_made=timestamp))\n828: \n829:         return self.get_one(slug_or_id)\n830: \n831:     def delete_one(self, slug_or_id: str | UUID) -> RecipeOut:\n832:         recipe = self.get_one(slug_or_id)\n833:         resp = self.delete_many([recipe.slug])\n834:         return resp[0]\n835: \n836:     def delete_many(self, recipe_slugs: list[str]) -> list[RecipeOut]:\n837:         if not self.can_delete(recipe_slugs):\n838:             if len(recipe_slugs) == 1:\n839:                 msg = \"You do not have permission to delete this recipe.\"\n840:             else:\n841:                 msg = \"You do not have permission to delete all of these recipes.\"\n842:             raise exceptions.PermissionDenied(msg)\n843: \n844:         data = self.group_recipes.delete_many(recipe_slugs)\n845:         for r in data:\n846:             try:\n847:                 self.delete_assets(r)\n848:             except Exception:\n849:                 self.logger.exception(f\"Failed to delete recipe assets for {r.slug}\")\n850: \n851:         return data\n852: \n853:     # =================================================================\n854:     # Recipe Template Methods\n855: \n856:     def render_template(self, recipe: RecipeOut, temp_dir: Path, template: str) -> Path:\n857:         t_service = TemplateService(temp_dir)\n858:         return t_service.render(recipe, template)"
+              }
+            ],
+            "metadata": {
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798717085097,
+            "ran": 1798717085110,
+            "completed": 1798717085325
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_5a7ad3110c30499a949fd8413ec87cfb",
+          "name": "read",
+          "executed": false,
+          "native": {
+            "itemId": "fc_02cccccd743d6811016b363e9cf56487d092d44af10cbefe66"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "path": "mealie/routes/recipe/recipe_crud_routes.py",
+              "offset": 700,
+              "limit": 95
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Read file mealie/routes/recipe/recipe_crud_routes.py, lines 700-794\n700:                 household_id=new_recipe.household_id,\n701:                 message=self.t(\n702:                     \"notifications.generic-created-with-url\",\n703:                     name=new_recipe.name,\n704:                     url=urls.recipe_url(self.group.slug, new_recipe.slug, self.settings.BASE_URL),\n705:                 ),\n706:             )\n707: \n708:         return new_recipe.slug\n709: \n710:     @router.post(\"/{slug}/duplicate\", status_code=201, response_model=RecipeOut)\n711:     def duplicate_one(self, slug: str, req: RecipeDuplicate) -> RecipeOut:\n712:         \"\"\"Duplicates a recipe with a new custom name if given\"\"\"\n713:         try:\n714:             new_recipe = self.service.duplicate_one(slug, req)\n715:         except Exception as e:\n716:             self.handle_exceptions(e)\n717: \n718:         if new_recipe:\n719:             self.publish_event(\n720:                 event_type=EventTypes.recipe_created,\n721:                 document_data=EventRecipeData(operation=EventOperation.create, recipe_slug=new_recipe.slug),\n722:                 group_id=new_recipe.group_id,\n723:                 household_id=new_recipe.household_id,\n724:                 message=self.t(\n725:                     \"notifications.generic-duplicated\",\n726:                     name=new_recipe.name,\n727:                 ),\n728:             )\n729: \n730:         return new_recipe\n731: \n732:     @router.put(\"/{slug}\", response_model=RecipeOut)\n733:     def update_one(self, slug: str, data: RecipeDraft):\n734:         \"\"\"Updates a recipe by existing slug and data.\"\"\"\n735:         try:\n736:             recipe = self.service.update_one(slug, data)\n737:         except Exception as e:\n738:             self.handle_exceptions(e)\n739: \n740:         if recipe:\n741:             self.publish_event(\n742:                 event_type=EventTypes.recipe_updated,\n743:                 document_data=EventRecipeData(operation=EventOperation.update, recipe_slug=recipe.slug),\n744:                 group_id=recipe.group_id,\n745:                 household_id=recipe.household_id,\n746:                 message=self.t(\n747:                     \"notifications.generic-updated-with-url\",\n748:                     name=recipe.name,\n749:                     url=urls.recipe_url(self.group.slug, recipe.slug, self.settings.BASE_URL),\n750:                 ),\n751:             )\n752: \n753:         return recipe\n754: \n755:     @router.put(\"\", response_model=list[RecipeOut])\n756:     def update_many(self, data: list[RecipeDraft]):\n757:         updated_by_group_and_household: defaultdict[UUID4, defaultdict[UUID4, list[RecipeOut]]] = defaultdict(\n758:             lambda: defaultdict(list)\n759:         )\n760:         for recipe in data:\n761:             r = self.service.update_one(recipe.id, recipe)  # type: ignore\n762:             updated_by_group_and_household[r.group_id][r.household_id].append(r)\n763: \n764:         all_updated: list[RecipeOut] = []\n765:         if updated_by_group_and_household:\n766:             for group_id, household_dict in updated_by_group_and_household.items():\n767:                 for household_id, updated_recipes in household_dict.items():\n768:                     all_updated.extend(updated_recipes)\n769:                     self.publish_event(\n770:                         event_type=EventTypes.recipe_updated,\n771:                         document_data=EventRecipeBulkData(\n772:                             operation=EventOperation.update, recipe_slugs=[r.slug for r in updated_recipes]\n773:                         ),\n774:                         group_id=group_id,\n775:                         household_id=household_id,\n776:                     )\n777: \n778:         return all_updated\n779: \n780:     @router.patch(\"/{slug}\", response_model=RecipeOut)\n781:     def patch_one(self, slug: str, data: RecipeDraft):\n782:         \"\"\"Updates a recipe by existing slug and data.\"\"\"\n783:         try:\n784:             recipe = self.service.patch_one(slug, data)\n785:         except Exception as e:\n786:             self.handle_exceptions(e)\n787: \n788:         if recipe:\n789:             self.publish_event(\n790:                 event_type=EventTypes.recipe_updated,\n791:                 document_data=EventRecipeData(operation=EventOperation.update, recipe_slug=recipe.slug),\n792:                 group_id=recipe.group_id,\n793:                 household_id=recipe.household_id,\n794:                 message=self.t(\n[Output truncated. Continue reading with offset: 795]"
+              }
+            ],
+            "metadata": {
+              "truncated": true
+            }
+          },
+          "time": {
+            "created": 1798717085112,
+            "ran": 1798717085114,
+            "completed": 1798717085339
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_5f1ed76fdc19478db95179b4c4a780a7",
+          "name": "grep",
+          "executed": false,
+          "native": {
+            "itemId": "fc_02cccccd743d6811016b363e9cf56487d0a6a0fcbd247a617e"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "pattern": "instructions|recipe_ingredients|notes",
+              "path": "mealie/services/recipe/recipe_service.py",
+              "limit": 70
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Found 5 matches\n/home/loki/mealie-ontograph/mealie/services/recipe/recipe_service.py:\n  Line 577:         draft.recipe_instructions = list(map(replace_recipe_step, old_recipe.recipe_instructions))\n\n  Line 728:         for instruction in update_data.recipe_instructions:\n\n  Line 736:         \"\"\"Removes the references to notes from steps when the note no longer exists on the recipe.\"\"\"\n\n  Line 738:         current_note_reference_ids = {note.reference_id for note in update_data.notes}\n\n  Line 740:         for instruction in update_data.recipe_instructions:\n"
+              }
+            ],
+            "metadata": {
+              "matches": 5,
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798717085116,
+            "ran": 1798717085121,
+            "completed": 1798717085136
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "52e02e1457cc7d9c30dc512d80a4e29025a94c07",
+        "end": "52e02e1457cc7d9c30dc512d80a4e29025a94c07",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_02cccccd743d6811016b363e9a858887d081c49d27c58e6e77",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 615,
+        "output": 116,
+        "reasoning": 0,
+        "cache": {
+          "read": 9499,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cbe496b2001uNGVt1HYjgnX4e",
+      "time": {
+        "created": 1798717085367,
+        "firstToken": 1798717086865,
+        "streamed": 1798717090564,
+        "completed": 1798717090831
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Inspecting git status**",
+          "native": {
+            "itemId": "rs_02cccccd743d6811016b363e9ec13c87d0938d4049589d6664",
+            "reasoningEncryptedContent": "gAAAAABrNj6isqxLqNxTJ3LLQZnWspnzIY9DnKAxxo8qwFrD9pMUWi3XxzIntUjn6BtMGtFd8tSdSb45NlMmDL4EBKkZNo6waaE3hliqX3aJSi-I8SizpWBhalNpVVs700mrJ7X0nKL3Ty_-ZUlyB_sD0gMKX2JUW8_RF53ZVsBEdBkRYALBqutER1qvwwG8GZ_TJGK6pcE4ZnnrccK4fUTQJ96C2HNCncR1PvC7htZ-N2QcOPtASKYPQRcLI-cvvbFZD-MgMUz-LnGDbsONJq9bxEsjXGChBuP1FkReAi0f_7BzuVMRDim8nQARKFmedRaryt-CxlSyHdX2-w6K1dSDGJvfRKfe7mwC89EJtOWt20OFp3M2iXx6TNnCy5upc8AkZXoRZE1xP6JhOdctps3V1SjTFvxB7kJsAYotObUrJraoK7nhZ79bHMVvqS9k4m-VQ43AZ9Ipf8Kn3ZBWZUGdaAQ3ucCLrcZBPTD6kgEw2ZlakJssKyGGUL_24aGD0Ba6yG7vcZwJHNOGH5nz42FLK3OEHn45nbUh5zgxTo2YidVRtiqSb5A_n_5GgnkQ2nra6xfbYDZWYuvGCn8EWzt4HISAXJ9PiV7-NRefYHTQm18VROK_9hSa6jfnhnv0PkxUaeEkcsKZdCV5dorHbypz_eNmAaXyBaH1pZ_B12PEww3fTZUadt3ltUlzQFw62-x3bkcSITY8ME1lAU106OzP1-WR0FsvCUlxOPK-Iz6QmCCjCr6lYVjxZNoCcMGr_kf0-tKfWbqfX2FqSMBJ1dafgNrFT7CHRMm6HsrXpKbPFvXqUwEYQkq6pGlig6E1Qb9irC-19YS6uouBD1B-mgt6qIMrcsEILz_-qd48ILA67qWL-ph_dsvXX7ZqQjpFoAETYzE9q3r_B6u5hT9F4dgzIBWDUhtyKMIqP-uI9wCZHd0AH883LlOXenpdrNiwuJ62zTfqCdKx-AyZQ5gloAB4BB_bNO1T2ecUlZP96SbE7IdfIfEShSrPxeWqii6uSWfEp1s9unTTZjbN2FADe7fpJE8a_uVnFBQGn9YpmaagzxJgT81YQ0Wrtljqza86FFk5ijNS99XUQvVDAt4P019rBleXfOyaDWHG21VqdcevS8Af3SguGIPIQS5yhfJTUrLh3JMH8Io-3SmfxnjR7BHIOv5S5RMH0MpssQbLSpXzutg0Io0baTVCdI4B2H4RGnLxig5TkAcRBZ0LK9wqShPJ6Exd9XiDxnFPycOMtR1tDSDg00uYK3u8tzATiteO9KSNVXf_0YuNXsnYwCMiX0xW0cWDZYGYWFCJKNffimwI_ghAS46xuxf98ZDmoVeDMsAVZgtpKPI47FObjsHkX7qV24e1xr81apEGvyxRoy8bpo2mk-1DnrpVYkdLuroAcwZDM_7x39ktd3CPferuBuBve1H7Xso9s1O0Q2YdySfhJukpUpbSatoTAlf87NB6EwcjQsy9csNsrFwzpMbHp9DupM3JqZw_SbdBEnGJGBXeQmuD4EQ6ISJIXRNJHtvBCwJaHzw_pRLynBbXfT3lTB0YNuI98KVPzUwRaZ9fOZokL3Wf7xFdjn4Q_6LTm0KaVI4sovPnq5kWskBkJmfpfIktQpbIbZ9tlYmTyV4GkGpJHtSkdlTDEEy5I0LzRNJI7wOiE4CoHtMX5kSAvnWdtjb70p0WE9ka6sxCLTQCSjCnCZWxCoM1HqEgg3hn3pXdvccww1tuKBl7qmfXC-Uzel1UX806qP5oouYv2Zav5aE_R22zcodYp_dYkhFV_mS-bfzyTGjnBu7FCjoSAMdGPWDvSYTdaddM0nM2RoytwHw84XgY0Jp1EtQqZvRtbFD3N2hPIKU6c2Dn0rzxpm3EUbXQBTU00JjrjEDSNmWCswXl2sbUtRi6y_1hZ2glI0cCJUwY3Myh1sa-ZaSb7pTr3hb8mpF27YlTDyYQn5sMKc1fSaNPXp6q0JNU7Lljp9BqzajX0xjjoHdqIGs7qmZ83Se_wRoyKvXqRKn9w6tojV_qScAUbuk6qr7sGUG-akxWVwDdhnH6aiMMFp7YgYqVGggMLoPTMjZiIDYLj7Be-TXQdKgFcy7YFmVQTn5Z8Df6KC70pyt9uKuur9GyN-B6xCN6S539CXekHRmgKiELNq9I1KtV6QcN0FKlCgSHIQ4Cuqc6h5LeQQijxJVYFxT6DPsqsLi2Lf1ywTL6QIKCinIWPZ9XCSHME1aXi4MWzse-uAyxdCV_w7EowVKsABrDCAjhpmf7zCInlg4tH2LpyHG1BjX_9ip8LBlkSNRO04snKHzU_xB9fGG5xk60oEl4lBRXd84LMdxEZSJnsdqsop_lDkuBtnw4tLo9D7p9VP1KgX1ecvxIt2MTDjBgMt1NuN5YidColJhc-0x-8LjB36WlClcn5lnxpzRjHzochY4I-3DixhF9F1pfWjCwZum224KrW6Zq-iv4-GmvYfrwk-B7jEYOGsHYu_mbBWY1qihGM5yT3Ow7Etpb6I8nInTagRv87Pu6YP7HP5YyExoAbt6tpjHO_8d4PzT1iXCER9lCtIaeAw_O5v_A-ozWvUN_zb8RmseWfStNZ840CZpADKAyHTIObpSmVDE8KY7jaFYb0BkvySSFfafSMuhGFlci0Pj9OO3DhhjGEYm8_4ZIFSAgi9TeliB7Vs6WeCbP1MuBRRZ30hqvv5i1ueG_CVjDWF5j2GCn2N4TXxvDpIahojkbjCKQKrq8f8RFZXJ15GNJ58_A87i03eXTEEfmoTAI34eXlE5AmlgO83SV9VqHCM2ZoTH0gUVdZfHVtl0f4BHaVcvV1_2akT46aLNZMg9qMa6mDZJmPFIPPQTMYXf1A4BXG9HsT5J8ymSukXZx89tAFhsUgX2FeGflILWbU5n9kg_bgjXqdgL28KbtBqJ1zCGKaMp2tBpLioT4mqvIron9nkCn-6FFLEaREYxfbPp3nk9By4cxpjooiDdit8QksTk0vJCsvMXgfQumXylwyfmFk_Zv-CUlPgTay9A2-mYyNsm9pokCcNHs7iTsBiRxYdaDSb3bTSFjOi4H_p_YKge47uw9YVKD0SF4cFKdvk_Z4DH6t0GpnoC04ojjj6K5TndKAmzRX94CRqLScj_fYUieSMu9_xF_ldzcbZxDebFGBPZ_fSTHIJqfovbNo8aDpozn2kTup2Lp9KLfSjOkb_X6tDJvWzy1XdcUz56ch0o9wLaYwbh96RKy50KD1cpxHknNquA8LXyTXy0bDx_CS3KM_mEESdOtaeyxpMekEsnd7UzRhDEjHe4yphIyy9LwWUx7mxK_2Ks8I5K7i4odLfM7gbvJJGjnSFxP4qqWiK8HQ0LDdTi4w6M14pz7zc_t6_mxSIPpGgVFGimAfonT-xbZ_a-1hpbGs1M2sR5-IO1Dj3l8MEBJhSt4UaqDfLpuZ3Iu5p9hWJaNHolO7d149znGyQLAPGELcQJ8Nzv3OhH2Ij9CmFa38OokPz5a-xs27ul2Uw7G0uvrwyNPJykaIDTAo2mIPBKIgbcURIGp212OA-Roclp3ta7vDqjYH0ik9QaRet7MfrKfQvCBcqR3mtQsjouCgTis6FzcM3Jd3XQM0x5jmwj16susIVNiPSVOVIeDiJ1OxUMO0-f-1PcFOz5DCTJlVM-I1qCf5zuHbHQfVd7s_UIgyPTNuU2GnUubFWCWCuV2iNNp1tZZNqK_gs0fOhhuP6D3HGlKmE0QhLxxkpNch7mSbO4hAXIGGpTcviCW-FnBd5fKTkrT67iufJQAoMJCYd380Jz0Xx1aeIbXyKuhqFgP_LGeOqK-_8qUZ56C-3j_wTgSQYIaGOnRvU42HX__IRap1HZ2BK6PBY7F5fQaZAhgbp-m67Xvd6P0EPvMAMwnCsrpmt5hk50dcVaMECdWqzcfA5eLhRXy64OtL1HabfdmnBI07mYmEjctjWNKGY1ElyLbkE7y1tiBOMahwxDD6rNOhgTPvGjoC-NSUQUz_9Hl3CbFRhzizAqNa7LDnaTmr44qO3lf_nPqC2qsgykctP5c01pBnV5QyUEpEyGAV1W3zS0Ab3cmrOSqEBBrirYfzk0dobeHOS4ypNwbcG_vGpCCUyvxVGlop5haWr-N2B4G6yevUBUSZZySnw2g3J7YGsnjWjewoH_w0kzIi1p35z-Vo0EtjNg12MqpzIuKrPIFk6IsLA9Tn9-a2ZoiRPvPHkLTVISYkw22WtbJEBwAMXl0Y8je64gIE13ls4DymD1wkE0of5LjRODw3rdbm04J36V_GWSY5QzIlKcJmliP_872wtR7TGcpLH3tCVFzBvIMV9kwxUI_872anfrMIlc7wNsWaeaWGrSFtZgCr4rwF8T8WMuj"
+          },
+          "time": {
+            "created": 1798717086866,
+            "completed": 1798717090495
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_7b352a286a60462ebd074e596fe2bc8c",
+          "name": "shell",
+          "executed": false,
+          "native": {
+            "itemId": "fc_02cccccd743d6811016b363ea263e087d0a299a47e32d3843b"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "command": "git status --short",
+              "workdir": "/home/loki/mealie-ontograph"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": " M AGENTS.md\n M mealie/services/recipe/recipe_service.py\n M tests/integration_tests/user_recipe_tests/test_recipe_crud.py\n?? .opencode/\n?? opencode.json\n"
+              }
+            ],
+            "metadata": {
+              "status": "completed",
+              "truncated": false,
+              "exit": 0
+            }
+          },
+          "time": {
+            "created": 1798717090535,
+            "ran": 1798717090539,
+            "completed": 1798717090578
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_c1c68804152544d79b3ba9d1429c35b5",
+          "name": "grep",
+          "executed": false,
+          "native": {
+            "itemId": "fc_02cccccd743d6811016b363ea2656487d093dd91518196da95"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "pattern": "def update\\(",
+              "path": "mealie/repos",
+              "include": "*.py",
+              "limit": 50
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Found 9 matches\n/home/loki/mealie-ontograph/mealie/repos/repository_recipes.py:\n  Line 316:     def update(self, match_value: str | int | UUID4, new_data: dict | RecipeOut | RecipeDraft) -> RecipeOut:  # type: ignore[override]\n\n\n/home/loki/mealie-ontograph/mealie/repos/repository_ai_provider.py:\n  Line 37:     def update(self, match_value: str | int | UUID4, new_data: AIProviderCreate | dict):  # type: ignore[override]\n\n\n/home/loki/mealie-ontograph/mealie/repos/repository_users.py:\n  Line 47:     def update(self, match_value: str | int | UUID4, new_data: dict | PrivateUser) -> PrivateUser:  # type: ignore[override]\n\n\n/home/loki/mealie-ontograph/mealie/repos/repository_cookbooks.py:\n  Line 36:     def update(self, match_value: str | int | UUID4, data: CookBookSave | dict) -> CookBookOut:  # type: ignore[override]\n\n\n/home/loki/mealie-ontograph/mealie/repos/repository_meals.py:\n  Line 15:     def update(self, match_value: str | int | UUID4, new_data: dict | BaseModel) -> PlanEntryOut:\n\n\n/home/loki/mealie-ontograph/mealie/repos/repository_household.py:\n  Line 54:     def update(self, match_value: str | int | UUID4, new_data: HouseholdUpdate | dict) -> HouseholdOut:  # type: ignore[override]\n\n\n/home/loki/mealie-ontograph/mealie/repos/repository_group.py:\n  Line 41:     def update(self, match_value: str | int | UUID4, new_data: GroupUpdate | dict) -> GroupOut:  # type: ignore[override]\n\n\n/home/loki/mealie-ontograph/mealie/repos/repository_generic.py:\n  Line 220:     def update(self, match_value: str | int | UUID4, new_data: dict | BaseModel) -> Schema:\n\n\n/home/loki/mealie-ontograph/mealie/repos/repository_shopping_list.py:\n  Line 10:     def update(self, item_id: UUID4, data: ShoppingListUpdate | dict) -> ShoppingListOut:  # type: ignore[override]\n"
+              }
+            ],
+            "metadata": {
+              "matches": 9,
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798717090541,
+            "ran": 1798717090544,
+            "completed": 1798717090779
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_18ac3c2cf3f64c82bc98daabcec3926c",
+          "name": "grep",
+          "executed": false,
+          "native": {
+            "itemId": "fc_02cccccd743d6811016b363ea2656487d0beab26603f610fa1"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "pattern": "exclude_unset|RecipeDraft",
+              "path": "tests",
+              "include": "*.py",
+              "limit": 60
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "# Search Results (60 matches across 20 files query='exclude_unset|RecipeDraft')\ntests/integration_tests/user_recipe_tests/test_recipe_comments.py (2 hits):\n  L8: from mealie.schema.recipe.recipe import RecipeDraft, RecipeOut\n  L23: return RecipeDraft(**recipe_response.json())\ntests/integration_tests/user_recipe_tests/test_recipe_owner.py (8 hits, +6 more):\n  L8: from mealie.schema.recipe.recipe import RecipeDraft, RecipeOut\n  L207: RecipeDraft(\ntests/integration_tests/public_explorer_tests/test_public_cookbooks.py (5 hits, +3 more):\n  L8: from mealie.schema.recipe.recipe import RecipeDraft\n  L164: RecipeDraft(\ntests/integration_tests/user_recipe_tests/test_recipe_cross_household.py (4 hits, +1 more):\n  L10: from mealie.schema.recipe.recipe import RecipeDraft\n  L364: RecipeDraft(\n  L395: recipes = [RecipeDraft.model_validate(data) for data in response.json()[\"items\"]]\ntests/integration_tests/public_explorer_tests/test_public_recipes.py (4 hits, +2 more):\n  L11: from mealie.schema.recipe.recipe import RecipeDraft, RecipeOut\n  L156: RecipeDraft(\ntests/integration_tests/user_household_tests/test_group_mealplan_ical.py (4 hits, +1 more):\n  L10: from mealie.schema.recipe.recipe import RecipeDraft\n  L58: RecipeDraft(\n  L102: RecipeDraft(user_id=user.user_id, group_id=UUID(user.group_id), name=random_string())\ntests/integration_tests/user_recipe_tests/test_recipe_export_pdf.py (3 hits):\n  L7: from mealie.schema.recipe.recipe import RecipeDraft, RecipeOut\n  L26: RecipeDraft(\n  L146: RecipeDraft(\n[OntoGraph: compacted 60 matches across 20 files -> showing top 17 in 7 files (13 files, 43 matches omitted); narrow pattern or pass path filter. Recovery: `ontograph recover trun_qYF0i9nuU38Ap84DUkC4Vw --session ses_d341bb2acffdHmVjPriCSiMxw6` (full; no rerun)]"
+              }
+            ],
+            "metadata": {
+              "matches": 60,
+              "truncated": true,
+              "ontograph_compressed": true
+            }
+          },
+          "time": {
+            "created": 1798717090546,
+            "ran": 1798717090550,
+            "completed": 1798717090817
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "52e02e1457cc7d9c30dc512d80a4e29025a94c07",
+        "end": "52e02e1457cc7d9c30dc512d80a4e29025a94c07",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_02cccccd743d6811016b363e9e43a087d09af640dc37931e8c",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 2790,
+        "output": 114,
+        "reasoning": 33,
+        "cache": {
+          "read": 10111,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cbe4ac1d0015lEe99jh4VTzln",
+      "time": {
+        "created": 1798717090850,
+        "firstToken": 1798717092965,
+        "streamed": 1798717096094,
+        "completed": 1798717096300
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Inspecting diffs**",
+          "native": {
+            "itemId": "rs_02cccccd743d6811016b363ea4cd1087d0aec81563fd58665a",
+            "reasoningEncryptedContent": "gAAAAABrNj6nl5M15HpwTWi8ak0ATPTCx2IZAK_nDWKL88bHYMJlNNMaCbo6-Q3gLQ6pS8Jh9HosycrYyMkDdrFIwMEaYc7WviD3sJbmhIAdJHO06I96qX_P1ULeN4E3D3f0-jEzNpfQy4z0nCdLhKgmYFuEFp-rJZRIswQRpOexv76VOGQQSR6azZZfUTM8jQB663LZrtvqq2l0D6CwpeOkqfoY0o_SUAlO6pRDEbCWteqJ0zTQRXNqa225jzMeOCHKwlKDCiqmTXa_KsMRuf91JQPMRyqDU_aIwQBQDnq7Y12dNMgntEf_qNktfiemdVfqBYQ3yH6YiRhfJf_zC8YesA2B0b5JoDJor-lTbJbA4nWznJPP_Vccwjhv8kxzz4vKHXa_IQly4nqCVAlVvaPYF5B0k4soZKpeF937ao3tYNOZCsOO0cV6ojDKN310jMWP9Y3qTh-dXpd-pRDhZxI7-yrEW4VpKfBfO8nSgomuv6crj1KcGrx_BMrooAKNWP6k9LPgF_I2Tnkm8GR50AUotgHmbl73JiiDpvHsNoBLxU-SAN9y7GFFFVSwdruvP9fi3zwKcNz3u0V9rO4nhedxyNlCtMpbERUbB52P1RynhxCJIXl3QvEQ-VcGUNJvMSNKHNkYBQxH9GoKa3hmFSQEnOESISjZcaOLuJr3UAPNw1mnnmSJxNU76Cnpg7XnMRpFkkQgWtyVNGMq4zzEoQYNWcFu4fZhfmW-rlfGlLtobwe8Tkc5O66PmZDC6ARUPFMMYJlY5sTmT6M6GLCpzsC7fuKEPFy4RqdhS51XvN-15O2hFmWiLm2q332Nrj2H3ETUHWM3bZED3CQvMtSnH5CgGejUGqFyDmUCG3Rveewf2i1ijLuwwWR3B-dUg_C0rb8483rzCjhTe1djj1bvoJWRfvxwzoV8fGkN3beXDOsqLSRgMT2xd4viVbHWBSIdsG2hUqweIMWvfBSkJlaXcogtAQuuhnThzhgbQ8AD7czXCxTDym98UR9QLBy6DwslSSbC9iH6jVpsL6snX10uW7SwEiy848uutzp6jtpFIQvQAgy9I0NfC3-Lz1THJ4oI8rZ6BhN0eoRjks9ZOKmsOQ1Dg0p1NVZQEy_nqKrXFG4FrrqeFFZkfVzFFxX0nFDbxMAASwiDjwBY3AXUfSKHbwsILgtL-mKQqy468wvxaA5GtbmG5K5fDFqen4n83xojQ7VbbVqU3OU451g6oSLGZKzGga0varzDrld8TQ50hEc3XITVIjaRAgrAgX85eyDDpfBPLhYsbzBsguIqkxBbROF7khYIAYHEIEbTkzKA5qUFreP67CA7xpybLLksku1nAr3WE-muxG5r1KqT7Ep2ofT_EuyUTfrtbsccRaZDUv3Jt7pMvArpY1zHy7Lv8VCkA1VP01xNsiiJHL79Z0fb_cvw9xWENjwmgmyg1JUaJWTsUcCOF9L9Pn2h1alW8kL-IeaZMNc6my7jzvDFnbu1_t54V6KmYlEHHGv5TiQBS7Ja1lhg-buUDGk-X2DrLTiL1UbNaDJK_5PsIxxJwDtai-ABMBVXtZ3fBccmSCHZd74kSsW6o3GC346XN8ks0DSEKIyxmUIEUu_gW8bcs1w-PF3Bad4vk563aX_-Do4sy8WoOO0fzKT4T-t0ds6IUbb8GUetbZLmymVlbAbYqxLnAJgf_kSAAY5bFP4L_veTbR4R7qKnN4fEEqr3f5OX3-hOFDX9bAnSBznZNm7DRze64rMnVrAT2FB8r-KlSjqK6ORsclIOSnAQHVAwwhOLF3XDg8SIs8BLiLJZ8TC7iesw8_Q_TXmodza_YAVSLzdXsu8L6I0WvQkDS4TjTH3KQZ-3dOeBrG5dyCp4yRph83RiettQVPNUOGNW8-yokjtEp_uJxpSc4RtROo3JdBw8ZQcwaGlXWz4BdbCTp3V52TX6NoSAs0Crm83_YRfokll_0v_yMRSbAAE-Nu_qSOZbd1H-qHWsViynVNHSfwg1VlLXRGvOlp-ZsCHxKCZNRG1mWyuWl_nqAeMeOvaEy44Yxfc-chVd7W24cSYeawuv67N1PHfGzItsZoqR_bvr3IwsZysG1P66GOgzsQ6X6s7-IOa_lTfUlIowoS8eEmMIyeK4qhcQS07m3Cqbe2nFR9il61l2y5C6ZhQ1x3tBQqbwjgni-4h3Pao9KohbNfVcq33V8nYgjS1t-0mW4Et_GTlXpnMSAL3Nu7ekEcNkyaAD3BORz_mOC1E3sBUa-Q0wz7yIoJ8IwCzl-d9Bu45BIYOXmO-5RBfsEiUqosUlKvnOy6AatxIrUz-dq12xoIcNAGS_vnkXOOcPBqgK7IqQ96JGcAo8jMESRBzpElc-it83ibyAkunhosxoLNZsyzF4VF4T4Z1kooMuNK6XpmKvKV77z_4-F_D8LyqqrhHB80wey5eKBZ5qgHNti23xy_ZZn3VnaJkWapbzFZRHKW6jc6mB8By0AUU9dorbvv9XhHq82HlXy_B9cJfXcMRQPTo_f8uX0nH-CU0Y0W9TF3ZEHTVKQ9WxcMBts3Vsh03ZfmwSH6s-1fTarLJRZW9f1gxWmuvbhuhqlCFEzsUrnTvzPFlpNlmmj5ohiU23vMTmwV75akf5sVAnnXE6mcH4wGoD5LaPbw5qPl1mdA8XLwhgxMS1PGUycPaLeCZzV4kPsLopLQ9LDtsHfqkTGa1TQCFMFOEyvo6Y7gzd7eXYktp596Opqcbxwu1pq9pUfPBPkJNXrEi7yU2cVIx1osh2nFAx7FFBEvUvqOuxa7kqNJF_2Km_Rm0GNomppcPvaLQfhj1lB6Fj3lnpuWNwIahgHLwgO65w-M3cSS0gvR153v_luMw7mr2EsS3U3wmmNMVinH4wOXo1RiDCIRmxVcViydkqp5Xyavj7Yt04-Z1HBkIGGpYOTaVith38fIxXt7nt7OJRP500b3ZsNnCh7YXX2nc7LNKPJ-0R5EzsWCCL9XG0rIeF_wTyLGysGf3NkwyNdL9n_zZF4y_PkWYsSVMV2KvEdofFylE4VhJKaW5O0OlPzeDgnICfjqnh6XQ07ww3cJeYQccU9GkvQz1LmTkQ4NuOeg8fADKKWqWGnnA7F6r6Cb2dWzMl3iAdP8uBn8HDh2RMqfUeZQ9-3Oo1jZinOIJUSWkxj4WTTMXSoGWoxmuKS8iRKZT_d7rrlA3yYTxvg3kBE1Jry0j6bf-Mu-bsQvVAVIbhWcTRoVDYbxh3aY-KdsQ6nNbU3LBFFtt8cuA0H99QUqM6orFgCA6gHZz4ngiHAlasQJJgPq5uqPcfPiHP3bmRrHBL5ECSP6ih0T707x8vmDyMNHUf0EImbliuo8s-nWjghnF2-t-zALLmfcI4BNNgUVrw3bE_5mJjBRgJjay8VEvL7w2eXO7VRqmBuNJi1ThSzbmWHsEF6FemnAwZCn57Xs2CSx54NHgffBsvFxPcGOjpbDd7j5GxPFLES_ECvb9MNQUnG7bBkOef_rbyCFATF8GhVkyylPoX_U8TEbjdjMtlhCW2Y7o1F4Zfy03wKtXUgKVA4WY6dK75K0WI6i6mG8AqvhtCTAzjFkTla8xD6TvdLNEG3EP2Ujp4P33q0I2bfRnfDJ9OrR-EHsxqJ76r9ne9zlKxdC0CAVfLLhty2-NOz34jjUb7pz_3r61hOCCxOBVmrJZ7Q6Xb_1WbrhON1zt7aXGj8btAkF4QFzBRlz4Ev1dQBxmZou-Tx0exxCMAus6ejfCfsh5TWu3dwLt7zv_0Mz_MKEnxf7QIMMoTodfiwlLJKkPic8GRaYXJdrs-IEFFlq-_lLEPzkKTq6ygxOKZQBjCE35WPhCr2wFLfZivYNOs2J2QQiQTO43UX3jnSkxnq1B0dDlMnFfwj8wqfK41ZHa1yjxyE8KrGIYpbQF4s11Dnp1c4a9KUj1Hs_2wBeYLE6frrj3eNHuIM8vaCcFb3WXWoCpJlre_qFNCIjdKloiMdOAt5qAUnb_-oJbuTE0A0NaByepQGc4OdVvaH66t6LYgHLweHJazD6g1ncyx0MBf6zbZbIIm97f-wGCdLGggjXiXOYPgCoWLdb5NuR3dlW3lMIgawwDC9VikTPXmB5gdTWbA8Jym9SV0_NZwMZ26pK2-Wp70J_F7s2gcw67FPvugTTE5ztI="
+          },
+          "time": {
+            "created": 1798717092966,
+            "completed": 1798717096037
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_6af48692ce4749dd81da9016046345a3",
+          "name": "shell",
+          "executed": false,
+          "native": {
+            "itemId": "fc_02cccccd743d6811016b363ea7db8c87d0b79b918cd07c3d17"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "command": "git diff -- mealie/services/recipe/recipe_service.py tests/integration_tests/user_recipe_tests/test_recipe_crud.py",
+              "workdir": "/home/loki/mealie-ontograph"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "diff --git a/mealie/services/recipe/recipe_service.py b/mealie/services/recipe/recipe_service.py\nindex 3af610b..860c7e3 100644\n--- a/mealie/services/recipe/recipe_service.py\n+++ b/mealie/services/recipe/recipe_service.py\n@@ -782,7 +782,10 @@ class RecipeService(RecipeServiceBase):\n         update_data = self._resolve_ingredient_sub_recipes(update_data)\n         update_data = self._validate_reassignment(recipe, update_data)\n \n-        new_data = self.group_recipes.update(recipe.slug, update_data)\n+        # Only write fields sent by the client. RecipeDraft defaults omitted\n+        # nested collections to [], and serializing all defaults rebuilds child\n+        # rows on every scalar-only update (racing PUTs can duplicate them).\n+        new_data = self.group_recipes.update(recipe.slug, update_data.model_dump(exclude_unset=True))\n         self.check_assets(new_data, recipe.slug)\n         return new_data\n \ndiff --git a/tests/integration_tests/user_recipe_tests/test_recipe_crud.py b/tests/integration_tests/user_recipe_tests/test_recipe_crud.py\nindex 9785352..f7f2b12 100644\n--- a/tests/integration_tests/user_recipe_tests/test_recipe_crud.py\n+++ b/tests/integration_tests/user_recipe_tests/test_recipe_crud.py\n@@ -615,6 +615,34 @@ def test_create_recipe_from_zip_reimport_preserves_contents(api_client: TestClie\n     assert [ref[\"referenceId\"] for ref in step[\"noteReferences\"]] == [imported[\"notes\"][0][\"referenceId\"]]\n \n \n+def test_recipe_put_description_only_preserves_nested_contents(api_client: TestClient, unique_user: TestUser):\n+    slug = api_client.post(\n+        api_routes.recipes, json={\"name\": random_string()}, headers=unique_user.token\n+    ).json()\n+    recipe_url = api_routes.recipes_slug(slug)\n+    recipe = api_client.get(recipe_url, headers=unique_user.token).json()\n+    recipe.update(\n+        {\n+            \"notes\": [{\"title\": \"Keep this note\", \"text\": \"Still needed\"}],\n+            \"recipeIngredient\": [{\"note\": \"Keep this ingredient\", \"quantity\": 1}],\n+            \"recipeInstructions\": [{\"text\": \"Keep this instruction\"}],\n+        }\n+    )\n+    assert api_client.put(recipe_url, json=recipe, headers=unique_user.token).status_code == 200\n+\n+    response = api_client.put(\n+        recipe_url,\n+        json={\"name\": recipe[\"name\"], \"description\": \"Updated description\"},\n+        headers=unique_user.token,\n+    )\n+    assert response.status_code == 200\n+    updated = response.json()\n+    assert updated[\"description\"] == \"Updated description\"\n+    assert [note[\"text\"] for note in updated[\"notes\"]] == [\"Still needed\"]\n+    assert [ingredient[\"note\"] for ingredient in updated[\"recipeIngredient\"]] == [\"Keep this ingredient\"]\n+    assert [step[\"text\"] for step in updated[\"recipeInstructions\"]] == [\"Keep this instruction\"]\n+\n+\n def test_create_recipe_from_zip_keeps_unused_id(api_client: TestClient, unique_user: TestUser, tempdir: str):\n     \"\"\"An id that is not already in use is kept, so imports from elsewhere are unaffected.\"\"\"\n     recipe_id = uuid4()\n"
+              }
+            ],
+            "metadata": {
+              "status": "completed",
+              "truncated": false,
+              "exit": 0
+            }
+          },
+          "time": {
+            "created": 1798717096038,
+            "ran": 1798717096041,
+            "completed": 1798717096271
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_313a2799ea9d456991206aacaffeac3e",
+          "name": "read",
+          "executed": false,
+          "native": {
+            "itemId": "fc_02cccccd743d6811016b363ea7dce887d0b68ae03c64807495"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "path": "mealie/repos/repository_recipes.py",
+              "offset": 290,
+              "limit": 65
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Read file mealie/repos/repository_recipes.py, lines 290-354\n290:                 return {\n291:                     \"id\": str(existing.id),\n292:                     \"group_id\": str(existing.group_id),\n293:                     \"name\": existing.name,\n294:                     \"slug\": existing.slug,\n295:                 }\n296: \n297:             new_obj = model(session=self.session, name=normalized_name, group_id=self.group_id)\n298:             self.session.add(new_obj)\n299:             try:\n300:                 self.session.flush()\n301:             except IntegrityError:\n302:                 self.session.rollback()\n303:                 if attempt >= max_attempts:\n304:                     raise\n305:                 continue\n306: \n307:             return {\n308:                 \"id\": str(new_obj.id),\n309:                 \"group_id\": str(new_obj.group_id),\n310:                 \"name\": new_obj.name,\n311:                 \"slug\": new_obj.slug,\n312:             }\n313: \n314:         raise RuntimeError(f\"Failed to resolve organizer '{name}' after {max_attempts} attempts\")\n315: \n316:     def update(self, match_value: str | int | UUID4, new_data: dict | RecipeOut | RecipeDraft) -> RecipeOut:  # type: ignore[override]\n317:         new_data = new_data if isinstance(new_data, dict) else new_data.model_dump()\n318:         entry = self._query_one(match_value=match_value)\n319: \n320:         if new_name := new_data.get(\"name\"):\n321:             new_data[\"slug\"] = entry.slug if new_name == entry.name else create_recipe_slug(new_name)\n322: \n323:         # Never let a payload move the row onto another recipe, or out of this group.\n324:         new_data[\"id\"] = entry.id\n325:         new_data[\"group_id\"] = entry.group_id\n326: \n327:         # Ownership may be reassigned by the payload (validated by RecipeService);\n328:         # a missing or null owner/household keeps the stored one, so payloads that\n329:         # omit them can't cause integrity errors.\n330:         for field in (\"user_id\", \"household_id\"):\n331:             if new_data.get(field) is None:\n332:                 new_data[field] = getattr(entry, field)\n333: \n334:         # If slug is still missing after name-based recalculation, fall back to existing slug.\n335:         if not new_data.get(\"slug\"):\n336:             new_data[\"slug\"] = entry.slug\n337: \n338:         # Resolve organizers by id (validated to belong to this group) or by name, creating them\n339:         # in the group if needed. A client-supplied id from another group is never trusted as-is.\n340:         organizer_models = {\"tags\": Tag, \"recipe_category\": Category, \"tools\": Tool}\n341:         for field, model in organizer_models.items():\n342:             resolved = []\n343:             for organizer in new_data.get(field) or []:\n344:                 existing = None\n345:                 organizer_id = organizer.get(\"id\")\n346:                 if organizer_id:\n347:                     try:\n348:                         organizer_uuid = organizer_id if isinstance(organizer_id, UUID) else UUID(str(organizer_id))\n349:                     except ValueError:\n350:                         organizer_uuid = None\n351: \n352:                     if organizer_uuid:\n353:                         existing = self.session.execute(\n354:                             sa.select(model).where(model.id == organizer_uuid, model.group_id == self.group_id)\n[Output truncated. Continue reading with offset: 355]"
+              }
+            ],
+            "metadata": {
+              "truncated": true
+            }
+          },
+          "time": {
+            "created": 1798717096042,
+            "ran": 1798717096047,
+            "completed": 1798717096286
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_037515004e6d4dd68034b484d810fc16",
+          "name": "read",
+          "executed": false,
+          "native": {
+            "itemId": "fc_02cccccd743d6811016b363ea7dce887d09550d4566a94a2c6"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "path": "mealie/repos/repository_generic.py",
+              "offset": 190,
+              "limit": 80
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Read file mealie/repos/repository_generic.py, lines 190-269\n190:             new_document = self.model(session=self.session, **data)\n191:             self.session.add(new_document)\n192:             self.session.commit()\n193:         except Exception:\n194:             self.session.rollback()\n195:             raise\n196: \n197:         self.session.refresh(new_document)\n198: \n199:         return self.schema.model_validate(new_document)\n200: \n201:     def create_many(self, data: Iterable[Schema | BaseModel | dict]) -> list[Schema]:\n202:         new_documents = []\n203:         try:\n204:             for document in data:\n205:                 document = document if isinstance(document, dict) else document.model_dump()\n206:                 new_document = self.model(session=self.session, **document)\n207:                 new_documents.append(new_document)\n208: \n209:             self.session.add_all(new_documents)\n210:             self.session.commit()\n211:         except Exception:\n212:             self.session.rollback()\n213:             raise\n214: \n215:         for created_document in new_documents:\n216:             self.session.refresh(created_document)\n217: \n218:         return [self.schema.model_validate(x) for x in new_documents]\n219: \n220:     def update(self, match_value: str | int | UUID4, new_data: dict | BaseModel) -> Schema:\n221:         \"\"\"Update a database entry.\n222:         Args:\n223:             session (Session): Database Session\n224:             match_value (str): Match \"key\"\n225:             new_data (str): Match \"value\"\n226: \n227:         Returns:\n228:             dict: Returns a dictionary representation of the database entry\n229:         \"\"\"\n230:         new_data = new_data if isinstance(new_data, dict) else new_data.model_dump()\n231: \n232:         entry = self._query_one(match_value=match_value)\n233:         entry.update(session=self.session, **self._keep_scope(entry, new_data))\n234: \n235:         self.session.commit()\n236:         return self.schema.model_validate(entry)\n237: \n238:     def update_many(self, data: Iterable[Schema | BaseModel | dict]) -> list[Schema]:\n239:         document_data_by_id: dict[str, dict] = {}\n240:         for document in data:\n241:             document_data = document if isinstance(document, dict) else document.model_dump()\n242:             document_data_by_id[document_data[\"id\"]] = document_data\n243: \n244:         documents_to_update_query = (\n245:             self._query()\n246:             .filter(self.model.id.in_(list(document_data_by_id.keys())))\n247:             .filter_by(**self._filter_builder())\n248:         )\n249:         documents_to_update = self.session.execute(documents_to_update_query).unique().scalars().all()\n250: \n251:         updated_documents = []\n252:         for document_to_update in documents_to_update:\n253:             data = self._keep_scope(document_to_update, document_data_by_id[document_to_update.id])  # type: ignore\n254:             document_to_update.update(session=self.session, **data)  # type: ignore\n255:             updated_documents.append(document_to_update)\n256: \n257:         self.session.commit()\n258:         return [self.schema.model_validate(x) for x in updated_documents]\n259: \n260:     def patch(self, match_value: str | int | UUID4, new_data: dict | BaseModel) -> Schema:\n261:         new_data = new_data if isinstance(new_data, dict) else new_data.model_dump()\n262: \n263:         entry = self._query_one(match_value=match_value)\n264: \n265:         entry_as_dict = self.schema.model_validate(entry).model_dump()\n266:         entry_as_dict.update(new_data)\n267: \n268:         return self.update(match_value, entry_as_dict)\n269: \n[Output truncated. Continue reading with offset: 270]"
+              }
+            ],
+            "metadata": {
+              "truncated": true
+            }
+          },
+          "time": {
+            "created": 1798717096048,
+            "ran": 1798717096051,
+            "completed": 1798717096282
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "52e02e1457cc7d9c30dc512d80a4e29025a94c07",
+        "end": "52e02e1457cc7d9c30dc512d80a4e29025a94c07",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_02cccccd743d6811016b363ea4598887d0899127f2db08bc2c",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 1189,
+        "output": 126,
+        "reasoning": 18,
+        "cache": {
+          "read": 12898,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cbe4c17c001L0U9vNPN1UagFn",
+      "time": {
+        "created": 1798717096324,
+        "firstToken": 1798717097640,
+        "streamed": 1798717102645,
+        "completed": 1798717103984
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Running targeted tests**",
+          "native": {
+            "itemId": "rs_02cccccd743d6811016b363ea97c8487d0aa5f54b6712ccfc5",
+            "reasoningEncryptedContent": "gAAAAABrNj6uoJdxExFcXZr4gDks_mqTLlgsIAV9NuesIYaxnQN_LYq7wx3L8JxQwBRRZWTvUwLS_DhIhvSWFHFIy6yQIRd3oPKRfblO-5l7N-YzSIZ3Zq8WwCazOJ8SkrjcQZ4JYaGGSbBDFdAE98D50OMbRLmo4z-4f07Gb_I1ayjXD-m7-1XOmIL50EniDxDs-xWUwU-JUylGI2iTKYHWcpBsWBydM1kYB9B3VS1URlXwI8xRge-zGdcKdVQ5nGxFv_9n8w5-YPFm1l41Cn9Hzetcxpw4DciQAVRmKOYh__MA7RsX3bJgzDRgy8mmxc_srDzFfSqzoW6brFkm7HwpjHeLNM5rXhKltvTW98DU4icU07fY_B_hniD8qVhDXxKzv_yllFuYp--Md_x4PVhh6761paQGZDCbEcbonEv0OpdECyaFVsIzsGQm4d42inP5HHRGF-gUpeBUC8RvMLg8DdXKkzhDEMQA_zPvQCn-R3NqipKrRBlfC2s9qJS2cINIbXPvEudnJwMhSwdn40xB9nHyO69e-0X-hw_-eBUshdQm4xaPltWALJZct4Zto5qcmVPCMwVy1RFsT4EOmtoJ8dt6zBP3PSdKogJvLB9KFHKbYVnJpdPrMXTqmnpkE8J3i_UzCkyeMvPcptxiPEVb3SeNBJN1LO5xJMSa8qrakzWT_JEXot7xQ4pXOKFBBbtwBXVbd8VDqLpAhnxfGRM2L4CIkp5gRNZ2LmuPp_ZVwqO8JADbAr4L4S4b_Y5MAutN69z10MlKdBEYMvA2c0sPEgoG0vpKm8sNGKnWJcVmBH6FnyVZ2YjOl-UelgID18yI1WATTE-216KsPN3sOpp259bqXoJD17IuKF90VNFWZOMz33PCu20x-LLnGitmelo429Rc48YKoehwW-jvoVDTl4zHi_Fx4hjvg_cCp6RNHaQ5oN-YNy23KxQyuqUTfmElM88aQsG_XUtzeEpludhVKZBmxmF1eIJs-s852XzfdLJ0nw4zpFR5hzkl30ySnsu7CSWZYPtf2mwM7M9HQ-1iBH-Ry58RzGRkQORP_yQwlduVsp23Ue_hq7V6RyyHlq0uEE_xkiVtAwROiOtVwXr9wPEe5Xo2v5JG9J0wpu9Ttuk6-ffIbnj9FUPdw-UPk5R_UvfgxYNiFKH9vk_9H1cWURjMvi_T5zu5R8SA_hxoryn5CTthFYGJ97k44eqZsUNslQG80MK_spfPqD8_5tuDGLXk10UtbzIpg4SbQsX9SNN2vgiI5dnBDU9w-_wfjKEcdHj41PgNwNk72YE_F-7dTVjEbCulMtUXARJ_GpVkVxfGv3NMu5W7rp7W84qre0ITlQZWG0bMXc3xrrqameaj12bPMYlFolMU13JoDuDWyRd_B-HV5IDrqzGTx96P7ENbt0kuPcd-gbbYw-qf3NTmPGWBopJx1BQphNVVXGSOUfgDqSr-NgzRkNFnvfspyf5uwYKl-BDHHKdN5dER0MeQ7087-L1_Chz5booQDV3utZNALfazfNiCBoRkQ5YBhTyA7OIGvn6unwzSNrz7_X1tJ4akb1laZZ6UqeXvyM0IJs6gtk8cc74hYQq-ROi20WBqV2bChtT8T-k5FR4eCKUOyzBOGyo0zgjZGBU2-DFShSjFzeA-laqMrAmvXALgTSvd0s9U2ercEc2fYOX5hgXU1-1dp1B0ldbUo6TFkspBBLRaGOlXet8OF2_IrClIYD1TN6z7SzSIom3nq-vWKg0sT7G0ji7Ghh-mXbwFqtaXtRJutEKNzo3viwrTvwxiiqwV1gRxDC0NizNOiSP34K9ThAanwJIzdcxGunTZqDZcIqLX2lFQcc8ONbXJGZKQ5oeynZhs9sIyEfzhwOr2DdiNU4mVPrTPvXu4Ok7vg52aW3AhEyotymSb5F7eU4iWywWxmPPrujX_NsOD1lDjEYbfCYRhyl48WYOjDjg_ncR3P_M538CAeHN1NUCw76TDJPdDEWGOph-Ii33cef3_uhJrqTNrdpztuhyzotm7GLWqSr-LNGHv33D2o3-Mev3eLwtALn040C_WVq6ohCgRPcWcqnvKQKZqpWDRbHo_TbUqnV9BN1RXhF4efDNbgnMXx5zCt5PAKNbqXOO_FQEqtcBUdgjq3ByOeuMIZe8ciZr7BDh_qiT9Ej6uZXpJFyo8-iMHNn60jnovPUqFtS3VH7YYEod4-O9j-sReaZzPwHRV0K_BhTEovkW_1xsvjD9WOR8WI-qEAFBHdsdetqC9oBo0z3JvBFMPCMa74ahnwT3_FnRxV0CMSLL9Udaib4AJg1x1w75EmQ-VdGs2_e-CcQAAQAQ-wscAPPOYRg1TDh18tRDap5w3Gn4GaoBoMDyden_jHb2fOkdr1Q4YjLx0IO__iqj8qosSNtZNdZWytzwIuS_cggWVwT1JXmiT597aceJzgbAx6dvP2PA9aO0gJPXa08Fiv1IkDZUyd-b7BJEuzdkirgCUdJMuoHZRGExL4t0nmAFRuKs1nsov_t1kHGLIpux6qiUWg27jY9s16OqZLiv1j8y6-ENDs7oD0ctBQ_DGp_1bb-gTc5Fkf8UtTl74qd0PMuDOU7zH9MDphG9xueZrqybCcmk4_oj6-bj1VPA5lFhUJNnAUu5pxrF-WPTeogeyWs0QNwcya4_QVvFGmjPRwrSCuBSxyw06A7vKNeBJZehrkYatldBg0FPZh6Bwg9rvHzCGZiVVawSgwBLDqu_0APE10ida9UihNbc6oZhSH0nLAZVvwdvyf6lKiR7DO4LhV2X7n51NwafackeklCAP0cBF2yQWohThywlltbjQ0MLSTkp7_HGVFzo2HyJVSZXD6-urZVzYmAcqaG_hoBifwD7TtyyKgw97PuGr673nA8B3qq3VjefnZkllQBIUkuj6xvZl_IYMA7uB-aDyGrTmtAIuj54_fOxDIJDImYT4A5uuPafq4f98BorFo6g_kMsppy6W_RVsJSa-ixx5OICWsWFk1RZZBduXSbfDcHcDXXqgHuwj-ge7FyLXmnIEtEeDlTJupEeWZnWNGJOtTWlHHicRRKM9QaqePwvrB2s7ZLhRmY-HPUBCXuoqjZwh48HAYLHGOf3Oi41ZsHiRc3FanieslHjPV-tHg0-gAeAbZQED9ig2Fo-OZb3nRuWrOuF4DzUQL_gCV-8uqKrX86mM8IbPznIHEYqOUxkDxUlvUswp9n8WsOHJr78FsFsv8tR7hHY_Z8FI6cVDremEBbwvG4UM39ttOI-1U0-HJVPM0GF6SY0_9vQ2hkcVKF04RpigRVldZS9OEx9mIgwCpRck-l7uAFJb4t4oDW4PZuUT0iFSfAXboL3hVG-2X-1HDqfpVEtYhKMqO4lOagpCBOh6hDfzTu9IbwfROQIfQjqBWq1r5zYSC7MJPQYeyThPvzzNe7NPND5PVFlP48uTmjgR0UKPai3gGDd2sburYHY0-YRdDBinRINbtd_l3sUO17Ps6P6d_DSSxIbMySsH1_U5mGJi4PbYdTXLsvs7RYBKYsrzgIrTfVRK7QvfoGVXXGxfCgFNLQqHCmcESuFicrYNBRL7y-KqgcTlHY3klnzxNy71xi4jCOCdDXbsoiqNkHcpQ_cUp2-d3m82lrbpvDR-eG-ao8c60JjZFnL0FYe1u7JaKq4Pf5VLoPfmsRKLSk0QDu_rGVelPTkH1_rxRNZ2sg1hI1BDce5RySEFllMC2lkohDiFqwpwaldh6NY9MTjYIEkXcM1Kb5CZDjkvXHWx_CnnbtwHuuzhMC4swEz-i0Cj0I7yK2mduyY2l7M0pWWwDhZjCwmV4GIbh4MfOnApFABhcLqUgKvHC5EiumCUtzLJ7On8msFs_Al5V5vc6tfHhtRz2_2T6XH9uwH5jhXQUnvU4RCoQpn6VUzwRJOrue-pFCuu5tYm-TC5x4-1rmJgfL7qMvwLEoh3jZes8QDDPUPwKnIlK-o6JPGHfcIl-0PBEdObP_8SRTl_WVzluBWDxYFV2L4vQEC4cdOFRxBYp1ZzNke9_sKtSZp1A0K3DVdTspQKmHqy2CcbATqszX1_ggEU6Q17P6lmdAkZxtYy3YMKvqEo4r0HoSWK_deKS94QgjHsv2kh4E_iWfSOinveCfrqQDDl8EeDAkkpOOm6WdRJkBfkBSAhitAPq66Mjt9e5tsZOOoD7xhlzm2FbHS_5FE-aqjDHBtYXw6I5yEgXOpemkWkfbXhd_omFSUHcvVqvwi8Jw1fohQOv1K3gAaw7lsf33rnnWHk-yiQ3cdfhNzm-QfPiLSwz6QUv4gROfCSi0eEorrGmDPXJhA_mzlhgRKEsmT4u9gnUPrfsL79FlegGW5AQGsvzFXyw8WyzHiPlspGLZF3YarxVq2jqzHw0OF80K1c56hfC0mdvaoGdA9AaFtMxnTZtahcV8wrTh2LzdY2DjDxFD8dc78Uuk2Cu3OrP6NdW9E-PzRnD2g2AmujxsHqHVS_zGMg4lGcdGWsLCudIl87jH8VyGaCy17eyqLywa99DXDOEt7LL3l1_UpNEZPDY5YhWK1p_treDbA5yusvI12iCfAX-grrTbBWC1bxIebmqwPOnnnALOo3e8y-BwjNFGib5VkcbbMAXuDwijWe8fAyEH1xmyzJeu7hmvv2yWFO8EXDMdHsXl9P66lVu6iVP5_SWL9VBlkm-f-CCBFWgACj1_waWrgyjULVZmZ-THMVHWVfiLGsjTV7T8Tp-WeujIudpq5iidtdhH5Fr_0M"
+          },
+          "time": {
+            "created": 1798717097642,
+            "completed": 1798717102579
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_dbaafd14a55d4e4ba1c79809633de527",
+          "name": "shell",
+          "executed": false,
+          "native": {
+            "itemId": "fc_02cccccd743d6811016b363eae6e1887d0bde23636d969312f"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "command": "uv run pytest tests/integration_tests/user_recipe_tests/test_recipe_crud.py -k 'description_only_preserves_nested_contents'",
+              "workdir": "/home/loki/mealie-ontograph",
+              "timeout": 600000
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "# Compressed Output (fmt=test, exit=1, raw=6,088 B, lines=89, redactions=0)\n\n## Errors, Failures & Diagnostics\n- L2: error: Failed to build `python-ldap==3.4.8`\n- L3: cause: The build backend returned an error\n- L4: cause: Call to `setuptools.build_meta.build_wheel` failed (exit status: 1)\n- L25: /home/loki/.cache/uv/builds-v0/.tmpXh9xE3/lib/python3.14/site-packages/setuptools/config/_apply_pyprojecttoml.py:82: SetuptoolsDeprecationWarning: `project.license` as a TOML table is deprecated\n- L39: /home/loki/.cache/uv/builds-v0/.tmpXh9xE3/lib/python3.14/site-packages/setuptools/config/_apply_pyprojecttoml.py:55: SetuptoolsDeprecationWarning: 'tool.setuptools.license-files' is deprecated in favor of 'project.licens\n- L52: /home/loki/.cache/uv/builds-v0/.tmpXh9xE3/lib/python3.14/site-packages/setuptools/config/_apply_pyprojecttoml.py:61: SetuptoolsDeprecationWarning: License classifiers are deprecated.\n- L65: /home/loki/.cache/uv/builds-v0/.tmpXh9xE3/lib/python3.14/site-packages/setuptools/dist.py:765: SetuptoolsDeprecationWarning: License classifiers are deprecated.\n- L79: In file included from Modules/LDAPObject.c:3:\n- L80: Modules/common.h:15:10: fatal error: lber.h: No such file or directory\n- L84: error: Command '['cc', '-pthread', '-fno-strict-overflow', '-Wsign-compare', '-Wunreachable-code', '-DNDEBUG', '-g', '-O3', '-Wall', '-O3', '-fstack-protector', '-fstack-clash-protection', '-U_FORTIFY_SOURCE', '-D_FORTIF\n- L87: hint: This error likely indicates that you need to install a library that provides `lber.h` for `python-ldap@3.4.8`\n\n## Summary / Tail\n- L81: 15 | #include <lber.h>\n- L82: |          ^~~~~~~~\n- L83: compilation terminated.\n- L86: hint: `python-ldap` (v3.4.8) was included because `mealie` (v3.33.0) depends on `python-ldap`\n- L89: Exit code: 1\n\n## Collapsed Repeated Noise\n- [x8] !!\n- [x8] ********************************************************************************\n- [x3] See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.\nRecovery: `ontograph recover trun_-CGwfDlJIYWahA63yw-fGg --session ses_d341bb2acffdHmVjPriCSiMxw6` (redacted; no rerun)"
+              }
+            ],
+            "metadata": {
+              "status": "completed",
+              "truncated": false,
+              "exit": 1,
+              "ontograph_compressed": true
+            }
+          },
+          "time": {
+            "created": 1798717102588,
+            "ran": 1798717102614,
+            "completed": 1798717103973
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "52e02e1457cc7d9c30dc512d80a4e29025a94c07",
+        "end": "52e02e1457cc7d9c30dc512d80a4e29025a94c07",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_02cccccd743d6811016b363ea8f58087d0a6ab6a82725fe13c",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 2502,
+        "output": 61,
+        "reasoning": 57,
+        "cache": {
+          "read": 14084,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cbe4df7a001bnWMb2ciUUxzjk",
+      "time": {
+        "created": 1798717106971,
+        "firstToken": 1798717108339,
+        "streamed": 1798717113296,
+        "completed": 1798717113308
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Preparing regression test**",
+          "native": {
+            "itemId": "rs_02cccccd743d6811016b363eb431f887d081dd20572f0b82a9",
+            "reasoningEncryptedContent": "gAAAAABrNj65SM8NGdrRmuvFHs5nyFxrhM2vm3NkN9gvpOiMz74hUfRjXVgv0yfbQpnv9-yQDdq-a2P6BZ0nlakzEqId10Yo-5afVHg_oP4Tvh2dg8sSHH7JOBRwyEFZPHvQVdH5h641fJUzDeeXW_C_EHmpYhd37Y4DnUrZP1_Z7M5CWvFHlN67K_DKeO-Edu_qdjVMZvNAaGLydED3G8r3bA5_-Cslxx8IMSCc9DaQFptonnMvM0c_Wz-Al8I2qDIJIxm2l3zJvcZmSP2W4eH1fobFn2TEtizw-cSBDRHACIQQWvWvXH8llGZkCFGNkO54T9gPCpX0oBRmQaEf7huV2P_l5SLCiKF-HD32_siXIn3p_doFR_uvqIzjx6s_v0GeMK3s8YP1rwDD0Rw8DGBIY5Km3Y17cx0bo12FY7iHCbbkHHTXET6FrcYRTM-XBHdAfU09gShOp-h2UK5avef6GUU8pI_OFxxOy2iWkuMmzhViyQwm2AKNYeB4AehR28pXhpC8vtVio-iAaA6MTa0YlFQEiK-b0GZgLUg0TS1YlRZcbIlFUQIo5bO-Q0HmN7o0_8CxIp8t4DBXWeSXDTSpqqZdyyInDYb_NT-dBHZNHRv6cC7ybgLKMAdDoMfLfjR101PYSPGQvcnJy8zTOGmOmDZysq2YNdcI57eKyryywxJLvo8RQT0p-Hbkb6FST5hacbly5d6zrFHxrBQqw6L7QVa7-YZYXWklSqsqRg411XAX6mX_-2p96HFAU_uRjAoVOdR4_Rh1s_siQo3QeW18vLgLNq1lcnlDC4Y9BNhnFkGoPJdkgSyTblsjSbqdLT6cZERknT3_pNvvfPWEH2IVHoIzRe4qaFj_AfQ3ROPyomOoQw5rfQE_j2SMhHIzYH1pA6MqQ6WIyVqmGtCu_3-z3U2IYF7GBnsWl6qrPmIdoCKiUoi8A5LrkWt-XMyxsUy49T52f_95W5fAhNqqB4jZeERha4PchEqFx7iIn_ts5CDM-i35KQiYue7Ou2JpfIYDrSn2Zq7LsUHM5WOccYg6h5bFtbah_ya-KMvVVbm0ouZ8Sm4ho6bFetP2unDjvb0Sp1Lp9H4jp8-S1eYfnrNp5J6aTfT7g-CgMwI-yWj4FjSbo1qWs2IVb4_0139M-gnwPOgcNv-lCuwVbYdtRmu2zG0HWWL0Eu5HSdHgCdt1gRJOPd0g6eFyMe1l0KpLe-sVXXREBtz4zZ1SsORVI9-OWr8ZYM09X3KdCXeZT3qKXf-NqYQ-PQ_kjZBYRZcI2Fw2fWfWRHiFCm9byd2zxq8Q4ADv1720CAdEyhOhopThPy75_5AyQTpCeX42hJuKuK8PmS5sAHy64kwuJ5r7tKR7aWb2jtKTsUtcjy1zICSbPZAXCyHlG9wgVmHWRxvkw1Mx9-cWAsZuXHJjszYACyIAGtixURmwlu0ENK9wnHwEU4by1YiDnwc5QHp7HdQn_N3388QxtDjGal1k286RAzJWexg8ZtjcqQQ4wr9mBtZumfwMFOhkE82khK9-7pIvlQllsf1zCKlnb5-czHPXXu7xkBApC6baeM52Vjg1PrH1Mb498aXheklRxXS4ypFoIFNKYTMaHzpKm7Aw5Z7qA3awqbDHm8eQYZV7KsjsW_nsC2jJDS8aUrEEwYEfVsojMzxDEJ9tobw4VCYhDDE-ZFIRVcRQXPCSAax_mXh5xcbHSknzOvfzw8cH7uexcPVsFQp4Eu3kXS229ULuNRT5ouQFQTqSR08qJvxGQJniYJuIbkJkYsxDC7YtjiHQwK7GYMtU7TnGG2fsHbr_cJGmfyJtalxE3lBGE0BO0xbz02j6jXK9b39jhpEIZhv7Wpwp4CsAFetdWqpX3D5ItaSx6wUU5TWB16UlIj-J7sP12A7UC4yxZoBtImEAPvK6JyTnuhfBJeZQIFRlfLIyIhI9jruDF3OBI51FiJXiuA3w3WkIyu1aUXgtK6lT7_-PqTyJUbiv0kKnkNFW_nnDGTg3dEs9MmY9f7S4M9RPPuSsNFHdBUrpKRr29BGGIc7qgjp7PqaUi5qjURD8usfOCjbcfTbYxGsUrl6bZ7zCAOWZDl-1kudrKmws4n8Q78QpmNNLNI4AD-ZRo2c5QPWfsDvxbmX8nqIaQPLjlrSYrqAJ_XEiLd169IMlvX_XDWNbQzx0Xi3ctDGGaGayCIc85LETqa0Hf2rpOvJWFP91LMIxTvBsXoYRloUx3h1iIUGW0uuKmDlaJl6Ir_WBn6Y5_vbPSjLOWuhqvne_H21pDBppMgB4UdlGILY8CGb7GBw76p1byHK-QvGTSMnqejXvNjCluyv2cD6XfwCeDJlp2aF9Uzjx3-fYDlOpt9WBTSmZnB1s3WT6G7hh0izTPSaptkFc5zAetfUfPzbCF0vSa9aTB7u4FkIdV8fLUs7hdpSLNA3vATBGZFgumkX2Tc-4Gwykqj65OPJupmEs7UgC2C8WWskLxhNWtF7dTsKh35nPJq-_fY_7ytRrZie55l8r662QRFbJNgiU2I9lfY3MzctaHeZsa7wktnN6L-Bb9k86QehGVXx6InIW1JouLfF17IB5JrEfrhbW0fTYjm1pj3zanDlLFsklplzKNionoMedUt7dVt37gaEQzddHAqDkbB3RagNc6eq42dFxGy3HNYtB8sMX-ne6GrE_HjZqeA07a9HEPHqkZLpK6ubtUcGylZ_aalPCcoCg6KeJwrPp15ZmtN2kyUj4v2hovKMb5VSgwXZIHvVYN2-JQF4Urhvm7LPIHigL_ZUrebWhYail_qyqVyli4qek3AvKt5wxvGcwvCHgaoLOzbCgiw3uImmc8auRK8l5blNBRXfPuLqRup2FZ35DiM6NXihcZA4U9HSTpzZZKYJ_ICl7V59xO5AhO0sJ62Ez3ppcM2S8G1RWhhpLiVfV4w3uLctEgLjVL1G6byYO1laX4-zma0e-is92NNaGZZ4U3tAa5kv5YgneXFZcuLn8yu0Salwhkgr0AoQVkWI0jHnBt1YuujrQ9fZjixbP3gobVtdceKQ6B7O2GrIPMJKwMCyz192zJnnWv1J5dFH92AGjEoE0YyaDIvAiZXYLvkV7oJa1KhZ0QD5Ib8xSRGJWIlHAGRCP-94pH2dyL3TxobAEj6s0u5uMmPZ_qFNSmYtdcD3YUd2Vv8bwNHw9FsVYh8nnA-pxtWENBCmaSVsXCLx7aQAE2BOD2VfbGlDSDWz24bM-TUBwduy4vGzETwrizyNNA-am54jIbOAGFp-3K8ABdDsFrzaN-VKs3pguSEpa5GU1f6P-0Lf5Ds0_Sq3tcsY1-QuZfu2YeASEQtdqUGOsrOaWluma7NWlrwBRPth1-2n2FY38dHyI0QTlhx6fRJWSKHlInIRtoMw0j9B5GIW74eULVHwMeB3pFFeZqtUucHl1T-PBwUXoxr4YhLPj1Oqi7As4m1YeIWC1-oR7Sm6qFCAFt7-VbpAjUQCq3kgxXYjuhA0iDCX8Sq1B-_YfzwwYvDx8OMCEqi2HOPr4iXCXThVgCReMKiLKNQ2ij5fiSrwN7FhvsIoMbDWA6mHIIVBjuGaz-nPrEQ32ZkzV9OCYSggNm8c0GawF9i_DU9mu_1e5pF-G1tOUA5P8jr36nDjvLCWGIbJ0Y9pgSo8LIVPgQHwZ_1wmE3QTtxh7naOfknkDmUISmkNpjOVFAF1Denu4IxtxiRmfuafRSRihN0QTCvHGc17PC8qcKCkgHS4HoDsoxy1yTE2HfBL2jetlZ1LIF1hl1D2Z-l44KryqWHd16ODAfkphn45TSlBqPxC-Fb7vmOF3STzg6-U03kq6BsAaFtYUVU0Rya5k1zw-QOvZO1AWzmVWo0vQJAR2P-qjTrMaNY73NWdr_QKOukQCgWtXS0C4Vrqzu8-g5w5ZFQS2OkoUFK41pZsajf_0v1a0h4oDerjbtmkNTJyKF5Ojd1JsVBEAMtr6bBiY88QltkC9LzCo5mTh8YLJycpg4mHpHaF515L9S7bcdTVB7W7EtENOWe_0iRjqcdDHOTBnc-X9jbuWVW_pro0uMAeLK5t3-snn7F80NXgdSBQ4ICJY0nFoUInMErh8fHqfduXsinfKj3eesob7qkMOBh3kONQ8nOtMMjmXBoM2Ym2yOokjTu39lAAbHpbFL2ZYR8WO9BLQrk6PevfCUw8lFrtPs0ihCttJbzzmnN7VKgljvj6PEzBD7exFKLDIULcHnAqSmtQVUBaBOoTlvxk1jpytGCCp6TOmVdd9bN5J7pNRjgQaZdnpusWumDp3eMi4NxnOMBRxdo2uFr_0xD05rzc7WatFKl6iWQXLSixE4WXJDFUc1eU5uUfulMwDr9Kbe2cfpaJj3Sz4yWAPe8ncVicKSmd0cjqzErULr1ognnmHc2qR9XQEe8LJQdWLzRHrHX2BytJWcD53ypjXG-yzDKAQOuCnC2w3ZyU2Kscz0Psl34WK8VhdiiVNY8X-bgk6KFPJ8msU6hif15Aj2oYO0inbhCccsI9FVZjTMp6CBg_AsKaiziTcw_W-eQ0VKndt9Th9LGSoTjGZwIKOkKAcz2IqJCsxrGVfM1ZC1BjSSaV0t_lIQfMOsvjN4cvP-TGHA9uRpAS8q-fh3KkTOTWOpZruWbyo3_H7m2iNNkp4baeVKeY73N83SJgQr3F80so3xa3j0tY1_Q1mULfNuNuqhnUMQIBwxjq4Vv6isXyWWHkMabnma4jXLPUMRx0bOlz8eSs47I-5KM5pt_3iGgMTRzil_4m8JtxnAUC4PHwCZXi_70L7cOMidtYmN28Ofuefd30AeIey8vTJB98sWAUrYaIF02Cd4NU8WtoSOSg6Bj7WvPV0uVtfTX60lhSAOQnkvYh02XcUrjovC-8L-yh4hvku69UVBLEa6EvGA2wPp39WRtjgnzKOvYrxuLtf6TS10x8N20PUZ6eahyCvu78MuBL8Zl81jIPP5-Msgqlc2ACdFz_RO4cdhQ4J3GUf2YtbBXjjHmZt-f6RylbyIn4ICzhQ0nQ4h-xboCUNti6IpsGttSipMTUrkfX11a57dJh0Msy1JAaYqqgBQIZ-O9UoXZH6z_Ayl2nzcDFwzaLwGTiA3qnwYBjRpaWJLCl2yW6yg_nESLJ0DJwLcV89haT8E98_5h85pVu8bWPZSRhuNYmaFLBa6_m_ShAcZPHR9RVLM5plme9SbUL81cYDz4_IWEN23MpnIXCqWx6dYekgWW0weDF1b0AFKCKRv2VKUP4LOziWaCNFGcc6x0eachmRzriNg1Ty0zOjlqHQ5PY0gdYvd_W_ztLEAZ2ltXWvoX0qw37uDqj2rvIR30xybdwxRQtbglDKCdvWWsBCulKZdFR3IWyOgiGXLOJQHt1M4zGTCc_XBFfNWywWA6tOdzEhZAhW09amNfJ0bhwNFO3rwy1UDI724rtzqrNIiVAgtWecOiVUHtIoLLdPLCDqRZyOn6cdi3iY6WxeCqxXVm5uHuospUlIJ6y_jjWEl4QgbXZ0pL0VeII9dbw9EbklWj2uK2d44XxWmebYw9Kq5w=="
+          },
+          "time": {
+            "created": 1798717108340,
+            "completed": 1798717113241
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_020fe3eefc424a3db95e059dcb52512f",
+          "name": "shell",
+          "executed": false,
+          "native": {
+            "itemId": "fc_02cccccd743d6811016b363eb90aa087d0bfba46970ce8bfcf"
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "command": "uv run --no-sync pytest tests/integration_tests/user_recipe_tests/test_recipe_crud.py -k 'description_only_preserves_nested_contents'",
+              "workdir": "/home/loki/mealie-ontograph",
+              "timeout": 600000
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "error: Failed to spawn: pytest\n  cause: No such file or directory (os error 2)\n"
+              },
+              {
+                "type": "text",
+                "text": "Exit code: 2"
+              }
+            ],
+            "metadata": {
+              "status": "completed",
+              "truncated": false,
+              "exit": 2
+            }
+          },
+          "time": {
+            "created": 1798717113244,
+            "ran": 1798717113251,
+            "completed": 1798717113270
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "52e02e1457cc7d9c30dc512d80a4e29025a94c07",
+        "end": "52e02e1457cc7d9c30dc512d80a4e29025a94c07",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_02cccccd743d6811016b363eb3b9b087d099a54bc8fe2b2a09",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 810,
+        "output": 64,
+        "reasoning": 118,
+        "cache": {
+          "read": 16583,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cbe503e7001yDJZk9PCI9YdUt",
+      "time": {
+        "created": 1798717113323,
+        "firstToken": 1798717114471,
+        "streamed": 1798717122917,
+        "completed": 1798717122985
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "**Reviewing empty-array test coverage**",
+          "native": {
+            "itemId": "rs_02cccccd743d6811016b363eba54a087d0b797adf57c3f12cf",
+            "reasoningEncryptedContent": "gAAAAABrNj66of2iXEcVix9i3Sd8EjFluyGC6yPd4ZVhH1WMduItzSIG9PBNXm4LJa1swY5xXEq5_Q44BbxvuMrsaS1sRXS6JK2waJQIFp8wCUNrz5uy6ap_1sDBEY-zmhuWOLYIBDCevr0tGaNZwW8xlJlxr54qkhs_UQaOLtc-jIfi5LtVeTv50vN2hS_0eDV-c0EKfAizihgAGxiTZynqRP-usUiis2J11ijFxs49AFIqG9iq-DsaEBneSFsGk-t_L9LkX75vbNGbxGBpPbRyoh3OwUwcjMqttWAQQgsFbfp9TqOiN1XK7Qd9I5u72BeWy8qKVag_rZQAxC_kMf3XoX32HOv7AjHTLD_cobnzK_JjGkCF17o5_R492ZaZEH-bou4bViSU0r2hy9MzUEgGc2ZwBVOrINdxuECCgSvEsmMBXraGmRpn8jEac4M_smKRpIj-aM1a-UaTKRYMw9ERQ9DEN2Rzf1v2L9xke_Qyp-QkPCbfkWS4uTar6z50f46ZhSjszTaxJVfi0DkAb_i5SJSvvx2yEZvdi5VIc0070fRQXsed0BFQnJEI-kCjTl3G3s51semwTCmSzaRG37DbcG5o8XGL4zDA-eAmYzgE0CcnzJJpffqu4c23sKFeWFtPTmuAaZrn3gK9KmwKQFaV9G8M-yT9j9-LVm9km3Q9cv-R0cbiAWtanJ0sDIQznPMTVbmIaBWiZ104gJw8trrtPICCQyChqu219nvnOkq8J9nv27a88LDnB-vTb_QBeYJwWhV7I5WxcIYH2zH7u86RRNFLktij_p7Mxv3GHcnBy6htlFvYE_bn2ZTETYemnAn9iREajXJhINwlwMDd5KjP6p-mW8FBtcrwNXeLrdochNAN7xjIq0tNlYKqPIPkC0ATplcfhn3tvV6Y8rqoWHaRpEaMqnB7_cnAkxsl6HI5oYmtiH39pl2VuPZPEPEgKXgLk96VgOa_WuYuhGwCXcdMi1BxTaX623We4_DHIsHqRl2TKnZm2vYZKt0glphP_lNcgVFmOBPfS3nHqLSzdwJtqCh-yVHDDHqbwjg_Rcx1mQSpxtPJPkn4xvA9FhK7FvEWP_BvJy2cpAb8Nwnf7abXVq8SJdoAm2lJj3OTteJlJINeT8gUy2ZGc1uAQMl4JP0JZpimWnfJSOg05OMn8C6eGVaRDIGis7nNr9jsxIyKjAPwFy3IcHMC2O8n0wSrypYFVgFP1OStnrtiLE4-a1a3hGv_QT7u1_ZiNW3_gJd1DAbNexvNhF8zdP8-yZxIKUYYR_GoilZJi41JI62U9yPyA4g3Cz0EtorFS-5dMXjAwQEs9NcpXpZVcKJwjGq7d9vXKcef0qTRM4mpBep1vvU7fL8n488a12TVjOggN6rYQY-FTm4WR9sfdu7fLGJGy1zZouQGwqkxDNhW_j3xvzPlNwRwtzFJguJW6iOfMXgQK-OfessxDik2AZK8ycDtGkWOXOf-8er4l7yJ21B2FO2O5UL90ooSwsCuwmie-kYm8cRuGRcnmEQuIZ9-BThyrEfZYIkGmN4q41ABASNZFc7VeTy_7qrlK9TYlM6lSyM81NcB4thFwzc="
+          },
+          "time": {
+            "created": 1798717114472,
+            "completed": 1798717122723
+          }
+        },
+        {
+          "type": "reasoning",
+          "text": "**Extending empty-array test**",
+          "native": {
+            "itemId": "rs_02cccccd743d6811016b363eba54a087d0b797adf57c3f12cf",
+            "reasoningEncryptedContent": "gAAAAABrNj7CogXMx9vyujtaC9PTzLJQAvaLzA9qKeeb_c9JyCGolE0hFC1Gkpje6WJ5e4fi4YorpUrkkVmPtkpNzR4ECIZ07lYP8-LSI85A6BueeqHheYabP8bKBvph-4pkcgTB7Tqw5AW9j0n22KfMRS_eCMh5to78XRLmGwzriyr4VnyrbE1vbbilQtDuCVah95iBddw1Hyomkvt7mwK0-XS9GWT4LRDK5XW6ZUTxafh52Fix3V4LAGLGDMd38P_wedyvkUIlXnnrOH_O_mZ6UV2QGaAEZ_TBkT8_1jWIFzKwoeFtzt64kZHb6y4UCoA4peLevUN4NJOZqLDPQYI_rn9fN-lQrBoimVSrytTClqAUVMlrpJ_xvwee1WsQbJ5b-uFlF5F2dl9pbHB4XHS-A2LrmQJpWePzZBQMDMg80TWeB5WEVLxMpIJa-1qQxd3DMev5v5oJD7zsERTEIL7ssg7Z9-JAVE7mHabschJkEwQhP7O0TK7WMFCxVmAIf7y5wdiIzojDi_D9pd3DyvAIP3LsicsdVd2ovr8vpA-JJeh8FoCcpKG0yGnY_3auQc049qeW_9x7_RVmYfvnfOvCWE3M6RNxujyTCn16RVEEtdr_JFyMnfVBpT_kSujirZhOK8xamN_clYIvZ7K3Lw5y3_CyMqfyxkigyrA_71u10_KERhFshbvdk36JXAAFiq5imS0LLwFdO2ZIchPpqTiiNg6T9rosl3poZc-OhK-_NAfQVe1964-uMJgRLLjno45PvNUENXkCq0p8quil71YnbR9fpV3wT0tsZft9txE4rAkcOtIRkTGi3MmprKpcFFm3iAzxNQuGTrPOjx5_COPSaikJFfENFpNNcL-VsIcJMHgKKzu9umE1mtYQF4Z1c-uYRKKEuROapDkusqqYZjddvx5Ki6x7KyDq89pi4UHEI8ajGvaFNwCKs66qFIgAQ9ZqjXsT9rqt-WAZyAx6VcT3e_94tkJZ9z9us9Q5UzC_h-D6dD3dFbGpJ140uPeaxYh6_odeK4XXfcVr2nV7gPdsgFIjmTECeXpYgZ6imiLLkTxVNV7P1SXCmZfpMTH23mayoWYIaBBA9rbqpSa_CmdrZhA5yNRvQr_RyXdyaDulSSqOtUps3_W8ytlv5WQpo1KKjm_dC4HHzzS6rj12iD95N9Ko-Je5R3Bw8BuXjmAH8EwH2o9uiC5EaVISH0PJ8xxckv34COCxKIf7Y7Ii7B_Ka2mo6cIa0tgszlhuVBkER-EqisoSqO2aMm4iw4jTb_R8ieTDBn-5yBoaneU5W94XsclhO1xibPWiAboLlkSlswkmuffCw8evscIXaREt_m9ozVSLunIfEZhN-AdLJOOv9EkLwU3MjhZgkl3WZ_9nDU86KyyQ28-wxSxuf4eC45pp2ZBCK4Vp0gbHangGokVGj4-O6v3CaNVCznJFtPg3gyphV_7wPIio4cR8BzQ3JNfzBI1cLBmUyKGFUiIelAUWe-FZfPV5xn-ho8iNp3dptbbevNgUijyl9WBEfrUJQsVFqkX9lNaHfMQckrduEWWWO0Db6Y9J589mvyiC6_zaaaJwWSPmpnZwK6iVkr_F8FLHIn230psFK_mv9COYzBLxZRv31AJ_BLrigR437Z59USdm5zazgEGxzcKuJLoipogkEgBL4tzC3i2anjQ32XmMExwF87jtgvN60Oc4zJzlABWyeKeqrtXahYqekjkEr1PB_CGY26qUgjGx8_8D_yRzcYHDOl0mN-c66OEqUAwIwJSuaemizAhgu4l9R-ElAGWMbNTUH3klJuYsuWv0C1m--aD5eLCLS9AxUo5_UlHlKhoY9xjAwWW9gg55Zb79C8jtNyWBbuRqWwy5LYNBojyc1w25vlT9DaXxxf3QFV2uGtHqPngZkDvWHd4YOjK9uCEW_HrqoTJ2GJZd2moRHE0IHW6LtHn1laHyxHMJQXiNnKCCXodBbdHuSNdiLQoTq_OpFwje2ZF_XrE3wZZG9e7th44ADPaQn4pc_e13Uyeq_-sYni8ytpUatGMAXlf-czKaiFYNax7hgRuV71Bid3HjU2Tg1nnI6f5YYkl-itpxBkPRcwofMJJ-tEYlWpwoet1MWgieHaVHgoJBm3Ghkf6Fh9avDIedbt4BORVjFoGRD0JzambQQEuMrY8e8r1ZF_8uzstFTj2w1niMTaTqWdX67Aa6cL1cKCMaHnFog0J7WS0wm4fLzLPpqO-Q7K_L7YE3SMAn_WaKJjU_GF4TUOXfxEp6Hl_jDOiH3LetTH4tLEYbcWfAek0rcQhddz4TVHd3VQafUQXHnz4LzBShCspaAlDsYoS4MrMRSvaQvZHKFCZM_8afUD4-7-cBo6UF2h3spx5ILQ1_J6SyLb3UqXBNXlbqBLHCfFgNjJXW3SLTOkYekBVGOemmnvNHGxHHWIxLXryyRSkWW4TFmSF_lGTgQNgv_R4O4kNPyEiYVhLcMIhWbZmbvLNVlzwM4kl8TJSl7a06KXb66VRUslSUC79fs0xhWPpG4TdZCDjqmlUFZZl7oB6eXu_PpFBGfdTkH9NP7YyyzlptN3CRQCcN9--f0MMG4jBgOsfs25W3SAV8W6GhRGf9b-KgITOfTe_KKMObFFdiJCdouFB9jfQoFcBwQQ5si6d6UAeHbUtGDdMf1eN89ANyx0aIugJNsgRzIeSv0LtAU18o_TorYYcvLcZKrWYR6mNlYL8YcmgoNIfk9hsjPEsn8pMsCpRIYZrlv_hsAZRQAPuINR0rCtL95sKUf5JxBRGfF_Hnzqd9SBXl1eyOB2NZLtUXy5GopOs2a3W5dLqee1mT8fpPCeJaUNdoMwp895k1e8paSUnrbkHxbnDEpH9vLRrPBTR4kfcJcGhBMSddD2o5UCk7g4Bg3VzBqlTN1zBlGBTgF3v2O7e53JUWUG1V1UNQjIwqy8Rpu5xHnjQfnF0SpYbJxKhOGHOZ2UeSFbrMyNFNe4ugwqaUqR2abT8ArG0L2VyfOR_EsY7cIJfvHP611GZjdQ_kRS2APIbgDVogE-RXyXTm8TQZKgZadqvCu0YzV0hyznnM2GUkr1-AroxAliO6VMyosp5RykNvtP8BHRypVBZTWLfsLmdVprf_UM5WYBQeewTEB435Pf00K7kfTYdTkTCKbpUpXv-HSSQomxkXvax3RKozSBMCKn8u9tyq8YcBd4pmcFEhGlcHMn0Te6lpnJDWCNVa4UcWGh6Kymd5WmzK8Ykf2nbpd3yPaW9_1apQx64y5J4MbSvX5U50zH9WuPRt6HANQZUIy-95JUXiRhcrXHEIsRjzR9SwTI74vtyTQyK1MOr_56eZLLBoXECx7QUvM2-uXaVUnNPuXuEbKPunuAk-uiOQ5O-xTwZMFZeAacjOuUAhNb_dh6V_VUD7kqBgaPMYMhtwG73EYB3G2RfatwPwRS6E0qBtND8iRyAtC05iHtTCkUpGc1OpSWE3o4NWAQVCM_hxqFvSnQJZeDw8H0u2_8rraAWdnLA_ixpf6-xBsIrQbNPV3AHI70suvEVV4VRkcJC7yI578iVPNuvkQoxgGT24AZQy2aC6FdtD6psF8MfIJfljJwn2wZQ5MmyhZ15G54RVXNVZbUoCrak7bv1gDsO7H-wIA2lBXiuNORmNbdseAOVaEB_cEZ5hK9c-FK66Z6iX1aD-xvS4orFkh6JTN35Sc4TiG8tvdGTOhEwDd0YV4Jg88JlTCSF8TX3xQK_hSWp0FLH-_5DrFkO4ppas-cVWZlWUuksUmRmS-2b-3tX_LBarFABQGYC2-cSUFqhvsCF0qtiiQJt7IKnfBWdQ5sQtPEmyEhHtnIVcpFvYWtkqiLoZQWbCtMKpYSwNhEoPUD3w0Kg5wpYYZc6Dxy3QxceQjZdm1OWE1h-D912Dpx6d1Q0K53dOxW8zrrthd37CefnHTihZQIi4QIuSjVhc4En7Rr3Lk_C-Qu3N2kq_HI_JrRszBeyDTpmpnwQ6YYC9epxhY0dydfhG-e9PP4sjPzhkMifEFuEt6U4fKdMOUKp1sAeVsdAObSdrMH0utRvbFnhiGxepodkRach7Ob4K4TK0xMb5vxhLew_9NTXiev-4DDBOtmqM8OeNSCDw00W4TUMgtyZAmFJTUaI6JEPL-mrQwP3ilA6MdJFH_hpTtB3R6gBq3_PW4UErAXqOkFV2fgQMSFdMW8HgiKCN7WRJg30paEJXTKaY-7zwW3P_94oPScvwCXqzBcAeEBg5VOLc4ZhuChph7oP9sAVNQ9cJy5bV8MxACwCZ34F_VajW39cJKF30HNZ2R1JVQOXwUin4GpwlZPC4MdpU1zvANELFFq0YTOEiGY8-GxaT8VsjuslALVIFzMZnEi6RHI68Tsrxgow5QDom_sG0VQXyhetYaHQhMOkYQGN4nnciV9LNXozdIMdCnz7shgGIa_W7rYqZ3Of1Fe7wfTC_07Lj0dai0KXZvlL0mEppHyizGWIkMrGuUrqhN9x0ive2QxT58V8YDYo5NugEtq2vUBhzTC-Zw2jOlgje_NJAp1JD5ugUXHPttxhEcj5o4WqvoM3kJN1QMsxWJBN9me5sKlqLxXNfM_N8-e3Lyuhcm7D1_KFjrzWTi1y29VyatgOUNUXvP5D_Qa7F-erK2Of5nXsNR92Dnd7Rpp5ILSRmQzkawvOz-R_cJf1UpYvt1U6gJWplYwQnVZzZSQPuh_mYT2uVNIdPk6Kwg62XoRrv5oWK6_CEX9aQGcGfiqNVk4IfEbl4V1JqPcUl3hpp_XFxr-VeRoHkQONb8EesQrKw_JEjhT0FxZ0sO6xYXmSJYVR7lNXjIwVi2bOrhVvo78dxr__iaYLWcH4SjJXdqQjHnFiat-oMfP4wv3G0Mkc8s7wiHlDKTMXPcJIp1czjAGa6YGbBS0JeH7X_Lm9CtfY27ewurhhkx0giYicupVRdcDQZIlExypGjvJ_If3dH9_CXEVTibnXQGS2FJXsbHmR9K_XUiGYDeK9TAjrHNJeiGlIU6io-RCgYNjHuzS8gqiX2qr4UoP2S05gQDJL7IzAP3vkmla3LZ9KrP92TV0LTW4tJx3i_bZTWSWuoDP3kvlXXCYvtF5fevcOMqF2gbdJUjLQE5vv5BiCQ2LdcZ214lCNEC-GLblctq-ZevPvWVLN9kxclSbLaxmKvDW7iRrgeTo56XTGAjCEndwkGVSDNw2_ca5t7ucW6EK0PVhnLiKC3ST2cCarVA5h1yPze_WEfsnW1eRI2zyhIGozwsQq4vrcFIMAFQTvUyVvA7k1ZMSrIq9d_Zr0zIhKrB5pp75Lo7INUZ0zDXTrg8nDBMXJmyK9g_vSh9isoN2jC1geGirv_pZ32g3cBodLhL7W-s-kzMlHj_t_BapU_UCmdNJlaqq7wg92cCWFDpRoPKxRdm2qGh88WjKO8FWoNW5xc9BF7KHY50h4rAHsFTTouLs_GH8PfPKC7F-M4nalCw2tlTI_lDYFEwnIZeuacMZshcbHIX2n_hEg8NJk_YYPrxrOP66s8-qGUb5wzO8WEcM8oCmlVJiifKEvu1DcufW9aP21OZhIoMvs7GFucBvuc7LIKEp10UXawJiiAgy2Ci1V8IBArAbsPIK_743J8AOsCj2kpI4wkLgDdmDn2zmLaLkSDuu_waCy7-ZC6EKjNyW0vZRUxJgVXPqNPA2es9C1g8WfPSPzlQhJdcX7H4caEFBrRyAM0_CzbxHD0fmmp_J54LOvu3sRavpmanl1KiQsnA-wrvdjIJ59t574y-BocUZAakvZadG-m72R-VMveUT9V_Ai8KXsRqZvv8clx8h-_xXULOMTKRxEjTu4n8OTyIYjxPK1ZCyHLm9wr-FOI9-qupfh3h_W4sUmbuhwM71RZk6oZAYOwuJ41h1ebCSj-y5743ZFJHicNmxegToLAwmyIo08bYLwB6IMScmTZbLWBJRzlzHjU5uLvqHFRfEMivWPNOV-bDGO2JPGByn27qgia3gbMY3R2o_fkYIhF8FxGd-BZuCgOZscNxsTV7PqSgHpcsncIBRWXp51G39wDDsM4B_N-oC1dbJGzvYMn7CDn8_EL_J0XjZOF75kSDHCcXhL5xNMzSY3C2Ievm9oihxSlZC7QU5vnHQuloJbfGYPf5A8CJGEojbw8xvQNbQiFFWtbEmKMy-myQVXIdMRUN3gp-Rlqdm6oywG7WmXMKeKTyuWkha-t-ZjgocE6_qwaV0lHd76HDwMSfgkTdDQi4S_gwgv8enyUyH9ahFF4EhCjpZ4JlkLKA21uoDoXE3oPibK_RNHV89ByxHPi81k2GtHErygaeOSRjcaNXy1lYUTbqTeYdCCdhqOXe4eUxFmnyGYUpZnSO38K0gxTwTrX7KFX3F2F1cMHDDjQT2xGZty0iDGcE3aT415wjjwVRL6eLqOqcsDXib3sdKOiDOcNbrQUihUgE_KFTdsoJ6iGLpUg-CqArGG8NecxkreYc0wSSR-tCEVOEFeaIIbaXFXlDmnlEMwUxZyfSqGAPdw47OWfs-YbWLnWMAhetIUhaJQPb18BOHglMQn0mR-ALoDejTaJmDqcg9-BXeM5_omtrLTIv0SIS41pyCJecgmh56uOYk00JV1bHxq0qz1TmFYnWpFhwisEa1_pCqZwxjjjKB027a8jVHz3A0HoW3oQkQib8mIB4sxYERCI4_ohAHrBLiwgyrjmFkMzq4cZkQJ_Xw82IOWMvbyGBZwEfLCMk9_mj6XcT6DmrTs41x7J1teyb9gBrvafmgV3EfN_Y2W0b02F--GRjyIGN_y8ODdzunqi_jpL"
+          },
+          "time": {
+            "created": 1798717122725,
+            "completed": 1798717122730
+          }
+        },
+        {
+          "type": "tool",
+          "id": "call_0b2005d2999d414f8b3bdaf202ef9a52",
+          "name": "patch",
+          "executed": false,
+          "native": {
+            "itemId": "ctc_02cccccd743d6811016b363ec299ac87d082814c40e2b09416",
+            "custom": true
+          },
+          "state": {
+            "status": "completed",
+            "input": {
+              "patchText": "*** Begin Patch\n*** Update File: tests/integration_tests/user_recipe_tests/test_recipe_crud.py\n@@\n def test_recipe_put_description_only_preserves_nested_contents(api_client: TestClient, unique_user: TestUser):\n@@\n     assert [ingredient[\"note\"] for ingredient in updated[\"recipeIngredient\"]] == [\"Keep this ingredient\"]\n     assert [step[\"text\"] for step in updated[\"recipeInstructions\"]] == [\"Keep this instruction\"]\n \n+    # Explicitly supplied empty collections still mean \"clear these fields\".\n+    response = api_client.put(\n+        recipe_url,\n+        json={\n+            \"name\": recipe[\"name\"],\n+            \"description\": \"Updated description\",\n+            \"notes\": [],\n+            \"recipeIngredient\": [],\n+            \"recipeInstructions\": [],\n+        },\n+        headers=unique_user.token,\n+    )\n+    assert response.status_code == 200\n+    cleared = response.json()\n+    assert cleared[\"notes\"] == []\n+    assert cleared[\"recipeIngredient\"] == []\n+    assert cleared[\"recipeInstructions\"] == []\n+\n \n def test_create_recipe_from_zip_keeps_unused_id(api_client: TestClient, unique_user: TestUser, tempdir: str):\n*** End Patch\n"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Success. Updated the following files:\nM tests/integration_tests/user_recipe_tests/test_recipe_crud.py"
+              }
+            ],
+            "metadata": {
+              "files": [
+                {
+                  "file": "tests/integration_tests/user_recipe_tests/test_recipe_crud.py",
+                  "patch": "Index: /home/loki/mealie-ontograph/tests/integration_tests/user_recipe_tests/test_recipe_crud.py\n===================================================================\n--- /home/loki/mealie-ontograph/tests/integration_tests/user_recipe_tests/test_recipe_crud.py\n+++ /home/loki/mealie-ontograph/tests/integration_tests/user_recipe_tests/test_recipe_crud.py\n@@ -641,9 +641,27 @@\n     assert [note[\"text\"] for note in updated[\"notes\"]] == [\"Still needed\"]\n     assert [ingredient[\"note\"] for ingredient in updated[\"recipeIngredient\"]] == [\"Keep this ingredient\"]\n     assert [step[\"text\"] for step in updated[\"recipeInstructions\"]] == [\"Keep this instruction\"]\n \n+    # Explicitly supplied empty collections still mean \"clear these fields\".\n+    response = api_client.put(\n+        recipe_url,\n+        json={\n+            \"name\": recipe[\"name\"],\n+            \"description\": \"Updated description\",\n+            \"notes\": [],\n+            \"recipeIngredient\": [],\n+            \"recipeInstructions\": [],\n+        },\n+        headers=unique_user.token,\n+    )\n+    assert response.status_code == 200\n+    cleared = response.json()\n+    assert cleared[\"notes\"] == []\n+    assert cleared[\"recipeIngredient\"] == []\n+    assert cleared[\"recipeInstructions\"] == []\n \n+\n def test_create_recipe_from_zip_keeps_unused_id(api_client: TestClient, unique_user: TestUser, tempdir: str):\n     \"\"\"An id that is not already in use is kept, so imports from elsewhere are unaffected.\"\"\"\n     recipe_id = uuid4()\n     recipe_name = random_string()\n",
+                  "status": "modified",
+                  "additions": 18,
+                  "deletions": 0
+                }
+              ],
+              "truncated": false
+            }
+          },
+          "time": {
+            "created": 1798717122731,
+            "ran": 1798717122835,
+            "completed": 1798717122846
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "52e02e1457cc7d9c30dc512d80a4e29025a94c07",
+        "end": "ef5e4b330983cbf248c494d596490e11405cb4e1",
+        "files": [
+          "tests/integration_tests/user_recipe_tests/test_recipe_crud.py"
+        ]
+      },
+      "finish": "tool-calls",
+      "native": {
+        "responseId": "resp_02cccccd743d6811016b363eb9eab487d097f53ef2d7c7d317",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 222,
+        "output": 265,
+        "reasoning": 202,
+        "cache": {
+          "read": 17390,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cbe529be001DGCrkpYlgJ8ylk",
+      "time": {
+        "created": 1798717123013,
+        "firstToken": 1798717125240,
+        "streamed": 1798717127581,
+        "completed": 1798717127591
+      },
+      "type": "assistant",
+      "agent": "build",
+      "model": {
+        "id": "gpt-6-luna",
+        "providerID": "openai",
+        "variant": "medium"
+      },
+      "credentialID": "cred_2cacbd654001PlZZqMAyyr3J40",
+      "content": [
+        {
+          "type": "text",
+          "text": "The root cause was in `RecipeService.update_one`: it serialized the entire `RecipeDraft`, including default empty lists for omitted nested fields. Description-only PUTs therefore looked like requests to replace ingredients, instructions, and notes; concurrent replacements could duplicate those child rows.\n\nThe update now passes only explicitly supplied fields to the repository via `model_dump(exclude_unset=True)`. The regression test checks that description-only updates preserve nested content and that explicitly supplied empty lists still clear it.\n\nI couldn’t run the test: `uv run pytest ...` failed while building `python-ldap` because `lber.h` is unavailable, and `uv run --no-sync` found no installed `pytest`.",
+          "native": {
+            "itemId": "msg_02cccccd743d6811016b363ec4e18087d08741b0e358c8a374",
+            "phase": "final_answer"
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "ef5e4b330983cbf248c494d596490e11405cb4e1",
+        "end": "ef5e4b330983cbf248c494d596490e11405cb4e1",
+        "files": []
+      },
+      "finish": "stop",
+      "native": {
+        "responseId": "resp_02cccccd743d6811016b363ec3a5a487d0a0399e90b142e7c1",
+        "serviceTier": "default"
+      },
+      "cost": 0,
+      "tokens": {
+        "input": 500,
+        "output": 144,
+        "reasoning": 0,
+        "cache": {
+          "read": 17609,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_2cbe53bad00114ySTnvsdfXwIa",
+      "time": {
+        "created": 1798717127597
+      },
+      "type": "idle",
+      "outcome": "succeeded"
+    }
+  ]
+}
