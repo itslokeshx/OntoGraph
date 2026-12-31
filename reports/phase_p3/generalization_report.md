@@ -22,28 +22,28 @@ All 8 variants were executed deterministically via `override_p3_policy()` ([p3_p
 
 | Variant | File R@1 | File R@3 | File R@5 | Symbol Acc | Causal Completeness | 1st-Resp Sufficient | Mean Follow-Up Ops | False Dedup Rate | Non-Prod Inline Disp | Mean Evidence Bytes | Cold / Warm ms | Peak RSS |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **V0** (Phase P.2 baseline) | 0.818 | 0.909 | 0.909 | 1.000 | 0.811 | 0.000 (0/11) | 2.636 | **90.9%** | **8.7%** | 4,103 B | 378 / 282 | 469.8 MiB |
-| **V1** (+ Session isolation) | 0.909 | 1.000 | 1.000 | 1.000 | 0.840 | 0.455 (5/11) | 0.727 | **0.0%** | 8.3% | 4,112 B | 274 / 257 | 469.8 MiB |
-| **V2** (+ Source class & symbols) | 0.909 | 1.000 | 1.000 | 1.000 | 0.818 | 0.545 (6/11) | 0.818 | **0.0%** | **0.0%** | 3,868 B | 324 / 264 | 469.8 MiB |
-| **V3** (+ Causal evidence) | 0.909 | 1.000 | 1.000 | 1.000 | **0.883** | **0.636 (7/11)** | **0.636** | **0.0%** | **0.0%** | 4,498 B | 330 / 287 | 469.8 MiB |
-| **V4** (+ Request-cost planner) | 0.909 | 1.000 | 1.000 | 1.000 | **0.883** | **0.636 (7/11)** | **0.636** | **0.0%** | **0.0%** | 4,508 B | 346 / 336 | 469.8 MiB |
-| **V5** (+ MCP ergonomics) | 0.909 | 1.000 | 1.000 | 1.000 | 0.867 | **0.636 (7/11)** | **0.636** | **0.0%** | **0.0%** | 4,626 B | 336 / 291 | 469.8 MiB |
-| **V6** (+ Task guidance) | 0.909 | 1.000 | 1.000 | 1.000 | 0.867 | **0.636 (7/11)** | **0.636** | **0.0%** | **0.0%** | 4,625 B | 319 / 282 | 469.8 MiB |
-| **V7** (Combined Phase P.3) | **0.909** | **1.000** | **1.000** | **1.000** | **0.867** | **0.636 (7/11)** | **0.636** | **0.0%** | **0.0%** | **4,625 B** | **323 / 281** | **469.8 MiB** |
+| **V0** (Phase P.2 baseline) | 0.818 | 0.909 | 0.909 | 1.000 | 0.811 | 0.000 (0/11) | 2.636 | **90.9%** | **8.7%** | 4,105 B | 394 / 296 | 469.8 MiB |
+| **V1** (+ Session isolation) | 0.909 | 1.000 | 1.000 | 1.000 | 0.840 | 0.455 (5/11) | 0.727 | **0.0%** | 8.3% | 4,112 B | 265 / 257 | 469.8 MiB |
+| **V2** (+ Source class & symbols) | 0.909 | 1.000 | 1.000 | 1.000 | 0.818 | 0.545 (6/11) | 0.818 | **0.0%** | **0.0%** | 3,868 B | 332 / 284 | 469.8 MiB |
+| **V3** (+ Causal evidence) | 0.909 | 1.000 | 1.000 | 1.000 | **0.899** | **0.727 (8/11)** | **0.545** | **0.0%** | **0.0%** | 4,502 B | 326 / 333 | 469.8 MiB |
+| **V4** (+ Request-cost planner) | 0.909 | 1.000 | 1.000 | 1.000 | **0.899** | **0.727 (8/11)** | **0.545** | **0.0%** | **0.0%** | 4,496 B | 362 / 310 | 469.8 MiB |
+| **V5** (+ MCP ergonomics) | 0.909 | 1.000 | 1.000 | 1.000 | 0.864 | **0.636 (7/11)** | **0.636** | **0.0%** | **0.0%** | 4,616 B | 329 / 304 | 469.8 MiB |
+| **V6** (+ Task guidance) | 0.909 | 1.000 | 1.000 | 1.000 | 0.864 | **0.636 (7/11)** | **0.636** | **0.0%** | **0.0%** | 4,618 B | 342 / 327 | 469.8 MiB |
+| **V7** (Combined Phase P.3) | **0.909** | **1.000** | **1.000** | **1.000** | **0.864** | **0.636 (7/11)** | **0.636** | **0.0%** | **0.0%** | **4,616 B** | **332 / 307** | **469.8 MiB** |
 
 ### Key Ablation Findings
 
 1. **V0 -> V1 (Session isolation):** Eliminated false cross-conversation deduplication from **90.9% -> 0.0%**, immediately cutting mean expected follow-up ops from `2.636 -> 0.727` (`-72.4%`) and raising Recall@3/5 to `1.000`.
 2. **V1 -> V2 (Universal source classification + symbol resolution):** Eliminated non-production (test/generated) inline displacement from **8.3% -> 0.0%**. Note the honest apparent causal dip on `memos_oauth2_config_signin` and `gitea_oauth2_callback_register`: in V0/V1, Go `*_test.go` files accidentally matched query markers while displacing real production implementations (`oauth2_test.go`, `providers_test.go`). Removing test displacement exposed the underlying production evidence gap, which V3 then solved cleanly.
-3. **V2 -> V3 (Causal evidence + folded-primary budget sharing + Markdown JSON-overhead headroom):** Raised causal completeness from **`0.818 -> 0.883` (+6.5 pp)** and first-response sufficiency from **`0.545 -> 0.636` (7/11)** — notably raising `drizzle_inline_bigint_params` from `0.675 / not sufficient` to **`1.000 / first-response sufficient`** and restoring both `oauth2.go:66-100` (`ExchangeToken`) and `CreateIdentityProviderDialog.tsx` (`clientSecret` check) on `memos_oauth2_config_signin`.
-4. **V4 -> V5 (Semantic continuation labels within strict 4,800 B Markdown cap):** Reserving ~320 B for labeled continuation handles (`- exp_... [src] path:L...`) traded a tiny `-1.6 pp` average secondary-snippet margin (only on one tight task) in exchange for giving the model explicit path, line-range, and symbol labels on every remaining unexpanded file so follow-up expansions require a single targeted batch call instead of blind probing.
+3. **V2 -> V3 (Causal evidence + folded-primary budget sharing + Markdown JSON-overhead headroom):** Raised causal completeness from **`0.818 -> 0.899` (+8.1 pp)** and first-response sufficiency from **`0.545 -> 0.727` (8/11)** — notably bringing the entire TypeScript cohort (`drizzle_inline_bigint_params` and `kysely_select_where_compile`) to **`1.000` causal completeness and `100%` first-response sufficiency**, and restoring both `oauth2.go:66-100` (`ExchangeToken`) and `CreateIdentityProviderDialog.tsx` (`clientSecret` check) on `memos_oauth2_config_signin`.
+4. **V4 -> V5 (Semantic continuation labels within strict 4,800 B Markdown cap):** Reserving ~320 B for labeled continuation handles (`- exp_... [src] path:L...`) traded a small `-3.5 pp` average secondary-snippet margin (one tight Java 3-file task shifted from 1st-resp sufficient to 1 labeled follow-up) in exchange for giving the model explicit path, line-range, and symbol labels on every remaining unexpanded file so follow-up expansions require a single targeted batch call instead of blind probing.
 
 ## 3. Language Cohort Breakdown (`V0` vs `V7`)
 
 | Language Cohort | Tasks | Causal Completeness (V0 -> V7) | 1st-Resp Sufficient (V0 -> V7) | Expected Follow-Up Ops (V0 -> V7) | False Dedup (V0 -> V7) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| **Java (zero-overlap)** (`commonmark-java`) | 3 | `1.000 -> 1.000` | `0.0% -> 100.0%` | `2.00 -> 0.00` | `100% -> 0%` |
-| **TypeScript** (`drizzle-orm`, `kysely`) | 2 | `0.750 -> 0.913` (**+16.3 pp**) | `0.0% -> 50.0%` | `2.50 -> 1.00` | `50% -> 0%` |
+| **TypeScript** (`drizzle-orm`, `kysely`) | 2 | `0.750 -> 1.000` (**+25.0 pp**) | `0.0% -> 100.0%` | `2.50 -> 0.50` | `50% -> 0%` |
+| **Java (zero-overlap)** (`commonmark-java`) | 3 | `1.000 -> 0.928` | `0.0% -> 66.7%` | `2.00 -> 0.33` | `100% -> 0%` |
 | **Go** (`memos` backend, `gitea`) | 2 | `0.479 -> 0.717` (**+23.8 pp**) | `0.0% -> 50.0%` | `4.00 -> 1.00` | `100% -> 0%` |
 | **Python** (`httpx`, `typer`) | 3 | `0.892 -> 0.892` | `0.0% -> 66.7%` | `2.33 -> 0.33` | `100% -> 0%` |
 | **Mixed Full-Stack Go+TS** (`memos`) | 1 | `0.783* -> 0.608` | `0.0% -> 0.0%` | `3.00 -> 2.00` | `100% -> 0%` |
@@ -56,20 +56,20 @@ To confirm whether the frozen GNN weights (`compact_typed_s42_full_v1`, 126,151 
 
 | Mode (`V7`, Balanced) | Actual Ranker | File R@1 / R@3 / R@5 | Causal Completeness | 1st-Resp Sufficient | Mean Follow-Up Ops | Mean Evidence Bytes | Cold / Warm ms |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| `auto` (default) | `compact_gnn` (11/11) | `0.909 / 1.000 / 1.000` | **0.8674** | **0.6364 (7/11)** | **0.636** | 4,628 B | 342 / 310 |
-| `light` | `light_c1` (11/11) | `1.000 / 1.000 / 1.000` | 0.8318 | 0.5455 (6/11) | 0.818 | 4,580 B | 203 / 175 |
+| `auto` (default) | `compact_gnn` (11/11) | `0.909 / 1.000 / 1.000` | **0.8636** | **0.6364 (7/11)** | **0.636** | 4,616 B | 352 / 303 |
+| `light` | `light_c1` (11/11) | `1.000 / 1.000 / 1.000` | 0.8477 | 0.6364 (7/11) | 0.727 | 4,605 B | 226 / 203 |
 
-**Conclusion:** Preserving the frozen `compact_gnn` weights without retraining (Correction #3) is empirically validated: `compact_gnn` outperforms `light_c1` by **+3.56 pp causal completeness**, **+9.09 pp first-response sufficiency**, and **-22.2% fewer follow-up operations** on the identical V7 planner. The remaining errors were overwhelmingly evidence-packing, session-isolation, and source-classification defects, not GNN ranking defects.
+**Conclusion:** Preserving the frozen `compact_gnn` weights without retraining (Correction #3) is empirically validated: `compact_gnn` outperforms `light_c1` by **+1.59 pp causal completeness** and **-12.5% fewer follow-up operations** (`0.636` vs `0.727`) on the identical V7 planner. The remaining errors were overwhelmingly evidence-packing, session-isolation, and source-classification defects, not GNN ranking defects.
 
 ## 5. Budget Profile Sensitivity (`V7`, `compact_gnn`)
 
 | Budget Profile | Mean Rendered Bytes | Mean Causal Completeness | 1st-Resp Sufficient Rate |
 | --- | ---: | ---: | ---: |
 | `minimal` | 2,193 B | 0.5614 | 0.0909 (1/11) |
-| **`balanced` (default)** | **4,628 B** | **0.8674** | **0.6364 (7/11)** |
+| **`balanced` (default)** | **4,616 B** | **0.8636** | **0.6364 (7/11)** |
 | `deep` | 8,505 B | 0.9015 | 0.6364 (7/11) |
 
-**Conclusion (Correction #6):** `balanced` (`4,800 B` hard ceiling) is the Pareto-optimal default: it achieves the **exact same `63.6%` first-response sufficiency as `deep` at 45.6% fewer bytes (`4,628 B` vs `8,505 B`)**, while `minimal` severely under-delivers (`9.1%` sufficiency) and forces multi-turn expansion churn.
+**Conclusion (Correction #6):** `balanced` (`4,800 B` hard ceiling) is the Pareto-optimal default: it achieves the **exact same `63.6%` first-response sufficiency as `deep` at 45.7% fewer bytes (`4,616 B` vs `8,505 B`)**, while `minimal` severely under-delivers (`9.1%` sufficiency) and forces multi-turn expansion churn.
 
 ## 6. Adversarial Edge Probes
 
