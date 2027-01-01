@@ -2370,8 +2370,10 @@ class V3AuxIndex:
         sql = "SELECT * FROM v3_symbols_meta WHERE (qualname = ? OR short_name = ?)"
         params: list[Any] = [qual_or_short, qual_or_short]
         if file_path:
-            sql += " AND file_path = ?"
-            params.append(file_path)
+            clean_fp = file_path.strip().replace("\\", "/").rstrip("/")
+            if clean_fp and clean_fp != ".":
+                sql += " AND (file_path = ? OR file_path LIKE ?)"
+                params.extend([clean_fp, f"{clean_fp}/%"])
         sql += " ORDER BY (qualname = ?) DESC, line_start ASC LIMIT ?"
         params.extend([qual_or_short, max(1, int(limit))])
         return [self._row_to_symbol_ref(r) for r in self.conn.execute(sql, params).fetchall()]
@@ -2483,11 +2485,13 @@ class V3AuxIndex:
         short = class_name.split(".")[-1].strip()
         if not short:
             return []
-        # 1. Check same-file declaration first
+        # 1. Check same-file or same-directory-prefix declaration first
         if context_file:
+            clean_cf = context_file.strip().replace("\\", "/").rstrip("/")
             same = self.conn.execute(
-                "SELECT * FROM v3_classes WHERE file_path = ? AND (qualname = ? OR short_name = ?)",
-                (context_file, class_name, short),
+                "SELECT * FROM v3_classes WHERE (file_path = ? OR file_path LIKE ?) "
+                "AND (qualname = ? OR short_name = ?)",
+                (clean_cf, f"{clean_cf}/%", class_name, short),
             ).fetchall()
             if same:
                 return [dict(r) for r in same]

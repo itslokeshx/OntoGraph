@@ -11,8 +11,10 @@ Zero unnecessary duplication between `structured_content` and `content`:
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
+import os
 import re
 import threading
 import time
@@ -574,6 +576,192 @@ def _attach_continuation(
         if fits:
             return new_doc, new_raw
     return doc, raw
+
+
+def _append_v3_gnn_audit_record(
+    cache_dir: Path,
+    record: dict[str, Any],
+    *,
+    max_file_bytes: int = 2 * 1024 * 1024,
+) -> None:
+    """Persist one compact redacted GNN/retrieval audit line under the local workspace cache."""
+    try:
+        audit_path = cache_dir / "v3_diagnostics.jsonl"
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        line = json.dumps(record, ensure_ascii=True, separators=(",", ":")) + "\n"
+        if audit_path.is_file() and audit_path.stat().st_size >= max_file_bytes:
+            # Keep bounded recent tail cleanly without unbounded disk growth.
+            tail_lines = audit_path.read_text(encoding="utf-8", errors="ignore").splitlines()[-400:]
+            audit_path.write_text("\n".join(tail_lines) + "\n", encoding="utf-8")
+        with audit_path.open("a", encoding="utf-8") as fh:
+            fh.write(line)
+        with contextlib.suppress(OSError):
+            os.chmod(audit_path, 0o600)
+    except Exception:
+        pass
+
+
+def _mint_v3_expansion_handles(
+    state: MCPAppState,
+    *,
+    workspace_id: str,
+    generation: int,
+    snapshot_id: str,
+    principal_id: str | None,
+    candidates: tuple[Any, ...],
+    markdown: str,
+) -> tuple[str, list[str]]:
+    """Mint opaque scoped `exp_...` handles for V3 candidates and inject into rendered Markdown."""
+    if not candidates:
+        return markdown, []
+    entries: list[tuple[str, str, str, dict[str, Any] | None]] = []
+    valid_cands: list[Any] = []
+    for ec in candidates:
+        if not ec.file_path or is_secret_relative_path(ec.file_path):
+            continue
+        entries.append(
+            (
+                "source_excerpt",
+                ec.file_path,
+                f"{ec.file_path}:L{ec.line_start}-L{ec.line_end} ({ec.symbol_qualname})",
+                {
+                    "line_start": int(ec.line_start),
+                    "line_end": int(ec.line_end),
+                    "symbol": str(ec.symbol_qualname),
+                },
+            )
+        )
+        valid_cands.append(ec)
+    if not entries:
+        return markdown, []
+    fam_id = state.expansions.new_family_id()
+    minted = state.register_handles(
+        workspace_id=workspace_id,
+        generation=generation,
+        snapshot_id=snapshot_id,
+        principal_id=principal_id,
+        entries=entries,
+        family_id=fam_id,
+    )
+    updated_md = markdown
+    for idx_c, (ec, h_tok) in enumerate(zip(valid_cands, minted, strict=False), start=1):
+        placeholder = f"[{ec.handle or f'c{idx_c}'}]"
+        if placeholder in updated_md:
+            updated_md = updated_md.replace(placeholder, f"[{h_tok}]", 1)
+    return updated_md, minted
+
+
+_DIRECT_RANGE_REF_RE = re.compile(
+    r"^([^:\n]+?)(?::L?(\d+)(?:-L?(\d+))?)?$"
+)
+
+
+def _expand_direct_workspace_range(
+    state: MCPAppState,
+    snap: Any,
+    *,
+    raw_ref: str,
+    workspace_id: str,
+    explicit_start: int | None,
+    explicit_end: int | None,
+    max_bytes: int,
+    t0: float,
+) -> Any | None:
+    """Safely expand an authorized workspace-relative `path[:Lstart-Lend]` range reference."""
+    from ontograph.inputs.security import redact_production_text
+    from ontograph.intelligence.contracts import ExpandedContextResult
+    from ontograph.intelligence.session_ledger import verify_file_freshness
+
+    s_ref = raw_ref.strip()
+    if not s_ref or s_ref.startswith("exp_"):
+        return None
+    m = _DIRECT_RANGE_REF_RE.match(s_ref)
+    if m is None:
+        return None
+    raw_path = m.group(1).strip()
+    if not raw_path:
+        return None
+    # Reject anything that clearly looks like a malformed handle rather than a path
+    if "/" not in raw_path and "." not in raw_path:
+        return None
+    # Strictly enforce workspace jail, symlink confinement, traversal & secret-path blocking!
+    norm_path = state.authorizer.validate_relative_path(raw_path, allow_missing=False)
+    row = snap.conn.execute(
+        "SELECT path, language, parse_status, sha256 FROM files WHERE path = ?",
+        (norm_path,),
+    ).fetchone()
+    if row is None:
+        return ExpandedContextResult(
+            status="INVALID_HANDLE",
+            handle_token=raw_ref,
+            workspace_id=workspace_id,
+            generation=snap.generation,
+            snapshot_id=snap.snapshot_id,
+            target_kind="source_excerpt",
+            target_key=norm_path,
+            payload={},
+            redacted=False,
+            reason="file_not_in_snapshot",
+            elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+        )
+    file_sha = str(row["sha256"] or "")
+    if file_sha:
+        ok_live, live_sha, _ = verify_file_freshness(snap.workspace_root, norm_path)
+        if not ok_live or live_sha != file_sha:
+            return ExpandedContextResult(
+                status="STALE_HANDLE",
+                handle_token=raw_ref,
+                workspace_id=workspace_id,
+                generation=snap.generation,
+                snapshot_id=snap.snapshot_id,
+                target_kind="source_excerpt",
+                target_key=norm_path,
+                payload={},
+                redacted=False,
+                reason="source_changed_on_disk_since_indexed_snapshot",
+                elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+            )
+    parsed_ls = int(m.group(2)) if m.group(2) else None
+    parsed_le = int(m.group(3)) if m.group(3) else None
+    ls = max(1, int(explicit_start or parsed_ls or 1))
+    req_le = int(explicit_end or parsed_le or (ls + 79))
+    le = max(ls, min(ls + 139, req_le))
+    sl = snap.read_source(norm_path, line_start=ls, line_end=le)
+    raw_txt = (sl.text or "").replace("\r\n", "\n").replace("\r", "\n")
+    red_txt, red_cnt, _ = redact_production_text(raw_txt)
+    eff_cap = max(400, int(max_bytes) - 240)
+    lines = red_txt.splitlines()
+    kept_lns: list[str] = []
+    used_b = 0
+    for ln in lines:
+        lb = len(ln.encode("utf-8", errors="ignore")) + 1
+        if used_b + lb > eff_cap and kept_lns:
+            break
+        kept_lns.append(ln)
+        used_b += lb
+    final_txt = "\n".join(kept_lns)
+    eff_end = ls + max(0, len(kept_lns) - 1) if kept_lns else ls
+    return ExpandedContextResult(
+        status="OK",
+        handle_token=raw_ref,
+        workspace_id=workspace_id,
+        generation=snap.generation,
+        snapshot_id=snap.snapshot_id,
+        target_kind="source_excerpt",
+        target_key=norm_path,
+        payload={
+            "path": norm_path,
+            "line_start": ls,
+            "line_end": eff_end,
+            "sha256": file_sha,
+            "text": final_txt,
+            "language": str(row["language"] or ""),
+            "eof": bool(eff_end >= sl.line_end and len(kept_lns) == len(lines)),
+        },
+        redacted=red_cnt > 0,
+        reason="direct_authorized_range",
+        elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+    )
 
 
 def _authorize_caller(state: MCPAppState, workspace_id: str) -> str | None:
@@ -2528,6 +2716,16 @@ def handle_locate_bug(
                     cancel_event=eff_cancel,
                     workspace_label=state.authorizer.root.name,
                 )
+                v3_md, minted_v3 = _mint_v3_expansion_handles(
+                    state,
+                    workspace_id=state.workspace_id,
+                    generation=snap_v3.generation,
+                    snapshot_id=snap_v3.snapshot_id,
+                    principal_id=principal,
+                    candidates=v3_out.expansion_candidates,
+                    markdown=v3_out.markdown,
+                )
+                v3_out.markdown = v3_md
                 eff_v3_scope = _effective_session_scope(
                     state, session_scope, state.workspace_id, principal
                 )
@@ -2545,15 +2743,49 @@ def handle_locate_bug(
                                 principal_id=principal,
                                 session_scope=eff_v3_scope,
                             )
+                v3_cache_dir_for_audit = snap_v3.cache_dir
+                v3_snap_id_for_audit = snap_v3.snapshot_id
             gdiag = v3_out.retrieval.gnn_diagnostics
+            v3_elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+            _append_v3_gnn_audit_record(
+                v3_cache_dir_for_audit,
+                {
+                    "ts": round(time.time(), 3),
+                    "workspace_id": state.workspace_id,
+                    "snapshot_id": v3_snap_id_for_audit,
+                    "gnn_mode": gdiag.requested_mode,
+                    "gnn_executed": gdiag.gnn_executed,
+                    "gnn_active": gdiag.gnn_active,
+                    "model_id": gdiag.model_id,
+                    "actual_ranker": gdiag.actual_ranker,
+                    "effective_weight": gdiag.effective_weight,
+                    "override_applied": gdiag.override_applied,
+                    "override_reason": gdiag.override_reason,
+                    "gnn_candidates_count": gdiag.gnn_candidates_count,
+                    "gnn_ms": gdiag.gnn_ms,
+                    "files_promoted_by_gnn": list(gdiag.files_promoted_by_gnn),
+                    "files_demoted_by_gnn": list(gdiag.files_demoted_by_gnn),
+                    "gnn_promoted_files_with_selected_symbols": list(
+                        gdiag.gnn_promoted_files_with_selected_symbols
+                    ),
+                    "gnn_promoted_files_in_delivered_evidence": list(
+                        gdiag.gnn_promoted_files_in_delivered_evidence
+                    ),
+                    "torch_imported": gdiag.torch_imported,
+                    "status": v3_out.status,
+                    "rendered_bytes": len(v3_out.markdown.encode("utf-8", errors="ignore")),
+                    "minted_handles": len(minted_v3),
+                    "elapsed_ms": v3_elapsed_ms,
+                },
+            )
             log_event(
                 state.logger,
                 logging.INFO,
                 "tool.locate_bug.v3",
                 workspace_id=state.workspace_id,
                 status=v3_out.status,
-                rendered_bytes=v3_out.metrics.rendered_bytes,
-                elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 2),
+                rendered_bytes=len(v3_out.markdown.encode("utf-8", errors="ignore")),
+                elapsed_ms=v3_elapsed_ms,
                 gnn_mode=gdiag.requested_mode,
                 gnn_executed=gdiag.gnn_executed,
                 gnn_active=gdiag.gnn_active,
@@ -3321,9 +3553,8 @@ def handle_find_symbol(
     try:
         safe_hint: str | None = None
         if args.path_hint:
-            safe_hint = state.authorizer.validate_relative_path(
-                args.path_hint, allow_missing=True
-            )
+            hint_norm, _hint_is_dir = state.authorizer.validate_relative_path_hint(args.path_hint)
+            safe_hint = hint_norm or None
 
         # Reversible OntoGraph V3 inspect_symbol route (inherited MRO + budgeted class index).
         from ontograph.v3 import V3Config, active_v3_config
@@ -3342,6 +3573,16 @@ def handle_find_symbol(
                     max_bytes=pol.max_bytes,
                     config=v3_cfg_s if v3_cfg_s.v3_engine else V3Config(v3_engine=True),
                 )
+                ins_md, _minted_ins = _mint_v3_expansion_handles(
+                    state,
+                    workspace_id=state.workspace_id,
+                    generation=snap_v3s.generation,
+                    snapshot_id=snap_v3s.snapshot_id,
+                    principal_id=principal_v3,
+                    candidates=ins_out.expansion_candidates,
+                    markdown=ins_out.markdown,
+                )
+                ins_out.markdown = ins_md
                 eff_v3_s_scope = _effective_session_scope(
                     state, session_scope, state.workspace_id, principal_v3
                 )
@@ -4027,18 +4268,31 @@ def handle_expand_context(
         try:
             ws_id = str(status["workspace_id"])
             principal = _authorize_caller(state, ws_id)
-            res = state.expansions.expand(
+            direct_res = _expand_direct_workspace_range(
+                state,
                 snap,
-                token=args.resolved_handle,
+                raw_ref=args.resolved_handle,
                 workspace_id=ws_id,
-                principal_id=principal,
-                line_start=args.line_start,
-                line_end=args.line_end,
-                max_items=args.max_items,
-                force=args.force,
-                record_sent=False,
-                isolate_handle=isolate_handle,
+                explicit_start=args.line_start,
+                explicit_end=args.line_end,
+                max_bytes=pol.max_bytes,
+                t0=t0,
             )
+            if direct_res is not None:
+                res = direct_res
+            else:
+                res = state.expansions.expand(
+                    snap,
+                    token=args.resolved_handle,
+                    workspace_id=ws_id,
+                    principal_id=principal,
+                    line_start=args.line_start,
+                    line_end=args.line_end,
+                    max_items=args.max_items,
+                    force=args.force,
+                    record_sent=False,
+                    isolate_handle=isolate_handle,
+                )
         finally:
             snap.close()
         fam_id = state.expansions.handle_family_id(args.resolved_handle)

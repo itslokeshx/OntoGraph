@@ -94,6 +94,37 @@ class WorkspaceAuthorizer:
             return posixpath.normpath(norm)
         return norm
 
+    def validate_relative_path_hint(self, raw_path: str) -> tuple[str, bool]:
+        """Validate a relative file or directory-prefix hint (`dir/`, `./dir`, `dir/file.go`).
+
+        Enforces the exact same jail, symlink, traversal, absolute-path, and secret-path
+        restrictions as `validate_relative_path`, while accepting harmless leading `./` and
+        trailing `/` directory suffixes.
+        """
+        if raw_path is None or "\x00" in raw_path or "://" in raw_path:
+            raise WorkspaceSecurityError("Invalid, empty, or remote path rejected")
+        candidate = raw_path.strip()
+        if not candidate:
+            raise WorkspaceSecurityError("Invalid, empty, or remote path rejected")
+        if candidate.startswith("/") or (len(candidate) >= 2 and candidate[1] == ":"):
+            raise WorkspaceSecurityError(
+                "Absolute paths are not accepted; supply a workspace-relative path"
+            )
+        if candidate in (".", "./", ".\\"):
+            return "", True
+        slash_norm = candidate.replace("\\", "/")
+        has_trailing_slash = slash_norm.endswith("/")
+        trimmed = slash_norm
+        while trimmed.startswith("./"):
+            trimmed = trimmed[2:]
+        trimmed = trimmed.rstrip("/")
+        if trimmed in ("", "."):
+            return "", True
+        norm = self.validate_relative_path(trimmed, allow_missing=True)
+        joined = self.root.joinpath(*norm.split("/"))
+        is_dir = has_trailing_slash or (joined.exists() and joined.is_dir())
+        return norm, is_dir
+
     def authorize_log_path(self, raw_log_path: str) -> str:
         """Validate a caller-supplied local log path strictly within the workspace."""
         norm = self.validate_relative_path(raw_log_path, allow_missing=True)

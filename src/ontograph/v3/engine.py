@@ -7,6 +7,7 @@ when `v3_engine=True` (via `ONTOGRAPH_V3_ENGINE=1`, `MCPServerConfig(v3_engine=T
 
 from __future__ import annotations
 
+import re
 import threading
 import time
 from dataclasses import dataclass, field, replace
@@ -14,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 from ontograph.inputs.security import redact_production_text
 from ontograph.mcp.auth import is_secret_relative_path
+from ontograph.retrieval.lexical import split_code_identifier
 from ontograph.snapshots import SnapshotHandle
 from ontograph.v3 import V3Config, active_v3_config
 from ontograph.v3.aux_store import V3AuxIndex
@@ -174,6 +176,34 @@ def run_v3_locate_bug(
     )
 
 
+_GO_RECV_SYNTAX_RE = re.compile(
+    r"^\(\s*\*?\s*([A-Za-z_]\w*)\s*\)\s*\.\s*([A-Za-z_]\w*)$"
+)
+
+
+def _normalize_symbol_query(raw: str) -> tuple[str, str]:
+    """Normalize Go pointer/value receivers (`(*T).M`), C++/Rust (`T::M`), and trailing `()`."""
+    s = raw.strip()
+    if s.endswith("()"):
+        s = s[:-2].strip()
+    m_go = _GO_RECV_SYNTAX_RE.match(s)
+    if m_go:
+        return f"{m_go.group(1)}.{m_go.group(2)}", m_go.group(2)
+    if "::" in s:
+        s = s.replace("::", ".")
+    short = s.rsplit(".", 1)[-1] if "." in s else s
+    return s, short
+
+
+def _matches_path_hint(file_path: str, path_hint: str | None) -> bool:
+    if not path_hint:
+        return True
+    clean = path_hint.strip().replace("\\", "/").rstrip("/")
+    if not clean or clean == ".":
+        return True
+    return file_path == clean or file_path.startswith(f"{clean}/")
+
+
 def run_v3_inspect_symbol(
     snap: SnapshotHandle,
     *,
@@ -182,12 +212,18 @@ def run_v3_inspect_symbol(
     max_bytes: int = 4_800,
     config: V3Config | None = None,
 ) -> V3InspectOutput:
-    """V3 inspect_symbol with inherited MRO dispatch, budgeted large-class index, & freshness."""
+    """V3 inspect_symbol with receiver/dir-prefix normalization, MRO dispatch, & nearest hints."""
     del config  # Reserved for future sub-flags
     t0 = time.perf_counter()
-    sym_q = symbol.strip()
+    raw_sym = symbol.strip()
+    norm_sym, short_sym = _normalize_symbol_query(raw_sym)
+    clean_hint = (
+        path_hint.strip().replace("\\", "/").rstrip("/") if path_hint else None
+    ) or None
+    if clean_hint == ".":
+        clean_hint = None
     eff_cap = max(800, min(int(max_bytes), HARD_MAX_RENDERED_BYTES))
-    if not sym_q:
+    if not norm_sym:
         return V3InspectOutput(
             markdown="Symbol: not_found | Empty symbol query.",
             status="not_found",
@@ -197,43 +233,70 @@ def run_v3_inspect_symbol(
         )
 
     with V3AuxIndex.open_for_snapshot(snap) as aux:
-        # 1. Exact lookup (honoring path_hint strictly if supplied!)
-        exact_hits = aux.find_symbol_refs(sym_q, file_path=path_hint, limit=8)
+        # 1. Exact lookup honoring exact file OR directory-prefix `path_hint` strictly!
+        exact_hits = aux.find_symbol_refs(norm_sym, file_path=clean_hint, limit=8)
         note = ""
         inherited_provenance = ""
 
         # Filter secret paths strictly
         exact_hits = [h for h in exact_hits if not is_secret_relative_path(h.file_path)]
 
-        # 2. If `Class.member` not declared directly on `Class`, resolve inherited member via MRO!
-        if not exact_hits and "." in sym_q:
-            cls_part, mem_part = sym_q.rsplit(".", 1)
+        # 2. If `Class.member` (or normalized Go `(*Type).Method`) not declared directly on
+        #    `Class`, resolve inherited member OR Go receiver method via MRO / `go_method`!
+        if not exact_hits and "." in norm_sym:
+            cls_part, mem_part = norm_sym.rsplit(".", 1)
             mro_targets, disp_st, disp_nt = aux.resolve_member_dispatch(
-                cls_part, mem_part, context_file=path_hint
+                cls_part, mem_part, context_file=clean_hint
             )
-            mro_targets = [h for h in mro_targets if not is_secret_relative_path(h.file_path)]
+            mro_targets = [
+                h
+                for h in mro_targets
+                if not is_secret_relative_path(h.file_path)
+                and _matches_path_hint(h.file_path, clean_hint)
+            ]
+            if not mro_targets and clean_hint:
+                mro_all, disp_st_all, disp_nt_all = aux.resolve_member_dispatch(
+                    cls_part, mem_part, context_file=None
+                )
+                mro_targets = [
+                    h
+                    for h in mro_all
+                    if not is_secret_relative_path(h.file_path)
+                    and _matches_path_hint(h.file_path, clean_hint)
+                ]
+                if mro_targets:
+                    disp_st, disp_nt = disp_st_all, disp_nt_all
             if mro_targets and disp_st in ("verified", "ambiguous"):
                 exact_hits = mro_targets
-                inherited_provenance = f"Inherited/dispatched for `{sym_q}` ({disp_st}: {disp_nt})"
+                if "go_direct_receiver_method" not in disp_nt:
+                    inherited_provenance = (
+                        f"Inherited/dispatched for `{raw_sym}` ({disp_st}: {disp_nt})"
+                    )
                 note = disp_nt
 
         if not exact_hits:
-            # Check if symbol exists outside path_hint cleanly without relaxing silently!
-            outside = (
-                [
+            outside: list[SymbolRef] = []
+            if clean_hint:
+                outside = [
                     h
-                    for h in aux.find_symbol_refs(sym_q, limit=4)
+                    for h in aux.find_symbol_refs(norm_sym, limit=4)
                     if not is_secret_relative_path(h.file_path)
                 ]
-                if path_hint
-                else []
-            )
+                if not outside and "." in norm_sym:
+                    cls_p, mem_p = norm_sym.rsplit(".", 1)
+                    mro_out, dst_out, _ = aux.resolve_member_dispatch(
+                        cls_p, mem_p, context_file=None
+                    )
+                    if dst_out in ("verified", "ambiguous"):
+                        outside = [
+                            h for h in mro_out if not is_secret_relative_path(h.file_path)
+                        ]
             if outside:
                 locs = ", ".join(f"{h.file_path}:L{h.line_start}" for h in outside[:3])
                 return V3InspectOutput(
                     markdown=(
-                        f"Symbol: not_found in `{path_hint}` | "
-                        f"Found `{sym_q}` outside path_hint at: {locs}"
+                        f"Symbol: not_found in `{clean_hint}` | "
+                        f"Found `{raw_sym}` outside path_hint at: {locs}"
                     ),
                     status="not_found",
                     matches=[],
@@ -241,12 +304,35 @@ def run_v3_inspect_symbol(
                     stale_detected=False,
                     note="exists_outside_path_hint",
                 )
+            q_toks = [t for t in split_code_identifier(short_sym or norm_sym) if len(t) >= 2]
+            near_raw = aux.search_symbol_fts(q_toks, limit=8) if q_toks else []
+            near_syms = [
+                s
+                for s, _sc in near_raw
+                if not is_secret_relative_path(s.file_path)
+                and (not clean_hint or _matches_path_hint(s.file_path, clean_hint))
+            ]
+            if not near_syms and near_raw:
+                near_syms = [
+                    s for s, _sc in near_raw if not is_secret_relative_path(s.file_path)
+                ]
+            near_line = ""
+            if near_syms:
+                near_fmt = ", ".join(
+                    f"`{s.qualname}` ({s.file_path}:L{s.line_start})" for s in near_syms[:3]
+                )
+                near_line = f"\nNearest: {near_fmt}"
+            hint_msg = f" in `{clean_hint}`" if clean_hint else ""
             return V3InspectOutput(
-                markdown=f"Symbol: not_found | `{sym_q}` not found in indexed snapshot.",
+                markdown=(
+                    f"Symbol: not_found{hint_msg} | `{raw_sym}` not found in indexed snapshot."
+                    f"{near_line}"
+                ),
                 status="not_found",
                 matches=[],
                 delivered_spans=[],
                 stale_detected=False,
+                note="not_found_with_suggestions" if near_syms else "not_found",
             )
 
         # 3. Multiple distinct matches -> honest bounded ambiguity summary!
@@ -254,7 +340,7 @@ def run_v3_inspect_symbol(
             h.file_path == exact_hits[0].file_path for h in exact_hits
         ):
             lines_amb = [
-                f"Symbol: ambiguous ({len(exact_hits)} matches for `{sym_q}`)",
+                f"Symbol: ambiguous ({len(exact_hits)} matches for `{raw_sym}`)",
                 *(
                     f"- {h.qualname} ({h.subtype}) at {h.file_path}:L{h.line_start}-L{h.line_end}"
                     for h in exact_hits[:6]
@@ -384,9 +470,22 @@ def run_v3_inspect_symbol(
         if inherited_provenance:
             md_parts.append(inherited_provenance)
         md_parts.append(f"{fence}\n{sp_obj.text}\n{fence}")
-        if not is_full:
+        ins_exp_cands: list[ExpansionCandidate] = []
+        if not is_full and eff_end < target.line_end:
+            ins_exp_cands.append(
+                ExpansionCandidate(
+                    file_path=target.file_path,
+                    symbol_qualname=target.qualname,
+                    line_start=eff_end + 1,
+                    line_end=target.line_end,
+                    reason="remaining lines of symbol",
+                    kind="truncated_span",
+                    handle="c1",
+                )
+            )
             md_parts.append(
-                f"Next: read {target.file_path}:L{eff_end + 1}-L{target.line_end}"
+                f"Next: [c1] expand_context / read "
+                f"{target.file_path}:L{eff_end + 1}-L{target.line_end}"
             )
         md = "\n".join(md_parts)
         return V3InspectOutput(
@@ -411,6 +510,7 @@ def run_v3_inspect_symbol(
             stale_detected=stale,
             note=note,
             extra={"elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2)},
+            expansion_candidates=tuple(ins_exp_cands),
         )
 
 
