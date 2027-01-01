@@ -320,10 +320,16 @@ def run_isolated_e2e(dist_path: Path, *, check_archive: bool) -> dict[str, Any]:
         exe = _find_installed_bin(bin_dir)
         summary["installed_executable"] = str(exe)
 
-        # 2. Version identifies ontograph-mcp
+        # 2. Version identifies ontograph-mcp and matches built archive version
+        expected_ver = "2.1.1"
+        name_parts = dist_path.name.split("-")
+        if len(name_parts) >= 2 and name_parts[1][0].isdigit():
+            expected_ver = name_parts[1].removesuffix(".tar.gz")
         ver = _run([str(exe), "--version"], cwd=home, env=env).stdout.strip()
-        if "2.1.0" not in ver or "ontograph-mcp" not in ver:
-            raise SystemExit(f"Unexpected --version output: {ver!r}")
+        if expected_ver not in ver or "ontograph-mcp" not in ver:
+            raise SystemExit(
+                f"Unexpected --version output (expected {expected_ver!r}): {ver!r}"
+            )
         summary["version"] = ver
 
         # 2b. Verify bundled Pure-NumPy Compact GNN self-test with zero env overrides

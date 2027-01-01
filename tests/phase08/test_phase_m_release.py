@@ -216,8 +216,11 @@ def test_m3_version_identifies_distribution_and_legacy_config_detection(tmp_path
         text=True,
         check=False,
     )
+    from ontograph import __version__ as pkg_ver
+
+    assert pkg_ver == "2.1.1"
     assert proc.returncode == 0
-    assert "2.1.0" in proc.stdout
+    assert pkg_ver in proc.stdout
     assert "ontograph-mcp" in proc.stdout
 
     missing_exe = (
@@ -259,11 +262,14 @@ def test_m3_version_identifies_distribution_and_legacy_config_detection(tmp_path
 
 
 def test_m4_install_manifest_points_pre_pypi_ref_to_v2_and_documents_collision() -> None:
+    from ontograph import __version__ as pkg_ver
+
     manifest = load_install_manifest()
-    assert manifest["version"] == "2.1.0"
+    assert manifest["version"] == pkg_ver
     assert manifest["pypi_published"] is True
     assert manifest["channel"] == "pypi"
-    assert "@v2.1.0" in manifest["git_install_ref"]
+    assert f"@v{pkg_ver}" in manifest["git_install_ref"]
+    assert manifest["wheel_filename"] == f"ontograph_mcp-{pkg_ver}-py3-none-any.whl"
     assert manifest["upgrade_command"] == "uv tool upgrade ontograph-mcp"
     for plat in manifest["platforms"].values():
         assert "uv tool install ontograph-mcp" in plat["install"]["recommended"]

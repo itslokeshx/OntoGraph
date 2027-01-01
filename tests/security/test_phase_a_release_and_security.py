@@ -67,13 +67,15 @@ def _make_indexed_repo(root: Path, name: str, marker: str) -> tuple[Path, Path]:
 
 
 def test_a1_pyproject_and_uv_lock_consistent() -> None:
+    from ontograph import __version__ as pkg_ver
+
     pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert pyproject["project"]["name"] == "ontograph-mcp"
-    assert pyproject["project"]["version"] == "2.1.0"
+    assert pyproject["project"]["version"] == pkg_ver == "2.1.1"
     assert "ontograph-mcp" in pyproject["project"]["scripts"]
 
     lock_txt = (REPO_ROOT / "uv.lock").read_text(encoding="utf-8")
-    assert 'name = "ontograph-mcp"\nversion = "2.1.0"' in lock_txt
+    assert f'name = "ontograph-mcp"\nversion = "{pkg_ver}"' in lock_txt
     assert 'name = "ontograph"\nversion = "1.0.0"' not in lock_txt
     assert 'name = "watchfiles"' in lock_txt
     assert 'name = "onnxruntime"' in lock_txt

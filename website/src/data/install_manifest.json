@@ -1,6 +1,6 @@
 {
   "schema_version": "ontograph-install-v1",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "channel": "pypi",
   "pypi_published": true,
   "pypi_name_collision": {
@@ -10,8 +10,8 @@
     "candidates": ["ontograph-mcp", "ontograph-code", "ontograph-intel"]
   },
   "repo_url": "https://github.com/itslokeshx/OntoGraph",
-  "git_install_ref": "git+https://github.com/itslokeshx/OntoGraph.git@v2.1.0",
-  "wheel_filename": "ontograph_mcp-2.1.0-py3-none-any.whl",
+  "git_install_ref": "git+https://github.com/itslokeshx/OntoGraph.git@v2.1.1",
+  "wheel_filename": "ontograph_mcp-2.1.1-py3-none-any.whl",
   "python_min": "3.11",
   "platforms": {
     "linux": {

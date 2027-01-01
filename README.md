@@ -15,7 +15,7 @@ uv tool install ontograph-mcp
 ontograph setup
 ```
 
-> **Package name note:** Always install **`ontograph-mcp`** (bare PyPI `ontograph` is an unrelated `0.4.0` package). Upgrade anytime with `uv tool upgrade ontograph-mcp`, and verify distribution identity with `ontograph --version` (`ontograph 2.1.0 (ontograph-mcp==2.1.0)`). Offline wheel fallback: `uv tool install dist/ontograph_mcp-2.1.0-py3-none-any.whl`.
+> **Package name note:** Always install **`ontograph-mcp`** (bare PyPI `ontograph` is an unrelated `0.4.0` package). Upgrade anytime with `uv tool upgrade ontograph-mcp`, and verify distribution identity with `ontograph --version` (`ontograph 2.1.1 (ontograph-mcp==2.1.1)`). Offline wheel fallback: `uv tool install dist/ontograph_mcp-2.1.1-py3-none-any.whl`.
 
 `ontograph setup` detects installed coding agents, asks where your coding projects live, configures code intelligence (and verified native output optimization where supported), verifies the local runtime, and prepares your project. Check live status anytime with `ontograph status`.
 

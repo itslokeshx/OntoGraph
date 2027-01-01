@@ -350,10 +350,16 @@ def parse_intent(
 
     anchors = tuple(dict.fromkeys([*paths, *syms, *routes, *literals]))
 
+    # Determine whether query is a direct exact-anchor lookup (few non-anchor words).
+    residual_q = query
+    for tok in (*paths, *syms, *routes):
+        residual_q = residual_q.replace(tok, " ")
+    residual_terms = _clean_lexical_terms(residual_q)
+
     mode: TaskMode = "behavioral"
     if wants_schema:
         mode = "schema_or_contract"
-    elif (paths or syms) and len(cleaned_terms) <= 5 and not has_conc and not has_val:
+    elif (paths or syms) and len(residual_terms) <= 3 and not has_conc and not has_val:
         mode = "exact"
     elif len(symptoms) >= 2:
         mode = "multi_symptom"
