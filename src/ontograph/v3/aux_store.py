@@ -40,7 +40,7 @@ from ontograph.retrieval.source_classifier import SourceCategory, classify_sourc
 from ontograph.snapshots import SnapshotHandle
 from ontograph.v3.contracts import Binding, BindingStatus, SymbolRef
 
-V3_AUX_SCHEMA_VERSION = 6
+V3_AUX_SCHEMA_VERSION = 8
 
 _CONTAINER_TYPES: frozenset[str] = frozenset(
     {
@@ -265,7 +265,9 @@ def _infer_symbol_role(
         return "container"
 
     # Executable function/method/constructor roles based purely on structural cues.
-    if short_low in ("__init__", "constructor") or short_low.startswith(("new", "create_")):
+    if short_low in ("__init__", "constructor") or (
+        short_name.startswith("New") and len(short_name) > 3 and short_name[3:4].isupper()
+    ):
         if any(
             k in body_low
             for k in ("raise ", "errors.new", "errors.errorf", "throw new", "return nil,")
@@ -1273,9 +1275,22 @@ def _extract_ts_js_aux(
                     best = (span, qn, nid)
         return (best[1], best[2]) if best else ("<module>", None)
 
+    in_block_comment = False
     for idx, line in enumerate(lines, start=1):
+        stripped_ln = line.lstrip()
+        if in_block_comment:
+            if "*/" in stripped_ln:
+                in_block_comment = False
+            continue
+        if stripped_ln.startswith("/*"):
+            if "*/" not in stripped_ln[2:]:
+                in_block_comment = True
+            continue
+        if stripped_ln.startswith("//"):
+            continue
+        code_line = re.sub(r"(?<!:)//.*$", "", line)
         owner_q, owner_nid = _enclosing_sym(idx)
-        m_ret = _TS_FUNC_RET_RE.search(line)
+        m_ret = _TS_FUNC_RET_RE.search(code_line)
         if m_ret:
             fn_nm = m_ret.group(1) or m_ret.group(2) or ""
             if fn_nm and fn_nm not in _JS_KEYWORDS:
@@ -1295,7 +1310,7 @@ def _extract_ts_js_aux(
                         idx,
                     )
                 )
-        m_as = _TS_ASSIGN_RE.search(line)
+        m_as = _TS_ASSIGN_RE.search(code_line)
         if m_as:
             var = m_as.group(1).strip()
             t_raw = (m_as.group(2) or "").strip()
@@ -1325,7 +1340,7 @@ def _extract_ts_js_aux(
                     idx,
                 )
             )
-        for mc in _TS_CALL_RE.finditer(line):
+        for mc in _TS_CALL_RE.finditer(code_line):
             chain = mc.group(2)
             recv, mem = chain.rsplit(".", 1)
             callsites.append(
@@ -1347,7 +1362,7 @@ def _extract_ts_js_aux(
                 protocols.append(
                     (file_path, owner_q, "rpc", "CALL", rpc_method, "client_call", idx, idx)
                 )
-        for mb in _TS_BARE_CALL_RE.finditer(line):
+        for mb in _TS_BARE_CALL_RE.finditer(code_line):
             fn_nm = mb.group(2)
             if fn_nm in _JS_KEYWORDS or fn_nm == owner_q.split(".")[-1]:
                 continue
@@ -1365,7 +1380,7 @@ def _extract_ts_js_aux(
                     line.strip()[:140],
                 )
             )
-        for mj in _TS_JSX_CB_RE.finditer(line):
+        for mj in _TS_JSX_CB_RE.finditer(code_line):
             cb_name = mj.group(2)
             if cb_name not in _JS_KEYWORDS:
                 callsites.append(
@@ -1382,7 +1397,7 @@ def _extract_ts_js_aux(
                         line.strip()[:140],
                     )
                 )
-        for ml in _TS_LISTENER_CB_RE.finditer(line):
+        for ml in _TS_LISTENER_CB_RE.finditer(code_line):
             cb_name = ml.group(1)
             if cb_name not in _JS_KEYWORDS and cb_name in sym_short_names:
                 callsites.append(
@@ -1400,21 +1415,21 @@ def _extract_ts_js_aux(
                     )
                 )
         # Generic streaming & query-parameter client protocol markers
-        if "new WebSocket(" in line:
+        if "new WebSocket(" in code_line:
             protocols.append(
                 (file_path, owner_q, "stream", "WS", "websocket", "client_call", idx, idx)
             )
-        elif "new EventSource(" in line:
+        elif "new EventSource(" in code_line:
             protocols.append(
                 (file_path, owner_q, "stream", "SSE", "eventsource", "client_call", idx, idx)
             )
-        for mq in _TS_QUERY_PARAM_RE.finditer(line):
+        for mq in _TS_QUERY_PARAM_RE.finditer(code_line):
             p_nm = mq.group(1).lower()
             protocols.append(
                 (file_path, owner_q, "query_param", "GET", p_nm, "client_call", idx, idx)
             )
         if owner_q != "<module>":
-            for mdr in _TS_CONST_SQL_REF_RE.finditer(line):
+            for mdr in _TS_CONST_SQL_REF_RE.finditer(code_line):
                 ident = mdr.group(1)
                 if ident != owner_q.split(".")[-1]:
                     data_refs.append(
@@ -3323,6 +3338,32 @@ class V3AuxIndex:
                         continue
             elif target.short_name.startswith("__"):
                 continue
+            else:
+                # Bare unqualified call in `c_file` can only reach `target` if same file,
+                # same Go package directory, or explicitly imported in `c_file`!
+                same_file = c_file == target.file_path
+                same_go_pkg = (
+                    c_file.endswith(".go")
+                    and target.file_path.endswith(".go")
+                    and Path(c_file).parent == Path(target.file_path).parent
+                )
+                if not same_file and not same_go_pkg:
+                    imp_hit = self.conn.execute(
+                        "SELECT target_module, orig_name FROM v3_imports "
+                        "WHERE file_path = ? AND local_name = ? LIMIT 1",
+                        (c_file, target.short_name),
+                    ).fetchone()
+                    if imp_hit is None:
+                        continue
+                    mod_p = _resolve_relative_module_prefix(
+                        c_file, str(imp_hit["target_module"] or "")
+                    )
+                    if (
+                        mod_p
+                        and mod_p not in target.file_path
+                        and Path(target.file_path).stem not in mod_p
+                    ):
+                        continue
             out.append(
                 Binding(
                     callsite_file=c_file,

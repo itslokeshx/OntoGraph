@@ -17,7 +17,7 @@ from ontograph.mcp.auth import is_secret_relative_path
 from ontograph.snapshots import SnapshotHandle
 from ontograph.v3 import V3Config, active_v3_config
 from ontograph.v3.aux_store import V3AuxIndex
-from ontograph.v3.contracts import SlicedSpan, SymbolRef, V3StageMetrics
+from ontograph.v3.contracts import ExpansionCandidate, SlicedSpan, SymbolRef, V3StageMetrics
 from ontograph.v3.packer import (
     HARD_MAX_RENDERED_BYTES,
     PackAndRenderResult,
@@ -46,6 +46,7 @@ class V3LocateOutput:
     retrieval: RetrievalResult
     trace: TraceResult
     packed: PackAndRenderResult
+    expansion_candidates: tuple[ExpansionCandidate, ...] = ()
 
 
 @dataclass
@@ -59,6 +60,7 @@ class V3InspectOutput:
     stale_detected: bool
     note: str = ""
     extra: dict[str, Any] = field(default_factory=dict)
+    expansion_candidates: tuple[ExpansionCandidate, ...] = ()
 
 
 def run_v3_locate_bug(
@@ -119,6 +121,7 @@ def run_v3_locate_bug(
             intent,
             max_bytes=max_bytes,
             workspace_label=workspace_label,
+            retrieval_candidates=tuple(c.symbol for c in retrieval.all_symbol_candidates[:24]),
         )
 
     delivered_files = {dsp.file_path for dsp in packed.delivered_spans}
@@ -167,6 +170,7 @@ def run_v3_locate_bug(
         retrieval=retrieval,
         trace=trace,
         packed=packed,
+        expansion_candidates=packed.expansion_candidates,
     )
 
 

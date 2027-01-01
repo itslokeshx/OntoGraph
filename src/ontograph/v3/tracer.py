@@ -61,6 +61,15 @@ _DECISIVE_GUARD_RE = re.compile(
     r"|===?\s*['\"]['\"]|\.trim\s*\(\s*\)\s*===?\s*['\"]['\"]"
     r"|\blen\s*\([^)]+\)\s*==\s*0|\.length\s*===?\s*0)",
 )
+_STATE_OR_SQL_RE = re.compile(
+    r"(?:\b(?:this|self)\.[A-Za-z_]\w*\s*=(?!=)"
+    r"|\b(?:const|let|var)\s+[A-Za-z_]\w*(?:since|cursor|marker|last|seq|offset|state|id)\w*\s*="
+    r"|\b(?:setTimeout|setInterval|reconnect\w*|retry\w*|backoff)\b"
+    r"|\b(?:SELECT|WHERE|UNION(?:\s+ALL)?|ORDER\s+BY)\b"
+    r"|\b(?:delete\w*|remove\w*|add\w*|notify\w*|Query(?:Row)?)\s*\("
+    r"|(?:>=|<=|<>|!=)\s*[?$0-9])",
+    re.IGNORECASE,
+)
 _ASSIGN_LHS_RE = re.compile(r"^\s*(?:const|let|var)?\s*([A-Za-z_]\w*)\s*(?::=|=)(?!=)")
 _IDENT_RE = re.compile(r"\b([A-Za-z_]\w*)\b")
 
@@ -84,6 +93,11 @@ def _expand_query_stems(query_terms: frozenset[str]) -> tuple[str, ...]:
     return tuple(out)
 
 
+def _is_comment_line(line_txt: str) -> bool:
+    st = line_txt.lstrip()
+    return st.startswith(("//", "#", "/*", "*", "*/", '"""', "'''"))
+
+
 def _line_relevance_score(
     line_txt: str,
     *,
@@ -94,9 +108,18 @@ def _line_relevance_score(
     sc = 0.0
     if is_focus:
         sc += 8.0
+    if _is_comment_line(line_txt):
+        # Never let pure comments drown executable code during slicing!
+        if stems:
+            low = line_txt.lower()
+            if any(st in low for st in stems):
+                sc += 0.35
+        return sc
     if _PERSIST_RE.search(line_txt):
         sc += 4.5
     if _DECISIVE_GUARD_RE.search(line_txt):
+        sc += 3.5
+    if _STATE_OR_SQL_RE.search(line_txt):
         sc += 3.5
     if _BRANCH_OR_EFFECT_RE.search(line_txt):
         sc += 1.0
@@ -265,7 +288,7 @@ class TraceBudgets:
     max_bodies_parsed: int = 64
     max_bytes_read: int = 256_000
     max_fanout_per_state: int = 14
-    deadline_ms: float = 400.0
+    deadline_ms: float = 800.0
 
 
 @dataclass
@@ -350,9 +373,9 @@ def slice_symbol_body(
     budget_state: dict[str, int],
     max_bytes_read: int = 256_000,
     enable_slicer: bool = True,
-    max_full_lines: int = 28,
-    max_full_bytes: int = 1150,
-    max_slice_lines: int = 26,
+    max_full_lines: int = 34,
+    max_full_bytes: int = 1400,
+    max_slice_lines: int = 30,
 ) -> list[SlicedSpan]:
     """Extract verbatim complete body (when compact) or coherent value/branch-sliced windows."""
     loaded = _read_snapshot_file_cached(
@@ -1442,6 +1465,14 @@ def trace_causal_evidence(
             )
             companion_added = 0
             comp_focus: list[int] = []
+            # Avoid duplicating a query_contract companion if this branch already traversed a
+            # `data_ref` from the same caller symbol (e.g. primary SQLite query already in chain).
+            has_branch_dref = any(
+                b.relation == "data_ref"
+                and b.callsite_file == st_item.symbol.file_path
+                and b.caller_qualname == st_item.symbol.qualname
+                for b in binds_t
+            )
             for cb in _get_forward_bindings(step_st):
                 if companion_added >= 1 or budget_state["bodies_parsed"] >= cfg_b.max_bodies_parsed:
                     break
@@ -1449,6 +1480,8 @@ def trace_causal_evidence(
                     continue
                 ct = cb.target_options[0]
                 if ct.node_id in branch_nids:
+                    continue
+                if cb.relation == "data_ref" and has_branch_dref:
                     continue
                 if (
                     (cb.status == "verified" and cb.note == "component_sibling_guard")
