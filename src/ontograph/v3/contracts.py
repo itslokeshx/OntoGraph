@@ -6,13 +6,13 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 BindingStatus = Literal["verified", "inferred", "ambiguous", "unresolved"]
-EvidenceStatus = Literal["supported", "partial", "ambiguous"]
+EvidenceStatus = Literal["supported", "partial", "ambiguous", "insufficient"]
 TaskMode = Literal["exact", "behavioral", "multi_symptom", "schema_or_contract", "architecture"]
 
 
 @dataclass(frozen=True)
 class Intent:
-    """Runtime-parsed query intent and independent symptom clauses."""
+    """Runtime-parsed query intent, semantic constraints, and independent symptom clauses."""
 
     raw_query: str
     cleaned_query: str
@@ -24,12 +24,30 @@ class Intent:
     operations: tuple[str, ...] = ()
     symptoms: tuple[str, ...] = ()
     constraints: tuple[str, ...] = ()
+    temporal_constraints: tuple[str, ...] = ()
+    observed_behaviors: tuple[str, ...] = ()
+    triggers: tuple[str, ...] = ()
+    instruction_clauses: tuple[str, ...] = ()
+    instruction_terms: tuple[str, ...] = ()
     exclusions: tuple[str, ...] = ()
     mode: TaskMode = "behavioral"
     has_concurrency_cue: bool = False
     has_validation_cue: bool = False
     wants_schema_or_type: bool = False
     wants_tests: bool = False
+
+
+@dataclass(frozen=True)
+class ExpansionCandidate:
+    """Compact descriptor for an omitted or truncated source span eligible for expansion."""
+
+    file_path: str
+    symbol_qualname: str
+    line_start: int
+    line_end: int
+    reason: str
+    kind: str = "source_excerpt"
+    handle: str = ""
 
 
 @dataclass(frozen=True)
@@ -168,6 +186,7 @@ __all__ = [
     "EvidenceGroup",
     "EvidenceSet",
     "EvidenceStatus",
+    "ExpansionCandidate",
     "Intent",
     "SlicedSpan",
     "SymbolRef",

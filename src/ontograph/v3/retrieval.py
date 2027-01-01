@@ -34,18 +34,29 @@ from ontograph.v3.contracts import Intent, SymbolRef, TaskMode
 if TYPE_CHECKING:
     from ontograph.inference.engine import InferenceEngine
 
-# Generic prompt-instruction sentences / boilerplate stripped ONLY in lexical channels.
+# Generic prompt-instruction sentences / boilerplate separated from software symptoms.
 _INSTRUCTION_SENTENCE_RE = re.compile(
-    r"(?i)^(?:"
-    r"identify\s+the\s+mechanism\b"
-    r"|trace\s+(?:both|all|the)\s+failures?\b"
-    r"|explain\s+(?:a\s+suitable|the|what\s+each\s+layer)\b"
+    r"(?i)^(?:please\s+)?(?:"
+    r"identify\b"
+    r"|trace\b"
+    r"|find\s+(?:the\s+)?(?:root\s+cause|where|which|affected|all|exact)\b"
+    r"|determine\b"
+    r"|investigate\b"
+    r"|explain\b"
+    r"|describe\b"
+    r"|show\s+(?:me\s+)?(?:the\s+)?(?:exact|affected|relevant|code|source|files?)\b"
+    r"|return\s+(?:the\s+)?(?:exact|affected|filenames?|files?|functions?|lines?)\b"
+    r"|list\s+(?:the\s+)?(?:affected|relevant|filenames?|files?|functions?)\b"
+    r"|cite\b"
+    r"|provide\s+(?:exact|source|evidence|a\s+fix)\b"
     r"|work\s+read[- ]?only\b"
-    r"|do\s+not\s+(?:edit|modify|install|consult|use\s+prior)\b"
+    r"|do\s+not\s+(?:edit|modify|change|install|consult|use\s+prior|run)\b"
+    r"|don'?t\s+(?:edit|modify|change|install|consult|run)\b"
     r"|use\s+(?:ontograph|native\s+repository\s+tools)\b"
     r"|batch\s+independent\s+lookups\b"
     r"|answer\s+once\s+every\s+requested\s+point\b"
     r"|verify\s+missing\s+facts\b"
+    r"|report\s+(?:only|exact|the)\b"
     r")"
 )
 
@@ -64,6 +75,7 @@ _LEXICAL_FILLER_WORDS: frozenset[str] = frozenset(
         "what",
         "which",
         "while",
+        "whenever",
         "still",
         "even",
         "only",
@@ -117,22 +129,34 @@ _LEXICAL_FILLER_WORDS: frozenset[str] = frozenset(
         "affected",
         "files",
         "file",
+        "filenames",
+        "filename",
         "functions",
         "function",
+        "methods",
+        "method",
         "execution",
         "path",
         "explain",
+        "describe",
+        "determine",
+        "investigate",
+        "find",
+        "root",
+        "cause",
         "suitable",
         "fix",
         "limitations",
         "using",
         "exact",
         "source",
+        "code",
         "evidence",
         "work",
         "read",
         "readonly",
         "edit",
+        "modify",
         "install",
         "dependencies",
         "consult",
@@ -142,10 +166,14 @@ _LEXICAL_FILLER_WORDS: frozenset[str] = frozenset(
         "sessions",
         "trace",
         "failures",
+        "failure",
         "relevant",
         "layer",
+        "layers",
         "citing",
+        "cite",
         "bug",
+        "defect",
         "issue",
         "problem",
         "error",
@@ -156,6 +184,7 @@ _LEXICAL_FILLER_WORDS: frozenset[str] = frozenset(
         "change",
         "fails",
         "fail",
+        "failing",
         "cannot",
         "without",
         "configured",
@@ -163,6 +192,35 @@ _LEXICAL_FILLER_WORDS: frozenset[str] = frozenset(
         "rejects",
         "properly",
         "correctly",
+        "please",
+        "show",
+        "shows",
+        "shown",
+        "display",
+        "displays",
+        "displayed",
+        "frontend",
+        "backend",
+        "across",
+        "happen",
+        "happens",
+        "happening",
+        "instead",
+        "actually",
+        "currently",
+        "expected",
+        "unexpected",
+        "brief",
+        "keeps",
+        "keep",
+        "getting",
+        "provides",
+        "provide",
+        "report",
+        "return",
+        "list",
+        "behavior",
+        "behaviour",
     }
 )
 
@@ -181,7 +239,7 @@ _WORD_RE = re.compile(r"[A-Za-z][A-Za-z0-9_-]{1,}")
 
 _OPERATION_KEYWORDS: dict[str, tuple[str, ...]] = {
     "patch": ("patch", "partial", "description", "subset", "sparse"),
-    "update": ("update", "modify", "edit", "overwrite", "duplicate", "duplicated"),
+    "update": ("update", "modify", "edit", "overwrite", "mutate"),
     "create": ("create", "save", "saved", "add", "insert", "register", "submit"),
     "delete": ("delete", "remove", "drop", "purge", "orphan"),
     "signin": ("signin", "sign-in", "sign_in", "login", "log-in", "sso", "authenticate", "auth"),
@@ -189,18 +247,70 @@ _OPERATION_KEYWORDS: dict[str, tuple[str, ...]] = {
     "validate": ("validate", "validation", "reject", "rejects", "invalid", "required", "disabled"),
     "query": ("query", "select", "filter", "search", "sql", "dialect", "join", "where"),
     "render": ("render", "dialog", "form", "modal", "button", "ui", "interface", "component"),
+    "replay": (
+        "replay",
+        "replayed",
+        "reconnect",
+        "reconnection",
+        "reconnecting",
+        "resume",
+        "resync",
+        "cursor",
+        "marker",
+        "since",
+        "websocket",
+    ),
+    "notify": ("notify", "notification", "notifications", "alert", "alerts", "emit", "broadcast"),
+    "dedup": (
+        "duplicate",
+        "duplicated",
+        "duplicates",
+        "dedup",
+        "deduplicate",
+        "deduplication",
+        "twice",
+        "idempotent",
+    ),
+    "redirect": ("redirect", "redirects", "location", "forward"),
+    "deliver": ("deliver", "delivery", "webhook", "dispatch", "retry", "retries"),
 }
 
 _CONCURRENCY_CUES: tuple[str, ...] = (
     "concurrent",
     "simultaneous",
     "same time",
+    "at the same time",
+    "multiple clients",
+    "two clients",
     "race condition",
     "interleav",
-    "duplicat",
     "lock",
+    "deadlock",
+    "mutex",
     "transaction",
     "parallel",
+)
+_TEMPORAL_AND_IDENTITY_CUES: tuple[tuple[str, str], ...] = (
+    ("before", r"\bbefore\b"),
+    ("after", r"\bafter\b"),
+    ("same_second", r"\bsame\s+second\b"),
+    ("same", r"\bsame\b"),
+    ("different", r"\bdifferent\b"),
+    ("first", r"\bfirst\b"),
+    ("subsequent", r"\bsubsequent\b"),
+    ("repeated", r"\b(?:repeated|again|twice)\b"),
+    ("duplicate", r"\bduplicat\w*\b"),
+    ("without", r"\bwithout\b"),
+    ("only_when", r"\bonly\s+(?:when|if)\b"),
+    ("already", r"\balready\b"),
+    ("missing", r"\bmissing\b"),
+    ("unexpected", r"\bunexpected\b"),
+    ("reconnect", r"\breconnect\w*\b"),
+    ("reload", r"\breload\w*\b"),
+    ("still", r"\bstill\b"),
+)
+_TRIGGER_CLAUSE_RE = re.compile(
+    r"(?i)\b((?:after|when|whenever|during|upon|on)\s+[^,.;!?]{4,90})"
 )
 _VALIDATION_CUES: tuple[str, ...] = (
     "cannot be saved",
@@ -265,24 +375,36 @@ def _clean_lexical_terms(text: str) -> list[str]:
     return out
 
 
-def _split_symptom_clauses(raw_query: str) -> list[str]:
-    """Split query into substantive non-instruction symptom sentences."""
-    # Split on sentence boundaries (period/question/exclamation/newline followed by space/EOL).
+def _partition_query_sentences(raw_query: str) -> tuple[list[str], list[str]]:
+    """Separate genuine software symptom sentences from format/tool instruction sentences."""
     raw_parts = re.split(r"(?:(?<=[.!?])\s+|\n+)", raw_query.strip())
-    clauses: list[str] = []
+    symptoms: list[str] = []
+    instructions: list[str] = []
     for part in raw_parts:
         s = part.strip()
         if not s:
             continue
         if _INSTRUCTION_SENTENCE_RE.match(s):
+            instructions.append(s)
             continue
-        # Require at least 2 meaningful lexical terms so tiny stray fragments don't become clauses.
         if len(_clean_lexical_terms(s)) >= 2:
-            clauses.append(s)
-    if not clauses:
-        return [raw_query.strip()] if raw_query.strip() else []
-    # Cap at 4 independent symptom clauses for bounded work.
-    return clauses[:4]
+            symptoms.append(s)
+        else:
+            instructions.append(s)
+    if not symptoms:
+        # Query consists solely of imperative/investigative phrasing (e.g. "Trace how X fails"):
+        # keep technical clauses as the single symptom rather than dropping the query!
+        fallback = [s for s in instructions if len(_clean_lexical_terms(s)) >= 2]
+        if fallback:
+            return [fallback[0]], instructions[1:]
+        return ([raw_query.strip()] if raw_query.strip() else []), []
+    return symptoms[:4], instructions
+
+
+def _split_symptom_clauses(raw_query: str) -> list[str]:
+    """Split query into substantive non-instruction symptom sentences."""
+    symptoms, _instructions = _partition_query_sentences(raw_query)
+    return symptoms
 
 
 def parse_intent(
@@ -323,25 +445,44 @@ def parse_intent(
         dict.fromkeys(m.group(1).strip() for m in _QUOTED_LITERAL_RE.finditer(combined))
     )
 
-    symptoms = _split_symptom_clauses(query)
+    symptoms, instruction_clauses = _partition_query_sentences(query)
     symptom_text = " ".join(symptoms) if symptoms else query
     sym_low = symptom_text.lower()
     sym_word_tokens = set(re.findall(r"[a-z0-9]+", sym_low))
     cleaned_terms = _clean_lexical_terms(symptom_text)
-    cleaned_query = " ".join(cleaned_terms[:24])
+    # Preserve genuine technical domain terms mentioned inside instruction sentences without
+    # creating fake symptom branches or leaking meta-instruction filler words.
+    instr_terms_all = _clean_lexical_terms(" ".join(instruction_clauses))
+    instr_terms = [t for t in instr_terms_all if t not in cleaned_terms and len(t) >= 3][:8]
+    merged_cleaned = [*cleaned_terms, *instr_terms][:26]
+    cleaned_query = " ".join(merged_cleaned)
 
     ops: list[str] = []
+    op_hay_low = f"{sym_low} {' '.join(instr_terms)}".strip()
+    op_word_tokens = sym_word_tokens | set(instr_terms)
     for op_name, kws in _OPERATION_KEYWORDS.items():
         if any(
-            (kw in sym_word_tokens) if len(kw) <= 4 else (kw in sym_low)
+            (kw in op_word_tokens) if len(kw) <= 4 else (kw in op_hay_low)
             for kw in kws
         ):
             ops.append(op_name)
 
     constraints: list[str] = []
-    for cue in ("without ", "empty ", "missing ", "only ", "before ", "when ", "still "):
+    for cue in ("without ", "empty ", "missing ", "only ", "before ", "after ", "when ", "still "):
         if cue in sym_low:
             constraints.append(cue.strip())
+
+    temporal_constraints: list[str] = []
+    for cname, cpat in _TEMPORAL_AND_IDENTITY_CUES:
+        if re.search(cpat, sym_low):
+            temporal_constraints.append(cname)
+
+    triggers: list[str] = []
+    for tm in _TRIGGER_CLAUSE_RE.finditer(symptom_text):
+        t_clean = tm.group(1).strip()
+        if t_clean and t_clean not in triggers:
+            triggers.append(t_clean)
+    observed_behaviors = tuple(symptoms)
 
     has_conc = any(c in sym_low for c in _CONCURRENCY_CUES)
     has_val = any(c in sym_low for c in _VALIDATION_CUES)
@@ -375,6 +516,11 @@ def parse_intent(
         operations=tuple(ops),
         symptoms=tuple(symptoms),
         constraints=tuple(constraints),
+        temporal_constraints=tuple(temporal_constraints),
+        observed_behaviors=observed_behaviors,
+        triggers=tuple(triggers[:4]),
+        instruction_clauses=tuple(instruction_clauses),
+        instruction_terms=tuple(instr_terms),
         exclusions=(),
         mode=mode,
         has_concurrency_cue=has_conc,
