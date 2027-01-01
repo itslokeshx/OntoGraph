@@ -20,6 +20,7 @@ import threading
 import time
 from collections import defaultdict
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Literal
 
 from ontograph.inputs.security import redact_production_text
@@ -159,8 +160,98 @@ _LOW_SIGNAL_MEMBERS: frozenset[str] = frozenset(
         "useCallback",
         "useRef",
         "useTranslate",
+        "playSound",
+        "encodeBase64",
+        "browserSupported",
+        "contextSupported",
+        "pushSupported",
     }
 )
+
+# Generic architecture/directory words that frequently appear in bug reports ("web app", "server")
+# and therefore must NOT falsely mark every file under `web/src/app/` or `server/` as grounded!
+_GENERIC_PATH_STOPS: frozenset[str] = frozenset(
+    {
+        "web",
+        "app",
+        "src",
+        "server",
+        "client",
+        "api",
+        "lib",
+        "pkg",
+        "internal",
+        "common",
+        "utils",
+        "util",
+        "index",
+        "main",
+        "core",
+        "base",
+        "helper",
+        "helpers",
+        "component",
+        "components",
+        "service",
+        "services",
+        "model",
+        "models",
+        "handler",
+        "handlers",
+        "file",
+        "files",
+        "code",
+        "data",
+        "item",
+        "items",
+    }
+)
+
+# Pure cosmetic/audio/encoding/logging/capability leaf utilities that rarely explain functional
+# root causes unless the user query explicitly asks about them.
+_LOW_SIGNAL_UTILITY_RE = re.compile(
+    r"(?:^|_)(?:playsound|sound|audio|ringtone|encodebase64|decodebase64|base64|"
+    r"browsersupported|contextsupported|issupported|authparam|basicauth|maybewithauth|"
+    r"formatdate|formattime|formatbytes|shorturl|displayname|telemetry|metrics|i18n|"
+    r"localize|billing|phoneverification|attachmentlimit)$",
+    re.IGNORECASE,
+)
+
+# Observable output-sink member names where upstream provenance (callers) explains WHY an output
+# happened more often than leaf downstream helpers (e.g. sound/formatting).
+_OUTPUT_SINK_RE = re.compile(
+    r"(?:^|_)(?:notify|show|display|render|alert|toast|emit|publish|deliver|send|write)$",
+    re.IGNORECASE,
+)
+
+
+def _runtime_layer(file_path: str) -> str:
+    """Coarse runtime language layer for evidence-driven cross-layer fairness (zero repo names)."""
+    ext = Path(file_path).suffix.lower()
+    if ext in (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte"):
+        return "js_ts"
+    if ext == ".go":
+        return "go"
+    if ext == ".py":
+        return "python"
+    if ext in (".java", ".kt", ".scala"):
+        return "jvm"
+    if ext == ".rs":
+        return "rust"
+    if ext in (".c", ".cc", ".cpp", ".cxx", ".h", ".hpp"):
+        return "c_cpp"
+    if ext in (".cs", ".rb", ".php"):
+        return ext.lstrip(".")
+    return "other"
+
+
+def _is_low_signal_utility(sym: SymbolRef, query_terms: set[str]) -> bool:
+    """Return True for pure cosmetic/encoding/audio/capability leaves absent from the query."""
+    sn_low = sym.short_name.lower()
+    if not _LOW_SIGNAL_UTILITY_RE.search(sn_low):
+        return False
+    # Never suppress if the user explicitly mentioned audio/sound/auth/billing/encoding!
+    return not any(t in sn_low for t in query_terms if len(t) >= 4)
 
 
 @dataclass(frozen=True)
@@ -173,7 +264,7 @@ class TraceBudgets:
     max_edges: int = 600
     max_bodies_parsed: int = 64
     max_bytes_read: int = 256_000
-    max_fanout_per_state: int = 10
+    max_fanout_per_state: int = 14
     deadline_ms: float = 400.0
 
 
@@ -518,39 +609,50 @@ def _extract_model_relationship_span(
     )
 
 
-def _binding_priority(binding: Binding, intent: Intent) -> float:
-    """Rank outgoing/incoming bindings toward causal operations, overrides, and validators."""
+def _binding_priority(
+    binding: Binding,
+    intent: Intent,
+    query_terms: set[str] | None = None,
+) -> float:
+    """Rank outgoing/incoming bindings toward causal operations, data refs, and validators."""
     if binding.member_name in _LOW_SIGNAL_MEMBERS:
         return -1.0
+    q_terms = query_terms or set()
     score = 1.0
     if binding.status == "verified":
         score += 1.5
+    elif binding.status == "inferred":
+        score += 0.9
     elif binding.status == "ambiguous":
         score += 0.2
     if binding.relation == "override_dispatch":
         score += 1.8
     elif binding.relation == "inherited_dispatch":
         score += 1.5
-    elif binding.relation == "protocol_bridge":
+    elif binding.relation in ("data_ref", "protocol_bridge"):
         score += 1.6
     m_low = binding.member_name.lower()
     if any(op in m_low for op in intent.operations):
         score += 1.4
     if binding.target_options:
         t0 = binding.target_options[0]
+        if _is_low_signal_utility(t0, q_terms):
+            return -0.5
         if t0.symbol_role in (
             "repo_mutation",
             "mutation_or_flow",
+            "query_contract",
+            "query_or_replay",
             "validator",
             "constructor_validator",
             "model_init",
             "route_handler",
             "ui_handler",
         ):
-            score += 1.0
+            score += 1.1
         cat = classify_source_path(t0.file_path)
         if cat != SourceCategory.PRODUCTION:
-            score -= 1.2
+            score -= 1.8
     return score
 
 
@@ -618,6 +720,7 @@ def trace_causal_evidence(
             calls = aux.resolve_callsites_from(
                 st.symbol, active_receiver=st.concrete_receiver, limit=64
             )
+            data_refs = aux.resolve_data_refs_from(st.symbol, limit=4)
             protos = aux.find_protocol_bridges(st.symbol, direction="forward")
             sib_guards: list[Binding] = []
             if st.symbol.symbol_role == "ui_handler" and "." in st.symbol.qualname:
@@ -646,13 +749,15 @@ def trace_causal_evidence(
                                 note="component_sibling_guard",
                             )
                         )
-            fwd_cache[ckey] = [*sib_guards, *calls, *protos]
+            fwd_cache[ckey] = [*sib_guards, *data_refs, *calls, *protos]
         return fwd_cache[ckey]
 
     def _get_reverse_bindings(sym: SymbolRef) -> list[Binding]:
         ckey = (sym.workspace_id, sym.snapshot_id, sym.node_id)
         if ckey not in rev_cache:
-            callers = aux.find_callers_of(sym, limit=12)
+            callers = aux.find_callers_of(
+                sym, limit=16, include_tests=intent.wants_tests
+            )
             protos = aux.find_protocol_bridges(sym, direction="backward")
             rev_cache[ckey] = [*callers, *protos]
         return rev_cache[ckey]
@@ -719,25 +824,32 @@ def trace_causal_evidence(
         )
 
     # ------------------------------------------------------------------
-    # Round-Robin Multi-Symptom Receiver-Aware Frontier Exploration
+    # Round-Robin Multi-Symptom & Evidence-Driven Cross-Layer Frontier Search
     # ------------------------------------------------------------------
-    # Priority heap per symptom:
+    # Priority heap per active queue (one per symptom, or one per strong active runtime layer
+    # when a single-symptom query surfaces independent production layers, e.g. backend + client):
     # (-priority, seq, root_seed_id, drift_streak, TraversalState, path_steps, path_bindings)
     from ontograph.v3.retrieval import _OPERATION_KEYWORDS, _clean_lexical_terms
 
     HeapItem = tuple[
         float, int, int, int, TraversalState, tuple[TracedStep, ...], tuple[Binding, ...]
     ]
-    heaps: dict[int, list[HeapItem]] = {si: [] for si in range(n_symptoms)}
     seq_counter = 0
     global_terms = {t.lower() for t in intent.cleaned_query.split() if len(t) >= 3}
+    discriminative_global = (
+        {t for t in global_terms if t not in _GENERIC_PATH_STOPS} or global_terms
+    )
     symptom_terms: dict[int, set[str]] = {}
     symptom_ops: dict[int, set[str]] = {}
     for si in range(n_symptoms):
         if si < len(intent.symptoms):
             cl_low = intent.symptoms[si].lower()
-            st_set = {t.lower() for t in _clean_lexical_terms(intent.symptoms[si]) if len(t) >= 3}
-            symptom_terms[si] = st_set or global_terms
+            st_set = {
+                t.lower()
+                for t in _clean_lexical_terms(intent.symptoms[si])
+                if len(t) >= 3 and t.lower() not in _GENERIC_PATH_STOPS
+            }
+            symptom_terms[si] = st_set or discriminative_global
             cl_words = set(re.findall(r"[a-z0-9]+", cl_low))
             symptom_ops[si] = {
                 op
@@ -745,30 +857,109 @@ def trace_causal_evidence(
                 if any((kw in cl_words) if len(kw) <= 4 else (kw in cl_low) for kw in kws)
             } or set(intent.operations)
         else:
-            symptom_terms[si] = global_terms
+            symptom_terms[si] = discriminative_global
             symptom_ops[si] = set(intent.operations)
 
+    # Top retrieved executable production symbols & cached body summaries for marginal-gain scoring
+    top_retrieved_ids: set[int] = {
+        sc.symbol.node_id for sc in retrieval.all_symbol_candidates[:40]
+    }
+    sym_body_cache: dict[int, str] = aux.symbol_body_summary(
+        [sc.symbol.node_id for sc in retrieval.all_symbol_candidates[:60]]
+    )
+
+    def _get_sym_body_low(nid: int) -> str:
+        if nid not in sym_body_cache:
+            fetched = aux.symbol_body_summary([nid])
+            sym_body_cache[nid] = fetched.get(nid, "")
+        return sym_body_cache[nid].lower()
+
+    # Evidence-driven cross-layer queue construction (Phase F):
+    # Only partition a single-symptom query when >=2 distinct runtime language layers BOTH have
+    # strong executable production candidates in the top-64 retrieved symbols (or top-12 files).
+    queue_specs: list[tuple[int, str | None, list[RankedSymbolCandidate]]] = []
+    if n_symptoms == 1:
+        exec_prod = [
+            sc
+            for sc in retrieval.all_symbol_candidates[:64]
+            if sc.source_category == SourceCategory.PRODUCTION
+            and sc.symbol.symbol_role
+            not in ("declaration", "container", "schema_dto", "generated_const", "test")
+        ]
+        top_file_layers = {
+            _runtime_layer(fc.file_path)
+            for fc in retrieval.file_candidates[:12]
+            if fc.source_category == SourceCategory.PRODUCTION
+        }
+        by_layer: dict[str, list[RankedSymbolCandidate]] = defaultdict(list)
+        for sc in exec_prod:
+            by_layer[_runtime_layer(sc.symbol.file_path)].append(sc)
+        top_sc_val = exec_prod[0].combined_score if exec_prod else 0.0
+        strong_layers = [
+            (lyr, cands)
+            for lyr, cands in by_layer.items()
+            if lyr != "other"
+            and len(cands) >= 2
+            and top_sc_val > 0.0
+            and (
+                cands[0].combined_score >= 0.45 * top_sc_val
+                or (lyr in top_file_layers and cands[0].combined_score >= 0.30 * top_sc_val)
+            )
+        ]
+        strong_layers.sort(key=lambda kv: (-kv[1][0].combined_score, kv[0]))
+        if len(strong_layers) >= 2:
+            for lyr, cands in strong_layers[:2]:
+                full_lyr_cands = [
+                    sc
+                    for sc in retrieval.all_symbol_candidates
+                    if sc.source_category == SourceCategory.PRODUCTION
+                    and _runtime_layer(sc.symbol.file_path) == lyr
+                    and sc.symbol.symbol_role
+                    not in ("declaration", "container", "schema_dto", "generated_const", "test")
+                ]
+                queue_specs.append((0, lyr, full_lyr_cands or cands))
+        else:
+            queue_specs.append((0, None, retrieval.symbol_seeds_by_symptom.get(0, [])))
+    else:
+        for si in range(n_symptoms):
+            queue_specs.append((si, None, retrieval.symbol_seeds_by_symptom.get(si, [])))
+
+    n_queues = max(1, len(queue_specs))
+    heaps: dict[int, list[HeapItem]] = {qi: [] for qi in range(n_queues)}
+
     def _is_step_grounded(sym: SymbolRef, relation: str, concrete_recv: str, si: int) -> bool:
-        if relation in ("override_dispatch", "inherited_dispatch"):
+        if _is_low_signal_utility(sym, global_terms):
+            return False
+        if relation in ("override_dispatch", "inherited_dispatch", "data_ref"):
             return True
-        q_set = symptom_terms.get(si, global_terms)
+        if sym.node_id in top_retrieved_ids:
+            return True
+        q_set = symptom_terms.get(si, discriminative_global) | discriminative_global
         ops_si = symptom_ops.get(si, set(intent.operations))
-        hay = f"{sym.file_path} {sym.qualname} {concrete_recv}".lower()
+        # Match against filename stem + symbol qualname + receiver (NOT generic dir names!)
+        stem = Path(sym.file_path).stem
+        hay = f"{stem} {sym.qualname} {concrete_recv}".lower()
         if any(t in hay for t in q_set):
             return True
-        if sym.symbol_role in ("validator", "constructor_validator", "repo_mutation") and any(
-            t in hay for t in global_terms
-        ):
+        if any(op in sym.short_name.lower() for op in ops_si):
             return True
-        return any(op in sym.short_name.lower() for op in ops_si)
+        # Also ground helpers whose own body directly references >=2 discriminative query terms
+        # (e.g. abbreviated helper names like `resolveSSOIdentity` calling `oauth2.New...`).
+        body_low = _get_sym_body_low(sym.node_id)
+        if body_low:
+            body_hits = sum(1 for t in q_set if len(t) >= 4 and t in body_low)
+            if body_hits >= 2:
+                return True
+        return False
 
-    for si in range(n_symptoms):
-        # Allow up to 3 distinct seeds per file (e.g., ui_handler + validator + flow) so one
+    for qi, (si, _lyr, raw_seeds) in enumerate(queue_specs):
+        # Allow up to 3 distinct seeds per file (e.g., handler + validator + flow) so one
         # helper function cannot drop the component's handler or validator!
-        raw_seeds = retrieval.symbol_seeds_by_symptom.get(si, [])
         sym_seeds: list[RankedSymbolCandidate] = []
         per_file_seed: dict[str, int] = defaultdict(int)
         for sc in raw_seeds:
+            if _is_low_signal_utility(sc.symbol, global_terms):
+                continue
             if per_file_seed[sc.symbol.file_path] >= 3:
                 continue
             per_file_seed[sc.symbol.file_path] += 1
@@ -778,11 +969,20 @@ def trace_causal_evidence(
         for idx_seed, sc in enumerate(sym_seeds):
             sym = sc.symbol
             decl_cls = sym.qualname.rsplit(".", 1)[0] if "." in sym.qualname else ""
+            is_sink = bool(_OUTPUT_SINK_RE.search(sym.short_name))
             dirs: list[Literal["forward", "backward"]] = ["forward"]
-            if idx_seed < 2 or sym.symbol_role in (
-                "constructor_validator",
-                "validator",
-                "repo_mutation",
+            if (
+                is_sink
+                or idx_seed < 3
+                or sym.symbol_role
+                in (
+                    "constructor_validator",
+                    "validator",
+                    "repo_mutation",
+                    "query_or_replay",
+                    "query_contract",
+                    "model_init",
+                )
             ):
                 dirs.append("backward")
             role_seed_adj = (
@@ -792,12 +992,20 @@ def trace_causal_evidence(
                     "route_handler",
                     "ui_handler",
                     "repo_mutation",
+                    "query_or_replay",
+                    "query_contract",
                     "validator",
                     "constructor_validator",
                 )
                 else (0.04 if sym.symbol_role == "mutation_or_flow" else 0.0)
             )
             for direction in dirs:
+                # For observable output sinks (e.g. `notify`, `render`, `show`), prioritize
+                # upstream callers over leaf downstream helpers!
+                if is_sink:
+                    dir_bonus = 0.08 if direction == "backward" else 0.01
+                else:
+                    dir_bonus = 0.05 if direction == "forward" else 0.03
                 seed_step = TracedStep(
                     symbol=sym,
                     concrete_receiver=decl_cls,
@@ -815,26 +1023,26 @@ def trace_causal_evidence(
                     role=sym.symbol_role,
                     symptom_idx=si,
                     depth=0,
-                    score=sc.combined_score
-                    + role_seed_adj
-                    + (0.05 if direction == "forward" else 0.02),
+                    score=sc.combined_score + role_seed_adj + dir_bonus,
                 )
                 seq_counter += 1
                 heapq.heappush(
-                    heaps[si], (-st.score, seq_counter, sym.node_id, 0, st, (seed_step,), ())
+                    heaps[qi], (-st.score, seq_counter, sym.node_id, 0, st, (seed_step,), ())
                 )
 
-    # Semantic dominance table: `(symptom_idx, node_id, concrete_receiver, direction)` -> depth
+    # Semantic dominance table: `(queue_idx, node_id, concrete_receiver, direction)` -> depth
     visited: dict[tuple[int, int, str, str], int] = {}
     seed_expansions: dict[tuple[int, int], int] = defaultdict(int)
-    max_states_per_seed = max(12, cfg_b.max_states // max(4, n_symptoms * 5))
-    completed_raw: list[tuple[float, int, int, tuple[TracedStep, ...], tuple[Binding, ...]]] = []
+    max_states_per_seed = max(12, cfg_b.max_states // max(4, n_queues * 5))
+    completed_raw: list[
+        tuple[float, int, int, int, tuple[TracedStep, ...], tuple[Binding, ...]]
+    ] = []
 
     states_explored = 0
     edges_scanned = 0
     rr_cursor = 0
 
-    while any(heaps[si] for si in range(n_symptoms)):
+    while any(heaps[qi] for qi in range(n_queues)):
         if cancel_event is not None and cancel_event.is_set():
             cancelled = True
             limit_reasons.append("cancelled")
@@ -850,31 +1058,33 @@ def trace_causal_evidence(
             limit_reasons.append("edge_budget")
             break
 
-        picked_si: int | None = None
-        for offset in range(n_symptoms):
-            cand_si = (rr_cursor + offset) % n_symptoms
-            if heaps[cand_si]:
-                picked_si = cand_si
-                rr_cursor = (cand_si + 1) % n_symptoms
+        picked_qi: int | None = None
+        for offset in range(n_queues):
+            cand_qi = (rr_cursor + offset) % n_queues
+            if heaps[cand_qi]:
+                picked_qi = cand_qi
+                rr_cursor = (cand_qi + 1) % n_queues
                 break
-        if picked_si is None:
+        if picked_qi is None:
             break
 
         neg_prio, _seq, root_sid, drift_streak, st, path_steps, path_bindings = heapq.heappop(
-            heaps[picked_si]
+            heaps[picked_qi]
         )
         prio = -neg_prio
 
-        if seed_expansions[(st.symptom_idx, root_sid)] >= max_states_per_seed:
+        if seed_expansions[(picked_qi, root_sid)] >= max_states_per_seed:
             continue
-        dom_key = (st.symptom_idx, st.symbol.node_id, st.concrete_receiver, st.direction)
+        dom_key = (picked_qi, st.symbol.node_id, st.concrete_receiver, st.direction)
         if dom_key in visited and visited[dom_key] <= st.depth:
             continue
         visited[dom_key] = st.depth
-        seed_expansions[(st.symptom_idx, root_sid)] += 1
+        seed_expansions[(picked_qi, root_sid)] += 1
         states_explored += 1
 
-        # Score branch by GROUNDED causal hops vs ungrounded utility drift!
+        # Score branch by MARGINAL diagnostic relevance (distinct discriminative terms covered,
+        # connected independently-retrieved symbols, verified causal boundaries) — NEVER bare hop
+        # or file count inflation into leaf utilities!
         ambig_hops = sum(1 for b in path_bindings if b.status == "ambiguous")
         dispatch_hops = sum(
             1
@@ -882,10 +1092,20 @@ def trace_causal_evidence(
             if b.relation in ("override_dispatch", "inherited_dispatch", "protocol_bridge")
             and b.status == "verified"
         )
+        data_ref_hops = sum(1 for b in path_bindings if b.relation == "data_ref")
         grounded_count = 0
         ungrounded_count = 0
+        low_sig_count = 0
         grounded_files: set[str] = set()
+        connected_retrieved: set[int] = set()
+        covered_disc_terms: set[str] = set()
+        si_terms = symptom_terms.get(st.symptom_idx, discriminative_global)
+        si_ops = symptom_ops.get(st.symptom_idx, set(intent.operations))
         for step_i in path_steps:
+            if _is_low_signal_utility(step_i.symbol, global_terms):
+                low_sig_count += 1
+            if step_i.symbol.node_id in top_retrieved_ids:
+                connected_retrieved.add(step_i.symbol.node_id)
             if _is_step_grounded(
                 step_i.symbol, step_i.relation_from_prev, step_i.concrete_receiver, st.symptom_idx
             ):
@@ -893,28 +1113,29 @@ def trace_causal_evidence(
                 grounded_files.add(step_i.symbol.file_path)
             else:
                 ungrounded_count += 1
+            stem_i = Path(step_i.symbol.file_path).stem
+            step_hay = (
+                f"{stem_i} {step_i.symbol.qualname} {_get_sym_body_low(step_i.symbol.node_id)}"
+            ).lower()
+            for dt in si_terms:
+                if len(dt) >= 3 and dt in step_hay:
+                    covered_disc_terms.add(dt)
         roles_hit = {s.role for s in path_steps}
 
-        si_terms = symptom_terms.get(st.symptom_idx, global_terms)
-        si_ops = symptom_ops.get(st.symptom_idx, set(intent.operations))
-        si_overlap_steps = sum(
-            1
-            for s in path_steps
-            if any(t in f"{s.symbol.file_path} {s.symbol.qualname}".lower() for t in si_terms)
-        )
         op_matched_steps = sum(
             1 for s in path_steps if any(op in s.symbol.short_name.lower() for op in si_ops)
         )
-        # Count distinct grounded files so wandering inside one helper file cannot outscore
-        # a genuine cross-file causal chain into the target operation/validator!
         chain_bonus = 0.0
-        chain_bonus += 0.12 * min(max(0, len(grounded_files) - 1), 5)
-        chain_bonus += 0.06 * min(max(0, grounded_count - 1), 4)
+        # Reward covering NEW distinct discriminative query terms across the branch
+        chain_bonus += 0.08 * min(len(covered_disc_terms), 6)
+        # Reward connecting multiple independently high-ranked symbols/files (not leaf wandering!)
+        chain_bonus += 0.14 * min(max(0, len(connected_retrieved) - 1), 4)
+        chain_bonus += 0.07 * min(max(0, len(grounded_files) - 1), 4)
         chain_bonus += 0.16 * min(dispatch_hops, 3)
-        chain_bonus += 0.15 * min(op_matched_steps, 3)
-        chain_bonus += 0.05 * min(si_overlap_steps, 4)
-        chain_bonus -= 0.18 * ungrounded_count
-        # Only lightly penalize ambiguous protocol bridges (e.g., connect wrapper + service impl).
+        chain_bonus += 0.20 * min(data_ref_hops, 2)
+        chain_bonus += 0.14 * min(op_matched_steps, 3)
+        chain_bonus -= 0.20 * ungrounded_count
+        chain_bonus -= 0.28 * low_sig_count
         non_proto_ambig = sum(
             1 for b in path_bindings if b.status == "ambiguous" and b.relation != "protocol_bridge"
         )
@@ -922,12 +1143,12 @@ def trace_causal_evidence(
         chain_bonus -= 0.04 * (ambig_hops - non_proto_ambig)
         if roles_hit & {"route_handler", "ui_handler"}:
             chain_bonus += 0.14
-        if roles_hit & {"repo_mutation", "model_init"}:
+        if roles_hit & {"repo_mutation", "model_init", "query_contract", "query_or_replay"}:
             chain_bonus += 0.16
         if roles_hit & {"validator", "constructor_validator"}:
             chain_bonus += 0.38 if intent.has_validation_cue else 0.22
         completed_raw.append(
-            (prio + chain_bonus, st.symptom_idx, root_sid, path_steps, path_bindings)
+            (prio + chain_bonus, picked_qi, st.symptom_idx, root_sid, path_steps, path_bindings)
         )
 
         # Do not keep wandering after 2 consecutive ungrounded utility/cache hops!
@@ -956,7 +1177,7 @@ def trace_causal_evidence(
                     raw_unresolved.append((b.callsite_file, b.caller_qualname, b.relation, u_msg))
                 if b.status == "unresolved":
                     continue
-            bp = _binding_priority(b, intent)
+            bp = _binding_priority(b, intent, global_terms)
             if bp <= 0.0:
                 continue
             scored_bindings.append((bp, b))
@@ -969,15 +1190,22 @@ def trace_causal_evidence(
             for tgt in b.target_options[:2]:
                 if any(ps.symbol.node_id == tgt.node_id for ps in path_steps):
                     continue
-                if classify_source_path(tgt.file_path) == SourceCategory.VENDOR:
+                tgt_cat = classify_source_path(tgt.file_path)
+                if tgt_cat in (
+                    SourceCategory.VENDOR,
+                    SourceCategory.GENERATED,
+                    SourceCategory.EXAMPLE_TUTORIAL,
+                ):
+                    continue
+                if tgt_cat == SourceCategory.TEST and not intent.wants_tests:
+                    continue
+                if _is_low_signal_utility(tgt, global_terms):
                     continue
                 if (
                     b.relation == "protocol_bridge"
                     and st.direction == "backward"
                     and b.status == "ambiguous"
                 ):
-                    # Never fabricate a reverse link from an RPC handler to one of several
-                    # unrelated client UI forms (ambiguous protocol bridge).
                     continue
 
                 tgt_decl_cls = tgt.qualname.rsplit(".", 1)[0] if "." in tgt.qualname else ""
@@ -999,17 +1227,15 @@ def trace_causal_evidence(
                 rel_step = b.relation if st.direction == "forward" else "called_by"
                 is_g = _is_step_grounded(tgt, rel_step, child_recv, st.symptom_idx)
                 # Do not follow generic executable leaf utilities past a terminal causal sink
-                # (validator / constructor_validator / model_init) unless the helper itself has
-                # a causal role or its own symbol name matches symptom terms/operations.
                 if (
                     st.direction == "forward"
                     and st.depth >= 2
                     and st.symbol.symbol_role
-                    in ("validator", "constructor_validator", "model_init")
+                    in ("validator", "constructor_validator", "model_init", "query_contract")
                     and tgt.symbol_role == "executable"
                 ):
                     t_short = tgt.short_name.lower()
-                    si_q = symptom_terms.get(st.symptom_idx, global_terms)
+                    si_q = symptom_terms.get(st.symptom_idx, discriminative_global)
                     si_o = symptom_ops.get(st.symptom_idx, set(intent.operations))
                     if not any(t in t_short for t in si_q) and not any(
                         op in t_short for op in si_o
@@ -1017,7 +1243,6 @@ def trace_causal_evidence(
                         continue
                 next_drift = 0 if is_g else (drift_streak + 1)
                 if next_drift >= 2 and not is_g:
-                    # Prune 2nd consecutive ungrounded utility hop (e.g. cache.Set -> SetWithTTL)
                     continue
 
                 same_file_pen = 0.03 if tgt.file_path == st.symbol.file_path else 0.0
@@ -1026,7 +1251,7 @@ def trace_causal_evidence(
                     if b.status == "ambiguous" and b.relation == "protocol_bridge"
                     else (0.14 if b.status == "ambiguous" else 0.0)
                 )
-                drift_pen = 0.0 if is_g else 0.12
+                drift_pen = 0.0 if is_g else 0.14
                 child_prio = max(
                     0.01, prio * 0.92 + 0.06 * bp - same_file_pen - amb_pen - drift_pen
                 )
@@ -1060,7 +1285,7 @@ def trace_causal_evidence(
                 )
                 seq_counter += 1
                 heapq.heappush(
-                    heaps[st.symptom_idx],
+                    heaps[picked_qi],
                     (
                         -child_prio,
                         seq_counter,
@@ -1073,30 +1298,31 @@ def trace_causal_evidence(
                 )
 
     # ------------------------------------------------------------------
-    # Select Diverse Top Branches Per Symptom, Slice Verbatim Bodies, & Audit Concurrency
+    # Select Diverse Top Branches Per Active Queue, Slice Verbatim Bodies, & Audit Concurrency
     # ------------------------------------------------------------------
-    by_symptom: dict[
-        int, list[tuple[float, int, tuple[TracedStep, ...], tuple[Binding, ...]]]
+    by_queue: dict[
+        int, list[tuple[float, int, int, tuple[TracedStep, ...], tuple[Binding, ...]]]
     ] = defaultdict(list)
-    for sc_val, si, root_sid, steps_t, binds_t in completed_raw:
-        by_symptom[si].append((sc_val, root_sid, steps_t, binds_t))
+    for sc_val, qi, si, root_sid, steps_t, binds_t in completed_raw:
+        by_queue[qi].append((sc_val, si, root_sid, steps_t, binds_t))
 
-    selected_raw: list[tuple[float, int, tuple[TracedStep, ...], tuple[Binding, ...]]] = []
-    per_sym_quota = max(3, cfg_b.max_paths // n_symptoms)
-    for si in range(n_symptoms):
-        cands = sorted(
-            by_symptom.get(si, []),
-            key=lambda x: (-x[0], -len(x[2]), x[2][0].symbol.file_path, x[2][0].symbol.line_start),
+    kept_per_queue: list[
+        list[tuple[float, int, tuple[TracedStep, ...], tuple[Binding, ...]]]
+    ] = []
+    per_q_quota = max(3, cfg_b.max_paths // n_queues)
+    for qi in range(n_queues):
+        q_cands = sorted(
+            by_queue.get(qi, []),
+            key=lambda x: (-x[0], -len(x[3]), x[3][0].symbol.file_path, x[3][0].symbol.line_start),
         )
-        kept_si: list[tuple[float, int, tuple[TracedStep, ...], tuple[Binding, ...]]] = []
+        kept_q: list[tuple[float, int, int, tuple[TracedStep, ...], tuple[Binding, ...]]] = []
         root_counts: dict[int, int] = defaultdict(int)
-        for sc_val, root_sid, steps_t, binds_t in cands:
+        for sc_val, si, root_sid, steps_t, binds_t in q_cands:
             if root_counts[root_sid] >= 2:
                 continue
             cur_ids = {s.symbol.node_id for s in steps_t}
-            # Drop strict subsets or near-duplicate branches (Jaccard >= 0.65)
             is_dup = False
-            for _, _, k_steps, _ in kept_si:
+            for _, _, _, k_steps, _ in kept_q:
                 k_ids = {ks.symbol.node_id for ks in k_steps}
                 if cur_ids.issubset(k_ids):
                     is_dup = True
@@ -1107,12 +1333,22 @@ def trace_causal_evidence(
                     break
             if is_dup:
                 continue
-            kept_si.append((sc_val, root_sid, steps_t, binds_t))
+            kept_q.append((sc_val, si, root_sid, steps_t, binds_t))
             root_counts[root_sid] += 1
-            if len(kept_si) >= per_sym_quota:
+            if len(kept_q) >= per_q_quota:
                 break
-        for sc_val, _rs, steps_t, binds_t in kept_si:
-            selected_raw.append((sc_val, si, steps_t, binds_t))
+        kept_per_queue.append(
+            [(sc_val, si, steps_t, binds_t) for sc_val, si, _rs, steps_t, binds_t in kept_q]
+        )
+
+    # Interleave across queues round-robin so every active symptom or runtime layer gets its
+    # highest-scoring branch ahead of secondary branches from a single queue!
+    selected_raw: list[tuple[float, int, tuple[TracedStep, ...], tuple[Binding, ...]]] = []
+    max_q_len = max((len(q) for q in kept_per_queue), default=0)
+    for rank_idx in range(max_q_len):
+        for q_list in kept_per_queue:
+            if rank_idx < len(q_list):
+                selected_raw.append(q_list[rank_idx])
 
     # Scope unresolved/ambiguous notices strictly to selected winning branches so discarded
     # exploration branches never pollute the Gap footer or waste model tokens!
@@ -1209,13 +1445,15 @@ def trace_causal_evidence(
             for cb in _get_forward_bindings(step_st):
                 if companion_added >= 1 or budget_state["bodies_parsed"] >= cfg_b.max_bodies_parsed:
                     break
-                if cb.status != "verified" or not cb.target_options:
+                if cb.status not in ("verified", "inferred") or not cb.target_options:
                     continue
                 ct = cb.target_options[0]
                 if ct.node_id in branch_nids:
                     continue
-                if cb.note == "component_sibling_guard" or (
-                    ct.symbol_role == "constructor_validator"
+                if (
+                    (cb.status == "verified" and cb.note == "component_sibling_guard")
+                    or (cb.status == "verified" and ct.symbol_role == "constructor_validator")
+                    or (cb.relation == "data_ref" and ct.symbol_role == "query_contract")
                 ):
                     c_spans = slice_symbol_body(
                         snap,
@@ -1232,7 +1470,8 @@ def trace_causal_evidence(
                             comp_focus.append(cb.callsite_line)
                         branch_nids.add(ct.node_id)
                         companion_added += 1
-                        has_guard = True
+                        if ct.symbol_role in ("validator", "constructor_validator"):
+                            has_guard = True
 
             eff_flines = tuple(dict.fromkeys((*flines, *comp_focus)))
             # Re-slice primary step if a companion callsite (e.g. constructor validator) fell

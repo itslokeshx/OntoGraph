@@ -30,17 +30,17 @@ import shutil
 import sqlite3
 import time
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from ontograph.graph.ontology import NodeKind
 from ontograph.retrieval.lexical import split_code_identifier
-from ontograph.retrieval.source_classifier import classify_source_path
+from ontograph.retrieval.source_classifier import SourceCategory, classify_source_path
 from ontograph.snapshots import SnapshotHandle
 from ontograph.v3.contracts import Binding, BindingStatus, SymbolRef
 
-V3_AUX_SCHEMA_VERSION = 5
+V3_AUX_SCHEMA_VERSION = 6
 
 _CONTAINER_TYPES: frozenset[str] = frozenset(
     {
@@ -172,6 +172,19 @@ CREATE TABLE IF NOT EXISTS v3_protocols (
 );
 CREATE INDEX IF NOT EXISTS idx_v3_protocols_endpoint ON v3_protocols(endpoint);
 CREATE INDEX IF NOT EXISTS idx_v3_protocols_file ON v3_protocols(file_path);
+
+CREATE TABLE IF NOT EXISTS v3_data_refs (
+    ref_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    file_path TEXT NOT NULL,
+    caller_qualname TEXT NOT NULL,
+    caller_node_id INTEGER,
+    ref_expr TEXT NOT NULL,
+    target_name TEXT NOT NULL,
+    ref_kind TEXT NOT NULL,
+    line INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_v3_datarefs_caller ON v3_data_refs(file_path, caller_qualname);
+CREATE INDEX IF NOT EXISTS idx_v3_datarefs_target ON v3_data_refs(target_name);
 
 CREATE TABLE IF NOT EXISTS v3_symbols_meta (
     node_id INTEGER PRIMARY KEY,
@@ -355,6 +368,7 @@ class _FileAuxData:
     bindings: list[tuple[Any, ...]]
     callsites: list[tuple[Any, ...]]
     protocols: list[tuple[Any, ...]]
+    data_refs: list[tuple[Any, ...]] = field(default_factory=list)
 
 
 def _strip_nullish_union(expr: str) -> tuple[str, bool]:
@@ -1175,6 +1189,11 @@ _TS_FUNC_RET_RE = re.compile(
 )
 _TS_BARE_CALL_RE = re.compile(r"(?<![.\w$])(await\s+)?([A-Za-z_$]\w*)\s*\(")
 _TS_JSX_CB_RE = re.compile(r"\b(on[A-Z]\w*)\s*=\s*\{\s*([A-Za-z_$]\w*)\s*\}")
+_TS_LISTENER_CB_RE = re.compile(
+    r"\b(?:register\w*(?:Listener|Callback|Handler)|addEventListener)\s*\([^)]*?\b([A-Za-z_$]\w*)\s*\)"
+)
+_TS_QUERY_PARAM_RE = re.compile(r"[?&]([a-zA-Z][a-zA-Z0-9_]{3,24})=")
+_TS_CONST_SQL_REF_RE = re.compile(r"\b([A-Z][A-Z0-9_]{4,}|[a-zA-Z_]\w*(?:Query|SQL|Stmt))\b")
 
 
 def _extract_ts_js_aux(
@@ -1188,7 +1207,9 @@ def _extract_ts_js_aux(
     bindings: list[tuple[Any, ...]] = []
     callsites: list[tuple[Any, ...]] = []
     protocols: list[tuple[Any, ...]] = []
+    data_refs: list[tuple[Any, ...]] = []
     lines = text.splitlines()
+    sym_short_names = {sn for _nid, _qn, sn, _sub, _ls, _le in sym_rows}
 
     for m in _TS_IMPORT_RE.finditer(text):
         mod = m.group(3)
@@ -1361,8 +1382,72 @@ def _extract_ts_js_aux(
                         line.strip()[:140],
                     )
                 )
+        for ml in _TS_LISTENER_CB_RE.finditer(line):
+            cb_name = ml.group(1)
+            if cb_name not in _JS_KEYWORDS and cb_name in sym_short_names:
+                callsites.append(
+                    (
+                        file_path,
+                        owner_q,
+                        owner_nid,
+                        "",
+                        cb_name,
+                        0,
+                        0,
+                        0,
+                        idx,
+                        line.strip()[:140],
+                    )
+                )
+        # Generic streaming & query-parameter client protocol markers
+        if "new WebSocket(" in line:
+            protocols.append(
+                (file_path, owner_q, "stream", "WS", "websocket", "client_call", idx, idx)
+            )
+        elif "new EventSource(" in line:
+            protocols.append(
+                (file_path, owner_q, "stream", "SSE", "eventsource", "client_call", idx, idx)
+            )
+        for mq in _TS_QUERY_PARAM_RE.finditer(line):
+            p_nm = mq.group(1).lower()
+            protocols.append(
+                (file_path, owner_q, "query_param", "GET", p_nm, "client_call", idx, idx)
+            )
+        if owner_q != "<module>":
+            for mdr in _TS_CONST_SQL_REF_RE.finditer(line):
+                ident = mdr.group(1)
+                if ident != owner_q.split(".")[-1]:
+                    data_refs.append(
+                        (file_path, owner_q, owner_nid, ident, ident, "const_ref", idx)
+                    )
 
-    return _FileAuxData(classes, imports, bindings, callsites, protocols)
+    # Connect parent functions/methods/hooks to directly nested named event/callback handlers
+    # (e.g. Connection.start -> Connection.start.this.ws.onmessage, hook -> handleMessage).
+    func_rows = [
+        (nid, qn, sn, sub, ls, le)
+        for nid, qn, sn, sub, ls, le in sym_rows
+        if sub not in ("class", "interface", "module")
+    ]
+    for p_nid, p_qn, _p_sn, _p_sub, p_ls, p_le in func_rows:
+        p_pref = f"{p_qn}."
+        for _c_nid, c_qn, _c_sn, _c_sub, c_ls, c_le in func_rows:
+            if c_qn.startswith(p_pref) and p_ls < c_ls <= c_le <= p_le:
+                callsites.append(
+                    (
+                        file_path,
+                        p_qn,
+                        p_nid,
+                        "",
+                        c_qn,
+                        0,
+                        0,
+                        0,
+                        c_ls,
+                        f"nested:{c_qn}"[:140],
+                    )
+                )
+
+    return _FileAuxData(classes, imports, bindings, callsites, protocols, data_refs)
 
 
 _GO_STRUCT_RE = re.compile(r"type\s+([A-Za-z_]\w*)\s+struct\s*\{([^}]*)\}", re.DOTALL)
@@ -1374,8 +1459,38 @@ _GO_FUNC_RE = re.compile(r"func\s+([A-Za-z_]\w*)\s*\(([^)]*)\)\s*([^{]*)\{")
 _GO_IMPORT_LINE_RE = re.compile(r'(?:([A-Za-z_]\w*)\s+)?"([^"]+)"')
 _GO_CALL_RE = re.compile(r"([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+)\s*\(")
 _GO_BARE_CALL_RE = re.compile(r"(?<![.\w])([A-Za-z_]\w*)\s*\(")
+_GO_FIELD_VAL_RE = re.compile(r"^\s*([A-Za-z_]\w*)\s*:\s*([A-Za-z_]\w*)\s*,?\s*$")
+_GO_CHAIN_FIELD_READ_RE = re.compile(
+    r"(?<![.\w])([A-Za-z_]\w*(?:\.[A-Za-z_]\w*){2,3})(?!\s*\()"
+)
+_GO_QUERY_CONST_REF_RE = re.compile(r"\b([A-Za-z_]\w*(?:Query|SQL|Stmt|Sql))\b")
+_GO_QUERY_PARAM_RE = re.compile(
+    r'(?:Query\(\)\.Get|FormValue|readParam|readBoolParam|readIntParam|readStrParam)'
+    r'\s*\([^)]*"([a-zA-Z][a-zA-Z0-9_]{3,24})"'
+)
 _GO_KEYWORDS: frozenset[str] = frozenset(
-    {"if", "for", "switch", "select", "func", "return", "defer", "go", "make", "new", "len", "cap"}
+    {
+        "if",
+        "for",
+        "switch",
+        "select",
+        "func",
+        "return",
+        "defer",
+        "go",
+        "make",
+        "new",
+        "len",
+        "cap",
+        "true",
+        "false",
+        "nil",
+        "string",
+        "int",
+        "bool",
+        "error",
+        "byte",
+    }
 )
 
 
@@ -1389,6 +1504,7 @@ def _extract_go_aux(
     bindings: list[tuple[Any, ...]] = []
     callsites: list[tuple[Any, ...]] = []
     protocols: list[tuple[Any, ...]] = []
+    data_refs: list[tuple[Any, ...]] = []
     lines = text.splitlines()
 
     def _enclosing_sym(lineno: int) -> tuple[str, int | None]:
@@ -1497,12 +1613,32 @@ def _extract_go_aux(
                     )
                 )
                 break
+        for p_part in [p.strip() for p in params.split(",") if p.strip()]:
+            p_toks = p_part.split()
+            if len(p_toks) >= 2:
+                p_nm = p_toks[0]
+                p_t = p_toks[-1].lstrip("*")
+                p_base = p_t.rsplit(".", 1)[-1]
+                if p_nm not in _GO_KEYWORDS and p_base[:1].isupper():
+                    bindings.append(
+                        (file_path, sym_q, p_nm, "param", p_base, "[]", p_t, 0, 0, ln_m)
+                    )
         if "context.Context" in params and "Request" in params and mname[:1].isupper():
             protocols.append((file_path, sym_q, "rpc", "HANDLER", mname, "handler", ln_m, ln_m))
 
     for m in _GO_FUNC_RE.finditer(text):
-        fname, _params, ret = m.groups()
+        fname, f_params, ret = m.groups()
         ln_f = text.count("\n", 0, m.start()) + 1
+        for p_part in [p.strip() for p in f_params.split(",") if p.strip()]:
+            p_toks = p_part.split()
+            if len(p_toks) >= 2:
+                p_nm = p_toks[0]
+                p_t = p_toks[-1].lstrip("*")
+                p_base = p_t.rsplit(".", 1)[-1]
+                if p_nm not in _GO_KEYWORDS and p_base[:1].isupper():
+                    bindings.append(
+                        (file_path, fname, p_nm, "param", p_base, "[]", p_t, 0, 0, ln_f)
+                    )
         ret_s = ret.strip().strip("()")
         for part in [p.strip() for p in ret_s.split(",") if p.strip()]:
             if part != "error":
@@ -1581,8 +1717,55 @@ def _extract_go_aux(
                     idx,
                 )
             )
+        # Struct-literal field-to-identifier mappings (e.g. query tables, driver configs)
+        m_fv = _GO_FIELD_VAL_RE.match(code_line)
+        if m_fv:
+            f_key, f_val = m_fv.group(1), m_fv.group(2)
+            if f_key not in _GO_KEYWORDS and f_val not in _GO_KEYWORDS and len(f_val) >= 4:
+                bindings.append(
+                    (
+                        file_path,
+                        "<module>",
+                        f_key,
+                        "field_value_ref",
+                        "",
+                        "[]",
+                        f_val,
+                        0,
+                        0,
+                        idx,
+                    )
+                )
+        # Structural data/constant references inside Go executable bodies (e.g. c.queries.foo)
+        if owner_q != "<module>":
+            for mfr in _GO_CHAIN_FIELD_READ_RE.finditer(code_line):
+                expr_r = mfr.group(1)
+                tgt_f = expr_r.rsplit(".", 1)[-1]
+                if len(tgt_f) >= 4 and tgt_f not in _GO_KEYWORDS:
+                    data_refs.append(
+                        (file_path, owner_q, owner_nid, expr_r, tgt_f, "field_read", idx)
+                    )
+            for mqr in _GO_QUERY_CONST_REF_RE.finditer(code_line):
+                ident_q = mqr.group(1)
+                if ident_q != owner_q.split(".")[-1]:
+                    data_refs.append(
+                        (file_path, owner_q, owner_nid, ident_q, ident_q, "const_ref", idx)
+                    )
+            if ".Upgrade(" in code_line or "websocket.Upgrader" in code_line:
+                protocols.append(
+                    (file_path, owner_q, "stream", "WS", "websocket", "handler", idx, idx)
+                )
+            elif "text/event-stream" in code_line:
+                protocols.append(
+                    (file_path, owner_q, "stream", "SSE", "eventsource", "handler", idx, idx)
+                )
+            for mqp in _GO_QUERY_PARAM_RE.finditer(code_line):
+                p_nm = mqp.group(1).lower()
+                protocols.append(
+                    (file_path, owner_q, "query_param", "GET", p_nm, "handler", idx, idx)
+                )
 
-    return _FileAuxData(classes, imports, bindings, callsites, protocols)
+    return _FileAuxData(classes, imports, bindings, callsites, protocols, data_refs)
 
 
 _JAVA_CLASS_RE = re.compile(
@@ -1835,6 +2018,7 @@ def _build_or_update_aux_db(
                         "v3_bindings",
                         "v3_callsites",
                         "v3_protocols",
+                        "v3_data_refs",
                         "v3_symbols_meta",
                     ):
                         for dp in drop_paths:
@@ -1894,6 +2078,7 @@ def _build_or_update_aux_db(
         bind_ins: list[tuple[Any, ...]] = []
         call_ins: list[tuple[Any, ...]] = []
         proto_ins: list[tuple[Any, ...]] = []
+        dref_ins: list[tuple[Any, ...]] = []
         sym_meta_ins: list[tuple[Any, ...]] = []
         sym_fts_ins: list[tuple[Any, ...]] = []
 
@@ -1915,6 +2100,7 @@ def _build_or_update_aux_db(
             sym_rows_simple = [
                 (nid, qn, sn, sub, ls, le)
                 for nid, _sk, qn, sn, sub, ls, le, _sig in f_nodes
+                if not sn.startswith("<")
             ]
 
             for nid, sk, qn, sn, sub, ls, le, sig in f_nodes:
@@ -1977,6 +2163,7 @@ def _build_or_update_aux_db(
             bind_ins.extend(aux.bindings)
             call_ins.extend(aux.callsites)
             proto_ins.extend(aux.protocols)
+            dref_ins.extend(aux.data_refs)
 
         conn.execute("BEGIN IMMEDIATE")
         conn.executemany(
@@ -2012,6 +2199,11 @@ def _build_or_update_aux_db(
             "INSERT INTO v3_protocols(file_path, symbol_qualname, protocol, method, endpoint, "
             "role, line_start, line_end) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             proto_ins,
+        )
+        conn.executemany(
+            "INSERT INTO v3_data_refs(file_path, caller_qualname, caller_node_id, ref_expr, "
+            "target_name, ref_kind, line) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            dref_ins,
         )
         conn.executemany(
             "INSERT OR REPLACE INTO v3_symbols_meta(node_id, symbol_key, file_path, language, "
@@ -2960,10 +3152,124 @@ class V3AuxIndex:
                 )
         return out
 
-    def find_callers_of(self, target: SymbolRef, *, limit: int = 16) -> list[Binding]:
-        """Reverse lookup of callsites invoking `target.short_name`, filtered by receiver/import."""
+    def resolve_data_refs_from(
+        self,
+        caller: SymbolRef,
+        *,
+        limit: int = 12,
+    ) -> list[Binding]:
+        """Resolve structural constant / query-table field references from `caller`."""
         rows = self.conn.execute(
-            "SELECT * FROM v3_callsites WHERE member_name = ? ORDER BY file_path, line LIMIT 80",
+            "SELECT * FROM v3_data_refs WHERE file_path = ? AND caller_qualname = ? "
+            "ORDER BY line ASC LIMIT ?",
+            (caller.file_path, caller.qualname, max(1, int(limit) * 3)),
+        ).fetchall()
+        if not rows:
+            return []
+        caller_dir = Path(caller.file_path).parent.as_posix()
+        dir_like = f"{caller_dir}/%" if caller_dir and caller_dir != "." else "%"
+        out: list[Binding] = []
+        seen_targets: set[tuple[str, int]] = set()
+        for r in rows:
+            if len(out) >= limit:
+                break
+            ref_expr = str(r["ref_expr"] or "")
+            tgt_name = str(r["target_name"] or "")
+            ref_kind = str(r["ref_kind"] or "")
+            ln = int(r["line"])
+            if not tgt_name:
+                continue
+
+            targets: list[SymbolRef] = []
+            note = "constant_ref"
+            # 1) Direct SQL/query contract constant in same file or package directory
+            #    (never match struct fields or arbitrary enum declarations!).
+            direct_rows = self.conn.execute(
+                "SELECT * FROM v3_symbols_meta WHERE short_name = ? "
+                "AND (file_path = ? OR file_path LIKE ?) "
+                "AND symbol_role = 'query_contract' "
+                "AND source_category = 'production' LIMIT 4",
+                (tgt_name, caller.file_path, dir_like),
+            ).fetchall()
+            for dr in direct_rows:
+                ref_s = self._row_to_symbol_ref(dr)
+                if ref_s.node_id != caller.node_id:
+                    targets.append(ref_s)
+
+            # 2) Indirect struct/object field-to-constant initializer in same package directory
+            #    (e.g. `c.queries.selectFoo` -> `selectFoo: sqliteSelectFooQuery`).
+            if not targets and ref_kind == "field_read":
+                fv_rows = self.conn.execute(
+                    "SELECT DISTINCT file_path, init_expr FROM v3_bindings "
+                    "WHERE binding_kind = 'field_value_ref' AND var_name = ? "
+                    "AND (file_path = ? OR file_path LIKE ?) LIMIT 6",
+                    (tgt_name, caller.file_path, dir_like),
+                ).fetchall()
+                for fvr in fv_rows:
+                    val_ident = str(fvr["init_expr"] or "").strip()
+                    fv_file = str(fvr["file_path"] or "")
+                    if not val_ident:
+                        continue
+                    c_rows = self.conn.execute(
+                        "SELECT * FROM v3_symbols_meta WHERE short_name = ? "
+                        "AND (file_path = ? OR file_path LIKE ?) "
+                        "AND symbol_role = 'query_contract' "
+                        "AND source_category = 'production' LIMIT 2",
+                        (val_ident, fv_file, dir_like),
+                    ).fetchall()
+                    for cr in c_rows:
+                        ref_s = self._row_to_symbol_ref(cr)
+                        if ref_s.node_id != caller.node_id and all(
+                            t.node_id != ref_s.node_id for t in targets
+                        ):
+                            targets.append(ref_s)
+                if targets:
+                    note = "struct_field_query_ref"
+
+            if not targets:
+                continue
+            # Prefer `query_contract` SQL definitions first when multiple backends define the field
+            targets.sort(
+                key=lambda s: (
+                    0 if s.symbol_role == "query_contract" else 1,
+                    s.file_path,
+                    s.line_start,
+                )
+            )
+            key_t = (tgt_name, targets[0].node_id)
+            if key_t in seen_targets:
+                continue
+            seen_targets.add(key_t)
+            out.append(
+                Binding(
+                    callsite_file=caller.file_path,
+                    callsite_line=ln,
+                    caller_qualname=caller.qualname,
+                    receiver_expr=ref_expr,
+                    member_name=tgt_name,
+                    target_options=tuple(targets[:3]),
+                    relation="data_ref",
+                    evidence_spans=((caller.file_path, ln, ln),),
+                    status="verified" if len(targets) == 1 else "inferred",
+                    note=note,
+                )
+            )
+        return out
+
+    def find_callers_of(
+        self,
+        target: SymbolRef,
+        *,
+        limit: int = 16,
+        include_tests: bool = False,
+    ) -> list[Binding]:
+        """Reverse lookup of callsites invoking `target.short_name`, prioritizing production."""
+        rows = self.conn.execute(
+            "SELECT * FROM v3_callsites WHERE member_name = ? "
+            "ORDER BY CASE WHEN file_path LIKE '%_test.%' OR file_path LIKE '%test_%' "
+            "OR file_path LIKE 'tests/%' OR file_path LIKE '%/__tests__/%' "
+            "OR file_path LIKE '%.test.%' OR file_path LIKE '%.spec.%' THEN 1 ELSE 0 END, "
+            "file_path, line LIMIT 160",
             (target.short_name,),
         ).fetchall()
         out: list[Binding] = []
@@ -2974,6 +3280,15 @@ class V3AuxIndex:
             c_file = str(r["file_path"])
             c_qual = str(r["caller_qualname"])
             if c_file == target.file_path and c_qual == target.qualname:
+                continue
+            c_cat = classify_source_path(c_file)
+            if c_cat in (
+                SourceCategory.VENDOR,
+                SourceCategory.GENERATED,
+                SourceCategory.EXAMPLE_TUTORIAL,
+            ):
+                continue
+            if c_cat == SourceCategory.TEST and not include_tests:
                 continue
             caller_refs = self.find_symbol_refs(c_qual, file_path=c_file, limit=1)
             if not caller_refs:
@@ -3050,16 +3365,29 @@ class V3AuxIndex:
             want_role = "handler" if role == "client_call" else "client_call"
             peers = self.conn.execute(
                 "SELECT * FROM v3_protocols "
-                "WHERE protocol = ? AND endpoint = ? AND role = ? LIMIT 8",
+                "WHERE protocol = ? AND endpoint = ? AND role = ? LIMIT 12",
                 (proto, endpoint, want_role),
             ).fetchall()
             targets: list[SymbolRef] = []
             for pr in peers:
-                hits = self.find_symbol_refs(
-                    str(pr["symbol_qualname"]), file_path=str(pr["file_path"]), limit=1
-                )
-                targets.extend(hits)
+                pf = str(pr["file_path"])
+                if proto in ("stream", "query_param") and (
+                    classify_source_path(pf) != SourceCategory.PRODUCTION
+                ):
+                    continue
+                hits = self.find_symbol_refs(str(pr["symbol_qualname"]), file_path=pf, limit=1)
+                for h in hits:
+                    if all(t.node_id != h.node_id for t in targets):
+                        targets.append(h)
+            if proto in ("stream", "query_param") and len(targets) > 4:
+                # Skip overly generic query params / streams shared by many unrelated handlers
+                continue
             if targets:
+                st_br: BindingStatus = (
+                    "inferred"
+                    if proto in ("stream", "query_param")
+                    else ("verified" if len(targets) == 1 else "ambiguous")
+                )
                 bridges.append(
                     Binding(
                         callsite_file=sym.file_path,
@@ -3072,7 +3400,7 @@ class V3AuxIndex:
                         evidence_spans=(
                             (sym.file_path, int(r["line_start"]), int(r["line_end"])),
                         ),
-                        status="verified" if len(targets) == 1 else "ambiguous",
+                        status=st_br,
                         note=f"{proto}_{role}_to_{want_role}",
                     )
                 )
