@@ -30,11 +30,29 @@ from ontograph.v3.contracts import (
     Intent,
     SlicedSpan,
 )
-from ontograph.v3.tracer import TracedBranch, TraceResult
+from ontograph.v3.tracer import (
+    _BRANCH_OR_EFFECT_RE,
+    _DECISIVE_GUARD_RE,
+    _PERSIST_RE,
+    TracedBranch,
+    TraceResult,
+    _expand_query_stems,
+)
 
 HARD_MAX_RENDERED_BYTES = 9_800
 MIN_RENDERED_BYTES = 1_200
 _BACKTICK_RUN_RE = re.compile(r"`+")
+_ROLE_BUDGET_WEIGHT: dict[str, float] = {
+    "validator": 1.35,
+    "constructor_validator": 1.35,
+    "repo_mutation": 1.35,
+    "model_init": 1.35,
+    "data_model": 1.25,
+    "mutation_or_flow": 1.00,
+    "executable": 0.95,
+    "route_handler": 0.75,
+    "ui_handler": 0.75,
+}
 _EXT_TO_LANG: dict[str, str] = {
     ".py": "python",
     ".ts": "ts",
@@ -139,9 +157,15 @@ def _record_interval(
     seen_intervals[span.file_path].append((span.line_start, span.line_end))
 
 
-def _trim_span_to_budget(span: SlicedSpan, max_span_bytes: int) -> SlicedSpan | None:
-    """Shrink a single oversized span cleanly at a line boundary, marking it an EXCERPT."""
-    if max_span_bytes < 160:
+def _trim_span_to_budget(
+    span: SlicedSpan,
+    max_span_bytes: int,
+    *,
+    focus_lines: tuple[int, ...] = (),
+    stems: tuple[str, ...] = (),
+) -> SlicedSpan | None:
+    """Shrink an oversized span to the highest-signal contiguous line window under budget."""
+    if max_span_bytes < 170:
         return None
     clean_lines = normalize_display_lines(span.text).splitlines()
     if not clean_lines:
@@ -151,25 +175,79 @@ def _trim_span_to_budget(span: SlicedSpan, max_span_bytes: int) -> SlicedSpan | 
         f"({span.symbol_qualname}) [EXCERPT]\n```python\n\n```"
     )
     avail = max_span_bytes - header_overhead
-    if avail < 64:
+    if avail < 72:
         return None
-    kept: list[str] = []
-    used = 0
-    for ln in clean_lines:
-        ln_b = _utf8_len(ln) + 1
-        if used + ln_b > avail:
-            break
-        kept.append(ln)
-        used += ln_b
-    if not kept:
+
+    header_hay = f"{span.file_path} {span.symbol_qualname}".lower()
+    stem_weights: dict[str, float] = {
+        st: (2.0 if st in header_hay else 10.0) for st in stems
+    }
+
+    n = len(clean_lines)
+    focus_set = set(focus_lines)
+    line_bytes = [_utf8_len(ln) + 1 for ln in clean_lines]
+    line_scores: list[float] = []
+    line_stems: list[frozenset[str]] = []
+    for idx, ln in enumerate(clean_lines):
+        abs_ln = span.line_start + idx
+        sc = 0.0
+        if abs_ln in focus_set:
+            # Strongly preserve active causal callsites linking hop k -> hop k+1!
+            sc += 25.0
+        if _PERSIST_RE.search(ln):
+            sc += 4.5
+        if _DECISIVE_GUARD_RE.search(ln):
+            sc += 4.0
+        if _BRANCH_OR_EFFECT_RE.search(ln):
+            sc += 0.6
+        if idx == 0:
+            sc += 1.2
+        matched_stems: set[str] = set()
+        if stems:
+            low = ln.lower()
+            for st in stems:
+                if st in low:
+                    matched_stems.add(st)
+            sc += 0.25 * sum(stem_weights[st] for st in matched_stems)
+        line_scores.append(sc)
+        line_stems.append(frozenset(matched_stems))
+
+    # Find the highest-signal contiguous line window fitting `avail`, weighting non-filename
+    # symptom discriminators higher than ubiquitous entity names already in the file header!
+    min_lines = min(n, 3)
+    best_key: tuple[float, int, int] = (-1.0, 0, 0)
+    best_range: tuple[int, int] | None = None
+    for left in range(n):
+        cur_bytes = 0
+        cur_score = 0.0
+        seen_stems: set[str] = set()
+        for right in range(left, n):
+            cur_bytes += line_bytes[right]
+            if cur_bytes > avail:
+                break
+            cur_score += line_scores[right]
+            seen_stems.update(line_stems[right])
+            win_len = right - left + 1
+            if win_len >= min_lines:
+                stem_bonus = sum(stem_weights[st] for st in seen_stems)
+                total_sc = round(cur_score + stem_bonus, 4)
+                cand_key = (total_sc, win_len, -left)
+                if cand_key > best_key:
+                    best_key = cand_key
+                    best_range = (left, right)
+
+    if best_range is None:
         return None
+    b_lo, b_hi = best_range
+    kept = clean_lines[b_lo : b_hi + 1]
     new_text = "\n".join(kept)
-    new_end = span.line_start + len(kept) - 1
-    still_full = span.is_complete_body and len(kept) == len(clean_lines)
+    new_start = span.line_start + b_lo
+    new_end = span.line_start + b_hi
+    still_full = span.is_complete_body and b_lo == 0 and len(kept) == n
     return SlicedSpan(
         file_path=span.file_path,
         symbol_qualname=span.symbol_qualname,
-        line_start=span.line_start,
+        line_start=new_start,
         line_end=new_end,
         text=new_text,
         file_sha256=span.file_sha256,
@@ -178,6 +256,40 @@ def _trim_span_to_budget(span: SlicedSpan, max_span_bytes: int) -> SlicedSpan | 
         role=span.role,
         redacted=span.redacted,
     )
+
+
+def _water_fill_budgets(
+    natural_sizes: list[int],
+    weights: list[float],
+    total_budget: int,
+    *,
+    min_slot: int = 240,
+) -> list[int]:
+    """Allocate byte caps via role-weighted water-filling so compact hops donate surplus."""
+    n = len(natural_sizes)
+    if n == 0:
+        return []
+    alloc = [0] * n
+    remaining_idx = list(range(n))
+    rem_budget = max(0, total_budget)
+
+    while remaining_idx and rem_budget > 0:
+        w_sum = sum(weights[i] for i in remaining_idx)
+        if w_sum <= 0.0:
+            break
+        settled: list[int] = []
+        for i in remaining_idx:
+            share = max(min_slot, int(rem_budget * (weights[i] / w_sum)))
+            if natural_sizes[i] <= share:
+                alloc[i] = natural_sizes[i]
+                rem_budget = max(0, rem_budget - natural_sizes[i])
+                settled.append(i)
+        if not settled:
+            for i in remaining_idx:
+                alloc[i] = max(min_slot, int(rem_budget * (weights[i] / w_sum)))
+            break
+        remaining_idx = [i for i in remaining_idx if i not in settled]
+    return alloc
 
 
 def _branch_path_line(branch: TracedBranch) -> str:
@@ -282,10 +394,52 @@ def pack_and_render_evidence(
     for si in branches_by_s:
         branches_by_s[si].sort(key=lambda b: (-b.score, -len(b.steps), b.branch_id))
 
-    # Reserve explicit framing headroom for Evidence header + Path lines + Gap + Next!
-    framing_reserve = 420 + (120 * n_symptoms)
-    source_budget = max(800, eff_cap - framing_reserve)
-    per_symptom_budget = source_budget // n_symptoms
+    # Compute exact framing bytes from the top Path lines + footer headroom BEFORE packing
+    # spans so water-filling never over-commits and starves the final block at render clamp!
+    ws_lbl_est = workspace_label or snap.workspace_root.name
+    snap_short_est = snap.snapshot_id[:16]
+    est_hdr_lines = [f"Evidence: ambiguous | workspace={ws_lbl_est} | snap={snap_short_est}"]
+    for si in range(n_symptoms):
+        s_brs_est = branches_by_s.get(si, [])
+        if s_brs_est:
+            pfx = f"Path (S{si + 1}): " if multi else "Path: "
+            est_hdr_lines.append(f"{pfx}{_branch_path_line(s_brs_est[0])}")
+    actual_hdr_bytes = _utf8_len("\n".join(est_hdr_lines))
+    footer_reserve = 320 if intent.has_concurrency_cue else 260
+    source_budget = max(800, eff_cap - actual_hdr_bytes - footer_reserve)
+    # Allocate per-symptom budgets via water-filling so a compact symptom donates surplus bytes
+    # to a deeper sibling symptom (keeping strict multi-symptom fairness via min_slot!).
+    sym_natural: list[int] = []
+    sym_weights: list[float] = []
+    for si in range(n_symptoms):
+        s_brs_n = branches_by_s.get(si, [])
+        if not s_brs_n:
+            sym_natural.append(0)
+            sym_weights.append(1.0)
+            continue
+        br0 = s_brs_n[0]
+        core_sps = [sp for st in br0.steps for sp in (*st.spans[:1], *st.companion_spans)]
+        nat = sum(_utf8_len(_render_span_block(sp)) + 2 for sp in core_sps)
+        w_sum = sum(_ROLE_BUDGET_WEIGHT.get(sp.role, 0.90) for sp in core_sps)
+        sym_natural.append(max(400, nat))
+        sym_weights.append(max(1.5, min(6.0, w_sum)))
+    symptom_budgets = (
+        _water_fill_budgets(
+            sym_natural,
+            sym_weights,
+            source_budget,
+            min_slot=max(500, int(source_budget * 0.35) // max(1, n_symptoms - 1)),
+        )
+        if n_symptoms >= 2
+        else [source_budget]
+    )
+    query_stems = _expand_query_stems(
+        frozenset(t.lower() for t in intent.cleaned_query.split() if len(t) >= 4)
+    )
+    symptom_stems: dict[int, tuple[str, ...]] = {}
+    for si, cl in enumerate(intent.symptoms):
+        cl_toks = {t.lower() for t in re.findall(r"[A-Za-z][A-Za-z0-9_-]{3,}", cl)}
+        symptom_stems[si] = _expand_query_stems(frozenset(cl_toks)) or query_stems
 
     selected_groups: list[EvidenceGroup] = []
     seen_intervals: dict[str, list[tuple[int, int]]] = defaultdict(list)
@@ -303,6 +457,7 @@ def pack_and_render_evidence(
     ) -> EvidenceGroup | None:
         nonlocal used_source_bytes
         chosen_spans: list[SlicedSpan] = []
+        chosen_symbols: set[tuple[str, str]] = set()
         group_obs: set[str] = set()
         b_used = 0
 
@@ -310,14 +465,21 @@ def pack_and_render_evidence(
         # 1. Pick 1 focused span per primary chain hop first (preserving every hop of the chain!).
         # 2. Then add high-precision companion guard/relationship spans (e.g., UI submit guard,
         #    constructor validator, ORM cascade declarations).
-        # 3. Then add secondary windows of multi-window steps if budget remains!
-        primary_first: list[tuple[int, SlicedSpan, frozenset[str]]] = []
-        companion_items: list[tuple[int, SlicedSpan, frozenset[str]]] = []
-        primary_extra: list[tuple[int, SlicedSpan, frozenset[str]]] = []
+        # 3. Then add secondary windows of multi-window steps ONLY when budget comfortably permits!
+        # Tuple: (step_idx, span, obs, focus_lines, is_extra)
+        primary_first: list[tuple[int, SlicedSpan, frozenset[str], tuple[int, ...], bool]] = []
+        companion_items: list[tuple[int, SlicedSpan, frozenset[str], tuple[int, ...], bool]] = []
+        primary_extra: list[tuple[int, SlicedSpan, frozenset[str], tuple[int, ...], bool]] = []
 
         for idx_st, st in enumerate(br.steps):
             fk = br.facts[idx_st].statement_kind if idx_st < len(br.facts) else "transformation"
             st_obs = _step_obligations(br.symptom_idx, st.role, fk, multi)
+            next_call_line = (
+                br.steps[idx_st + 1].callsite_line if idx_st + 1 < len(br.steps) else 0
+            )
+            st_focus = tuple(
+                dict.fromkeys((*st.focus_lines, *([next_call_line] if next_call_line else [])))
+            )
             valid_primary = [
                 sp
                 for sp in st.spans
@@ -325,68 +487,80 @@ def pack_and_render_evidence(
                 and not _overlaps_existing(sp, seen_intervals)
             ]
             if valid_primary:
-                # For multi-window sliced functions, prefer the window containing the active
-                # callsite to the next chain hop or the persistence/return tail over a header!
-                next_call_line = (
-                    br.steps[idx_st + 1].callsite_line if idx_st + 1 < len(br.steps) else 0
-                )
                 if len(valid_primary) >= 2:
                     best_i = 0
                     for wi, wsp in enumerate(valid_primary):
-                        if next_call_line and wsp.line_start <= next_call_line <= wsp.line_end:
+                        if any(wsp.line_start <= fl <= wsp.line_end for fl in st_focus):
                             best_i = wi
                             break
                     if best_i == 0 and (
                         valid_primary[0].line_end - valid_primary[0].line_start <= 8
                     ):
                         best_i = 1
-                    primary_first.append((idx_st, valid_primary[best_i], st_obs))
+                    primary_first.append((idx_st, valid_primary[best_i], st_obs, st_focus, False))
                     for wi, extra_sp in enumerate(valid_primary):
                         if wi != best_i:
-                            primary_extra.append((idx_st, extra_sp, st_obs))
+                            primary_extra.append((idx_st, extra_sp, st_obs, st_focus, True))
                 else:
-                    primary_first.append((idx_st, valid_primary[0], st_obs))
+                    primary_first.append((idx_st, valid_primary[0], st_obs, st_focus, False))
             for csp in st.companion_spans:
                 if not is_secret_relative_path(csp.file_path) and not _overlaps_existing(
                     csp, seen_intervals
                 ):
-                    companion_items.append((idx_st, csp, st_obs))
+                    companion_items.append((idx_st, csp, st_obs, (), False))
 
-        candidate_spans = [*primary_first, *companion_items, *primary_extra]
+        core_items = [*primary_first, *companion_items]
+        candidate_spans = [*core_items, *primary_extra]
         if not candidate_spans:
             return None
 
-        # Adaptive fair-share across core hops + high-precision companions so every critical
-        # link in a 5-6 hop chain OR dual-symptom response fits verbatim under max_bytes!
-        core_count = max(1, len(primary_first) + len(companion_items))
-        fair_share = max(360, int((budget_limit * 1.15) // min(core_count, 7)))
+        # Role-weighted water-filling across core hops + companions so compact functions donate
+        # their surplus budget to decisive validators/constructors/mutators!
+        core_natural = [_utf8_len(_render_span_block(it[1])) + 2 for it in core_items]
+        core_weights = [_ROLE_BUDGET_WEIGHT.get(it[1].role, 0.90) for it in core_items]
+        core_caps = _water_fill_budgets(core_natural, core_weights, budget_limit)
 
-        for _idx_st, sp, st_obs in candidate_spans:
+        for cand_i, (_idx_st, sp, st_obs, st_focus, is_extra) in enumerate(candidate_spans):
             if _overlaps_existing(sp, seen_intervals):
                 continue
             rem_branch = budget_limit - b_used
             rem_total = source_budget - used_source_bytes
             rem = min(rem_branch, rem_total)
-            if rem < 180:
+            # Do not burn tight budget on redundant tiny header/tail extra fragments!
+            if (
+                is_extra
+                and (sp.file_path, sp.symbol_qualname) in chosen_symbols
+                and ((sp.line_end - sp.line_start + 1) < 4 or rem < 420)
+            ):
+                continue
+            if rem < 190:
                 truncated_omissions.append(
                     f"{sp.file_path}:L{sp.line_start}-L{sp.line_end} ({sp.symbol_qualname})"
                 )
                 continue
             block_s = _render_span_block(sp)
             blk_bytes = _utf8_len(block_s) + 2
-            max_for_this = min(rem, fair_share) if core_count >= 3 else rem
+            slot_cap = core_caps[cand_i] if cand_i < len(core_caps) else rem
+            max_for_this = min(rem, slot_cap) if len(core_items) >= 3 else rem
             if blk_bytes <= max_for_this:
                 chosen_spans.append(sp)
+                chosen_symbols.add((sp.file_path, sp.symbol_qualname))
                 _record_interval(sp, seen_intervals)
                 group_obs.update(st_obs)
                 b_used += blk_bytes
                 used_source_bytes += blk_bytes
             else:
-                trimmed = _trim_span_to_budget(sp, max_for_this)
+                trimmed = _trim_span_to_budget(
+                    sp,
+                    max_for_this,
+                    focus_lines=st_focus,
+                    stems=symptom_stems.get(br.symptom_idx, query_stems),
+                )
                 if trimmed is not None:
                     t_bytes = _utf8_len(_render_span_block(trimmed)) + 2
                     if t_bytes <= rem:
                         chosen_spans.append(trimmed)
+                        chosen_symbols.add((trimmed.file_path, trimmed.symbol_qualname))
                         _record_interval(trimmed, seen_intervals)
                         group_obs.update(st_obs)
                         b_used += t_bytes
@@ -394,6 +568,11 @@ def pack_and_render_evidence(
                         if trimmed.line_end < sp.line_end:
                             truncated_omissions.append(
                                 f"{sp.file_path}:L{trimmed.line_end + 1}-L{sp.line_end} "
+                                f"({sp.symbol_qualname})"
+                            )
+                        elif trimmed.line_start > sp.line_start:
+                            truncated_omissions.append(
+                                f"{sp.file_path}:L{sp.line_start}-L{trimmed.line_start - 1} "
                                 f"({sp.symbol_qualname})"
                             )
                 else:
@@ -416,15 +595,20 @@ def pack_and_render_evidence(
         )
 
     # Pass 1: Cover the top branch for EVERY independent symptom first!
+    selected_branch_unresolved: list[str] = []
     for si in range(n_symptoms):
         s_brs = branches_by_s.get(si, [])
         if not s_brs:
             gaps.append(f"Symptom {si + 1}: no verified execution chain retrieved.")
             continue
         top_br = s_brs[0]
-        grp = _pack_branch_spans(top_br, per_symptom_budget, is_alt=False)
+        s_lim = symptom_budgets[si] if si < len(symptom_budgets) else (source_budget // n_symptoms)
+        grp = _pack_branch_spans(top_br, s_lim, is_alt=False)
         if grp is not None:
             selected_groups.append(grp)
+            for u_item in top_br.unresolved_items:
+                if u_item not in selected_branch_unresolved:
+                    selected_branch_unresolved.append(u_item)
         for lim in top_br.limitations:
             if lim not in gaps:
                 gaps.append(lim)
@@ -441,9 +625,12 @@ def pack_and_render_evidence(
             grp_alt = _pack_branch_spans(alt_br, min(rem_b, 1_100), is_alt=True)
             if grp_alt is not None:
                 selected_groups.append(grp_alt)
+                for u_item in alt_br.unresolved_items:
+                    if u_item not in selected_branch_unresolved:
+                        selected_branch_unresolved.append(u_item)
                 break
 
-    for u_item in trace.unresolved_items[:3]:
+    for u_item in selected_branch_unresolved[:3]:
         g_line = f"Unresolved/ambiguous: {u_item}"
         if g_line not in gaps:
             gaps.append(g_line)
@@ -533,7 +720,7 @@ def pack_and_render_evidence(
         else:
             # Never emit silently clipped mid-block source! Try clean line-trim or omit cleanly.
             rem_room = eff_cap - running_bytes - 2
-            trimmed = _trim_span_to_budget(sp, rem_room)
+            trimmed = _trim_span_to_budget(sp, rem_room, stems=query_stems)
             if trimmed is not None:
                 t_blk = _render_span_block(trimmed, stale=st_flag)
                 if running_bytes + _utf8_len(t_blk) + 2 <= eff_cap:

@@ -138,7 +138,9 @@ def run_v3_locate_bug(
         obligations_covered=packed.obligations_covered,
         limit_reasons=tuple(trace.limit_reasons),
         extra={
+            "gnn_mode": cfg.effective_gnn_mode(),
             "gnn_active": retrieval.gnn_active,
+            "gnn_diagnostics": retrieval.gnn_diagnostics.to_dict(),
             "semantic_active": retrieval.semantic_active,
             "trace_enabled": cfg.v3_trace,
             "slicer_enabled": enable_slicer,

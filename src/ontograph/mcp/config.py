@@ -14,6 +14,7 @@ TransportKind = Literal["stdio", "streamable-http"]
 OutputMode = Literal["auto", "structured", "text"]
 WireFormat = Literal["json", "markdown"]
 ToolProfile = Literal["full", "compact"]
+V3GNNMode = Literal["adaptive", "fixed", "off"]
 
 LOOPBACK_HOSTS: frozenset[str] = frozenset({"127.0.0.1", "localhost", "::1"})
 DEFAULT_HTTP_HOST = "127.0.0.1"
@@ -144,6 +145,7 @@ class MCPServerConfig:
     max_cache_bytes: int | None = None
     adaptive_routing: bool = True
     v3_engine: bool = False
+    v3_gnn_mode: V3GNNMode = "adaptive"
 
     def __post_init__(self) -> None:
         if self.dynamic_workspace and self.transport != "stdio":

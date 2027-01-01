@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import math
 import re
+import sys
 import threading
 import time
 from collections import defaultdict
@@ -26,7 +27,7 @@ import numpy as np
 from ontograph.retrieval.lexical import run_fts_bm25, split_code_identifier
 from ontograph.retrieval.source_classifier import SourceCategory, classify_source_path
 from ontograph.snapshots import SnapshotHandle
-from ontograph.v3 import V3Config, active_v3_config
+from ontograph.v3 import GNNFusionMode, V3Config, active_v3_config
 from ontograph.v3.aux_store import V3AuxIndex
 from ontograph.v3.contracts import Intent, SymbolRef, TaskMode
 
@@ -403,6 +404,52 @@ class RankedSymbolCandidate:
     is_anchor: bool = False
 
 
+@dataclass(frozen=True)
+class GNNFusionDiagnostics:
+    """Local-only diagnostic trace for frozen GNN adaptive fusion (never LLM-visible)."""
+
+    requested_mode: GNNFusionMode = "adaptive"
+    gnn_executed: bool = False
+    gnn_active: bool = False
+    model_id: str = ""
+    actual_ranker: str = ""
+    torch_imported: bool = False
+    gnn_ms: float = 0.0
+    gnn_candidates_count: int = 0
+    gnn_score_span: float = 0.0
+    gnn_top_margin: float = 0.0
+    lexical_concentration: float = 0.0
+    anchor_count: int = 0
+    anchor_gnn_agreement: float | None = None
+    effective_weight: float = 0.0
+    override_applied: bool = False
+    override_reason: str | None = None
+    files_promoted_by_gnn: tuple[str, ...] = ()
+    rank_deltas_top10: dict[str, int | None] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "requested_mode": self.requested_mode,
+            "gnn_executed": self.gnn_executed,
+            "gnn_active": self.gnn_active,
+            "model_id": self.model_id,
+            "actual_ranker": self.actual_ranker,
+            "torch_imported": self.torch_imported,
+            "gnn_ms": self.gnn_ms,
+            "gnn_candidates_count": self.gnn_candidates_count,
+            "gnn_score_span": self.gnn_score_span,
+            "gnn_top_margin": self.gnn_top_margin,
+            "lexical_concentration": self.lexical_concentration,
+            "anchor_count": self.anchor_count,
+            "anchor_gnn_agreement": self.anchor_gnn_agreement,
+            "effective_weight": self.effective_weight,
+            "override_applied": self.override_applied,
+            "override_reason": self.override_reason,
+            "files_promoted_by_gnn": list(self.files_promoted_by_gnn),
+            "rank_deltas_top10": dict(self.rank_deltas_top10),
+        }
+
+
 @dataclass
 class RetrievalResult:
     intent: Intent
@@ -413,6 +460,7 @@ class RetrievalResult:
     gnn_ms: float
     gnn_active: bool
     semantic_active: bool
+    gnn_diagnostics: GNNFusionDiagnostics = field(default_factory=GNNFusionDiagnostics)
     stage_debug: dict[str, Any] = field(default_factory=dict)
 
 
@@ -493,6 +541,21 @@ def _char_trigram_vec(text: str, dim: int = 256) -> np.ndarray:
     return vec
 
 
+@dataclass(frozen=True)
+class _GNNPriorOutcome:
+    priors: dict[str, float]
+    ms: float
+    ok: bool
+    degraded: bool
+    model_id: str
+    actual_ranker: str
+    torch_imported: bool
+    candidates_count: int
+    score_span: float
+    top_margin: float
+    fallback_reason: str | None = None
+
+
 def _compute_gnn_file_prior(
     snap: SnapshotHandle,
     intent: Intent,
@@ -500,7 +563,7 @@ def _compute_gnn_file_prior(
     engine: InferenceEngine | None,
     deadline_monotonic: float | None,
     cancel_event: threading.Event | None,
-) -> tuple[dict[str, float], float, bool]:
+) -> _GNNPriorOutcome:
     """Run the frozen file-level Rel-GATv2 GNN prior without touching trained weights/schema."""
     t0 = time.perf_counter()
     try:
@@ -523,20 +586,129 @@ def _compute_gnn_file_prior(
             cancel_event=cancel_event,
         )
         priors: dict[str, float] = {}
-        if loc.candidates:
-            max_s = max((float(c.score) for c in loc.candidates), default=1.0)
-            min_s = min((float(c.score) for c in loc.candidates), default=0.0)
-            span = max(max_s - min_s, 1e-6)
+        raw_scores = [float(c.score) for c in loc.candidates]
+        score_span = 0.0
+        top_margin = 0.0
+        if raw_scores:
+            max_s = max(raw_scores)
+            min_s = min(raw_scores)
+            score_span = max(0.0, max_s - min_s)
+            ref_idx = min(4, len(raw_scores) - 1)
+            top_margin = max(0.0, raw_scores[0] - raw_scores[ref_idx])
+            denom = max(score_span, 1e-6)
             for idx, cand in enumerate(loc.candidates):
                 # Combine normalized GNN score and reciprocal rank cleanly into [0, 1].
-                norm_s = (float(cand.score) - min_s) / span
+                norm_s = (float(cand.score) - min_s) / denom if score_span >= 1e-6 else 0.5
                 rr = 1.0 / (1.0 + 0.15 * idx)
                 priors[cand.path] = 0.5 * norm_s + 0.5 * rr
+
+        rm = loc.ranking
+        is_genuine_gnn = rm.actual_ranker == "compact_gnn" and not rm.degraded
         ms = round((time.perf_counter() - t0) * 1000.0, 2)
-        return priors, ms, True
-    except Exception:
+        return _GNNPriorOutcome(
+            priors=priors,
+            ms=ms,
+            ok=True,
+            degraded=not is_genuine_gnn,
+            model_id=str(rm.model_id or ""),
+            actual_ranker=str(rm.actual_ranker or ""),
+            torch_imported="torch" in sys.modules,
+            candidates_count=len(loc.candidates),
+            score_span=round(score_span, 6),
+            top_margin=round(top_margin, 6),
+            fallback_reason=rm.fallback_reason,
+        )
+    except Exception as exc:
         ms = round((time.perf_counter() - t0) * 1000.0, 2)
-        return {}, ms, False
+        return _GNNPriorOutcome(
+            priors={},
+            ms=ms,
+            ok=False,
+            degraded=True,
+            model_id="",
+            actual_ranker="unavailable",
+            torch_imported="torch" in sys.modules,
+            candidates_count=0,
+            score_span=0.0,
+            top_margin=0.0,
+            fallback_reason=f"gnn_error:{type(exc).__name__}",
+        )
+
+
+def _compute_lexical_concentration(
+    file_scores: dict[str, float],
+    anchor_files: set[str],
+    intent: Intent,
+) -> float:
+    """Measure how concentrated pre-GNN lexical/structural scores are on a single top file."""
+    weighted: list[float] = []
+    for fp, sc in file_scores.items():
+        cat = classify_source_path(fp)
+        mult = 1.0 if fp in anchor_files else _category_multiplier(cat, intent)
+        val = sc * mult + (0.25 if fp in anchor_files else 0.0)
+        if val > 0.0:
+            weighted.append(val)
+    if not weighted:
+        return 0.0
+    if len(weighted) == 1:
+        return 1.0
+    weighted.sort(reverse=True)
+    top5 = weighted[:5]
+    denom = sum(top5)
+    if denom <= 0.0:
+        return 0.0
+    top1_share = top5[0] / denom
+    uniform_share = 1.0 / len(top5)
+    norm = (top1_share - uniform_share) / max(1e-6, 1.0 - uniform_share)
+    return round(max(0.0, min(1.0, norm)), 4)
+
+
+def _resolve_adaptive_gnn_weight(
+    *,
+    requested_mode: GNNFusionMode,
+    outcome: _GNNPriorOutcome,
+    anchor_files: set[str],
+    lexical_concentration: float,
+) -> tuple[float, bool, str | None, float | None]:
+    """Compute evidence-based GNN fusion weight, allowing clean override down to 0.0."""
+    top15_gnn = {
+        fp
+        for fp, _ in sorted(outcome.priors.items(), key=lambda kv: (-kv[1], kv[0]))[:15]
+    }
+    anchor_agree: float | None = None
+    if anchor_files:
+        hits = sum(1 for af in anchor_files if af in top15_gnn)
+        anchor_agree = round(hits / len(anchor_files), 4)
+
+    if not outcome.ok or outcome.degraded or outcome.candidates_count == 0:
+        reason = outcome.fallback_reason or "gnn_unavailable_or_degraded"
+        return 0.0, True, reason, anchor_agree
+
+    if outcome.candidates_count >= 2 and outcome.score_span < 1e-4:
+        return 0.0, True, "degenerate_gnn_scores", anchor_agree
+
+    if requested_mode == "fixed":
+        return 0.024, False, None, anchor_agree
+
+    # Adaptive mode: permit strong anchor/lexical consensus to override GNN down to 0.0!
+    if len(anchor_files) >= 2 and anchor_agree is not None and anchor_agree == 0.0:
+        return 0.0, True, "strong_anchor_contradiction", anchor_agree
+    if (
+        len(anchor_files) >= 1
+        and anchor_agree is not None
+        and anchor_agree == 0.0
+        and lexical_concentration >= 0.65
+    ):
+        return 0.0, True, "strong_anchor_lexical_override", anchor_agree
+
+    # Otherwise adapt weight inversely to lexical concentration and proportionally to GNN margin.
+    # Diffuse lexical queries grant GNN higher structural influence (~0.032-0.044); sharp lexical
+    # consensus retains a modest structural prior (~0.012-0.020).
+    w_base = 0.044 * (1.0 - 0.60 * lexical_concentration)
+    conf = min(1.0, max(0.40, outcome.score_span / 0.15))
+    anchor_mod = (0.45 + 0.55 * anchor_agree) if anchor_agree is not None else 1.0
+    eff_w = round(max(0.008, min(0.045, w_base * conf * anchor_mod)), 6)
+    return eff_w, False, None, anchor_agree
 
 
 def retrieve_candidates(
@@ -753,15 +925,111 @@ def retrieve_candidates(
                 _add_sym_hit(sym, "protocol_match", p_rank, 1.9, s_idx=best_si)
                 _add_file_hit(fp, "protocol_file", p_rank, 1.3, s_idx=best_si)
 
-    # Also promote high-signal executable symbols in top-ranked production files so entry points
-    # like `patch_one` or `allowConfirmAction` inside a relevant file always join symbol seeds!
+    # ------------------------------------------------------------------
+    # Channel 5: Frozen Rel-GATv2 GNN Adaptive Ranking Fusion
+    # Runs BEFORE prelim_files symbol promotion so structurally connected files discovered
+    # or boosted by GNN genuinely participate in symbol seeding and downstream causal tracing,
+    # while stronger anchor/lexical evidence can override GNN weight cleanly down to 0.0.
+    # ------------------------------------------------------------------
+    def _pre_gnn_key(kv: tuple[str, float]) -> tuple[float, str]:
+        fp_k, sc_k = kv
+        mult_k = (
+            1.0
+            if fp_k in anchor_files
+            else _category_multiplier(classify_source_path(fp_k), intent)
+        )
+        return (-(sc_k * mult_k + (0.25 if fp_k in anchor_files else 0.0)), fp_k)
+
+    pre_gnn_sorted = sorted(file_scores.items(), key=_pre_gnn_key)
+    pre_gnn_ranks: dict[str, int] = {
+        fp: idx for idx, (fp, _sc) in enumerate(pre_gnn_sorted, start=1)
+    }
+    lex_conc = _compute_lexical_concentration(file_scores, anchor_files, intent)
+
+    eff_gnn_mode = cfg.effective_gnn_mode()
+    gnn_priors: dict[str, float] = {}
+    gnn_ms = 0.0
+    gnn_executed = False
+    gnn_active = False
+    gnn_weight = 0.0
+    override_applied = False
+    override_reason: str | None = None
+    anchor_gnn_agree: float | None = None
+    gnn_outcome: _GNNPriorOutcome | None = None
+
+    if eff_gnn_mode == "off":
+        override_reason = "disabled_by_config"
+    elif eff_gnn_mode == "adaptive" and intent.mode == "exact" and (anchor_files or anchor_syms):
+        override_applied = True
+        override_reason = "exact_anchor_override"
+    elif cancel_event is not None and cancel_event.is_set():
+        override_applied = True
+        override_reason = "cancelled"
+    else:
+        gnn_executed = True
+        gnn_outcome = _compute_gnn_file_prior(
+            snap,
+            intent,
+            engine=engine,
+            deadline_monotonic=deadline_monotonic,
+            cancel_event=cancel_event,
+        )
+        gnn_ms = gnn_outcome.ms
+        gnn_priors = gnn_outcome.priors
+        (
+            gnn_weight,
+            override_applied,
+            override_reason,
+            anchor_gnn_agree,
+        ) = _resolve_adaptive_gnn_weight(
+            requested_mode=eff_gnn_mode,
+            outcome=gnn_outcome,
+            anchor_files=anchor_files,
+            lexical_concentration=lex_conc,
+        )
+        gnn_active = gnn_weight > 0.0
+        if gnn_active:
+            disc_w = round(0.85 * (gnn_weight / 0.024), 4)
+            for g_rank, (fp, _gp) in enumerate(
+                sorted(gnn_priors.items(), key=lambda kv: (-kv[1], kv[0]))[:24], start=1
+            ):
+                if "gnn_prior" not in file_channels[fp] or g_rank < file_channels[fp]["gnn_prior"]:
+                    file_channels[fp]["gnn_prior"] = g_rank
+                if fp not in file_scores:
+                    cat_g = classify_source_path(fp)
+                    if cat_g in (SourceCategory.PRODUCTION, SourceCategory.TYPE_DECLARATION) or (
+                        intent.wants_tests and cat_g == SourceCategory.TEST
+                    ):
+                        _add_file_hit(fp, "gnn_prior", g_rank, disc_w)
+
+    # Promote high-signal executable symbols in top-ranked production files (AFTER GNN fusion!)
+    # so entry points / validators inside lexically OR GNN-elevated files join symbol seeds.
     prelim_files = sorted(
         file_scores.items(),
         key=lambda kv: (
-            -(kv[1] * _category_multiplier(classify_source_path(kv[0]), intent)),
+            -(
+                (
+                    kv[1]
+                    * (
+                        1.0
+                        if kv[0] in anchor_files
+                        else _category_multiplier(classify_source_path(kv[0]), intent)
+                    )
+                )
+                + (
+                    gnn_weight
+                    * gnn_priors.get(kv[0], 0.0)
+                    * (
+                        1.0
+                        if kv[0] in anchor_files
+                        else _category_multiplier(classify_source_path(kv[0]), intent)
+                    )
+                )
+                + (0.25 if kv[0] in anchor_files else 0.0)
+            ),
             kv[0],
         ),
-    )[:18]
+    )[:20]
     for f_rank, (fp, _fs) in enumerate(prelim_files, start=1):
         f_cat = classify_source_path(fp)
         if f_cat not in (SourceCategory.PRODUCTION, SourceCategory.TYPE_DECLARATION):
@@ -816,26 +1084,6 @@ def retrieve_candidates(
                 _add_sym_hit(sym, "file_role_promote", f_rank, w_boost, s_idx=si)
 
     # ------------------------------------------------------------------
-    # Optional Frozen GNN File Prior (`v3_use_gnn=True`, trained file granularity!)
-    # ------------------------------------------------------------------
-    gnn_priors: dict[str, float] = {}
-    gnn_ms = 0.0
-    gnn_active = False
-    if cfg.v3_use_gnn and (cancel_event is None or not cancel_event.is_set()):
-        gnn_priors, gnn_ms, gnn_active = _compute_gnn_file_prior(
-            snap,
-            intent,
-            engine=engine,
-            deadline_monotonic=deadline_monotonic,
-            cancel_event=cancel_event,
-        )
-        for g_rank, (fp, _gp) in enumerate(
-            sorted(gnn_priors.items(), key=lambda kv: (-kv[1], kv[0]))[:24], start=1
-        ):
-            if fp not in file_scores:
-                _add_file_hit(fp, "gnn_prior_add", g_rank, 0.75)
-
-    # ------------------------------------------------------------------
     # Final File Ranking (bounded pool, default 144)
     # ------------------------------------------------------------------
     ranked_files: list[RankedFileCandidate] = []
@@ -843,9 +1091,9 @@ def retrieve_candidates(
         cat = classify_source_path(fp)
         is_anc = fp in anchor_files
         cat_mult = 1.0 if is_anc else _category_multiplier(cat, intent)
-        gp = gnn_priors.get(fp, 0.0)
-        # Blend GNN file prior additively so exact/symbol anchors are NEVER suppressed!
-        comb = (rrf_s * cat_mult) + (0.012 * gp * cat_mult)
+        gp = gnn_priors.get(fp, 0.0) if gnn_active else 0.0
+        # Adaptive additive GNN fusion: stronger anchor/lexical signals override cleanly!
+        comb = (rrf_s * cat_mult) + (gnn_weight * gp * cat_mult)
         if is_anc:
             comb += 0.25
         ranked_files.append(
@@ -863,6 +1111,46 @@ def retrieve_candidates(
     ranked_files.sort(key=lambda c: (-c.combined_score, -c.rrf_score, c.file_path))
     ranked_files = ranked_files[:file_pool_limit]
     file_prior_map = {c.file_path: c.combined_score for c in ranked_files}
+
+    # Compute local-only GNN ranking contribution diagnostics (zero LLM token cost).
+    promoted_by_gnn: list[str] = []
+    rank_deltas_top10: dict[str, int | None] = {}
+    if gnn_active:
+        for post_rank, fc in enumerate(ranked_files[:20], start=1):
+            pre_r = pre_gnn_ranks.get(fc.file_path)
+            if pre_r is None:
+                promoted_by_gnn.append(fc.file_path)
+                if post_rank <= 10:
+                    rank_deltas_top10[fc.file_path] = None
+            else:
+                delta = pre_r - post_rank
+                if delta > 0:
+                    promoted_by_gnn.append(fc.file_path)
+                if post_rank <= 10 and delta != 0:
+                    rank_deltas_top10[fc.file_path] = delta
+
+    gnn_diagnostics = GNNFusionDiagnostics(
+        requested_mode=eff_gnn_mode,
+        gnn_executed=gnn_executed,
+        gnn_active=gnn_active,
+        model_id=gnn_outcome.model_id if gnn_outcome is not None else "",
+        actual_ranker=gnn_outcome.actual_ranker if gnn_outcome is not None else "",
+        torch_imported=(
+            gnn_outcome.torch_imported if gnn_outcome is not None else ("torch" in sys.modules)
+        ),
+        gnn_ms=gnn_ms,
+        gnn_candidates_count=gnn_outcome.candidates_count if gnn_outcome is not None else 0,
+        gnn_score_span=gnn_outcome.score_span if gnn_outcome is not None else 0.0,
+        gnn_top_margin=gnn_outcome.top_margin if gnn_outcome is not None else 0.0,
+        lexical_concentration=lex_conc,
+        anchor_count=len(anchor_files) + len(anchor_syms),
+        anchor_gnn_agreement=anchor_gnn_agree,
+        effective_weight=gnn_weight,
+        override_applied=override_applied,
+        override_reason=override_reason,
+        files_promoted_by_gnn=tuple(promoted_by_gnn[:10]),
+        rank_deltas_top10=rank_deltas_top10,
+    )
 
     # ------------------------------------------------------------------
     # Optional Bounded Local Subword Semantic Channel (`v3_semantic=True`)
@@ -966,17 +1254,20 @@ def retrieve_candidates(
         gnn_ms=gnn_ms,
         gnn_active=gnn_active,
         semantic_active=sem_active,
+        gnn_diagnostics=gnn_diagnostics,
         stage_debug={
             "symptom_count": n_symptoms,
             "file_pool": len(ranked_files),
             "symbol_pool": len(ranked_syms),
             "anchor_files": len(anchor_files),
             "anchor_symbols": len(anchor_syms),
+            "gnn": gnn_diagnostics.to_dict(),
         },
     )
 
 
 __all__ = [
+    "GNNFusionDiagnostics",
     "RankedFileCandidate",
     "RankedSymbolCandidate",
     "RetrievalResult",

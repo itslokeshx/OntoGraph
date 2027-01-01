@@ -51,11 +51,64 @@ _LOCK_OR_TX_RE = re.compile(
 )
 _PERSIST_RE = re.compile(
     r"(?:\.(?:commit|flush|save|update|delete|merge)\s*\(|cascade\s*=\s*['\"][^'\"]*delete-orphan"
-    r"|\bsetattr\s*\(|\bself\.__init__\s*\()",
+    r"|\bsetattr\s*\(|\bself\.__init__\s*\(|\bauto_init\b)",
     re.IGNORECASE,
+)
+_DECISIVE_GUARD_RE = re.compile(
+    r"(?:\breturn\s+false\b|\breturn\s+nil\s*,|\berrors\.(?:New|Errorf|Wrap)\s*\("
+    r"|\bstatus\.Errorf\s*\(|\braise\s+\w|\bthrow\s+new\b|\bValidate\w*\s*\("
+    r"|===?\s*['\"]['\"]|\.trim\s*\(\s*\)\s*===?\s*['\"]['\"]"
+    r"|\blen\s*\([^)]+\)\s*==\s*0|\.length\s*===?\s*0)",
 )
 _ASSIGN_LHS_RE = re.compile(r"^\s*(?:const|let|var)?\s*([A-Za-z_]\w*)\s*(?::=|=)(?!=)")
 _IDENT_RE = re.compile(r"\b([A-Za-z_]\w*)\b")
+
+
+def _expand_query_stems(query_terms: frozenset[str]) -> tuple[str, ...]:
+    """Build deterministic stem set (len >= 4) so plurals match singular identifiers."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for t in sorted(query_terms):
+        tl = t.lower().strip()
+        if len(tl) < 4:
+            continue
+        if tl not in seen:
+            seen.add(tl)
+            out.append(tl)
+        if tl.endswith("s") and len(tl) >= 5:
+            stem = tl[:-1]
+            if stem not in seen:
+                seen.add(stem)
+                out.append(stem)
+    return tuple(out)
+
+
+def _line_relevance_score(
+    line_txt: str,
+    *,
+    is_focus: bool,
+    stems: tuple[str, ...],
+) -> float:
+    """Score a source line by active callsite focus, persistence/guard cues, and query overlap."""
+    sc = 0.0
+    if is_focus:
+        sc += 8.0
+    if _PERSIST_RE.search(line_txt):
+        sc += 4.5
+    if _DECISIVE_GUARD_RE.search(line_txt):
+        sc += 3.5
+    if _BRANCH_OR_EFFECT_RE.search(line_txt):
+        sc += 1.0
+    if stems:
+        low = line_txt.lower()
+        hits = 0
+        for st in stems:
+            if st in low:
+                hits += 1
+                if hits >= 3:
+                    break
+        sc += 2.0 * hits
+    return sc
 
 # Generic low-signal utility member names that should not dominate traversal fan-out.
 _LOW_SIGNAL_MEMBERS: frozenset[str] = frozenset(
@@ -133,6 +186,7 @@ class TracedStep:
     binding_status: BindingStatus
     callsite_line: int = 0
     note: str = ""
+    focus_lines: tuple[int, ...] = ()
     companion_spans: list[SlicedSpan] = field(default_factory=list)
     spans: list[SlicedSpan] = field(default_factory=list)
 
@@ -150,6 +204,7 @@ class TracedBranch:
     has_entry: bool = False
     has_mutation_or_effect: bool = False
     has_guard_or_validator: bool = False
+    unresolved_items: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -199,6 +254,7 @@ def slice_symbol_body(
     sym: SymbolRef,
     *,
     focus_lines: tuple[int, ...] = (),
+    query_terms: frozenset[str] = frozenset(),
     file_cache: dict[str, tuple[list[str], str]],
     budget_state: dict[str, int],
     max_bytes_read: int = 256_000,
@@ -261,12 +317,23 @@ def slice_symbol_body(
                 if 0 <= off + d < n:
                     keep.add(off + d)
 
-    # Mark controlling branches, guards, mutations, returns, errors
+    stems = _expand_query_stems(query_terms)
+    line_scores = [
+        _line_relevance_score(ln_txt, is_focus=(off in focus_offs), stems=stems)
+        for off, ln_txt in enumerate(body_lines)
+    ]
+
+    # Mark controlling branches, guards, mutations, returns, errors, and query-matched lines
     anchor_vars: set[str] = set()
     for off, ln_txt in enumerate(body_lines):
-        if _BRANCH_OR_EFFECT_RE.search(ln_txt):
+        if line_scores[off] >= 3.0 or _BRANCH_OR_EFFECT_RE.search(ln_txt):
             keep.add(off)
-            if off + 1 < n and ln_txt.rstrip().endswith((":", "{")):
+            if line_scores[off] >= 3.0:
+                if off > 0:
+                    keep.add(off - 1)
+                if off + 1 < n:
+                    keep.add(off + 1)
+            elif off + 1 < n and ln_txt.rstrip().endswith((":", "{")):
                 keep.add(off + 1)
             for ident in _IDENT_RE.findall(ln_txt):
                 if len(ident) >= 2 and ident not in ("self", "this", "None", "True", "False"):
@@ -296,14 +363,30 @@ def slice_symbol_body(
         else:
             windows[-1][1] = off
 
-    # Prioritize header window + window containing focus_lines or persistence/last lines, cap lines!
-    def _win_priority(w: list[int]) -> tuple[int, int, int]:
+    def _best_subwindow(w0: int, w1: int, cap: int) -> list[int]:
+        if w1 - w0 + 1 <= cap:
+            return [w0, w1]
+        best_score = -1.0
+        best_lo = w0
+        for lo in range(w0, w1 - cap + 2):
+            hi = lo + cap - 1
+            sc_win = sum(line_scores[lo : hi + 1])
+            # Prefer windows that also include the signature if scores tie
+            if lo == 0:
+                sc_win += 0.5
+            if sc_win > best_score:
+                best_score = sc_win
+                best_lo = lo
+        return [best_lo, best_lo + cap - 1]
+
+    # Prioritize window with highest decisive relevance (focus callsites, guards, query overlap)
+    def _win_priority(w: list[int]) -> tuple[int, float, int, int]:
         has_focus = 1 if any(w[0] <= fo <= w[1] for fo in focus_offs) else 0
-        has_header = 1 if w[0] == 0 else 0
+        win_sc = round(sum(line_scores[w[0] : w[1] + 1]), 3)
         has_persist = (
             1 if any(_PERSIST_RE.search(body_lines[i]) for i in range(w[0], w[1] + 1)) else 0
         )
-        return (has_focus * 3 + has_persist * 2 + has_header, -(w[1] - w[0]), -w[0])
+        return (has_focus, win_sc + 2.0 * has_persist, -(w[1] - w[0]), -w[0])
 
     # Keep at most 2 windows within `max_slice_lines` total lines
     chosen_wins: list[list[int]] = []
@@ -311,24 +394,16 @@ def slice_symbol_body(
     for w in sorted(windows, key=_win_priority, reverse=True):
         w_len = w[1] - w[0] + 1
         if used_lines + w_len > max_slice_lines and chosen_wins:
-            # Trim window around focus/end if it's the focus window
             rem = max(0, max_slice_lines - used_lines)
             if rem >= 6:
-                chosen_wins.append([w[0], min(w[1], w[0] + rem - 1)])
-                used_lines += rem
+                sub = _best_subwindow(w[0], w[1], rem)
+                chosen_wins.append(sub)
+                used_lines += sub[1] - sub[0] + 1
             continue
         if w_len > max_slice_lines:
-            # Prioritize focus offset if inside this single huge window
-            in_focus = [fo for fo in sorted(focus_offs) if w[0] <= fo <= w[1]]
-            if in_focus:
-                c = in_focus[0]
-                lo = max(w[0], c - (max_slice_lines // 2))
-                hi = min(w[1], lo + max_slice_lines - 1)
-                chosen_wins.append([lo, hi])
-                used_lines += hi - lo + 1
-            else:
-                chosen_wins.append([w[0], w[0] + max_slice_lines - 1])
-                used_lines += max_slice_lines
+            sub = _best_subwindow(w[0], w[1], max_slice_lines)
+            chosen_wins.append(sub)
+            used_lines += sub[1] - sub[0] + 1
         else:
             chosen_wins.append(w)
             used_lines += w_len
@@ -366,8 +441,10 @@ def _extract_model_relationship_span(
     file_cache: dict[str, tuple[list[str], str]],
     budget_state: dict[str, int],
     max_bytes_read: int,
+    *,
+    query_terms: frozenset[str] = frozenset(),
 ) -> SlicedSpan | None:
-    """For a model `__init__` under concurrency queries, capture nearby ORM cascade declarations."""
+    """For a model `__init__` under concurrency queries, capture query-relevant ORM cascades."""
     if "." not in sym.qualname or sym.short_name != "__init__":
         return None
     loaded = _read_snapshot_file_cached(
@@ -377,24 +454,61 @@ def _extract_model_relationship_span(
         return None
     lines, fsha = loaded
     scan_end = min(len(lines), max(1, sym.line_start - 1))
-    scan_start = max(1, scan_end - 140)
-    hit_lines: list[int] = []
+    scan_start = max(1, scan_end - 160)
+    stems = _expand_query_stems(query_terms)
+
+    # Score every cascade/relationship declaration line by overlap with query domain terms.
+    rel_line_scores: dict[int, float] = {}
     for ln_no in range(scan_start, scan_end + 1):
         low = lines[ln_no - 1].lower()
-        if "cascade" in low and ("delete-orphan" in low or "relationship(" in low):
-            hit_lines.append(ln_no)
-    if not hit_lines:
+        if ("cascade" in low and ("delete-orphan" in low or "relationship(" in low)) or (
+            "relationship(" in low
+        ):
+            ctx_lo = max(scan_start, ln_no - 2)
+            ctx_hi = min(scan_end, ln_no + 2)
+            ctx_low = "\n".join(lines[ctx_lo - 1 : ctx_hi]).lower()
+            sc = 1.0
+            if "cascade" in ctx_low and "delete-orphan" in ctx_low:
+                sc += 1.5
+            if stems:
+                matched = sum(1 for st in stems if st in ctx_low)
+                sc += 3.5 * matched
+            rel_line_scores[ln_no] = sc
+
+    if not rel_line_scores:
         return None
-    w_ls = max(scan_start, hit_lines[0] - 2)
-    w_le = min(scan_end, min(hit_lines[-1] + 2, w_ls + 22))
-    seg = "\n".join(lines[w_ls - 1 : w_le])
+
+    # Pick the contiguous <= 22-line window maximizing query-relevant cascade coverage!
+    win_h = 22
+    hit_sorted = sorted(rel_line_scores)
+    best_sc = -1.0
+    best_ls = max(scan_start, hit_sorted[0] - 2)
+    best_le = min(scan_end, best_ls + win_h)
+    for anchor_ln in hit_sorted:
+        for cand_ls in (max(scan_start, anchor_ln - 2), max(scan_start, anchor_ln - 1)):
+            cand_le = min(scan_end, cand_ls + win_h)
+            sc_w = sum(
+                val for rln, val in rel_line_scores.items() if cand_ls <= rln <= cand_le
+            )
+            if sc_w > best_sc:
+                best_sc = sc_w
+                best_ls = cand_ls
+                best_le = cand_le
+
+    # Trim trailing blank/unrelated lines after the last relationship in the chosen window.
+    in_win = [rln for rln in hit_sorted if best_ls <= rln <= best_le]
+    if in_win:
+        best_ls = max(scan_start, in_win[0] - 2)
+        best_le = min(scan_end, min(in_win[-1] + 2, best_ls + win_h))
+
+    seg = "\n".join(lines[best_ls - 1 : best_le])
     red_seg, r_cnt, _ = redact_production_text(seg)
     owner_cls = sym.qualname.rsplit(".", 1)[0]
     return SlicedSpan(
         file_path=sym.file_path,
         symbol_qualname=f"{owner_cls} (relationships)",
-        line_start=w_ls,
-        line_end=w_le,
+        line_start=best_ls,
+        line_end=best_le,
         text=red_seg,
         file_sha256=fsha,
         is_complete_body=False,
@@ -480,6 +594,7 @@ def trace_causal_evidence(
     file_cache: dict[str, tuple[list[str], str]] = {}
     budget_state = {"bodies_parsed": 0, "bytes_read": 0, "byte_limit_hit": 0}
     limit_reasons: list[str] = []
+    raw_unresolved: list[tuple[str, str, str, str]] = []
     unresolved_items: list[str] = []
     cancelled = False
     timed_out = False
@@ -810,7 +925,7 @@ def trace_causal_evidence(
         if roles_hit & {"repo_mutation", "model_init"}:
             chain_bonus += 0.16
         if roles_hit & {"validator", "constructor_validator"}:
-            chain_bonus += 0.22
+            chain_bonus += 0.38 if intent.has_validation_cue else 0.22
         completed_raw.append(
             (prio + chain_bonus, st.symptom_idx, root_sid, path_steps, path_bindings)
         )
@@ -833,13 +948,12 @@ def trace_causal_evidence(
             if b.relation == "protocol_bridge" and already_bridged:
                 continue
             if b.status in ("ambiguous", "unresolved"):
-                if b.note and len(unresolved_items) < 8:
+                if b.note and len(raw_unresolved) < 32:
                     u_msg = (
                         f"{b.callsite_file}:{b.callsite_line} "
                         f"{b.receiver_expr}.{b.member_name} ({b.status}: {b.note})"
                     )
-                    if u_msg not in unresolved_items:
-                        unresolved_items.append(u_msg)
+                    raw_unresolved.append((b.callsite_file, b.caller_qualname, b.relation, u_msg))
                 if b.status == "unresolved":
                     continue
             bp = _binding_priority(b, intent)
@@ -884,6 +998,23 @@ def trace_causal_evidence(
 
                 rel_step = b.relation if st.direction == "forward" else "called_by"
                 is_g = _is_step_grounded(tgt, rel_step, child_recv, st.symptom_idx)
+                # Do not follow generic executable leaf utilities past a terminal causal sink
+                # (validator / constructor_validator / model_init) unless the helper itself has
+                # a causal role or its own symbol name matches symptom terms/operations.
+                if (
+                    st.direction == "forward"
+                    and st.depth >= 2
+                    and st.symbol.symbol_role
+                    in ("validator", "constructor_validator", "model_init")
+                    and tgt.symbol_role == "executable"
+                ):
+                    t_short = tgt.short_name.lower()
+                    si_q = symptom_terms.get(st.symptom_idx, global_terms)
+                    si_o = symptom_ops.get(st.symptom_idx, set(intent.operations))
+                    if not any(t in t_short for t in si_q) and not any(
+                        op in t_short for op in si_o
+                    ):
+                        continue
                 next_drift = 0 if is_g else (drift_streak + 1)
                 if next_drift >= 2 and not is_g:
                     # Prune 2nd consecutive ungrounded utility hop (e.g. cache.Set -> SetWithTTL)
@@ -983,13 +1114,38 @@ def trace_causal_evidence(
         for sc_val, _rs, steps_t, binds_t in kept_si:
             selected_raw.append((sc_val, si, steps_t, binds_t))
 
+    # Scope unresolved/ambiguous notices strictly to selected winning branches so discarded
+    # exploration branches never pollute the Gap footer or waste model tokens!
+    selected_slice = selected_raw[: cfg_b.max_paths]
+    selected_callers: set[tuple[str, str]] = {
+        (s.symbol.file_path, s.symbol.qualname)
+        for _sc, _si, steps_t, _bt in selected_slice
+        for s in steps_t
+    }
+    bridged_callers: set[tuple[str, str]] = {
+        (b.callsite_file, b.caller_qualname)
+        for _sc, _si, _st, binds_t in selected_slice
+        for b in binds_t
+        if b.relation == "protocol_bridge"
+    }
+    for cf, cq, rel_u, u_msg in raw_unresolved:
+        if (cf, cq) not in selected_callers:
+            continue
+        if rel_u == "protocol_bridge" and (cf, cq) in bridged_callers:
+            continue
+        if u_msg not in unresolved_items:
+            unresolved_items.append(u_msg)
+        if len(unresolved_items) >= 4:
+            break
+
     # Materialize verbatim slices + CausalFacts + Concurrency Scrutiny for selected branches
     branches: list[TracedBranch] = []
-    for b_idx, (b_score, si, steps_t, binds_t) in enumerate(selected_raw[: cfg_b.max_paths]):
+    for b_idx, (b_score, si, steps_t, binds_t) in enumerate(selected_slice):
         # Collect focus callsite lines per symbol so the local slicer always keeps traversed calls!
         focus_by_sym: dict[tuple[str, str], list[int]] = defaultdict(list)
         for b in binds_t:
             focus_by_sym[(b.callsite_file, b.caller_qualname)].append(b.callsite_line)
+        si_q_terms = frozenset(symptom_terms.get(si, global_terms) | global_terms)
 
         mat_steps: list[TracedStep] = []
         facts: list[CausalFact] = []
@@ -1011,6 +1167,7 @@ def trace_causal_evidence(
                 snap,
                 st_item.symbol,
                 focus_lines=flines,
+                query_terms=si_q_terms,
                 file_cache=file_cache,
                 budget_state=budget_state,
                 max_bytes_read=cfg_b.max_bytes_read,
@@ -1021,7 +1178,12 @@ def trace_causal_evidence(
             comp_spans: list[SlicedSpan] = []
             if intent.has_concurrency_cue and st_item.symbol.short_name == "__init__":
                 rel_sp = _extract_model_relationship_span(
-                    snap, st_item.symbol, file_cache, budget_state, cfg_b.max_bytes_read
+                    snap,
+                    st_item.symbol,
+                    file_cache,
+                    budget_state,
+                    cfg_b.max_bytes_read,
+                    query_terms=si_q_terms,
                 )
                 if rel_sp is not None:
                     comp_spans.append(rel_sp)
@@ -1043,6 +1205,7 @@ def trace_causal_evidence(
                 score=0.0,
             )
             companion_added = 0
+            comp_focus: list[int] = []
             for cb in _get_forward_bindings(step_st):
                 if companion_added >= 1 or budget_state["bodies_parsed"] >= cfg_b.max_bodies_parsed:
                     break
@@ -1057,6 +1220,7 @@ def trace_causal_evidence(
                     c_spans = slice_symbol_body(
                         snap,
                         ct,
+                        query_terms=si_q_terms,
                         file_cache=file_cache,
                         budget_state=budget_state,
                         max_bytes_read=cfg_b.max_bytes_read,
@@ -1064,9 +1228,34 @@ def trace_causal_evidence(
                     )
                     if c_spans:
                         comp_spans.extend(c_spans)
+                        if cb.callsite_line and cb.callsite_file == st_item.symbol.file_path:
+                            comp_focus.append(cb.callsite_line)
                         branch_nids.add(ct.node_id)
                         companion_added += 1
                         has_guard = True
+
+            eff_flines = tuple(dict.fromkeys((*flines, *comp_focus)))
+            # Re-slice primary step if a companion callsite (e.g. constructor validator) fell
+            # outside the initial window so the calling link stays visible!
+            if (
+                comp_focus
+                and spans
+                and not any(
+                    sp.line_start <= cf_ln <= sp.line_end
+                    for cf_ln in comp_focus
+                    for sp in spans
+                )
+            ):
+                spans = slice_symbol_body(
+                        snap,
+                        st_item.symbol,
+                        focus_lines=eff_flines,
+                        query_terms=si_q_terms,
+                        file_cache=file_cache,
+                        budget_state=budget_state,
+                        max_bytes_read=cfg_b.max_bytes_read,
+                        enable_slicer=enable_slicer,
+                    )
 
             mat_step = TracedStep(
                 symbol=st_item.symbol,
@@ -1076,6 +1265,7 @@ def trace_causal_evidence(
                 binding_status=st_item.binding_status,
                 callsite_line=st_item.callsite_line,
                 note=st_item.note,
+                focus_lines=eff_flines,
                 spans=spans,
                 companion_spans=comp_spans,
             )
@@ -1123,6 +1313,23 @@ def trace_causal_evidence(
         if cancelled:
             limitations.append("Traversal cancelled before frontier completion.")
 
+        br_callers = {(s.symbol.file_path, s.symbol.qualname) for s in mat_steps}
+        br_bridged = {
+            (b.callsite_file, b.caller_qualname)
+            for b in binds_t
+            if b.relation == "protocol_bridge"
+        }
+        br_unresolved: list[str] = []
+        for cf, cq, rel_u, u_msg in raw_unresolved:
+            if (cf, cq) not in br_callers:
+                continue
+            if rel_u == "protocol_bridge" and (cf, cq) in br_bridged:
+                continue
+            if u_msg not in br_unresolved:
+                br_unresolved.append(u_msg)
+            if len(br_unresolved) >= 3:
+                break
+
         branches.append(
             TracedBranch(
                 branch_id=f"s{si}_b{b_idx}",
@@ -1136,6 +1343,7 @@ def trace_causal_evidence(
                 has_entry=has_entry,
                 has_mutation_or_effect=has_mut,
                 has_guard_or_validator=has_guard,
+                unresolved_items=br_unresolved,
             )
         )
 

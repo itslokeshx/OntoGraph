@@ -1523,8 +1523,11 @@ def _cmd_serve(args: argparse.Namespace) -> int:
     adaptive_on = is_adaptive_routing_enabled(
         False if bool(getattr(args, "no_adaptive_routing", False)) else None
     )
+    env_v3 = default_v3_config_from_env()
     cli_v3 = getattr(args, "v3_engine", None)
-    v3_on = default_v3_config_from_env().v3_engine if cli_v3 is None else bool(cli_v3)
+    v3_on = env_v3.v3_engine if cli_v3 is None else bool(cli_v3)
+    cli_v3_gnn = getattr(args, "v3_gnn_mode", None)
+    v3_gnn_mode = env_v3.effective_gnn_mode() if cli_v3_gnn is None else cli_v3_gnn
     cfg = MCPServerConfig(
         workspace=Path.cwd() if is_auto_ws else Path(raw_ws),
         cache_dir=Path(args.cache_dir) if args.cache_dir else None,
@@ -1568,6 +1571,7 @@ def _cmd_serve(args: argparse.Namespace) -> int:
         index_max_queue_size=int(getattr(args, "index_max_queue_size", 2048)),
         adaptive_routing=adaptive_on,
         v3_engine=v3_on,
+        v3_gnn_mode=v3_gnn_mode,
     )
     if cfg.transport == "stdio":
         run_stdio(cfg)
@@ -2271,6 +2275,12 @@ def build_parser() -> argparse.ArgumentParser:
         action=argparse.BooleanOptionalAction,
         default=None,
         help="Enable/disable reversible OntoGraph V3 causal localization engine (default: off)",
+    )
+    p_srv.add_argument(
+        "--v3-gnn-mode",
+        choices=("adaptive", "fixed", "off"),
+        default=None,
+        help="V3 frozen Rel-GATv2 GNN fusion mode: adaptive (default), fixed, or off (ablation)",
     )
     p_srv.set_defaults(func=_cmd_serve)
 

@@ -2488,12 +2488,22 @@ def handle_locate_bug(
             from ontograph.snapshots import pin_snapshot
             from ontograph.v3.engine import run_v3_locate_bug
 
+            eff_gnn_mode = (
+                v3_cfg.effective_gnn_mode()
+                if v3_cfg.v3_engine
+                else (
+                    "off"
+                    if not v3_cfg.v3_use_gnn or state.config.v3_gnn_mode == "off"
+                    else state.config.v3_gnn_mode
+                )
+            )
             eff_v3_cfg = (
                 v3_cfg
                 if v3_cfg.v3_engine
                 else V3Config(
                     v3_engine=True,
-                    v3_use_gnn=v3_cfg.v3_use_gnn,
+                    v3_use_gnn=eff_gnn_mode != "off",
+                    v3_gnn_mode=eff_gnn_mode,
                     v3_semantic=v3_cfg.v3_semantic,
                     v3_trace=v3_cfg.v3_trace,
                     v3_host_fast_path=v3_cfg.v3_host_fast_path,
@@ -2509,7 +2519,11 @@ def handle_locate_bug(
                     explicit_routes=tuple(args.routes),
                     max_bytes=min(pol.max_bytes, 4_800),
                     config=eff_v3_cfg,
-                    engine=state.get_bug_engine() if eff_v3_cfg.v3_use_gnn else None,
+                    engine=(
+                        state.get_bug_engine()
+                        if eff_v3_cfg.effective_gnn_mode() != "off"
+                        else None
+                    ),
                     deadline_monotonic=eff_dl_mono,
                     cancel_event=eff_cancel,
                     workspace_label=state.authorizer.root.name,
@@ -2531,6 +2545,26 @@ def handle_locate_bug(
                                 principal_id=principal,
                                 session_scope=eff_v3_scope,
                             )
+            gdiag = v3_out.retrieval.gnn_diagnostics
+            log_event(
+                state.logger,
+                logging.INFO,
+                "tool.locate_bug.v3",
+                workspace_id=state.workspace_id,
+                status=v3_out.status,
+                rendered_bytes=v3_out.metrics.rendered_bytes,
+                elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 2),
+                gnn_mode=gdiag.requested_mode,
+                gnn_executed=gdiag.gnn_executed,
+                gnn_active=gdiag.gnn_active,
+                gnn_model_id=gdiag.model_id,
+                gnn_weight=gdiag.effective_weight,
+                gnn_override=gdiag.override_applied,
+                gnn_override_reason=gdiag.override_reason,
+                gnn_promoted_count=len(gdiag.files_promoted_by_gnn),
+                gnn_ms=gdiag.gnn_ms,
+                torch_imported=gdiag.torch_imported,
+            )
             use_struct_v3 = mode == "structured" and state.config.wire_format != "markdown"
             if use_struct_v3:
                 return CallToolResult(

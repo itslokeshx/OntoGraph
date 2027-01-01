@@ -12,6 +12,9 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
+from typing import Literal
+
+GNNFusionMode = Literal["adaptive", "fixed", "off"]
 
 
 def _env_flag(name: str, default: bool = False) -> bool:
@@ -21,22 +24,45 @@ def _env_flag(name: str, default: bool = False) -> bool:
     return raw in ("1", "true", "yes", "on")
 
 
+def _env_gnn_mode(use_gnn: bool) -> GNNFusionMode:
+    raw = os.environ.get("ONTOGRAPH_V3_GNN_MODE", "").strip().lower()
+    if raw in ("adaptive", "fixed", "off"):
+        if raw == "off" or not use_gnn:
+            return "off"
+        return "fixed" if raw == "fixed" else "adaptive"
+    return "adaptive" if use_gnn else "off"
+
+
 @dataclass(frozen=True)
 class V3Config:
-    """Reversible feature switches for OntoGraph V3 components."""
+    """Reversible feature switches for OntoGraph V3 components.
+
+    GNN inference (`v3_use_gnn=True`, `v3_gnn_mode='adaptive'`) is enabled by default for
+    fault localization; `v3_use_gnn=False` / `v3_gnn_mode='off'` is preserved for controlled
+    academic ablation experiments.
+    """
 
     v3_engine: bool = False
     v3_use_gnn: bool = True
+    v3_gnn_mode: GNNFusionMode = "adaptive"
     v3_semantic: bool = False
     v3_trace: bool = True
     v3_host_fast_path: bool = False
 
+    def effective_gnn_mode(self) -> GNNFusionMode:
+        """Resolve effective GNN ranking fusion mode honoring both flags consistently."""
+        if not self.v3_use_gnn or self.v3_gnn_mode == "off":
+            return "off"
+        return self.v3_gnn_mode
+
 
 def default_v3_config_from_env() -> V3Config:
     """Build V3Config honoring environment overrides while keeping legacy default off."""
+    use_gnn = _env_flag("ONTOGRAPH_V3_USE_GNN", True)
     return V3Config(
         v3_engine=_env_flag("ONTOGRAPH_V3_ENGINE", False),
-        v3_use_gnn=_env_flag("ONTOGRAPH_V3_USE_GNN", True),
+        v3_use_gnn=use_gnn,
+        v3_gnn_mode=_env_gnn_mode(use_gnn),
         v3_semantic=_env_flag("ONTOGRAPH_V3_SEMANTIC", False),
         v3_trace=_env_flag("ONTOGRAPH_V3_TRACE", True),
         v3_host_fast_path=_env_flag("ONTOGRAPH_V3_HOST_FAST_PATH", False),
@@ -65,6 +91,7 @@ def override_v3_config(config: V3Config) -> Iterator[V3Config]:
 
 
 __all__ = [
+    "GNNFusionMode",
     "V3Config",
     "active_v3_config",
     "default_v3_config_from_env",
