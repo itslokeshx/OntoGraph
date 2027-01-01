@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 from ontograph.inputs.security import redact_production_text
@@ -120,6 +120,15 @@ def run_v3_locate_bug(
             max_bytes=max_bytes,
             workspace_label=workspace_label,
         )
+
+    delivered_files = {dsp.file_path for dsp in packed.delivered_spans}
+    promoted_delivered = tuple(
+        fp for fp in retrieval.gnn_diagnostics.files_promoted_by_gnn if fp in delivered_files
+    )
+    retrieval.gnn_diagnostics = replace(
+        retrieval.gnn_diagnostics,
+        gnn_promoted_files_in_delivered_evidence=promoted_delivered,
+    )
 
     metrics = V3StageMetrics(
         aux_build_ms=aux_ms,

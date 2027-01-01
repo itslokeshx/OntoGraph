@@ -40,7 +40,7 @@ from ontograph.retrieval.source_classifier import classify_source_path
 from ontograph.snapshots import SnapshotHandle
 from ontograph.v3.contracts import Binding, BindingStatus, SymbolRef
 
-V3_AUX_SCHEMA_VERSION = 2
+V3_AUX_SCHEMA_VERSION = 5
 
 _CONTAINER_TYPES: frozenset[str] = frozenset(
     {
@@ -237,6 +237,12 @@ def _infer_symbol_role(
     body_low = body_text[:1200].lower()
 
     if sub_low in ("constant", "variable", "field", "property", "type_alias"):
+        if (
+            "select " in body_low
+            and " from " in body_low
+            and (" where " in body_low or " join " in body_low or " union " in body_low)
+        ):
+            return "query_contract"
         return "declaration"
     if sub_low in ("class", "struct", "interface", "enum"):
         if any(k in path_low for k in ("/schema", "/schemas", "/dto", "/types", "/proto")):
@@ -291,10 +297,43 @@ def _infer_symbol_role(
     ):
         if any(
             k in body_low
-            for k in (".commit(", ".flush(", ".save(", "insert ", "update ", "delete ", "session.")
-        ):
+            for k in (
+                ".commit(",
+                ".flush(",
+                ".save(",
+                "insert into ",
+                "delete from ",
+                "session.",
+            )
+        ) or bool(re.search(r"\bupdate\s+[a-z_][a-z0-9_]*\s+set\b", body_low)):
             return "repo_mutation"
         return "mutation_or_flow"
+    if any(
+        k in body_low
+        for k in (
+            ".query(",
+            ".queryrow(",
+            "select ",
+            ".transaction(",
+            ".bulkget(",
+            ".bulkput(",
+            "new websocket(",
+            "new eventsource(",
+        )
+    ) or any(
+        k in short_low
+        for k in (
+            "aftermarker",
+            "since",
+            "replay",
+            "poll",
+            "subscribe",
+            "reconnect",
+            "redirect",
+            "deliver",
+        )
+    ):
+        return "query_or_replay"
     if file_path.endswith((".tsx", ".jsx", ".vue", ".svelte")) and any(
         k in body_low for k in ("onclick", "onsubmit", "disabled", "handleconfirm", "form")
     ):
@@ -1884,10 +1923,22 @@ def _build_or_update_aux_db(
                 if cat == "generated":
                     body_snip = ""
                 else:
-                    body_lines = file_lines[
-                        max(0, ls - 1) : min(len(file_lines), max(ls, min(le, ls + 18)))
-                    ]
-                    body_snip = "\n".join(body_lines)[:280]
+                    # Include up to 4 contiguous decorator or doc-comment lines immediately above
+                    # the symbol plus up to 28 lines of its body (capped at 560 chars) so route
+                    # decorators, behavioral contracts, and SQL queries are searchable without
+                    # giant-function bloat bias.
+                    doc_start = max(0, ls - 1)
+                    scan_c = doc_start - 1
+                    while scan_c >= max(0, doc_start - 4):
+                        st_ln = file_lines[scan_c].strip()
+                        if st_ln.startswith(("@", "//", "#", "/*", "*", '"""', "'''")):
+                            doc_start = scan_c
+                            scan_c -= 1
+                        else:
+                            break
+                    body_end = min(len(file_lines), max(ls, min(le, ls + 28)))
+                    body_lines = file_lines[doc_start:body_end]
+                    body_snip = "\n".join(body_lines)[:560]
                 role = _infer_symbol_role(
                     file_path=rel_path,
                     qualname=qn,
@@ -2150,6 +2201,73 @@ class V3AuxIndex:
         except sqlite3.Error:
             return []
         return [(self._row_to_symbol_ref(r), -float(r["score"])) for r in rows]
+
+    def search_symbol_fts_in_files(
+        self,
+        file_paths: list[str],
+        query_terms: list[str],
+        *,
+        limit: int = 48,
+    ) -> list[tuple[SymbolRef, float]]:
+        """Run symbol-level FTS5 BM25 restricted to a shortlisted set of high-ranked files."""
+        if not file_paths:
+            return []
+        clean = [re.sub(r"[^A-Za-z0-9_]", "", t).lower() for t in query_terms]
+        clean = [t for t in dict.fromkeys(clean) if len(t) >= 2][:16]
+        if not clean:
+            return []
+        fts_expr = " OR ".join(f'"{t}"' for t in clean)
+        ph = ",".join("?" for _ in file_paths)
+        sql = (
+            "SELECT m.*, "
+            "bm25(v3_symbol_fts, 0.0, 1.0, 6.0, 6.0, 5.0, 3.0, 2.5, 0.0, 0.0) AS score "
+            "FROM v3_symbol_fts "
+            "JOIN v3_symbols_meta m ON m.node_id = v3_symbol_fts.node_id "
+            f"WHERE v3_symbol_fts MATCH ? AND m.file_path IN ({ph}) "
+            "ORDER BY score ASC LIMIT ?"
+        )
+        params: list[Any] = [fts_expr, *file_paths, max(1, int(limit))]
+        try:
+            rows = self.conn.execute(sql, params).fetchall()
+        except sqlite3.Error:
+            return []
+        return [(self._row_to_symbol_ref(r), -float(r["score"])) for r in rows]
+
+    def term_document_frequencies(
+        self, terms: list[str]
+    ) -> tuple[int, dict[str, int]]:
+        """Return `(total_prod_symbols, {term: matching_symbol_count})` for soft specificity."""
+        total_row = self.conn.execute(
+            "SELECT COUNT(*) FROM v3_symbols_meta WHERE source_category = 'production'"
+        ).fetchone()
+        total = int(total_row[0]) if total_row is not None else 0
+        out: dict[str, int] = {}
+        for t in dict.fromkeys(re.sub(r"[^A-Za-z0-9_]", "", x).lower() for x in terms):
+            if len(t) < 2:
+                continue
+            try:
+                r = self.conn.execute(
+                    "SELECT COUNT(*) FROM v3_symbol_fts WHERE v3_symbol_fts MATCH ?",
+                    (f'"{t}"',),
+                ).fetchone()
+                out[t] = int(r[0]) if r is not None else 0
+            except sqlite3.Error:
+                out[t] = 0
+        return total, out
+
+    def symbol_body_summary(self, node_ids: list[int]) -> dict[int, str]:
+        """Fetch indexed `body_summary` snippets from `v3_symbol_fts` for given node IDs."""
+        if not node_ids:
+            return {}
+        ph = ",".join("?" for _ in node_ids)
+        try:
+            rows = self.conn.execute(
+                f"SELECT node_id, body_summary FROM v3_symbol_fts WHERE node_id IN ({ph})",
+                node_ids,
+            ).fetchall()
+        except sqlite3.Error:
+            return {}
+        return {int(r["node_id"]): str(r["body_summary"] or "") for r in rows}
 
     def _resolve_class_in_scope(
         self, class_name: str, context_file: str | None = None

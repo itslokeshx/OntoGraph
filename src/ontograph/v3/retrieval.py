@@ -576,7 +576,13 @@ class GNNFusionDiagnostics:
     effective_weight: float = 0.0
     override_applied: bool = False
     override_reason: str | None = None
+    pre_gnn_top10_files: tuple[str, ...] = ()
+    gnn_top10_files: tuple[str, ...] = ()
+    fused_top10_files: tuple[str, ...] = ()
     files_promoted_by_gnn: tuple[str, ...] = ()
+    files_demoted_by_gnn: tuple[str, ...] = ()
+    gnn_promoted_files_with_selected_symbols: tuple[str, ...] = ()
+    gnn_promoted_files_in_delivered_evidence: tuple[str, ...] = ()
     rank_deltas_top10: dict[str, int | None] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -597,7 +603,17 @@ class GNNFusionDiagnostics:
             "effective_weight": self.effective_weight,
             "override_applied": self.override_applied,
             "override_reason": self.override_reason,
+            "pre_gnn_top10_files": list(self.pre_gnn_top10_files),
+            "gnn_top10_files": list(self.gnn_top10_files),
+            "fused_top10_files": list(self.fused_top10_files),
             "files_promoted_by_gnn": list(self.files_promoted_by_gnn),
+            "files_demoted_by_gnn": list(self.files_demoted_by_gnn),
+            "gnn_promoted_files_with_selected_symbols": list(
+                self.gnn_promoted_files_with_selected_symbols
+            ),
+            "gnn_promoted_files_in_delivered_evidence": list(
+                self.gnn_promoted_files_in_delivered_evidence
+            ),
             "rank_deltas_top10": dict(self.rank_deltas_top10),
         }
 
@@ -640,7 +656,7 @@ def _category_multiplier(cat: SourceCategory, intent: Intent) -> float:
 
 
 def _symbol_role_multiplier(role: str, intent: Intent) -> float:
-    """Soft structural role multiplier: executable mutations/validators beat passive DTOs."""
+    """Balanced structural role multiplier aligned to parsed intent operations."""
     if intent.wants_schema_or_type:
         if role in ("schema_dto", "schema_helper", "data_model", "declaration", "container"):
             return 1.35
@@ -651,21 +667,35 @@ def _symbol_role_multiplier(role: str, intent: Intent) -> float:
             or "update" in intent.operations
             or "patch" in intent.operations
         )
-        return 1.45 if is_mut_q else 1.20
-    if role in ("route_handler", "mutation_or_flow"):
+        return 1.45 if is_mut_q else 1.12
+    if role == "route_handler":
         return 1.35
+    if role == "query_or_replay":
+        is_q = any(
+            op in intent.operations
+            for op in ("replay", "query", "redirect", "deliver")
+        )
+        return 1.30 if is_q else 1.05
+    if role == "query_contract":
+        is_q = any(op in intent.operations for op in ("replay", "query", "dedup"))
+        return 1.25 if is_q else 1.05
+    if role == "mutation_or_flow":
+        is_mut_q = intent.has_concurrency_cue or any(
+            op in intent.operations
+            for op in ("patch", "update", "create", "delete", "signin", "exchange")
+        )
+        return 1.35 if is_mut_q else 1.05
     if role in ("validator", "constructor_validator"):
-        return 1.45 if intent.has_validation_cue else 1.20
+        return 1.45 if intent.has_validation_cue else 1.18
     if role == "ui_handler":
         return 1.35 if ("render" in intent.operations or intent.has_validation_cue) else 1.10
     if role == "model_init":
         return 1.30 if intent.has_concurrency_cue else 1.05
     if role == "executable":
-        return 1.05
+        return 1.08
     if role == "data_model":
         return 0.95
     if role in ("schema_dto", "schema_helper"):
-        # Softly demote passive schemas/search helpers on behavioral reports!
         return 0.48
     if role in ("declaration", "container"):
         return 0.55
@@ -821,6 +851,7 @@ def _resolve_adaptive_gnn_weight(
     outcome: _GNNPriorOutcome,
     anchor_files: set[str],
     lexical_concentration: float,
+    is_exact_mode: bool = False,
 ) -> tuple[float, bool, str | None, float | None]:
     """Compute evidence-based GNN fusion weight, allowing clean override down to 0.0."""
     top15_gnn = {
@@ -842,7 +873,10 @@ def _resolve_adaptive_gnn_weight(
     if requested_mode == "fixed":
         return 0.024, False, None, anchor_agree
 
-    # Adaptive mode: permit strong anchor/lexical consensus to override GNN down to 0.0!
+    # Adaptive mode: permit strong exact-anchor or anchor-contradiction evidence to override
+    # GNN weight cleanly down to 0.0 AFTER genuine GNN inference has been evaluated!
+    if is_exact_mode and anchor_files:
+        return 0.0, True, "exact_anchor_override", anchor_agree
     if len(anchor_files) >= 2 and anchor_agree is not None and anchor_agree == 0.0:
         return 0.0, True, "strong_anchor_contradiction", anchor_agree
     if (
@@ -854,8 +888,6 @@ def _resolve_adaptive_gnn_weight(
         return 0.0, True, "strong_anchor_lexical_override", anchor_agree
 
     # Otherwise adapt weight inversely to lexical concentration and proportionally to GNN margin.
-    # Diffuse lexical queries grant GNN higher structural influence (~0.032-0.044); sharp lexical
-    # consensus retains a modest structural prior (~0.012-0.020).
     w_base = 0.044 * (1.0 - 0.60 * lexical_concentration)
     conf = min(1.0, max(0.40, outcome.score_span / 0.15))
     anchor_mod = (0.45 + 0.55 * anchor_agree) if anchor_agree is not None else 1.0
@@ -873,7 +905,7 @@ def retrieve_candidates(
     deadline_monotonic: float | None = None,
     cancel_event: threading.Event | None = None,
     file_pool_limit: int = 144,
-    symbol_pool_limit: int = 80,
+    symbol_pool_limit: int = 120,
 ) -> RetrievalResult:
     """Execute Section 7B multi-channel retrieval, RRF fusion, and optional GNN file prior."""
     t0 = time.perf_counter()
@@ -1111,13 +1143,12 @@ def retrieve_candidates(
 
     if eff_gnn_mode == "off":
         override_reason = "disabled_by_config"
-    elif eff_gnn_mode == "adaptive" and intent.mode == "exact" and (anchor_files or anchor_syms):
-        override_applied = True
-        override_reason = "exact_anchor_override"
     elif cancel_event is not None and cancel_event.is_set():
         override_applied = True
         override_reason = "cancelled"
     else:
+        # Execute genuine frozen Rel-GATv2 GNN inference on fault localization whenever available;
+        # stronger exact-anchor or contradiction evidence can still override weight cleanly to 0.0.
         gnn_executed = True
         gnn_outcome = _compute_gnn_file_prior(
             snap,
@@ -1138,6 +1169,7 @@ def retrieve_candidates(
             outcome=gnn_outcome,
             anchor_files=anchor_files,
             lexical_concentration=lex_conc,
+            is_exact_mode=(intent.mode == "exact" and bool(anchor_files or anchor_syms)),
         )
         gnn_active = gnn_weight > 0.0
         if gnn_active:
@@ -1154,8 +1186,20 @@ def retrieve_candidates(
                     ):
                         _add_file_hit(fp, "gnn_prior", g_rank, disc_w)
 
-    # Promote high-signal executable symbols in top-ranked production files (AFTER GNN fusion!)
-    # so entry points / validators inside lexically OR GNN-elevated files join symbol seeds.
+    # Promote relevant executable & query-contract symbols across top-24 fused files (AFTER GNN
+    # fusion!). NEVER exclude ordinary `executable` functions: score every eligible symbol inside
+    # each top file by FTS5 BM25 match, distinct corpus-specific query-term coverage, and role!
+    total_prod_syms, term_dfs = aux.term_document_frequencies(all_terms[:16])
+    term_spec: dict[str, float] = {}
+    for t_k in all_terms[:16]:
+        tk_norm = re.sub(r"[^A-Za-z0-9_]", "", t_k).lower()
+        if len(tk_norm) < 2:
+            continue
+        df_val = term_dfs.get(tk_norm, 0)
+        df_ratio = (df_val / max(1, total_prod_syms)) if total_prod_syms > 0 else 0.0
+        # Softly downweight ubiquitous repo-wide terms without any hard DF cutoff.
+        term_spec[tk_norm] = 1.0 / (1.0 + math.log1p(df_ratio * 18.0))
+
     prelim_files = sorted(
         file_scores.items(),
         key=lambda kv: (
@@ -1181,59 +1225,148 @@ def retrieve_candidates(
             ),
             kv[0],
         ),
-    )[:20]
+    )[:24]
+    prelim_prod_paths = [
+        fp
+        for fp, _fs in prelim_files
+        if classify_source_path(fp) in (SourceCategory.PRODUCTION, SourceCategory.TYPE_DECLARATION)
+    ]
+
+    # Recall-only FTS5 recovery inside top-24 fused production files (including GNN-promoted!):
+    # strictly skip symbols already scored by global FTS channels to avoid double-counting BM25!
+    if prelim_prod_paths and all_terms:
+        in_file_fts = aux.search_symbol_fts_in_files(prelim_prod_paths, all_terms[:16], limit=72)
+        per_f_fts: dict[str, int] = defaultdict(int)
+        fts_kept = 0
+        for sym, _bm_sc in in_file_fts:
+            if sym.node_id in sym_scores:
+                continue
+            if (
+                sym.symbol_role in ("declaration", "container", "schema_dto", "generated_const")
+                and not intent.wants_schema_or_type
+            ):
+                continue
+            if per_f_fts[sym.file_path] >= 4:
+                continue
+            per_f_fts[sym.file_path] += 1
+            fts_kept += 1
+            matched_sis = sorted(file_symptoms.get(sym.file_path, set())) or [0]
+            for si in matched_sis:
+                _add_sym_hit(sym, "file_fts_recover", fts_kept, 0.90, s_idx=si)
+
     for f_rank, (fp, _fs) in enumerate(prelim_files, start=1):
         f_cat = classify_source_path(fp)
         if f_cat not in (SourceCategory.PRODUCTION, SourceCategory.TYPE_DECLARATION):
             continue
         f_syms = aux.conn.execute(
             "SELECT * FROM v3_symbols_meta WHERE file_path = ? "
-            "AND symbol_role IN ("
-            "'route_handler','repo_mutation','mutation_or_flow','validator',"
-            "'constructor_validator','ui_handler','model_init'"
-            ") ORDER BY line_start ASC",
+            "AND symbol_role NOT IN ('test','generated','generated_const','declaration',"
+            "'container','schema_dto') ORDER BY line_start ASC",
             (fp,),
         ).fetchall()
-        # Keep only the highest-relevance role matches per file (never truncate by line number!).
-        file_promos: list[tuple[float, SymbolRef, list[int]]] = []
+        if not f_syms:
+            continue
+        node_ids_f = [int(r["node_id"]) for r in f_syms]
+        body_map = aux.symbol_body_summary(node_ids_f)
+        # Rank ALL executable / query-contract / validator / mutation symbols in this file fairly,
+        # using BM25-style body length normalization so long boilerplate methods never drown tight
+        # focal functions (e.g. concise route handlers, constructors, or cursor helpers)!
+        name_op_promos: list[tuple[float, SymbolRef, list[int]]] = []
+        body_promos: list[tuple[float, SymbolRef, list[int]]] = []
         for r in f_syms:
             sym = aux._row_to_symbol_ref(r)
-            s_low = f"{sym.qualname} {sym.short_name}".lower()
-            op_match = sum(1 for op in intent.operations if op in s_low)
-            term_match = sum(1 for t in all_terms if len(t) >= 3 and t in s_low)
-            if (
-                op_match > 0
-                or term_match >= 1
-                or sym.symbol_role in ("validator", "constructor_validator")
-            ):
-                w_boost = 1.65 if op_match > 0 else 0.85
-                matched_sis = [
-                    si
-                    for si, cl in enumerate(symptom_list)
-                    if any(
-                        tok.lower() in cl.lower()
-                        for tok in split_code_identifier(sym.short_name)
-                        if len(tok) >= 3
-                    )
-                    or any(
-                        op in s_low
-                        and any(kw in cl.lower() for kw in _OPERATION_KEYWORDS.get(op, ()))
-                        for op in intent.operations
-                    )
-                ]
-                if not matched_sis:
-                    matched_sis = sorted(file_symptoms.get(fp, set()))
-                file_promos.append(
-                    (
-                        w_boost + 0.35 * op_match + 0.20 * term_match,
-                        sym,
-                        matched_sis or [0],
-                    )
+            s_name_low = f"{sym.qualname} {sym.short_name}".lower()
+            s_body_low = body_map.get(sym.node_id, "").lower()
+            s_sig_low = sym.signature.lower()
+            op_match = sum(1 for op in intent.operations if op in s_name_low)
+            name_spec = sum(
+                w for tok, w in term_spec.items() if len(tok) >= 3 and tok in s_name_low
+            )
+            sig_spec = sum(
+                w for tok, w in term_spec.items() if len(tok) >= 3 and tok in s_sig_low
+            )
+            raw_body_spec = sum(
+                w for tok, w in term_spec.items() if len(tok) >= 3 and tok in s_body_low
+            )
+            body_len_norm = math.log2(2.0 + len(s_body_low) / 180.0)
+            body_spec = raw_body_spec / body_len_norm
+            role_is_special = sym.symbol_role in (
+                "validator",
+                "constructor_validator",
+                "route_handler",
+                "repo_mutation",
+                "query_or_replay",
+                "query_contract",
+                "ui_handler",
+                "model_init",
+            )
+            if name_spec == 0.0 and raw_body_spec == 0.0 and op_match == 0 and not role_is_special:
+                continue
+            matched_sis = [
+                si
+                for si, cl in enumerate(symptom_list)
+                if any(
+                    tok.lower() in cl.lower()
+                    for tok in split_code_identifier(sym.short_name)
+                    if len(tok) >= 3
                 )
-        file_promos.sort(key=lambda x: (-x[0], x[1].line_start))
-        for w_boost, sym, sis in file_promos[:6]:
+                or any(
+                    op in s_name_low
+                    and any(kw in cl.lower() for kw in _OPERATION_KEYWORDS.get(op, ()))
+                    for op in intent.operations
+                )
+            ]
+            if not matched_sis:
+                matched_sis = sorted(file_symptoms.get(fp, set()))
+            sis_out = matched_sis or [0]
+
+            if op_match > 0 or sym.symbol_role in (
+                "validator",
+                "constructor_validator",
+                "route_handler",
+                "repo_mutation",
+                "ui_handler",
+                "model_init",
+            ):
+                base_op = 1.65 if op_match > 0 else 0.85
+                sc_no = (
+                    base_op
+                    + 0.35 * min(op_match, 2)
+                    + 0.15 * min(name_spec, 2.5)
+                    + 0.10 * min(sig_spec, 2.0)
+                    + (0.25 if role_is_special else 0.0)
+                )
+                name_op_promos.append((sc_no, sym, sis_out))
+            if (
+                sym.node_id not in sym_scores
+                and (raw_body_spec > 0.0 or name_spec > 0.0)
+                and sym.symbol_role
+                in (
+                    "executable",
+                    "query_or_replay",
+                    "query_contract",
+                )
+            ):
+                sc_bd = (
+                    0.70 * min(body_spec, 3.5)
+                    + 0.45 * min(name_spec, 2.5)
+                    + 0.25 * min(sig_spec, 2.0)
+                    + 0.20
+                )
+                body_promos.append((sc_bd, sym, sis_out))
+
+        name_op_promos.sort(key=lambda x: (-x[0], x[1].line_start))
+        body_promos.sort(key=lambda x: (-x[0], x[1].line_start))
+        seen_p: set[int] = set()
+        merged_promos: list[tuple[float, SymbolRef, list[int]]] = []
+        for entry in (*name_op_promos[:6], *body_promos[:4]):
+            if entry[1].node_id not in seen_p:
+                seen_p.add(entry[1].node_id)
+                merged_promos.append(entry)
+        for _p_idx, (sc_p, sym, sis) in enumerate(merged_promos[:9], start=1):
+            w_p = min(1.55, max(0.55, sc_p * 0.65))
             for si in sis:
-                _add_sym_hit(sym, "file_role_promote", f_rank, w_boost, s_idx=si)
+                _add_sym_hit(sym, "file_role_promote", f_rank, w_p, s_idx=si)
 
     # ------------------------------------------------------------------
     # Final File Ranking (bounded pool, default 144)
@@ -1266,7 +1399,13 @@ def retrieve_candidates(
 
     # Compute local-only GNN ranking contribution diagnostics (zero LLM token cost).
     promoted_by_gnn: list[str] = []
+    demoted_by_gnn: list[str] = []
     rank_deltas_top10: dict[str, int | None] = {}
+    pre_gnn_top10 = tuple(fp for fp, _sc in pre_gnn_sorted[:10])
+    gnn_top10 = tuple(
+        fp for fp, _gp in sorted(gnn_priors.items(), key=lambda kv: (-kv[1], kv[0]))[:10]
+    )
+    fused_top10 = tuple(fc.file_path for fc in ranked_files[:10])
     if gnn_active:
         for post_rank, fc in enumerate(ranked_files[:20], start=1):
             pre_r = pre_gnn_ranks.get(fc.file_path)
@@ -1278,44 +1417,19 @@ def retrieve_candidates(
                 delta = pre_r - post_rank
                 if delta > 0:
                     promoted_by_gnn.append(fc.file_path)
+                elif delta < 0:
+                    demoted_by_gnn.append(fc.file_path)
                 if post_rank <= 10 and delta != 0:
                     rank_deltas_top10[fc.file_path] = delta
 
-    gnn_diagnostics = GNNFusionDiagnostics(
-        requested_mode=eff_gnn_mode,
-        gnn_executed=gnn_executed,
-        gnn_active=gnn_active,
-        model_id=gnn_outcome.model_id if gnn_outcome is not None else "",
-        actual_ranker=gnn_outcome.actual_ranker if gnn_outcome is not None else "",
-        torch_imported=(
-            gnn_outcome.torch_imported if gnn_outcome is not None else ("torch" in sys.modules)
-        ),
-        gnn_ms=gnn_ms,
-        gnn_candidates_count=gnn_outcome.candidates_count if gnn_outcome is not None else 0,
-        gnn_score_span=gnn_outcome.score_span if gnn_outcome is not None else 0.0,
-        gnn_top_margin=gnn_outcome.top_margin if gnn_outcome is not None else 0.0,
-        lexical_concentration=lex_conc,
-        anchor_count=len(anchor_files) + len(anchor_syms),
-        anchor_gnn_agreement=anchor_gnn_agree,
-        effective_weight=gnn_weight,
-        override_applied=override_applied,
-        override_reason=override_reason,
-        files_promoted_by_gnn=tuple(promoted_by_gnn[:10]),
-        rank_deltas_top10=rank_deltas_top10,
-    )
-
-    # ------------------------------------------------------------------
-    # Optional Bounded Local Subword Semantic Channel (`v3_semantic=True`)
-    # ------------------------------------------------------------------
+    # Final Symbol Ranking & Per-Symptom Seed Partitioning (with soft rare-term coverage bonus)
     sem_active = False
     q_vec: np.ndarray | None = None
     if cfg.v3_semantic and sym_by_id:
         q_vec = _char_trigram_vec(intent.cleaned_query or intent.raw_query)
         sem_active = float(np.linalg.norm(q_vec)) > 0.0
 
-    # ------------------------------------------------------------------
-    # Final Symbol Ranking & Per-Symptom Seed Partitioning
-    # ------------------------------------------------------------------
+    all_sym_bodies = aux.symbol_body_summary(list(sym_by_id.keys()))
     ranked_syms: list[RankedSymbolCandidate] = []
     for nid, sym in sym_by_id.items():
         cat = classify_source_path(sym.file_path)
@@ -1330,8 +1444,24 @@ def retrieve_candidates(
             if not math.isnan(cos) and cos > 0.0:
                 sem_bonus = 0.015 * cos
 
+        # Gentle distinct rare-term tie-breaker normalized by body length (no bloat bias).
+        body_txt = all_sym_bodies.get(nid, "").lower()
+        name_hay = f"{sym.qualname} {sym.short_name} {sym.signature}".lower()
+        name_spec_s = sum(
+            w for tok, w in term_spec.items() if len(tok) >= 3 and tok in name_hay
+        )
+        body_spec_s = sum(
+            w for tok, w in term_spec.items() if len(tok) >= 3 and tok in body_txt
+        ) / math.log2(2.0 + len(body_txt) / 180.0)
+        cov_bonus = 0.004 * min(name_spec_s, 2.5) + 0.003 * min(body_spec_s, 2.5)
+
         base_rrf = sym_scores[nid]
-        comb = (base_rrf * cat_mult * role_mult) + (0.35 * f_prior * role_mult) + sem_bonus
+        comb = (
+            (base_rrf * cat_mult * role_mult)
+            + (0.35 * f_prior * role_mult)
+            + (cov_bonus * cat_mult)
+            + sem_bonus
+        )
         if is_anc:
             comb += 0.30
         ranked_syms.append(
@@ -1353,12 +1483,61 @@ def retrieve_candidates(
     )
     ranked_syms = ranked_syms[:symbol_pool_limit]
 
+    selected_sym_files = {c.symbol.file_path for c in ranked_syms[:32]}
+    gnn_promoted_with_syms = tuple(fp for fp in promoted_by_gnn[:10] if fp in selected_sym_files)
+
+    gnn_diagnostics = GNNFusionDiagnostics(
+        requested_mode=eff_gnn_mode,
+        gnn_executed=gnn_executed,
+        gnn_active=gnn_active,
+        model_id=gnn_outcome.model_id if gnn_outcome is not None else "",
+        actual_ranker=gnn_outcome.actual_ranker if gnn_outcome is not None else "",
+        torch_imported=(
+            gnn_outcome.torch_imported if gnn_outcome is not None else ("torch" in sys.modules)
+        ),
+        gnn_ms=gnn_ms,
+        gnn_candidates_count=gnn_outcome.candidates_count if gnn_outcome is not None else 0,
+        gnn_score_span=gnn_outcome.score_span if gnn_outcome is not None else 0.0,
+        gnn_top_margin=gnn_outcome.top_margin if gnn_outcome is not None else 0.0,
+        lexical_concentration=lex_conc,
+        anchor_count=len(anchor_files) + len(anchor_syms),
+        anchor_gnn_agreement=anchor_gnn_agree,
+        effective_weight=gnn_weight,
+        override_applied=override_applied,
+        override_reason=override_reason,
+        pre_gnn_top10_files=pre_gnn_top10,
+        gnn_top10_files=gnn_top10,
+        fused_top10_files=fused_top10,
+        files_promoted_by_gnn=tuple(promoted_by_gnn[:10]),
+        files_demoted_by_gnn=tuple(demoted_by_gnn[:10]),
+        gnn_promoted_files_with_selected_symbols=gnn_promoted_with_syms,
+        rank_deltas_top10=rank_deltas_top10,
+    )
+
     # Partition seeds per independent symptom clause (strictly respecting per-symptom hits!).
     n_symptoms = max(1, len(symptom_list))
     symptom_term_sets = [set(_clean_lexical_terms(cl)) for cl in symptom_list]
     seeds_by_symptom: dict[int, list[RankedSymbolCandidate]] = {i: [] for i in range(n_symptoms)}
+    def _select_diverse_seeds(
+        cands: list[RankedSymbolCandidate], limit: int = 16, max_per_file: int = 4
+    ) -> list[RankedSymbolCandidate]:
+        chosen: list[RankedSymbolCandidate] = []
+        overflow: list[RankedSymbolCandidate] = []
+        per_f: dict[str, int] = defaultdict(int)
+        for c in cands:
+            if len(chosen) >= limit:
+                break
+            if c.is_anchor or per_f[c.symbol.file_path] < max_per_file:
+                chosen.append(c)
+                per_f[c.symbol.file_path] += 1
+            else:
+                overflow.append(c)
+        if len(chosen) < limit and overflow:
+            chosen.extend(overflow[: limit - len(chosen)])
+        return chosen
+
     if n_symptoms == 1:
-        seeds_by_symptom[0] = list(ranked_syms[:16])
+        seeds_by_symptom[0] = _select_diverse_seeds(ranked_syms, limit=16, max_per_file=4)
     else:
         for si in range(n_symptoms):
             s_terms = symptom_term_sets[si]
@@ -1394,7 +1573,9 @@ def retrieve_candidates(
             scored_si.sort(
                 key=lambda x: (-x[0], x[1].symbol.file_path, x[1].symbol.line_start)
             )
-            seeds_by_symptom[si] = [c for _, c in scored_si[:16]] or list(ranked_syms[:8])
+            seeds_by_symptom[si] = _select_diverse_seeds(
+                [c for _, c in scored_si], limit=16, max_per_file=4
+            ) or _select_diverse_seeds(ranked_syms, limit=8, max_per_file=3)
 
     retrieval_ms = round((time.perf_counter() - t0) * 1000.0, 2)
     return RetrievalResult(
